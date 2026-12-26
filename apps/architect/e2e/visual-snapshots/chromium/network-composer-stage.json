@@ -7,9 +7,7 @@
     "automaticLayout": true
   },
   "id": "id-1",
-  "label": {
-    "en": "Build Your Network"
-  },
+  "label": "Build Your Network",
   "layout": "id-2",
   "nodes": [
     {

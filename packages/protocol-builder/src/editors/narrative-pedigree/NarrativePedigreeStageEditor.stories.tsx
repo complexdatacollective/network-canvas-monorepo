@@ -57,12 +57,12 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Narrative Pedigree (revised)" }');
+    ).toHaveTextContent('"label": "Narrative Pedigree (revised)"');
   },
 };
 
 /**
- * The pedigrees this stage may read, numbered as the interview runs.
+ * The pedigrees this stage may read.
  *
  * The one control here that cannot be filled in from the stage document
  * alone: its choices are the Family Pedigree stages that precede this one, so
@@ -77,7 +77,7 @@ export const ChoosingThePedigree: Story = {
     });
     await expect(
       within(picker).getByRole('option', {
-        name: 'Stage 16 — Family Pedigree',
+        name: 'Family Pedigree',
       }),
     ).toBeInTheDocument();
   },

@@ -73,7 +73,7 @@ describe('the family pedigree stage editor under a host that re-renders it', () 
 
     // The fixture binds a gender identity attribute, so its words are shown.
     await screen.findByRole('table', {
-      name: 'Words for each gender identity',
+      name: 'Gender identity option values',
     });
     await act(async () => {});
     formChanges = 0;

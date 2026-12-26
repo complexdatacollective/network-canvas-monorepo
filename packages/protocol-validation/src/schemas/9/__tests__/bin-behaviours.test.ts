@@ -7,7 +7,7 @@ import { asSchema8Protocol } from './schema-8-protocol.ts';
 const ordinalStage = {
   id: 'ordinal',
   type: 'OrdinalBin',
-  label: localized('Ordinal'),
+  label: 'Ordinal',
   subject: { entity: 'node', types: ['person'] },
   prompts: [
     {
@@ -22,7 +22,7 @@ const ordinalStage = {
 const categoricalStage = {
   id: 'categorical',
   type: 'CategoricalBin',
-  label: localized('Categorical'),
+  label: 'Categorical',
   subject: { entity: 'node', types: ['person'] },
   prompts: [
     { id: 'p1', text: localized('Which category?'), variable: 'category' },

@@ -5,8 +5,7 @@ import { createContext } from 'react';
  *
  * A row editor's controls belong to the DIALOG's form store, not the stage's:
  * the row reaches the stage only when the dialog saves. Anything that has to
- * reason about the stage as the next save would leave it — "is anything else
- * using this resource?" is the one that matters — therefore cannot read the
+ * reason about the stage as the next save would leave it therefore cannot read the
  * stage form alone, because the row on screen is not in it yet.
  *
  * Provided by the row dialog, which is the only thing that knows both halves:
@@ -33,6 +32,8 @@ export type EditedRowScope = Readonly<{
    * takes, and its store is live behind whatever asks.
    */
   read: () => Record<string, unknown>;
+  /** `read`, in the shape that the stage stores (the list's `normalize`). */
+  committed: () => Record<string, unknown>;
 }>;
 
 export const EditedRowContext = createContext<EditedRowScope | null>(null);

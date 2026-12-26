@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -72,7 +73,9 @@ const renderAt = (path: string, { withProtocol = false } = {}) => {
   render(
     <Provider store={store}>
       <Router hook={location.hook}>
-        <Routes />
+        <Toast.Provider>
+          <Routes />
+        </Toast.Provider>
       </Router>
     </Provider>,
   );

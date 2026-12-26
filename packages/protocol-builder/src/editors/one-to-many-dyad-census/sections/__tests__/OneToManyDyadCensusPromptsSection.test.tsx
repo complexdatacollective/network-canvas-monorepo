@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   attributeField,
   chooseAttribute,
@@ -12,7 +14,6 @@ import {
   fixtureVariableId,
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import OneToManyDyadCensusPromptsSection from '../OneToManyDyadCensusPromptsSection.tsx';
 
@@ -57,12 +58,15 @@ const editPrompt = async (harness: Harness, position = 0) => {
   await harness.user.click(button);
 };
 
-const twoTypeStage = (prompt: Record<string, unknown>) => ({
+const twoTypeStage = (
+  prompt: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+) => ({
   stage: {
     id: testId('OneToManyDyadCensus-two-types'),
     type: 'OneToManyDyadCensus' as const,
     fields: {
-      label: { 'en-US': 'One to Many Dyad Census' },
+      label: 'One to Many Dyad Census',
       prompts: [
         {
           id: testId('prompt-two-types'),
@@ -73,6 +77,7 @@ const twoTypeStage = (prompt: Record<string, unknown>) => ({
           ...prompt,
         },
       ],
+      ...fields,
     },
   },
   sections: <OneToManyDyadCensusPromptsSection />,
@@ -159,9 +164,9 @@ describe('the questions a one-to-many dyad census asks', () => {
 
     const offered = await offeredAttributes(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
     );
-    expect(offered).toContain('*');
+    expect(offered).toContain('existingOrder');
     expect(offered).toContain(JSON.stringify([PERSON, NAME]));
   });
 
@@ -178,7 +183,7 @@ describe('the questions a one-to-many dyad census asks', () => {
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'name',
     );
     await harness.user.selectOptions(
@@ -454,7 +459,7 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
       ...twoTypeStage({}),
       stage: {
         ...twoTypeStage({}).stage,
-        fields: { label: { 'en-US': 'One to Many Dyad Census' }, prompts: [] },
+        fields: { label: 'One to Many Dyad Census', prompts: [] },
       },
     });
     await harness.user.click(
@@ -775,8 +780,8 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       );
       await chooseAttributeById(
         harness.user,
-        attributeField('Attribute', group),
-        '@type',
+        attributeField('Sort by', group),
+        'nodeType',
       );
       within(within(group).getByRole('list', { name: 'Order of node types' }))
         .getByRole('button', { name: 'Reorder “person” (1 of 2)' })
@@ -787,7 +792,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       expect(saved?.[key]).toEqual([
         {
           id: expect.any(String),
-          property: '@type',
+          contextual: 'nodeType',
           order: [FAMILY_MEMBER, PERSON],
         },
       ]);
@@ -795,7 +800,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     },
   );
 
-  it('fits each order to the node types that it sorts when the prompt is opened and saved', async () => {
+  it('says that a node type order sorts nothing where the nodes are of one type, and saves once it is deleted', async () => {
     const personRule = {
       id: testId('sort-person'),
       type: PERSON,
@@ -804,7 +809,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     };
     const rule = {
       id: testId('type-order-rule'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(
@@ -815,10 +820,28 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       }),
     );
     await editPrompt(harness);
-    await screen.findByRole('region', { name: FOCAL_ORDER });
+    const focal = await screen.findByRole('region', { name: FOCAL_ORDER });
+    const list = await screen.findByRole('region', { name: LIST_ORDER });
 
     // The focal nodes are all people, so ordering them by node type orders
     // nothing. The listed nodes are of both types.
+    const reason =
+      'All of the nodes that this rule sorts have the same node type.';
+    expect(within(focal).getByText(reason)).toBeInTheDocument();
+    expect(within(list).queryByText(reason)).toBeNull();
+    const [, removeTypeOrder] = within(focal).getAllByRole('button', {
+      name: /^(Delete|Remove)/,
+    });
+    if (removeTypeOrder === undefined) throw new Error('No delete button.');
+    await harness.user.click(removeTypeOrder);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Delete item' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(focal).getAllByRole('combobox', { name: /^Sort by/ }),
+      ).toHaveLength(1),
+    );
     const saved = await saveAndClose(harness);
     expect(saved?.bucketSortOrder).toEqual([personRule]);
     expect(saved?.binSortOrder).toEqual([rule]);
@@ -827,7 +850,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
   it('drops a node type order that is left with one type when a type leaves an end', async () => {
     const rule = {
       id: testId('type-order-rule'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(
@@ -851,6 +874,56 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     expect(await saveAndClose(harness)).not.toHaveProperty('bucketSortOrder');
   });
 
+  it('keeps a rule by a function when a type leaves an end, and removes the rule about that type', async () => {
+    const used = testId('number-of-edges');
+    const functions = {
+      [used]: { function: 'numberOfEdges', about: 'node' },
+    };
+    const functionRule = {
+      id: testId('sort-number-of-edges'),
+      function: used,
+      direction: 'desc',
+    };
+    const harness = renderStageEditor(
+      twoTypeStage(
+        {
+          bucketSortOrder: [
+            {
+              id: testId('sort-family-member'),
+              type: FAMILY_MEMBER,
+              property: FAMILY_MEMBER_NAME,
+              direction: 'asc',
+            },
+            functionRule,
+          ],
+        },
+        { functions },
+      ),
+    );
+    await editPrompt(harness);
+    const group = await screen.findByRole('region', { name: FOCAL_ORDER });
+    expect(
+      within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+    ).toHaveLength(2);
+
+    await harness.user.click(
+      typesAt(FOCAL_TYPES).getByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(group).getAllByRole('combobox', { name: /^Sort by/ }),
+      ).toHaveLength(1),
+    );
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const stage = (await harness.submit())?.stageDocument ?? {};
+    expect(prompts(stage)[0]?.bucketSortOrder).toEqual([functionRule]);
+    expect(stage.functions).toEqual(functions);
+  });
+
   it('saves a rule about the second node type in the order of the list', async () => {
     const harness = renderStageEditor(twoTypeStage({}));
     await editPrompt(harness);
@@ -864,7 +937,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', group),
+      attributeField('Sort by', group),
       'fm_name',
     );
     await harness.user.selectOptions(

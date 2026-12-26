@@ -98,7 +98,7 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="warning">
+      <Alert variant="warning" className="my-0">
         <AlertTitle>
           {intl.formatMessage(messages.saveYourRecoveryCodes)}
         </AlertTitle>
@@ -118,10 +118,10 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
         ))}
       </div>
       <div className="flex gap-2">
-        <Button onClick={handleDownload}>
+        <Button size="sm" onClick={handleDownload}>
           {intl.formatMessage(messages.downloadAsText)}
         </Button>
-        <Button onClick={() => void handleCopy()}>
+        <Button size="sm" onClick={() => void handleCopy()}>
           {copied
             ? intl.formatMessage(messages.copyCopied)
             : intl.formatMessage(messages.copyCopyToClipboard)}

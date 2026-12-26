@@ -4,7 +4,7 @@ Synthetic network generation and interview-payload builder for Network Canvas pr
 
 ## Exports
 
-- `generateNetwork(params)` — pure function that produces an `NcNetwork` (plus stage metadata and step state) for a given protocol. Takes a single `GenerateNetworkParams` object: `codebook` and `stages` are required; `externalData`, `seed`, `simulateDropOut`, `respectSkipLogicAndFiltering`, `inProgressStageIndex`, and `config` are optional. Returns a `GenerateNetworkResult`.
+- `generateNetwork(params)` — pure function that produces an `NcNetwork` (plus stage metadata and step state) for a given protocol. Takes a single `GenerateNetworkParams` object: `codebook` and `stages` are required; `externalData`, `seed`, `simulateDropOut`, `respectSkipLogicAndFiltering`, `inProgressStageIndex`, `interviewId`, `protocolName`, and `config` are optional. Pass the `interviewId` and the `protocolName` that the interview will be saved with, so that rules that compare them give the same results as they do in the saved interview. Returns a `GenerateNetworkResult`.
 - `GenerateNetworkParams`, `GenerateNetworkResult` — the parameter and result types.
 - `GenerationConfig` — tuning constants (node counts, edge probabilities, drop-out factor, and the date relative date bounds resolve against). `params.config` takes a `Partial` of it.
 - `SyntheticDataConstraintError`, `ConstraintConflict` — the refusal `generateNetwork` throws, and the shape it carries. See below.
@@ -48,6 +48,10 @@ friends.addPrompt({
 
 const protocol = synth.getProtocol(); // protocol.localization is the declaration above
 ```
+
+## Dynamic attributes
+
+`addDynamicAttribute(owner, definition)`, `addCondition(owner, condition)` and `addFunction(owner, use)` add a dynamic attribute, and the conditions and functions that it reads, to a node type, an edge type, the participant or the interview. The `owner` is `{ entity: 'node', type }`, `{ entity: 'edge', type }`, `{ entity: 'ego' }` or `{ entity: 'interview' }`. Each method returns the `id` of what it added. Rules name a dynamic attribute by this id. In a string, use the name that `dynamicValueNameFor` from `@codaco/protocol-validation` returns.
 
 ## Family pedigree stages
 

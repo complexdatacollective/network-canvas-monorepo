@@ -19,7 +19,7 @@ import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import Section from '@codaco/fresco-ui/Section';
-import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
+import { fitRowsToNodeTypes } from '@codaco/protocol-builder-core/sections/node-type-rows';
 import {
   edgeTypeAllowsAnyPair,
   type FocalRole,
@@ -44,7 +44,6 @@ import type {
 } from '../../../form/rowDialog.tsx';
 import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
-import { fitSortRulesToNodeTypes } from '../../../sections/subject-picker/subjectReset.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import {
@@ -303,12 +302,12 @@ const messages = defineMessages({
     description:
       'Label of the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt.',
   },
-  focalOrderHint: {
-    id: 'protocolBuilder.censusPrompts.oneToManyFocalOrderHint',
+  focalRulesHint: {
+    id: 'protocolBuilder.censusPrompts.oneToManyFocalRulesHint',
     defaultMessage:
-      'Add one or more rules to set the order in which the focal nodes are shown. The asterisk property sorts nodes by the order in which they were created.',
+      'Add one or more rules to set the order in which the focal nodes are shown. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker.',
+      'Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
   listOrderTitle: {
     id: 'protocolBuilder.censusPrompts.oneToManyListOrderTitle',
@@ -329,12 +328,12 @@ const messages = defineMessages({
     description:
       'Label of the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt.',
   },
-  listOrderHint: {
-    id: 'protocolBuilder.censusPrompts.oneToManyListOrderHint',
+  listRulesHint: {
+    id: 'protocolBuilder.censusPrompts.oneToManyListRulesHint',
     defaultMessage:
-      'Add one or more rules to set the order of the nodes in the list. The asterisk property sorts nodes by the order in which they were created.',
+      'Add one or more rules to set the order of the nodes in the list. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker.',
+      'Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
   addSortRule: {
     id: 'protocolBuilder.censusPrompts.oneToManyAddSortRule',
@@ -375,7 +374,7 @@ const typesNamedBy = (rules: unknown): string[] =>
   Array.isArray(rules)
     ? rules.flatMap((rule: unknown) => {
         if (!isRecord(rule)) return [];
-        if (rule.property === NODE_TYPE_SORT_KEY) {
+        if (rule.contextual === 'nodeType') {
           return stringsOf(rule.order) ?? [];
         }
         return typeof rule.type === 'string' ? [rule.type] : [];
@@ -393,7 +392,7 @@ const sortRulesFittedTo = (
   types: readonly string[],
 ): Record<string, unknown> => {
   if (rules === undefined) return {};
-  const fitted = fitSortRulesToNodeTypes(
+  const fitted = fitRowsToNodeTypes(
     rules,
     without(typesNamedBy(rules), types),
     types,
@@ -690,11 +689,7 @@ function useKeepSelectionWorking(
       const removed = without(was, now);
       if (removed.length === 0) return;
       if (state.getFieldState(field) === undefined) return;
-      const fitted = fitSortRulesToNodeTypes(
-        state.getValue(field),
-        removed,
-        now,
-      );
+      const fitted = fitRowsToNodeTypes(state.getValue(field), removed, now);
       if (fitted !== undefined) state.setFieldValue(field, fitted);
     };
     fitOrder(FOCAL_ORDER_FIELD, before.selection.focal, next.focal);
@@ -894,7 +889,7 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
         title={intl.formatMessage(messages.focalOrderTitle)}
         description={intl.formatMessage(messages.focalOrderDescription)}
         label={intl.formatMessage(messages.focalOrderLabel)}
-        hint={intl.formatMessage(messages.focalOrderHint)}
+        hint={intl.formatMessage(messages.focalRulesHint)}
         addButtonLabel={intl.formatMessage(messages.addSortRule)}
         emptyStateMessage={intl.formatMessage(
           binMessages.bucketOrderEmptyState,
@@ -909,7 +904,7 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
         title={intl.formatMessage(messages.listOrderTitle)}
         description={intl.formatMessage(messages.listOrderDescription)}
         label={intl.formatMessage(messages.listOrderLabel)}
-        hint={intl.formatMessage(messages.listOrderHint)}
+        hint={intl.formatMessage(messages.listRulesHint)}
         addButtonLabel={intl.formatMessage(messages.addSortRule)}
         emptyStateMessage={intl.formatMessage(binMessages.binOrderEmptyState)}
         nodeTypes={sortTypes(selection.listed)}

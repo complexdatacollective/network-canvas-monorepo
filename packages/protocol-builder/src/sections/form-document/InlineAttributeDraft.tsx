@@ -60,7 +60,7 @@ type Written = Readonly<{ options: unknown; parameters: unknown }>;
  * than over the values that they replaced.
  *
  * A change that the codebook refuses, such as removing an option that a
- * Minimum selection rule needs, also stays on the screen, with the refusal
+ * Minimum number selected rule needs, also stays on the screen, with the refusal
  * under it. It is written again each time the attribute changes while the
  * refusal is shown, so that the change goes through once the cause is
  * settled (the minimum made smaller in the validation section of the same
@@ -201,7 +201,15 @@ function DraftWriter({
         Reflect.get(variable, 'parameters'),
       ),
     };
-    if (isEqual(draft, lastWritten.current)) return;
+    if (isEqual(draft, lastWritten.current)) {
+      // The change that was refused has been taken back, by Cancel or by
+      // hand, so there is nothing left to refuse or to write again.
+      if (refusedWith.current !== undefined) {
+        refusedWith.current = undefined;
+        onRefusal(undefined);
+      }
+      return;
+    }
     lastWritten.current = draft;
     const writing = {
       component,

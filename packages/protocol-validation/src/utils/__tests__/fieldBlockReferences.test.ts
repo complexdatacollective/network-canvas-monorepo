@@ -42,7 +42,7 @@ const twoFieldForm = () => ({
 const alterForm = (id: string, form = twoFieldForm()): Fields => ({
   id,
   type: 'AlterForm',
-  label: localized('About them'),
+  label: 'About them',
   subject: { entity: 'node', type: 'person' },
   form,
 });

@@ -7,12 +7,12 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { fixtureMessage } from '../../testing/i18n.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { REQUIRED } from '../requiredField.ts';
 import { createStageDraftProbe } from './stageDraftProbe.tsx';
 
@@ -20,7 +20,7 @@ import { createStageDraftProbe } from './stageDraftProbe.tsx';
 const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
 };
 
@@ -182,7 +182,7 @@ describe('StageEditorShell', () => {
 
   it('reports a section whose required field is empty as unfinished', async () => {
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
     });
 
     await waitFor(() => expect(harness.outline()).toHaveLength(2));
@@ -221,7 +221,7 @@ describe('StageEditorShell', () => {
     expect(written?.stageDocument).toEqual({
       id: harness.seeded.id,
       type: 'Information',
-      label: en('Welcome'),
+      label: 'Welcome',
       content: en('A new heading'),
     });
   });
@@ -310,7 +310,7 @@ describe('StageEditorShell', () => {
       );
     }
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
       sections: <RenameableSection />,
     });
     await waitFor(() =>
@@ -343,7 +343,7 @@ describe('StageEditorShell', () => {
 
   it('reports exactly one problem for a field that owns it', async () => {
     const harness = renderEditor({
-      fields: { label: en('Welcome') },
+      fields: { label: 'Welcome' },
     });
 
     expect(await harness.submit()).toBeNull();
@@ -1190,7 +1190,7 @@ describe('StageEditorShell', () => {
 
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
     expect(harness.protocolSections()[stageSection]).toEqual(before);

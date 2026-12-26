@@ -9,6 +9,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { LocalizedInputField } from '../fields/LocalizedStringField.tsx';
+import { useDefaultLanguageTextRule } from './defaultLanguageText.ts';
 import { REQUIRED } from './requiredField.ts';
 import { useStageEditorForm } from './stageEditorContext.ts';
 
@@ -42,6 +43,7 @@ export function WordingRow({
 }>) {
   const intl = useAppIntl();
   const { identity } = useStageEditorForm();
+  const defaultLanguageText = useDefaultLanguageTextRule();
   // The schema is walked once for each setting, not on every keystroke.
   const { dynamicValues, contextualValues } = useMemo(
     () => stageTextSiteAt(identity.type, setting.path.split('.')),
@@ -59,6 +61,9 @@ export function WordingRow({
       }
       initialValue={initialValue}
       required={REQUIRED}
+      {...(defaultLanguageText !== undefined && {
+        custom: defaultLanguageText,
+      })}
       {...(dynamicValues !== undefined && { dynamicValues })}
       {...(contextualValues !== undefined && { contextualValues })}
     />

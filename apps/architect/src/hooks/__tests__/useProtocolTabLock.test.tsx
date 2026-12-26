@@ -6,12 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
-import {
-  closeStageDraft,
-  publishStageDraft,
-  readStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
   setActiveProtocol,
@@ -22,6 +16,12 @@ import app, {
 } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
+import { openStage } from '~/protocolBuilder/editorDrafts';
+import {
+  closeStageDraft,
+  publishStageDraft,
+  useNestedDraft,
+} from '~/test/editorDrafts';
 import type { ProtocolTabLock } from '~/utils/protocolTabLock';
 
 import { useProtocolTabLock } from '../useProtocolTabLock';
@@ -104,11 +104,11 @@ const savedProtocol: CurrentProtocol = {
 const stage: Stage = {
   id: STAGE_ID,
   type: 'Information',
-  label: { en: 'A' },
+  label: 'A',
   content: { en: '# A' },
 };
 
-const editedStage: Stage = { ...stage, label: { en: 'A, edited' } };
+const editedStage: Stage = { ...stage, label: 'A, edited' };
 
 /** What the stage editor's chrome publishes while it is open and untouched. */
 const openPristineStageDraft = () => {
@@ -147,7 +147,7 @@ const openDirtyStageDraft = () => {
 // its own form store, so nothing about it reaches the stage draft or the
 // editing buffer; `dirty` is what its own predicate would report.
 const NestedEditor = ({ dirty }: { dirty: boolean }) => {
-  useNestedDraft(true, () => dirty);
+  useNestedDraft(() => dirty);
   return null;
 };
 
@@ -334,7 +334,7 @@ describe('useProtocolTabLock', () => {
     act(() => {
       fake.fireExclusivity(false);
     });
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
 
     await act(async () => {
       fake.fireExclusivity(true);
@@ -343,8 +343,8 @@ describe('useProtocolTabLock', () => {
 
     // The draft is still there, and still dirty: nothing was decided for the
     // researcher.
-    expect(readStageDraft().open).toBe(true);
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().open).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
     expect(refreshActiveProtocol).not.toHaveBeenCalled();
   });
 
@@ -437,7 +437,7 @@ describe('useProtocolTabLock', () => {
     act(() => {
       fake.fireExclusivity(false);
     });
-    expect(readStageDraft().dirty).toBe(false);
+    expect(openStage.getSnapshot().dirty).toBe(false);
 
     await act(async () => {
       fake.fireExclusivity(true);
@@ -515,7 +515,7 @@ describe('useProtocolTabLock', () => {
       await Promise.resolve();
     });
 
-    expect(readStageDraft().dirty).toBe(false);
+    expect(openStage.getSnapshot().dirty).toBe(false);
     expect(refreshActiveProtocol).toHaveBeenCalledTimes(1);
     expect(getProtocolLockState(store.getState())).toBe('owned');
   });
@@ -610,7 +610,7 @@ describe('useProtocolTabLock', () => {
     act(() => {
       fake.fireExclusivity(false);
     });
-    expect(readStageDraft().dirty).toBe(false);
+    expect(openStage.getSnapshot().dirty).toBe(false);
 
     await act(async () => {
       fake.fireExclusivity(true);
@@ -618,7 +618,7 @@ describe('useProtocolTabLock', () => {
     });
 
     expect(getProtocolLockState(store.getState())).toBe('reclaim-blocked');
-    expect(readStageDraft().open).toBe(true);
+    expect(openStage.getSnapshot().open).toBe(true);
     expect(mockBrowserNavigate).not.toHaveBeenCalled();
     expect(refreshActiveProtocol).not.toHaveBeenCalled();
   });

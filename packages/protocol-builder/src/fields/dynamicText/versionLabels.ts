@@ -1,116 +1,162 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
-import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
+import {
+  defineMessages,
+  type IntlShape,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
 import {
   isPluralCategory,
   type LocaleTag,
+  parseDynamicValueName,
   pluralValueExamples,
 } from '@codaco/protocol-validation';
 
 import {
   type ConditionVersionMeta,
   conditionVersionKey,
-  type InlineLogicLabels,
-  type InlineLogicMeta,
-  type LogicBlockMeta,
+  type ConditionalTextLabels,
+  type ConditionalTextMeta,
+  type ConditionalSectionMeta,
   MISSING_VERSION,
   OTHERWISE_VERSION,
 } from '../../localization/messageDocument.ts';
-import { logicOptionLabel } from './logicOptions.ts';
+import {
+  type ConditionReading,
+  shortConditionSentence,
+} from '../../rules/shortRuleSentence.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
 
 const versionLabelMessages = defineMessages({
+  title: {
+    id: 'protocolBuilder.inlineLogic.title',
+    defaultMessage: 'Conditional text',
+    description:
+      'Name of conditional text: words inside a sentence that change with the case, such as “Are you” for the participant and “Is this person” for anyone else. It is an item of a text editor’s Insert menu, which puts conditional text into a sentence, and the heading of its settings.',
+  },
+  sectionTitle: {
+    id: 'protocolBuilder.logicBlock.title',
+    defaultMessage: 'Conditional section',
+    description:
+      'Name of a conditional section: paragraphs or questions in a text that are shown only in some cases. It is the heading of the section in a text editor and wherever the text is shown with all of its cases.',
+  },
   ifRow: {
     id: 'protocolBuilder.dynamicText.ifRow',
-    defaultMessage: 'If: {rules}',
+    defaultMessage: 'If {rules}',
     description:
-      'Label of the first version of a dynamic attribute or a logic block with “If” logic: the version shown when its rules are met. rules is those rules as a phrase, such as “Age is more than 30” or “Friend exists and Close is true”.',
+      'Caption of the first case of conditional text or of a conditional section: the case applies when its rules are met. rules is those rules as a phrase, such as “Age is at least 18” or “Age is at least 18 and Employed is true”.',
   },
   ifNotRow: {
     id: 'protocolBuilder.dynamicText.ifNotRow',
-    defaultMessage: 'If not: {rules}',
+    defaultMessage: 'If not {rules}',
     description:
-      'Label of the first version of a dynamic attribute or a logic block with “If not” logic: the version shown when its rules are NOT met. rules is those rules as a phrase, such as “Age is more than 30”.',
+      'Caption of the first case of conditional text or of a conditional section: the case applies when its rules are NOT met. rules is those rules as a phrase, such as “Age is at least 18”.',
   },
   elseIfRow: {
     id: 'protocolBuilder.dynamicText.elseIfRow',
-    defaultMessage: 'Else if: {rules}',
+    defaultMessage: 'Else if {rules}',
     description:
-      'Label of a later version of a dynamic attribute or a logic block with “If” logic: the version shown when the versions above did not apply and these rules are met. rules is those rules as a phrase, such as “Age is more than 30”.',
+      'Caption of a later case of conditional text or of a conditional section: the case applies when none of the cases above does and its rules are met. rules is those rules as a phrase, such as “Age is at least 18”.',
   },
   elseIfNotRow: {
     id: 'protocolBuilder.dynamicText.elseIfNotRow',
-    defaultMessage: 'Else if not: {rules}',
+    defaultMessage: 'Else if not {rules}',
     description:
-      'Label of a later version of a dynamic attribute or a logic block with “If” logic: the version shown when the versions above did not apply and these rules are NOT met. rules is those rules as a phrase.',
+      'Caption of a later case of conditional text or of a conditional section: the case applies when none of the cases above does and its rules are NOT met. rules is those rules as a phrase, such as “Age is at least 18”.',
   },
   noRules: {
     id: 'protocolBuilder.dynamicText.noRules',
     defaultMessage: '(no rules yet)',
     description:
-      'Stands in for the rules of an “If” when it has none yet, in a label such as “If: (no rules yet)”.',
+      'Stands in for the rules of a case that has none yet, in a caption such as “If (no rules yet)”.',
+  },
+  answerRow: {
+    id: 'protocolBuilder.conditionalSection.answer',
+    defaultMessage: 'If {attribute} is {answer}',
+    description:
+      'Caption of a case of conditional text or of a conditional section that applies for one answer to an attribute. attribute is the name of the attribute, such as “Gender”, and answer is the label of the answer, such as “Woman”.',
   },
   otherwise: {
     id: 'protocolBuilder.dynamicText.versionOtherwise',
     defaultMessage: 'Otherwise',
     description:
-      'Label of the last version of a dynamic attribute or a logic block with “If” logic: the version shown when none of the versions above applied.',
+      'Label of the last case of conditional text, of a conditional section or of a dynamic attribute whose cases depend on rules: the case that applies when none of the cases above does.',
   },
   missing: {
     id: 'protocolBuilder.dynamicText.versionMissing',
-    defaultMessage: 'If not known',
+    defaultMessage: 'Not known',
     description:
-      'Label of the version of a dynamic attribute or a logic block that is shown when the attribute that it depends on has no answer, such as a question the participant skipped.',
+      'Label of the case that applies when the attribute that the cases depend on has no answer, such as when the participant skipped the question.',
   },
   otherAnswer: {
     id: 'protocolBuilder.dynamicText.versionOtherAnswer',
     defaultMessage: 'Any other answer',
     description:
-      'Label of the version of a dynamic attribute or a logic block that is shown for an answer that has no version of its own.',
+      'Label of the case that applies for each answer that has no case of its own.',
+  },
+  otherNumber: {
+    id: 'protocolBuilder.inlineLogic.otherNumber',
+    defaultMessage: 'Any other number',
+    description:
+      'Label of the case that applies for each number that has no case of its own, such as every number except 1.',
   },
   ifCase: {
     id: 'protocolBuilder.inlineLogic.ifCase',
     defaultMessage: 'If',
     description:
-      'Heading of the first version of inline logic with “If” logic: the wording shown when its rules are met. Inline logic is wording inside a sentence that changes with the case.',
+      'Heading of the first case, which applies when its rules are met. The rules are shown beside it. It is also a choice in a control, with “If not”.',
   },
   ifNotCase: {
     id: 'protocolBuilder.inlineLogic.ifNotCase',
     defaultMessage: 'If not',
     description:
-      'Heading of the first version of inline logic with “If not” logic: the wording shown when its rules are NOT met.',
+      'Heading of the first case, which applies when its rules are NOT met. The rules are shown beside it. It is also a choice in a control, with “If”.',
   },
   elseIfCase: {
     id: 'protocolBuilder.inlineLogic.elseIfCase',
     defaultMessage: 'Else if',
     description:
-      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are met.',
+      'Heading of a later case, which applies when none of the cases above does and its rules are met. The rules are shown beside it. It is also a choice in a control, with “Else if not”.',
   },
   elseIfNotCase: {
     id: 'protocolBuilder.inlineLogic.elseIfNotCase',
     defaultMessage: 'Else if not',
     description:
-      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are NOT met.',
+      'Heading of a later case, which applies when none of the cases above does and its rules are NOT met. The rules are shown beside it. It is also a choice in a control, with “Else if”.',
   },
   numbers: {
     id: 'protocolBuilder.dynamicText.versionNumbers',
     defaultMessage: 'When it is {numbers}',
     description:
-      'Label of the version of a logic block that is shown for some numbers. numbers lists examples of those numbers, in the language being edited, such as “1” or “0, 2, 3, …”.',
+      'Label of a case that applies for some numbers. numbers lists examples of those numbers, in the language being edited, such as “1” or “0, 2, 3, …”.',
   },
 });
+
+/** The name of conditional text, where it is put in and in its settings. */
+export const conditionalTextTitle = versionLabelMessages.title;
+
+/** The name of a conditional section, in its heading. */
+export const conditionalSectionTitle = versionLabelMessages.sectionTitle;
 
 /** How many examples a number version's label gives. */
 const EXAMPLE_COUNT = 3;
 
-/** “When it is 1”, “When it is 0, 2, 3, …”: a plural category's numbers. */
+/**
+ * “When it is 1”, “When it is 2, 3, 4, …”: a plural category's numbers. The
+ * last category is “Any other number” in a language that has others.
+ */
 const numberVersionLabel = (
   intl: IntlShape,
   locale: LocaleTag,
   category: string,
 ): string => {
-  const counts =
-    [...pluralValueExamples(locale)].find(([key]) => key === category)?.[1] ??
-    [];
+  const examples = pluralValueExamples(locale);
+  if (category === 'other' && examples.size > 1) {
+    return intl.formatMessage(versionLabelMessages.otherNumber);
+  }
+  const counts = [...examples].find(([key]) => key === category)?.[1] ?? [];
   const shown = counts
     .slice(0, EXAMPLE_COUNT)
     .map((count) => intl.formatNumber(count));
@@ -122,145 +168,231 @@ const numberVersionLabel = (
   });
 };
 
-/** What labels a condition version needs: its rules as a phrase. */
-type ConditionLabelSources = Readonly<{
+/** What the label of a case of any kind needs. */
+type CaseLabelSources = Readonly<{
   intl: IntlShape;
-  /** The condition's rules as one phrase; empty for one with no rules. */
-  conditionSentence: (conditionId: string) => string;
-  /** Whether a condition is still declared beside the text. */
-  hasCondition: (conditionId: string) => boolean;
+  naming: ValueNaming;
+  locale: LocaleTag;
 }>;
 
-/** “If: …”, “Else if not: …”: the label of the condition version at `index`. */
-const conditionVersionLabel = (
-  { intl, conditionSentence, hasCondition }: ConditionLabelSources,
-  conditionVersion: ConditionVersionMeta,
-  index: number,
-): string => {
-  const sentence = hasCondition(conditionVersion.conditionId)
-    ? conditionSentence(conditionVersion.conditionId)
-    : intl.formatMessage(valueNamingMessages.deletedCondition);
-  const rules =
-    sentence === ''
-      ? intl.formatMessage(versionLabelMessages.noRules)
-      : sentence;
-  const message =
-    conditionVersion.when === 'notMet'
-      ? index === 0
-        ? versionLabelMessages.ifNotRow
-        : versionLabelMessages.elseIfNotRow
-      : index === 0
-        ? versionLabelMessages.ifRow
-        : versionLabelMessages.elseIfRow;
-  return intl.formatMessage(message, { rules });
-};
-
-export type VersionLabelSources = ConditionLabelSources &
-  Readonly<{ naming: ValueNaming; locale: LocaleTag }>;
+/** What the caption of a case needs: its rules as a phrase too. */
+export type CaseCaptionSources = CaseLabelSources &
+  Readonly<{
+    /** The condition's rules, and what they are read with. */
+    conditionReading: (conditionId: string) => ConditionReading;
+    /** The conditions of the text's owner: a deleted one is not among them. */
+    conditions: Readonly<Record<string, unknown>>;
+  }>;
 
 /**
- * What a branch of a logic block is called: its rules, an answer, “If not
- * known”, “Any other answer”, or the numbers it is for. An answer is the
- * option's label as the protocol words it, in its own language; the rest
- * are the interface's words (`interfaceLanguage` draws each in its
- * language).
+ * What the case `key` is called where its cases depend on an attribute: an
+ * answer, “Any other answer”, the numbers that it is for, “Any other
+ * number”, or “Not known”. An answer is the option's label as the protocol
+ * words it, in its own language; the rest are the interface's words.
  */
-export const logicVersionLabel = (
-  sources: VersionLabelSources,
-  meta: LogicBlockMeta,
-  key: string,
-  conditionVersion: ConditionVersionMeta | undefined,
-  versionIndex: number,
-): PresentationalText => {
-  const { intl, naming, locale } = sources;
-  if (key === MISSING_VERSION)
-    return intl.formatMessage(versionLabelMessages.missing);
-  switch (meta.kind) {
-    case 'conditions':
-      return conditionVersion === undefined || key === OTHERWISE_VERSION
-        ? intl.formatMessage(versionLabelMessages.otherwise)
-        : conditionVersionLabel(sources, conditionVersion, versionIndex);
-    case 'answers':
-      return key === OTHERWISE_VERSION
-        ? (naming.otherAnswerLabel(meta.value) ??
-            intl.formatMessage(versionLabelMessages.otherAnswer))
-        : (naming.answerLabel(meta.value, key) ?? key);
-    case 'number':
-    default:
-      return isPluralCategory(key)
-        ? numberVersionLabel(intl, locale, key)
-        : key;
-  }
-};
-
-/**
- * What a version of inline logic is called, as its heading in the logic's
- * settings: “If”, “Else if”, “Otherwise”, an answer, “If not known”, “Any
- * other answer”, or the numbers it is for. The rules themselves are shown
- * beside the heading, so it does not repeat them. An answer is in its own
- * language, as `logicVersionLabel` says.
- */
-const inlineLogicVersionLabel = (
-  {
-    intl,
-    naming,
-    locale,
-  }: Pick<VersionLabelSources, 'intl' | 'naming' | 'locale'>,
-  meta: InlineLogicMeta,
+const valueCaseLabel = (
+  { intl, naming, locale }: CaseLabelSources,
+  meta: Extract<ConditionalSectionMeta, { value: string }>,
   key: string,
 ): PresentationalText => {
   if (key === MISSING_VERSION) {
     return intl.formatMessage(versionLabelMessages.missing);
   }
-  switch (meta.kind) {
-    case 'conditions': {
-      const index = meta.conditionVersions.findIndex(
-        ({ conditionId }) => conditionVersionKey(conditionId) === key,
-      );
-      const conditionVersion = meta.conditionVersions[index];
-      if (conditionVersion === undefined) {
-        return intl.formatMessage(versionLabelMessages.otherwise);
-      }
-      const notMet = conditionVersion.when === 'notMet';
-      return intl.formatMessage(
-        index === 0
-          ? notMet
-            ? versionLabelMessages.ifNotCase
-            : versionLabelMessages.ifCase
-          : notMet
-            ? versionLabelMessages.elseIfNotCase
-            : versionLabelMessages.elseIfCase,
-      );
-    }
-    case 'answers':
-      return key === OTHERWISE_VERSION
-        ? (naming.otherAnswerLabel(meta.value) ??
-            intl.formatMessage(versionLabelMessages.otherAnswer))
-        : (naming.answerLabel(meta.value, key) ?? key);
-    case 'number':
-    default:
-      return isPluralCategory(key)
-        ? numberVersionLabel(intl, locale, key)
-        : key;
+  if (meta.kind === 'answers') {
+    return key === OTHERWISE_VERSION
+      ? (naming.otherAnswerLabel(meta.value) ??
+          intl.formatMessage(versionLabelMessages.otherAnswer))
+      : (naming.answerLabel(meta.value, key) ?? key);
   }
+  return isPluralCategory(key) ? numberVersionLabel(intl, locale, key) : key;
 };
 
 /**
- * What researcher text calls its inline logic (`InlineLogicLabels`): the
- * logic's name in the Logic control, and each version's heading.
+ * When a case applies, in words that need nothing beside them: “If Age is at
+ * least 18”, “If Gender is Woman”, “Otherwise”, “Not known”. It is one message
+ * and what goes in its places, which `logicCaseCaption` writes and
+ * `CaseCaption` draws, or a label that is whole already.
  */
-export const inlineLogicLabels = (
-  sources: Pick<VersionLabelSources, 'intl' | 'naming' | 'locale'>,
-): InlineLogicLabels => ({
-  logicLabel: (meta) =>
-    logicOptionLabel(
-      sources.intl,
-      meta.kind === 'conditions'
-        ? meta.conditionVersions[0]?.when === 'notMet'
-          ? 'ifNot'
-          : 'if'
-        : meta.kind,
-      'wording',
-    ),
-  versionLabel: (meta, key) => inlineLogicVersionLabel(sources, meta, key),
+export type CaptionOfCase =
+  | Readonly<{ kind: 'label'; label: PresentationalText }>
+  | Readonly<{
+      kind: 'rules';
+      message: MessageDescriptor;
+      conditionId: string;
+    }>
+  | Readonly<{
+      kind: 'answer';
+      message: MessageDescriptor;
+      /** The name of the value whose answer it is. */
+      value: string;
+      answer: PresentationalText;
+    }>;
+
+const sentenceOf = (intl: IntlShape, condition: ConditionReading): string =>
+  shortConditionSentence(intl, condition, condition.reading);
+
+/** “If Age is at least 18”, “Else if not …”: the caption of a case by rules. */
+const captionOfRules = (
+  { intl, conditionReading, conditions }: CaseCaptionSources,
+  { conditionId, when }: ConditionVersionMeta,
+  index: number,
+): CaptionOfCase => {
+  const notMet = when === 'notMet';
+  const message =
+    index === 0
+      ? notMet
+        ? versionLabelMessages.ifNotRow
+        : versionLabelMessages.ifRow
+      : notMet
+        ? versionLabelMessages.elseIfNotRow
+        : versionLabelMessages.elseIfRow;
+  const inPlaceOfRules = !Object.hasOwn(conditions, conditionId)
+    ? valueNamingMessages.deletedCondition
+    : sentenceOf(intl, conditionReading(conditionId)) === ''
+      ? versionLabelMessages.noRules
+      : undefined;
+  return inPlaceOfRules === undefined
+    ? { kind: 'rules', message, conditionId }
+    : {
+        kind: 'label',
+        label: intl.formatMessage(message, {
+          rules: intl.formatMessage(inPlaceOfRules),
+        }),
+      };
+};
+
+/**
+ * The one caption of a case wherever its settings are not shown with it.
+ * `conditionVersion` is what a case by rules records, and `index` its place
+ * among those cases.
+ */
+export const captionOfCase = (
+  sources: CaseCaptionSources,
+  meta: ConditionalSectionMeta,
+  key: string,
+  conditionVersion: ConditionVersionMeta | undefined,
+  index: number,
+): CaptionOfCase => {
+  if (meta.kind === 'conditions') {
+    return conditionVersion === undefined
+      ? {
+          kind: 'label',
+          label: sources.intl.formatMessage(versionLabelMessages.otherwise),
+        }
+      : captionOfRules(sources, conditionVersion, index);
+  }
+  const label = valueCaseLabel(sources, meta, key);
+  // The cases of a contextual value are named in full already.
+  const namesAnswer =
+    meta.kind === 'answers' &&
+    key !== MISSING_VERSION &&
+    key !== OTHERWISE_VERSION &&
+    parseDynamicValueName(meta.value)?.kind !== 'contextual';
+  return namesAnswer
+    ? {
+        kind: 'answer',
+        message: versionLabelMessages.answerRow,
+        value: meta.value,
+        answer: label,
+      }
+    : { kind: 'label', label };
+};
+
+/** The caption of a case (`captionOfCase`) as a string. */
+const logicCaseCaption = (
+  { intl, naming, conditionReading }: CaseCaptionSources,
+  caption: CaptionOfCase,
+): PresentationalText => {
+  switch (caption.kind) {
+    case 'rules':
+      return intl.formatMessage(caption.message, {
+        rules: sentenceOf(intl, conditionReading(caption.conditionId)),
+      });
+    case 'answer':
+      return intl.formatMessage(caption.message, {
+        attribute: presentationalTextValue(naming.recordedLabel(caption.value)),
+        answer: presentationalTextValue(caption.answer),
+      });
+    case 'label':
+    default:
+      return caption.label;
+  }
+};
+
+/** What selects the case `key` by rules, and its place among such cases. */
+const conditionVersionIn = (
+  meta: Extract<ConditionalTextMeta, { kind: 'conditions' }>,
+  key: string,
+) => {
+  const index = meta.conditionVersions.findIndex(
+    ({ conditionId }) => conditionVersionKey(conditionId) === key,
+  );
+  return { conditionVersion: meta.conditionVersions[index], index };
+};
+
+/**
+ * The caption (`captionOfCase`) of the case `key` of conditional text as a
+ * string, for the tooltip of its pill, which the editor draws. The text records
+ * the conditions of all of its cases in its `meta`.
+ */
+export const conditionalTextCaseCaption = (
+  sources: CaseCaptionSources,
+  meta: ConditionalTextMeta,
+  key: string,
+): PresentationalText => {
+  const { conditionVersion, index } =
+    meta.kind === 'conditions'
+      ? conditionVersionIn(meta, key)
+      : { conditionVersion: undefined, index: 0 };
+  return logicCaseCaption(
+    sources,
+    captionOfCase(sources, meta, key, conditionVersion, index),
+  );
+};
+
+/**
+ * What the case of conditional text is called beside its settings: “If”,
+ * “Else if not”, “Otherwise”, or what `valueCaseLabel` says. The rules
+ * themselves are shown beside it, so it does not repeat them.
+ */
+const caseHeading = (
+  sources: CaseLabelSources,
+  meta: ConditionalTextMeta,
+  key: string,
+): PresentationalText => {
+  if (meta.kind !== 'conditions') return valueCaseLabel(sources, meta, key);
+  const { conditionVersion, index } = conditionVersionIn(meta, key);
+  return conditionVersion === undefined
+    ? sources.intl.formatMessage(versionLabelMessages.otherwise)
+    : ruleCaseHeading(sources.intl, conditionVersion.when, index);
+};
+
+/**
+ * “If”, “If not”, “Else if” or “Else if not”: the heading of the case by
+ * rules at `index`, and the choices that its settings offer.
+ */
+export const ruleCaseHeading = (
+  intl: IntlShape,
+  when: ConditionVersionMeta['when'],
+  index: number,
+): string =>
+  intl.formatMessage(
+    index === 0
+      ? when === 'notMet'
+        ? versionLabelMessages.ifNotCase
+        : versionLabelMessages.ifCase
+      : when === 'notMet'
+        ? versionLabelMessages.elseIfNotCase
+        : versionLabelMessages.elseIfCase,
+  );
+
+/**
+ * What researcher text calls its conditional text (`ConditionalTextLabels`): the name
+ * of conditional text, and the heading of each case.
+ */
+export const conditionalTextLabels = (
+  sources: CaseLabelSources,
+): ConditionalTextLabels => ({
+  logicLabel: () => sources.intl.formatMessage(conditionalTextTitle),
+  versionLabel: (meta, key) => caseHeading(sources, meta, key),
 });

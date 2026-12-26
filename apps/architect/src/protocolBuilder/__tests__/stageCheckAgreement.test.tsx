@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -23,7 +26,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import { testId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -31,25 +33,24 @@ import {
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
-import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import StageEditorChrome, {
   StageEditorHeader,
 } from '~/components/StageEditor/StageEditorChrome';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { getProtocol } from '~/selectors/protocol';
 
 import type { ArchitectStore } from '../architectStore';
-import { useArchitectClient } from '../useArchitectClient';
 
 /**
  * The stage editor's one check against what Architect then stores.
  *
  * The check judges a protocol it assembles itself: the stage as the form
  * holds it, placed and pruned as a save would leave it. Architect's own
- * validation (`validateProtocolAsync`, which raises the Misconfigured
- * Protocol dialog) judges the protocol that the save actually left. The two
+ * validation (`validateProtocolAsync`, which raises the Protocol Validation
+ * Failed dialog) judges the protocol that the save actually left. The two
  * have to agree, or a save the check accepted is refused afterwards, and the
  * researcher has no way back. So for every stage of the all-interfaces
  * fixture, saved through Architect's own host into its store: the check
@@ -92,15 +93,16 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
           problems={context.problems}
           check={context.check}
           elsewhere={context.elsewhere}
+          history={context.history}
           outlineHost={null}
           onCancel={() => undefined}
         />
       </>
     );
   };
-  const header = () => <StageEditorHeader stageId={stageId} />;
-  function Editor({ store }: Readonly<{ store: ArchitectStore }>) {
-    const { adapter } = useArchitectClient(store, 'Another tab');
+  const header = () => <StageEditorHeader />;
+  function Editor() {
+    const { adapter } = useEditorHost();
     return (
       <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
         <StageEditor
@@ -108,7 +110,6 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
           formId={FORM_ID}
           actions={chrome}
           header={header}
-          registry={architectStageEditors}
         />
       </ProtocolBuilder>
     );
@@ -122,9 +123,13 @@ const mount = (protocol: CurrentProtocol, stageId: string) => {
   store.dispatch(setActiveProtocol(protocol));
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <Editor store={store} />
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <ArchitectEditorHostProvider>
+            <Editor />
+          </ArchitectEditorHostProvider>
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
   return {
@@ -179,7 +184,7 @@ describe('the check and what Architect stores', () => {
     'agree about the fixture stage %s',
     async (stageId) => {
       const { store, check } = mount(fixture, stageId);
-      const label = storedStage(store, stageId)?.label[LANGUAGE] ?? '';
+      const label = storedStage(store, stageId)?.label ?? '';
 
       await rename(' 2');
       // The result for exactly the draft on screen, as Preview asks for it.
@@ -190,7 +195,7 @@ describe('the check and what Architect stores', () => {
       await userEvent.click(await finishedEditing());
 
       await waitFor(() =>
-        expect(storedStage(store, stageId)?.label[LANGUAGE]).toBe(`${label} 2`),
+        expect(storedStage(store, stageId)?.label).toBe(`${label} 2`),
       );
       const saved = getProtocol(store.getState());
       expect((await validateProtocol(saved, { draft: true })).success).toBe(
@@ -295,7 +300,7 @@ describe('a save refused for problems in the stage and elsewhere', () => {
       within(elsewhere)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([expect.stringMatching(/^Stage \d+: Categorical Bin/)]);
+    ).toEqual([expect.stringMatching(/^Stage “Categorical Bin”/)]);
     expect(getProtocol(store.getState())).toBe(before);
   });
 });

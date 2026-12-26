@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { testId, testTypeId, testVariableId } from '../../__tests__/testIds.ts';
 import {
+  PERSON as PERSON_TYPE,
+  problemsOf,
+  protocolWithDefinitions,
+} from '../../schemas/9/__tests__/codebookFixtures.ts';
+import {
   dynamicValueNameFor,
   optionCaseKey,
 } from '../../schemas/9/dynamic-values.ts';
-import { withoutRemovedOptionVersions } from '../removedOptionVersions.ts';
+import { createBaseProtocol } from '../../utils/test-utils.ts';
+import {
+  codebookOptionOwners,
+  withoutRemovedOptionVersions,
+  withoutVersionsForRemovedOptions,
+} from '../removedOptionVersions.ts';
 
 const MOOD_ID = testVariableId('mood');
 const CLOSE_ID = testVariableId('close');
@@ -81,7 +91,7 @@ const protocolWith = (
 const information = (content: Record<string, string>) => ({
   id: testId('stage/information'),
   type: 'Information',
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   content,
 });
 
@@ -128,7 +138,7 @@ describe('withoutRemovedOptionVersions', () => {
         {
           id: testId('stage/form'),
           type: 'AlterForm',
-          label: { en: 'About them' },
+          label: 'About them',
           subject: { entity: 'node', types: [PERSON] },
           form: {
             fields: [
@@ -171,40 +181,102 @@ describe('withoutRemovedOptionVersions', () => {
     );
     expect(withoutRemovedOptionVersions(protocol, MOOD_ID, [])).toBe(protocol);
   });
+});
 
-  it('removes the versions that the text of a node type’s dynamic attribute and own Label write for a deleted option', () => {
-    const attributeId = testId('closeness wording');
-    const text = (closeVersion: string) =>
-      `{${NODE_CLOSE}, select, missing {someone}${closeVersion} other {someone}}`;
-    const withNear = { en: text(` ${near} {someone close}`) };
-    const protocol = protocolWith([]);
-    const person = protocol.codebook.node[PERSON];
-    const withDefinition = {
-      ...protocol,
-      codebook: {
-        ...protocol.codebook,
-        node: {
-          [PERSON]: {
-            ...person,
-            label: withNear,
-            dynamicAttributes: {
-              [attributeId]: { name: 'Closeness', text: withNear },
+describe('the options of dynamic attributes', () => {
+  const GROUP = testId('group');
+  const WAVE = testId('wave');
+  const CONDITION = testId('wave condition');
+  const CHILD = testId('option/child');
+  const ADULT = testId('option/adult');
+  const ELDER = testId('option/elder');
+  const LABELS = new Map<string, string>([
+    [CHILD, 'Child'],
+    [ADULT, 'Adult'],
+    [ELDER, 'Elder'],
+  ]);
+  const group = dynamicValueNameFor({
+    kind: 'interviewDynamicAttribute',
+    id: GROUP,
+  });
+  const [stage] = createBaseProtocol().stages;
+  const protocolWithOptions = (options: readonly string[]) =>
+    protocolWithDefinitions({
+      interview: {
+        conditions: {
+          [CONDITION]: {
+            rules: [
+              {
+                type: 'interview',
+                id: testId('wave rule'),
+                options: { attribute: WAVE, operator: 'EXISTS' },
+              },
+            ],
+          },
+        },
+        dynamicAttributes: {
+          [WAVE]: { name: 'Wave', type: 'number', value: { number: 1 } },
+          [GROUP]: {
+            name: 'Group',
+            type: 'categorical',
+            options: options.map((id) => ({
+              id,
+              value: id,
+              label: { en: LABELS.get(id) ?? '' },
+            })),
+            value: {
+              cases: [
+                {
+                  conditionId: CONDITION,
+                  when: 'met',
+                  value: { option: ADULT },
+                },
+              ],
             },
           },
         },
       },
-    };
+      stages: [
+        {
+          ...stage,
+          prompts: [
+            {
+              id: testId('prompt'),
+              text: {
+                en: `Who{${group}, select, missing {} ${optionCaseKey(CHILD)} { is young} ${optionCaseKey(ADULT)} { is old} other {}}?`,
+              },
+            },
+          ],
+        },
+      ],
+    });
 
-    const pruned = withoutRemovedOptionVersions(withDefinition, CLOSE_ID, [
-      NEAR,
-    ]);
+  it('of the interview are removed from a prompt that chooses by one, and the protocol is valid', () => {
+    const before = protocolWithOptions([CHILD, ADULT, ELDER]);
+    const after = protocolWithOptions([ADULT, ELDER]);
+    expect(problemsOf(before)).toEqual([]);
+    expect(problemsOf(after)).not.toEqual([]);
+    const saved = withoutVersionsForRemovedOptions(
+      after,
+      codebookOptionOwners(before.codebook),
+      codebookOptionOwners(after.codebook),
+    );
+    expect(problemsOf(saved)).toEqual([]);
+    expect(JSON.stringify(saved.stages)).toContain(
+      `missing {} ${optionCaseKey(ADULT)} { is old} other {}`,
+    );
+  });
 
-    const without = { en: text('') };
-    expect(pruned.codebook.node[PERSON]?.label).toEqual(without);
-    expect(
-      pruned.codebook.node[PERSON]?.dynamicAttributes[attributeId],
-    ).toEqual({ name: 'Closeness', text: without });
-    // A copy: the protocol it was given is left as it was.
-    expect(withNear.en).toContain(near);
+  it('has the participant, every node and edge type and the interview as the owners of options', () => {
+    const { codebook } = protocolWithOptions([ADULT, ELDER]);
+    const owners = codebookOptionOwners(codebook);
+    expect(owners).toContain(codebook.ego);
+    expect(owners).toContain(
+      Object.entries(codebook.node).find(([id]) => id === PERSON_TYPE)?.[1],
+    );
+    expect(owners).toHaveLength(
+      Object.keys(codebook.node).length + Object.keys(codebook.edge).length + 2,
+    );
+    expect(codebookOptionOwners(undefined)).toEqual([]);
   });
 });

@@ -2,6 +2,10 @@ import { act, screen, within } from '@testing-library/react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { escapeMessageText } from '@codaco/protocol-validation';
 
 import { sharedWording } from '../../../sections/supplied-wording/sharedWording.tsx';
@@ -12,7 +16,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import { mountedAs } from '../../__tests__/formEditorHarness.tsx';
 import { networkComposerStageEditor } from '../NetworkComposerStageEditor.ts';
 import { composerConnections } from '../sections/composerConnections.tsx';
@@ -120,7 +123,7 @@ export const composerHolding = (fields: SectionDoc) => ({
     id: testId('composer-under-test'),
     type: 'NetworkComposer' as const,
     fields: {
-      label: { 'en-US': 'Network Composer' },
+      label: 'Network Composer',
       nodes: [personEntry()],
       layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
@@ -388,7 +391,7 @@ export const composerInAnotherStage = (
   const second: SectionDoc = {
     ...composer,
     id,
-    label: { 'en-US': 'Second composer' },
+    label: 'Second composer',
     edges: [],
     // One node entry, of the given type or of the person type, asking `fields`.
     nodes: [

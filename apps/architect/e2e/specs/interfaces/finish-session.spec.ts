@@ -3,7 +3,7 @@ import { emptyProtocol } from '../../fixtures/seed.js';
 import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readStageJson } from '../../helpers/read-store.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
-import { Timeline } from '../../pageobjects/timeline.js';
+import { StagesMap } from '../../pageobjects/stages-map.js';
 
 /**
  * Every protocol is made with a finish stage, and keeps at least one. A
@@ -23,7 +23,7 @@ test('edits the finish stage a new protocol starts with', async ({
     throw new Error('Expected a new protocol to have a finish stage');
   await seed(protocol);
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage('Finish Interview');
+  await new StagesMap(architectPage).openStage('Finish Interview');
 
   const editor = new StageEditor(architectPage);
   await editor.setStageName('Not eligible');
@@ -63,7 +63,7 @@ test('edits the finish stage a new protocol starts with', async ({
   }
   expect(stage).toMatchObject({
     id: seeded.id,
-    label: { en: 'Not eligible' },
+    label: 'Not eligible',
     mode: 'confirmation',
     // The text was a heading, and typing over it keeps it one.
     content: { en: '# This study is not looking for more people like you.' },

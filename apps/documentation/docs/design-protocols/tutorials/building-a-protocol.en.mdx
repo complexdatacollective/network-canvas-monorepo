@@ -47,7 +47,7 @@ This article covers the steps for building a protocol, from adding your first st
 
 You will begin by configuring an Information interface.
 
-Click the **add new stage** button. A screen appears showing a menu of all available Interfaces within the app. Interfaces are grouped together by type, with the example below showing all available name generators.
+<AppOnly app="current">On the **Stages** page, point to the line above the "Finish Interview" stage, and click the button with a plus sign that appears on the line.</AppOnly><AppOnly app="classic">Click the **add new stage** button.</AppOnly> A screen appears showing a menu of all available Interfaces within the app. Interfaces are grouped together by type, with the example below showing all available name generators.
 
 <Screenshot axis="architect" name="add-a-stage"></Screenshot>
 
@@ -59,17 +59,17 @@ Selecting an Interface will open the stage editor, which is where the configurat
 
 ### Setting the stage name
 
-All stages have a name, which appears next to the stage icon in the timeline and helps you quickly differentiate between stages of the same type. Enter "Welcome" under **Stage Name**. When creating your own protocols, use a consistent system for naming your stages.
+All stages have a name, which appears <AppOnly app="current">on the map of the stages</AppOnly><AppOnly app="classic">next to the stage icon in the timeline</AppOnly> and helps you quickly differentiate between stages of the same type. Enter "Welcome" under **Stage Name**. When creating your own protocols, use a consistent system for naming your stages.
 
 <AppOnly app="current">
 
 ### Writing the page
 
-The **Content** section contains what participants will see on this screen. You write it as one piece of text in the **Rich Text** editor. Type "Welcome to the Sample Protocol" on the first line. With the cursor still on that line, choose **Heading 1** from the list of text styles in the editor's toolbar to make it the page's heading. Next, on the lines below it, add the information that you want to show on the screen.
+The **Configure content** section contains what participants will see on this screen. You write it as one piece of text in the **Create or edit content** editor. Type "Welcome to the Sample Protocol" on the first line. With the cursor still on that line, choose **Heading 1** from the list of text styles in the editor's toolbar to make it the page's heading. Next, on the lines below it, add the information that you want to show on the screen.
 
 ### Adding images, video and audio
 
-A page can also show images, video and audio. To add one, place the cursor where it should go and choose **Insert image**, **Insert video** or **Insert audio** in the editor's toolbar. Then choose the file, either from a location on your device or from the [resource library](/en/design-protocols/key-concepts/resources). The file is added to the text as a block, which you can drag to another place. To open the settings of a block, select the block, and then choose its settings button or press Enter. In the settings, you can write a **Description** for participants who use a screen reader. To change the size of an image or a video, select it and drag the handle at its bottom corner.
+A page can also show images, video and audio. To add one, place the cursor where it should go, choose **Insert** in the editor's toolbar, and then choose **Image**, **Video** or **Audio**. Then choose the file, either from a location on your device or from the [resource library](/en/design-protocols/key-concepts/resources). The file is added to the text as a block, which you can drag to another place. To open the settings of a block, select the block, and then choose its settings button or press Enter. In the settings, you can write a **Description** for participants who use a screen reader. To change the size of an image or a video, select it and drag the handle at its bottom corner.
 
 </AppOnly>
 
@@ -93,7 +93,7 @@ This tutorial will not cover the configuration of each Information interface inc
 
 <AppOnly app="current">
 
-Once you have added all resources for this stage, click **Finished Editing**. This saves your stage and returns you to the timeline view where your newly configured stage is now visible.
+Once you have added all resources for this stage, click **Finished Editing**. This saves your stage and returns you to the **Stages** page, where the map now shows your new stage.
 
 </AppOnly>
 
@@ -107,15 +107,15 @@ Once you have added all resources for this stage, click the **Save and Return** 
 
 ## Creating name generators
 
-You will now create three separate name generator stages, which appear as stages 4, 6, and 8 in the sample protocol. The first one uses a Quick Add Name Generator, followed by one that utilizes a side panel, and finally a name generator that uses forms.
+You will now create three separate name generator stages. The first one uses a Quick Add Name Generator, followed by one that utilizes a side panel, and finally a name generator that uses forms.
 
 ## Name Generator using Quick Add
 
-First, within the timeline view, click the **add a stage** button. From the interface menu, select the **Name Generator (using Quick Add)** interface. When the new stage opens, define a stage name as you did for the previous stage.
+First, <AppOnly app="current">point to the line below the "Welcome" stage, and click the button with a plus sign</AppOnly><AppOnly app="classic">within the timeline view, click the **add a stage** button</AppOnly>. From the interface menu, select the **Name Generator (using Quick Add)** interface. When the new stage opens, define a stage name as you did for the previous stage.
 
 ### Creating a new node type
 
-Before you can continue, you must tell Architect which type of node this interface will create. Since this is your first name generator, you have no node types defined yet. <AppOnly app="current">Click **Create new node type**, under the node type picker, to begin the process of creating one.</AppOnly><AppOnly app="classic">Click the **Create New Node Type** button to begin the process of creating one.</AppOnly>
+Before you can continue, you must tell Architect which type of node this interface will create. Since this is your first name generator, you have no node types defined yet. <AppOnly app="current">Click **Create new**, under the node type picker, to begin the process of creating one.</AppOnly><AppOnly app="classic">Click the **Create New Node Type** button to begin the process of creating one.</AppOnly>
 
 <KeyConcept title='Key Concept: Node and Edge "Types"'>
 
@@ -171,7 +171,7 @@ Next, create a Quick Add attribute that will store data entered for each alter n
 
 To create it, click the box under **Select an attribute**. A list opens below it, with a search box, **Find or create an attribute**, above the attributes that this node type already has. Type the name of your attribute (e.g., "name"). Because nothing matches yet, the first row offers **Create “name”**, with **New Text attribute** below it — choose it, and the new attribute is created and selected as the Quick Add attribute.
 
-What the participant types into the quick add box is the only thing that they give for each node, so an attribute created here starts out **required**. If you want to let participants leave the box empty, uncheck **Required answer** in the **Validation** section under the picker.
+What the participant types into the quick add box is the only thing that they give for each node, so an attribute created here starts out **required**. If you want to let participants leave the box empty, uncheck **Required** in the **Validation** section under the picker.
 
 </AppOnly>
 
@@ -202,7 +202,7 @@ Click <AppOnly app="current">**Create new prompt**</AppOnly><AppOnly app="classi
 
 Your first prompt will ask the participant to name the people to whom they have felt close, or with whom they have discussed important matters. Enter the text "Within the past 6 months, who have you felt close to, or discussed important personal matters with?" and click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">**Save and Close**</AppOnly>.
 
-Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> on the stage editor to return to the timeline view with your new stage visible.
+Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> on the stage editor to return to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly> with your new stage visible.
 
 ## Quick Add with a side panel
 
@@ -252,7 +252,7 @@ Fields capture data about alters or ego, and are where specific variables are de
 
 First, give the form a title to orient the participant to the information that you want to collect. In the **Dialog title** field, enter "Add a Clinic or Health Care Provider." Participants see it as the heading of the dialog in which they add a clinic.
 
-Next, define the fields of the form. The form is written in the **Form content** editor, as one piece of text in which each question is a field. Place the cursor in the editor and choose **Field** in its toolbar. A new field appears in the text, with a dashed outline, and a list of attributes opens below the field, or above it if there is more room there.
+Next, define the fields of the form. The form is written in the **Form content** editor, as one piece of text in which each question is a field. Place the cursor in the editor, choose **Insert** in its toolbar, and then choose **Form field**. A new field appears in the text, and a list of attributes opens below the field, or above it if there is more room there.
 
 For the first field, you want to know the name of the clinic that the participant is nominating. Choose "name" from the list, or, if the Clinic node type doesn't have a "name" attribute yet, type "name" in the search box, choose **Create “name”**, and choose **Text** as its type. Next, type the question where the field reads **Type the question**. In this example, use the question "What is the name of this clinic?"
 
@@ -288,7 +288,7 @@ Many screens in Architect let you either create a new attribute or select an exi
 
 Otherwise, choose an existing attribute from the list. You can use the arrow keys and Enter instead of the mouse.
 
-Attributes that exist but can't be used in that place, for example because they have the wrong type or are already used elsewhere on the stage, are dimmed and listed under **Not available here**. Click one, or press Enter on it, to see why it can't be used.
+Attributes that exist but can't be used in that place, for example because they have the wrong type or are already used elsewhere on the stage, are dimmed in the list. Click one, or press Enter on it, to see why it can't be used.
 
 </TipBox>
 
@@ -336,7 +336,7 @@ Because you are asking for the name of the clinic (a simple text variable), a Te
 
 </AppOnly>
 
-Finally, define validation requirements for this field<AppOnly app="current"> under **Validation** in the field's settings, which open from the settings button next to the field, level with the top of the field</AppOnly>. Indicate that this text field is required. The validation options available vary depending on the type of variable. By adding a required validation, the participant must include information in this field before they can proceed. For more information, see the [field validation guide](/en/design-protocols/key-concepts/field-validation).
+Finally, define validation requirements for this field<AppOnly app="current"> under **Validation** in the field's settings, which open from the settings button in the tab at the top edge of the field</AppOnly>. Indicate that this text field is required. The validation options available vary depending on the type of variable. By adding a required validation, the participant must include information in this field before they can proceed. For more information, see the [field validation guide](/en/design-protocols/key-concepts/field-validation).
 
 <Screenshot axis="architect" name="validation"></Screenshot>
 
@@ -346,7 +346,7 @@ Architect also offers a **Show validation hints** option. When enabled, it autom
 
 The input control, options and validation belong to the attribute, so they apply wherever the attribute is collected. The one exception is the input control in the attribute forms of a Network Composer stage, which is chosen on that stage. Changes to the input control, options and validation are saved when you save this stage. To return to writing the form, click in the text again.
 
-Now, using the process that you learned above, create the two additional fields for this form. Place the cursor after the first field before you choose **Field**, so that the fields follow one another.
+Now, using the process that you learned above, create the two additional fields for this form. Place the cursor after the first field before you choose **Form field**, so that the fields follow one another.
 
 </AppOnly>
 
@@ -379,7 +379,7 @@ Just as you added resources to the Information Interface above, you will also br
 
 <AppOnly app="current">
 
-Once the file is selected, the **Data file columns** section lists each of its columns. Choose the attribute of the Classmate node type that stores each column. A column whose heading is already the name of an attribute is mapped at once. For the other columns, choose **Create a new attribute named** followed by the column's heading. Map every column that you want to show on the cards, sort or search by, or keep in your data, because columns that are not mapped are not stored. See [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+Once the file is selected, the **Data file columns** table, in the same section, lists each of its columns. For each column, choose the attribute of the Classmate node type that stores the column. A column whose heading is already the name of an attribute is mapped at once. For the other columns, choose **Create a new attribute named** followed by the column's heading, and then choose the type of the attribute. Map every column that you want to show on the cards, sort or search by, or keep in your data, because columns that are not mapped are not stored. See [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
 
 </AppOnly>
 
@@ -389,13 +389,13 @@ We will then define what display properties are used to identify the nodes in th
 
 We can optionally choose to include sorting controls. Sorting controls are especially useful when a roster is large enough to make discoverability difficult at first glance. In this example, we choose to implement an initial sort order that uses the "first_name" variable to order the roster cards in an ascending order.
 
-By default, the roster cards will use the "name" attribute from your external data file as the main card title. In Architect, the title of each card is the node type's Label, which shows the answer to the attribute that the "name" column is mapped to.
+By default, the roster cards will use the "name" attribute from your external data file as the main card title. In Architect, the title of each card is the node type's label, which shows the answer to the attribute that the "name" column is mapped to.
 
 <Screenshot axis="architect" name="roster-sort"></Screenshot>
 
 Next, we will configure how the roster file is searchable to the participant. The functionality available for this interface includes the ability for participants to search the database for specific attributes in order to locate the alters that they want to select.
 
-The search options listed will depend on the variables outlined in your datafile, or, in Architect, on the attributes to which its columns are mapped. Here, we have the option to select "name", "first_name", "last_name", and "first_language", and we choose to include all four.
+The search options listed will depend on the variables outlined in your datafile, or, in Architect, on the Text and Number attributes to which its columns are mapped. Here, we have the option to select "name", "first_name", "last_name", and "first_language", and we choose to include all four.
 
 We can also narrow down the options that appear to a participant when they search on the stage by selecting "Exact" or "High Accuracy." In this case, we select "High Accuracy."
 
@@ -457,7 +457,7 @@ Next, we will create the following fields with associated variables, question pr
 
 To demonstrate the range of input control options, this example implements far more fields than would typically be best practice for a form within an interview. For more information, see the [input controls guide](/en/design-protocols/key-concepts/input-controls).
 
-Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> to go back to the timeline view and implement the next stage.
+Click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">**Save and Return**</AppOnly> to go back to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly> and implement the next stage.
 
 ## Creating a Per-Alter Form
 
@@ -486,11 +486,11 @@ Add just two fields to this form. Here are the details you need, following the s
 
 ### Naming the university in the question
 
-Both questions refer to "this university". The participant sees one form for each university that they selected, so the question can instead name the university that the form concerns. Architect does this by inserting the node's Label into the question text, a technique known as piped text.
+Both questions refer to "this university". The participant sees one form for each university that they selected, so the question can instead name the university that the form concerns. Architect does this by inserting the node's label into the question text, a technique known as piped text.
 
-In the form, replace the question of the `visit_or_study` field with "Did you visit ", then click **Attribute** in the editor's toolbar, or type `{`. A list shows the values that this question can show. Choose **Label**, the first entry in the **Node** group, and complete the question with " or study there?". The value appears in the question as a **Label** pill. The `overall_review` question can name the university in the same way.
+In the form, replace the question of the `visit_or_study` field with "Did you visit ", then choose **Insert** in the editor's toolbar and choose **Attribute**, or type `{`. A list shows the values that this question can show. Choose **label**, the first entry in the **Node** group, and complete the question with " or study there?". The value appears in the question as a **label** pill. The `overall_review` question can name the university in the same way.
 
-![A form field whose question reads "Did you visit [Label] or study there?".](/assets/img/piped-text/value-in-question.png)
+![A form field whose question reads "Did you visit [label] or study there?".](/assets/img/piped-text/value-in-question.png)
 
 During the interview, the pill is replaced by the text shown on each university node, which for this roster is the university's name: "Did you visit Universidad Francisco Marroquín or study there?". The downloadable sample protocol names the university in both questions in this way.
 
@@ -500,9 +500,9 @@ Piped text inserts information already recorded in the interview into the
 wording a participant reads: a node's label, an attribute of the node or edge that a
 question concerns, an attribute of the participant, or today's date. Any
 attribute can be missing when the question is shown, and a missing value shows
-nothing, so write the question to read well without it, or use logic to give it
-another version for that case. A node's label is blank only when a Label that
-you have written for its node type comes out blank for that node.
+nothing, so write the question to read well without it, or use conditional text
+to write different wording for that case. A node's label is blank only when a
+Label that you have written for its node type comes out blank for that node.
 For the full account, see [Piped Text](/en/design-protocols/key-concepts/piped-text).
 
 </KeyConcept>
@@ -629,7 +629,7 @@ We also choose edge creation as the task for the stage, but create a new edge ty
 
 By now you should have a feel for the process of configuring a stage within Architect. We will continue by adding a Dyad Census Interface stage to our interview, which builds on many of the concepts we have already covered.
 
-From the timeline overview, click the "Add New Stage" button, and select the Dyad Census interface.
+<AppOnly app="current">On the **Stages** page, add a stage after the stage that you have just finished</AppOnly><AppOnly app="classic">From the timeline overview, click the "Add New Stage" button</AppOnly>, and select the Dyad Census interface.
 
 <AppOnly app="classic">
 
@@ -670,9 +670,9 @@ We previously created two edge types on the sociogram which appear available for
 
 Under **Node types**, select "Classmate", so that the prompt asks about pairs of classmates.
 
-As on the Per-Alter Form, piped text can make this question name the two classmates it concerns. Write "To the best of your knowledge, do ", then click **Attribute** and choose **Label** in the **First node** group. The Label appears in the text as a pill named **First node: Label**. Type " and ", choose **Label** in the **Second node** group, and finish with " spend time together outside of class?". For each pair, the participant then reads a question such as "To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?", using the names shown on the two nodes.
+As on the Per-Alter Form, piped text can make this question name the two classmates it concerns. Write "To the best of your knowledge, do ", then choose **Insert**, choose **Attribute**, and choose **label** in the **First node** group. The label appears in the text as a pill named **First node: label**. Type " and ", choose **label** in the **Second node** group, and finish with " spend time together outside of class?". For each pair, the participant then reads a question such as "To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?", using the names shown on the two nodes.
 
-![The Dyad Census prompt text reading "To the best of your knowledge, do [First node: Label] and [Second node: Label] spend time together outside of class?"](/assets/img/piped-text/pair-prompt.png)
+![The Dyad Census prompt text reading "To the best of your knowledge, do [First node: label] and [Second node: label] spend time together outside of class?"](/assets/img/piped-text/pair-prompt.png)
 
 </AppOnly>
 
@@ -712,7 +712,7 @@ We have now finished configuring this sociogram stage.
 
 <TipBox>
 
-Interfaces that do not create nodes — such as the sociogram, ordinal bin, and categorical bin — need an existing network to display anything. In Architect you don't have to build one by hand: preview starts with **Start preview with example data** turned on, so an example network of nodes and edges is generated automatically and the stage you are previewing already has data to work with. The previewed stage is intentionally left partly incomplete, so you can still exercise its interaction (positioning nodes, sorting them into bins, creating edges, toggling attributes). See [Preview mode](/en/design-protocols/preview-mode) for more on the preview settings.
+Interfaces that do not create nodes — such as the sociogram, ordinal bin, and categorical bin — need an existing network to display anything. In Architect you don't have to build one by hand: preview starts with **Generate example attributes for all entities** turned on, so an example network of nodes and edges is generated automatically and the stage you are previewing already has data to work with. The previewed stage is intentionally left partly incomplete, so you can still exercise its interaction (positioning nodes, sorting them into bins, creating edges, toggling attributes). See [Preview mode](/en/design-protocols/preview-mode) for more on the preview settings.
 
 </TipBox>
 
@@ -734,7 +734,7 @@ Simply navigate to a stage that creates nodes from within preview mode, create s
 
 ## Creating an ordinal bin
 
-You now want to create an Ordinal Bin interface to quickly and efficiently ask your participant about the frequency of contact that they have with each alter. From the timeline overview, add a new stage using the Ordinal Bin interface.
+You now want to create an Ordinal Bin interface to quickly and efficiently ask your participant about the frequency of contact that they have with each alter. Add a new stage using the Ordinal Bin interface.
 
 <KeyConcept title="Key Concept: 'Bins' and 'Buckets'">
 
@@ -785,7 +785,7 @@ Create a variable named "communication_freq" with the following possible options
   </tr>
 </table>
 
-In the case of our prompt, we will use the default node bin and bucket sort options. Click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly> to finish editing this prompt, and then click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">"Save and Return"</AppOnly> to return to the timeline view.
+In the case of our prompt, we will use the default node bin and bucket sort options. Click <AppOnly app="current">**Add**</AppOnly><AppOnly app="classic">"Save and Close"</AppOnly> to finish editing this prompt, and then click <AppOnly app="current">**Finished Editing**</AppOnly><AppOnly app="classic">"Save and Return"</AppOnly> to return to the <AppOnly app="current">**Stages** page</AppOnly><AppOnly app="classic">timeline view</AppOnly>.
 
 ## Creating a Categorical Bin
 
@@ -816,7 +816,7 @@ To enable skip logic, we toggle the "Skip Logic" switch to "on." Then we select 
 
 <Screenshot axis="architect" name="skip"></Screenshot>
 
-Once configured, ensure the "must match" setting is "all rules", as above.
+Once configured, <AppOnly app="current">make sure that **all** is chosen in the sentence above the rules, so that it says "Show this stage if **all** of these are true".</AppOnly><AppOnly app="classic">ensure the "must match" setting is "all rules", as above.</AppOnly>
 
 As a final step on this stage, we will create a prompt with the text, "You indicated that you've discussed social networks research with these people. Which category best describes your relationship with each person?" We will assign a categorical variable of "social_networks_research_relationship" with the following labels: Work Colleague, Classmate, Co-author, Supervisor. Type the corresponding values of "Work_Colleague", "Classmate", "Co-author", and "Supervisor."
 
@@ -879,7 +879,7 @@ Free-draw is a function on this interface that allows a participant to annotate 
 
 Repositioning on the Narrative Interface enables a participant to drag their alters to new positions, keeping the displayed edges intact.
 
-<AppOnly app="current">Click **Finished Editing**</AppOnly><AppOnly app="classic">Click "Save and Return"</AppOnly>. The configured Narrative stage is now shown on the timeline.
+<AppOnly app="current">Click **Finished Editing**</AppOnly><AppOnly app="classic">Click "Save and Return"</AppOnly>. The configured Narrative stage is now shown on the <AppOnly app="current">map of the stages</AppOnly><AppOnly app="classic">timeline</AppOnly>.
 
 ## Offering the protocol in more than one language
 
@@ -897,11 +897,11 @@ Spanish now appears beside American English, with a **Missing translations** bad
 
 ### Translating the Welcome stage
 
-Return to the stage list, where a note now reports that some wording is not yet translated into Spanish, and open the **Welcome** stage. Because the protocol has two languages, each text field in the stage editor has a language menu. Choose **Spanish** from the menu beside **Rich Text**. Every field in the editor switches to Spanish together. The page's text is empty, and a note beneath it explains that participants using Spanish will see the American English wording.
+Return to the **Stages** page. The issues button at the bottom of the page now shows the number of issues, and the list that it opens has a note that some wording is not yet translated into Spanish. Open the **Welcome** stage. Because the protocol has two languages, each text field in the stage editor has a language menu. Choose **Spanish** from the menu beside **Create or edit content**. Every field in the editor switches to Spanish together. The page's text is empty, and a note beneath it explains that participants using Spanish will see the American English wording.
 
 ![The Welcome stage's Rich Text field with Spanish chosen for editing, before it has been translated.](/assets/img/architect/localization/editor-missing-translation.png)
 
-Enter "Bienvenida" as the stage name. In the **Rich Text** editor, type "Te damos la bienvenida al protocolo de ejemplo" and make it the page's heading by choosing **Heading 1**, as you did in American English. Then click **Finished Editing**.
+In the **Create or edit content** editor, type "Te damos la bienvenida al protocolo de ejemplo" and make it the page's heading by choosing **Heading 1**, as you did in American English. Then click **Finished Editing**.
 
 Translating stage by stage suits short protocols. For a longer protocol, or when the translation is done by someone other than the protocol's author, the translation table is more efficient. Return to the **Languages** page and click **Open translation table**. The table lists every translatable string in the protocol beside its translation into each language, and the strings that you have just translated appear in the Spanish column. Untranslated strings show, in lighter type, the American English localized string that participants will see instead.
 
@@ -911,13 +911,13 @@ A protocol with missing translations can still be saved, previewed and fielded, 
 
 ### Letting participants choose their language
 
-By default, an interview opens in the language that best matches the participant's browser or device settings. The stage list notes this, with the message **Participants can't choose a language**. To let participants choose for themselves, select **Add stage here** above the first stage, and choose the **Language Chooser** interface from the **Utilities** section.
+By default, an interview opens in the language that best matches the participant's browser or device settings. The list that the issues button opens has a note about this, **Participants can't choose a language**. To let participants choose for themselves, point to the line above the first stage, click the button with a plus sign, and choose the **Language Chooser** interface from the **Utilities** section.
 
 The Language Chooser's heading, "Choose a language", is wording supplied by Network Canvas, and it is already translated into Spanish. Its editor also lists the protocol's languages, which can be managed there as on the **Languages** page. Click **Finished Editing**, and the Language Chooser becomes the first stage of the protocol.
 
 ### Checking the translation
 
-With the Language Chooser stage open, click **Preview**. The preview opens in a new tab, with a **Preview language** menu above it. Choose **español** from the menu, or choose **español** on the stage itself, and the heading changes to "Elige un idioma". Move on to the Welcome stage to see the heading that you translated.
+With the Language Chooser stage open, click **Preview**. The preview opens in a new tab. Choose **español** on the stage, and the heading changes to "Elige un idioma". Move on to the Welcome stage to see the heading that you translated.
 
 ![The Language Chooser stage in preview, shown in Spanish.](/assets/img/architect/localization/preview-language.png)
 
@@ -933,7 +933,7 @@ Protocols built in Architect Classic are written in a single language. To offer 
 
 <AppOnly app="current">
 
-Architect saves your protocol automatically. When you are ready to use it, click **Download** on the protocol overview screen to export it as a `.netcanvas` file. The file name uniquely identifies the protocol in the apps that run it.
+Architect saves your protocol automatically. When you are ready to use it, choose **Export**, and then **Download**, on the **Stages** page to save it as a `.netcanvas` file. The file name uniquely identifies the protocol in the apps that run it.
 
 Protocols built in Architect use the latest schema version (currently schema 9), so they run in **Fresco** and in the new **Interviewer** app — they cannot be run in Interviewer Classic.
 

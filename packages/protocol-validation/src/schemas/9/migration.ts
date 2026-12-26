@@ -24,18 +24,22 @@ import {
   collectLocalizedStringSites,
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
+import { codebookOwnersIn } from '../../utils/textOwners.ts';
 import {
   type DataFileColumns,
   mapDataFileColumns,
+  SCHEMA_8_EXISTING_ORDER,
   type Schema8Names,
 } from './data-file-column-migration.ts';
-import { withDefaultNodeLabel } from './default-node-label.ts';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from './default-node-label.ts';
 import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
-import { TypeLevelOperators } from './filters/filter.ts';
-import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
+import { isPresenceOperator } from './filters/filter.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { convertFormsToDocuments } from './form-document-migration.ts';
 import { combineInformationContent } from './information-content-migration.ts';
@@ -409,6 +413,44 @@ const mergedOptionValuesOf = (codebook: unknown): MergedOptionValues[] => {
   return merged;
 };
 
+/** A value of an option that the migration to schema 9 replaces. */
+export type OptionValueChange = Readonly<{
+  /** The name of the node or edge type, or `null` for the ego. */
+  owner: string | null;
+  /** The name of the attribute. */
+  attribute: string;
+  from: OptionValue;
+  to: OptionValue;
+}>;
+
+/**
+ * The option values of a schema 8 protocol that the migration to schema 9
+ * replaces, so that a host can show them before the protocol is migrated.
+ */
+export const optionValueChanges = (protocol: {
+  codebook: unknown;
+}): OptionValueChange[] => {
+  const nameOf = (container: unknown, key: string) => {
+    const entry = isRecord(container) ? container[key] : undefined;
+    return isRecord(entry) && typeof entry.name === 'string' ? entry.name : key;
+  };
+  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
+  return mergedOptionValuesOf(codebook).flatMap(
+    ({ entity, type, attribute, kept }) => {
+      const types = codebook[entity];
+      const definition =
+        type === undefined || !isRecord(types) ? types : types[type];
+      const variables = isRecord(definition) ? definition.variables : undefined;
+      return Array.from(kept, ([from, to]) => ({
+        owner: type === undefined ? null : nameOf(types, type),
+        attribute: nameOf(variables, attribute),
+        from,
+        to,
+      }));
+    },
+  );
+};
+
 /**
  * An answer or rule value with each removed value replaced by the value
  * kept. A categorical answer that held both keeps the value once.
@@ -509,17 +551,19 @@ const shownText = (text: unknown) => {
   return typeof shown === 'string' || isRecord(shown) ? shown : undefined;
 };
 
-// The title a panel whose title shows nothing is given: the stage's label,
-// as the 7 to 8 migration gives a panel with no title, else "Introduction".
-const fallbackPanelTitle = (label: unknown, defaultLocale: string): unknown =>
-  shownText(label) ?? { [defaultLocale]: 'Introduction' };
+// The title a panel whose title shows nothing is given: the stage's name, as
+// the 7 to 8 migration gives a panel with no title, else "Introduction". The
+// name is a plain string, and so is the title made from it, which
+// `informationPageContent` writes as a heading in the default language.
+const fallbackPanelTitle = (label: unknown): string =>
+  typeof label === 'string' && !isBlankText(label) ? label : 'Introduction';
 
 /**
  * Schema 9 gives a participant instructions between tasks with an
  * Information stage. The introduction panel that opened an Alter Form, Alter
  * Edge Form, Dyad Census or Tie-Strength Census becomes an Information stage
- * just before it, titled and named with the panel's title (the stages menu
- * shows participants the name) and showing its text. It takes the stage's
+ * just before it, titled and named with the panel's title and showing its
+ * text. It takes the stage's
  * own skip logic, so the two still appear or are skipped together. A skip
  * that jumped to the stage now jumps to its introduction, so the participant
  * still reads it first.
@@ -534,10 +578,7 @@ const fallbackPanelTitle = (label: unknown, defaultLocale: string): unknown =>
  * nothing takes the stage's label, as the 7 to 8 migration does for a panel
  * with no title.
  */
-const moveIntroductionPanelsToInformationStages = (
-  protocol: unknown,
-  { defaultLocale }: LocalizationDeclaration,
-) => {
+const moveIntroductionPanelsToInformationStages = (protocol: unknown) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   const retargets = new Map<string, string>();
   const stages: unknown[] = [];
@@ -548,8 +589,7 @@ const moveIntroductionPanelsToInformationStages = (
     }
     const { introductionPanel: panel, ...rest } = stage;
     const title =
-      withoutBlankText(panel.title) ??
-      fallbackPanelTitle(stage.label, defaultLocale);
+      withoutBlankText(panel.title) ?? fallbackPanelTitle(stage.label);
     const text = withoutBlankText(panel.text);
     if (stage.type === 'EgoForm') {
       stage.introductionPanel =
@@ -564,7 +604,8 @@ const moveIntroductionPanelsToInformationStages = (
     stages.push({
       id,
       type: 'Information',
-      label: structuredClone(title),
+      label:
+        typeof title === 'string' ? title : fallbackPanelTitle(stage.label),
       title,
       items: text === undefined ? [] : [{ type: 'text', content: text }],
       ...(stage.skipLogic !== undefined && {
@@ -653,6 +694,29 @@ const removeEdgeDirection = (codebook: unknown) => {
     if (!isRecord(definition)) continue;
     delete definition.directed;
     delete definition.endpointRules;
+  }
+};
+
+// Schema 8 accepted any key in the codebook, so a hand-edited file could contain
+// the ones by which schema 9 defines dynamic attributes, with the conditions and
+// functions that they and Labels use. Schema 8 had none of these, so what such a
+// key contains is not a definition, and it is removed.
+const removeCodebookDefinitions = (codebook: unknown) => {
+  if (!isRecord(codebook)) return;
+  delete codebook.interview;
+  for (const { definition } of codebookOwnersIn(codebook)) {
+    delete definition.dynamicAttributes;
+    delete definition.conditions;
+    delete definition.functions;
+  }
+};
+
+// Schema 8 stages accepted any key, and schema 8 had no functions, so a key by
+// which a schema 9 stage declares them is not one, and it is removed.
+const removeStageFunctions = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  for (const stage of Array.isArray(stages) ? stages : []) {
+    if (isRecord(stage)) delete stage.functions;
   }
 };
 
@@ -788,14 +852,54 @@ const sociogramPromptInteractions = (protocol: unknown) => {
 };
 
 /**
+ * In schema 9 the order in which items already are is the contextual attribute
+ * "Existing order". So each sort rule by the schema 8 key for that order sorts by
+ * it, and keeps its direction. Runs after the columns of data files are mapped,
+ * which reads the key.
+ */
+const existingOrderSortRules = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage)) continue;
+    const convert = (container: unknown, key: string) => {
+      if (!isRecord(container)) return;
+      const rules = container[key];
+      if (!Array.isArray(rules)) return;
+      container[key] = rules.map((rule: unknown) => {
+        if (!isRecord(rule) || rule.property !== SCHEMA_8_EXISTING_ORDER) {
+          return rule;
+        }
+        const { property: _property, ...rest } = rule;
+        return { ...rest, contextual: 'existingOrder' };
+      });
+    };
+    for (const prompt of Array.isArray(stage.prompts) ? stage.prompts : []) {
+      if (stage.type === 'Sociogram') convert(prompt, 'sortOrder');
+      if (
+        stage.type === 'OrdinalBin' ||
+        stage.type === 'CategoricalBin' ||
+        stage.type === 'OneToManyDyadCensus'
+      ) {
+        convert(prompt, 'bucketSortOrder');
+        convert(prompt, 'binSortOrder');
+      }
+    }
+    if (stage.type === 'NameGeneratorRoster') {
+      convert(stage.sortOptions, 'sortOrder');
+    }
+  }
+};
+
+/**
  * A schema 9 sort rule about an attribute names the node type that the
  * attribute belongs to, which is the schema 8 stage's one node type. A rule
- * by nomination order applies to every node, so it names no type.
+ * by "Existing order" applies to every node, so it names no type.
  */
 const withSortRuleNodeType = (rule: unknown, nodeType: string): unknown => {
   if (!isRecord(rule)) return rule;
   const id = createProtocolObjectId();
-  return rule.property === NOMINATION_ORDER_SORT_KEY
+  return 'contextual' in rule
     ? { ...rule, id }
     : { ...rule, id, type: nodeType };
 };
@@ -955,7 +1059,7 @@ const comparesEncryptedAttribute = (codebook: unknown, rule: unknown) => {
   }
   const { type, attribute, operator } = rule.options;
   if (typeof type !== 'string' || typeof attribute !== 'string') return false;
-  if (TypeLevelOperators.safeParse(operator).success) return false;
+  if (isPresenceOperator(operator)) return false;
   const variables = subjectVariables(codebook, 'node', { type });
   const variable = variables[attribute];
   return isRecord(variable) && variable.encrypted === true;
@@ -1444,10 +1548,19 @@ const localizeSite = (
 /**
  * Text in a field schema 9 declares one line holds no line break: each run of
  * line breaks, with the spaces around it, becomes one space, and the ends are
- * trimmed. Text left blank by that is left as it was, for the rules on blank
+ * trimmed. That is every stage's name, and every localized string declared
+ * one line. Text left blank by that is left as it was, for the rules on blank
  * text to settle.
  */
 const joinSingleLineText = (protocol: unknown) => {
+  if (isRecord(protocol) && Array.isArray(protocol.stages)) {
+    for (const stage of protocol.stages) {
+      if (!isRecord(stage) || !isText(stage.label)) continue;
+      if (!holdsLineBreak(stage.label)) continue;
+      const line = asOneLine(stage.label);
+      if (!isBlankText(line)) stage.label = line;
+    }
+  }
   for (const site of collectLocalizedStringSites(ProtocolSchemaV9, protocol)) {
     const key = site.path.at(-1);
     if (site.lines !== 'single' || key === undefined) continue;
@@ -1476,20 +1589,27 @@ const containerAt = (
 };
 
 /**
- * Every node type in schema 9 has a Label, which names each node of the type
- * wherever the interview shows one. Schema 8 had no Label of any kind (the
- * interview chose an attribute to show by itself), so each node type gets the
- * default Label (`withDefaultNodeLabel`), including any type that an earlier
- * step created. Nothing in schema 8 text becomes logic: `localizeSite`
- * escapes each schema 8 string, so text that looks like ICU syntax is shown
- * as written.
+ * Every node type in schema 9 has a Label, the translatable string that labels
+ * each node of the type wherever the interview shows one. Schema
+ * 8 had no Label of any kind (the interview chose an attribute to show by
+ * itself), so each node type is given the starting Label in English, the
+ * language that the migrated protocol is recorded in
+ * (`defaultNodeLabel`, see `default-node-label.ts`), including any type that
+ * an earlier step created: it shows the node's name or label where one of
+ * its Text attributes has one, and its number otherwise, as the schema 8
+ * interview did. The node type has no conditions and functions but those of its
+ * Label (`removeCodebookDefinitions`). Nothing in schema 8 text becomes
+ * conditional text: `localizeSite` escapes each schema 8 string, so text that
+ * looks like ICU syntax is shown as written.
  */
 const addDefaultNodeLabels = (codebook: unknown) => {
   if (!isRecord(codebook) || !isRecord(codebook.node)) return;
   for (const [type, definition] of Object.entries(codebook.node)) {
-    if (isRecord(definition)) {
-      codebook.node[type] = withDefaultNodeLabel(definition);
-    }
+    if (!isRecord(definition)) continue;
+    codebook.node[type] = {
+      ...definition,
+      ...defaultNodeLabel(englishNodeLabelWording(DEFAULT_LOCALE)),
+    };
   }
 };
 
@@ -1520,6 +1640,8 @@ const migrateDocument = (
   repairStageLabels(migrated);
   if (!encryptionWasOn(experiments)) removeEncryptedMarks(migrated.codebook);
   removeEdgeDirection(migrated.codebook);
+  removeCodebookDefinitions(migrated.codebook);
+  removeStageFunctions(migrated);
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
@@ -1539,7 +1661,7 @@ const migrateDocument = (
   // After the filters are rewritten above, which read each stage's own.
   moveNarrativeFiltersIntoPresets(migrated);
   addComposerCaptions(migrated, written);
-  moveIntroductionPanelsToInformationStages(migrated, localization);
+  moveIntroductionPanelsToInformationStages(migrated);
   combineInformationContent(migrated, localization, written);
   // After the Ego Form's introduction panel is repaired above.
   convertFormsToDocuments(migrated, localization, written);
@@ -1560,6 +1682,8 @@ const migrateDocument = (
   moveLayoutVariablesToLayouts(migrated, schema8Names);
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
+  // After `mapDataFileColumns`.
+  existingOrderSortRules(migrated);
   sociogramSortRulesGainNodeType(migrated);
   censusPromptsGainNodeTypes(migrated);
   oneToManyRemovalMovesToPrompts(migrated);
@@ -1683,9 +1807,10 @@ const migrationV8toV9 = createMigration({
 - A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because it cannot be shown during the interview. Each highlight that remains keeps its label.
 - On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.
 - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
-- Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
-- Every node type now has a Label, which names each node of that type wherever it is shown during the interview. The Label shows the answer to one of the node's Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the Label shows the answer to the first one that has an answer. If none of them has an answer, the Label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the Label shows the word "Node" followed by the node's number, such as "Node 3". During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For a participant who uses any other language, it is shown in another of the protocol's languages until it is translated in Architect's translation table. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
+- Text that is shown on a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
+- Every node type now has a label, which names each node of that type wherever it is shown during the interview. The label shows the answer to one of the node's Text attributes whose name contains "name". When attribute names are compared, capital and lower-case letters are treated as the same. An attribute called just "name" is tried first, then the others in the order of the codebook, and the label shows the answer to the first one that has an answer. If none of them has an answer, the label searches in the same way for Text attributes whose name contains "label". If neither search finds an answer, the label shows the word "Node" followed by the node's number, such as "Node 3". During the interview, this word is shown in the participant's language if Network Canvas supplies built-in wording for that language. For a participant who uses any other language, it is shown in another of the protocol's languages until it is translated in Architect's translation table. Earlier versions of Network Canvas may have shown the answer to another attribute instead, so some nodes may now be labeled differently. You can change the label of each node type in Architect.
 - Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of its data file that are stored on the nodes that the stage or side panel adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. In a CSV file, a heading can also consist of three parts in this order: the name or the ID of a categorical attribute of the stage's node type, then "_", then the value of one of the attribute's options, as in "Category_friend". A column with a heading of this kind is stored in the attribute that the first part of its heading names, and no new attribute is created for it. If a node's value in such a column is "true", in any letter case, the option that the last part of the heading names is selected for that node. A column with a heading of this kind is not read in this way if the last part of its heading is "x" or "y". It is also not read in this way if the data file has another column whose heading is only the name or the ID of the attribute that the first part of the three-part heading names, or if an earlier column of the file is already read as the same option of that attribute. A column that is not read in this way for one of these reasons is given a new attribute of its own instead, as described below. If a column contains a value that does not suit the type of the attribute in which the column is stored, such as a word in a column that is stored in a Number attribute, that value is not stored, and Architect shows a message about the column when you edit the stage. A column whose heading is the name or the ID of a layout attribute of the stage's node type is not listed, and neither is a column in a CSV file whose heading is that name or ID followed by "_x" or "_y". The values in these columns are stored as the positions of the nodes in the layout that replaces the layout attribute, and a setting that referred to one of these columns is removed. The protocol cannot be migrated if two of these columns in one data file give the same position, or the same coordinate of a position, in one layout attribute. It also cannot be migrated if the data files of a node type refer to two different layout attributes by the same name, because that name is the ID of one layout attribute and the name of the other. For each column whose heading is not the name or the ID of an attribute of the stage's node type, and that does not give the positions of nodes in a layout, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If data files for the same node type have columns with the same heading, these columns are stored in one new attribute, and its type is chosen from the values in all of these columns. If the node type already has an attribute whose name is the same as the heading, or differs from the heading only in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now refer to these attributes, and a setting that referred to a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of the side panel's filter rules tests. A filter rule that tests an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the migration. When you edit a stage that has one of these lists, Architect shows a message about each listed column that the data file does not have. For each of these columns, either remove the column from the list and change the settings or rules that refer to it, or choose a data file that has the column. The protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol, or cannot be read as a CSV file or a JSON network file.
+- Participants can now search a roster only by Text and Number attributes. If a Name Generator Roster stage was searched by an attribute of another type, such as a Categorical or Date attribute, that attribute is removed from its search settings. If the stage was searched only by such attributes, its search is turned off.
 - Under schema 8, when a node was added from a data file and its value for a categorical attribute was a single option, such as "friend", that option was stored on its own, and a list of options was stored as a list. Schema 9 stores a single option as a list that contains only that option, in the same way as an answer that is given during the interview. Filter rules treat these two kinds of value differently. Under schema 8, an "includes" rule that names two or more options matched a single option that was any one of them, an "is exactly" rule that names one option never matched a single option, and a rule about the number of selected options counted a single option as no selected options. In each side panel that adds nodes from a data file, these rules are changed so that the side panel lists the same rows as before, unless the attribute's column in the data file contains lists. For example, a rule that "Category" includes "friend" and "family" becomes two rules, that "Category" includes "friend" and that "Category" includes "family", of which any one must match. If all of the filter's rules must match, the rule becomes two different rules: that "Category" excludes every option of the attribute other than "friend" and "family", and that "Category" has an answer. Any rule that matched every row is removed, and if only one of the rules of the filter that contains such a rule had to match, that whole filter is removed, because it listed every row. Any rule that matched no row is also removed, because schema 9 has no rule that matches no row. A side panel that listed no rows because of such a rule may therefore now list rows. Other filters and skip logic are not changed, and neither are the filters of side panels whose data file contains lists for the attribute. These rules now compare the answers of nodes that were added from a data file in the same way as answers that are given during the interview. On a Name Generator Roster stage whose cards are sorted by such an attribute, the cards whose value is a single option are now sorted in the order of the attribute's options. Under schema 8, these cards were sorted as if they had no answer, so they were placed after the cards whose value was a list.`,
   migrate: migrateDocument,
 });

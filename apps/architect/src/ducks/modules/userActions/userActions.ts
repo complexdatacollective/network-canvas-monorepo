@@ -2,7 +2,19 @@ import { type Dispatch } from '@reduxjs/toolkit';
 import { navigate } from 'wouter/use-browser-location';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import {
+  assertCompressedSizeWithinLimit,
+  loadGuardedNetcanvas,
+  NetcanvasTooLargeError,
+} from '@codaco/protocol-builder-core/protocolFile/sizeGuard';
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+import { describeMigrationFailure } from '@codaco/protocol-builder/protocolFile/describeMigrationFailure';
+import type { LocalizedText } from '@codaco/protocol-builder/protocolFile/importFailureText';
 import {
   collectMigrationResources,
   type CurrentProtocol,
@@ -18,7 +30,6 @@ import {
   type ProtocolValidationError,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { protocolFileErrorMessages } from '@codaco/protocol-validation/messages';
 import { ensureError } from '@codaco/shared-consts';
 import { posthog } from '~/analytics';
 import { APP_SCHEMA_VERSION } from '~/config';
@@ -35,29 +46,16 @@ import {
   armInMemoryUnloadGuard,
   disarmInMemoryUnloadGuard,
 } from '~/utils/beforeUnloadGuard';
-import {
-  downloadProtocolAsNetcanvas,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
 import { beginExport, setImportInProgress } from '~/utils/criticalOperation';
-import { describeMigrationFailure } from '~/utils/describeMigrationFailure';
+import { downloadProtocolAsNetcanvas } from '~/utils/downloadNetcanvas';
+import {
+  describeImportFailure,
+  getImportFailureKind,
+} from '~/utils/importFailure';
 import {
   getLegacyProtocol,
   readLegacyProtocolSnapshot,
 } from '~/utils/legacyProtocolLibrary';
-import {
-  assertCompressedSizeWithinLimit,
-  loadGuardedNetcanvas,
-  NetcanvasTooLargeError,
-} from '~/utils/netcanvasSizeGuard';
-import {
-  type LocalizedText,
-  describeImportFailure,
-  getImportFailureKind,
-  PROTOCOL_OPEN_FAILURE_MESSAGE,
-  TEMPLATE_OPEN_FAILURE_MESSAGE,
-} from '~/utils/protocolImportErrors';
 import {
   deleteStoredProtocol,
   getLegacyProtocolChoice,
@@ -153,16 +151,10 @@ export type ProtocolOpenResult =
     }
   | {
       status: 'validation-error';
-      /** Each issue, in English, for the dialog's details. */
+      /** What went wrong, in English, for the researcher to copy. */
       message: string;
-      /** Replace the dialog's general title and sentence when present. */
-      localizedTitle?: LocalizedText;
-      localizedMessage?: LocalizedText;
-      /**
-       * Show the issues without the researcher opening the details: true when
-       * they are what the researcher has to correct, not a record for support.
-       */
-      showDetails?: boolean;
+      /** What the dialog explains to the researcher. */
+      failure: ProtocolValidationFailure;
     }
   | {
       status: 'migration-required';
@@ -195,20 +187,24 @@ const describeThrownMigration = (
     return {
       status: 'validation-error',
       message: formatRefusedContent(caught.problems),
-      localizedTitle: { message: extraMessages.failed },
-      localizedMessage: {
-        message: protocolFileErrorMessages.upgradeRefusedContent,
-      },
-      showDetails: true,
+      failure: { reason: 'refused-content', problems: caught.problems },
     };
   }
   const { title, message, detail } = describeMigrationFailure(
     ensureError(caught),
     protocol,
-    getArchitectIntl(),
   );
   return { status: 'error', title, message, detail };
 };
+
+const validationErrorResult = (
+  error: ProtocolValidationError,
+  protocol: unknown,
+): Extract<ProtocolOpenResult, { status: 'validation-error' }> => ({
+  status: 'validation-error',
+  message: error.message,
+  failure: { reason: 'issues', protocol, issues: error.issues },
+});
 
 // A protocol failed schema validation during import. This is an expected
 // outcome for an old or malformed file, so we record an analytics event
@@ -393,11 +389,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
             status: 'error',
             title: getArchitectIntl().formatMessage(extraMessages.failed),
             localizedTitle: { message: extraMessages.failed },
-            ...describeImportFailure(
-              error,
-              PROTOCOL_OPEN_FAILURE_MESSAGE,
-              getArchitectIntl(),
-            ),
+            ...describeImportFailure(error, 'protocol', getArchitectIntl()),
           };
         }
         throw error;
@@ -432,11 +424,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
             status: 'error',
             title: getArchitectIntl().formatMessage(extraMessages.failed),
             localizedTitle: { message: extraMessages.failed },
-            ...describeImportFailure(
-              error,
-              PROTOCOL_OPEN_FAILURE_MESSAGE,
-              getArchitectIntl(),
-            ),
+            ...describeImportFailure(error, 'protocol', getArchitectIntl()),
           };
         }
         throw error;
@@ -474,8 +462,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
 
       if (!validationResult.success) {
         trackImportValidationFailure('local', validationResult.error);
-        const errorMessage = ensureError(validationResult.error).message;
-        return { status: 'validation-error', message: errorMessage };
+        return validationErrorResult(validationResult.error, migratedProtocol);
       }
 
       const finalProtocol = migratedProtocol as CurrentProtocol;
@@ -503,7 +490,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       // the raw text is offered only behind the technical-details disclosure.
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -678,7 +665,12 @@ export const createNetcanvas = createAppAsyncThunk(
   ) => {
     await instantiateProtocol(
       {
-        protocol: createEmptyProtocol({ name, description, localization }),
+        protocol: createEmptyProtocol({
+          name,
+          description,
+          localization,
+          nameLocale: getArchitectIntl().locale,
+        }),
         name,
         description,
       },
@@ -700,17 +692,17 @@ type InMemoryProtocolInput = {
 // creates a fresh library entry (new id), so the same protocol can be opened
 // repeatedly without overwriting earlier copies.
 //
-// `source` tags analytics and `fallbackMessage` is what the researcher reads
+// `source` tags analytics and `subject` is what the researcher reads
 // when the failure has no more specific description.
 const openInMemoryProtocol = async (
   { protocol, name, assets, sourceRef }: InMemoryProtocolInput,
   {
     source,
-    fallbackMessage,
+    subject,
     replaceHistory,
   }: {
     source: ImportSource;
-    fallbackMessage: string;
+    subject: 'protocol' | 'template';
     replaceHistory?: boolean;
   },
   dispatch: Dispatch,
@@ -729,8 +721,7 @@ const openInMemoryProtocol = async (
 
     if (!validationResult.success) {
       trackImportValidationFailure(source, validationResult.error);
-      const errorMessage = ensureError(validationResult.error).message;
-      return { status: 'validation-error', message: errorMessage };
+      return validationErrorResult(validationResult.error, finalProtocol);
     }
 
     const finalName = name ?? protocol.name;
@@ -754,7 +745,7 @@ const openInMemoryProtocol = async (
     // must never talk about a damaged file.
     const { message, detail, localizedMessage } = describeImportFailure(
       error,
-      fallbackMessage,
+      subject,
       getArchitectIntl(),
     );
     return {
@@ -779,7 +770,7 @@ export const openBundledTemplate = createAppAsyncThunk(
   ): Promise<ProtocolOpenResult> =>
     openInMemoryProtocol(
       input,
-      { source: 'bundled', fallbackMessage: TEMPLATE_OPEN_FAILURE_MESSAGE },
+      { source: 'bundled', subject: 'template' },
       dispatch,
     ),
 );
@@ -825,13 +816,18 @@ export const openSketchProtocol = createAppAsyncThunk(
       return {
         status: 'validation-error',
         message: `Sketch sent a schema ${protocol.schemaVersion} protocol; this Architect expects schema ${APP_SCHEMA_VERSION}.`,
+        failure: {
+          reason: 'schema-version',
+          found: protocol.schemaVersion,
+          expected: APP_SCHEMA_VERSION,
+        },
       };
     }
     const result = await openInMemoryProtocol(
       { protocol, name, assets },
       {
         source: 'sketch',
-        fallbackMessage: PROTOCOL_OPEN_FAILURE_MESSAGE,
+        subject: 'protocol',
         replaceHistory: true,
       },
       dispatch,
@@ -940,7 +936,7 @@ export const openLibraryProtocol = createAppAsyncThunk(
       reportError(error, { operation: 'stored-protocol-read' });
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -966,7 +962,7 @@ export const openLibraryProtocol = createAppAsyncThunk(
       reportError(error, { operation: 'stored-protocol-admission' });
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -1040,7 +1036,7 @@ export const planLegacyProtocolOpen = async (
     reportError(error, { operation: 'legacy-protocol-open' });
     const { message, detail, localizedMessage } = describeImportFailure(
       error,
-      PROTOCOL_OPEN_FAILURE_MESSAGE,
+      'protocol',
       getArchitectIntl(),
     );
     return {
@@ -1116,10 +1112,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       const validation = await validateProtocol(protocol, { draft: true });
       if (!validation.success) {
         trackImportValidationFailure('legacy-library', validation.error);
-        return {
-          status: 'validation-error',
-          message: ensureError(validation.error).message,
-        };
+        return validationErrorResult(validation.error, protocol);
       }
 
       const copy = await writeUpgradedLegacyCopy({
@@ -1145,7 +1138,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       trackImportFailure('legacy-library', error);
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {

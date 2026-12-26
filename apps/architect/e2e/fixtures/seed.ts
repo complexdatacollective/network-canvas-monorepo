@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
@@ -24,7 +24,7 @@ export type SeedAsset = {
   // the evaluate boundary intact (Playwright's argument serializer has no
   // special case for it, so it arrives as an empty plain object) — and every
   // row this writes into the `assets` store represents a file-backed asset,
-  // which `~/utils/bundleProtocol.ts` requires to carry `Blob` data (a
+  // which `~/utils/downloadNetcanvas.ts` requires to carry `Blob` data (a
   // string there is treated as an apikey value and skipped from exports).
   data: string;
   // What kind of file the `Blob` says it is. A browser draws a picture from a

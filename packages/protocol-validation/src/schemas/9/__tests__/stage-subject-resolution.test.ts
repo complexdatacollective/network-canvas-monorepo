@@ -25,7 +25,7 @@ type Stage = Record<string, unknown>;
 
 const familyPedigree = (overrides: Stage = {}): Stage => ({
   id: 'fp1',
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   type: 'FamilyPedigree',
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node', types: ['family_member'] },
@@ -51,7 +51,7 @@ const familyPedigree = (overrides: Stage = {}): Stage => ({
 
 const narrativePedigree = (attribute: string): Stage => ({
   id: 'np1',
-  label: localized('Narrative Pedigree'),
+  label: 'Narrative Pedigree',
   type: 'NarrativePedigree',
   sourceStageId: 'fp1',
   ...narrativePedigreeWords(),
@@ -296,7 +296,7 @@ describe('a subject resolved from the only entry of a list', () => {
   const composer = (types: string[]): Stage => ({
     id: 'nc1',
     type: 'NetworkComposer',
-    label: localized('Compose'),
+    label: 'Compose',
     convexHullVariable: 'group',
     nodes: types.map((type) => ({
       id: `${type}Entry`,

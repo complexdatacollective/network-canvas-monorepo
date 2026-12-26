@@ -1,11 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { placeCaretAtEnd } from './rich-text.js';
+import { chooseFromInsertMenu, placeCaretAtEnd } from './rich-text.js';
 
 /**
- * The attributes in a text that participants read: the toolbar's
- * "Attribute" button and the `{` key, which open the "Insert an attribute"
- * menu of the values the text can show, and the pills of the values that
+ * The attributes in a text that participants read: Attribute
+ * in the Insert menu and the `{` key, which open the "Insert an attribute"
+ * list of the values the text can show, and the pills of the values that
  * it shows.
  *
  * A text is found by the name of its rich text box, within the field that
@@ -34,9 +34,9 @@ export class TextAttributes {
     await placeCaretAtEnd(this.textbox(label));
   }
 
-  attributeButton(label: string): Locator {
+  insertButton(label: string): Locator {
     return this.field(label).getByRole('button', {
-      name: 'Attribute',
+      name: 'Insert',
       exact: true,
     });
   }
@@ -53,9 +53,8 @@ export class TextAttributes {
   }
 
   /**
-   * One group of the menu, such as "Participant, Functions": an entity's
-   * attributes, dynamic attributes or functions, the interview's attributes,
-   * or the functions that are about no entity.
+   * One group of the menu, such as "Ego, Functions": the
+   * attributes of an entity or its functions.
    */
   menuGroup(name: string | RegExp): Locator {
     return this.menu().getByRole('group', { name, exact: true });
@@ -69,7 +68,7 @@ export class TextAttributes {
   }
 
   async openMenu(label: string): Promise<void> {
-    await this.attributeButton(label).click();
+    await chooseFromInsertMenu(this.field(label), /^Attribute/);
     await expect(this.menu()).toBeVisible();
   }
 
@@ -98,53 +97,47 @@ export class TextAttributes {
     }
   }
 
-  /** Chooses the logic of a logic block, in `within`. */
-  async chooseLogic(within: Locator, logic: string): Promise<void> {
-    await within.getByRole('combobox', { name: 'Logic' }).click();
-    await this.page.getByRole('option', { name: logic, exact: true }).click();
-    await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
-      logic,
-    );
+  /**
+   * Chooses what the cases of conditional text or of a conditional section that
+   * was just put in depend on, in its `settings`: "Rules", "An answer" or
+   * "A number".
+   */
+  async chooseWhatCasesDependOn(
+    settings: Locator,
+    kind: string,
+  ): Promise<void> {
+    await settings
+      .getByRole('option', { name: new RegExp(`^${kind}`) })
+      .click();
+    await expect(
+      settings.getByRole('combobox', { name: 'Cases depend on' }),
+    ).toHaveText(kind);
   }
 
   /**
-   * Chooses another kind of logic for logic whose versions have wording,
-   * confirming that the wording is deleted.
+   * Puts conditional text in at the caret, from the Insert menu, and chooses
+   * what its cases depend on: "Rules", "An answer" or "A number".
    */
-  async chooseLogicDiscardingWording(
-    within: Locator,
-    logic: string,
-  ): Promise<void> {
-    await within.getByRole('combobox', { name: 'Logic' }).click();
-    await this.page.getByRole('option', { name: logic, exact: true }).click();
-    const confirm = this.page.getByRole('dialog', { name: 'Delete wording?' });
-    await confirm.getByRole('button', { name: 'Delete wording' }).click();
-    await expect(confirm).toBeHidden();
-    await expect(within.getByRole('combobox', { name: 'Logic' })).toHaveText(
-      logic,
-    );
+  async insertConditionalText(label: string, kind: string): Promise<void> {
+    await chooseFromInsertMenu(this.field(label), /^Conditional text/);
+    await this.chooseWhatCasesDependOn(this.conditionalTextSettings(), kind);
   }
 
-  /** The toolbar button that inserts inline logic at the caret. */
-  logicButton(label: string): Locator {
-    return this.field(label).getByRole('button', {
-      name: 'Logic',
+  /** The settings of conditional text, which open under its line. */
+  conditionalTextSettings(): Locator {
+    return this.page.getByRole('group', {
+      name: 'Conditional text settings',
       exact: true,
     });
   }
 
-  /** The popover that sets up inline logic. */
-  logicPopover(): Locator {
-    return this.page.getByRole('dialog', { name: 'Logic', exact: true });
-  }
-
   /**
-   * The pills of the inline logic in the text. Each is named by its kind
-   * and its versions ("Different wording for each answer: happy / sad").
+   * The pills of the conditional text in the text. Each is named by the words
+   * of its cases ("Conditional text: happy / sad").
    */
-  logicPills(label: string, kind: string): Locator {
+  conditionalTextPills(label: string): Locator {
     return this.textbox(label).getByRole('button', {
-      name: new RegExp(`^${kind}: `),
+      name: /^Conditional text: /,
     });
   }
 }

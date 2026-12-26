@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
-import { testVariableId, withTestCodebookIds } from '../../testId.ts';
+import { withTestCodebookIds } from '../../testId.ts';
 import { sectionsFromProtocol } from '../sectionsFromProtocol.ts';
 
 const SOCIOGRAM = testVariableId('sociogram');
@@ -23,6 +24,15 @@ describe('a protocol fixture with layouts', () => {
       SOCIOGRAM,
       testVariableId('kept'),
     ]);
+  });
+
+  it('loads the interview into a section of its own', () => {
+    const interview = { dynamicAttributes: {} };
+    expect(
+      sectionsFromProtocol({ codebook: { interview }, stages: [] })[
+        sectionId({ kind: 'codebookInterview' })
+      ],
+    ).toEqual(interview);
   });
 
   it('loads each layout into a section of its own, and leaves out one that is not an object', () => {

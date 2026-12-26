@@ -1,0 +1,5 @@
+---
+'@codaco/documentation': minor
+---
+
+The new page Dynamic Attributes and Functions describes the attributes that are worked out during the interview: what they belong to, their types, values that depend on rules, how to create, change and delete one, the functions, encrypted attributes and when a value is worked out. The Skip Logic and Network Filtering pages describe rules that test dynamic attributes and functions, and Skip Logic says when skip logic is checked. The Codebook page describes the **Interview** section, and Protocol Schema Information describes how dynamic attributes and functions are stored. Data Export and the Data Dictionary describe the columns of dynamic attributes, today's date in an export and values that are `ENCRYPTED`, and the Data Dictionary now says that the cells of a categorical attribute that was not answered are empty. The Family Pedigree and Narrative Pedigree pages say that each person is shown with the Label of their node type. The Glossary gains entries for Dynamic Attribute and Function. Five pictures of the text editor are updated. These changes are in English only for now.

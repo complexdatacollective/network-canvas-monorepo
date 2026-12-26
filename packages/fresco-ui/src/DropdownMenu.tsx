@@ -5,6 +5,12 @@ import { Check, CheckIcon, ChevronRight } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import * as React from 'react';
 
+import {
+  MENU_HEIGHT_CLASS_NAME,
+  MenuItemsContext,
+  useMenuItemsContext,
+} from './menuItems';
+import { MenuScrollArea } from './MenuScrollArea';
 import { ArrowSvg, BaseUISharedPopoverContainer } from './Popover';
 import {
   POPOVER_ARROW_CLASS_NAME,
@@ -17,24 +23,6 @@ import {
   proportionalLucideIconVariants,
 } from './styles/controlVariants';
 import { cx } from './utils/cva';
-
-type DropdownMenuContextValue = {
-  mounted: boolean;
-  setMounted: (mounted: boolean) => void;
-};
-
-const DropdownMenuContext =
-  React.createContext<DropdownMenuContextValue | null>(null);
-
-function useDropdownMenuContext() {
-  const context = React.useContext(DropdownMenuContext);
-  if (!context) {
-    throw new Error(
-      'DropdownMenu components must be used within a DropdownMenu',
-    );
-  }
-  return context;
-}
 
 /**
  * Moves the highlight that a menu opened from the keyboard starts on to its
@@ -89,7 +77,7 @@ function DropdownMenu({
   return (
     // A controlled menu shows its content whenever it is open, including when
     // opened by the caller rather than by its trigger.
-    <DropdownMenuContext.Provider value={{ mounted: open, setMounted }}>
+    <MenuItemsContext.Provider value={{ mounted: open, setMounted }}>
       <Menu.Root
         {...props}
         open={open}
@@ -101,20 +89,13 @@ function DropdownMenu({
       >
         {children}
       </Menu.Root>
-    </DropdownMenuContext.Provider>
+    </MenuItemsContext.Provider>
   );
 }
 
 const DropdownMenuTrigger = Menu.Trigger;
 
 const DropdownMenuGroup = Menu.Group;
-
-/**
- * A menu is never taller than the room Base UI reports beside its trigger,
- * and scrolls the rest, so every item can be reached however long the list.
- */
-const MENU_SCROLL_CLASS_NAME =
-  'max-h-(--available-height) overflow-y-auto overscroll-contain';
 
 /** Whether the nested menu around is open, for its content. */
 const DropdownMenuSubContext = React.createContext<boolean | null>(null);
@@ -166,43 +147,50 @@ const DropdownMenuSubContent = React.forwardRef<
     sideOffset?: number;
     keepMounted?: boolean;
   }
->(({ className, sideOffset = 8, keepMounted = true, ...props }, ref) => {
-  const { mounted } = useDropdownMenuContext();
-  const subOpen = React.useContext(DropdownMenuSubContext);
-  const portalContainer = usePortalContainer();
-  const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
-    null,
-  );
-  useDrawnOnTopWhenOpened(subOpen ?? mounted, portalNode);
+>(
+  (
+    { className, sideOffset = 8, keepMounted = true, children, ...props },
+    ref,
+  ) => {
+    const { mounted } = useMenuItemsContext();
+    const subOpen = React.useContext(DropdownMenuSubContext);
+    const portalContainer = usePortalContainer();
+    const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
+      null,
+    );
+    useDrawnOnTopWhenOpened(subOpen ?? mounted, portalNode);
 
-  return (
-    <Menu.Portal
-      ref={setPortalNode}
-      container={portalContainer ?? undefined}
-      keepMounted={keepMounted}
-    >
-      <AnimatePresence>
-        {mounted && (
-          <Menu.Positioner
-            className="z-3000"
-            sideOffset={sideOffset}
-            arrowPadding={POPOVER_ARROW_PADDING}
-          >
-            <Menu.Popup
-              ref={ref}
-              render={
-                <BaseUISharedPopoverContainer
-                  className={cx(MENU_SCROLL_CLASS_NAME, className)}
-                />
-              }
-              {...props}
-            />
-          </Menu.Positioner>
-        )}
-      </AnimatePresence>
-    </Menu.Portal>
-  );
-});
+    return (
+      <Menu.Portal
+        ref={setPortalNode}
+        container={portalContainer ?? undefined}
+        keepMounted={keepMounted}
+      >
+        <AnimatePresence>
+          {mounted && (
+            <Menu.Positioner
+              className="z-3000"
+              sideOffset={sideOffset}
+              arrowPadding={POPOVER_ARROW_PADDING}
+            >
+              <Menu.Popup
+                ref={ref}
+                render={
+                  <BaseUISharedPopoverContainer
+                    className={cx(MENU_HEIGHT_CLASS_NAME, className)}
+                  />
+                }
+                {...props}
+              >
+                <MenuScrollArea>{children}</MenuScrollArea>
+              </Menu.Popup>
+            </Menu.Positioner>
+          )}
+        </AnimatePresence>
+      </Menu.Portal>
+    );
+  },
+);
 DropdownMenuSubContent.displayName = 'DropdownMenuSubContent';
 
 const DropdownMenuContent = React.forwardRef<
@@ -233,7 +221,7 @@ const DropdownMenuContent = React.forwardRef<
     },
     ref,
   ) => {
-    const { mounted } = useDropdownMenuContext();
+    const { mounted } = useMenuItemsContext();
     const portalContainer = usePortalContainer();
     const physicalSide = usePhysicalSide(side);
     const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
@@ -261,7 +249,7 @@ const DropdownMenuContent = React.forwardRef<
                 ref={ref}
                 render={
                   <BaseUISharedPopoverContainer
-                    className={cx(MENU_SCROLL_CLASS_NAME, className)}
+                    className={cx(MENU_HEIGHT_CLASS_NAME, className)}
                     arrow={
                       showArrow && (
                         <Menu.Arrow className={POPOVER_ARROW_CLASS_NAME}>
@@ -273,7 +261,7 @@ const DropdownMenuContent = React.forwardRef<
                 }
                 {...props}
               >
-                {children}
+                <MenuScrollArea>{children}</MenuScrollArea>
               </Menu.Popup>
             </Menu.Positioner>
           )}

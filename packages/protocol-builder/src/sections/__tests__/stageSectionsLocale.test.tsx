@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { RowEditorProps } from '../../form/rowDialog.tsx';
 import {
@@ -17,7 +18,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../testing/testId.ts';
 import { pageContent } from '../page-content/pageContent.tsx';
 import PageContentSection from '../page-content/PageContentSection.tsx';
 import SortRulesSection from '../prompts/SortRulesSection.tsx';
@@ -365,7 +365,7 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     ),
   });
 
-  it('names both controls and both directions', async () => {
+  it('shows the rule, and names the direction control and both directions', async () => {
     const harness = renderStageEditor(sociogramWithADanglingRule());
 
     await harness.user.click(
@@ -375,7 +375,9 @@ describe('a prompt’s sort rules, read in Spanish', () => {
 
     // The dangling rule is shown by the stored attribute id that it names.
     expect(
-      await screen.findByRole('combobox', { name: /^Atributo/u }),
+      await screen.findByRole('combobox', {
+        name: new RegExp(ORPHANED_PROPERTY, 'u'),
+      }),
     ).toHaveTextContent(ORPHANED_PROPERTY);
     const direction = screen.getByRole('combobox', { name: 'Dirección' });
     expect(
@@ -433,12 +435,16 @@ describe('the subject section’s edge wording, read in Spanish', () => {
       }),
     );
 
-    // The same words title the dialog the button opens, so a section that
-    // named the button out of the catalog and the dialog out of a literal
-    // would fail here rather than halfway.
+    // The dialog's title is a message of its own. While it has no Spanish, it
+    // is drawn in English, which the check for leaks accepts only for a
+    // message that is still to be translated.
     const dialog = await screen.findByRole('dialog');
     expect(
-      within(dialog).getByText('Crear nuevo tipo de vínculo'),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('heading', { level: 2 }),
+    ).not.toBeEmptyDOMElement();
+    expectNoLocaleLeaks(
+      'the dialog that creates an edge type',
+      researcherWords(harness),
+    );
   });
 });

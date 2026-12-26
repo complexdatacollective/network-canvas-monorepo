@@ -171,14 +171,14 @@ export const APassage: Story = {
       canvas.getByRole('button', { name: /^Text style:/ }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Bullet list' }),
+      canvas.getByRole('button', { name: 'List' }),
     ).toBeInTheDocument();
   },
 };
 
 /**
  * One line. Nothing that would need a second block is offered at all —
- * headings, lists and thematic breaks are withheld rather than shown and
+ * headings, lists and horizontal lines are withheld rather than shown and
  * refused — and the control says it holds one line, so a reader is not
  * promised an Enter that does nothing.
  */
@@ -195,7 +195,7 @@ export const OneLineOnly: Story = {
     const box = await canvas.findByRole('textbox', { name: CENSUS_LABEL });
     await expect(box).toHaveAttribute('aria-multiline', 'false');
     // Enter cannot add a line, so the box is one line tall too: as tall as
-    // the toolbar above it, not the tall area a multi-line field opens at.
+    // the toolbar beside it, not the tall area a multi-line field opens at.
     const editableHeight = box.parentElement?.getBoundingClientRect().height;
     const toolbarHeight = canvas
       .getByRole('toolbar')
@@ -207,11 +207,13 @@ export const OneLineOnly: Story = {
     await expect(
       canvas.queryByRole('button', { name: /^Text style:/ }),
     ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'List' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
+    const body = within(canvasElement.ownerDocument.body);
+    await body.findByRole('menuitem', { name: /^Emoji/ });
     await expect(
-      canvas.queryByRole('button', { name: 'Bullet list' }),
+      body.queryByRole('menuitem', { name: /^Horizontal line/ }),
     ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Thematic break' }),
-    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
   },
 };

@@ -7,6 +7,7 @@ import { testId, withTestIds } from '../../../../__tests__/testIds.ts';
 import { formOf, withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
+import { problemsOf } from '../../__tests__/codebookFixtures.ts';
 import { completeProtocol } from '../../__tests__/complete-localized-protocol.ts';
 import {
   pedigreeCompletenessText,
@@ -33,7 +34,7 @@ import {
 
 const base = {
   id: testId('fp1'),
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node' as const, types: ['person'] },
@@ -307,7 +308,7 @@ describe('familyPedigreeStage', () => {
     const problemOf = (message: string, locale = 'en') =>
       findSiteMessageProblem(
         message,
-        interfaceTextValueContext(PEDIGREE_PERSON_BINDING),
+        interfaceTextValueContext(PEDIGREE_PERSON_BINDING, {}),
         locale,
       );
 
@@ -784,7 +785,7 @@ describe('FamilyPedigree in a whole protocol', () => {
     const second = {
       ...base,
       id: testId('fp2'),
-      label: localized('Family again'),
+      label: 'Family again',
     };
     const twoStages = (secondStage: Record<string, unknown>) => ({
       ...protocolWith(base),
@@ -847,9 +848,8 @@ describe('FamilyPedigree in a whole protocol', () => {
   });
 });
 
-// "Is the participant" is available only in the fields of a Family Pedigree
-// stage's person form, and a stage's condition only about a node or edge that
-// some text on the stage refers to (design §18).
+// A stage's condition is only about a node or edge that some text on the stage
+// refers to (design §18).
 describe('the conditions of a Family Pedigree stage', () => {
   const CONDITION = testId('is-you');
   const conditionName = dynamicValueNameFor({
@@ -857,11 +857,6 @@ describe('the conditions of a Family Pedigree stage', () => {
     conditionId: CONDITION,
   });
   const choosing = `{${conditionName}, select, true {you} other {them}}`;
-  const participantRule = {
-    type: 'participant',
-    id: testId('participant-rule'),
-    options: { is: true },
-  };
   const nodeRule = {
     type: 'node',
     id: testId('node-rule'),
@@ -882,7 +877,7 @@ describe('the conditions of a Family Pedigree stage', () => {
       conditions: { [CONDITION]: condition },
     });
     const person = protocol.codebook.node.person;
-    const result = ProtocolSchemaV9.safeParse(
+    return problemsOf(
       withFinishStage({
         ...protocol,
         codebook: {
@@ -899,18 +894,12 @@ describe('the conditions of a Family Pedigree stage', () => {
         },
       }),
     );
-    return result.success
-      ? []
-      : result.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        }));
   };
 
-  it('may ask whether the node in the person form is the participant', () => {
+  it('may be about the person that the person form describes', () => {
     expect(
       issuesOf(
-        { about: 'node', rules: [participantRule] },
+        { about: 'node', rules: [nodeRule] },
         { field: `How old are ${choosing}?` },
       ),
     ).toEqual([]);
@@ -919,13 +908,15 @@ describe('the conditions of a Family Pedigree stage', () => {
   it('cannot be shown by the stage’s prompt, which no node is in', () => {
     expect(
       issuesOf(
-        { about: 'node', rules: [participantRule] },
+        { about: 'node', rules: [nodeRule] },
         { prompt: `Draw ${choosing} family` },
       ),
     ).toEqual([
       {
         path: 'stages.0.prompt.en',
-        message: expect.stringContaining('has logic whose rules are about'),
+        message: expect.stringContaining(
+          'has conditional text whose rules are about',
+        ),
       },
     ]);
   });
@@ -933,16 +924,14 @@ describe('the conditions of a Family Pedigree stage', () => {
   it.each(['dyadSource', 'dyadTarget', 'focal'])(
     'cannot be about %s, which no text on the stage refers to',
     (about) => {
-      for (const rule of [participantRule, nodeRule]) {
-        expect(issuesOf({ about, rules: [rule] })).toEqual([
-          {
-            path: `stages.0.conditions.${CONDITION}.about`,
-            message: expect.stringContaining(
-              'but no wording on this stage refers to that node',
-            ),
-          },
-        ]);
-      }
+      expect(issuesOf({ about, rules: [nodeRule] })).toEqual([
+        {
+          path: `stages.0.conditions.${CONDITION}.about`,
+          message: expect.stringContaining(
+            'but no wording on this stage refers to that node',
+          ),
+        },
+      ]);
     },
   );
 });

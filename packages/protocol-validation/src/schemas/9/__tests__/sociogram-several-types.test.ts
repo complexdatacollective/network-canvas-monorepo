@@ -4,10 +4,6 @@ import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
-import {
-  NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
-} from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
@@ -79,7 +75,7 @@ const sortRule = (type: string, property: string) => ({
 
 const nodeTypeRule = (order: string[], name = 'node type') => ({
   id: testId(`sort ${name}`),
-  property: NODE_TYPE_SORT_KEY,
+  contextual: 'nodeType',
   order,
 });
 
@@ -98,8 +94,8 @@ describe('a Sociogram showing several node types', () => {
               order: ['Research', 'Sales'],
             },
             {
-              id: testId('sort nomination'),
-              property: NOMINATION_ORDER_SORT_KEY,
+              id: testId('sort existing order'),
+              contextual: 'existingOrder',
               direction: 'desc',
             },
           ],
@@ -216,30 +212,12 @@ describe('a Sociogram showing several node types', () => {
     });
   });
 
-  it('rejects a rule by nomination order or by node type that names a node type', () => {
+  it('rejects a rule by node type that names a node type', () => {
     expect(
       issuesOf([
-        { sortOrder: [sortRule('person', NOMINATION_ORDER_SORT_KEY)] },
-      ]),
-    ).toContainEqual({
-      path: 'stages.1.prompts.0.sortOrder.0.type',
-      code: 'custom',
-      message:
-        'A sort rule by nomination order or by node type applies to every node, so it cannot name a node type.',
-    });
-    expect(
-      issuesOf([
-        {
-          sortOrder: [
-            {
-              id: testId('sort nomination'),
-              property: NOMINATION_ORDER_SORT_KEY,
-              order: ['person'],
-            },
-          ],
-        },
+        { sortOrder: [{ ...nodeTypeRule(['person']), type: 'person' }] },
       ]).map(({ path }) => path),
-    ).toContain('stages.1.prompts.0.sortOrder.0');
+    ).toEqual(['stages.1.prompts.0.sortOrder.0']);
   });
 
   it('rejects a prompt whose created edge type allows no pair among the stage types', () => {

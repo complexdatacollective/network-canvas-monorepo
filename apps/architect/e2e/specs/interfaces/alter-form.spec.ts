@@ -19,12 +19,12 @@ test('creates a valid AlterForm stage from scratch', async ({
 
   // AlterForm's subject is a node type (`@codaco/protocol-builder`'s
   // `subjectPicker({ entity: 'node', filter: true })`, the "Node type"
-  // section), and the "Form" section stays disabled until one is chosen:
+  // section), and the "Form Configuration" section stays disabled until one is chosen:
   // `FormDocumentSection` reads the subject and, with no type to collect
   // into, renders itself disabled. So this runs first.
   await selectOrCreateNodeType(architectPage, 'person');
 
-  await addFormField(editor.section('Form'), {
+  await addFormField(editor.section('Form Configuration'), {
     variableName: 'age',
     promptText: 'What is your name?',
     inputControl: 'Text Input',

@@ -9,6 +9,11 @@ import {
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { committedSource } from '../../testing/host/__tests__/committedSource.ts';
@@ -19,7 +24,6 @@ import {
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../../testing/host/websocketHost.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import { attempt } from '../attempt.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';
@@ -129,7 +133,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(before.document),
-        label: { 'en-US': 'Renamed without the lock' },
+        label: 'Renamed without the lock',
       }),
       revision: before.revision,
     });
@@ -159,7 +163,9 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
 
     expect(result.lock).toBe('readOnly');
     expect(
-      result.lock === 'readOnly' && Redacted.value(result.holder.displayName),
+      result.lock === 'readOnly' &&
+        result.holder !== undefined &&
+        Redacted.value(result.holder.displayName),
     ).toBe('Grace');
   });
 
@@ -207,7 +213,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Written before anyone watched' },
+        label: 'Written before anyone watched',
       }),
       revision: held.revision,
     });
@@ -236,7 +242,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       revision?.type === 'revision' &&
         revision.document !== undefined &&
         Redacted.value(revision.document).label,
-    ).toEqual({ 'en-US': 'Written before anyone watched' });
+    ).toBe('Written before anyone watched');
   });
 
   it('removes a stage and its place in the stage order in one revision', async () => {
@@ -402,7 +408,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       kind: 'stage',
       document: Redacted.make({
         type: 'Information',
-        label: { 'en-US': 'Information' },
+        label: 'Information',
         content: { 'en-US': `![](asset:${resourceId})` },
       }),
       promote: { editId: EDIT, resourceIds: [resourceId] },
@@ -529,7 +535,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
             color: 'node-color-seq-2',
             icon: 'add-a-person',
             shape: { default: 'circle' },
-            label: 'default',
+            ...defaultNodeLabel(englishNodeLabelWording()),
             variables: {},
           }),
         },

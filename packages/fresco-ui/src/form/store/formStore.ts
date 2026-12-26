@@ -1,7 +1,7 @@
 import { isEqual } from 'es-toolkit';
-import { enableMapSet } from 'immer';
+import { type Draft, enableMapSet } from 'immer';
 import { immer } from 'zustand/middleware/immer';
-import { createStore, type Mutate, type StoreApi } from 'zustand/vanilla';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import type { IntlShape } from '@codaco/app-i18n/messages';
@@ -183,7 +183,7 @@ const collectDescendantPaths = (
  * assembled output actually shows at a name beneath it.
  */
 const findRegisteredAncestorPath = (
-  fields: Map<string, FieldState>,
+  fields: ReadonlyMap<string, FieldState>,
   path: ObjectPath,
 ): ObjectPath | undefined => {
   for (let length = path.length - 1; length >= 1; length -= 1) {
@@ -223,9 +223,63 @@ const collectRegisteredAncestorPaths = (
 
 /** Whether any strict prefix of `path` is registered as a field of its own. */
 const hasRegisteredAncestor = (
-  fields: Map<string, FieldState>,
+  fields: ReadonlyMap<string, FieldState>,
   path: ObjectPath,
 ): boolean => findRegisteredAncestorPath(fields, path) !== undefined;
+
+/**
+ * Every field a snapshot of the form holds, keyed by its canonical name: the
+ * public maps can key a field by the name its consumer gave it.
+ */
+const byCanonicalName = (
+  held: ReadonlyMap<string, FieldState>,
+): Map<string, FieldState> =>
+  new Map(
+    [...held].map(([name, field]) => [
+      formatObjectPath(resolveStoredFieldPath(name, field)),
+      field,
+    ]),
+  );
+
+/**
+ * The values that `held`, a form's mounted fields, assemble into: the form's
+ * output, for the form as it is now or for a snapshot of it
+ * (`FormFieldsSnapshot`).
+ *
+ * Only mounted fields contribute: an unmounted field's value is not part of
+ * the form's output. Dormant storage exists solely to restore a value when
+ * the field remounts and to back the getFieldState fallback for cross-step
+ * reads.
+ */
+export const formValuesOf = (
+  held: ReadonlyMap<string, FieldState>,
+): Record<string, FieldValue> => {
+  const fields = byCanonicalName(held);
+  const values: Record<string, FieldValue> = {};
+  const writeValue = createObjectPathWriter(values);
+  // Registration order, which is also the output's key order.
+  fields.forEach((fieldState, fieldName) => {
+    writeValue(resolveStoredFieldPath(fieldName, fieldState), fieldState.value);
+  });
+
+  // A form may register a field at a CONTAINER path (`mapOptions`)
+  // *and* fields at leaves inside it (`mapOptions.style`). `setValue`
+  // replaces whatever sits at a path, so the pass above lets whichever
+  // of the two happened to mount last silently erase the other. Replay
+  // just those nested fields, shallowest first, so the more specific
+  // field always wins — and only they, so a form without overlapping
+  // paths keeps byte-identical output.
+  const nested = [...fields]
+    .map(([fieldName, fieldState]) => ({
+      path: resolveStoredFieldPath(fieldName, fieldState),
+      value: fieldState.value,
+    }))
+    .filter(({ path }) => hasRegisteredAncestor(fields, path))
+    .toSorted((a, b) => a.path.length - b.path.length);
+  for (const { path, value } of nested) writeValue(path, value);
+
+  return values;
+};
 
 /**
  * Helper to calculate form validity based on both field states and form-level errors.
@@ -461,6 +515,12 @@ type FieldOperations<Reference, Config> = {
 
 type FieldPathOperations = FieldOperations<ObjectPath, InternalFieldConfig>;
 
+/** What a form's fields held at one moment: see `restoreFields`. */
+export type FormFieldsSnapshot = Readonly<{
+  fields: ReadonlyMap<string, FieldState>;
+  dormantValues: ReadonlyMap<string, FieldState>;
+}>;
+
 type FormStoreState = {
   /** Public field map keyed by the names supplied by field consumers. */
   fields: Map<string, FieldState>;
@@ -490,6 +550,28 @@ type FormStoreState = {
   // Form management
   registerForm: (config: FormConfig) => void;
   notifyRestore: () => void;
+  /**
+   * Puts back what every field held in an earlier `snapshot` of this form,
+   * mounted and parked alike, in one update, and says that the form was
+   * restored (`formRestoreVersion`).
+   *
+   * A snapshot is `fields` and `dormantValues` as the state had them: the
+   * state is immutable, so keeping the two maps copies nothing.
+   *
+   * Which fields are on screen is React's to decide, so a field stays mounted
+   * or parked as it is now, and takes only what it held then. A field shown
+   * since then takes what it would have started with: the reading that
+   * `document` (the form's document as it was then) has at its path, or the
+   * starting value that its own component gives it.
+   *
+   * An error about a value that has been replaced goes with that value. A
+   * field that had been left (blurred) by then is judged again, as it was
+   * then.
+   */
+  restoreFields: (
+    snapshot: FormFieldsSnapshot,
+    document?: Record<string, unknown>,
+  ) => void;
   reset: () => void;
   /**
    * Take `document` as every field's baseline.
@@ -597,10 +679,17 @@ export type FormStore = FormStoreState &
     pathOperations?: FieldPathOperations;
   };
 
-export type FormStoreApi = Mutate<
-  StoreApi<FormStore>,
-  [['zustand/immer', never]]
->;
+/**
+ * Written out instead of `Mutate<…, [['zustand/immer', never]]>`: that name
+ * comes from a module augmentation that the published declarations do not
+ * import, so the type would be `never` for a consumer of the package.
+ */
+export type FormStoreApi = Omit<StoreApi<FormStore>, 'setState'> & {
+  setState: (
+    next: FormStore | Partial<FormStore> | ((state: Draft<FormStore>) => void),
+    replace?: false,
+  ) => void;
+};
 
 /**
  * The document's own reading of a path. A caller's document is declared as a
@@ -621,6 +710,12 @@ export const createFormStore = (
   // transitions clear all field tokens because a field schema may depend on
   // any value in the form.
   const fieldValidationTokens = new Map<string, symbol>();
+  /**
+   * The fields whose errors were asked for by a validation that has not
+   * finished. When another field registers or changes, that validation is
+   * started again, and the fields named here still show what it finds.
+   */
+  const fieldsToShowErrorsOf = new Set<string>();
   let formValidationToken = Symbol('form-validation');
   const fieldRecords = new Map<string, FieldState>();
   const dormantRecords = new Map<string, FieldState>();
@@ -677,6 +772,7 @@ export const createFormStore = (
   const seedValueAt = (
     fieldPath: ObjectPath,
     formValues: Record<string, FieldValue>,
+    document = storeOptions.getInitialValues?.(),
   ): FieldValue => {
     const beneathAMountedField = [...fieldRecords.values()].some(
       (field) =>
@@ -691,7 +787,6 @@ export const createFormStore = (
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every node of getFormValues' output is a FieldValue leaf or a map of them, so the node read at this path is a FieldValue
       return readObjectPath(formValues, fieldPath) as FieldValue;
     }
-    const document = storeOptions.getInitialValues?.();
     if (document === undefined) return undefined;
     return documentWithFieldsInside(
       fieldPath,
@@ -844,6 +939,142 @@ export const createFormStore = (
       notifyRestore: () => {
         set((state) => {
           state.formRestoreVersion += 1;
+        });
+      },
+
+      restoreFields: (snapshot, document) => {
+        const heldThen = new Map([
+          ...byCanonicalName(snapshot.dormantValues),
+          ...byCanonicalName(snapshot.fields),
+        ]);
+        const mountedThen = byCanonicalName(snapshot.fields);
+        const mountedNow = [...fieldRecords];
+        const errorsNow = get().errors.fieldErrors;
+        const openedOn = storeOptions.getInitialValues?.();
+        // Judged again once the values are back: the fields whose validation
+        // this interrupts, those still showing an error about a value that
+        // stands, and those that had been left by then.
+        const judgedAgain = new Set(
+          collectSupersededFields(fieldRecords).map(formatObjectPath),
+        );
+        const keptErrors: FlattenedErrors['fieldErrors'] = {};
+
+        invalidateAllValidations();
+        fieldRecords.clear();
+        dormantRecords.clear();
+        const mountedNames = new Set(mountedNow.map(([name]) => name));
+        heldThen.forEach((then, fieldName) => {
+          if (mountedNames.has(fieldName)) return;
+          dormantRecords.set(fieldName, {
+            ...then,
+            meta: {
+              ...then.meta,
+              isValidating: false,
+              isTouched: true,
+              isBlurred: true,
+              isDirty: true,
+            },
+          });
+        });
+
+        const restored = new Map<string, FieldState>();
+        const shownSince: [string, FieldState][] = [];
+        for (const [fieldName, now] of mountedNow) {
+          const then = heldThen.get(fieldName);
+          if (then === undefined) {
+            shownSince.push([fieldName, now]);
+            continue;
+          }
+          if (isEqual(now.value, then.value)) {
+            restored.set(fieldName, {
+              ...now,
+              meta: { ...now.meta, isValidating: false },
+            });
+            const errors = errorsNow[fieldName];
+            if (errors !== undefined && errors.length > 0) {
+              Object.defineProperty(keptErrors, fieldName, {
+                configurable: true,
+                enumerable: true,
+                value: errors,
+                writable: true,
+              });
+              judgedAgain.add(fieldName);
+            }
+            continue;
+          }
+          const wasMounted = mountedThen.has(fieldName);
+          restored.set(fieldName, {
+            ...now,
+            initialValue: then.initialValue,
+            value: then.value,
+            meta: {
+              ...then.meta,
+              isValidating: false,
+              // As a parked field is when it mounts again.
+              ...(wasMounted ? {} : { isBlurred: false }),
+            },
+          });
+          if (wasMounted && then.meta.isBlurred) judgedAgain.add(fieldName);
+        }
+        restored.forEach((field, fieldName) => {
+          fieldRecords.set(fieldName, field);
+        });
+
+        const values = formValuesOf(fieldRecords);
+        for (const [fieldName, now] of shownSince) {
+          const path = resolveStoredFieldPath(fieldName, now);
+          const documented = seedValueAt(path, values, document);
+          // A field that started on something its document did not say was
+          // given it by its own component, which would have given it the same.
+          const ownStart =
+            openedOn === undefined ||
+            !isEqual(now.initialValue, readDocumentAt(openedOn, path));
+          const value =
+            documented === undefined && ownStart
+              ? now.initialValue
+              : documented;
+          restored.set(fieldName, {
+            ...now,
+            initialValue: value,
+            value,
+            meta: {
+              isValidating: false,
+              isTouched: false,
+              isBlurred: false,
+              isDirty: false,
+              isValid: !now.validation,
+            },
+          });
+        }
+
+        // In the order the fields registered, which is the output's key order.
+        fieldRecords.clear();
+        for (const [fieldName] of mountedNow) {
+          const field = restored.get(fieldName);
+          if (field !== undefined) fieldRecords.set(fieldName, field);
+        }
+
+        set((state) => {
+          state.isValidating = false;
+          state.errors = {
+            formErrors: state.errors.formErrors,
+            fieldErrors: keptErrors,
+          };
+          state.isValid = calculateFormValidity(
+            fieldRecords,
+            state.errors.formErrors,
+          );
+          state.formRestoreVersion += 1;
+          syncPublicFields(state.fields, fieldRecords);
+          syncPublicFields(state.dormantValues, dormantRecords);
+        });
+
+        judgedAgain.forEach((fieldName) => {
+          const field = fieldRecords.get(fieldName);
+          if (field === undefined) return;
+          void get().pathOperations?.validateField(
+            resolveStoredFieldPath(fieldName, field),
+          );
         });
       },
 
@@ -1012,6 +1243,7 @@ export const createFormStore = (
           return;
         }
         fieldHolders.delete(fieldName);
+        fieldsToShowErrorsOf.delete(fieldName);
         if (fieldRecords.has(fieldName)) {
           // Unmounting removes a value from the snapshot, so it invalidates
           // every in-flight validation for the same reason `registerField`
@@ -1198,6 +1430,7 @@ export const createFormStore = (
           fieldName,
         );
 
+        fieldsToShowErrorsOf.delete(fieldName);
         invalidateAllValidations();
         set((state) => {
           state.isValidating = false;
@@ -1472,51 +1705,7 @@ export const createFormStore = (
         });
       },
 
-      getFormValues: () => {
-        const values: Record<string, FieldValue> = {};
-        const writeValue = createObjectPathWriter(values);
-        // Only registered fields contribute: an unmounted field's value is
-        // not part of the form's output. Dormant storage exists solely to
-        // restore a value when the field remounts and to back the
-        // getFieldState fallback for cross-step reads.
-        //
-        // Registration order, which is also the output's key order.
-        fieldRecords.forEach((fieldState, fieldName) => {
-          writeValue(
-            resolveStoredFieldPath(fieldName, fieldState),
-            fieldState.value,
-          );
-        });
-
-        // A form may register a field at a CONTAINER path (`mapOptions`)
-        // *and* fields at leaves inside it (`mapOptions.style`). `setValue`
-        // replaces whatever sits at a path, so the pass above lets whichever
-        // of the two happened to mount last silently erase the other. Replay
-        // just those nested fields, shallowest first, so the more specific
-        // field always wins — and only they, so a form without overlapping
-        // paths keeps byte-identical output.
-        const nested = Array.from(fieldRecords.entries())
-          .filter(([fieldName, fieldState]) =>
-            hasRegisteredAncestor(
-              fieldRecords,
-              resolveStoredFieldPath(fieldName, fieldState),
-            ),
-          )
-          .toSorted(
-            ([aName, a], [bName, b]) =>
-              resolveStoredFieldPath(aName, a).length -
-              resolveStoredFieldPath(bName, b).length,
-          );
-
-        for (const [fieldName, fieldState] of nested) {
-          writeValue(
-            resolveStoredFieldPath(fieldName, fieldState),
-            fieldState.value,
-          );
-        }
-
-        return values;
-      },
+      getFormValues: () => formValuesOf(fieldRecords),
 
       getFormErrors: () => {
         const state = get();
@@ -1556,6 +1745,10 @@ export const createFormStore = (
         // submission that is already validating the same values.
         if (!field?.validation || state.isValidating) return;
         const validationToken = beginFieldValidation(fieldName);
+        if (options?.showErrors === true) fieldsToShowErrorsOf.add(fieldName);
+        if (options?.showErrors === false) {
+          fieldsToShowErrorsOf.delete(fieldName);
+        }
         const isCurrentValidation = () =>
           fieldValidationTokens.get(fieldName) === validationToken;
 
@@ -1578,6 +1771,7 @@ export const createFormStore = (
           );
 
           if (!isCurrentValidation()) return;
+          const showErrors = fieldsToShowErrorsOf.delete(fieldName);
 
           if (!result.success) {
             set((draft) => {
@@ -1585,7 +1779,7 @@ export const createFormStore = (
               const draftField = updateFieldMeta(fieldRecords, fieldName, {
                 isValidating: false,
                 isValid: false,
-                ...(options?.showErrors
+                ...(showErrors
                   ? { isTouched: true, isBlurred: true, isDirty: true }
                   : {}),
               });
@@ -1641,12 +1835,13 @@ export const createFormStore = (
           }
         } catch {
           if (!isCurrentValidation()) return;
+          const showErrors = fieldsToShowErrorsOf.delete(fieldName);
           set((draft) => {
             const form = draft;
             const currentField = updateFieldMeta(fieldRecords, fieldName, {
               isValid: false,
               isValidating: false,
-              ...(options?.showErrors
+              ...(showErrors
                 ? { isTouched: true, isBlurred: true, isDirty: true }
                 : {}),
             });
@@ -1872,6 +2067,7 @@ export const createFormStore = (
       },
 
       resetForm: () => {
+        fieldsToShowErrorsOf.clear();
         invalidateAllValidations();
         set((state) => {
           // Reset all fields to their initial values (inline to avoid nested set calls)
@@ -1908,6 +2104,7 @@ export const createFormStore = (
         );
         if (!fieldRecords.has(fieldName)) return;
 
+        fieldsToShowErrorsOf.delete(fieldName);
         invalidateAllValidations();
         set((state) => {
           state.isValidating = false;

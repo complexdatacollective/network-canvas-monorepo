@@ -21,8 +21,11 @@
 // publishConfig with at least one of exports/main/module/types, it asserts:
 //   (a) every path in the PACKED exports/main/module/types points into dist/
 //       (no src/ segment — that would mean the swap did not fire),
-//   (b) every referenced file is present in the tarball, and
-//   (c) no publishConfig override (exports/main/module/types) survives in the
+//   (b) every referenced file is present in the tarball,
+//   (c) no referenced declaration file is empty (vite-plugin-dts writes
+//       `export {}` for an entry whose types it cannot emit, and still exits
+//       successfully), and
+//   (d) no publishConfig override (exports/main/module/types) survives in the
 //       packed manifest (pnpm strips applied fields; a residual means the swap
 //       silently did not apply).
 import { spawnSync } from 'node:child_process';
@@ -142,6 +145,14 @@ function verifyPackage(pkgDir) {
       }
       if (!tarballFiles.has(normalized)) {
         failures.push(`packed reference is missing from the tarball: ${ref}`);
+        continue;
+      }
+      if (
+        normalized.endsWith('.d.ts') &&
+        readFileSync(join(packageRoot, normalized), 'utf8').trim() ===
+          'export {}'
+      ) {
+        failures.push(`packed declaration file declares nothing: ${ref}`);
       }
     }
 

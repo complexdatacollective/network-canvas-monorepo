@@ -198,6 +198,47 @@ describe('SegmentedToolbar — composition', () => {
   });
 });
 
+describe('ToolbarButton', () => {
+  it('says why a command is unavailable, apart from its name', async () => {
+    const user = userEvent.setup();
+    render(
+      <SegmentedToolbar aria-label="Tools">
+        <ToolbarButton icon={<Pencil />} tooltip="Add a page first." disabled>
+          Edit
+        </ToolbarButton>
+      </SegmentedToolbar>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Edit' });
+    expect(button).toHaveAccessibleDescription('Add a page first.');
+    await user.hover(button);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Add a page first.',
+    );
+  });
+
+  it('draws a trailing icon after the label, outside the name', () => {
+    render(
+      <SegmentedToolbar aria-label="Tools">
+        <ToolbarButton
+          trailingIcon={<svg data-testid="trailing" aria-hidden />}
+        >
+          Export
+        </ToolbarButton>
+      </SegmentedToolbar>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Export' });
+    expect(
+      screen
+        .getByText('Export')
+        .compareDocumentPosition(screen.getByTestId('trailing')) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBe(0);
+    expect(button).toContainElement(screen.getByTestId('trailing'));
+  });
+});
+
 describe('SegmentedToolbar — overlays', () => {
   it('passes React 19 ref props through to the trigger DOM nodes', () => {
     const menuRef = createRef<HTMLButtonElement>();

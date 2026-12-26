@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CustomFieldValidation } from '@codaco/fresco-ui/form/store/types';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { readMessage } from '../../../testing/i18n.ts';
-import { testVariableId } from '../../../testing/testId.ts';
 import { makeAssignAttributesValidation } from '../AssignAttributes.tsx';
 import { makeMultiSelectValidation } from '../MultiSelect.tsx';
 import { optionsValidationFor } from '../Options.tsx';

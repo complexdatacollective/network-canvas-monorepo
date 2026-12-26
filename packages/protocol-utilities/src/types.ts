@@ -1,21 +1,21 @@
 import type {
   AssetBlockSize,
+  CodebookDynamicAttribute,
   ColorReference,
   ComponentType,
   ConditionRole,
   EdgeColorReference,
-  EdgeCountComparison,
   EndpointRule,
   FilterOperator,
   FinishMode,
   FinishOutcome,
+  FunctionRuleOperator,
   LocaleTag,
   LocalizedString,
-  NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
   FramingSetting,
   Functions,
+  FunctionUse,
   OrdinalColorReference,
   PedigreeCompletenessScope,
   PedigreeGenderWords,
@@ -41,13 +41,17 @@ export type LocalizationInput = {
   defaultLocale: LocaleTag;
   locales: readonly LocaleTag[];
   /**
-   * The protocol's fallback language, which a protocol names when Network
-   * Canvas has no wording in its default language (`needsFallbackLanguage`
-   * in `@codaco/protocol-validation`). The built protocol names it as given:
+   * The protocol's fallback language, which a protocol names when it needs
+   * one (`needsFallbackLanguage` in `@codaco/protocol-validation`). The built protocol names it as given:
    * a fixture in such a language without one is a protocol still being
    * written.
    */
   fallbackLocale?: LocaleTag;
+};
+
+type RuleComparisonInput<Operator = FilterOperator> = {
+  operator: Operator;
+  value?: string | number | boolean | unknown[];
 };
 
 /**
@@ -57,16 +61,32 @@ export type LocalizationInput = {
  * re-validates the whole protocol against `CurrentProtocolSchema` anyway, so
  * the builder accepts the plain shape. `Filter` is assignable to this type.
  */
-export type FilterRuleInput = {
-  id: string;
-  type: 'node' | 'edge' | 'ego';
-  options: {
-    type?: string;
-    attribute?: string;
-    operator: FilterOperator;
-    value?: string | number | boolean | unknown[];
-  };
-};
+export type FilterRuleInput =
+  | {
+      id: string;
+      type: 'node' | 'edge' | 'ego';
+      options: RuleComparisonInput & { type?: string; attribute?: string };
+    }
+  | {
+      /** A rule about a dynamic attribute of the interview. */
+      id: string;
+      type: 'interview';
+      options: RuleComparisonInput & { attribute: string };
+    }
+  | {
+      /** A rule about a use of a function, by its key in `functions`. */
+      id: string;
+      type: 'function';
+      options: RuleComparisonInput<FunctionRuleOperator> & {
+        function: string;
+      };
+    }
+  | {
+      /** A rule about a contextual attribute, by its name in text. */
+      id: string;
+      type: 'contextual';
+      options: RuleComparisonInput & { attribute: string };
+    };
 
 export type FilterInput = {
   join?: 'AND' | 'OR';
@@ -74,44 +94,49 @@ export type FilterInput = {
 };
 
 /**
- * A stage's conditions as a test writes them: the schema's `Conditions` with
- * attribute references unbranded, as `FilterInput` is. Each is keyed by its
- * id, a UUID, which the stage's text names as `condition_<id>` (with `-`
- * written as `_`).
+ * A condition as a test writes it: the schema's `Condition` with attribute
+ * references unbranded, as `FilterInput` is.
  */
-export type ConditionsInput = Record<
-  string,
-  {
-    about?: ConditionRole;
-    join?: 'AND' | 'OR';
-    rules: (
-      | FilterRuleInput
-      | {
-          type: 'edge';
-          id: string;
-          options: {
-            type?: string;
-            count: EdgeCountComparison;
-            value?: number;
-          };
-        }
-      | {
-          type: 'participant';
-          id: string;
-          options: { is: boolean };
-        }
-      | {
-          type: 'function';
-          id: string;
-          options: {
-            function: string;
-            operator: FilterOperator;
-            value?: string | number | boolean | unknown[];
-          };
-        }
-    )[];
-  }
+export type ConditionInput = {
+  about?: ConditionRole;
+  join?: 'AND' | 'OR';
+  rules: FilterRuleInput[];
+};
+
+/**
+ * The conditions of a stage or of an owner in the codebook, each keyed by its
+ * id, a UUID, which text names as `condition_<id>` (with `-` written as `_`).
+ */
+export type ConditionsInput = Record<string, ConditionInput>;
+
+type CategoricalDynamicAttribute = Extract<
+  CodebookDynamicAttribute,
+  { type: 'categorical' }
 >;
+
+/**
+ * A dynamic attribute as a test writes it: the schema's
+ * `CodebookDynamicAttribute`, with the labels of a Categorical one's options
+ * as `TextInput`. Its value names its owner's conditions and functions by the
+ * ids that `addCondition` and `addFunction` return.
+ */
+export type DynamicAttributeInput =
+  | Exclude<CodebookDynamicAttribute, CategoricalDynamicAttribute>
+  | (Omit<CategoricalDynamicAttribute, 'options'> & {
+      options: {
+        /** The option's id, a UUID, which the cases name. */
+        id: string;
+        label: TextInput;
+        value: string | number;
+      }[];
+    });
+
+/** What an owner in the codebook defines besides its attributes and Label. */
+export type DefinitionsEntry = {
+  dynamicAttributes: Map<string, DynamicAttributeInput>;
+  conditions: Map<string, ConditionInput>;
+  functions: Map<string, FunctionUse>;
+};
 
 type SkipLogicDestinationInput =
   | { type: 'stage'; stageId: string }
@@ -168,8 +193,8 @@ type ShapeMapping =
 
 /**
  * A node type's own Label, as Architect stores it: its text, which is
- * emitted as `TextInput` is (so text that shows values or contains inline
- * logic is given as a locale map of ICU messages), and the conditions and
+ * emitted as `TextInput` is (so text that shows values or contains conditional
+ * text is given as a locale map of ICU messages), and the conditions and
  * uses of functions that the text reads, which are written onto the node
  * type.
  */
@@ -188,7 +213,7 @@ export type NodeTypeEntry = {
   /** The type's custom shapes, by shape id: each names an SVG asset. */
   customShapes?: Record<string, { name: string; asset: string }>;
   variables: Map<string, VariableEntry>;
-  /** The type's own Label; without one, the type has the default Label. */
+  /** The type's own Label; without one, the type has the starting Label. */
   label?: NodeLabelInput;
 };
 
@@ -219,28 +244,49 @@ export type SociogramPromptEntry = {
   allowPositioning?: false;
 };
 
-// A Name Generator Roster's sort rule, by a column of its data source.
+// A sort rule by an attribute or a dynamic attribute, in a direction.
 type DirectionSortRule = {
   property: string;
   direction: 'asc' | 'desc';
 };
 
-// A sort rule by an attribute: in a direction, or by an order of its values.
-type SortRule =
+// A sort rule by the result of a function: the id of one of the stage's
+// `functions`, such as a use of Number of edges.
+type FunctionSortRule = {
+  function: string;
+  direction: 'asc' | 'desc';
+};
+
+// A sort rule by the number that Network Canvas gives each item.
+type ContextualSortRule = {
+  contextual: 'nodeNumber' | 'existingOrder';
+  direction: 'asc' | 'desc';
+};
+
+// A sort rule by an attribute or a dynamic attribute: in a direction, or by an
+// order of its values.
+type PropertySortRule =
   | DirectionSortRule
   | { property: string; order: (string | number)[] };
 
-// A sort rule on a stage that shows several node types: by an attribute of
-// one node type, by nomination order, or by an order of node types.
+type SortRule = PropertySortRule | FunctionSortRule | ContextualSortRule;
+
+// A sort rule on a stage that shows several node types: by an attribute or a
+// dynamic attribute of one node type, by a function, by a contextual attribute,
+// or by an order of node types.
 export type NodeTypeSortRuleEntry =
-  | (SortRule & { type: string })
-  | { property: typeof NOMINATION_ORDER_SORT_KEY; direction: 'asc' | 'desc' }
-  | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
+  | (PropertySortRule & { type: string })
+  | FunctionSortRule
+  | ContextualSortRule
+  | { contextual: 'nodeType'; order: string[] };
 
 // A rule that names no node type sorts the stage's first node type, unless it
-// sorts by nomination order or by node type (`NOMINATION_ORDER_SORT_KEY`,
-// `NODE_TYPE_SORT_KEY`), which apply to every node.
-export type NodeTypeSortRuleInput = SortRule & { type?: string };
+// sorts by a function or by a contextual attribute, which apply to every node.
+export type NodeTypeSortRuleInput =
+  | (PropertySortRule & { type?: string })
+  | FunctionSortRule
+  | ContextualSortRule
+  | { contextual: 'nodeType'; order: string[] };
 
 export type DyadCensusPromptEntry = {
   id: string;
@@ -393,9 +439,9 @@ export type FormDocumentBlocks = Readonly<{
 
 /**
  * A form's document, written from the blocks that place its fields: markdown
- * that may contain logic blocks. A string is the default language's message,
- * written as it is (not escaped); a locale map gives each language its own
- * document, which may contain different fields.
+ * that may contain conditional sections. A string is the default language's
+ * message, written as it is (not escaped); a locale map gives each language its
+ * own document, which may contain different fields.
  */
 export type FormContentInput = (blocks: FormDocumentBlocks) => TextInput;
 
@@ -436,13 +482,17 @@ export type AssetBlockInput = {
 export type StageEntry = {
   id: ProtocolObjectId;
   type: StageType;
-  label: TextInput;
+  /** The stage's name, a plain string that is not translated. */
+  label: string;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  /** The uses of functions that the stage's text shows and tests, by id. */
+  /**
+   * The uses of functions that the stage's text shows and tests, and that its
+   * sort rules sort by, by id.
+   */
   functions?: Functions;
   subject?: StageSubjectInput;
   form?: FormEntry;
@@ -474,7 +524,7 @@ export type StageEntry = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: DirectionSortRule[];
+    sortOrder: (DirectionSortRule | FunctionSortRule | ContextualSortRule)[];
     sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -689,13 +739,17 @@ export type NetworkComposerFormFieldInput = {
 };
 
 export type AddStageInput = {
-  label?: TextInput;
+  /** The stage's name, a plain string that is not translated. */
+  label?: string;
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  /** The uses of functions that the stage's text shows and tests, by id. */
+  /**
+   * The uses of functions that the stage's text shows and tests, and that its
+   * sort rules sort by, by id.
+   */
   functions?: Functions;
   subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
@@ -739,7 +793,7 @@ export type AddStageInput = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: DirectionSortRule[];
+    sortOrder?: (DirectionSortRule | FunctionSortRule | ContextualSortRule)[];
     sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {

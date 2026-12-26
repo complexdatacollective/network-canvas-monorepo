@@ -854,7 +854,7 @@ const groupedOptions: (SelectOptionGroup & {
  * its own options. The native select draws the same list as `<optgroup>`s,
  * without the icons.
  */
-export const GroupedOptionsWithIcons: Story = {
+export const GroupedOptionsWithGlyphs: Story = {
   render: () => {
     const [value, setValue] = useState<string | number>('text-area');
     return (
@@ -996,6 +996,54 @@ export const OptionsWithPreviews: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     await expect(page.querySelector('[data-option-preview]')).toBeNull();
+  },
+};
+
+const glyphOptions: SelectOption[] = [
+  {
+    value: 'round',
+    label: 'Round',
+    glyph: <span className="bg-primary size-6 rounded-full" />,
+  },
+  {
+    value: 'square',
+    label: 'Square',
+    glyph: <span className="bg-destructive size-6 rounded-sm" />,
+  },
+];
+
+/**
+ * A styled select whose options each have a glyph, drawn before the label in
+ * the list and in the box. A glyph is not part of the option's name.
+ */
+export const OptionsWithGlyphs: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('round');
+    return (
+      <div className="w-96">
+        <StyledSelectField
+          aria-label="Shape"
+          name="shape"
+          options={glyphOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const trigger = within(canvasElement).getByRole('combobox', {
+      name: 'Shape',
+    });
+    await expect(trigger.querySelector('.bg-primary')).toBeVisible();
+
+    await userEvent.click(trigger);
+    const square = await screen.findByRole('option', { name: 'Square' });
+    await expect(square.querySelector('.bg-destructive')).toBeVisible();
+    await userEvent.click(square);
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(trigger).toHaveTextContent(/^Square$/);
+    await expect(trigger.querySelector('.bg-destructive')).toBeVisible();
   },
 };
 

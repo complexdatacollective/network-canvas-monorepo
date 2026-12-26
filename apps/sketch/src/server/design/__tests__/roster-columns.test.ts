@@ -55,8 +55,10 @@ describe('a compiled roster stage', () => {
         ),
         ...(stage.searchOptions?.matchProperties ?? []),
         ...(stage.sortOptions?.sortableProperties ?? []).map((p) => p.variable),
-        ...(stage.sortOptions?.sortOrder ?? []).map((rule) => rule.property),
-      ].filter((value) => value !== '*');
+        ...(stage.sortOptions?.sortOrder ?? []).flatMap((rule) =>
+          'property' in rule ? [rule.property] : [],
+        ),
+      ];
       expect(settings).not.toHaveLength(0);
 
       for (const setting of settings) {

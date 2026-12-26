@@ -1,5 +1,6 @@
 import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import type { SkipLogicDestination } from '@codaco/protocol-validation';
 
 /**
@@ -31,14 +32,14 @@ export type DestinationStage = Readonly<{
  *
  * A stage being CREATED is not in the stage order yet, and it displaces the
  * stage currently at its index rather than sitting beside it — so the two
- * cases differ both in which stages count as later and in the numbers the
- * researcher will see against them once the stage exists.
+ * cases differ in which stages count as later.
  */
 export type StagePlacement = Readonly<{ index: number; isNew: boolean }>;
 
 export type SkipLogicDestinationOption = Readonly<{
   value: string;
-  label: string;
+  /** The name of a stage reads in its own direction. */
+  label: PresentationalText;
   disabled?: boolean;
 }>;
 
@@ -84,17 +85,11 @@ const messages = defineMessages({
     description:
       'Destination offered when a researcher says where an interview continues after a stage is skipped: it does not continue — the interview finishes there.',
   },
-  stageOption: {
-    id: 'protocolBuilder.skipLogicDestination.stageOption',
-    defaultMessage: 'Stage {position, number} — {stageLabel}',
+  untitledStage: {
+    id: 'protocolBuilder.skipLogicDestination.untitledStage',
+    defaultMessage: 'Untitled stage',
     description:
-      'One stage offered as the destination an interview continues at. position is where that stage will sit in the finished interview, counting from one; stageLabel is the researcher’s own name for it and is not translated.',
-  },
-  untitledStageOption: {
-    id: 'protocolBuilder.skipLogicDestination.untitledStageOption',
-    defaultMessage: 'Stage {position, number} — Untitled stage',
-    description:
-      'The same offered destination as stageOption, for a stage the researcher has not named yet, so there is no name to show. position is where that stage will sit in the finished interview, counting from one.',
+      'A stage offered as the destination an interview continues at, where the researcher has not named the stage yet, so there is no name to show.',
   },
   unreadableOption: {
     id: 'protocolBuilder.skipLogicDestination.unreadableOption',
@@ -293,30 +288,6 @@ const isLaterStage = (index: number, placement: StagePlacement): boolean =>
   placement.isNew ? index >= placement.index : index > placement.index;
 
 /**
- * The number the researcher will see against the stage at `index` once the
- * stage being edited exists, counting from one: one higher than today's for a
- * stage a new stage is about to be inserted in front of, and today's for every
- * stage before it.
- */
-export const stageNumber = (index: number, placement: StagePlacement): number =>
-  index + 1 + (isLaterStage(index, placement) && placement.isNew ? 1 : 0);
-
-const stageOptionLabel = (
-  stage: DestinationStage,
-  index: number,
-  placement: StagePlacement,
-  intl: IntlShape,
-): string => {
-  const position = stageNumber(index, placement);
-  return stage.label === ''
-    ? intl.formatMessage(messages.untitledStageOption, { position })
-    : intl.formatMessage(messages.stageOption, {
-        position,
-        stageLabel: stage.label,
-      });
-};
-
-/**
  * Where the interview may continue from here.
  *
  * Only later stages are offered: the interview runs forwards, and a skip that
@@ -362,7 +333,9 @@ export function stageDestinationOptions(
     }
     options.push({
       value: `${STAGE_ROUTE_PREFIX}${stage.id}`,
-      label: stageOptionLabel(stage, index, placement, intl),
+      label: stage.label
+        ? { text: stage.label, dir: 'auto' }
+        : intl.formatMessage(messages.untitledStage),
     });
   });
 

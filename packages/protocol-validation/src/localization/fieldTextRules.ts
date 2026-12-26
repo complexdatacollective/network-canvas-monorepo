@@ -3,6 +3,7 @@ import { wordingPresent } from '../schemas/9/protocol-wording.ts';
 import type { CurrentProtocol } from '../schemas/index.ts';
 import { findLabelCollisions } from './labelCollisions.ts';
 import type { LocaleTag } from './localeTag.ts';
+import { lacksTextShownIn } from './textShownInLanguage.ts';
 
 /**
  * The rules some participant-facing texts are held to beyond their own
@@ -46,16 +47,17 @@ const isLocalizedString = (value: unknown): value is LocalizedString =>
   Object.values(value).every((text) => typeof text === 'string');
 
 /**
- * Whether a text has no words in the protocol's default language. Every text
- * the interview shows needs them, so the interview's own words always have a
- * text to fall back to; the schema allows a protocol being written to lack
- * them, and requires them only of one leaving its editor (see
- * `findBuiltInWordingProblems`).
+ * Whether a reader of the protocol's default language would be shown no
+ * words for a text: it has none in that language or in a closely related
+ * language (`lacksTextShownIn`). The schema allows a protocol being written
+ * to lack them, and requires them only of one leaving its editor (see
+ * `findBuiltInWordingProblems`), by the same rule, so text an editor accepts
+ * is never refused when the protocol is handed over.
  */
 export const lacksDefaultLanguageText = (
   value: LocalizedString,
   defaultLocale: LocaleTag,
-): boolean => (value[defaultLocale] ?? '').trim() === '';
+): boolean => lacksTextShownIn(value, defaultLocale);
 
 /**
  * Every place a protocol breaks one of the rules in this module, by the text

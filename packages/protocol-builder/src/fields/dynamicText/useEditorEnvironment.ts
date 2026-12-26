@@ -4,7 +4,6 @@ import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
 import type { RichTextOutsideHistory } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
-  type ConditionRole,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
@@ -13,20 +12,11 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  asConditionDraft,
-  type ConditionDraft,
-  conditionAboutChoices,
-  conditionCodebook,
-  conditionSentence,
-} from '../../localization/conditionText.ts';
-import {
   type DynamicValueChoice,
   dynamicValueChoices,
 } from '../../localization/dynamicValueCatalog.ts';
-import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
-import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
+import type { ConditionScope } from '../../rules/conditionScope.ts';
 import { useDefinitionsHistory } from './definitionsHistory.ts';
 import {
   type DynamicTextEnvironment,
@@ -39,7 +29,9 @@ import {
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
-import { namingFor, type ValueNaming } from './valueNaming.ts';
+import { createNewConditionalSections } from './newConditionalSections.ts';
+import { useSiteReading } from './useSiteReading.ts';
+import type { ValueNaming } from './valueNaming.ts';
 
 const NOTHING: Readonly<Record<string, unknown>> = Object.freeze({});
 
@@ -186,48 +178,54 @@ export function useEditorEnvironment({
         : (next: Readonly<Record<string, unknown>>) =>
             writeDefinitions((current) => ({ ...current, conditions: next }));
   const subject = site.conditions?.subject;
+  const refuses = site.conditions?.refuses;
   const codebook = site.conditions?.codebook;
-  const aboutChoices = conditionAboutChoices(context, subject);
-  const allowEgoRules =
-    site.conditions?.allowEgoRules === true && context.roles.has('ego');
-  // An “If” can be written where conditions can be, and where there is
-  // something for its rules to be about.
-  const writesConditions =
-    setConditions !== undefined && (aboutChoices.length > 0 || allowEgoRules);
-  const [pendingLogicBlock, setPendingLogicBlock] =
-    useState<HTMLElement | null>(null);
-
-  const labelTranslation = (label: unknown) =>
-    label === undefined
-      ? { text: '' }
-      : resolveTranslation(label, localization, locale);
-  const labelText = (label: unknown): string => labelTranslation(label).text;
-  const naming = namingFor(intl, {
+  const functions = functionsOf(definitions.functions);
+  const { naming, labelText, aboutChoices, conditionReading } = useSiteReading({
     context,
     codebook,
+    subject,
     conditions: conditionValues,
-    labelText: labelTranslation,
-    interfaceLanguage: { lang: intl.locale, dir: appDirection },
+    functions,
+    locale,
   });
+  const allowEgoRules =
+    site.conditions?.allowEgoRules === true && context.roles.has('ego');
+  const [newSections] = useState(createNewConditionalSections);
+  const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+
   const offered = dynamicValueChoices(context);
   const { mayShow } = site;
   const choices =
     mayShow === undefined
       ? offered
       : offered.filter((choice) => mayShow(choice.name));
-  // The roles whose rules may ask whether the node is the participant: only
-  // the node of a Family Pedigree stage's person form, never in codebook text.
-  const participantRoles = new Set<ConditionRole>(
-    aboutChoices.filter((role) => context.participantRoles?.has(role) === true),
-  );
+  // An “If” can be written where conditions can be, and where there is
+  // something for its rules to be about: an entity, an attribute of the
+  // interview, or the result of a function, which can always be added where the
+  // functions of the owner can be written.
+  const writesConditions =
+    setConditions !== undefined &&
+    (aboutChoices.length > 0 ||
+      allowEgoRules ||
+      writeDefinitions !== undefined ||
+      choices.some(
+        ({ kind, role, refusal }) =>
+          role === undefined &&
+          refusal === undefined &&
+          (kind === 'dynamicAttribute' || kind === 'contextualAttribute'),
+      ));
   const entities = entitiesInContext(context);
   const functionRules: FunctionRuleSource = {
     naming,
     choices,
     entities,
     codebook,
-    readsDynamicAttributes: false,
-    functions: functionsOf(definitions.functions),
+    functions,
+    ...(refuses !== undefined && { refuses }),
+    ...(localization !== undefined && { languages: localization.locales }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) => {
         writeDefinitions((current) => ({
@@ -242,24 +240,10 @@ export function useEditorEnvironment({
     codebook,
     subject,
     allowEgoRules,
-    participantRoles,
     functionRules,
     // Where the conditions are written through this editor's undo history.
     undoable: definitionsHistory !== null,
   };
-  const sentenceOf = (condition: ConditionDraft): string =>
-    conditionSentence(condition, {
-      codebook: conditionCodebook(
-        codebook,
-        subject,
-        condition.about ?? aboutChoices[0],
-        allowEgoRules,
-      ),
-      intl,
-      localization,
-      locale,
-      functions: functionRuleReadingOf(functionRules),
-    });
 
   const environment: DynamicTextEnvironment = {
     locale,
@@ -283,17 +267,10 @@ export function useEditorEnvironment({
     editable,
     changesLogic: editable && !ownerOnlyRead,
     labelText,
-    sentenceOf,
-    conditionSentence: (conditionId) =>
-      sentenceOf(
-        asConditionDraft(
-          Object.hasOwn(conditionValues, conditionId)
-            ? conditionValues[conditionId]
-            : undefined,
-        ),
-      ),
-    pendingLogicBlock,
-    setPendingLogicBlock,
+    conditionReading,
+    newSections,
+    casesAtOpening,
+    setCasesAtOpening,
   };
 
   const pillLabelsKey = useMemo(
@@ -310,13 +287,14 @@ export function useEditorEnvironment({
         // show, and of every use of a function, which its pill shows with its
         // settings.
         [...context.roles].map((role) => context.dynamicAttributesFor?.(role)),
-        Object.keys(context.functions ?? {}).map((id) =>
+        context.interviewDynamicAttributes,
+        Object.keys(functions).map((id) =>
           presentationalTextValue(
             naming.recordedLabel(dynamicValueNameFor({ kind: 'function', id })),
           ),
         ),
       ]),
-    [locale, intl.locale, appDirection, choices, naming, context],
+    [locale, intl.locale, appDirection, choices, naming, context, functions],
   );
 
   return {

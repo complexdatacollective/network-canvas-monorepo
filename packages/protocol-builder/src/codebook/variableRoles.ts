@@ -20,15 +20,11 @@ import {
 } from '@codaco/protocol-validation';
 
 import {
-  resolveTranslation,
-  translationText,
-} from '../localization/localizedText.ts';
-import {
   quotedNameList,
   quotedNameListValue,
 } from '../naming/quotedNameList.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
 
@@ -156,7 +152,7 @@ const protocolFrom = (context: ProtocolBuilderProtocolContext) => ({
 const normalizeSubject = (subject: {
   entity: 'node' | 'edge' | 'ego';
   type?: string;
-}): CodebookSubject | undefined => {
+}): AttributeSubject | undefined => {
   if (subject.entity === 'ego') return { entity: 'ego' };
   if (subject.type === undefined) return undefined;
   return { entity: subject.entity, type: subject.type };
@@ -164,7 +160,7 @@ const normalizeSubject = (subject: {
 
 /** Collision-safe key for a variable scoped to the entity that owns it. */
 export const variableRoleKey = (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): string =>
   JSON.stringify([
@@ -179,23 +175,13 @@ export const entityTypeUsageKey = (
   typeId: string,
 ): string => JSON.stringify([entity, typeId]);
 
-/**
- * The text of one stage's label, as a sentence naming the stage shows it: the
- * protocol's default language, or where the protocol's languages are not
- * known, the first language the label has.
- */
+/** The name of one stage, as a sentence naming the stage shows it. */
 const stageLabelText = (
   context: ProtocolBuilderProtocolContext,
   stageIndex: number | undefined,
-): string => {
-  const stage =
-    stageIndex === undefined ? undefined : context.orderedStages[stageIndex];
-  if (stage === undefined) return '';
-  const { localization } = context;
-  return localization === undefined
-    ? resolveTranslation(stage.label, undefined, undefined).text
-    : translationText(stage.label, localization.defaultLocale);
-};
+): string =>
+  (stageIndex === undefined ? undefined : context.orderedStages[stageIndex])
+    ?.label ?? '';
 
 const stageIndexOfPath = (path: readonly unknown[]): number | undefined =>
   path[0] === 'stages' && typeof path[1] === 'number' ? path[1] : undefined;
@@ -242,21 +228,21 @@ export function buildVariableRoleMap(
 
 export const hasValidatedUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): boolean =>
   (roleMap[variableRoleKey(subject, variableId)]?.validated ?? 0) > 0;
 
 export const hasUnvalidatedUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): boolean =>
   (roleMap[variableRoleKey(subject, variableId)]?.unvalidated ?? 0) > 0;
 
 export const hasConflictingUse = (
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   writerClass: WriterClass,
 ): boolean =>
@@ -354,7 +340,7 @@ export function buildStageManagedOptionMap(
  */
 export const stageManagedOptionsLock = (
   map: StageManagedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   editingFrom?: Readonly<{
     stageId: string;
@@ -383,7 +369,7 @@ export const stageManagedOptionsLock = (
  */
 export const stageManagersElsewhere = (
   map: StageManagedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   stageId: string,
 ): readonly string[] =>
@@ -426,7 +412,7 @@ export const stageManagedOptionsRefusal = (
  */
 export const interfaceOwnedPickIssue = (
   slotMap: ExclusiveVariableSlotMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   ownSlot?: string,
 ): string | undefined => {
@@ -522,7 +508,7 @@ const asOptionList = (
 /** Save-time refusal for changing an interface-owned canonical option set. */
 export const interfaceOwnedOptionsIssue = (
   optionMap: InterfaceOwnedOptionMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
   draftOptions: unknown,
 ): string | undefined => {

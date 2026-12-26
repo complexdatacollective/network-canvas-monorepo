@@ -2,7 +2,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { documentWithRebasedVariable } from '../editing.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
@@ -17,7 +17,7 @@ import VariableEditorDialog from './VariableEditorDialog.tsx';
  */
 export type CreateCodebookVariableSession = Readonly<{
   key: string;
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
 }>;
 
@@ -27,6 +27,8 @@ export type CreateCodebookVariableDialogProps = Readonly<{
   onClose(): void;
   /** Called once the dialog has finished animating out. */
   onExitComplete(): void;
+  /** Told the new attribute's id once it is saved, before the dialog closes. */
+  onCreated?(variableId: string): void;
   finalFocus?: DialogProps['finalFocus'];
   readOnly?: boolean;
 }>;
@@ -49,6 +51,7 @@ function CreateVariableDialog({
   session,
   onClose,
   onExitComplete,
+  onCreated,
   finalFocus,
   readOnly = false,
 }: CreateCodebookVariableDialogProps) {
@@ -86,11 +89,14 @@ function CreateVariableDialog({
             authoritativeDocument,
             variableId,
             submittedDocument: submitted,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
           }),
         )
       }
-      onComplete={onClose}
+      onComplete={(createdId) => {
+        onCreated?.(createdId);
+        onClose();
+      }}
     />
   );
 }

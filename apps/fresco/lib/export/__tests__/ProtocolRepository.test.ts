@@ -1,9 +1,9 @@
 import { Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation';
 
 const { mockFindMany } = vi.hoisted(() => ({ mockFindMany: vi.fn() }));
 
@@ -21,6 +21,7 @@ const row = (
     interfaceText: unknown;
   }> = {},
 ) => ({
+  id: 'version-1',
   hash: 'protocol-hash',
   name: 'Study',
   schemaVersion: 9,
@@ -36,7 +37,7 @@ const emptyCodebook = { node: {}, edge: {}, ego: { variables: {} } };
 
 const getProtocols = Effect.gen(function* () {
   const repository = yield* ProtocolRepository;
-  return yield* repository.getProtocols(['protocol-hash']);
+  return yield* repository.getProtocols(['version-1']);
 }).pipe(Effect.provide(PrismaProtocolRepository));
 
 describe('PrismaProtocolRepository', () => {
@@ -45,31 +46,46 @@ describe('PrismaProtocolRepository', () => {
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']?.codebook).toEqual(emptyCodebook);
+    expect(protocols['version-1']?.codebook).toEqual(emptyCodebook);
   });
 
-  // GraphML labels each node with its Label in the protocol's default
-  // language, as the protocol words it.
-  it("hands over a schema 9 protocol's languages, its own wording and Network Canvas's wording", async () => {
-    const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
-    const interfaceText = {
-      messages: {
-        defaultNodeLabel: {
-          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+  // The export works out the dynamic attributes from them.
+  it('keeps the dynamic attributes of the codebook, those of the interview too', async () => {
+    const people = '00000000-0000-4000-8000-000000000011';
+    const born = '00000000-0000-4000-8000-000000000012';
+    const codebook = {
+      ...emptyCodebook,
+      ego: {
+        dynamicAttributes: {
+          [born]: {
+            name: 'born',
+            type: 'datetime',
+            value: { date: '2000-01-02' },
+          },
+        },
+      },
+      interview: {
+        dynamicAttributes: {
+          [people]: { name: 'people', type: 'number', value: { number: 3 } },
         },
       },
     };
-    mockFindMany.mockResolvedValue([
-      row(emptyCodebook, { localization, interfaceText }),
-    ]);
+    mockFindMany.mockResolvedValue([row(codebook)]);
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']).toMatchObject({
-      localization,
-      interfaceText,
-      suppliedWording: SUPPLIED_WORDING,
-    });
+    expect(protocols['version-1']?.codebook).toEqual(codebook);
+  });
+
+  // GraphML labels each node with its Label in the protocol's default
+  // language.
+  it("hands over a schema 9 protocol's languages", async () => {
+    const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
+    mockFindMany.mockResolvedValue([row(emptyCodebook, { localization })]);
+
+    const protocols = await Effect.runPromise(getProtocols);
+
+    expect(protocols['version-1']).toMatchObject({ localization });
   });
 
   it('gives each layout the node types its stages place in it', async () => {
@@ -78,12 +94,11 @@ describe('PrismaProtocolRepository', () => {
     const unused = '00000000-0000-4000-8000-000000000003';
     const codebook = {
       node: {
-        [person]: {
+        [person]: withDefaultNodeLabel({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
-          label: 'default',
-        },
+        }),
       },
       layouts: {
         [closeness]: { name: 'closeness' },
@@ -93,7 +108,7 @@ describe('PrismaProtocolRepository', () => {
     const sociogram = {
       id: '00000000-0000-4000-8000-000000000004',
       type: 'Sociogram',
-      label: { en: 'Closeness' },
+      label: 'Closeness',
       subject: { entity: 'node', types: [person] },
       layout: closeness,
       background: { concentricCircles: 3 },
@@ -108,7 +123,7 @@ describe('PrismaProtocolRepository', () => {
 
     const protocols = await Effect.runPromise(getProtocols);
 
-    expect(protocols['protocol-hash']?.layoutNodeTypes).toEqual({
+    expect(protocols['version-1']?.layoutNodeTypes).toEqual({
       [closeness]: [person],
       [unused]: [],
     });
@@ -130,10 +145,7 @@ describe('PrismaProtocolRepository', () => {
 
   it.each([
     ['languages that do not parse', { localization: { locales: 'en' } }],
-    [
-      'wording that does not parse',
-      { interfaceText: { messages: { defaultNodeLabel: 'Node' } } },
-    ],
+    ['wording that does not parse', { interfaceText: { messages: 'Node' } }],
   ])('fails the export with a typed error for %s', async (_case, extra) => {
     mockFindMany.mockResolvedValue([row(emptyCodebook, extra)]);
 

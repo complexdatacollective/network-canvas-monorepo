@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -12,7 +13,6 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
 import { storyDialogVisible } from '../../testing/storyDialogVisible.ts';
-import { testId } from '../../testing/testId.ts';
 import { narrativeStageEditor } from './NarrativeStageEditor.ts';
 
 const meta = {
@@ -64,7 +64,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Narrative (revised)" }');
+    ).toHaveTextContent('"label": "Narrative (revised)"');
   },
 };
 
@@ -114,7 +114,7 @@ export const SeveralNodeTypes: Story = {
     stage: {
       type: 'Narrative',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { freeDraw: true, allowRepositioning: true },

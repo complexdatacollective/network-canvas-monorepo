@@ -9,6 +9,7 @@ import {
   type MessageNode,
   messageStructure,
 } from '@codaco/protocol-validation';
+import { readOwnProperty } from '@codaco/shared-consts';
 
 /**
  * What a researcher calls each contextual attribute (see
@@ -16,16 +17,16 @@ import {
  * supplies where a piece of built-in wording is shown, such as the stage's
  * node type or whether a person is the participant. Its name is what the
  * Attribute menu lists and what its pill says; the names of a Boolean or
- * categorical value's cases head the versions of the logic that chooses by
- * it. `contextualValueNames.test.ts` walks every binding and fails for a
+ * categorical value's cases label the cases of the conditional text that
+ * chooses by it. `contextualValueNames.test.ts` walks every binding and fails for a
  * value or a case that has no name here.
  */
 const nameMessages = defineMessages({
   nodeType: {
     id: 'protocolBuilder.contextualValues.nodeType',
-    defaultMessage: 'Node type',
+    defaultMessage: 'Stage’s node type',
     description:
-      'Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown.',
+      'Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. It is the node type of the stage, not of one node. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown.',
   },
   minimumNodes: {
     id: 'protocolBuilder.contextualValues.minimumNodes',
@@ -116,36 +117,6 @@ const nameMessages = defineMessages({
     defaultMessage: 'Label of the other question',
     description:
       'Name of a contextual attribute: the label of the question that an answer is compared with, such as “Age”.',
-  },
-  nodeHasName: {
-    id: 'protocolBuilder.contextualValues.nodeHasName',
-    defaultMessage: 'The node has a name',
-    description:
-      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “name”. Wording can be different in each case.',
-  },
-  nodeName: {
-    id: 'protocolBuilder.contextualValues.nodeName',
-    defaultMessage: 'Name of the node',
-    description:
-      'Name of a contextual attribute: the answer that a node has for an attribute called “name”.',
-  },
-  nodeHasLabel: {
-    id: 'protocolBuilder.contextualValues.nodeHasLabel',
-    defaultMessage: 'The node has a label',
-    description:
-      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “label”. Wording can be different in each case.',
-  },
-  nodeLabel: {
-    id: 'protocolBuilder.contextualValues.nodeLabel',
-    defaultMessage: 'Label of the node',
-    description:
-      'Name of a contextual attribute: the answer that a node has for an attribute called “label”.',
-  },
-  nodeNumber: {
-    id: 'protocolBuilder.contextualValues.nodeNumber',
-    defaultMessage: 'Node number',
-    description:
-      'Name of a contextual attribute: the number of a node among the nodes of its type, in the order in which they were added.',
   },
   sourceNodeLabel: {
     id: 'protocolBuilder.contextualValues.sourceNodeLabel',
@@ -418,324 +389,300 @@ const NAMES: Readonly<Record<ContextualValueId, MessageDescriptor>> =
   nameMessages;
 
 /**
- * What the versions of the logic that chooses by a Boolean or categorical
- * contextual attribute are headed by: one for each of its cases, and
- * `other`, a value that is none of the cases that the wording gives.
+ * The labels of the cases of conditional text that chooses by a Boolean or
+ * categorical contextual attribute: one for each of its cases, and `other`, a
+ * value that is none of the cases that the wording gives.
  */
 const caseMessages = defineMessages({
   casePersonIsParticipant: {
     id: 'protocolBuilder.localizedMessage.casePersonIsParticipant',
     defaultMessage: 'When the person is the participant',
     description:
-      'Heading over the version of a message used when the person it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the person that the message is about is the participant themself.',
   },
   casePersonIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.casePersonIsSomeoneElse',
     defaultMessage: 'When the person is someone else',
     description:
-      'Heading over the version of a message used when the person it is about is not the participant.',
+      'Label of the case of conditional text that applies when the person that the message is about is not the participant.',
   },
   caseFirstIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseFirstIsParticipant',
     defaultMessage: 'When the first person is the participant',
     description:
-      'Heading over the version of a message used when the first of the two people it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the first of the two people that the message is about is the participant themself.',
   },
   caseFirstIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.caseFirstIsSomeoneElse',
     defaultMessage: 'When the first person is someone else',
     description:
-      'Heading over the version of a message used when the first of the two people it is about is not the participant.',
+      'Label of the case of conditional text that applies when the first of the two people that the message is about is not the participant.',
   },
   caseParentIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseParentIsParticipant',
     defaultMessage: 'When the parent is the participant',
     description:
-      'Heading over the version of a message used when the parent it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the parent that the message is about is the participant themself.',
   },
   caseParentIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.caseParentIsSomeoneElse',
     defaultMessage: 'When the parent is someone else',
     description:
-      'Heading over the version of a message used when the parent it is about is not the participant.',
+      'Label of the case of conditional text that applies when the parent that the message is about is not the participant.',
   },
   caseChildIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseChildIsParticipant',
     defaultMessage: 'When the child is the participant',
     description:
-      'Heading over the version of a message used when the child it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the child that the message is about is the participant themself.',
   },
   caseChildIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.caseChildIsSomeoneElse',
     defaultMessage: 'When the child is someone else',
     description:
-      'Heading over the version of a message used when the child it is about is not the participant.',
+      'Label of the case of conditional text that applies when the child that the message is about is not the participant.',
   },
   caseAnchorIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseAnchorIsParticipant',
     defaultMessage: 'When the person they are added to is the participant',
     description:
-      'Heading over the version of a message used when the person a new family member is added to is the participant themself.',
+      'Label of the case of conditional text that applies when the person to whom a new family member is added is the participant themself.',
   },
   caseAnchorIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.caseAnchorIsSomeoneElse',
     defaultMessage: 'When the person they are added to is someone else',
     description:
-      'Heading over the version of a message used when the person a new family member is added to is not the participant.',
+      'Label of the case of conditional text that applies when the person to whom a new family member is added is not the participant.',
   },
   casePartnerIsParticipant: {
     id: 'protocolBuilder.localizedMessage.casePartnerIsParticipant',
     defaultMessage: 'When the partner is the participant',
     description:
-      'Heading over the version of a message used when the partner it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the partner that the message is about is the participant themself.',
   },
   casePartnerIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.casePartnerIsSomeoneElse',
     defaultMessage: 'When the partner is someone else',
     description:
-      'Heading over the version of a message used when the partner it is about is not the participant.',
+      'Label of the case of conditional text that applies when the partner that the message is about is not the participant.',
   },
   caseTwinIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseTwinIsParticipant',
     defaultMessage: 'When the twin is the participant',
     description:
-      'Heading over the version of a message used when the twin it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the twin that the message is about is the participant themself.',
   },
   caseCarrierIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseCarrierIsParticipant',
     defaultMessage:
       'When the person who carried the pregnancy is the participant',
     description:
-      'Heading over the version of a message used when the person who carried the pregnancy is the participant themself.',
+      'Label of the case of conditional text that applies when the person who carried the pregnancy is the participant themself.',
   },
   caseCoParentIsParticipant: {
     id: 'protocolBuilder.localizedMessage.caseCoParentIsParticipant',
     defaultMessage: 'When the other parent is the participant',
     description:
-      'Heading over the version of a message used when the other parent it is about is the participant themself.',
+      'Label of the case of conditional text that applies when the other parent that the message is about is the participant themself.',
   },
   caseOtherParentIsSomeoneElse: {
     id: 'protocolBuilder.localizedMessage.caseOtherParentIsSomeoneElse',
     defaultMessage: 'When the other parent is someone else',
     description:
-      'Heading over the version of a message used when the other parent it is about is not the participant.',
+      'Label of the case of conditional text that applies when the other parent that the message is about is not the participant.',
   },
   caseParticipantIsOneOfTwoParents: {
     id: 'protocolBuilder.localizedMessage.caseParticipantIsOneOfTwoParents',
     defaultMessage: 'When the participant is one of the two parents',
     description:
-      'Heading over the version of a message used when the participant is one of the two parents it names.',
+      'Label of the case of conditional text that applies when the participant is one of the two parents that the message names.',
   },
   caseAboutParticipant: {
     id: 'protocolBuilder.localizedMessage.caseAboutParticipant',
     defaultMessage: 'When it is about the participant',
     description:
-      'Heading over the version of a message used when it is about the participant themself.',
+      'Label of the case of conditional text that applies when the message is about the participant themself.',
   },
   caseAboutThisPerson: {
     id: 'protocolBuilder.localizedMessage.caseAboutThisPerson',
     defaultMessage: 'When it is about this person',
     description:
-      'Heading over the version of a message used when it is about the family member being edited.',
+      'Label of the case of conditional text that applies when the message is about the family member being edited.',
   },
   caseOtherwise: {
     id: 'protocolBuilder.localizedMessage.caseOtherwise',
     defaultMessage: 'In any other case',
     description:
-      'Heading over the version of a message used when none of the other versions applies.',
+      'Label of the case of conditional text that applies when none of the other cases applies.',
   },
   caseOnePerson: {
     id: 'protocolBuilder.localizedMessage.caseOnePerson',
     defaultMessage: 'When asking about one person',
     description:
-      'Heading over the version of a message used when it asks about one person.',
+      'Label of the case of conditional text that applies when the message asks about one person.',
   },
   caseSeveralPeople: {
     id: 'protocolBuilder.localizedMessage.caseSeveralPeople',
     defaultMessage: 'When asking about several people',
     description:
-      'Heading over the version of a message used when it asks about more than one person.',
+      'Label of the case of conditional text that applies when the message asks about more than one person.',
   },
   casePartnershipCurrent: {
     id: 'protocolBuilder.localizedMessage.casePartnershipCurrent',
     defaultMessage: 'When the partnership is current',
     description:
-      'Heading over the version of a message used when the partnership it is about is current.',
+      'Label of the case of conditional text that applies when the partnership that the message is about is current.',
   },
   casePartnershipEnded: {
     id: 'protocolBuilder.localizedMessage.casePartnershipEnded',
     defaultMessage: 'When the partnership has ended',
     description:
-      'Heading over the version of a message used when the partnership it is about has ended.',
+      'Label of the case of conditional text that applies when the partnership that the message is about has ended.',
   },
   casePersonNamed: {
     id: 'protocolBuilder.localizedMessage.casePersonNamed',
     defaultMessage: 'When the person has a name',
     description:
-      'Heading over the version of a message used when the person it is about has a name.',
+      'Label of the case of conditional text that applies when the person that the message is about has a name.',
   },
   casePersonUnnamed: {
     id: 'protocolBuilder.localizedMessage.casePersonUnnamed',
     defaultMessage: 'When the person has no name',
     description:
-      'Heading over the version of a message used when the person it is about has no name yet.',
+      'Label of the case of conditional text that applies when the person that the message is about has no name yet.',
   },
   caseOthersRemoved: {
     id: 'protocolBuilder.localizedMessage.caseOthersRemoved',
     defaultMessage: 'When other people would be removed too',
     description:
-      'Heading over the version of a message used when removing the person would also remove other people.',
+      'Label of the case of conditional text that applies when removing the person would also remove other people.',
   },
   caseNobodyElseRemoved: {
     id: 'protocolBuilder.localizedMessage.caseNobodyElseRemoved',
     defaultMessage: 'When nobody else would be removed',
     description:
-      'Heading over the version of a message used when removing the person would remove nobody else.',
+      'Label of the case of conditional text that applies when removing the person would remove nobody else.',
   },
   caseNamesOtherQuestion: {
     id: 'protocolBuilder.localizedMessage.caseNamesOtherQuestion',
     defaultMessage: 'When it names the other question',
     description:
-      'Heading over the version of a validation message used when the other question that an answer is compared with has a label, which the message names.',
+      'Label of the case of conditional text in a validation message that applies when the other question that an answer is compared with has a label, which the message names.',
   },
   caseRefersToPreviousAnswer: {
     id: 'protocolBuilder.localizedMessage.caseRefersToPreviousAnswer',
     defaultMessage: 'When it refers to the previous answer',
     description:
-      'Heading over the version of a validation message used when the other question that an answer is compared with has no label, so the message refers to the previous answer instead.',
+      'Label of the case of conditional text in a validation message that applies when the other question that an answer is compared with has no label, so the message refers to the previous answer instead.',
   },
   caseGameteWording: {
     id: 'protocolBuilder.localizedMessage.caseGameteWording',
     defaultMessage: 'When using egg and sperm parent wording',
     description:
-      'Heading over the version of a message used when the family tree calls parents “egg parent” and “sperm parent”.',
+      'Label of the case of conditional text that applies when the family tree calls parents “egg parent” and “sperm parent”.',
   },
   caseMotherFatherWording: {
     id: 'protocolBuilder.localizedMessage.caseMotherFatherWording',
     defaultMessage: 'When using mother and father wording',
     description:
-      'Heading over the version of a message used when the family tree calls parents “mother” and “father”.',
+      'Label of the case of conditional text that applies when the family tree calls parents “mother” and “father”.',
   },
   caseEggParent: {
     id: 'protocolBuilder.localizedMessage.caseEggParent',
     defaultMessage: 'When the parent is the egg parent',
     description:
-      'Heading over the version of a message used when the parent it is about is the egg parent.',
+      'Label of the case of conditional text that applies when the parent that the message is about is the egg parent.',
   },
   caseSpermParent: {
     id: 'protocolBuilder.localizedMessage.caseSpermParent',
     defaultMessage: 'When the parent is the sperm parent',
     description:
-      'Heading over the version of a message used when the parent it is about is the sperm parent.',
+      'Label of the case of conditional text that applies when the parent that the message is about is the sperm parent.',
   },
   caseSharesEggParent: {
     id: 'protocolBuilder.localizedMessage.caseSharesEggParent',
     defaultMessage: 'When the sibling shares only the egg parent',
     description:
-      'Heading over the version of a message used when two siblings have only their egg parent in common.',
+      'Label of the case of conditional text that applies when two siblings have only their egg parent in common.',
   },
   caseSharesSpermParent: {
     id: 'protocolBuilder.localizedMessage.caseSharesSpermParent',
     defaultMessage: 'When the sibling shares only the sperm parent',
     description:
-      'Heading over the version of a message used when two siblings have only their sperm parent in common.',
+      'Label of the case of conditional text that applies when two siblings have only their sperm parent in common.',
   },
   caseSharesBothParents: {
     id: 'protocolBuilder.localizedMessage.caseSharesBothParents',
     defaultMessage: 'When the siblings share both parents',
     description:
-      'Heading over the version of a message used when two siblings have both parents in common.',
+      'Label of the case of conditional text that applies when two siblings have both parents in common.',
   },
   caseSurrogateRecorded: {
     id: 'protocolBuilder.localizedMessage.caseSurrogateRecorded',
     defaultMessage: 'When a surrogate is recorded as having carried them',
     description:
-      'Heading over the version of a message used when the family tree records a surrogate who carried the pregnancy.',
+      'Label of the case of conditional text that applies when the family tree records a surrogate who carried the pregnancy.',
   },
   caseNoSurrogateRecorded: {
     id: 'protocolBuilder.localizedMessage.caseNoSurrogateRecorded',
     defaultMessage: 'When no surrogate is recorded',
     description:
-      'Heading over the version of a message used when the family tree records no surrogate.',
+      'Label of the case of conditional text that applies when the family tree records no surrogate.',
   },
   caseRelationEdit: {
     id: 'protocolBuilder.localizedMessage.caseRelationEdit',
     defaultMessage: 'When the participant is editing a family member’s details',
     description:
-      'Heading over the version of a message used when the participant is editing the details of a family member who is already in the family tree, rather than adding a new family member.',
+      'Label of the case of conditional text that applies when the participant is editing the details of a family member who is already in the family tree, rather than adding a new family member.',
   },
   caseRelationParent: {
     id: 'protocolBuilder.localizedMessage.caseRelationParent',
     defaultMessage: 'When the relation is a parent',
     description:
-      'Heading over the version of a message used when the family member being added is a parent.',
+      'Label of the case of conditional text that applies when the family member being added is a parent.',
   },
   caseRelationSibling: {
     id: 'protocolBuilder.localizedMessage.caseRelationSibling',
     defaultMessage: 'When the relation is a sibling',
     description:
-      'Heading over the version of a message used when the family member being added is a sibling.',
+      'Label of the case of conditional text that applies when the family member being added is a sibling.',
   },
   caseRelationPartner: {
     id: 'protocolBuilder.localizedMessage.caseRelationPartner',
     defaultMessage: 'When the relation is a partner',
     description:
-      'Heading over the version of a message used when the family member being added is a partner.',
+      'Label of the case of conditional text that applies when the family member being added is a partner.',
   },
   caseRelationFormerPartner: {
     id: 'protocolBuilder.localizedMessage.caseRelationFormerPartner',
     defaultMessage: 'When the relation is a former partner',
     description:
-      'Heading over the version of a message used when the family member being added is a former partner.',
+      'Label of the case of conditional text that applies when the family member being added is a former partner.',
   },
   caseRelationOwner: {
     id: 'protocolBuilder.localizedMessage.caseRelationOwner',
     defaultMessage:
       'When the label names the person whose relative it describes',
     description:
-      'Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “It” is the label.',
+      'Label of the case of conditional text in a generated label that applies when the label names the family member whose relative it describes, as in “Ana’s mother”.',
   },
   caseRelationChild: {
     id: 'protocolBuilder.localizedMessage.caseRelationChild',
     defaultMessage: 'When the relation is a child',
     description:
-      'Heading over the version of a message used when the family member being added is a child.',
+      'Label of the case of conditional text that applies when the family member being added is a child.',
   },
   caseRelativeCase: {
     id: 'protocolBuilder.localizedMessage.caseRelativeCase',
     defaultMessage: 'Relative: {term}',
     description:
-      'Heading over the version of the word for one kind of relative. term is the word that Network Canvas supplies for that kind of relative, such as “Mother” or “Half-sister”.',
+      'Label of the case of conditional text that contains the word for one kind of relative. term is the word that Network Canvas supplies for that kind of relative, such as “Mother” or “Half-sister”.',
   },
   caseRelativeOther: {
     id: 'protocolBuilder.localizedMessage.caseRelativeOther',
     defaultMessage: 'Any other relative',
     description:
-      'Heading over the version of the word for a relative used for any kind of relative that has no version of its own.',
-  },
-  caseNodeNamed: {
-    id: 'protocolBuilder.contextualValues.caseNodeNamed',
-    defaultMessage: 'When the node has a name',
-    description:
-      'Heading over the version of the default label of a node used when the node has an answer for an attribute called “name”.',
-  },
-  caseNodeUnnamed: {
-    id: 'protocolBuilder.contextualValues.caseNodeUnnamed',
-    defaultMessage: 'When the node has no name',
-    description:
-      'Heading over the version of the default label of a node used when the node has no answer for an attribute called “name”.',
-  },
-  caseNodeLabelled: {
-    id: 'protocolBuilder.contextualValues.caseNodeLabelled',
-    defaultMessage: 'When the node has a label',
-    description:
-      'Heading over the version of the default label of a node used when the node has an answer for an attribute called “label”.',
-  },
-  caseNodeUnlabelled: {
-    id: 'protocolBuilder.contextualValues.caseNodeUnlabelled',
-    defaultMessage: 'When the node has no label',
-    description:
-      'Heading over the version of the default label of a node used when the node has no answer for an attribute called “label”.',
+      'Label of the case of conditional text that applies to any kind of relative that has no case of its own. The case contains the word for that relative.',
   },
 });
 
@@ -761,11 +708,6 @@ const CASES: Readonly<
   otherQuestionHasLabel: yesNo(
     caseMessages.caseNamesOtherQuestion,
     caseMessages.caseRefersToPreviousAnswer,
-  ),
-  nodeHasName: yesNo(caseMessages.caseNodeNamed, caseMessages.caseNodeUnnamed),
-  nodeHasLabel: yesNo(
-    caseMessages.caseNodeLabelled,
-    caseMessages.caseNodeUnlabelled,
   ),
   personIsParticipant: yesNo(
     caseMessages.casePersonIsParticipant,
@@ -908,7 +850,6 @@ export const contextualCaseLabel = (
       : intl.formatMessage(caseMessages.caseRelativeCase, { term });
   }
   const cases = CASES[id];
-  const message =
-    cases !== undefined && Object.hasOwn(cases, key) ? cases[key] : undefined;
+  const message = readOwnProperty(cases, key);
   return message === undefined ? undefined : intl.formatMessage(message);
 };

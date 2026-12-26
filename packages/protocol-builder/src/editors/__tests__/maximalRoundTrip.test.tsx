@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   collectLocalizedStringsFromSchema,
   dynamicValueNameFor,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
@@ -23,7 +27,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../testing/testId.ts';
 import { openStageWording } from '../family-pedigree/__tests__/editorFixtures.ts';
 import {
   addFamilyMemberVariables,
@@ -181,7 +184,7 @@ const NAME_INITIALS = testId('function/name-initials');
 const EVERY_STAGE = {
   interviewScript: 'Read this to the participant before you begin.',
   skipLogic,
-  // Tested by a logic block, and by nothing else: a save keeps it while the
+  // Tested by a conditional section, and by nothing else: a save keeps it while the
   // stage's text tests it (`withTheDefinitionsUsed`), and drops it otherwise.
   conditions: {
     [CONSENTED]: {
@@ -218,7 +221,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'Information',
     type: 'Information',
     fields: {
-      label: { 'en-US': 'Information' },
+      label: 'Information',
       content: {
         'en-US': [
           '# Welcome',
@@ -242,7 +245,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'EgoForm',
     type: 'EgoForm',
     fields: {
-      label: { 'en-US': 'Ego Form' },
+      label: 'Ego Form',
       interviewScript: 'Ask about them.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -267,7 +270,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterForm',
     type: 'AlterForm',
     fields: {
-      label: { 'en-US': 'Alter Form' },
+      label: 'Alter Form',
       interviewScript: 'Ask about each person.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -294,7 +297,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'AlterEdgeForm',
     type: 'AlterEdgeForm',
     fields: {
-      label: { 'en-US': 'Alter Edge Form' },
+      label: 'Alter Edge Form',
       interviewScript: 'Ask about each relationship.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -321,7 +324,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
     interfaceName: 'NameGenerator',
     type: 'NameGenerator',
     fields: {
-      label: { 'en-US': 'Name Generator' },
+      label: 'Name Generator',
       interviewScript: 'Guidance.',
       skipLogic,
       conditions: EVERY_STAGE.conditions,
@@ -726,7 +729,7 @@ const withTextAt = (
  * `stage` with its function shown at the end of the first line of the first
  * text of the stage's own that can show values, and is not only a block (a
  * field or an asset alone in its paragraph), and its condition tested by a
- * logic block after the first text of several lines that can show values. A
+ * conditional section after the first text of several lines that can show values. A
  * save drops a function or a condition that no text uses, so a stage that
  * declares one has to use it; a stage with no text that can is left without.
  */

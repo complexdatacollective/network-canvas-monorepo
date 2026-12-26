@@ -6,12 +6,14 @@ import {
   useContext,
 } from 'react';
 
-import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import {
-  InlineLogicPillMark,
-  inlineLogicPillLookClasses,
-  InlineLogicPillSeparator,
-  InlineLogicTogetherRun,
+  ConditionalTextNothing,
+  ConditionalTextPillMark,
+  conditionalTextPillLookClasses,
+  ConditionalTextPillSeparator,
+  ConditionalTextTogetherRun,
+  shownVersions,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
@@ -26,42 +28,33 @@ import {
   type MessageSwitch,
   messageStructure,
   printMessageStructure,
-  readInlineLogic,
+  readConditionalText,
 } from '@codaco/protocol-validation';
 import {
-  distinctReadings,
   isRecord,
   keepWithWords,
   type WordPieces,
 } from '@codaco/shared-consts';
 
 import {
-  asConditionDraft,
-  conditionAboutChoices,
-  conditionCodebook,
-  conditionSentence,
-} from '../../localization/conditionText.ts';
-import { resolveTranslation } from '../../localization/localizedText.ts';
-import {
-  branchesOfLogic,
+  casesOfLogic,
   editableContentDocument,
   inlineContentNodes,
-  inlineLogicVersions,
+  conditionalTextVersions,
   isBlankStructure,
   metaOfLogic,
 } from '../../localization/messageDocument.ts';
-import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
-import { functionRuleReadingOf } from '../../rules/ruleCodebookSource.ts';
 import { VariablePill, type VariablePillProps } from '../VariablePill.tsx';
-import { VersionLabel } from './ConditionVersions.tsx';
-import {
-  logicMessages,
-  type LogicSubject,
-  logicHeading,
-} from './logicOptions.ts';
+import { CaseLabel } from './CaseLabel.tsx';
+import { CaseCaption } from './LogicCaption.tsx';
+import { logicMessages, type LogicSubject } from './logicOptions.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
-import { namingFor } from './valueNaming.ts';
-import { logicVersionLabel } from './versionLabels.ts';
+import { useSiteReading } from './useSiteReading.ts';
+import {
+  conditionalTextTitle,
+  conditionalSectionTitle,
+  captionOfCase,
+} from './versionLabels.ts';
 
 /** The first of the private-use characters that hold a value's place. */
 const VALUE_MARK = 0xf0000;
@@ -70,7 +63,7 @@ const VALUE_MARK = 0xf0000;
 const VALUE_PROPERTY = 'dataDynamicValue';
 
 /** The property of a run of a version that is kept together. */
-const TOGETHER_PROPERTY = 'dataInlineLogicTogether';
+const TOGETHER_PROPERTY = 'dataConditionalTextTogether';
 
 /**
  * Splits the text the markdown was read into at each character holding a
@@ -165,7 +158,7 @@ const appendValue =
   };
 
 /**
- * Keeps each value of a version of inline logic for which `kept` holds on a
+ * Keeps each value of a version of conditional text for which `kept` holds on a
  * line with the word before it and the word after it (`keepWithWords`), as
  * the pill's editor does: each run kept together is drawn as one box
  * (`SummaryValueSpan`).
@@ -249,7 +242,7 @@ function SummaryValueSpan({
 }>) {
   const shownValue = useContext(SummaryValueContext);
   if (node?.properties?.[TOGETHER_PROPERTY] !== undefined) {
-    return <InlineLogicTogetherRun>{children}</InlineLogicTogetherRun>;
+    return <ConditionalTextTogetherRun>{children}</ConditionalTextTogetherRun>;
   }
   const index = node?.properties?.[VALUE_PROPERTY];
   if (typeof index !== 'string') return <span>{children}</span>;
@@ -275,8 +268,8 @@ const wholeSwitch = (
 };
 
 /**
- * What a version of inline logic reads as, for listing each wording once
- * (`distinctReadings`): its text as written, markdown included, so that two
+ * What a version of conditional text reads as, for listing each wording once
+ * (`shownVersions`): its text as written, markdown included, so that two
  * versions that differ only in bold or italic are both listed, with spaces
  * read as one. A version that shows nothing reads as `''`.
  */
@@ -286,13 +279,14 @@ const versionReading = (nodes: readonly MessageNode[]): string =>
     : printMessageStructure(nodes).replace(/\s+/g, ' ').trim();
 
 /**
- * The pill of inline logic, as its editor draws it: the logic mark, then
- * each version that shows something, each wording once, separated by
- * slashes, each drawn by `renderVersion`, which keeps the mark (`lead`, for
+ * The pill of conditional text, as its editor draws it: the logic mark, then its
+ * versions (`shownVersions`), separated by slashes: the word “nothing” for
+ * those that show nothing, and each other wording once, drawn by
+ * `renderVersion`, which keeps the mark (`lead`, for
  * the first version), each value, and the slash after the version (`trail`)
  * with their words, as the editor does.
  */
-function InlineLogicSummaryPill({
+function ConditionalTextSummaryPill({
   versions,
   renderVersion,
 }: Readonly<{
@@ -303,16 +297,29 @@ function InlineLogicSummaryPill({
     trail?: ReactNode,
   ) => ReactNode;
 }>) {
-  const shown = distinctReadings(versions, versionReading);
+  const shown = shownVersions(versions, versionReading);
   return (
-    <span data-inline-logic-summary="" className={inlineLogicPillLookClasses()}>
-      {shown.length === 0 && <InlineLogicPillMark />}
+    <span
+      data-conditional-text-summary=""
+      className={conditionalTextPillLookClasses()}
+    >
+      {shown.length === 0 && <ConditionalTextPillMark />}
       {shown.map((nodes, index) => (
-        <span key={index} data-inline-logic-version="">
-          {renderVersion(
-            nodes,
-            index === 0 ? <InlineLogicPillMark /> : undefined,
-            index < shown.length - 1 ? <InlineLogicPillSeparator /> : undefined,
+        <span key={index} data-conditional-text-version="">
+          {versionReading(nodes) === '' ? (
+            <ConditionalTextTogetherRun>
+              {index === 0 && <ConditionalTextPillMark />}
+              <ConditionalTextNothing />
+              {index < shown.length - 1 && <ConditionalTextPillSeparator />}
+            </ConditionalTextTogetherRun>
+          ) : (
+            renderVersion(
+              nodes,
+              index === 0 ? <ConditionalTextPillMark /> : undefined,
+              index < shown.length - 1 ? (
+                <ConditionalTextPillSeparator />
+              ) : undefined,
+            )
           )}
         </span>
       ))}
@@ -329,9 +336,9 @@ const pill = (props: VariablePillProps, key: number) => (
  * A message's words, read-only, each value as the pill an editor shows, and
  * each set of versions folded to a pill: the pill of the value it is on, for
  * wording that Network Canvas supplies, or the pill of its versions, for the
- * inline logic of researcher text (`inlineLogic`).
+ * conditional text of researcher text (`conditionalText`).
  */
-export function MessageNodesSummary({
+function MessageNodesSummary({
   nodes,
   markdown,
   multiline,
@@ -339,7 +346,7 @@ export function MessageNodesSummary({
   valuePill,
   switchPill,
   versionLabel,
-  inlineLogic = false,
+  conditionalText = false,
 }: Readonly<{
   nodes: readonly MessageNode[];
   /** Whether the words are markdown, drawn here with their formatting. */
@@ -360,21 +367,21 @@ export function MessageNodesSummary({
   versionLabel?: (node: MessageSwitch, key: string) => PresentationalText;
   /**
    * Whether the text is researcher text, whose sets of versions among words
-   * are inline logic (`readInlineLogic`), each drawn as the pill of its
+   * are conditional text (`readConditionalText`), each drawn as the pill of its
    * versions.
    */
-  inlineLogic?: boolean;
+  conditionalText?: boolean;
 }>) {
   const elements = multiline ? blockMarkdown : LABEL_MARKDOWN;
   const allowedElements = [...elements.allowedElements, 'span'];
   const logicOf = (piece: MessageSwitch) =>
-    inlineLogic ? readInlineLogic(piece) : undefined;
+    conditionalText ? readConditionalText(piece) : undefined;
 
   /**
-   * Draws a level of a message. In a pill of inline logic (`inPill`), each
+   * Draws a level of a message. In a pill of conditional text (`inPill`), each
    * value stays on a line with its words, `lead` (the logic mark) with the
    * first word, and `trail` (the slash after a version) with the last word.
-   * A piece of inline logic inside the pill is a pill of its own that wraps
+   * A piece of conditional text inside the pill is a pill of its own that wraps
    * like the words around it, so it is not kept with them.
    */
   function render(
@@ -397,7 +404,7 @@ export function MessageNodesSummary({
                 data-version-summary={version.key}
                 className="flex flex-col"
               >
-                <VersionLabel
+                <CaseLabel
                   label={versionLabel(whole, version.key)}
                   className="text-xs font-semibold text-current/70"
                 />
@@ -462,10 +469,10 @@ export function MessageNodesSummary({
       const logic = logicOf(piece);
       if (logic !== undefined) {
         return (
-          <InlineLogicSummaryPill
+          <ConditionalTextSummaryPill
             key={at}
-            versions={inlineLogicVersions(logic).versions.map(({ content }) =>
-              inlineContentNodes(content),
+            versions={conditionalTextVersions(logic).versions.map(
+              ({ content }) => inlineContentNodes(content),
             )}
             renderVersion={(version, versionLead, versionTrail) =>
               render(version, undefined, true, versionLead, versionTrail)
@@ -521,9 +528,9 @@ export function MessageNodesSummary({
       slice: (_piece, text) => text,
     }).map((run, at) =>
       run.together ? (
-        <InlineLogicTogetherRun key={at}>
+        <ConditionalTextTogetherRun key={at}>
           {run.pieces.map(drawPiece)}
-        </InlineLogicTogetherRun>
+        </ConditionalTextTogetherRun>
       ) : (
         <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
       ),
@@ -534,34 +541,34 @@ export function MessageNodesSummary({
 }
 
 /**
- * Whether a branch of a logic block shows nothing: no content, or only lines
- * with no words, as an empty branch is drawn in its editor (one empty
- * paragraph, `emptyBranchText`).
+ * Whether a case of a conditional section shows nothing: no content, or only lines
+ * with no words, as an empty case is drawn in its editor (one empty
+ * paragraph, `emptyCaseText`).
  */
 const isEmptyContent = (content: ContentNodes): boolean =>
   content.every(
     (node) => node.kind === 'markdown' && isBlankStructure(node.nodes),
   );
 
-/** The key of a branch, under the keys of the branches it is inside. */
-const branchPath = (within: string, key: string) =>
+/** The key of a case, under the keys of the cases it is inside. */
+const casePath = (within: string, key: string) =>
   within === '' ? key : `${within}/${key}`;
 
 /**
- * The branches of the logic blocks of `nodes` that show something, by
- * `branchPath`.
+ * The cases of the conditional sections of `nodes` that show something, by
+ * `casePath`.
  */
-const filledBranches = (
+const filledCases = (
   nodes: ContentNodes,
   within = '',
   into = new Set<string>(),
 ): ReadonlySet<string> => {
   for (const node of nodes) {
     if (node.kind !== 'logic') continue;
-    for (const branch of branchesOfLogic(node.logic)) {
-      const path = branchPath(within, branch.key);
-      if (!isEmptyContent(branch.content)) into.add(path);
-      filledBranches(branch.content, path, into);
+    for (const sectionCase of casesOfLogic(node.logic)) {
+      const path = casePath(within, sectionCase.key);
+      if (!isEmptyContent(sectionCase.content)) into.add(path);
+      filledCases(sectionCase.content, path, into);
     }
   }
   return into;
@@ -570,10 +577,10 @@ const filledBranches = (
 /**
  * One translation of text with values, read-only, for a place that shows
  * text rather than editing it (a cell of the translation table): its words,
- * with each value as a pill (a function's, a Label's and a dynamic
- * attribute's as their editor draws them), each piece of inline logic as
- * the pill of its versions, and each logic block as its branches, each
- * labelled with the case in which it is shown.
+ * with each value as a pill (a function's, a label's and a dynamic
+ * attribute's as their editor draws them), each piece of conditional text as
+ * the pill of its versions, and each conditional section as its cases, each
+ * under a label that says when it is shown.
  */
 export function DynamicMessageSummary({
   message,
@@ -597,7 +604,7 @@ export function DynamicMessageSummary({
   multiline: boolean;
   /**
    * What the logic that is drawn with its versions chooses: content, for a
-   * logic block, or wording, for a line of text that is one piece of inline
+   * conditional section, or wording, for a line of text that is one piece of
    * logic written out by version. It decides what the logic is called.
    */
   logicChooses?: LogicSubject;
@@ -617,21 +624,16 @@ export function DynamicMessageSummary({
   untranslatedVersion?: ReactNode;
 }>) {
   const intl = useAppIntl();
-  const { localization } = useEditingLanguage();
   const labelLanguage = useInterfaceLanguage();
-  const appDirection = useAppDirection();
   const { context } = site;
   const conditionValues = site.conditions?.values ?? {};
-  const labelTranslation = (label: unknown) =>
-    label === undefined
-      ? { text: '' }
-      : resolveTranslation(label, localization, locale);
-  const naming = namingFor(intl, {
+  const { naming, conditionReading } = useSiteReading({
     context,
     codebook: site.conditions?.codebook,
+    subject: site.conditions?.subject,
     conditions: conditionValues,
-    labelText: labelTranslation,
-    interfaceLanguage: { lang: intl.locale, dir: appDirection },
+    functions: context.functions ?? {},
+    locale,
   });
   const valuePill = (argument: string) => naming.pillFor(argument);
 
@@ -642,7 +644,7 @@ export function DynamicMessageSummary({
       multiline={multiline}
       {...(blockMarkdown !== undefined && { blockMarkdown })}
       valuePill={valuePill}
-      inlineLogic
+      conditionalText
     />
   );
 
@@ -658,39 +660,13 @@ export function DynamicMessageSummary({
     return 'nodes' in structure ? lines(structure.nodes) : <>{message}</>;
   }
 
-  const subject = site.conditions?.subject;
-  const aboutChoices = conditionAboutChoices(context, subject);
-  const functionRuleReading = functionRuleReadingOf({
-    functions: context.functions ?? {},
-    naming,
-  });
-  const sentence = (conditionId: string) => {
-    const condition = asConditionDraft(
-      Object.hasOwn(conditionValues, conditionId)
-        ? conditionValues[conditionId]
-        : undefined,
-    );
-    return conditionSentence(condition, {
-      codebook: conditionCodebook(
-        site.conditions?.codebook,
-        subject,
-        condition.about ?? aboutChoices[0],
-        true,
-      ),
-      intl,
-      localization,
-      locale,
-      functions: functionRuleReading,
-    });
-  };
-
   // The versions of the source's logic that show something.
   const sourceDocument =
     source === undefined || untranslatedVersion === undefined
       ? undefined
       : editableContentDocument(source);
   const filledInSource =
-    sourceDocument === undefined ? undefined : filledBranches(sourceDocument);
+    sourceDocument === undefined ? undefined : filledCases(sourceDocument);
 
   // A version that shows nothing says so, as its editor does, or, where the
   // text it translates shows something there, that it waits for its
@@ -706,7 +682,7 @@ export function DynamicMessageSummary({
         data-empty-version=""
         className="text-current/60 italic"
       >
-        {intl.formatMessage(logicMessages.emptyBranch)}
+        {intl.formatMessage(logicMessages.emptyCase)}
       </span>
     );
 
@@ -723,13 +699,6 @@ export function DynamicMessageSummary({
           );
         case 'logic': {
           const meta = metaOfLogic(node.logic);
-          const option =
-            meta.kind === 'conditions'
-              ? node.logic.kind === 'conditions' &&
-                node.logic.versions[0]?.when === 'notMet'
-                ? 'ifNot'
-                : 'if'
-              : meta.kind;
           let rowIndex = -1;
           return (
             <div
@@ -739,52 +708,49 @@ export function DynamicMessageSummary({
             >
               <span
                 {...labelLanguage}
-                className="text-xs font-semibold text-current/70"
+                className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-current/70"
               >
-                {logicHeading(
-                  intl,
-                  option,
-                  logicChooses,
-                  meta.kind === 'answers' || meta.kind === 'number' ? (
-                    <VariablePill
-                      key="attribute"
-                      {...valuePill(meta.value)}
-                      size="inline"
-                    />
-                  ) : null,
+                {intl.formatMessage(
+                  logicChooses === 'content'
+                    ? conditionalSectionTitle
+                    : conditionalTextTitle,
+                )}{' '}
+                {(meta.kind === 'answers' || meta.kind === 'number') && (
+                  <VariablePill {...valuePill(meta.value)} size="inline" />
                 )}
               </span>
-              {branchesOfLogic(node.logic).map((branch) => {
-                if (branch.meta !== null) rowIndex += 1;
+              {casesOfLogic(node.logic).map((sectionCase) => {
+                if (sectionCase.meta !== null) rowIndex += 1;
                 return (
                   <div
-                    key={branch.key}
-                    data-branch-summary={branch.key}
+                    key={sectionCase.key}
+                    data-case-summary={sectionCase.key}
                     className="flex flex-col"
                   >
-                    <VersionLabel
-                      label={logicVersionLabel(
+                    <CaseCaption
+                      naming={naming}
+                      conditionReading={conditionReading}
+                      caption={captionOfCase(
                         {
                           intl,
                           naming,
                           locale,
-                          conditionSentence: sentence,
-                          hasCondition: (conditionId) =>
-                            Object.hasOwn(conditionValues, conditionId),
+                          conditionReading,
+                          conditions: conditionValues,
                         },
                         meta,
-                        branch.key,
-                        branch.meta ?? undefined,
+                        sectionCase.key,
+                        sectionCase.meta ?? undefined,
                         Math.max(rowIndex, 0),
                       )}
                       className="text-info text-xs font-semibold"
                     />
                     <div className="min-w-0">
-                      {isEmptyContent(branch.content)
-                        ? emptyVersion(branchPath(within, branch.key))
+                      {isEmptyContent(sectionCase.content)
+                        ? emptyVersion(casePath(within, sectionCase.key))
                         : renderNodes(
-                            branch.content,
-                            branchPath(within, branch.key),
+                            sectionCase.content,
+                            casePath(within, sectionCase.key),
                           )}
                     </div>
                   </div>

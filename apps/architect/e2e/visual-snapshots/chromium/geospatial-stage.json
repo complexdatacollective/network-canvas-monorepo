@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Where Do You Live?"
-  },
+  "label": "Where Do You Live?",
   "mapOptions": {
     "center": [0, 0],
     "color": "ord-color-seq-1",

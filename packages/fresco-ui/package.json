@@ -23,6 +23,8 @@
     "./Badge": "./src/Badge.tsx",
     "./Button": "./src/Button.tsx",
     "./CloseButton": "./src/CloseButton.tsx",
+    "./ContainerButtonSize": "./src/ContainerButtonSize.tsx",
+    "./ContextMenu": "./src/ContextMenu.tsx",
     "./DataTable/ColumnHeader": "./src/DataTable/ColumnHeader.tsx",
     "./DataTable/DataTable": "./src/DataTable/DataTable.tsx",
     "./DataTable/DataTableFacetedFilter": "./src/DataTable/DataTableFacetedFilter.tsx",
@@ -97,6 +99,10 @@
     "./appUpdate/registerPwaBuildLease": "./src/appUpdate/registerPwaBuildLease.ts",
     "./appUpdate/serviceWorkerUpdate": "./src/appUpdate/applyFreshLoadServiceWorkerUpdate.ts",
     "./appUpdate/useAppUpdate": "./src/appUpdate/useAppUpdate.ts",
+    "./canvas/CanvasViewport": "./src/canvas/CanvasViewport.tsx",
+    "./canvas/spatialNavigation": "./src/canvas/spatialNavigation.ts",
+    "./canvas/useCanvasZoomButtons": "./src/canvas/useCanvasZoomButtons.tsx",
+    "./canvas/usePanZoom": "./src/canvas/usePanZoom.ts",
     "./collection/components/Collection": "./src/collection/components/Collection.tsx",
     "./collection/components/CollectionFilterInput": "./src/collection/components/CollectionFilterInput.tsx",
     "./collection/components/CollectionSortButton": "./src/collection/components/CollectionSortButton.tsx",
@@ -141,6 +147,7 @@
     "./form/ResetFormWhenClosed": "./src/form/ResetFormWhenClosed.tsx",
     "./form/SubmitButton": "./src/form/SubmitButton.tsx",
     "./form/fields/ArrayField/ArrayField": "./src/form/fields/ArrayField/ArrayField.tsx",
+    "./form/fields/ArrayField/useRemovalConfirmation": "./src/form/fields/ArrayField/useRemovalConfirmation.tsx",
     "./form/fields/Boolean": "./src/form/fields/Boolean.tsx",
     "./form/fields/Checkbox": "./src/form/fields/Checkbox.tsx",
     "./form/fields/CheckboxGroup": "./src/form/fields/CheckboxGroup.tsx",
@@ -149,6 +156,7 @@
     "./form/fields/Combobox/shared": "./src/form/fields/Combobox/shared.ts",
     "./form/fields/DatePicker": "./src/form/fields/DatePicker.tsx",
     "./form/fields/IconPicker": "./src/form/fields/IconPicker.tsx",
+    "./form/fields/InlineValueControl": "./src/form/fields/InlineValueControl.tsx",
     "./form/fields/InputField": "./src/form/fields/InputField.tsx",
     "./form/fields/LikertScale": "./src/form/fields/LikertScale.tsx",
     "./form/fields/LocaleSelect": "./src/form/fields/LocaleSelect.tsx",
@@ -160,6 +168,7 @@
     "./form/fields/RichSelectGroup": "./src/form/fields/RichSelectGroup.tsx",
     "./form/fields/RichTextEditor": "./src/form/fields/RichTextEditor.tsx",
     "./form/fields/SegmentedCodeField": "./src/form/fields/SegmentedCodeField.tsx",
+    "./form/fields/Select/InlineOptionList": "./src/form/fields/Select/InlineOptionList.tsx",
     "./form/fields/Select/Native": "./src/form/fields/Select/Native.tsx",
     "./form/fields/Select/Styled": "./src/form/fields/Select/Styled.tsx",
     "./form/fields/TextArea": "./src/form/fields/TextArea.tsx",
@@ -212,6 +221,7 @@
     "./navigation/TeamAndStudySwitcher": "./src/navigation/TeamAndStudySwitcher.tsx",
     "./navigation/ThemeSwitcher": "./src/navigation/ThemeSwitcher.tsx",
     "./node/nodeShapeSvg": "./src/node/nodeShapeSvg.ts",
+    "./stages/StageBadge": "./src/stages/StageBadge.tsx",
     "./stages/StageBar": "./src/stages/StageBar.tsx",
     "./stages/stageTypes": "./src/stages/stageTypes.ts",
     "./storybook-support/awaitPassiveEffects": "./src/storybook-support/awaitPassiveEffects.ts",
@@ -235,7 +245,8 @@
     "./utils/finalFocus": "./src/utils/finalFocus.ts",
     "./utils/foldText": "./src/utils/foldText.ts",
     "./utils/fuzzyMatch": "./src/utils/fuzzyMatch.ts",
-    "./utils/saveBlob": "./src/utils/saveBlob.ts"
+    "./utils/saveBlob": "./src/utils/saveBlob.ts",
+    "./utils/scrollParent": "./src/utils/scrollParent.ts"
   },
   "publishConfig": {
     "exports": {
@@ -266,6 +277,14 @@
       "./CloseButton": {
         "types": "./dist/CloseButton.d.ts",
         "default": "./dist/CloseButton.js"
+      },
+      "./ContainerButtonSize": {
+        "types": "./dist/ContainerButtonSize.d.ts",
+        "default": "./dist/ContainerButtonSize.js"
+      },
+      "./ContextMenu": {
+        "types": "./dist/ContextMenu.d.ts",
+        "default": "./dist/ContextMenu.js"
       },
       "./DataTable/ColumnHeader": {
         "types": "./dist/DataTable/ColumnHeader.d.ts",
@@ -563,6 +582,22 @@
         "types": "./dist/appUpdate/useAppUpdate.d.ts",
         "default": "./dist/appUpdate/useAppUpdate.js"
       },
+      "./canvas/CanvasViewport": {
+        "types": "./dist/canvas/CanvasViewport.d.ts",
+        "default": "./dist/canvas/CanvasViewport.js"
+      },
+      "./canvas/spatialNavigation": {
+        "types": "./dist/canvas/spatialNavigation.d.ts",
+        "default": "./dist/canvas/spatialNavigation.js"
+      },
+      "./canvas/useCanvasZoomButtons": {
+        "types": "./dist/canvas/useCanvasZoomButtons.d.ts",
+        "default": "./dist/canvas/useCanvasZoomButtons.js"
+      },
+      "./canvas/usePanZoom": {
+        "types": "./dist/canvas/usePanZoom.d.ts",
+        "default": "./dist/canvas/usePanZoom.js"
+      },
       "./collection/components/Collection": {
         "types": "./dist/collection/components/Collection.d.ts",
         "default": "./dist/collection/components/Collection.js"
@@ -739,6 +774,10 @@
         "types": "./dist/form/fields/ArrayField/ArrayField.d.ts",
         "default": "./dist/form/fields/ArrayField/ArrayField.js"
       },
+      "./form/fields/ArrayField/useRemovalConfirmation": {
+        "types": "./dist/form/fields/ArrayField/useRemovalConfirmation.d.ts",
+        "default": "./dist/form/fields/ArrayField/useRemovalConfirmation.js"
+      },
       "./form/fields/Boolean": {
         "types": "./dist/form/fields/Boolean.d.ts",
         "default": "./dist/form/fields/Boolean.js"
@@ -770,6 +809,10 @@
       "./form/fields/IconPicker": {
         "types": "./dist/form/fields/IconPicker.d.ts",
         "default": "./dist/form/fields/IconPicker.js"
+      },
+      "./form/fields/InlineValueControl": {
+        "types": "./dist/form/fields/InlineValueControl.d.ts",
+        "default": "./dist/form/fields/InlineValueControl.js"
       },
       "./form/fields/InputField": {
         "types": "./dist/form/fields/InputField.d.ts",
@@ -814,6 +857,10 @@
       "./form/fields/SegmentedCodeField": {
         "types": "./dist/form/fields/SegmentedCodeField.d.ts",
         "default": "./dist/form/fields/SegmentedCodeField.js"
+      },
+      "./form/fields/Select/InlineOptionList": {
+        "types": "./dist/form/fields/Select/InlineOptionList.d.ts",
+        "default": "./dist/form/fields/Select/InlineOptionList.js"
       },
       "./form/fields/Select/Native": {
         "types": "./dist/form/fields/Select/Native.d.ts",
@@ -1023,6 +1070,10 @@
         "types": "./dist/node/nodeShapeSvg.d.ts",
         "default": "./dist/node/nodeShapeSvg.js"
       },
+      "./stages/StageBadge": {
+        "types": "./dist/stages/StageBadge.d.ts",
+        "default": "./dist/stages/StageBadge.js"
+      },
       "./stages/StageBar": {
         "types": "./dist/stages/StageBar.d.ts",
         "default": "./dist/stages/StageBar.js"
@@ -1115,6 +1166,10 @@
       "./utils/saveBlob": {
         "types": "./dist/utils/saveBlob.d.ts",
         "default": "./dist/utils/saveBlob.js"
+      },
+      "./utils/scrollParent": {
+        "types": "./dist/utils/scrollParent.d.ts",
+        "default": "./dist/utils/scrollParent.js"
       }
     },
     "access": "public"
@@ -1147,13 +1202,14 @@
     "@tiptap/pm": "^3.32.0",
     "@tiptap/react": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
+    "@use-gesture/react": "catalog:",
     "clsx": "catalog:",
     "comlink": "^4.4.2",
     "cva": "1.0.0-beta.12",
     "es-toolkit": "catalog:",
     "fuse.js": "catalog:",
     "gemoji": "^8.1.0",
-    "immer": "^11.2.9",
+    "immer": "^11.2.26",
     "lucide-react": "catalog:",
     "nanoid": "^6.0.2",
     "react-aria-components": "^1.22.1",

@@ -36,7 +36,7 @@ export const SectionIdSchema = Schema.String.pipe(
   }),
 );
 
-export const SectionDocumentSchema = Schema.RedactedFromValue(
+const SectionDocumentSchema = Schema.RedactedFromValue(
   Schema.Record(Schema.String, Schema.Unknown),
 );
 
@@ -58,7 +58,7 @@ export type Revision = typeof RevisionSchema.Type;
  * back to `WatchProtocol` as `since`, and rides every replayable event as its
  * `cursor` so a client can resume from it after a drop.
  */
-export const CursorSchema = NonEmptyString;
+const CursorSchema = NonEmptyString;
 
 /**
  * Who is in a section, as a read-only editor needs to name them.
@@ -77,7 +77,7 @@ export const PresenceSchema = Schema.Struct({
 export type Presence = typeof PresenceSchema.Type;
 
 /** Where inside a section document something sits, as the schemas report it. */
-const DocumentPathSchema = Schema.Array(
+export const DocumentPathSchema = Schema.Array(
   Schema.Union([Schema.String, Schema.Finite]),
 );
 
@@ -124,6 +124,30 @@ export const AcquireLockInputSchema = Schema.Struct({
   sectionId: SectionIdSchema,
 });
 
+/** Why a researcher can read a protocol, or a section of it, but not edit it. */
+export const ReadOnlyReasonSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('person'),
+    displayName: Schema.RedactedFromValue(NonEmptyString),
+  }),
+  Schema.Struct({ kind: Schema.Literal('ownOtherTab') }),
+  Schema.Struct({
+    kind: Schema.Literal('leaseLost'),
+    displayName: Schema.optionalKey(Schema.RedactedFromValue(NonEmptyString)),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('publishedVersion'),
+    versionNumber: NonNegativeInt,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('olderSchema'),
+    schemaVersion: NonNegativeInt,
+  }),
+  Schema.Struct({ kind: Schema.Literal('unavailable') }),
+]);
+
+export type ReadOnlyReason = typeof ReadOnlyReasonSchema.Type;
+
 export const AcquireLockResultSchema = Schema.Union([
   Schema.Struct({
     lock: Schema.Literal('held'),
@@ -134,7 +158,9 @@ export const AcquireLockResultSchema = Schema.Union([
     lock: Schema.Literal('readOnly'),
     document: SectionDocumentSchema,
     revision: RevisionSchema,
-    holder: PresenceSchema,
+    /** Absent when nobody holds it, as in a published version. */
+    holder: Schema.optionalKey(PresenceSchema),
+    reason: ReadOnlyReasonSchema,
   }),
 ]);
 
@@ -321,7 +347,9 @@ const EditIdSchema = NonEmptyString;
  * bound belongs here, where every host inherits it, rather than in the one host
  * that happens to have a column.
  */
-const RequestIdSchema = Schema.String.check(Schema.isBetweenLength(1, 512));
+export const RequestIdSchema = Schema.String.check(
+  Schema.isBetweenLength(1, 512),
+);
 
 /**
  * The staged resources a submit commits along with the section naming them.
@@ -392,7 +420,7 @@ const StageInterfaceTextSchema = Schema.NonEmptyArray(
 );
 
 /** A section of the codebook: one node type, one edge type, the ego's, or one layout. */
-export const CodebookSectionIdSchema = SectionIdSchema.check(
+const CodebookSectionIdSchema = SectionIdSchema.check(
   Schema.makeFilter((id) => isCodebookSectionId(id), {
     message: 'not a codebook section id',
   }),
@@ -467,11 +495,12 @@ export const SubmitResultSchema = Schema.Struct({
 });
 
 /** Sections a host mints. The rest of the taxonomy is a protocol's singletons. */
-export const CreatableSectionKindSchema = Schema.Literals([
+const CreatableSectionKindSchema = Schema.Literals([
   'stage',
   'codebookNode',
   'codebookEdge',
   'codebookEgo',
+  'codebookInterview',
   'codebookLayout',
 ]);
 
@@ -512,28 +541,39 @@ export const CreateResultSchema = Schema.Struct({
   promoted: Schema.optionalKey(Schema.Array(ResourceDescriptorSchema)),
 });
 
-export const CodebookSubjectSchema = Schema.Union([
+/** The owner of a codebook variable. The interview owns none. */
+const AttributeSubjectSchema = Schema.Union([
   Schema.Struct({ entity: Schema.Literal('node'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('edge'), type: NonEmptyString }),
   Schema.Struct({ entity: Schema.Literal('ego') }),
 ]);
 
-export type CodebookSubject = typeof CodebookSubjectSchema.Type;
+export type AttributeSubject = typeof AttributeSubjectSchema.Type;
+
+/**
+ * A host that is reached over a network needs an id for a change that takes no
+ * lock too, so that it makes a repeated change once. A host in the same process
+ * answers every call, so an editor for it leaves the id out.
+ */
+const repeatable = { requestId: Schema.optionalKey(RequestIdSchema) };
 
 export const DeleteVariableInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
-  subject: CodebookSubjectSchema,
+  ...repeatable,
+  subject: AttributeSubjectSchema,
   variableId: NonEmptyString,
 });
 
 export const DeleteEntityTypeInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   entity: Schema.Literals(['node', 'edge']),
   typeId: NonEmptyString,
 });
 
 export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   edgeTypeId: NonEmptyString,
   directed: Schema.Boolean,
   /**
@@ -562,6 +602,7 @@ export const DeletableSectionIdSchema = SectionIdSchema.check(
 
 export const DeleteSectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
+  ...repeatable,
   sectionId: DeletableSectionIdSchema,
 });
 
@@ -664,7 +705,7 @@ export const ResourceScopedInputSchema = Schema.Struct({
  * `inferColumnType`. A date has the resolution of the column's values: a
  * whole date (YYYY-MM-DD), or a month (YYYY-MM).
  */
-export const InferredColumnTypeSchema = Schema.Union([
+const InferredColumnTypeSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literals(['text', 'number']) }),
   Schema.Struct({
     type: Schema.Literal('datetime'),

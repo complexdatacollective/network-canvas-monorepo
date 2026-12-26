@@ -138,6 +138,7 @@ function PreviewButton() {
         protocol,
         startStage: 0,
         useSyntheticData: false,
+        earlierStageData: false,
         respectSkipLogic: true,
       });
       if (result.kind === 'popup-blocked')

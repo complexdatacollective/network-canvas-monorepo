@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
@@ -6,242 +6,158 @@ import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import type { Variable } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
-import { optionsShapeFor } from '../../codebook/variableOptions.ts';
-import VariablePickerField, {
-  type CreateOptionOutcome,
-} from '../../fields/VariablePickerField.tsx';
-import AttributeValueFields from '../AttributeValueFields.tsx';
-import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
+import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
+import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
+import {
+  type FieldBlock,
+  StageAttributePicker,
+  useChooseAttribute,
+} from './FieldAttributePicker.tsx';
 import { controlOf } from './fieldDefinition.ts';
-import {
-  FIELD_PICKER_UNAVAILABLE_DISPLAY,
-  fieldAttributeGroup,
-  roleMapFor,
-  useFormDocumentEnvironment,
-  useFormStageEnvironment,
-} from './formDocumentEnvironment.ts';
+import { useFormStageEnvironment } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
-import {
-  fieldCollecting,
-  sharedFieldSettingsOf,
-  variablesPlacedBy,
-} from './formDocumentValue.ts';
-import { InlineAttributeDraft } from './InlineAttributeDraft.tsx';
+import { InputControlSettings } from './InputControlSettings.tsx';
 import {
   NewAttributeTypeStep,
   useNewFieldAttribute,
 } from './NewAttributeTypeStep.tsx';
 
-type FieldAttributes = Readonly<{
-  fieldId: string;
-  variable: string;
-  showValidationHints: boolean;
-  inline: boolean;
-}>;
-
-type UpdateField = (changes: Partial<FieldAttributes>) => void;
-
 /**
- * What a field's shelf (`BlockShelf`) shows on the field's settings, under
- * the field, drawn only while it does: the attribute that the field collects;
- * the attribute's options, for a categorical or an ordinal attribute, edited
- * in place; the attribute's validation; whether the field shows its
- * validation hints; and whether its question is beside its answer or above
- * it. A change to the options or the validation is a change to the
- * attribute, kept with the stage until the stage is saved. The input
- * control and its own settings are shown in the same shelf from the field's
- * drawn control (`FieldControlButton`), and the field is deleted from its
- * tab (`BlockTab`).
+ * What a field's settings show, under the field (`FieldSettingsShelf`): the attribute that the field collects
+ * (`StageAttributePicker`); and, once it has one, the attribute's options and
+ * the settings of its input control (`InputControlSettings`), the attribute's
+ * validation, whether the field shows its validation hints, and whether its
+ * question is beside its answer or above it. A change to the options, the
+ * control's settings or the validation is a change to the attribute, kept
+ * with the stage until the stage is saved. The input control is chosen from
+ * the drawn control (`FieldControlButton`), and the field is deleted from its
+ * tab.
  *
- * Creating an attribute from the attribute picker asks for its type in
- * place of everything else (`NewAttributeTypeStep`), and the step goes as
- * the settings close: they open again on the field's settings.
+ * Creating an attribute asks for its type in place of everything else
+ * (`NewAttributeTypeStep`), unless an input control was chosen for the field
+ * first: every input control collects exactly one type.
  */
 export function FieldSettings({
-  attributes,
+  block,
   variable,
-  update,
 }: Readonly<{
-  attributes: FieldAttributes;
-  variable: Readonly<Variable>;
-  update: UpdateField;
+  block: FieldBlock;
+  /** The field's attribute; undefined while it has none, or a deleted one. */
+  variable: Readonly<Variable> | undefined;
 }>) {
-  const stage = useFormStageEnvironment();
+  const { writes } = useFormStageEnvironment();
+  const chooseAttribute = useChooseAttribute(block);
   // The name of the attribute being created, while its type is chosen.
   const [creating, setCreating] = useState<string | undefined>(undefined);
+  // How many times the type step was left with its Back button, which goes
+  // back to the attribute list: the picker is drawn afresh, with its list
+  // open.
+  const [returns, setReturns] = useState(0);
+  // How many times a create ended here, with an attribute or cancelled in the
+  // codebook's editor. What had the keyboard has gone after each, so it goes
+  // to the type that opened the editor or, once the type step has gone, to
+  // the picker, which shows the new attribute.
+  const [ended, setEnded] = useState(0);
   const newAttribute = useNewFieldAttribute(
-    stage.writes.createAttribute,
-    (created) => {
+    writes.createAttribute,
+    (variableId) => {
       setCreating(undefined);
-      update({ variable: created });
+      setEnded((count) => count + 1);
+      chooseAttribute(variableId, true);
     },
+    () => setEnded((count) => count + 1),
   );
+  const settings = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ended === 0) return;
+    const type = settings.current?.querySelector<HTMLElement>(
+      '[data-type-step] [role="menuitem"][tabindex="0"]',
+    );
+    const picker = settings.current?.querySelector<HTMLElement>(
+      '[data-field-focus-target]',
+    );
+    (type ?? picker)?.focus();
+  }, [ended]);
+
+  const { component } = block.attributes;
+  const controlType =
+    component === '' ? undefined : variableTypeForComponent(component);
+  const startCreate = (name: string): Promise<CreateOptionOutcome> => {
+    if (controlType !== undefined) {
+      return newAttribute.createAs(name, controlType, component);
+    }
+    setCreating(name);
+    return Promise.resolve({ status: 'created' });
+  };
 
   return (
-    <>
-      {creating !== undefined ? (
+    <div ref={settings} className="@container">
+      {creating !== undefined && (
         <NewAttributeTypeStep
           name={creating}
           refusal={newAttribute.refusal}
           onBack={() => {
+            setReturns((count) => count + 1);
             setCreating(undefined);
             newAttribute.clearRefusal();
           }}
           onChoose={(type) => void newAttribute.createAs(creating, type)}
         />
-      ) : (
-        <FieldSettingsFields
-          attributes={attributes}
-          variable={variable}
-          update={update}
-          // The picker's create row, as the list of a new field takes it:
-          // the name is kept, and the settings ask for the type of the new
-          // attribute in place of everything else (`NewAttributeTypeStep`).
-          startCreate={(name) => {
-            setCreating(name);
-            return Promise.resolve({ status: 'created' });
-          }}
-        />
       )}
+      {/* Hidden, and not taken away, while the type step stands in its place.
+          The attribute list, as it closes, looks for the picker that it was
+          opened from; without it, the list would give the keyboard to the
+          form's text.
+
+          The fields are spaced by their own margins, as every list of fields
+          is, in a block whose margins collapse into each other. */}
+      <div hidden={creating !== undefined} data-block-shelf-rows="">
+        <StageAttributePicker
+          key={returns}
+          block={block}
+          opensAtOnce={returns > 0 || variable === undefined}
+          onCreate={startCreate}
+        />
+        {variable !== undefined && (
+          <AttributeSettings block={block} variable={variable} />
+        )}
+      </div>
       {newAttribute.editor}
-    </>
+    </div>
   );
 }
 
-/**
- * What the settings of a field contain, drawn only while they are open: the
- * attribute list here is worked out from the whole codebook and the form,
- * which no closed field needs.
- */
-function FieldSettingsFields({
-  attributes,
+/** The settings of a field that has an attribute, after the attribute itself. */
+function AttributeSettings({
+  block: { attributes, update },
   variable,
-  update,
-  startCreate,
-}: Readonly<{
-  attributes: FieldAttributes;
-  variable: Readonly<Variable>;
-  update: UpdateField;
-  startCreate: (name: string) => Promise<CreateOptionOutcome>;
-}>) {
+}: Readonly<{ block: FieldBlock; variable: Readonly<Variable> }>) {
   const intl = useAppIntl();
-  const environment = useFormDocumentEnvironment();
-  const stage = useFormStageEnvironment();
-  const nameScope = useSubjectVariableScope(stage.subject);
+  const { subject } = useFormStageEnvironment();
   const {
     fieldId,
     variable: variableId,
     showValidationHints,
     inline,
   } = attributes;
-
-  const roleMap = useMemo(
-    () => roleMapFor(stage.protocolContext, stage.rules.answeredFor),
-    [stage.protocolContext, stage.rules.answeredFor],
-  );
-  const message = environment.content[environment.locale];
-  const attributeGroup = useMemo(
-    () =>
-      fieldAttributeGroup({
-        intl,
-        subject: stage.subject,
-        codebook: stage.protocolContext.codebook,
-        variables: environment.variables,
-        roleMap,
-        rules: stage.rules,
-        taken: variablesPlacedBy(environment.fields, message).filter(
-          (placed) => placed !== variableId,
-        ),
-        held: variableId,
-      }),
-    [
-      environment.fields,
-      stage.protocolContext.codebook,
-      stage.rules,
-      stage.subject,
-      environment.variables,
-      intl,
-      message,
-      roleMap,
-      variableId,
-    ],
-  );
-
   const component = controlOf(variable);
-  // The options of a categorical or an ordinal attribute are edited here; a
-  // Boolean attribute's two answers belong to its control (Boolean Choice),
-  // and are edited with the control's other settings.
-  const editsOptions =
-    component !== undefined &&
-    optionsShapeFor(variable.type, component) === 'choice';
-
   return (
-    // The fields are spaced by their own margins, as every list of fields
-    // is, in a block whose margins collapse into each other; what is not a
-    // field keeps the same space below it.
-    <div>
-      {/* Full width: an attribute's name can be long. */}
-      <UnconnectedField
-        name={`${fieldId}-attribute`}
-        component={VariablePickerField}
-        label={intl.formatMessage(messages.attributeLabel)}
-        groups={[attributeGroup]}
-        unavailableDisplay={FIELD_PICKER_UNAVAILABLE_DISPLAY}
-        onCreateOption={startCreate}
-        {...(nameScope !== undefined && { nameScope })}
-        value={variableId}
-        onChange={(next) => {
-          if (typeof next !== 'string' || next === variableId) {
-            return;
-          }
-          // The form's field for that attribute in another language is this
-          // field from now on, with the settings that every language shares.
-          const existing = fieldCollecting(environment.fields, next);
-          const nextFieldId = existing === undefined ? fieldId : existing.id;
-          update(
-            existing === undefined || nextFieldId === fieldId
-              ? { variable: next }
-              : {
-                  variable: next,
-                  fieldId: nextFieldId,
-                  ...sharedFieldSettingsOf(existing),
-                },
-          );
-          // An attribute stored with no input control takes its type's
-          // first, so that the field never shows a control that is not
-          // stored; a refusal opens the field's shelf on its input control.
-          void (async () => {
-            const outcome = await stage.writes.setDefaultControl(next);
-            if (outcome.status === 'refused') {
-              environment.showControlRefusal(nextFieldId, outcome.message);
-            }
-          })();
-        }}
-      />
-      {component === undefined && (
+    <>
+      {component === undefined ? (
+        // Not a field, but it keeps the same space below it.
         <p className="text-destructive mb-8 text-sm">
           {intl.formatMessage(messages.noInputControl)}
         </p>
-      )}
-      {editsOptions && (
-        <InlineAttributeDraft
+      ) : (
+        <InputControlSettings
           variableId={variableId}
           variable={variable}
           component={component}
-        >
-          <AttributeValueFields
-            subject={stage.subject}
-            variableId={variableId}
-            rowComponent={component}
-            heading={intl.formatMessage(messages.optionsLabel)}
-            density="compact"
-          />
-        </InlineAttributeDraft>
+        />
       )}
       <CodebookVariableValidationSection
-        subject={stage.subject}
+        subject={subject}
         variableId={variableId}
-        density="compact"
       />
       <UnconnectedField
         name={`${fieldId}-validation-hints`}
@@ -261,6 +177,6 @@ function FieldSettingsFields({
         value={inline}
         onChange={(next) => update({ inline: next === true })}
       />
-    </div>
+    </>
   );
 }

@@ -1,15 +1,17 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ByRoleMatcher } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { hasWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
 import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
-import { hasWalkthrough } from '~/components/StageEditor/walkthrough/parseWalkthrough';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   type ProtocolLockState,
@@ -30,27 +32,23 @@ import { developmentProtocol } from '~/templates/development-protocol';
  * and viewing actions below, named one by one.
  */
 
-// The summary resolves the columns of each network resource from its stored
-// file, and there are no stored files here.
-vi.mock('~/utils/protocols/assetTools', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/protocols/assetTools')>()),
-  getNetworkVariables: vi.fn(async () => []),
-}));
-
 type AllowedControl = {
   role: ByRoleMatcher;
   name: RegExp;
+  // For a control that opens and closes something: only while it is open.
+  expanded?: boolean;
   // For controls named by protocol content: allowed only inside this landmark.
   within?: { role: ByRoleMatcher; name: RegExp };
 };
 
-const WALKTHROUGH_BUTTON = /^walk me through this$/i;
+const WALKTHROUGH_BUTTON = /^walkthrough$/i;
 
 // What a tab that cannot edit may still do: move around the protocol, look at
 // it, and take a copy of it.
 const ALLOWED: readonly AllowedControl[] = [
   // Header and app menu.
   { role: 'button', name: /^return to start screen$/i },
+  { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
   // Feedback about the app goes to the team; it writes nothing here.
@@ -60,31 +58,48 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^export$/i },
   { role: 'button', name: /^print$/i },
   { role: 'button', name: /^return to stages$/i },
+  // The Issues panel lists what is wrong, and leads to it.
+  { role: 'button', name: /^\d+ issues?$/i },
   {
     role: 'button',
     name: /./,
     within: { role: 'navigation', name: /^breadcrumb$/i },
   },
-  // Stages: opening a stage opens its editor, which is read-only too.
-  { role: 'button', name: /^view stage \d+:/i },
+  // Stages: opens a stage, whose editor is read-only too, or its menu.
+  {
+    role: 'button',
+    name: /^(?!add a stage)/i,
+    within: { role: 'region', name: /^map of the stages$/i },
+  },
   { role: 'button', name: /^how to get a mapbox token$/i },
   // Dismissing the note about missing translations is remembered by the app,
   // not written to the protocol.
   { role: 'button', name: /^dismiss the note about missing translations$/i },
-  // Codebook: search, filter and sort, and a look at or a copy of a network
-  // resource.
+  // Codebook: search and filter, move between sections, open and close them,
+  // read an attribute or a layout, and see what uses a section.
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
-  { role: 'button', name: /^(name|used in)$/i },
-  { role: 'button', name: /^preview$/i },
-  { role: 'button', name: /^download$/i },
-  // Resources: filter by type, preview, download.
   {
     role: 'button',
-    name: /^(all|image|video|audio|network|geojson|api key)$/i,
+    name: /^(?!create )/i,
+    within: { role: 'navigation', name: /^codebook sections$/i },
   },
-  { role: 'button', name: /^preview ./i },
-  { role: 'button', name: /^download ./i },
+  {
+    role: 'button',
+    name: /./,
+    expanded: true,
+    within: { role: 'table', name: /^codebook$/i },
+  },
+  { role: 'button', name: /^view (attribute|layout) /i },
+  { role: 'button', name: /^used in /i },
+  // Resources: filter by type, and open a resource's menu, whose Preview and
+  // Download only read. The test of the menu below sweeps what is in it.
+  {
+    role: 'button',
+    name: /^(all|image|video|audio|network data|map layer|api key)$/i,
+  },
+  { role: 'button', name: /^actions for ./i },
+  { role: 'menuitem', name: /^(preview|download) resource$/i },
   // Stage editor: move between sections, close it, preview the stage.
   {
     role: 'button',
@@ -92,12 +107,13 @@ const ALLOWED: readonly AllowedControl[] = [
     within: { role: 'navigation', name: /^stage sections$/i },
   },
   { role: 'button', name: /^cancel$/i },
+  { role: 'button', name: /^preview$/i },
   { role: 'button', name: /^preview settings$/i },
   // The walkthrough explains the stage in a panel of its own; it writes nothing
   // here.
   { role: 'button', name: WALKTHROUGH_BUTTON },
   // Lists the stage's problems and moves focus to them; it changes none of them.
-  { role: 'button', name: /^issues \(\d+\)$/i },
+  { role: 'button', name: /^\d+ issues?$/i },
   // Which of the protocol's languages the editor shows: a view, not an edit.
   { role: 'button', name: /^editing language/i },
 ];
@@ -152,7 +168,12 @@ const describeElement = (element: Element) => {
     : `${tag} ${label.slice(0, 80)}`;
 };
 
-const queryAllowed = ({ role, name, within: landmark }: AllowedControl) => {
+const queryAllowed = ({
+  role,
+  name,
+  expanded,
+  within: landmark,
+}: AllowedControl) => {
   const scopes = landmark
     ? screen.queryAllByRole(landmark.role, {
         name: landmark.name,
@@ -160,7 +181,11 @@ const queryAllowed = ({ role, name, within: landmark }: AllowedControl) => {
       })
     : [document.body];
   return scopes.flatMap((scope) =>
-    within(scope).queryAllByRole(role, { name, hidden: true }),
+    within(scope).queryAllByRole(role, {
+      name,
+      hidden: true,
+      ...(expanded === undefined ? {} : { expanded }),
+    }),
   );
 };
 
@@ -204,7 +229,9 @@ const renderRoute = async (path: string, lockState: ProtocolLockState) => {
     <Provider store={createStore(lockState)}>
       <QueryClientProvider client={new QueryClient()}>
         <Router hook={hook}>
-          <Routes />
+          <Toast.Provider>
+            <Routes />
+          </Toast.Provider>
         </Router>
       </QueryClientProvider>
     </Provider>,
@@ -256,6 +283,22 @@ describe('browsing a protocol another tab holds', () => {
       });
     },
   );
+
+  it('offers nothing that edits in the menu of a resource', async () => {
+    const user = userEvent.setup();
+    await renderRoute('/protocol/assets', 'open-elsewhere');
+
+    const [actions] = await screen.findAllByRole('button', {
+      name: /^actions for ./i,
+    });
+    if (actions === undefined) throw new Error('no resource');
+    await user.click(actions);
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Delete resource' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(findOperableControls()).toEqual([]);
+  });
 
   // A fixture that lost its stages would leave the sweep below with no cases.
   it('has stage editors to sweep', () => {

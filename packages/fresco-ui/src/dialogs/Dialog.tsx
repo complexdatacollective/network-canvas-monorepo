@@ -5,6 +5,7 @@ import type React from 'react';
 import { useId, type ReactNode } from 'react';
 
 import CloseButton from '../CloseButton';
+import { useButtonSizeByAction } from '../ContainerButtonSize';
 import { surfaceSpacingVariants } from '../layout/Surface';
 import Modal from '../Modal';
 import { ScrollArea } from '../ScrollArea';
@@ -45,6 +46,13 @@ export type DialogProps = {
   /** Supplementary controls rendered below the title in the fixed header. */
   header?: ReactNode;
   className?: string;
+  /**
+   * Classes for the scrolling element that contains the description and the
+   * children. A dialog with a scrolling region of its own passes
+   * `flex flex-col`, so that the region shrinks to the space that the rest of
+   * the content leaves, and the rest stays in view.
+   */
+  contentClassName?: string;
   style?: React.CSSProperties;
   layoutId?: string;
   /**
@@ -105,6 +113,7 @@ export default function Dialog({
   open = false,
   onExitComplete,
   className,
+  contentClassName,
   size = 'readable',
   dismissible = true,
   finalFocus,
@@ -159,7 +168,10 @@ export default function Dialog({
           </div>
           {dismissible && <BaseDialog.Close render={<CloseButton />} />}
         </DialogHeader>
-        <DialogContent labelledBy={title ? titleId : undefined}>
+        <DialogContent
+          labelledBy={title ? titleId : undefined}
+          className={contentClassName}
+        >
           {description && (
             <BaseDialog.Description
               render={<Paragraph className="max-w-[75ch]" />}
@@ -206,9 +218,11 @@ const DialogHeader = ({ children }: { children: React.ReactNode }) => {
 const DialogContent = ({
   children,
   labelledBy,
+  className,
 }: {
   children: React.ReactNode;
   labelledBy?: string;
+  className?: string;
 }) => {
   return (
     <ScrollArea
@@ -216,7 +230,7 @@ const DialogContent = ({
       nameWhenScrollableOnly
       viewportClassName={surfaceSpacingVariants({
         section: 'content',
-        className: 'py-2!',
+        className: cx('py-2!', className),
       })}
     >
       {children}
@@ -234,6 +248,7 @@ const DialogFooter = ({
   children?: React.ReactNode;
   className?: string;
 }) => {
+  const mixedSizes = useButtonSizeByAction();
   return (
     <footer
       className={cx(
@@ -242,6 +257,7 @@ const DialogFooter = ({
         // row pushed the cancel action out past the dialog's clipped edge and
         // off the viewport entirely (#1392).
         'mt-4 flex min-w-0 shrink-0 flex-col gap-2 @min-[30rem]:flex-row @min-[30rem]:justify-end @min-[30rem]:[&>*:first-child:not(:only-child)]:me-auto',
+        mixedSizes && '@min-[30rem]:items-center',
         children && 'mt-6',
         surfaceSpacingVariants({ section: 'footer' }),
         className,

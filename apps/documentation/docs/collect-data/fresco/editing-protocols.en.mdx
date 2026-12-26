@@ -1,0 +1,149 @@
+---
+title: Creating and Editing Protocols
+date: 25th December 2026
+navOrder: 2.5
+---
+
+You can create, edit and publish protocols in the Fresco dashboard. The editors for stages, the codebook, resources and languages are the same as in [Architect](/en/design-protocols/getting-started), so everything in [Designing Protocols](/en/design-protocols) about building an interview also applies in Fresco.
+
+You can also continue to design protocols in Architect and [import them](#importing-a-protocol-file). A protocol file that you download from Fresco can be opened in Architect, and a file from Architect can be imported into Fresco.
+
+## Drafts and versions
+
+A protocol in Fresco has a **draft** and numbered **versions**.
+
+- You make all your changes in the draft. Participants never see it.
+- When you publish the draft, it becomes the next version. That version is then **live**, which means that every new interview uses it.
+- An interview stays on the version with which it was started, even if you publish another version before the participant finishes.
+
+A published version never changes, so you can edit a protocol while you are collecting data. The links that you have sent to participants also stay the same, because they always open the live version.
+
+After you publish a protocol, Fresco shows a draft again only when it contains changes that are not published. A draft that you opened but did not change does not appear on the protocols page.
+
+These labels show the state of a draft or a version:
+
+| Label               | Meaning                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| **Draft**           | Changes that are not published.                                                        |
+| **Live**            | The version that new interviews use.                                                   |
+| **Earlier version** | A published version that new interviews do not use. Its interviews can still continue. |
+| **Schema 8**        | The version uses an earlier [schema](/en/get-started/protocol-schema-information).     |
+
+## Creating a protocol
+
+Click **New protocol** on the protocols page. Enter a name, choose the languages in which the protocol is written, and choose its default language. Fresco creates a draft and opens it.
+
+You do not have to start with an empty protocol:
+
+- **Templates** on the protocols page shows research templates that you can adapt.
+- If you do not have any protocols yet, the protocols page also offers the sample protocol, which introduces the main features of Network Canvas.
+- To copy a protocol that is already in Fresco, open its menu on the protocols page and choose **Duplicate as a new protocol**. The copy has its own link, versions and interviews. If the protocol uses schema 8 and has no draft, you must [upgrade it](#editing-a-schema-8-protocol) before you can duplicate it.
+
+Protocols that contain files, such as images or rosters, need file storage. If Fresco has no storage provider yet, you can set one up on the settings page.
+
+## Importing a protocol file
+
+Click **Import** on the protocols page and choose one or more `.netcanvas` files, or drop the files anywhere on the page.
+
+If a file resembles a protocol that is already in Fresco, you are asked how you want to import it:
+
+- **As the next version** makes the file the draft of the existing protocol. New interviews are not affected until you publish the draft. If the current draft has unpublished changes, they are saved as a separate protocol.
+- **As a separate protocol** creates a new protocol with its own versions, participant link and interviews.
+
+A schema 9 file that is not complete, for example because an image is missing, is imported as a draft. Fresco lists the problems, and you can publish the draft after you correct them. Any other file that you import as a separate protocol is published immediately as version 1.
+
+## Editing a protocol
+
+To edit a protocol, click the edit button beside it on the protocols page. Its draft opens on the **Stages** page. To see the versions of a protocol and the links for participants, click its name instead. The protocol then opens on its **Overview** page.
+
+Each protocol has a menu at the side, which contains these pages:
+
+- **Overview** contains the draft, every version, the links for participants, and actions such as duplicating the protocol.
+- **Stages** shows a map of the interview.
+- **Codebook** contains the same table as in Architect. A bar above the table contains the search field, the **Show unused only** filter, and the **Go to section** and **Create type** menus.
+- **Resources** and **Languages** are the same as in Architect.
+- **Summary** shows the whole protocol on one page, which you can print or save as a PDF.
+- **Details** contains the name and description of the protocol, and its experimental features.
+
+To return to the protocols page, click **All protocols** above the menu. On a small screen, the menu opens from a button.
+
+### Working with stages
+
+The map on the **Stages** page is read from top to bottom, and it shows where skip logic takes participants. Select a stage to open it. To add a stage, use the plus button on a line between two stages. To move a stage, drag it to another place.
+
+Each stage also has a menu, which you open with a right-click or with Shift and F10. You can use it to duplicate, move or delete the stage, to edit its skip logic, or to preview the interview from that stage.
+
+### Saving and undoing changes
+
+Changes to a stage are saved when you click **Finished Editing**. Click **Cancel** to close the stage without saving them. Changes on the other pages are saved as you make them, and the bar at the bottom of the page shows when everything is saved.
+
+**Undo** and **Redo** are at the bottom of the page. While a stage is open, they apply to the changes that you have not saved in that stage. Otherwise, they apply to the changes that you have saved in the draft since you started editing.
+
+### Checking and previewing the draft
+
+If Fresco finds something that you should look at, such as a missing translation or a resource that no stage uses, a button with the number of issues appears in the bar at the bottom of the page.
+
+**Preview** opens the interview in a new window. It starts at the first stage or, if a stage is open, at that stage with the changes that you have not saved. In the preview settings, you can choose to generate example entities and attributes, and whether to respect skip logic. A preview does not create an interview. Previews are only available for schema 9.
+
+## Publishing a version
+
+1. Open the **Stages** page and click **Publish** in the bar at the bottom of the page. If a stage is open, close it first.
+2. If the draft has problems that prevent publishing, the dialog lists them. Click **Open** beside a problem to go to the place where you can fix it, and then publish again.
+3. Read the list of changes since the live version. Fresco marks the changes that affect the data that you collect, such as an attribute that you removed.
+4. Enter a version note if you want to. Your team sees it in the list of versions.
+5. Click **Publish version**, which is followed by the number of the new version.
+
+The protocol then opens on its **Overview** page, where the new version is marked as live. The draft is no longer shown, because it has no unpublished changes.
+
+<TipBox>
+
+Interviews that use different versions can contain different data. When you export interviews, the files show [which version of the protocol was used](/en/analyze-data/data-export#which-version-of-a-protocol-was-used). You can also filter the interviews page by version before you export.
+
+</TipBox>
+
+## Working with versions
+
+The **Overview** page lists every version of a protocol, and the draft if it has unpublished changes. On this page, you can use these actions:
+
+- **Compare versions** shows what was added, removed, moved or edited between two versions.
+- **Download** saves a version, or the draft, as a `.netcanvas` file.
+- **Edit from this version** replaces the draft with the content of an earlier version. If the draft has unpublished changes, they are saved as a separate protocol. If you do not change the new draft, it is not shown after you leave it, and you can use this action again at any time. If the earlier version uses schema 8, this action creates an [upgraded draft](#editing-a-schema-8-protocol), and it is available only while the protocol has no draft.
+- **Use for new interviews** makes an earlier version live again. Interviews that have already started do not change.
+
+**Discard draft** removes the unpublished changes. The live version and all interviews stay as they are. If no version is published, discarding the draft deletes the protocol.
+
+## Working with other people
+
+One person can edit a draft at a time. While somebody is editing, their name is shown beside the protocol. Other people can open the draft, preview it and see each change after it is saved.
+
+To edit a draft that another person is editing, click **Ask to edit**. The other person can hand over the draft or keep editing. You can start without an answer if the other person does nothing for 10 minutes. If they close the page, you can start within two minutes.
+
+If somebody else starts to edit while you have unsaved changes in a stage, your changes are kept in your browser tab. When you can edit again, you can restore them.
+
+## Editing a schema 8 protocol
+
+Interviews of a schema 8 protocol run without any changes, but a protocol must use schema 9 before you can edit it in Fresco. When you click the edit button of a schema 8 protocol, Fresco lists what an upgrade would change. You then choose the language in which the protocol is written, and click **Create the draft**.
+
+The published schema 8 version stays as it is, and so do its interviews. New interviews also continue to use it until you publish the draft. The upgrade can change what participants see, so preview the draft before you publish it.
+
+If the protocol has problems that prevent the upgrade, Fresco lists them and does not create a draft. To correct them:
+
+1. Click **Download this version**.
+2. Open the file in Architect and choose **Keep editing as schema 8**. Correct the problems, and then download the protocol.
+3. In Fresco, click **Load a corrected file** and choose the file.
+
+## Reviewing a protocol with a language model
+
+[Automated Protocol Review](/en/design-protocols/protocol-review-own-model) is an experimental feature. Turn it on under **Experimental features** on the **Details** page, and then click **Review protocol** on the **Overview**, **Stages** or **Summary** page.
+
+In Fresco, the review always uses your own model. The service that Network Canvas offers in Architect is not available. Your browser sends the protocol directly to the server of your model, so that server must accept requests from the address of your Fresco site.
+
+## Deleting a protocol
+
+To delete a protocol, open its menu on the protocols page and choose **Delete protocol**. To delete several protocols, select them and click **Delete selected**.
+
+<TipBox danger>
+
+Deleting a protocol permanently deletes all of its versions, its draft and all of its interviews. You cannot delete a single version. The dialog shows how many interviews have not been exported, and you can export them before you continue.
+
+</TipBox>

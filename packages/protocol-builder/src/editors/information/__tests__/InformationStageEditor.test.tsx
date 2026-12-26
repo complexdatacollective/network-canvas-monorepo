@@ -1,14 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { memo, useLayoutEffect, useSyncExternalStore } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import PageContentSection from '../../../sections/page-content/PageContentSection.tsx';
 import type { StageEditorActionContext } from '../../../stage-editor-contract.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureStageIds,
   fixtureStageId,
@@ -48,7 +51,7 @@ const PAGE = [
 const openPage = (content = PAGE) => ({
   stage: {
     type: 'Information' as const,
-    fields: { label: en('Welcome page'), content: en(content) },
+    fields: { label: 'Welcome page', content: en(content) },
   },
   assets: MAP,
   editor: mountedAs(informationStageEditor.Information),
@@ -70,7 +73,8 @@ const createFixture = () => ({
   editor: mountedAs(informationStageEditor.Information),
 });
 
-const pageEditor = () => screen.findByRole('textbox', { name: 'Rich Text' });
+const pageEditor = () =>
+  screen.findByRole('textbox', { name: 'Create or edit content' });
 
 function DirtyFlag() {
   const dirty = useFormStore(selectIsFormDirty);
@@ -216,6 +220,33 @@ describe('the editor for a page of content', () => {
     );
   });
 
+  it('types at the start of a page that ends in an image, however slow the click is', async () => {
+    const harness = renderStageEditor(
+      openPage('Thank you.\n\n![The harbour](asset:map-1?size=small)'),
+    );
+    const editor = await pageEditor();
+    // Lets the edit open, as every action of the harness's own user does.
+    await harness.user.click(stageNameInput());
+    const user = withSafeTypingIntoRichText(userEvent.setup({ delay: null }));
+
+    // A click that takes longer than ProseMirror's 20 ms focus timer, begun
+    // from an immediate so that the event loop runs the due timer before it
+    // runs the immediate in which jsdom reports the click.
+    document.addEventListener(
+      'mouseup',
+      () => {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+      },
+      { once: true },
+    );
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    await user.type(editor, 'Hello. ');
+
+    expect(editor).toHaveTextContent('Hello. Thank you.');
+  });
+
   it('saves a new stage once the researcher has written it', async () => {
     const harness = renderStageEditor(createFixture());
     await waitFor(() => expect(stageNameInput()).not.toHaveValue(''));
@@ -225,7 +256,7 @@ describe('the editor for a page of content', () => {
     await harness.user.type(await pageEditor(), 'Thank you for taking part.');
 
     const request = await harness.submit();
-    expect(request?.stageDocument.label).toEqual(en('Welcome screen'));
+    expect(request?.stageDocument.label).toBe('Welcome screen');
     expect(request?.stageDocument.content).toEqual(
       en('Thank you for taking part.'),
     );
@@ -240,9 +271,7 @@ describe('the editor for a page of content', () => {
     const editor = await pageEditor();
     await harness.user.click(editor);
 
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseFromInsertMenu(harness.user, /^Image/, editor);
     await harness.user.click(
       await screen.findByRole('button', { name: 'Harbour map' }),
     );
@@ -281,17 +310,23 @@ describe('the editor for a page of content', () => {
     const editor = await pageEditor();
     await harness.opened();
     const status = screen.getByRole('list', { name: 'Section status' });
-    await waitFor(() => expect(status).toHaveTextContent('Content: complete'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: complete'),
+    );
 
     const ego = harness.hostCodebook().ego;
     if (ego === undefined) throw new Error('No ego');
     const { [egoName]: _gone, ...others } = ego.variables ?? {};
     harness.receiveCodebookUpdate({ ego: { ...ego, variables: others } });
-    await waitFor(() => expect(status).toHaveTextContent('Content: error'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: error'),
+    );
 
     harness.receiveCodebookUpdate({ ego });
     await waitFor(() => expect(editor).not.toHaveAttribute('aria-invalid'));
-    await waitFor(() => expect(status).toHaveTextContent('Content: complete'));
+    await waitFor(() =>
+      expect(status).toHaveTextContent('Configure content: complete'),
+    );
   });
 
   /**
@@ -343,7 +378,9 @@ describe('the editor for a page of content', () => {
     expect(await harness.submit()).toBeNull();
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toBe('Has a problem'),
     );
   });

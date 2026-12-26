@@ -28,6 +28,15 @@ describe('an attribute named __proto__', () => {
   });
 });
 
+describe('readOwnProperty', () => {
+  it('reads nothing where there is no object or no key', () => {
+    expect(readOwnProperty(undefined, 'a')).toBeUndefined();
+    expect(readOwnProperty({ a: 1 }, undefined)).toBeUndefined();
+    expect(readOwnProperty({ undefined: 1 }, undefined)).toBeUndefined();
+    expect(readOwnProperty({ a: 1 }, 'a')).toBe(1);
+  });
+});
+
 describe('isRecord', () => {
   it('is true of an object with keys, and of nothing else', () => {
     expect(isRecord({})).toBe(true);

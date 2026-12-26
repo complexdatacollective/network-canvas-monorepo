@@ -1,6 +1,6 @@
 ---
 name: regenerating-e2e-visual-snapshots
-description: 'Regenerate, inspect, and adopt the committed Playwright PNG baselines for Architect, Interview, or Interviewer using the dedicated GitHub Actions workflow. Use when an intentional UI change causes E2E pixel diffs, when a generated release PR fails a visual comparison, when CI opens a child baseline-update PR, or when the canonical Linux images cannot be produced locally. Keywords: regenerate snapshots, update snapshots, visual baseline, pixel baseline, Playwright image, screenshot diff, summary-print.png, codebook.png, snapshot update PR.'
+description: 'Regenerate, inspect, and adopt the committed Playwright PNG baselines for Architect, Interview, Interviewer, or Fresco using the dedicated GitHub Actions workflow. Use when an intentional UI change causes E2E pixel diffs, when a generated release PR fails a visual comparison, when CI opens a child baseline-update PR, or when the canonical Linux images cannot be produced locally. Keywords: regenerate snapshots, update snapshots, visual baseline, pixel baseline, Playwright image, screenshot diff, summary-print.png, codebook.png, snapshot update PR.'
 ---
 
 # Regenerating E2E visual snapshots
@@ -19,10 +19,6 @@ intended baseline changes. Keep generation separate from normal verification.
   ARIA, or other quality checks to this workflow.
 - Treat the capture cases themselves as the image generator: they include only
   the setup and interactions needed to reach each captured state.
-- Do not use `pnpm generate:interface-images`. That separate
-  `@codaco/interface-images` pipeline creates cached WebP stage thumbnails for
-  Architect and the documentation site; it does not create committed E2E
-  baselines.
 - Do not update Interview ARIA snapshots here. Regenerate those locally with a
   targeted `*-matrix` Playwright project after verifying the DOM change.
 - Never commit Playwright report `actual`, `diff`, or failure screenshots as
@@ -30,15 +26,9 @@ intended baseline changes. Keep generation separate from normal verification.
 
 ## Respond to a release E2E failure
 
-The complete Architect, Interview, and Interviewer E2E suites run in CI only for
-the normal Changesets branch `changeset-release/main` and merge groups whose
-library, Architect, or Interviewer versions trigger a release. The independent
-`changeset-release/website` branch runs the Interview suite, because it ships
-`@codaco/interview`;
-`changeset-release/documentation` and `changeset-release/protocol-review` ship
-none of the E2E subjects. The required `quality` check conditionally waits for
-the selected E2E results. Ordinary PRs skip E2E and never inherit an older E2E
-result.
+The `ci-and-e2e-policy` skill describes which E2E suites a pull request or a
+generated release branch runs ("Affected E2E checks"). The required `quality`
+check waits for the selected suites.
 
 Generated release branches use a dedicated token so their native pull-request
 CI runs without a manual E2E trigger.
@@ -80,8 +70,9 @@ snapshot PRs because they are not tied to an open generated release PR.
      -f suite=architect
    ```
 
-   Substitute `suite=interview` for Interview matrix pixels or
-   `suite=interviewer` for Interviewer captures.
+   Substitute `suite=interview` for Interview matrix pixels,
+   `suite=interviewer` for Interviewer captures, or `suite=fresco` for Fresco
+   captures.
 
 3. Find and watch the new workflow-dispatch run:
 
@@ -103,8 +94,9 @@ snapshot PRs because they are not tied to an open generated release PR.
      --dir "$artifact_dir"
    ```
 
-   Use `e2e-visual-snapshots-interview` for Interview or
-   `e2e-visual-snapshots-interviewer` for Interviewer.
+   Use `e2e-visual-snapshots-interview` for Interview,
+   `e2e-visual-snapshots-interviewer` for Interviewer, or
+   `e2e-visual-snapshots-fresco` for Fresco.
 
 GitHub can dispatch a workflow only after that workflow exists on the default
 branch. On the PR that first introduces this workflow, use the pinned local
@@ -145,6 +137,7 @@ Copy each approved PNG individually into its canonical location:
 - Architect: `apps/architect/e2e/visual-snapshots/chromium/`
 - Interview: `packages/interview/e2e/visual-snapshots/{chromium,firefox,webkit}-matrix/`
 - Interviewer: `apps/interviewer/e2e/visual-snapshots/chromium/`
+- Fresco: `apps/fresco/e2e/visual-snapshots/chromium/`
 
 Each artifact preserves its full repository-relative canonical path so the
 automatic follow-up can validate it as data without trusting metadata from the
@@ -157,7 +150,8 @@ git status --short
 git diff --stat -- \
   apps/architect/e2e/visual-snapshots \
   packages/interview/e2e/visual-snapshots \
-  apps/interviewer/e2e/visual-snapshots
+  apps/interviewer/e2e/visual-snapshots \
+  apps/fresco/e2e/visual-snapshots
 ```
 
 Commit intended baseline updates separately from the rendering fix when

@@ -5,7 +5,7 @@
  * defend.
  */
 
-import type { ReviewProvider } from './contract.ts';
+import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
 
 /**
  * The most the service may spend with one provider in one UTC calendar month,
@@ -94,9 +94,6 @@ export const PROVIDER_MODELS = {
  * answer at $0.80.
  */
 export const MAX_OUTPUT_TOKENS = 40_000;
-
-/** The most findings one review returns. */
-export const MAX_FINDINGS = 12;
 
 /**
  * How long one review may take before it is abandoned, in milliseconds. A

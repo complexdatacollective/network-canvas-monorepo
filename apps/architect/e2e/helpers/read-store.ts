@@ -132,12 +132,11 @@ export async function readProtocolJson(
 // therefore inside the very row the caller then reads.
 //
 // This synchronises on the guard's own decision point: all three guards it
-// serves (AssetBrowser's `handleDelete`, Timeline's `handleDeleteStage` and
-// `commitReorder`) decide SYNCHRONOUSLY within the interaction that opened the
-// dialog — a click for the first two, an ArrowUp for the reorder guard — and
-// return before dispatching. A path that deferred its destructive dispatch
-// behind its own await would land after the token and would need its own
-// synchronisation.
+// serves (ResourceLibrary's `handleDelete`, and for the map of the stages
+// `remove` in useStageActions.ts and the drop in MapContents.tsx) decide
+// SYNCHRONOUSLY within the interaction that shows the refusal, and return
+// before dispatching. A path that deferred its destructive dispatch behind its
+// own await would land after the token and would need its own synchronisation.
 export async function settleAfterRefusal(
   page: Page,
   mutate: (token: string) => Promise<void>,

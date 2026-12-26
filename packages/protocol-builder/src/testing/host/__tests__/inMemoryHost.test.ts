@@ -6,7 +6,15 @@ import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schem
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { validateProtocol } from '@codaco/protocol-validation';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  dynamicValueNameFor,
+  validateProtocol,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -19,7 +27,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../protocolFixture.ts';
-import { testId, testTypeId, testVariableId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -163,7 +170,7 @@ async function watchCursors(
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': label },
+        label,
       }),
       revision: held.revision,
     });
@@ -317,7 +324,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...before.document,
-        label: { 'en-US': 'Renamed by a non-holder' },
+        label: 'Renamed by a non-holder',
       }),
       revision: before.revision,
     });
@@ -344,6 +351,7 @@ describe('the in-memory host', () => {
     expect(readOnly.lock).toBe('readOnly');
     expect(
       readOnly.lock === 'readOnly' &&
+        readOnly.holder !== undefined &&
         Redacted.value(readOnly.holder.displayName),
     ).toBe('Grace');
 
@@ -353,7 +361,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(readOnly.document),
-        label: { 'en-US': 'Renamed by a spectator' },
+        label: 'Renamed by a spectator',
       }),
       revision: readOnly.revision,
     });
@@ -381,15 +389,15 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed by the holder' },
+        label: 'Renamed by the holder',
       }),
       revision: held.revision,
     });
 
     expect(revision.sequence).toBeGreaterThan(held.revision.sequence);
-    expect(subject.store.read(INFORMATION).document.label).toEqual({
-      'en-US': 'Renamed by the holder',
-    });
+    expect(subject.store.read(INFORMATION).document.label).toEqual(
+      'Renamed by the holder',
+    );
   });
 
   it('refuses a submit whose document is not shaped like the section', async () => {
@@ -433,7 +441,7 @@ describe('the in-memory host', () => {
           sortOrder: [
             {
               id: sortRule,
-              property: '*',
+              property: testId('sorted-attribute'),
               direction: 'sideways',
             },
           ],
@@ -749,6 +757,70 @@ describe('the in-memory host', () => {
 
     expect(applied.changedSections).toEqual([spare]);
     expect(subject.store.has(spare)).toBe(false);
+  });
+
+  it('refuses deleting a node type whose attribute a function in a filter reads', async () => {
+    const spare = sectionId({ kind: 'codebookNode', typeId: SPARE });
+    const size = testVariableId('spare size');
+    const sum = testId('sum');
+    const sections = sectionsFromProtocol(FIXTURE);
+    const reading = {
+      ...sections[SOCIOGRAM],
+      functions: {
+        [sum]: {
+          function: 'add',
+          values: [
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: size,
+              }),
+            },
+            { number: 1 },
+          ],
+        },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('sum rule'),
+            options: { function: sum, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+      },
+    };
+    const subject = createInMemoryHost({
+      sections: {
+        ...sections,
+        [spare]: nodeTypeFixture({
+          name: 'Spare',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [size]: { name: 'size', type: 'number' } },
+        }),
+        [SOCIOGRAM]: reading,
+      },
+    });
+
+    const { refusal, isSuccess } = await attempt(
+      subject.adapter,
+      'RefactorDeleteEntityType',
+      { protocolId: subject.protocolId, entity: 'node', typeId: SPARE },
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: SOCIOGRAM,
+          path: ['functions', sum, 'values', 0, 'value'],
+        },
+      ],
+    });
+    expect(subject.store.has(spare)).toBe(true);
+    expect(subject.store.read(SOCIOGRAM).document).toEqual(reading);
   });
 
   it('refuses deleting a node type an endpoint rule names', async () => {
@@ -1287,7 +1359,7 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed beside a bad promotion' },
+        label: 'Renamed beside a bad promotion',
       }),
       revision: held.revision,
       promote: { editId: EDIT, resourceIds: ['never-staged'] },
@@ -1462,6 +1534,49 @@ describe('the in-memory host', () => {
     expect(
       assembleProtocolSections(sectionsOf(subject)).codebook,
     ).toMatchObject({ ego: { variables: { [EGO_AGE]: { name: 'ego_age' } } } });
+  });
+
+  it('creates the interview’s section, and removes it with a write that leaves it empty', async () => {
+    const subject = host();
+    const interview = sectionId({ kind: 'codebookInterview' });
+    expect(subject.store.has(interview)).toBe(false);
+
+    const created = await subject.adapter.rpcCall('Create', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      kind: 'codebookInterview',
+      document: Redacted.make({
+        dynamicAttributes: {
+          [testVariableId('total')]: {
+            name: 'total',
+            type: 'number',
+            value: { number: 1 },
+          },
+        },
+      }),
+    });
+    expect(created.sectionId).toBe(interview);
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).toMatchObject({ interview: { dynamicAttributes: {} } });
+
+    const held = await subject.adapter.rpcCall('AcquireLock', {
+      protocolId: subject.protocolId,
+      sectionId: interview,
+    });
+    if (held.lock === 'readOnly') throw new Error('the section is locked');
+    await subject.adapter.rpcCall('Submit', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      sectionId: interview,
+      document: Redacted.make({}),
+      revision: held.revision,
+    });
+
+    expect(subject.store.has(interview)).toBe(false);
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).not.toHaveProperty('interview');
   });
 
   it('refuses to create an ego codebook the protocol already has', async () => {
@@ -2036,14 +2151,14 @@ describe('the in-memory host', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Saved after the stream ended' },
+        label: 'Saved after the stream ended',
       }),
       revision: held.revision,
     });
     expect(written.revision.sequence).toBeGreaterThan(held.revision.sequence);
-    expect(subject.store.read(INFORMATION).document.label).toEqual({
-      'en-US': 'Saved after the stream ended',
-    });
+    expect(subject.store.read(INFORMATION).document.label).toEqual(
+      'Saved after the stream ended',
+    );
   });
 
   it('refuses a source name the asset manifest could not carry', async () => {
@@ -2490,7 +2605,7 @@ describe('codebook sections written with a stage', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': label },
+        label,
       }),
       revision: held.revision,
       codebook,
@@ -2619,7 +2734,7 @@ describe('codebook sections written with a stage', () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'Information',
-        label: { 'en-US': 'Created with a type' },
+        label: 'Created with a type',
         content: { 'en-US': 'Created with a type' },
       }),
       position: 1,
@@ -2725,7 +2840,7 @@ describe('codebook sections written with a stage', () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'Information',
-        label: { 'en-US': 'Created with a type' },
+        label: 'Created with a type',
         content: { 'en-US': 'Created with a type' },
       }),
       position: 1,

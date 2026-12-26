@@ -1,7 +1,7 @@
 /**
- * The `./label-reading` subpath: what reading a node's Label needs at run
- * time, which is its dynamic values, functions and inline logic, and the
- * protocol's wording of the default Label in a language.
+ * The `./label-reading` subpath: what reading a node's Label and the values of
+ * dynamic attributes needs at run time, which is dynamic values, functions,
+ * conditions and conditional text.
  *
  * Interviewer makes an export in a Web Worker, which labels each GraphML node
  * (`@codaco/network-exporters`, through `@codaco/network-query/label-reading`).
@@ -14,15 +14,15 @@
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
 export { dynamicMessageParts } from './localization/dynamicValueMessages.ts';
 export { resolveLocalizedString } from './localization/resolveLocalizedString.ts';
-export { isEdgeCountRule } from './schemas/9/conditions.ts';
 export {
-  defaultNodeLabelMessage,
-  isDefaultNodeLabel,
-  nodeLabelDefinition,
-} from './schemas/9/default-node-label.ts';
+  CONTEXTUAL_ATTRIBUTES,
+  definitionContextualAttributes,
+  isContextualAttribute,
+} from './schemas/9/contextual-attributes.ts';
+export { nodeLabelDefinition } from './schemas/9/default-node-label.ts';
+export { isValueCases } from './schemas/9/dynamic-attributes.ts';
 export {
   dynamicValueNameFor,
-  INTRINSIC_DYNAMIC_VALUES,
   parseDynamicValueName,
 } from './schemas/9/dynamic-value-names.ts';
 export {
@@ -31,7 +31,10 @@ export {
 } from './schemas/9/dynamic-values.ts';
 export {
   findAttributeCandidates,
+  FUNCTION_DEFINITIONS,
   functionInputs,
+  functionRolesRead,
 } from './schemas/9/functions.ts';
-export { textReads } from './schemas/9/text-reads.ts';
+export { namesDynamicAttribute } from './schemas/9/rule-attributes.ts';
+export { networkReadThrough, textReads } from './schemas/9/text-reads.ts';
 export { isSameOptionValue } from './schemas/9/variables/variable.ts';

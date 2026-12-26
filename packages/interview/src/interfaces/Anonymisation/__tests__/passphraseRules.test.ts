@@ -75,7 +75,7 @@ describe('protocolPassphraseLengthRules', () => {
   const anonymisation = {
     id: testId('anonymisation'),
     type: 'Anonymisation',
-    label: { en: 'Anonymisation' },
+    label: 'Anonymisation',
     explanationText: { en: '# Privacy\n\nChoose a passphrase.' },
     validation: { maxLength: 6 },
   } satisfies Stage;

@@ -439,7 +439,53 @@
             ]
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -541,9 +587,7 @@
     {
       "id": "46fc5f14-b9ae-5c31-ac39-67430461e652",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before fielding)"
-      },
+      "label": "Template notes (delete before fielding)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study._\n\nThis template adapts the **Colored Eco-Genetic Relationship Map (CEGRM)**, a conjointly constructed instrument that overlays a personal support network onto a genetic pedigree. It blends the genetic pedigree, the family systems genogram and the ecomap, and is grounded in social exchange and resource theory. Published sessions run 20–60 minutes and are led by the interviewer alongside the participant.\n\n### Before you field this\n\n- **Name the condition.** Every prompt says \"this condition\". Replace it with the condition your study is about, in the words your participants use.\n- **Set the inheritance pattern.** The closing inheritance view deliberately defaults to `unknown`, and possible at-risk statuses are switched off. Only select a clinically supported inheritance pattern, and only enable inferred statuses when a qualified professional will interpret them under an approved disclosure procedure. The display is not a diagnosis and assumes full penetrance.\n- **Adapt the consent and support plan.** Replace the example consent language, participant information, confidentiality statement, referral pathways, safeguarding process and distress procedure with those approved for your setting.\n- **Review the scope.** The four support domains are asked about family and non-family contacts. Gatherer, disseminator and blocker are configured as family health-communication roles. Widen that stage only when non-family information brokerage is part of the research question.\n- **Review spiritual support.** Retain, adapt or remove the spiritual/religious prompt according to the population and study purpose.\n- **Plan how to capture reflection.** Narrative drawings and conversation are not exported. Arrange approved audio, notes or screen capture when the qualitative account is research data.\n\n### What it measures\n\nFour exchange domains (information, practical help, feelings, spiritual connection) are recorded for family and non-family contacts. Three communication roles (gatherer, disseminator, blocker) are recorded for family members. Closeness and contact frequency are collected as ordinal Network Canvas measures for the whole living network. From the exchange variables you can derive the published measures: **breadth** of support (how many people), **types** of support (which domains), and **depth** (how many domains one relationship covers, 0–4). Relationship categories are collected only for people added beyond the pedigree; family relationships are the family edges the pedigree records, and `tie_type` describes non-family contacts in analysis. The people named in the **People in your life** stage are marked `non_kin`; everyone the pedigree adds, including relatives the participant did not describe and parents the interface adds automatically, is not. The beyond-family stages and the family health-communication roles are filtered on that attribute rather than on any pedigree answer, so the pedigree can leave gender identity switched off.\n\n**Caveat:** these counts are a discussion aid, not a validated support scale. The instrument's own literature treats the conversation the map provokes as the primary data.\n\n### The instrument's literature\n\n- Kenen R, Peters J. [The Colored, Eco-Genetic Relationship Map (CEGRM): a conceptual approach and tool for genetic counseling research.](https://doi.org/10.1023/A:1016627426430) J Genet Couns. 2001;10(4):289–309.\n- Peters JA, et al. [Exploratory study of the feasibility and utility of the CEGRM in women at high genetic risk of developing breast cancer.](https://pubmed.ncbi.nlm.nih.gov/15378540/) Am J Med Genet A. 2004.\n- Peters JA, et al. [Evolution of the CEGRM for assessing social functioning in women in hereditary breast-ovarian (HBOC) families.](https://pubmed.ncbi.nlm.nih.gov/17111216/) J Genet Couns. 2006. — adds the spiritual/religious domain.\n- Koehly LM, et al. [Characteristics of health information gatherers, disseminators, and blockers within families at risk of hereditary cancer.](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2775786/) Am J Public Health. 2009.\n- Peters JA, et al. [Easing the burden: describing the role of social, emotional and spiritual support in research families with Li-Fraumeni syndrome.](https://pubmed.ncbi.nlm.nih.gov/26621765/) J Genet Couns. 2016. — the breadth/types/depth framework."
       }
@@ -551,9 +595,7 @@
     {
       "id": "26e4299a-7c2b-5c20-99ef-487a1df48ee6",
       "type": "EgoForm",
-      "label": {
-        "en": "Welcome and consent"
-      },
+      "label": "Welcome and consent",
       "form": {
         "content": {
           "en": "# About this interview\n\n## Thank you for taking part\n\nIn this interview we will build a map together. First your family and who in it has been affected by this condition, then the friends and other people who matter to you, and then what you share with each of them — information, practical help, feelings, and spiritual connection.\n\n### Some of these questions are personal\n\nWe will ask about illness and about people in your family who have died. We will also ask who finds this subject hard to talk about. You are free to skip any question, to pause, or to stop at any time, and you do not have to give a reason. The people you name are recorded only by the first name or nickname you choose, and your answers are kept confidential and used only for research.\n\n### Your consent\n\nThe researcher should explain the study and give you a chance to ask questions before you choose an option below. If you do not agree to take part, the interview will end. If you would like to stop at any later point, just let the interviewer know.\n\n**If talking about your family's health brings up difficult feelings, please tell the interviewer. They can help you pause and find appropriate support whether or not you choose to take part.**\n\n![](field:727917e3-e0d2-5bff-a7bc-19e2c01b0c33)"
@@ -572,9 +614,7 @@
     {
       "id": "cc153ac8-ff58-512b-bc51-92d3d88cc215",
       "type": "EgoForm",
-      "label": {
-        "en": "About you"
-      },
+      "label": "About you",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -841,18 +881,19 @@
         }
       },
       "type": "FamilyPedigree",
-      "label": {
-        "en": "Family pedigree"
-      },
+      "label": "Family pedigree",
       "conditions": {
         "3e106c56-077c-4b71-b9aa-6538077dac36": {
           "about": "node",
           "rules": [
             {
               "id": "9d56f278-3f6a-42cc-9432-7d4e15ed208c",
-              "type": "participant",
+              "type": "node",
               "options": {
-                "is": true
+                "type": "3b8699d5-cc06-599c-b1d4-3fc09da1398b",
+                "attribute": "85ecf5b7-e347-50de-84aa-82f97631a9a6",
+                "operator": "EXACTLY",
+                "value": true
               }
             }
           ]
@@ -972,9 +1013,7 @@
     {
       "id": "71e5002a-7150-5cdd-b619-6a55b19393f0",
       "type": "Information",
-      "label": {
-        "en": "Beyond the family"
-      },
+      "label": "Beyond the family",
       "content": {
         "en": "# The people beyond your family\n\nYou have mapped the people who belong in your family story. The next few screens add everyone else who matters — friends, colleagues, neighbours, people from groups you belong to, and the people who look after your health.\n\nThey will sit alongside your family on the same map."
       }
@@ -982,9 +1021,7 @@
     {
       "id": "d525e0e3-ac7a-535f-85e1-f4b875e3a2c9",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "People in your life"
-      },
+      "label": "People in your life",
       "interviewScript": "The same person can belong in several of these questions. Add them once, then pick them from the panel of people already named rather than typing the name again.\n\nThe published instrument treats this step as widening the map to the participant's whole social universe, so do not rush it — friends and co-members of groups are where the spiritual and emotional domains usually turn out to live.\n\nEveryone added here is recorded as a non-kin member of the network (`non_kin`). That is how the next screens tell them apart from the family on the pedigree, so a relative who was missed in the pedigree should be added to the pedigree, not here.",
       "subject": {
         "entity": "node",
@@ -1086,9 +1123,7 @@
     {
       "id": "345038c0-98cf-5c97-b41a-f87267e177f6",
       "type": "CategoricalBin",
-      "label": {
-        "en": "How you know each person"
-      },
+      "label": "How you know each person",
       "subject": {
         "entity": "node",
         "types": ["3b8699d5-cc06-599c-b1d4-3fc09da1398b"]
@@ -1138,9 +1173,7 @@
     {
       "id": "7d02e5db-7ef2-5143-b5a2-498477591173",
       "type": "OrdinalBin",
-      "label": {
-        "en": "How close you feel"
-      },
+      "label": "How close you feel",
       "interviewScript": "Closeness is a Network Canvas addition rather than a CEGRM symbol. It locates the support exchanges within the participant's perceived relationship structure and makes it possible to distinguish emotionally close ties from ties that perform a particular support function.",
       "subject": {
         "entity": "node",
@@ -1174,9 +1207,7 @@
     {
       "id": "6eef4adb-5945-5157-8699-0a7cf1f27cec",
       "type": "OrdinalBin",
-      "label": {
-        "en": "How often you are in contact"
-      },
+      "label": "How often you are in contact",
       "interviewScript": "Contact frequency is a Network Canvas addition rather than a CEGRM symbol. Ask about contact by any channel during the past 12 months. People recorded as deceased are excluded because a current-frequency category would be inapplicable; people whose living status is unknown remain available.",
       "subject": {
         "entity": "node",
@@ -1221,9 +1252,7 @@
     {
       "id": "8da19c98-4b25-576b-8a59-f5a86fd277aa",
       "type": "Sociogram",
-      "label": {
-        "en": "Exchanges of support"
-      },
+      "label": "Exchanges of support",
       "interviewScript": "These four questions are the coloured dots of the original paper instrument: information, practical help, feelings, and spiritual connection. Each is asked about every person on the map, family and non-family alike.\n\nAll the people are placed automatically so the participant reads the map rather than arranging it. Answer the first question about who knows whom before the four exchange questions — the connections make the later views legible.",
       "subject": {
         "entity": "node",
@@ -1330,9 +1359,7 @@
     {
       "id": "db9c4410-1ec0-5d82-a225-89494d02beb3",
       "type": "Sociogram",
-      "label": {
-        "en": "Talking about the condition"
-      },
+      "label": "Talking about the condition",
       "interviewScript": "These three questions are the coloured stars of the paper instrument — the gatherer, disseminator and blocker roles described by Koehly and colleagues. They are configured for everyone who is not marked `non_kin`, which is the family from the pedigree, because the published roles describe communication within families at hereditary risk. Widen the filter only when non-family information brokerage is part of the research question.\n\nThis stage keeps the positions established on the preceding all-contact Sociogram. Do not enable automatic layout here: recomputing only the filtered family subset would make the relatives' coordinates incompatible with the non-family contacts when the completed map combines them again.\n\nThe third question names someone as a barrier to family communication, so frame it gently and without judgement: people usually have reasons, and those reasons are often the most useful thing the participant tells you.",
       "subject": {
         "entity": "node",
@@ -1430,9 +1457,7 @@
         "en": "Links"
       },
       "type": "Narrative",
-      "label": {
-        "en": "The completed map"
-      },
+      "label": "The completed map",
       "interviewScript": "This is the payoff of the whole session, and the point at which the CEGRM stops being a questionnaire and becomes an elicitation device. Operate it yourself and use it to prompt the participant.\n\nBegin with everyone and their connections. Then use Forms of support to move through information, practical help, feelings and spiritual connection, followed by Family health communication for the gatherer, disseminator and blocker roles. Ask what the participant notices. Where do the colours cluster? Where are they absent? Absence is as informative as presence — a person with no one in the feelings overlay, or a family where practical help comes entirely from outside it, is the finding.\n\nMove between overlays at the participant's pace and let them ask to go back. The positions are kept fixed so comparisons remain meaningful. Nothing drawn on this screen is saved, so capture the conversation using your approved study procedure.",
       "subject": {
         "entity": "node",
@@ -1658,9 +1683,7 @@
         }
       },
       "type": "NarrativePedigree",
-      "label": {
-        "en": "How the condition runs in the family"
-      },
+      "label": "How the condition runs in the family",
       "interviewScript": "This view reports the family structure and the people the participant identified as having the condition. It does not establish a diagnosis.\n\nThe inheritance pattern deliberately defaults to unknown and possible at-risk statuses are switched off. Before fielding, select a clinically supported pattern if one applies. Only enable inferred statuses when a qualified professional will interpret them under an approved disclosure procedure; the inference assumes full penetrance and may surface information a participant has not previously been told.",
       "sourceStageId": "1f971fa1-4450-56c1-a1c7-3bd89e414a32",
       "showAtRiskStatuses": false,
@@ -1679,9 +1702,7 @@
     {
       "id": "c1cbb23b-df6b-5b6e-ac6c-d8705081d2a9",
       "type": "Information",
-      "label": {
-        "en": "Closing"
-      },
+      "label": "Closing",
       "content": {
         "en": "# Thank you\n\nThank you for building this map with us.\n\nIf anything we have talked about today has left you wanting to speak to someone, please tell the interviewer before you leave. They can help you find the right support."
       }
@@ -1699,9 +1720,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },
@@ -1714,9 +1733,7 @@
       "id": "52981a5b-09e2-5bae-9968-728562698acf",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Not Taking Part"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish."
       },

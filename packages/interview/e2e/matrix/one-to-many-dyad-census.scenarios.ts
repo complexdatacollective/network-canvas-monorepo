@@ -401,14 +401,14 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'creation-order-sort-rule-asterisk',
+      id: 'sort-rule-existing-order',
       covers: ['prompts[].bucketSortOrder'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
         const { nt: person, nameVarId } = addPersonType(synth);
         const friendship = synth.addEdgeType({ name: 'Friendship' });
-        const stage = synth.addStage('OneToManyDyadCensus');
+        const stage = synth.addStage('OneToManyDyadCensus', {});
         synth.addManualNode(stage.id, person.id, 'p-carol', {
           [nameVarId]: 'Carol',
         });
@@ -420,30 +420,29 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
         });
         stage.addPrompt({
           createEdge: friendship.id,
-          bucketSortOrder: [{ property: '*', direction: 'desc' }],
+          bucketSortOrder: [{ contextual: 'existingOrder', direction: 'desc' }],
         });
         return synth;
       },
       run: async ({ page }) => {
         const census = new OneToManyDyadCensusFixture(page);
-        // Bob is the LAST-created node: '*' sorts by creation index and
-        // direction:'desc' reverses insertion order — proving the magic '*'
-        // property key is a resolvable sort rule, not an implicit fallback.
+        // Bob was added last, so he comes first when Existing order is
+        // descending. Without the rule, Carol would.
         await expect.poll(() => census.getSourceLabel()).toBe('Bob');
       },
     },
     {
       // The focal person and the targets are labelled by their node type's
-      // default Label, and the focal person's Label can be shown in text.
+      // starting Label, and the focal person's Label can be shown in text.
       id: 'default-labels-name-the-focal-person-and-targets',
-      covers: ['codebook.node.label=default'],
+      covers: ['codebook.node.label=starting'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
         const { nt: person, nameVarId } = addPersonType(synth);
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         const stage = synth.addStage('OneToManyDyadCensus');
-        // No name: the default Label numbers the node among its type.
+        // No name: the starting Label numbers the node among its type.
         synth.addManualNode(stage.id, person.id, 'p-first', {});
         synth.addManualNode(stage.id, person.id, 'p-alice', {
           [nameVarId]: 'Alice',
@@ -616,8 +615,8 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     {
       id: 'node-type-order-two-types',
       covers: [
-        'prompts[].bucketSortOrder=@type',
-        'prompts[].binSortOrder=@type',
+        'prompts[].bucketSortOrder=nodeType',
+        'prompts[].binSortOrder=nodeType',
       ],
       seedNetwork: true,
       build: () => {
@@ -646,9 +645,11 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
           focalTypes: [person.id, place.id],
           listedTypes: [person.id, place.id],
           bucketSortOrder: [
-            { property: '@type', order: [place.id, person.id] },
+            { contextual: 'nodeType', order: [place.id, person.id] },
           ],
-          binSortOrder: [{ property: '@type', order: [place.id, person.id] }],
+          binSortOrder: [
+            { contextual: 'nodeType', order: [place.id, person.id] },
+          ],
         });
         return synth;
       },

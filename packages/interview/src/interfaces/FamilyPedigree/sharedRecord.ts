@@ -53,7 +53,7 @@ export type FamilySharing = Record<keyof SharedFamilyRecord, number[]>;
  *
  * - `standIns`: every stage recording the same family.
  * - `generatedLabels`: of those, the ones that also name people through the
- *   same attribute, since a label is a value saved there.
+ *   same attribute, since the words are saved there.
  */
 export function stepsSharingFamily(
   stages: readonly StageSummary[],
@@ -82,11 +82,12 @@ export function stepsSharingFamily(
 /**
  * What the family's people are, beyond what the network records about them,
  * which belongs to the family rather than to the stage that found it out:
- * who holds a label saved as their name because they were left unnamed (by
+ * whose name is words saved for them because they were left unnamed (by
  * the fingerprint of the value written), and who is an unnamed stand-in the
  * stage generated. Every stage that records the family keeps the same record
- * (`stepsSharingFamily`), so a stand-in one gave is a stand-in to all, and a
- * label one saved is a label to every one naming people where it was saved.
+ * (`stepsSharingFamily`), so a stand-in that one stage gave is a stand-in to
+ * all, and words that one saved are not a name to any stage that reads names
+ * from the same attribute.
  */
 export type SharedFamilyRecord = {
   generatedLabels: Record<string, string>;

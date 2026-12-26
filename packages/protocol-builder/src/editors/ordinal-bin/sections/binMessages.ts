@@ -138,11 +138,18 @@ export const binMessages = defineMessages({
     description:
       'Shown in place of the sort rules ordering the people already dragged into a bin, when the researcher has written none.',
   },
-  sortRulesDroppedHint: {
-    id: 'protocolBuilder.censusPrompts.sortRulesDroppedHint',
+  bucketRulesHint: {
+    id: 'protocolBuilder.censusPrompts.bucketRulesHint',
     defaultMessage:
-      'Add one or more rules to determine the order in which nodes are displayed in the bin after they have been placed. Use the asterisk property to sort by the order that nodes were placed.',
+      'Add one or more rules to set the order of the nodes in the bucket before they are placed. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'The same guidance as `sortRulesAddedHint` for a list of sort rules inside a bin, where the fallback is the order the participant dragged people into that bin. The asterisk is the wildcard option offered in the rule’s own property picker.',
+      'Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
+  },
+  binRulesHint: {
+    id: 'protocolBuilder.censusPrompts.binRulesHint',
+    defaultMessage:
+      'Add one or more rules to set the order of the nodes in a bin. To use the order in which the nodes were added, choose Existing order.',
+    description:
+      'Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
 });

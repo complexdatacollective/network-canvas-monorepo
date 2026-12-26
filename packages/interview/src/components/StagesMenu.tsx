@@ -1,7 +1,8 @@
 'use client';
 
 import { Drawer } from '@base-ui/react/drawer';
-import { EyeOff, LayoutTemplate, RouteOff } from 'lucide-react';
+import { createSelector } from '@reduxjs/toolkit';
+import { EyeOff, RouteOff } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -16,21 +17,24 @@ import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import InterfacePicture from '@codaco/interface-images/InterfacePicture';
-import manifest, {
-  type InterfaceType,
-} from '@codaco/interface-images/manifest';
+import {
+  getIllustrationSettings,
+  type IllustrationColors,
+  type IllustrationSettings,
+} from '@codaco/interface-images/illustrationSettings';
+import InterfaceIllustration from '@codaco/interface-images/InterfaceIllustration';
+import type { StageType } from '@codaco/protocol-validation';
 
 import { useCurrentStep } from '../contexts/CurrentStepContext';
+import { useAssetUrl } from '../hooks/useAssetUrl';
 import { interfaceTextMessages } from '../i18n/interfaceTextMessages';
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
-import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import {
   getSkipMap,
   getStageAvailabilityMap,
   type StageAvailability,
 } from '../selectors/skip-logic';
-import { getStages } from '../store/modules/protocol';
+import { getCodebook, getStages } from '../store/modules/protocol';
 
 type StagesMenuProps = {
   open: boolean;
@@ -54,7 +58,8 @@ type StageListProps = {
 type StageItem = {
   id: string;
   index: number;
-  type: string;
+  type: StageType;
+  illustration: IllustrationSettings;
   /** The stage's name as the participant reads it. */
   label: string;
   position: string;
@@ -67,8 +72,14 @@ type StageItem = {
 // it opens (the collection then focuses the current stage).
 const STAGES_MENU_LIST_ID = 'stages-menu-list';
 
-const isInterfaceType = (type: string): type is InterfaceType =>
-  Object.hasOwn(manifest, type);
+const getIllustratedStages = createSelector(
+  [getStages, getCodebook],
+  (stages, codebook) =>
+    stages.map((stage) => ({
+      stage,
+      illustration: getIllustrationSettings(stage, { codebook, stages }),
+    })),
+);
 
 const keyExtractor = (item: StageItem) => item.id;
 const textValueExtractor = (item: StageItem) => item.label;
@@ -164,10 +175,51 @@ const makeVariants = (steps: Steps, reduce: boolean): MenuVariants => ({
   },
 });
 
+type StagePictureProps = Pick<StageItem, 'type' | 'illustration'>;
+
+function StagePicture({
+  type,
+  illustration: { colors, background },
+}: StagePictureProps) {
+  return typeof background === 'object' ? (
+    <StagePictureOnImage
+      type={type}
+      colors={colors}
+      assetId={background.assetId}
+    />
+  ) : (
+    <InterfaceIllustration
+      type={type}
+      colors={colors}
+      background={background}
+      className="size-full"
+    />
+  );
+}
+
+function StagePictureOnImage({
+  type,
+  colors,
+  assetId,
+}: {
+  type: StageType;
+  colors: IllustrationColors;
+  assetId: string;
+}) {
+  const { url } = useAssetUrl(assetId);
+  return (
+    <InterfaceIllustration
+      type={type}
+      colors={colors}
+      background={url === null ? 'blank' : { imageUrl: url }}
+      className="size-full"
+    />
+  );
+}
+
 function StageList({ onSelect, revealed }: StageListProps) {
   const intl = useAppIntl();
-  const resolve = useResolveLocalizedString();
-  const stages = useSelector(getStages);
+  const illustratedStages = useSelector(getIllustratedStages);
   const { displayedStep: currentStageIndex } = useCurrentStep();
   const availabilityMap = useSelector(getStageAvailabilityMap);
   const skipMap = useSelector(getSkipMap);
@@ -186,14 +238,15 @@ function StageList({ onSelect, revealed }: StageListProps) {
   // interview with Next, and a review never goes there.
   const items = useMemo<StageItem[]>(
     () =>
-      stages.flatMap((stage, index) => {
+      illustratedStages.flatMap(({ stage, illustration }, index) => {
         if (stage.type === 'FinishSession') return [];
-        const label = resolve(stage.label).text;
+        const { label } = stage;
         return [
           {
             id: stage.id,
             index,
             type: stage.type,
+            illustration,
             label,
             position: intl.formatNumber(index + 1, { useGrouping: false }),
             isCurrent: index === currentStageIndex,
@@ -202,7 +255,7 @@ function StageList({ onSelect, revealed }: StageListProps) {
           },
         ];
       }),
-    [stages, currentStageIndex, availabilityMap, skipMap, intl, resolve],
+    [illustratedStages, currentStageIndex, availabilityMap, skipMap, intl],
   );
 
   const currentId = items.find((item) => item.isCurrent)?.id;
@@ -271,20 +324,6 @@ function StageList({ onSelect, revealed }: StageListProps) {
     const isOnly = isFirst && isLast;
     const custom = positionById.get(item.id) ?? item.index;
 
-    const picture = isInterfaceType(item.type) ? (
-      <InterfacePicture
-        type={item.type}
-        ratio="4:3"
-        sizes="8rem"
-        alt=""
-        className="size-full object-cover"
-      />
-    ) : (
-      <span className="flex size-full items-center justify-center bg-black/20">
-        <LayoutTemplate className="size-6 opacity-40" />
-      </span>
-    );
-
     const node = (
       <motion.span
         aria-hidden
@@ -334,13 +373,13 @@ function StageList({ onSelect, revealed }: StageListProps) {
           // Hover/selected lift the preview via brightness + a soft inset ring
           // rather than a transform, so the continuous timeline never shifts.
           // `transition` is scoped off `transform` so it can't fight motion's y.
-          'relative block shrink-0 overflow-hidden rounded-xs ring-1 ring-white/0 transition-[filter,box-shadow] duration-200 ring-inset [&>picture]:block [&>picture]:size-full',
+          'relative block shrink-0 overflow-hidden rounded-xs ring-1 ring-white/0 transition-[filter,box-shadow] duration-200 ring-inset',
           'group-hover:ring-white/25 group-hover:brightness-115',
           'group-data-selected:ring-white/30 group-data-selected:brightness-110',
           'aspect-4/3 w-full',
         )}
       >
-        {picture}
+        <StagePicture type={item.type} illustration={item.illustration} />
         {item.isUnavailable && (
           <span
             aria-hidden

@@ -1,28 +1,42 @@
 import { expect, type Locator } from '@playwright/test';
 
+import { chooseFromInsertMenu } from '../rich-text.js';
+
 // A stage's form is a rich text document (`@codaco/protocol-builder`'s
-// `FormDocumentSection`, "Form"): text, with each field as a block in it.
-// The toolbar's "Field" button puts a field in at the caret and opens the
-// list of attributes ("Choose an attribute") in the new field's shelf, at
-// the bottom of its box; the new field's question is then typed into the
-// block. Above its question each field shows the pill of its attribute. In
-// the gutter at the end of its line, the field's tab has a "Field settings"
-// button and a "Delete field" button, which show while the pointer is over
-// the field or the field is selected (Escape from its question). Pressing
-// Enter on the selected block presses the settings button, which opens its
-// settings in its shelf: the attribute, its options and its validation. The
-// input control is chosen on the field itself: a click on the control drawn
-// in the block opens "Input control" in its shelf, with a select that lists
-// the input controls for the attribute's type, and the chosen control's own
-// settings below it.
+// `FormDocumentSection`, "Form Configuration"): text, with each field
+// as a block in it.
+// "Form field", in the toolbar's Insert menu, puts a field in at the caret and
+// opens its settings, with the list of attributes open; the new field's question is
+// typed into the block once the settings are closed. The field's tab, on the
+// field's top edge, shows its attribute's pill, a "Field settings" button
+// and a "Delete field" button while the pointer is over the field or the
+// field is selected (Escape from its question). Pressing Enter on the
+// selected block presses the settings button, which opens its settings under
+// the field: its attribute, the attribute's options, the settings of its input
+// control and its validation. The input control is chosen on the
+// field itself: a click on the control drawn in the block opens the list of
+// the input controls for the attribute's type.
 //
 // The helpers take the enclosing section `Locator`
-// (`editor.section('Form')`), and find a field's shelf by its accessible
-// name.
+// (`editor.section('Form Configuration')`), and find a field's settings by their
+// accessible name.
 
 /** The document's own text box. */
 export function formContent(section: Locator): Locator {
   return section.getByRole('textbox', { name: 'Form content', exact: true });
+}
+
+/**
+ * The document's editor, which contains its text and its toolbar. A form with
+ * a title has a second editor in its section, the title's, with a toolbar of
+ * its own.
+ */
+export function formEditor(section: Locator): Locator {
+  return section.locator('[data-rich-text-field]').filter({
+    has: section
+      .page()
+      .getByRole('textbox', { name: 'Form content', exact: true }),
+  });
 }
 
 /** The document's field blocks, in order. */
@@ -73,21 +87,18 @@ async function selectFieldBlock(block: Locator): Promise<void> {
 }
 
 /**
- * Puts the caret where the Field button puts a new field at the end of the
+ * Puts the caret where the Field item puts a new field at the end of the
  * form. When the last block of the document is a field, the end of the
- * document is in that field's question, where the Field button is disabled,
+ * document is in that field's question, where the Field item is disabled,
  * so the field is selected instead: a new field goes in after the selected
  * field.
  */
-async function focusFormEndForField(section: Locator): Promise<void> {
+export async function focusFormEndForField(section: Locator): Promise<void> {
   if (await endsWithField(section)) {
     await selectFieldBlock(fieldBlocks(section).last());
   } else {
     await focusFormEnd(section);
   }
-  await expect(
-    section.getByRole('button', { name: 'Field', exact: true }),
-  ).toBeEnabled();
 }
 
 /**
@@ -120,7 +131,7 @@ const DEFAULT_CONTROL_FOR_TYPE: Readonly<Record<string, string>> = {
 
 /**
  * Adds a field at the end of the form, on an attribute that does not exist
- * yet: the "Field" button, the picker's create row and type step, then the
+ * yet: the Insert menu's "Form field", the picker's create row and type step, then the
  * question typed into the new block. When `inputControl` is not the one a
  * new attribute of its type starts with, it is chosen on the field's control
  * (`chooseInputControl`).
@@ -154,18 +165,16 @@ export async function addFormField(
   const before = await fieldBlocks(section).count();
 
   await focusFormEndForField(section);
-  await section.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = page.getByRole('group', {
-    name: 'Choose an attribute',
-    exact: true,
-  });
-  await picker
+  await chooseFromInsertMenu(formEditor(section), /^Form field/);
+  // The list of attributes opens over the page, outside the settings.
+  const settings = fieldSettings(section);
+  await page
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill(opts.variableName);
-  await picker
+  await page
     .getByRole('option', { name: `Create “${opts.variableName}”` })
     .click();
-  await picker
+  await settings
     .getByRole('menuitem', { name: new RegExp(`^${variableType}\\b`) })
     .click();
   if (opts.author !== undefined) {
@@ -183,9 +192,9 @@ export async function addFormField(
       .click();
     await editor.waitFor({ state: 'detached' });
   }
-  await expect(picker).toBeHidden();
+  await dismissNewFieldSettings(section, opts.variableName);
 
-  // The caret moves into the new block's question once the picker has
+  // The caret moves into the new block's question once the settings have
   // closed; what is typed before then does not reach it.
   await expect(fieldBlocks(section)).toHaveCount(before + 1);
   await expect
@@ -212,8 +221,8 @@ export async function addFormField(
 
 /**
  * The button over the control drawn in the field that asks `question`,
- * which opens "Input control" in the field's shelf. Named "Input control: "
- * and the control's name.
+ * which opens the list of input controls. Named "Input control: " and the
+ * control's name.
  */
 export function inputControlTrigger(
   section: Locator,
@@ -238,56 +247,35 @@ export async function inputControlOf(
 }
 
 /**
- * Opens "Input control" in the shelf of the field that asks `question`,
- * with a click on the control drawn in the field, and answers with the
- * shelf.
+ * Opens the list of input controls of the field that asks `question`, with a
+ * click on the control drawn in the field, and answers with the list.
  */
-export async function openInputControlPopup(
+export async function openInputControlList(
   section: Locator,
   question: string,
 ): Promise<Locator> {
   await inputControlTrigger(section, question).click();
-  const popup = section
-    .page()
-    .getByRole('group', { name: 'Input control', exact: true });
-  await expect(popup).toBeVisible();
-  return popup;
-}
-
-/**
- * Opens the list of input controls in the shelf `popup`, and answers with
- * the list.
- */
-export async function openInputControlList(popup: Locator): Promise<Locator> {
-  await popup
-    .getByRole('combobox', { name: 'Input control', exact: true })
-    .click();
-  const list = popup.page().getByRole('listbox');
+  const list = section.page().getByRole('listbox');
   await expect(list).toBeVisible();
   return list;
 }
 
 /**
  * Chooses `control` (a `CONTROL_LABELS` label) for the field that asks
- * `question`: a click on the field's control opens "Input control" in its
- * shelf, the shelf's select opens the list of input controls, and the
- * control is chosen in it. The shelf stays open after the choice, for the
- * new control's settings, and is then closed with Escape.
+ * `question`: a click on the field's control opens the list of input
+ * controls, and the control is chosen in it, which closes the list.
  */
 export async function chooseInputControl(
   section: Locator,
   question: string,
   control: string,
 ): Promise<void> {
-  const page = section.page();
-  const trigger = inputControlTrigger(section, question);
-  const popup = await openInputControlPopup(section, question);
-  const list = await openInputControlList(popup);
+  const list = await openInputControlList(section, question);
   await list.getByRole('option', { name: control, exact: true }).click();
   await expect(list).toBeHidden();
-  await expect(trigger).toHaveAccessibleName(`Input control: ${control}`);
-  await page.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
+  await expect(inputControlTrigger(section, question)).toHaveAccessibleName(
+    `Input control: ${control}`,
+  );
 }
 
 /**
@@ -344,6 +332,28 @@ const editorSelectionIsIn = (region: Locator): Promise<boolean> =>
     return element.contains(node);
   });
 
+/** The open settings of a field, under the field. */
+export function fieldSettings(section: Locator): Locator {
+  return section.getByRole('group', { name: 'Field settings', exact: true });
+}
+
+/**
+ * Closes the settings of a field just put in, once they show the attribute
+ * `variableName` that was made for it, with Escape. The keyboard then goes
+ * to the field's question.
+ */
+export async function dismissNewFieldSettings(
+  section: Locator,
+  variableName: string,
+): Promise<void> {
+  const settings = fieldSettings(section);
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await expect(attribute).toContainText(variableName);
+  await expect(attribute).toBeFocused();
+  await section.page().keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+}
+
 /**
  * Opens the settings of the field that asks `question`, the way a keyboard
  * user does: in the question's text, Escape selects the block, and Enter on
@@ -356,10 +366,7 @@ export async function openFieldSettings(
   const page = section.page();
   const block = fieldBlock(section, question);
   await selectFieldBlock(block);
-  const settings = page.getByRole('group', {
-    name: 'Field settings',
-    exact: true,
-  });
+  const settings = fieldSettings(section);
   // Selecting the block opens nothing: Enter presses its settings button.
   await expect(
     block.getByRole('button', { name: 'Field settings' }),
@@ -388,9 +395,9 @@ export async function deleteField(
 }
 
 /**
- * Closes a field's settings with Escape pressed in them (on their first
- * control, unless focus is already in them), which gives focus back to the
- * settings button, and then leaves the field: from the text, the Down arrow
+ * Closes a field's settings with Escape pressed on their attribute (in an
+ * option being edited, Escape cancels the change to the option instead), which gives
+ * focus back to the settings button, and then leaves the field: from the text, the Down arrow
  * moves the selection below it.
  *
  * The editor moves a selected block's selection by the Down arrow itself,
@@ -408,16 +415,9 @@ export async function closeFieldSettings(
   const selected = fieldBlocks(section).and(
     section.page().locator('[data-selected]'),
   );
-  if ((await settings.locator(':focus').count()) === 0) {
-    await settings.evaluate((shelf) => {
-      shelf
-        .querySelector<HTMLElement>(
-          'button:not([tabindex="-1"]), input:not([type="hidden"]):not([tabindex="-1"]), select, textarea',
-        )
-        ?.focus();
-    });
-  }
-  await expect(settings.locator(':focus')).toHaveCount(1);
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await attribute.focus();
+  await expect(attribute).toBeFocused();
   await section.page().keyboard.press('Escape');
   await expect(settings).toBeHidden();
   await text.focus();

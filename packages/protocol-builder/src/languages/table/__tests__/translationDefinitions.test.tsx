@@ -1,0 +1,475 @@
+import { act, render, waitFor } from '@testing-library/react';
+import { isEqual } from 'es-toolkit';
+import { useContext, useEffect } from 'react';
+import { describe, expect, it } from 'vitest';
+
+import { createAppIntl } from '@codaco/app-i18n/messages';
+import FormStoreProvider, {
+  FormStoreContext,
+} from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { translationGroupsOf } from '@codaco/protocol-builder-core/derived/translationRows';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  createDefaultFinishSessionStage,
+  type CurrentProtocol,
+  dynamicValueNameFor,
+  fieldBlockMarkdown,
+  ownerOfTextPath,
+} from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
+
+import { EditorHostProvider } from '../../../host/EditorHostProvider.tsx';
+import { createMemoryEditorHost } from '../../../testing/memoryEditorHost.tsx';
+import {
+  cellValue,
+  readCellValue,
+  translationFieldName,
+} from '../cellNames.ts';
+import { saveTranslations } from '../saveTranslations.ts';
+import {
+  useDefinitionsInTable,
+  useTranslationDraft,
+} from '../translationDrafts.ts';
+
+const NAME_FIELD = testId('field-name');
+const NAME = testVariableId('name');
+const NAME_VALUE = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: NAME,
+});
+const INITIALS = testId('function/initials');
+const INITIALS_NAME = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+const INITIALS_USE = { function: 'initials', from: { value: NAME_VALUE } };
+const STAGE = ['stages', 0] as const;
+const CONTENT = [...STAGE, 'form', 'content'];
+
+/** An Ego Form whose heading shows the initials of the participant's name. */
+const protocol = {
+  name: 'Study',
+  schemaVersion: 9,
+  localization: { defaultLocale: 'en', locales: ['en'] },
+  assetManifest: {},
+  codebook: {
+    node: {},
+    edge: {},
+    ego: {
+      variables: {
+        [NAME]: { name: 'name', type: 'text', component: 'Text' },
+      },
+    },
+  },
+  stages: [
+    {
+      id: testId('about'),
+      type: 'EgoForm',
+      label: 'About you',
+      functions: { [INITIALS]: INITIALS_USE },
+      form: formOf(
+        [
+          {
+            id: NAME_FIELD,
+            variable: NAME,
+            prompt: { en: 'What is your name?' },
+          },
+        ],
+        { before: `# About {${INITIALS_NAME}}` },
+      ),
+    },
+    createDefaultFinishSessionStage({
+      id: testId('finish'),
+      localization: { defaultLocale: 'en', locales: ['en'] },
+    }),
+  ],
+} as unknown as CurrentProtocol;
+
+type Definitions = NonNullable<ReturnType<typeof useDefinitionsInTable>>;
+
+/** The conditions or functions as a cell writes them. */
+type Written = Readonly<{
+  values: Readonly<Record<string, unknown>>;
+  set: (next: Readonly<Record<string, unknown>>) => void;
+}>;
+
+const writable = (held: Definitions[keyof Definitions]): Written => {
+  const { set } = held;
+  if (set === undefined) throw new Error('The cell does not write them.');
+  return { values: held.values, set };
+};
+
+type Cell = Readonly<{ path: readonly (string | number)[]; locale: string }>;
+
+/** The English cell of the form's text. */
+const CONTENT_EN: Cell = { path: CONTENT, locale: 'en' };
+
+/**
+ * The conditions and functions of each cell's owner (the stage, or a
+ * codebook entity type) as cells of the table see them, through the hook
+ * that a text's editor writes them with, over the table's own form: as the
+ * English cell of the form's text writes them, and as each of `others` does.
+ */
+const renderTableDefinitions = (
+  seeded: CurrentProtocol = protocol,
+  others: readonly Cell[] = [],
+) => {
+  const host = createMemoryEditorHost({ protocol: seeded });
+  const cells = [CONTENT_EN, ...others];
+  const held: {
+    definitions: (Definitions | undefined)[];
+    form?: NonNullable<React.ContextType<typeof FormStoreContext>>;
+    logic: (ReturnType<typeof useTranslationDraft> | undefined)[];
+  } = { definitions: [], logic: [] };
+  const rows = translationGroupsOf(
+    host.protocol.getSnapshot().protocol,
+  ).flatMap((group) => group.rows);
+  const Probe = ({ index }: { index: number }) => {
+    const cell = cells[index] ?? CONTENT_EN;
+    const row = rows.find(
+      ({ path }) => JSON.stringify(path) === JSON.stringify(cell.path),
+    );
+    if (row === undefined) throw new Error('The cell has no row.');
+    const definitions =
+      useDefinitionsInTable(ownerOfTextPath(cell.path), cell) ?? undefined;
+    const form = useContext(FormStoreContext) ?? undefined;
+    // Whether the cell is changed, its logic included.
+    const logic = useTranslationDraft({ row, locale: cell.locale });
+    useEffect(() => {
+      held.definitions[index] = definitions;
+      held.form = form;
+      held.logic[index] = logic;
+    });
+    return null;
+  };
+  render(
+    <EditorHostProvider host={host}>
+      <FormStoreProvider>
+        {cells.map((cell, index) => (
+          <Probe key={JSON.stringify(cell)} index={index} />
+        ))}
+      </FormStoreProvider>
+    </EditorHostProvider>,
+  );
+  /** The definitions as the cell at `index` (0, the English cell of the form's text, or one of `others` after it) writes them. */
+  const definitions = (index = 0) => {
+    const found = held.definitions[index];
+    if (found === undefined) throw new Error('Not rendered');
+    return {
+      conditions: writable(found.conditions),
+      functions: writable(found.functions),
+    };
+  };
+  const form = () => {
+    if (held.form === undefined) throw new Error('Not rendered');
+    return held.form;
+  };
+  /** The logic that the cell at `index` changed. */
+  const logic = (index = 0) => {
+    const found = held.logic[index];
+    if (found === undefined) throw new Error('Not rendered');
+    return found;
+  };
+  /** Writes `text` into the cell of `path` in `locale`, as a cell does. */
+  const type = (
+    path: readonly (string | number)[],
+    text: string,
+    locale = 'en',
+  ) => {
+    const name = translationFieldName(path, locale);
+    const state = form().getState();
+    if (!state.fields.has(name)) {
+      state.registerField({ name, initialValue: cellValue('') });
+    }
+    const was = readCellValue(state.getFieldState(name)?.value);
+    state.setFieldValue(name, cellValue(text, was.logic));
+  };
+  const save = () =>
+    saveTranslations({
+      values: form().getState().getFormValues(),
+      formStore: form(),
+      getProtocol: () => host.protocol.getSnapshot().protocol,
+      edit: host.edit,
+      getWords: () => ({
+        intl: createAppIntl({ locale: 'en' }),
+        languageName: (locale: string) => locale,
+      }),
+    });
+  const stage = () => {
+    const saved = host.protocol.getSnapshot().protocol.stages[0];
+    if (saved?.type !== 'EgoForm') throw new Error('The stage is a form.');
+    return saved;
+  };
+  /** What the cell of `path` in `locale` shows, and whether it is unsaved. */
+  const cell = (path: readonly (string | number)[], locale = 'en') => {
+    const field = form()
+      .getState()
+      .getFieldState(translationFieldName(path, locale));
+    return {
+      text: readCellValue(field?.value).text,
+      changed: field !== undefined && !isEqual(field.value, field.initialValue),
+    };
+  };
+  return { definitions, form, logic, type, save, stage, cell, host };
+};
+
+const PERSON = testTypeId('person');
+const NICKNAME = testVariableId('nickname');
+const PERSON_LABEL = ['codebook', 'node', PERSON, 'label'];
+
+/** The form above, and a node type whose Label shows no values. */
+const withNodeType = {
+  ...protocol,
+  codebook: {
+    ...protocol.codebook,
+    node: {
+      [PERSON]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [NICKNAME]: { name: 'nickname', type: 'text', component: 'Text' },
+        },
+        label: { en: 'Friend' },
+      },
+    },
+  },
+} as unknown as CurrentProtocol;
+
+const ASKED = testId('condition/asked');
+const ASKED_NAME = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: ASKED,
+});
+const ASKED_CONDITION = {
+  rules: [
+    {
+      id: testId('rule/asked'),
+      type: 'ego',
+      options: { attribute: NAME, operator: 'EXACTLY', value: 'Sam' },
+    },
+  ],
+};
+const LETTERS = testId('function/letters');
+const LETTERS_NAME = dynamicValueNameFor({ kind: 'function', id: LETTERS });
+const LETTERS_USE = {
+  function: 'firstLetters',
+  from: { value: NAME_VALUE },
+  count: { number: 2 },
+};
+
+describe('the logic that a cell of the translation table writes', () => {
+  it('is saved with the text that uses it: a new function, and the rules of a new conditional section', async () => {
+    const table = renderTableDefinitions();
+
+    act(() => {
+      table.definitions().conditions.set({ [ASKED]: ASKED_CONDITION });
+    });
+    act(() => {
+      table.definitions().functions.set({
+        ...table.definitions().functions.values,
+        [LETTERS]: LETTERS_USE,
+      });
+    });
+    // The cell's text shows the new function, and its conditional section
+    // tests the new rules.
+    const content = [
+      `# About {${INITIALS_NAME}}, {${LETTERS_NAME}}`,
+      fieldBlockMarkdown(NAME_FIELD),
+      `{${ASKED_NAME}, select, true {Welcome back.} other {}}`,
+    ].join('\n\n');
+    act(() => table.type(CONTENT, content));
+    // Read as the table holds it, before it is saved.
+    expect(table.definitions().conditions.values).toEqual({
+      [ASKED]: ASKED_CONDITION,
+    });
+    expect(table.definitions().functions.values).toHaveProperty(
+      LETTERS,
+      LETTERS_USE,
+    );
+
+    const result = await act(() => table.save());
+
+    expect(result).toEqual({ success: true });
+    const stage = table.stage();
+    expect(stage.form.content.en).toBe(content);
+    expect(stage.conditions).toEqual({ [ASKED]: ASKED_CONDITION });
+    expect(stage.functions).toEqual({
+      [INITIALS]: INITIALS_USE,
+      [LETTERS]: LETTERS_USE,
+    });
+  });
+
+  it('drops a function and the rules that no text uses, and is not refused for them', async () => {
+    const table = renderTableDefinitions();
+
+    act(() => {
+      table.definitions().conditions.set({ [ASKED]: ASKED_CONDITION });
+    });
+    act(() => {
+      table.definitions().functions.set({
+        ...table.definitions().functions.values,
+        [LETTERS]: LETTERS_USE,
+      });
+    });
+
+    const result = await act(() => table.save());
+
+    expect(result).toEqual({ success: true });
+    const stage = table.stage();
+    expect(stage.conditions).toBeUndefined();
+    expect(stage.functions).toEqual({ [INITIALS]: INITIALS_USE });
+  });
+});
+
+describe('the logic that the cell of a node type’s label writes', () => {
+  it('belongs to the node type, and is saved there rather than on the stage', async () => {
+    const table = renderTableDefinitions(withNodeType, [
+      { path: PERSON_LABEL, locale: 'en' },
+    ]);
+    const nicknameLetters = {
+      ...LETTERS_USE,
+      from: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: NICKNAME,
+        }),
+      },
+    };
+
+    act(() => {
+      table.definitions(1).functions.set({ [LETTERS]: nicknameLetters });
+    });
+    act(() => table.type(PERSON_LABEL, `{${LETTERS_NAME}}`));
+    expect(table.definitions(1).functions.values).toEqual({
+      [LETTERS]: nicknameLetters,
+    });
+    // The stage's own cell reads only the stage's functions.
+    expect(table.definitions(0).functions.values).toEqual({
+      [INITIALS]: INITIALS_USE,
+    });
+
+    const result = await act(() => table.save());
+
+    expect(result).toEqual({ success: true });
+    const { codebook } = table.host.protocol.getSnapshot().protocol;
+    const person = codebook.node?.[PERSON];
+    expect(person?.functions).toEqual({ [LETTERS]: nicknameLetters });
+    expect(person?.label).toEqual({ en: `{${LETTERS_NAME}}` });
+    expect(table.stage().functions).toEqual({ [INITIALS]: INITIALS_USE });
+  });
+});
+
+describe('the logic that a cell changed', () => {
+  // The English text has a conditional section on whether the participant is Sam.
+  const withConditionalSection = (() => {
+    const seeded = structuredClone(protocol) as unknown as {
+      stages: [
+        {
+          conditions?: Record<string, unknown>;
+          form: { content: Record<string, string> };
+        },
+      ];
+    };
+    const [stage] = seeded.stages;
+    stage.conditions = { [ASKED]: ASKED_CONDITION };
+    stage.form.content.en = [
+      stage.form.content.en,
+      `{${ASKED_NAME}, select, true {Welcome back.} other {}}`,
+    ].join('\n\n');
+    return seeded as unknown as CurrentProtocol;
+  })();
+  const askedAlex = {
+    rules: [
+      {
+        ...ASKED_CONDITION.rules[0],
+        options: { attribute: NAME, operator: 'EXACTLY', value: 'Alex' },
+      },
+    ],
+  };
+
+  it('is changed when a rule of its conditional section is, though the text is not', async () => {
+    const table = renderTableDefinitions(withConditionalSection);
+    expect(table.logic().changed).toBe(false);
+
+    act(() => {
+      table.definitions().conditions.set({ [ASKED]: askedAlex });
+    });
+
+    await waitFor(() => expect(table.logic().changed).toBe(true));
+  });
+
+  describe('when two cells of the stage changed its logic one after the other', () => {
+    /** The cell of the field's question, whose owner is the stage too. */
+    const QUESTION_EN: Cell = {
+      path: [...STAGE, 'form', 'fields', 0, 'prompt'],
+      locale: 'en',
+    };
+    const FIRST = 0;
+    const SECOND = 1;
+    const askedJo = {
+      rules: [
+        {
+          ...ASKED_CONDITION.rules[0],
+          options: { attribute: NAME, operator: 'EXACTLY', value: 'Jo' },
+        },
+      ],
+    };
+    /** The function that the heading shows, as the table holds it. */
+    const shownFunction = (table: ReturnType<typeof renderTableDefinitions>) =>
+      table.definitions().functions.values[INITIALS];
+
+    /** The first cell changes the rule; the second, the function that the heading shows: it keeps the first two letters of the name in place of its initials. */
+    const changeBoth = async () => {
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
+      act(() => {
+        table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
+      });
+      act(() => {
+        table.definitions(SECOND).functions.set({ [INITIALS]: LETTERS_USE });
+      });
+      await waitFor(() => expect(table.logic(SECOND).changed).toBe(true));
+      expect(table.logic(FIRST).changed).toBe(true);
+      expect(shownFunction(table)).toEqual(LETTERS_USE);
+      return table;
+    };
+
+    /** Both cells change the same rule. */
+    const changeSameRule = async () => {
+      const table = renderTableDefinitions(withConditionalSection, [
+        QUESTION_EN,
+      ]);
+      act(() => {
+        table.definitions(FIRST).conditions.set({ [ASKED]: askedAlex });
+      });
+      act(() => {
+        table.definitions(SECOND).conditions.set({ [ASKED]: askedJo });
+      });
+      await waitFor(() => expect(table.logic(SECOND).changed).toBe(true));
+      expect(table.logic(FIRST).changed).toBe(true);
+      return table;
+    };
+
+    it('marks each cell as changed, and the table holds the changes of both', async () => {
+      const table = await changeBoth();
+
+      expect(table.definitions().conditions.values).toEqual({
+        [ASKED]: askedAlex,
+      });
+      expect(shownFunction(table)).toEqual(LETTERS_USE);
+    });
+
+    it('holds the later change where both cells changed the same rule', async () => {
+      const table = await changeSameRule();
+
+      expect(table.definitions().conditions.values).toEqual({
+        [ASKED]: askedJo,
+      });
+    });
+  });
+});

@@ -113,9 +113,9 @@ describe('markdownTextShapeAt', () => {
   });
 
   it('refuses a plain field, which is edited as plain text', () => {
-    expect(() => markdownTextShapeAt(informationStage, ['label'])).toThrow(
-      'The localized text at label is plain, not markdown.',
-    );
+    expect(() =>
+      markdownTextShapeAt(nameGeneratorStage, ['form', 'title']),
+    ).toThrow('The localized text at form.title is plain, not markdown.');
   });
 });
 
@@ -204,7 +204,7 @@ describe('LocalizedRichTextField', () => {
     // Without files as blocks, which need the stage edit's resources: the
     // page's own declaration is exercised through its editor.
     renderWithShape({ format: 'markdown', lines: 'multiple' });
-    expect(await toolbarButton('Bullet list')).not.toBeNull();
+    expect(await toolbarButton('List')).not.toBeNull();
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveAttribute(
       'aria-multiline',
       'true',
@@ -213,7 +213,7 @@ describe('LocalizedRichTextField', () => {
 
   it('offers words only for a field declared one line', async () => {
     renderWithShape(markdownTextShapeAt(promptSchema, ['text']));
-    expect(await toolbarButton('Bullet list')).toBeNull();
+    expect(await toolbarButton('List')).toBeNull();
     expect(await toolbarButton('Add link')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveAttribute(
       'aria-multiline',

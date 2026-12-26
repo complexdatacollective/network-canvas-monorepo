@@ -11,7 +11,6 @@ import {
   withInterfaceText,
 } from '../../../__tests__/suppliedWording.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
-import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
   INTERFACE_TEXT_MESSAGES,
   InterfaceTextSchema,
@@ -413,26 +412,6 @@ describe('the interface text a protocol shows', () => {
     ).toBe(false);
     expect(holdsNotice({ type: 'Information' })).toBe(false);
     expect(holdsNotice({ type: 'Sociogram' })).toBe(false);
-  });
-
-  it('contains the wording of the default Label while a node type uses it', () => {
-    const showsDefaultLabel = (codebook: unknown) =>
-      interfaceTextAsShown(protocolWith({ codebook })).messages
-        ?.defaultNodeLabel !== undefined;
-    const person = { name: 'Person' };
-    const own = { ...person, label: { en: 'A' } };
-
-    expect(
-      showsDefaultLabel({ node: { person: withDefaultNodeLabel(person) } }),
-    ).toBe(true);
-    // An absent Label is the default.
-    expect(showsDefaultLabel({ node: { person } })).toBe(true);
-    expect(
-      showsDefaultLabel({ node: { person: own, place: { name: 'Place' } } }),
-    ).toBe(true);
-    // Labels of the researcher's own only.
-    expect(showsDefaultLabel({ node: { person: own } })).toBe(false);
-    expect(showsDefaultLabel({ node: {} })).toBe(false);
   });
 
   it('no longer holds a name for someone left unnamed', () => {

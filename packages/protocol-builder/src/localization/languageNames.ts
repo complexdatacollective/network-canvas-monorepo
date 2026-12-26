@@ -19,7 +19,7 @@ export const languageMessages = defineMessages({
     defaultMessage:
       '{count, plural, one {# translation missing} other {# translations missing}}',
     description:
-      'Shown beside the language menu of a text field or of a form field’s preview: how many of the protocol languages this text, or any of the text the preview shows, has no translation in.',
+      'Shown in the button of the language menu of a text field or of a form field’s preview, after the name of the language being edited: how many of the protocol languages this text, or any of the text the preview shows, has no translation in.',
   },
   notTranslated: {
     id: 'protocolBuilder.localization.notTranslated',

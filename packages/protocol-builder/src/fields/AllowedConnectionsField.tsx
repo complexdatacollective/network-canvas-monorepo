@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { createContext, useContext, useMemo } from 'react';
+import { type ComponentProps, createContext, useContext, useMemo } from 'react';
 
 import { defineMessage, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -9,7 +9,7 @@ import ArrayField, {
   type ArrayFieldItemProps,
   type ArrayFieldProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
-import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 
 import {
@@ -17,6 +17,7 @@ import {
   incompleteConnectionRows,
   repeatedConnectionRows,
 } from '../codebook/edgeTypeDraft.ts';
+import NodeTypeGlyph, { type NodeTypeAppearance } from './NodeTypeGlyph.tsx';
 
 const connectionNoun = defineMessage({
   id: 'protocolBuilder.allowedConnections.connectionNoun',
@@ -84,13 +85,18 @@ const messages = defineMessages({
   },
 });
 
-export type ConnectionNodeType = Readonly<{ id: string; name: string }>;
+export type ConnectionNodeType = Readonly<{
+  id: string;
+  name: string;
+  /** What the type's glyph is drawn from. */
+  appearance: NodeTypeAppearance;
+}>;
 
 type End = 'source' | 'target';
 
 type ConnectionsContextValue = {
   isDirected: boolean;
-  options: { value: string; label: string }[];
+  options: ComponentProps<typeof SelectField>['options'];
   /** Positions of rows that repeat an earlier row. */
   repeated: ReadonlySet<number>;
   /** Positions of rows with an empty picker, once a save has been refused. */
@@ -162,7 +168,7 @@ function Connection({
         <UnconnectedField
           name={`connections[${position}].${end}Type`}
           label={intl.formatMessage(label)}
-          component={NativeSelectField}
+          component={SelectField}
           options={options}
           placeholder={intl.formatMessage(messages.chooseNodeType)}
           value={chosen}
@@ -190,6 +196,9 @@ function Connection({
       <IconButton
         ref={deleteTriggerRef}
         icon={<Trash2 />}
+        // As tall as the select boxes, and level with them, below their labels.
+        size="md"
+        className="mt-9"
         aria-label="Remove connection"
         color="destructive"
         disabled={locked}
@@ -251,7 +260,11 @@ export default function AllowedConnectionsField({
     const row = rows[firstIssue];
     return {
       isDirected,
-      options: nodeTypes.map((type) => ({ value: type.id, label: type.name })),
+      options: nodeTypes.map((type) => ({
+        value: type.id,
+        label: type.name,
+        glyph: <NodeTypeGlyph definition={type.appearance} />,
+      })),
       repeated,
       incomplete,
       // For a row still missing a node type that is the empty picker; for a

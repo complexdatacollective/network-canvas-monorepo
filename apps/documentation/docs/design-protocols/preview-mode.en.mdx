@@ -16,6 +16,8 @@ Previewing stages is one part of a full dry run of your study — see [Piloting 
 
 Open a stage in the editor and click **Preview**. The stage opens in a new browser tab, running just as it would during a real interview. You can cycle through the stage's prompts and complete any stage-specific activities, exactly as a participant would.
 
+To preview the whole protocol from its first stage, click **Preview** on the **Stages** page.
+
 When you reach the end of the interview, the [Finish Screen](/en/design-protocols/interface-documentation/finish-screen) finishes the preview as it would an interview: press **Finish** and confirm, or, if the Finish Screen finishes automatically, the preview finishes as soon as you reach it. The preview then shows the Finish Screen's finished text, and a **Start the preview again** action to run it again from the beginning.
 
 Nothing that you enter in preview is saved. Close the tab when you are finished.
@@ -26,18 +28,21 @@ Nothing that you enter in preview is saved. Close the tab when you are finished.
 
 Next to the **Preview** button, a settings menu controls how previews behave:
 
-- **Start preview with example data** — on by default. Architect fills the preview with automatically generated example nodes and edges, so interfaces that rely on a network (such as sociograms and bins) have something to display. The data is randomly generated, so it differs each time you launch a preview and is purely illustrative — it is not representative of real participant responses. The stage that you are previewing is left partly incomplete on purpose, so you can still exercise its interaction (for example sorting nodes into bins, or positioning them on a sociogram). Turn it off to preview with an empty network.
+- **Generate example attributes for all entities** — on by default. Architect fills the preview with automatically generated example nodes and edges, so interfaces that rely on a network (such as sociograms and bins) have something to display. The data is randomly generated, so it differs each time you launch a preview and is purely illustrative — it is not representative of real participant responses. The stage that you are previewing is left partly incomplete on purpose, so you can still exercise its interaction (for example sorting nodes into bins, or positioning them on a sociogram). Turn it off to preview with an empty network.
+- **Generate example entities** — off by default, and shown only in the stage editor. When it is on, Architect generates the nodes and edges that the stages before this one would add, with their attributes, but nothing on the stage that you are previewing is filled in. Use it to test the validation of a form, or to see how long a stage takes to complete. While **Generate example attributes for all entities** is on, this setting is also on and can't be changed.
 - **Respect skip logic** — off by default. When it is off, skip logic is disabled throughout the preview, so every authored stage remains available as you move through the interview. Turn it on to test the routes defined by your protocol. Architect still opens the stage whose **Preview** button you clicked, even if the current example data would normally skip it; after you navigate away, skip logic applies normally.
+
+Some stages show only nodes or edges that already exist, such as a Per Alter Form or a Dyad Census. If both example data settings are off, such a stage would have nothing to show and would be skipped, so its **Preview** button is unavailable. Hover over the button to see why, and turn on one of the example data settings to preview the stage.
 
 ## Choosing the preview language
 
-If your protocol is written in more than one language, use the **Preview language** menu above the preview to see it in each of them. The menu lists your protocol's languages in alphabetical order, each written in its own language. It starts in the language that a participant with your browser's language settings would see: the best match among your browser's languages that the protocol has (a close regional match counts), or otherwise the protocol's default language. If your protocol has only one language, the menu shows it but can't be changed.
+If your protocol is written in more than one language, the preview opens in the language that a participant with your browser's language settings would see: the best match among your browser's languages that the protocol has (a close regional match counts), or otherwise the protocol's default language. To see the preview in another language, choose the language on a [Language Chooser](/en/design-protocols/interface-documentation/language-chooser) stage, or change the language settings of your browser. A language chosen on a Language Chooser stage only lasts while the preview tab is open, and isn't saved.
 
-Choosing a language shows the preview in that language straight away. A translatable string that has no translation in that language appears as it would to a participant using that language (see [The default language and which translation participants see](/en/design-protocols/tutorials/translating-your-protocol#the-default-language-and-which-translation-participants-see)). If the preview reaches a [Language Chooser](/en/design-protocols/interface-documentation/language-chooser) stage and you pick a language there, the menu follows your choice. The choice only lasts while the preview tab is open, and isn't saved.
+A translatable string that has no translation in the preview language appears as it would to a participant using that language (see [The default language and which translation participants see](/en/design-protocols/tutorials/translating-your-protocol#the-default-language-and-which-translation-participants-see)).
 
 The buttons and messages that your protocol contains as its [interview wording](/en/design-protocols/tutorials/translating-your-protocol#interview-text), such as Back, Continue and validation messages, follow the preview language like the rest of your protocol's text. None of it follows the language that you have chosen for Architect itself.
 
-![A preview of a Language Chooser stage with the Preview language menu set to español.](/assets/img/architect/localization/preview-language.png)
+![A preview of a Language Chooser stage with español chosen.](/assets/img/architect/localization/preview-language.png)
 
 To write and manage your protocol's languages, see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol).
 
@@ -48,7 +53,7 @@ Architect previews your stage in a browser tab at your current window size rathe
 ## Caveats
 
 - **Nothing is saved.** Preview is a throwaway session. Any data that you enter is discarded as soon as you close the tab.
-- **Network-dependent stages need data to display.** Interfaces such as the sociogram and the categorical and ordinal bins have nothing to show without a network. Keep **Start preview with example data** turned on so these stages have example nodes and edges to display.
+- **Network-dependent stages need data to display.** Interfaces such as the sociogram and the categorical and ordinal bins have nothing to show without a network. Keep **Generate example attributes for all entities** turned on so these stages have example nodes and edges to display.
 
 </AppOption>
 <AppOption label="Architect Classic" icon="desktop">

@@ -18,30 +18,14 @@ const srcDir = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
 /** Attributes whose text a sighted person also sees, so it is translated. */
 const SHOWN_AS_WELL: Record<string, string> = {
-  'components/StageEditor/walkthrough/StageWalkthrough.tsx: messages.collapse':
-    'the same text is the button tooltip',
-  'components/StageEditor/walkthrough/WalkthroughToolbarControl.tsx: messages.start':
-    'a toolbar icon button shows its name as a tooltip',
   'components/Home/LibraryPanel.tsx: messages.clearAllLocallySavedProtocols':
     'the button has the same text as a visible tooltip',
-  'components/Localization/LanguageList.tsx: messages.editTranslations':
-    'the same text is the button tooltip',
-  'components/Localization/LanguageList.tsx: messages.changeLanguage':
-    'the same text is the button tooltip',
-  'components/Localization/TranslationTable.tsx: messages.search':
-    'the same text is the search field placeholder',
-  'components/ProjectNav/StageEditorNav.tsx: messages.previewSettings':
+  'components/ProjectNav/PreviewToolbarGroup.tsx: previewControlMessages.previewSettings':
     'a toolbar icon button shows its name as a tooltip',
   'components/ProjectNav/historyToolbarItems.tsx: messages.undo':
     'a toolbar icon button shows its name as a tooltip',
   'components/ProjectNav/historyToolbarItems.tsx: messages.redo':
     'a toolbar icon button shows its name as a tooltip',
-  'components/ProtocolReview/ReviewProblemRating.tsx: control.name':
-    'each rating icon button shows its name as a tooltip',
-  'components/Screens/NewStageScreen/NewStageScreen.tsx: messages.clearSearch':
-    'the same text is the button title and tooltip',
-  'components/VariablePill.tsx: messages.editAttributeName':
-    'the same text is the pill tooltip',
 };
 
 describe('text only a screen reader reads', () => {

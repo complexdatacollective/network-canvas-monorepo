@@ -79,6 +79,22 @@ const selectionChangesDispatched = (): Promise<void> => {
 };
 
 /**
+ * How long after it gains focus ProseMirror waits before it writes the
+ * editor's own selection into the page, where the page's is a different one.
+ */
+const PROSEMIRROR_FOCUS_TIMER_MS = 20;
+
+/**
+ * Resolves once ProseMirror has answered any focus given to it so far. Timers
+ * of one length run in the order they were set, so one set now for the length
+ * ProseMirror uses runs after every one that it has set.
+ */
+const focusAnswered = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, PROSEMIRROR_FOCUS_TIMER_MS);
+  });
+
+/**
  * A user-event `user` whose `type` is safe to point at a rich text field
  * under jsdom.
  *
@@ -112,9 +128,17 @@ const selectionChangesDispatched = (): Promise<void> => {
  * before the first key. The caret is then checked, so a click ProseMirror did
  * not put right fails here, by name, rather than dropping a key.
  *
- * The same report is what moves a click into a populated field to the start
- * of its text (below), so waiting for it makes that position certain too
- * rather than merely usual.
+ * Nor does that alone settle WHERE the caret is. When a click gives the field
+ * its focus, ProseMirror sets a 20 ms timer that writes its own selection back
+ * into the page. On a slow machine the timer runs before jsdom reports the
+ * click, and the click is undone: in a page that ends in an image, whose own
+ * caret starts after the image, the caret was left outside every paragraph.
+ * So the timer is waited out, and the caret is then put at the start of the
+ * field, which is where the click leaves it on a machine that keeps up.
+ *
+ * A click into a field that already has focus is different: it leaves the
+ * caret at the end of the text, so a second `type` continues the first. Such a
+ * click starts no timer, and one from an earlier click is waited out before it.
  *
  * A test that selects the answer before typing over it is typed into with no
  * click at all, because a researcher who has selected text types over it
@@ -127,10 +151,10 @@ const selectionChangesDispatched = (): Promise<void> => {
  * were appended too.
  *
  * What the click does NOT do is leave a caret where a test put one. Measured:
- * a click into a field holding text puts a collapsed caret at offset 0 of the
- * first text node — from a caret at 0, at 4, at the end, and from no selection
- * at all — so every `type` into a populated rich text field inserts at the
- * START of the answer. `skipClick` is no way round it either: ProseMirror
+ * a click that gives focus to a field holding text puts a collapsed caret at
+ * offset 0 of the first text node — from a caret at 0, at 4, at the end, and
+ * from no selection at all — so the first `type` into a populated rich text
+ * field inserts at the START of the answer. `skipClick` is no way round it either: ProseMirror
  * never learns of the test's selection before the keys and puts its own back,
  * so nothing is typed anywhere. A test that wants a position has to select a
  * RANGE, which means in practice selecting the answer and typing it out whole.
@@ -156,7 +180,14 @@ export function withSafeTypingIntoRichText<User extends Typist>(
       if (hasSelectedRangeInside(element)) {
         return user.type(element, text, { ...options, skipClick: true });
       }
-      await user.click(element);
+      if (element.ownerDocument.activeElement === element) {
+        await focusAnswered();
+        await user.click(element);
+      } else {
+        await user.click(element);
+        await focusAnswered();
+        element.ownerDocument.getSelection()?.collapse(element, 0);
+      }
       await selectionChangesDispatched();
       if (!caretIsInsideABlock(element)) {
         const selection = element.ownerDocument.getSelection();

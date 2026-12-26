@@ -5,6 +5,10 @@ import {
   dynamicMessageParts,
   type DynamicValueState,
 } from '../../../localization/dynamicValueMessages.ts';
+import {
+  CONTEXTUAL_ATTRIBUTE_KEYS,
+  isInterviewContextualAttribute,
+} from '../contextual-attributes.ts';
 import { findSiteMessageProblem } from '../dynamic-value-validation.ts';
 import {
   DYNAMIC_VALUE_ROLES,
@@ -28,17 +32,34 @@ const FUNCTION = testId('function');
 const DYNAMIC_ATTRIBUTE = testId('dynamic-attribute');
 const asName = (id: string) => id.replaceAll('-', '_');
 
+const INTERVIEW_ATTRIBUTES = CONTEXTUAL_ATTRIBUTE_KEYS.filter(
+  isInterviewContextualAttribute,
+);
+
 describe('the names text uses for values', () => {
   const every: ParsedDynamicValuePath[] = [
-    { kind: 'intrinsic', name: 'now' },
-    { kind: 'intrinsic', name: 'protocolName' },
-    { kind: 'intrinsic', name: 'interviewLanguage' },
-    { kind: 'intrinsic', name: 'interviewId' },
+    ...INTERVIEW_ATTRIBUTES.map((attribute) => ({
+      kind: 'contextualAttribute' as const,
+      attribute,
+    })),
     { kind: 'condition', conditionId: CONDITION },
     { kind: 'function', id: FUNCTION },
+    { kind: 'interviewDynamicAttribute', id: DYNAMIC_ATTRIBUTE },
     ...DYNAMIC_VALUE_ROLES.flatMap((role): ParsedDynamicValuePath[] => [
       ...(isLabelledDynamicValueRole(role)
-        ? [{ kind: 'label' as const, role }]
+        ? [
+            { kind: 'label' as const, role },
+            {
+              kind: 'contextualAttribute' as const,
+              attribute: 'nodeType' as const,
+              role,
+            },
+            {
+              kind: 'contextualAttribute' as const,
+              attribute: 'nodeNumber' as const,
+              role,
+            },
+          ]
         : []),
       ...(isAttributeDynamicValueRole(role)
         ? [
@@ -78,8 +99,33 @@ describe('the names text uses for values', () => {
       }),
     ).toBe(`dyadSource_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
     expect(
-      dynamicValueNameFor({ kind: 'intrinsic', name: 'interviewLanguage' }),
+      dynamicValueNameFor({
+        kind: 'interviewDynamicAttribute',
+        id: DYNAMIC_ATTRIBUTE,
+      }),
+    ).toBe(`interview_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
+    expect(
+      dynamicValueNameFor({
+        kind: 'contextualAttribute',
+        attribute: 'interviewLanguage',
+      }),
     ).toBe('interviewLanguage');
+    // An edge's two ends have a type and a number, although text shows none of
+    // their attributes.
+    expect(
+      dynamicValueNameFor({
+        kind: 'contextualAttribute',
+        attribute: 'nodeType',
+        role: 'edgeFrom',
+      }),
+    ).toBe('edgeFrom_type');
+    expect(
+      dynamicValueNameFor({
+        kind: 'contextualAttribute',
+        attribute: 'nodeNumber',
+        role: 'node',
+      }),
+    ).toBe('node_number');
     // Every name is usable in a message.
     const message = every
       .map((value) => `{${dynamicValueNameFor(value)}}`)
@@ -89,12 +135,21 @@ describe('the names text uses for values', () => {
 
   // One camelCase word names a contextual value: which ones a text may use
   // is its binding's to say (see `contextual-values.ts`).
-  it.each(['someone', 'ego', 'count', 'isYou', 'condition', 'label'])(
-    'reads %s as the name of a contextual value',
-    (name) => {
-      expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
-    },
-  );
+  it.each([
+    'someone',
+    'ego',
+    'count',
+    'isYou',
+    'condition',
+    'label',
+    'interview',
+    // Only a sort rule can use the existing order, so it has no name.
+    'existingOrder',
+    'nodeType',
+    'now',
+  ])('reads %s as the name of a contextual value', (name) => {
+    expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
+  });
 
   it.each([
     'Count',
@@ -104,6 +159,12 @@ describe('the names text uses for values', () => {
     'stranger_label',
     'ego_label',
     'edge_label',
+    'ego_type',
+    'edge_type',
+    'ego_number',
+    'edge_number',
+    'node_existingOrder',
+    'node_nodeType',
     // A dynamic attribute is always an entity's.
     `dynamic_${asName(DYNAMIC_ATTRIBUTE)}`,
     `edgeFrom_${VARIABLE.replaceAll('-', '_')}`,
@@ -132,6 +193,13 @@ describe('the names text uses for values', () => {
     `function_${VARIABLE}`,
     'ego_function',
     'interview_id',
+    // The interview has no attributes, and no label.
+    'interview_label',
+    `interview_${asName(VARIABLE)}`,
+    'interview_dynamic_',
+    'interview_dynamic_size',
+    `interview_dynamic_${DYNAMIC_ATTRIBUTE}`,
+    `interview_dynamic_${asName(DYNAMIC_ATTRIBUTE)}_x`,
     'protocol_name',
   ])('reads %s as naming nothing', (name) => {
     expect(parseDynamicValueName(name)).toBeUndefined();
@@ -208,7 +276,7 @@ describe('dynamicValueReferencesIn', () => {
     const name = `ego_${VARIABLE.replaceAll('-', '_')}`;
     expect(
       dynamicValueReferencesIn(
-        `{${name}, select, missing {} a1 {x} other {{now}}} {${name}, select, b2 {y} a1 {z} other {}}`,
+        `{${name}, select, missing {} a1 {x} other {{interviewId}}} {${name}, select, b2 {y} a1 {z} other {}}`,
       ),
     ).toEqual([
       {
@@ -216,7 +284,11 @@ describe('dynamicValueReferencesIn', () => {
         parsed: { kind: 'attribute', role: 'ego', variableId: VARIABLE },
         caseKeys: ['a1', 'b2'],
       },
-      { name: 'now', parsed: { kind: 'intrinsic', name: 'now' }, caseKeys: [] },
+      {
+        name: 'interviewId',
+        parsed: { kind: 'contextualAttribute', attribute: 'interviewId' },
+        caseKeys: [],
+      },
     ]);
   });
 
@@ -344,7 +416,7 @@ describe('a select on several options of one answer', () => {
       }),
     };
     expect(findSiteMessageProblem(message, ordinal, 'en')).toContain(
-      'blank in every version',
+      'blank in every case',
     );
   });
 });

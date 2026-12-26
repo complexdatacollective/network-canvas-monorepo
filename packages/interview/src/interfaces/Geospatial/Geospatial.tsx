@@ -20,7 +20,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { useDispatch } from 'react-redux';
@@ -208,7 +207,6 @@ export default function GeospatialInterface({
 }: GeospatialInterfaceProps) {
   const intl = useAppIntl();
   const dispatch = useDispatch<ThunkDispatch<RootState, unknown, Action>>();
-  const dragSafeRef = useRef(null);
 
   const { isE2E } = useContractFlags();
   const useStub = isE2E && isMapboxStubBrowser();
@@ -538,7 +536,7 @@ export default function GeospatialInterface({
   };
 
   return (
-    <div className="relative flex size-full flex-col" ref={dragSafeRef}>
+    <div className="relative flex size-full flex-col">
       <motion.div
         className="size-full min-h-0 min-w-0 overflow-hidden"
         ref={useStub ? undefined : mapContainerRef}
@@ -662,7 +660,6 @@ export default function GeospatialInterface({
         {stageNodes.length > 0 && (
           <DynamicValueEntity {...placingOnScreen.values}>
             <PromptCard
-              dragConstraints={dragSafeRef}
               minimisable={false}
               subject={
                 <AnimatePresence

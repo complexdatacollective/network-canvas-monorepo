@@ -37,7 +37,7 @@ import {
  * Every state one resource attempt can be in, against every input that can
  * arrive while it is there.
  *
- * The four resource surfaces share one small state machine — a claim on the
+ * The three resource surfaces share one small state machine — a claim on the
  * order of calls, the call itself, its failure, and its retry — and every
  * defect these rows are about is the same shape: something the researcher did
  * while a call was undecided, answered as though they had not. Reading the
@@ -47,7 +47,7 @@ import {
  */
 type Interleaving = Readonly<{
   /** The surface whose attempt is mid-flight. */
-  surface: 'upload' | 'secret' | 'preview' | 'picker';
+  surface: 'upload' | 'secret' | 'preview';
   /** Where the attempt is when the next input arrives. */
   state: string;
   /** What arrives. */
@@ -112,17 +112,6 @@ function rosterField() {
   );
 }
 
-function mapLayerField() {
-  return (
-    <Field
-      component={AssetPickerField}
-      name="mapLayer"
-      label="Map layer"
-      kind="geojson"
-    />
-  );
-}
-
 /** Opens the browser and hands back the file input inside it. */
 async function openBrowser(
   user: ReturnType<typeof userEvent.setup>,
@@ -183,37 +172,6 @@ function renderSecretControl(
     <ResourceSecretControl onStaged={staged} />,
   );
   return staged;
-}
-
-/** A picker holding a staged image, over a host that discards on command. */
-async function pickerWithADiscardInFlight(
-  user: ReturnType<typeof userEvent.setup>,
-) {
-  const held = deferred<void>();
-  const { fieldValue } = renderResourceEditor({
-    adapter: (host) =>
-      withResourceProcedures(host, {
-        discard: async (input) => {
-          await held.promise;
-          return host.adapter.rpcCall('ResourcesDiscard', input);
-        },
-      }),
-    children: imageField(),
-  });
-
-  const input = await openBrowser(user, 'Select an image');
-  await user.upload(
-    input,
-    new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
-  );
-  await waitFor(() =>
-    expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
-  );
-
-  await user.click(
-    await screen.findByRole('button', { name: 'Discard this resource' }),
-  );
-  return { fieldValue, settleDiscard: () => held.settle(undefined) };
 }
 
 const INTERLEAVINGS: readonly Interleaving[] = [
@@ -854,89 +812,36 @@ const INTERLEAVINGS: readonly Interleaving[] = [
     },
   },
   {
-    surface: 'picker',
-    state: 'a discard in flight',
-    input: 'the researcher asks to change the resource',
-    rule: 'the browser cannot be opened while the discard is undecided',
-    check: async () => {
-      const user = userEvent.setup();
-      const { settleDiscard, fieldValue } =
-        await pickerWithADiscardInFlight(user);
-
-      // Reselecting the resource being discarded would disown the discard,
-      // leaving the field naming something the host has deleted.
-      expect(
-        screen.getByRole('button', { name: 'Change the image' }),
-      ).toBeDisabled();
-
-      settleDiscard();
-      await waitFor(() =>
-        expect(fieldValue('backgroundImage')).toBeUndefined(),
-      );
-    },
-  },
-  {
-    surface: 'picker',
-    state: 'a discard in flight',
-    input: 'the discard succeeds',
-    rule: 'the field is cleared and a resource can be chosen again',
-    check: async () => {
-      const user = userEvent.setup();
-      const { settleDiscard, fieldValue } =
-        await pickerWithADiscardInFlight(user);
-
-      settleDiscard();
-
-      await waitFor(() =>
-        expect(fieldValue('backgroundImage')).toBeUndefined(),
-      );
-      expect(await screen.findByText('No resource selected.')).toBeVisible();
-      expect(
-        screen.getByRole('button', { name: 'Select an image' }),
-      ).toBeEnabled();
-    },
-  },
-  {
-    surface: 'picker',
-    state: 'a call in flight',
+    surface: 'upload',
+    state: 'an import in flight',
     input: 'the host throws instead of answering',
     rule: 'the throw is told as a failure and the control stops waiting',
     check: async () => {
       const user = userEvent.setup();
-      // A map layer rather than an image, so the throwing procedure is asked
-      // only by the discard: an image would have a preview beside it, whose
-      // own failure would put a second notice on screen.
       renderResourceEditor({
         // Thrown synchronously, which is the shape a `.catch()` chained onto
         // the call itself cannot see: the throw happens before there is a
         // promise to chain onto.
         adapter: (host) =>
           withResourceProcedures(host, {
-            discard: () => {
+            stage: () => {
               throw new Error('the host threw');
             },
           }),
-        children: mapLayerField(),
+        children: imageField(),
       });
 
-      const input = await openBrowser(user, 'Select a map layer');
+      const input = await openBrowser(user, 'Select an image');
       await user.upload(
         input,
-        new File(
-          [JSON.stringify({ type: 'FeatureCollection', features: [] })],
-          'wards.geojson',
-          { type: '' },
-        ),
-      );
-      await user.click(
-        await screen.findByRole('button', { name: 'Discard this resource' }),
+        new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
       );
 
       expect(await screen.findByText(UNREACHABLE)).toBeVisible();
       // Still waiting would be a control the researcher can never use again,
       // with nothing on screen saying why.
       expect(
-        screen.getByRole('button', { name: 'Discard this resource' }),
+        screen.getByRole('button', { name: 'Try importing the file again' }),
       ).toBeEnabled();
     },
   },

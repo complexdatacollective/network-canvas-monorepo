@@ -99,22 +99,21 @@ export const BoldAndItalicOnly: Story = {
     await expect(
       canvas.queryByRole('button', { name: /^Text style:/ }),
     ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Bullet list' }),
-    ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Numbered list' }),
-    ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Thematic break' }),
-    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'List' })).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Add link' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
+    const body = within(canvasElement.ownerDocument.body);
+    await body.findByRole('menuitem', { name: /^Emoji/ });
+    await expect(
+      body.queryByRole('menuitem', { name: /^Horizontal line/ }),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
   },
 };
 
 /**
  * A label is one line, so the box is one line tall: the text row is as tall as
- * the toolbar above it, not the tall area a multi-line field opens at.
+ * the toolbar beside it, not the tall area a multi-line field opens at.
  */
 export const OneLineBox: Story = {
   play: async ({ canvasElement }) => {

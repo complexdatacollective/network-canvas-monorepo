@@ -5,13 +5,13 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
-import { useNestedEditorOpen } from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   getProtocolLockState,
   requestProtocolReclaimChoice,
 } from '~/ducks/modules/app';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { useNestedEditorOpen } from '~/protocolBuilder/editorDrafts';
 const chromeMessages = defineMessages({
   theOtherTabHasBeenClosed: {
     id: 'architect.chrome.protocolLockBanner.theOtherTabHasBeenClosed',
@@ -87,9 +87,9 @@ const messages = defineMessages({
 // (NestedDraftReclaimDialog). This banner is what remains on screen while
 // either answer is pending.
 //
-// No "return to start screen" action here: the toolbar on the same page already
-// carries one, and two controls with the same accessible name on one page is a
-// worse experience for anyone navigating by name.
+// No "return to start screen" action here: the navigation toolbar on the
+// same page already has "Close protocol", which goes there, and two controls
+// that do the same thing are worse than one.
 const ProtocolLockBanner = () => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
@@ -121,7 +121,7 @@ const ProtocolLockBanner = () => {
   const readOnly = mode === 'read-only';
   const conflictPending = lockState === 'reclaim-blocked';
   // An open nested editor is what has to be resolved first — whether or not
-  // anything has been typed into it, see `hasOpenNestedEditor` — so it decides
+  // anything has been typed into it, see `useNestedEditorOpen` — so it decides
   // both what this says and which action goes with it.
   const nestedBlocking = conflictPending && nestedEditorOpen;
 

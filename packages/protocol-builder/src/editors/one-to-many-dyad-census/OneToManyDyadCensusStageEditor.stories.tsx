@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -9,7 +10,6 @@ import {
   fixtureTypeId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { oneToManyDyadCensusStageEditor } from './OneToManyDyadCensusStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -155,7 +155,7 @@ export const TwoTypesConstrainedDirected: Story = {
     stage: {
       type: 'OneToManyDyadCensus',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         prompts: [
           {
             id: testId('two-types-directed-one-to-many-prompt'),
@@ -222,7 +222,7 @@ export const UndirectedConstrainedRepeatedPairs: Story = {
     stage: {
       type: 'OneToManyDyadCensus',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         prompts: [
           {
             id: testId('undirected-repeats-one-to-many-prompt'),
@@ -273,7 +273,7 @@ export const AnUnusableEdgeType: Story = {
     stage: {
       type: 'OneToManyDyadCensus',
       fields: {
-        label: { 'en-US': 'People' },
+        label: 'People',
         prompts: [
           {
             id: testId('unusable-edge-one-to-many-prompt'),
@@ -332,7 +332,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'OneToManyDyadCensus',
       fields: {
-        label: { 'en-US': 'Support and advice' },
+        label: 'Support and advice',
         prompts: [
           {
             id: testId('prompt-summaries-one-to-many-knows'),

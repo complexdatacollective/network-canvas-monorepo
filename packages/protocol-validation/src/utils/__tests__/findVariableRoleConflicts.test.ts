@@ -8,7 +8,7 @@ import { createBaseProtocol, localized } from '../test-utils.ts';
 const egoFormStage = (variable: string) => ({
   id: 'ef1',
   type: 'EgoForm',
-  label: localized('About you'),
+  label: 'About you',
   introductionPanel: { title: localized('T'), text: localized('X') },
   form: { fields: [{ id: 'field-1', variable, prompt: localized('Answer') }] },
 });
@@ -16,7 +16,7 @@ const egoFormStage = (variable: string) => ({
 const alterFormStage = (variable: string) => ({
   id: 'af1',
   type: 'AlterForm',
-  label: localized('Alter form'),
+  label: 'Alter form',
   subject: { entity: 'node', types: ['person'] },
   introductionPanel: { title: localized('T'), text: localized('X') },
   form: { fields: [{ id: 'field-1', variable, prompt: localized('Answer') }] },
@@ -25,7 +25,7 @@ const alterFormStage = (variable: string) => ({
 const categoricalBinStage = (variable: string) => ({
   id: 'cb1',
   type: 'CategoricalBin',
-  label: localized('Bin'),
+  label: 'Bin',
   subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p1', text: localized('Sort'), variable }],
 });
@@ -36,7 +36,7 @@ const familyPedigreeStage = (formVariable: string) => ({
   id: 'fp1',
   type: 'FamilyPedigree',
   wording: familyPedigreeWordingIn(),
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   subject: { entity: 'node', types: ['person'] },
   prompt: localized('Who is related to you?'),
   nodeConfiguration: {

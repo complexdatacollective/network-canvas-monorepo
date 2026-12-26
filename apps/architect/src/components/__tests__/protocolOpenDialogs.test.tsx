@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { protocolFileErrorMessages } from '@codaco/protocol-validation/messages';
 import type { ProtocolOpenResult } from '~/ducks/modules/userActions/userActions';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
@@ -169,38 +168,20 @@ describe('the migration-required dialog', () => {
 });
 
 describe('the validation-error dialog', () => {
-  const problem = 'Stage “Friends”, prompt 1: This wording cannot be blank.';
-
-  it('names each problem an upgrade refused, already shown, and how to correct it', async () => {
+  it('lists what an upgrade refused, and how to correct it', async () => {
     const dialog = await openWith(false, {
       status: 'validation-error',
-      message: problem,
-      localizedTitle: {
-        message: {
-          id: 'architect.protocolActions.failed',
-          defaultMessage: 'Failed to Open Protocol',
-        },
+      message: 'Stage “Friends”, prompt 1: This wording cannot be blank.',
+      failure: {
+        reason: 'refused-content',
+        problems: [
+          {
+            path: ['stages', 2, 'prompts', 0, 'text'],
+            place: 'Stage “Friends”, prompt 1',
+            message: 'This wording cannot be blank.',
+          },
+        ],
       },
-      localizedMessage: {
-        message: protocolFileErrorMessages.upgradeRefusedContent,
-      },
-      showDetails: true,
-    });
-
-    expect(
-      within(dialog).getByRole('heading', { name: 'Failed to Open Protocol' }),
-    ).toBeVisible();
-    expect(dialog).toHaveTextContent(
-      'In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again.',
-    );
-    expect(dialog).not.toHaveTextContent('due to validation errors');
-    expect(within(dialog).getByText(problem)).toBeVisible();
-  });
-
-  it('keeps the issues of an ordinary validation failure behind the disclosure', async () => {
-    const dialog = await openWith(false, {
-      status: 'validation-error',
-      message: problem,
     });
 
     expect(
@@ -209,8 +190,56 @@ describe('the validation-error dialog', () => {
       }),
     ).toBeVisible();
     expect(dialog).toHaveTextContent(
-      'The protocol could not be opened due to validation errors:',
+      'In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again.',
     );
-    expect(within(dialog).queryByText(problem)).not.toBeVisible();
+    expect(
+      within(dialog).getByRole('list', { name: 'Stage “Friends”, prompt 1' }),
+    ).toHaveTextContent('This wording cannot be blank.');
+  });
+
+  it('names the stage of each problem, and never shows the technical details', async () => {
+    const dialog = await openWith(false, {
+      status: 'validation-error',
+      message: 'stages.0.prompts.1.text: This wording cannot be blank.',
+      failure: {
+        reason: 'issues',
+        protocol: { stages: [{ id: 'friends', label: 'Friends' }] },
+        issues: [
+          {
+            code: 'custom',
+            path: ['stages', 0, 'prompts', 1, 'text'],
+            message: 'This wording cannot be blank.',
+          },
+        ],
+      },
+    });
+
+    expect(
+      within(dialog).getByRole('heading', {
+        name: 'Protocol Validation Failed',
+      }),
+    ).toBeVisible();
+    const problems = within(dialog).getByRole('list', {
+      name: 'Stage “Friends”',
+    });
+    expect(problems).toHaveTextContent('Prompt 2');
+    expect(problems).toHaveTextContent('This wording cannot be blank.');
+    expect(dialog).not.toHaveTextContent('stages.0');
+    expect(
+      within(dialog).getByRole('button', { name: 'Copy technical details' }),
+    ).toBeVisible();
+  });
+
+  it('names both schema versions when they are the problem', async () => {
+    const dialog = await openWith(false, {
+      status: 'validation-error',
+      message: 'Sketch sent a schema 8 protocol',
+      failure: { reason: 'schema-version', found: 8, expected: 9 },
+    });
+
+    expect(dialog).toHaveTextContent(
+      'it uses schema version 8 and Architect expected schema version 9',
+    );
+    expect(dialog).not.toHaveTextContent('Sketch sent');
   });
 });

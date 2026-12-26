@@ -1,9 +1,9 @@
 import {
-  type ReviewEvent,
-  ReviewEventSchema,
   type ReviewProvider,
   type ReviewRequest,
-} from '../contract.ts';
+} from '@codaco/protocol-builder-core/review/contract';
+
+import { type ReviewEvent, ReviewEventSchema } from '../contract.ts';
 import {
   admit,
   availability,
@@ -100,7 +100,7 @@ export const validRequest = (
       {
         id: 'stage-welcome',
         type: 'Information',
-        label: { en: 'Welcome' },
+        label: 'Welcome',
         title: { en: 'Welcome' },
         items: [],
       },

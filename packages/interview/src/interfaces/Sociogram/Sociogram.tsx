@@ -24,6 +24,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import useNodeTypeSortedList from '../../hooks/useNodeTypeSortedList';
+import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getEdges,
@@ -63,8 +64,6 @@ const Sociogram = (stageProps: SociogramProps) => {
   const dispatch = useAppDispatch();
   const { announce } = useAccessibilityAnnouncements();
 
-  const interfaceRef = useRef<HTMLDivElement>(null);
-
   // Each prompt is one task, derived from its shape: a connect task creates
   // edges of one type, a highlight task toggles the attribute named for each
   // node's type, and any other prompt is a layout task. Nodes can be
@@ -102,6 +101,15 @@ const Sociogram = (stageProps: SociogramProps) => {
     prompt.sortOrder,
     stage.subject.types,
   );
+
+  // A layout task is finished once everyone has been placed. In the other tasks
+  // the participant may still have connections or selections to make.
+  const isLayoutTask = createEdge === null && highlight === undefined;
+  const allPlaced = unplacedNodes.length === 0;
+  const { updateReady } = useReadyForNextStage();
+  useEffect(() => {
+    updateReady(isLayoutTask && allPlaced);
+  }, [isLayoutTask, allPlaced, updateReady]);
 
   const canvasNodes = layoutMode === 'AUTOMATIC' ? allNodes : placedNodes;
   const edges = useStageSelector(getEdges);
@@ -392,7 +400,6 @@ const Sociogram = (stageProps: SociogramProps) => {
   return (
     <div
       className="interface h-full overflow-hidden"
-      ref={interfaceRef}
       data-testid="sociogram"
       data-layout-mode={layoutMode}
       data-simulation-running={simulation.isRunning}
@@ -453,7 +460,7 @@ const Sociogram = (stageProps: SociogramProps) => {
           nodesDisabled={!allowPositioning}
         />
       )}
-      <PromptCard dragConstraints={interfaceRef}>
+      <PromptCard>
         {layoutMode === 'AUTOMATIC' && (
           <SimulationPanel
             simulationEnabled={simulation.simulationEnabled}

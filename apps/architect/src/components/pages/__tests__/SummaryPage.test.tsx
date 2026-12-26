@@ -1,18 +1,23 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
+import ProjectLayout from '~/components/ProjectNav/ProjectLayout';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
+import { rootReducer } from '~/ducks/modules/root';
+import { developmentProtocol } from '~/templates/development-protocol';
 
 import SummaryPage from '../SummaryPage';
-
-// Resource previews read blobs from storage, which the summary text does not.
-vi.mock('~/utils/assetUtils', () => ({
-  getAssetBlobUrl: vi.fn(async () => null),
-  revokeBlobUrl: vi.fn(),
-}));
 
 const bilingualProtocol: CurrentProtocol = {
   name: 'Bilingual study',
@@ -24,13 +29,13 @@ const bilingualProtocol: CurrentProtocol = {
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
       content: { en: '# Hello', fr: '# Bonjour' },
     },
     {
       id: createProtocolObjectId(),
       type: 'Information',
-      label: { en: 'Thanks', fr: 'Merci' },
+      label: 'Thanks',
       content: { en: 'Written in English' },
     },
   ],
@@ -38,17 +43,33 @@ const bilingualProtocol: CurrentProtocol = {
 
 const renderSummary = (protocol: CurrentProtocol) => {
   const store = configureStore({
-    reducer: { activeProtocol: (state = { present: protocol }) => state },
+    reducer: rootReducer,
+    middleware: (getDefault) =>
+      getDefault({ serializableCheck: false, immutableCheck: false }),
   });
+  store.dispatch(setActiveProtocol(protocol));
+  store.dispatch(setActiveProtocolId('protocol-1'));
+  store.dispatch(setProtocolLockState('owned'));
+  const { hook } = memoryLocation({ path: '/protocol/summary', static: true });
   return render(
     <Provider store={store}>
-      <SummaryPage />
+      <DialogProvider>
+        <Toast.Provider>
+          <Router hook={hook}>
+            <ActionToolbarProvider>
+              <ProjectLayout>
+                <SummaryPage />
+              </ProjectLayout>
+            </ActionToolbarProvider>
+          </Router>
+        </Toast.Provider>
+      </DialogProvider>
     </Provider>,
   );
 };
 
 afterEach(() => {
-  document.documentElement.classList.remove('summary-view');
+  vi.restoreAllMocks();
 });
 
 describe('<SummaryPage /> language', () => {
@@ -86,7 +107,7 @@ describe('<SummaryPage /> language', () => {
         {
           id: createProtocolObjectId(),
           type: 'Information',
-          label: { ar: 'مرحبا' },
+          label: 'مرحبا',
           content: { ar: '# أهلا' },
         },
       ],
@@ -131,5 +152,37 @@ describe('<SummaryPage /> language', () => {
       'lang',
       'en',
     );
+  });
+});
+
+describe('<SummaryPage /> over the open protocol', () => {
+  it('has one page heading and prints every stage of the protocol', () => {
+    renderSummary(developmentProtocol);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Protocol Summary' }),
+    ).toHaveAttribute('data-route-focus-target');
+    expect(document.querySelectorAll('[data-route-focus-target]')).toHaveLength(
+      1,
+    );
+    for (const { id } of developmentProtocol.stages) {
+      expect(document.getElementById(`stage-${id}`)).not.toBeNull();
+    }
+  });
+
+  it('prints the protocol under its own name', async () => {
+    const titles: string[] = [];
+    vi.spyOn(window, 'print').mockImplementation(() => {
+      titles.push(document.title);
+    });
+    renderSummary(bilingualProtocol);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Print' }));
+
+    expect(titles).toEqual([
+      expect.stringMatching(
+        /^Bilingual study Protocol Summary \(Created .+\)\.pdf$/,
+      ),
+    ]);
   });
 });

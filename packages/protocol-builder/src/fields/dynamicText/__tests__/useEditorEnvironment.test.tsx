@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
-  codebookDefinitionValueContext,
   dynamicValueContextFor,
   type DynamicValueRole,
   type DynamicValueSiteContext,
@@ -13,7 +13,6 @@ import {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   type EditorOwner,
   EditorOwnerContext,
@@ -43,22 +42,18 @@ const siteWith = (name: string): DynamicMessageSite => {
     roles: new Set<DynamicValueRole>(['node']),
     variablesFor: () => ({}),
     dynamicAttributesFor: (role) =>
-      role === 'node' ? { [NICKNAME]: { name } } : undefined,
+      role === 'node' ? { [NICKNAME]: { name, type: 'text' } } : undefined,
   };
   return { context };
 };
 
 /**
- * Text that shows one node of the type `person`, with rules about it; the
- * node may be the participant where `participantRoles` says so.
+ * Text that shows one node of the type `person`, with rules about it.
  */
-const siteAboutNode = (
-  participantRoles?: ReadonlySet<DynamicValueRole>,
-): DynamicMessageSite => ({
+const siteAboutNode = (): DynamicMessageSite => ({
   context: {
     roles: new Set<DynamicValueRole>(['node']),
     variablesFor: () => ({}),
-    ...(participantRoles !== undefined && { participantRoles }),
   },
   conditions: {
     values: {},
@@ -105,45 +100,6 @@ describe('useEditorEnvironment', () => {
     rerender({ site: siteWith('Pet name') });
     expect(result.current.pillLabelsKey).not.toBe(before);
   });
-
-  it('lets the rules ask whether the node is the participant only where it may be', () => {
-    const scopeFor = (site: DynamicMessageSite) =>
-      renderHook(
-        () => useEditorEnvironment({ site, locale: 'en', readOnly: false }),
-        { wrapper },
-      ).result.current.environment.conditions.scope;
-
-    expect([
-      ...(scopeFor(siteAboutNode(new Set(['node']))).participantRoles ?? []),
-    ]).toEqual(['node']);
-    expect([...(scopeFor(siteAboutNode()).participantRoles ?? [])]).toEqual([]);
-  });
-
-  // Only a Family Pedigree person form knows whether a node is the
-  // participant. A node type's Label and dynamic attributes are shown
-  // wherever the node appears, so their rules may never ask it.
-  it('does not let the rules of a node type’s Label or dynamic attributes ask whether the node is the participant', () => {
-    const site = siteAboutNode();
-    const codebookSite: DynamicMessageSite = {
-      ...site,
-      context: codebookDefinitionValueContext({
-        codebook: site.conditions?.codebook,
-        entity: 'node',
-        type: 'person',
-      }),
-    };
-    const { participantRoles } = renderHook(
-      () =>
-        useEditorEnvironment({
-          site: codebookSite,
-          locale: 'en',
-          readOnly: false,
-        }),
-      { wrapper },
-    ).result.current.environment.conditions.scope;
-
-    expect([...(participantRoles ?? [])]).toEqual([]);
-  });
 });
 
 const IS_CLOSE = testId('condition/is-close');
@@ -188,26 +144,26 @@ describe('the owner of the text', () => {
   it('is the one above the editor, whose conditions and functions it reads and writes', () => {
     const { result, definitions } = renderOwned({
       conditions: { [IS_CLOSE]: { about: 'node', rules: [] } },
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
     const { environment } = result.current;
     expect(environment.owner).toEqual({ kind: 'stage' });
     expect(Object.keys(environment.conditions.values)).toEqual([IS_CLOSE]);
     expect(environment.conditions.scope.functionRules?.functions).toEqual({
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: { function: 'numberOfEdges', about: 'node' },
     });
 
     act(() => environment.conditions.set?.({}));
     expect(definitions()).toEqual({
       conditions: {},
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
   });
 
   it('adds the uses of a function under the ids that a rule gives them', () => {
     const { result, definitions } = renderOwned({
       conditions: {},
-      functions: { [NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [NUMBER]: { function: 'numberOfEdges', about: 'node' } },
     });
     const add = result.current.environment.conditions.scope.functionRules?.add;
     expect(add).toBeDefined();
@@ -231,7 +187,7 @@ describe('the owner of the text', () => {
       });
     });
     expect(definitions().functions).toEqual({
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: { function: 'numberOfEdges', about: 'node' },
       [added]: {
         function: 'firstLetters',
         from: { value: `function_${nested}` },

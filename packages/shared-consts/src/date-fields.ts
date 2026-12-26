@@ -53,7 +53,8 @@ export const DATE_PICKER_EARLIEST_DATE = '0001-01-01';
  */
 export const DATE_PICKER_LATEST_DATE = '9999-12-31';
 
-function formatYmd(year: number, month: number, day: number): string {
+/** A calendar date as `YYYY-MM-DD`, with its month from 1 to 12. */
+export function formatYmd(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
@@ -96,7 +97,7 @@ export function todayYmd(): string {
  * derived from it would land an era away from the window a protocol declared.
  * `setUTCFullYear` carries no two-digit-year special case.
  */
-function utcDate(year: number, month: number, day: number): Date {
+export function utcDate(year: number, month: number, day: number): Date {
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   return date;

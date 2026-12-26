@@ -25,7 +25,7 @@ const en = (text: string) => ({ 'en-US': text });
  * details describing the file that is gone are exactly what it invalidates.
  */
 const rosterFields: SectionDoc = {
-  label: en('People you know'),
+  label: 'People you know',
   subject: { entity: 'node', types: [PERSON] },
   prompts: [{ id: 'prompt-1', text: en('Pick someone you know') }],
   cardOptions: {
@@ -161,7 +161,7 @@ describe('a capability whose prerequisite starts absent', () => {
         <>
           {rosterFileSection}
           <BuilderSection
-            sectionKey="card-display"
+            sectionKey="side-panels"
             title="Card display"
             capability={cardOptionsCapability}
             resetOn="dataSource"

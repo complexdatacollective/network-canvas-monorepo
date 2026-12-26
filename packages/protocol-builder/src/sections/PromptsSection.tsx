@@ -7,7 +7,6 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 
 import { withoutAbsentCollapsed } from '../form/absentValues.ts';
-import OptionalRowList from '../form/arrayFields/OptionalRowList.tsx';
 import {
   RowDialog,
   RowList,
@@ -20,7 +19,7 @@ import {
   type RowValues,
 } from '../form/rowDialog.tsx';
 import { useStageValue } from '../form/stageFormHooks.ts';
-import BuilderSection from './BuilderSection.tsx';
+import BuilderSection, { type SectionCapability } from './BuilderSection.tsx';
 import type { SectionKey } from './sectionKeys.ts';
 
 /** Every interface that asks questions keeps them here. */
@@ -36,25 +35,27 @@ export const promptsSectionMessages = defineMessages({
   },
   title: {
     id: 'protocolBuilder.promptsSection.title',
-    defaultMessage: 'Prompt collection',
+    defaultMessage: 'Prompts',
     description:
       'Heading of the section holding the questions this step of the interview asks the participant.',
   },
   description: {
     id: 'protocolBuilder.promptsSection.description',
-    defaultMessage: 'Create and reorder the prompts shown in this stage.',
+    defaultMessage:
+      'Prompts define and explain the task to the interview participant.',
     description:
       'Description of the prompts section. A stage is one step of an interview.',
   },
   fieldLabel: {
     id: 'protocolBuilder.promptsSection.fieldLabel',
-    defaultMessage: 'Prompts',
+    defaultMessage: 'Create or edit prompts for this stage',
     description:
       'Label of the list of questions inside the prompts section. The same word as the section heading, and translated once for each: the heading names the part of the stage, and this names the control.',
   },
   fieldHint: {
     id: 'protocolBuilder.promptsSection.fieldHint',
-    defaultMessage: 'Add at least one prompt and drag prompts to reorder them.',
+    defaultMessage:
+      'Create at least one prompt by clicking the button below. You can drag prompts to change the order that they are shown to the participant.',
     description: 'Guidance under the list of prompts.',
   },
   addLabel: {
@@ -88,10 +89,6 @@ export const promptsSectionMessages = defineMessages({
       'Shown in place of the prompt list while a stage asks nothing yet.',
   },
 });
-
-const AT_LEAST_ONE_PROMPT = createMessageError(
-  promptsSectionMessages.atLeastOne,
-);
 
 export type PromptsSectionProps = Readonly<{
   /**
@@ -212,15 +209,6 @@ export type PromptsSectionProps = Readonly<{
    * disables the section, so a family wanting a second one says so.
    */
   waitingDescription?: MessageDescriptor;
-  /**
-   * What one prompt's own dialog says under its title.
-   *
-   * For a family whose prompt dialog has a single topic: the dialog says it
-   * once, above the fields, rather than a group inside it restating the title
-   * it was opened under. A family whose dialog holds several topics keeps its
-   * sections and leaves this out.
-   */
-  rowDescription?: MessageDescriptor;
   fieldHint?: MessageDescriptor;
   emptyState?: MessageDescriptor;
   /**
@@ -230,12 +218,11 @@ export type PromptsSectionProps = Readonly<{
    */
   name?: string;
   /**
-   * The stage may go without any of these prompts.
-   *
-   * Emptying the list removes the key rather than leaving an empty array, and
-   * a stage holding none is not refused. Left out, a stage must ask something.
+   * The stage may go without any of these prompts: the section can be switched
+   * on and off, and switching it off removes them. Switched on, it must hold
+   * at least one, as the prompts of any stage must.
    */
-  optional?: boolean;
+  capability?: SectionCapability;
   /**
    * What the section and its list call themselves, where the stage has more
    * than one list of questions and the shared words would name them all alike.
@@ -256,6 +243,8 @@ export type PromptsSectionProps = Readonly<{
   addTitle?: MessageDescriptor;
   editTitle?: MessageDescriptor;
   itemNoun?: MessageDescriptor;
+  /** Refuses a list with no prompt in it. */
+  atLeastOne?: MessageDescriptor;
   /** Shown in the section below the list, such as a warning about the list. */
   children?: ReactNode;
 }>;
@@ -283,11 +272,10 @@ export default function PromptsSection({
   collapseRow,
   description = promptsSectionMessages.description,
   waitingDescription,
-  rowDescription,
   fieldHint = promptsSectionMessages.fieldHint,
   emptyState = promptsSectionMessages.emptyState,
   name = PROMPTS_FIELD,
-  optional = false,
+  capability,
   title = promptsSectionMessages.title,
   sectionKey = 'prompts',
   fieldLabel = promptsSectionMessages.fieldLabel,
@@ -295,6 +283,7 @@ export default function PromptsSection({
   addTitle = promptsSectionMessages.addTitle,
   editTitle = promptsSectionMessages.editTitle,
   itemNoun = promptsSectionMessages.itemNoun,
+  atLeastOne = promptsSectionMessages.atLeastOne,
   children,
 }: PromptsSectionProps) {
   const intl = useAppIntl();
@@ -315,7 +304,6 @@ export default function PromptsSection({
       Editor: PromptEditor,
       addTitle,
       editTitle,
-      ...(rowDescription === undefined ? {} : { description: rowDescription }),
       formId: 'prompt-editor',
       name,
       ...(beforeSave === undefined ? {} : { beforeSave }),
@@ -338,7 +326,6 @@ export default function PromptsSection({
       editTitle,
       expand,
       name,
-      rowDescription,
     ],
   );
 
@@ -350,13 +337,14 @@ export default function PromptsSection({
         waiting ? (waitingDescription ?? description) : description,
       )}
       disabled={waiting}
+      {...(capability === undefined ? {} : { capability })}
     >
       <RowList config={rowList}>
         <Field<typeof ArrayField<RowValues>>
           name={name}
           label={intl.formatMessage(fieldLabel)}
           hint={intl.formatMessage(fieldHint)}
-          component={optional ? OptionalRowList : ArrayField}
+          component={ArrayField}
           getId={rowId}
           addButtonLabel={intl.formatMessage(addLabel)}
           itemLabel={itemNoun}
@@ -365,7 +353,7 @@ export default function PromptsSection({
           editorComponent={RowDialog}
           itemTemplate={rowTemplate(itemTemplate)}
           sortable
-          {...(optional ? {} : { required: AT_LEAST_ONE_PROMPT })}
+          required={createMessageError(atLeastOne)}
         />
       </RowList>
       {children}

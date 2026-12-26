@@ -93,7 +93,7 @@ describe('creating a categorical bin stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'CategoricalBin',
-      label: { 'en-US': 'Person Categorical Bin' },
+      label: 'Person Categorical Bin',
       subject: { entity: 'node', types: [PERSON] },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([

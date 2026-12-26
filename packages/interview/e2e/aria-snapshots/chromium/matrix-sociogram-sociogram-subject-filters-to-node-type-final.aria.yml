@@ -3,6 +3,8 @@
     - button "Ash"
     - button "Bea"
     - button "Cy"
+    - button "Cafe"
+    - button "Park"
   - text: 0 unplaced
   - status:
     - heading "Place people in the circles based on how close you are to them." [level=4]

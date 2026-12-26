@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import ResourceFailureNotice from '../../resources/components/ResourceFailureNotice.tsx';
@@ -74,9 +75,14 @@ export default function FeaturePropertyField({
     // property is meaningless without a layer to read it from, and a control
     // holding the last one would read as an answer the researcher can keep.
     if (noLayerChosen) return [];
+    // A property's name is read in its own direction, whatever the interface's.
+    const named = (property: string): PresentationalText => ({
+      text: property,
+      dir: 'auto',
+    });
     const listed = (names ?? []).map((property) => ({
       value: property,
-      label: property,
+      label: named(property),
     }));
     if (selected === undefined || names?.includes(selected) === true) {
       return listed;
@@ -93,7 +99,7 @@ export default function FeaturePropertyField({
           ? intl.formatMessage(geospatialMessages.propertyMissingOptionLabel, {
               property: selected,
             })
-          : selected,
+          : named(selected),
       },
     ];
   }, [intl, isMissing, names, noLayerChosen, selected]);

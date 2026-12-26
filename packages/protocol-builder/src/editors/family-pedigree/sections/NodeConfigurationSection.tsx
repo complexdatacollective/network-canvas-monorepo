@@ -10,6 +10,7 @@ import {
   LocalizedRichTextField,
 } from '../../../fields/LocalizedStringField.tsx';
 import SlotVariableField from '../../../fields/SlotVariableField.tsx';
+import { useDefaultLanguageTextRule } from '../../../form/defaultLanguageText.ts';
 import { REQUIRED } from '../../../form/requiredField.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
@@ -66,6 +67,7 @@ export default function NodeConfigurationSection() {
   const waiting = personSubject === null;
   const { committedFields } = useStageEditorForm();
   const supplied = useSuppliedStageWording('FamilyPedigree');
+  const defaultLanguageText = useDefaultLanguageTextRule();
 
   return (
     <BuilderSection
@@ -112,6 +114,9 @@ export default function NodeConfigurationSection() {
                   supplied,
                 )}
                 required={REQUIRED}
+                {...(defaultLanguageText !== undefined && {
+                  custom: defaultLanguageText,
+                })}
               />
               {/* Markdown, edited like a form field's hint, which it is
                   shown as. */}
@@ -127,6 +132,9 @@ export default function NodeConfigurationSection() {
                   supplied,
                 )}
                 required={REQUIRED}
+                {...(defaultLanguageText !== undefined && {
+                  custom: defaultLanguageText,
+                })}
               />
             </>
           )}

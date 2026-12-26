@@ -13,11 +13,11 @@ import {
 } from '~/ducks/modules/protocol/assetManifest';
 import { timelineOptions } from '~/ducks/modules/root';
 
-vi.mock('~/utils/protocols/assetTools', () => ({
+vi.mock('@codaco/protocol-builder-core/resources/assetTools', () => ({
   validateAsset: vi.fn(),
 }));
 
-vi.mock('~/utils/protocols/importAsset', () => ({
+vi.mock('@codaco/protocol-builder-core/resources/importAsset', () => ({
   getSupportedAssetType: vi.fn(() => 'network'),
 }));
 
@@ -35,13 +35,15 @@ vi.mock('~/utils/protocolLockMessages', async (importOriginal) => ({
   refusedCommitMessage: () => refusedCommitMessage(),
 }));
 
-const { validateAsset } = await import('~/utils/protocols/assetTools');
+const { validateAsset } =
+  await import('@codaco/protocol-builder-core/resources/assetTools');
 const mockedValidateAsset = vi.mocked(validateAsset);
 const { saveAssetWithFallback, deleteStoredAsset } =
   await import('~/utils/assetUtils');
 const mockedSaveAsset = vi.mocked(saveAssetWithFallback);
 const mockedDeleteStoredAsset = vi.mocked(deleteStoredAsset);
-const { getSupportedAssetType } = await import('~/utils/protocols/importAsset');
+const { getSupportedAssetType } =
+  await import('@codaco/protocol-builder-core/resources/importAsset');
 const mockedGetSupportedAssetType = vi.mocked(getSupportedAssetType);
 
 /**

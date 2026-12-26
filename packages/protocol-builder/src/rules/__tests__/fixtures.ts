@@ -1,9 +1,13 @@
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
 
 const PERSON = testTypeId('person');
@@ -131,7 +135,7 @@ const baseSections: Record<string, SectionDoc> = {
   [stageSection]: {
     id: 'stage-1',
     type: 'Information',
-    label: { en: 'Welcome' },
+    label: 'Welcome',
     title: { en: 'Welcome' },
     items: [],
   },

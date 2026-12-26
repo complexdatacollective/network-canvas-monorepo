@@ -26,9 +26,9 @@ const DIRECTIVES = [
   //
   // `https:`, `http://localhost:*` and `http://127.0.0.1:*` are for a
   // protocol review written by the researcher's own model
-  // (src/protocolReview/ownModelClient.ts): the browser calls an endpoint
-  // the researcher names, which may be any https host, or a model server on
-  // their own computer. This gives up connect-src as a limit on where a
+  // (@codaco/protocol-builder-core/review/ownModelClient): the browser calls
+  // an endpoint the researcher names, which may be any https host, or a model
+  // server on their own computer. This gives up connect-src as a limit on where a
   // script on the page can send data over https; script-src 'self' is what
   // still keeps a foreign script off the page. The named hosts stay listed
   // as the record of what the app itself calls.

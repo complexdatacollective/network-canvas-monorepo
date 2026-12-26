@@ -11,6 +11,8 @@ import ColorPickerField, {
   resolveSwatchColor,
 } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   INHERITANCE_PATTERNS,
   type InheritancePattern,
@@ -24,9 +26,8 @@ import type {
   RowPreviewProps,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
   diseaseRowIssue,
@@ -108,7 +109,7 @@ const siblingVariables = (
  * form store of its own, but the stage editor context is deliberately not
  * re-provided, so everything in the dialog can still see the stage around it.
  */
-export function useDiseaseSubject(): CodebookSubject | null {
+export function useDiseaseSubject(): AttributeSubject | null {
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
   return useMemo(() => {
@@ -196,69 +197,88 @@ export function DiseaseEditor({ item, editIndex }: RowEditorProps) {
     ],
   );
 
-  // No group of its own: the dialog's title names the disease being edited and
-  // its description says what these four fields decide, so a section heading
-  // here would only say it again.
   return (
     <>
-      <Field<typeof LocalizedInputField>
-        name={LABEL_FIELD}
-        component={LocalizedInputField}
-        label={intl.formatMessage(narrativePedigreeMessages.diseaseNameLabel)}
-        hint={intl.formatMessage(narrativePedigreeMessages.diseaseNameHint)}
-        placeholder={intl.formatMessage(
-          narrativePedigreeMessages.diseaseNamePlaceholder,
+      <Section
+        title={intl.formatMessage(
+          narrativePedigreeMessages.diseaseAppearanceTitle,
         )}
-        initialValue={asLocalizedString(item.label)}
-        required={intl.formatMessage(
-          narrativePedigreeMessages.diseaseNameRequired,
+        description={intl.formatMessage(
+          narrativePedigreeMessages.diseaseAppearanceDescription,
         )}
-      />
-      <Field<typeof ColorPickerField>
-        name={COLOR_FIELD}
-        component={ColorPickerField}
-        label={intl.formatMessage(narrativePedigreeMessages.diseaseColorLabel)}
-        hint={intl.formatMessage(narrativePedigreeMessages.diseaseColorHint)}
-        options={colorOptions}
-        initialValue={asString(item.color)}
-        required={intl.formatMessage(
-          narrativePedigreeMessages.diseaseColorRequired,
+      >
+        <Field<typeof LocalizedInputField>
+          name={LABEL_FIELD}
+          component={LocalizedInputField}
+          label={intl.formatMessage(narrativePedigreeMessages.diseaseNameLabel)}
+          hint={intl.formatMessage(narrativePedigreeMessages.diseaseNameHint)}
+          placeholder={intl.formatMessage(
+            narrativePedigreeMessages.diseaseNamePlaceholder,
+          )}
+          initialValue={asLocalizedString(item.label)}
+          required={intl.formatMessage(
+            narrativePedigreeMessages.diseaseNameRequired,
+          )}
+        />
+        <Field<typeof ColorPickerField>
+          name={COLOR_FIELD}
+          component={ColorPickerField}
+          label={intl.formatMessage(
+            narrativePedigreeMessages.diseaseColorLabel,
+          )}
+          hint={intl.formatMessage(narrativePedigreeMessages.diseaseColorHint)}
+          options={colorOptions}
+          initialValue={asString(item.color)}
+          required={intl.formatMessage(
+            narrativePedigreeMessages.diseaseColorRequired,
+          )}
+        />
+      </Section>
+      <Section
+        title={intl.formatMessage(
+          narrativePedigreeMessages.diseaseAffectedTitle,
         )}
-      />
-      <Field<typeof VariablePickerField>
-        name={ATTRIBUTE_FIELD}
-        component={VariablePickerField}
-        label={intl.formatMessage(
-          narrativePedigreeMessages.diseaseVariableLabel,
+        description={intl.formatMessage(
+          narrativePedigreeMessages.diseaseAffectedDescription,
         )}
-        hint={intl.formatMessage(narrativePedigreeMessages.diseaseVariableHint)}
-        options={options}
-        emptyMessage={intl.formatMessage(
-          narrativePedigreeMessages.diseaseVariableEmpty,
-        )}
-        initialValue={currentVariable}
-        required={intl.formatMessage(
-          narrativePedigreeMessages.diseaseVariableRequired,
-        )}
-      />
-      <Field<typeof NativeSelectField>
-        name={INHERITANCE_FIELD}
-        component={NativeSelectField}
-        label={intl.formatMessage(
-          narrativePedigreeMessages.diseaseInheritanceLabel,
-        )}
-        hint={intl.formatMessage(
-          narrativePedigreeMessages.diseaseInheritanceHint,
-        )}
-        options={inheritanceOptions}
-        placeholder={intl.formatMessage(
-          narrativePedigreeMessages.diseaseInheritancePlaceholder,
-        )}
-        initialValue={asString(item.inheritancePattern)}
-        required={intl.formatMessage(
-          narrativePedigreeMessages.diseaseInheritanceRequired,
-        )}
-      />
+      >
+        <Field<typeof VariablePickerField>
+          name={ATTRIBUTE_FIELD}
+          component={VariablePickerField}
+          label={intl.formatMessage(
+            narrativePedigreeMessages.diseaseVariableLabel,
+          )}
+          hint={intl.formatMessage(
+            narrativePedigreeMessages.diseaseVariableHint,
+          )}
+          options={options}
+          emptyMessage={intl.formatMessage(
+            narrativePedigreeMessages.diseaseVariableEmpty,
+          )}
+          initialValue={currentVariable}
+          required={intl.formatMessage(
+            narrativePedigreeMessages.diseaseVariableRequired,
+          )}
+        />
+        <Field<typeof NativeSelectField>
+          name={INHERITANCE_FIELD}
+          component={NativeSelectField}
+          label={intl.formatMessage(
+            narrativePedigreeMessages.diseaseInheritanceLabel,
+          )}
+          hint={intl.formatMessage(
+            narrativePedigreeMessages.diseaseInheritanceHint,
+          )}
+          options={inheritanceOptions}
+          placeholder={intl.formatMessage(
+            narrativePedigreeMessages.diseaseInheritancePlaceholder,
+          )}
+          initialValue={asString(item.inheritancePattern)}
+          required={intl.formatMessage(
+            narrativePedigreeMessages.diseaseInheritanceRequired,
+          )}
+        />
+      </Section>
     </>
   );
 }

@@ -11,6 +11,7 @@ import {
   type NcNetwork,
 } from '@codaco/shared-consts';
 
+import { field } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { SyntheticDataConstraintError } from '../constraints/error.ts';
@@ -37,9 +38,6 @@ const NICKNAME = testId('nickname');
 const AGE = testId('age');
 const EGO_NAME = testId('ego-name');
 const EGO_AGE = testId('ego-age');
-
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
 
 const formField = (variable: string) => ({
   id: `field-${variable}`,
@@ -100,7 +98,7 @@ const codebook = {
 const nameGenerator = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('name-generator'),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(english, spanish) },
@@ -111,7 +109,7 @@ const nameGenerator = (english: ContentNodes, spanish: ContentNodes): Stage =>
 const alterForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('alter-form'),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(english, spanish),
@@ -120,7 +118,7 @@ const alterForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
 const egoForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
   ({
     id: testId('ego-form'),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(english, spanish),
   }) as unknown as Stage;

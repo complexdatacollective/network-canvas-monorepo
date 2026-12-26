@@ -117,7 +117,7 @@ const nameGeneratorStages: Stages = [
   {
     id: testId('stage-1'),
     type: 'NameGenerator',
-    label: { en: 'Name generator' },
+    label: 'Name generator',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form: {
       title: { en: 'Add a person' },
@@ -167,7 +167,7 @@ export const encryptedOnlyInSpanishNameGeneratorStages: Stages = [
   {
     id: testId('stage-1'),
     type: 'NameGenerator',
-    label: { en: 'Name generator' },
+    label: 'Name generator',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form: { title: { en: 'Add a person' }, ...encryptedOnlyInSpanishForm },
     prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
@@ -179,14 +179,14 @@ export const encryptedOnlyInSpanishAlterFormStages: Stages = [
   {
     id: testId('alter-form'),
     type: 'AlterForm',
-    label: { en: 'Alter form' },
+    label: 'Alter form',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form: encryptedOnlyInSpanishForm,
   },
   {
     id: testId('next-screen'),
     type: 'Information',
-    label: { en: 'Next screen' },
+    label: 'Next screen',
     content: { en: '# Next screen' },
   },
 ];
@@ -196,7 +196,7 @@ export const alterFormStages: Stages = [
   {
     id: testId('alter-form'),
     type: 'AlterForm',
-    label: { en: 'Alter form' },
+    label: 'Alter form',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form: formOf([
       {
@@ -214,7 +214,7 @@ export const alterFormStages: Stages = [
   {
     id: testId('next-screen'),
     type: 'Information',
-    label: { en: 'Next screen' },
+    label: 'Next screen',
     content: { en: '# Next screen' },
   },
 ];
@@ -224,6 +224,9 @@ type EncryptionStoreOptions = {
   /** What the person type has over its default definition, such as a Label. */
   personType?: Partial<NonNullable<Codebook['node']>[string]>;
   edgeTypes?: Codebook['edge'];
+  ego?: Codebook['ego'];
+  /** The interview's own definitions. */
+  interview?: Codebook['interview'];
   stageMetadata?: StageMetadata;
   /** Receives every session the interview hands the host to persist. */
   onSync?: SyncHandler;
@@ -241,6 +244,8 @@ export function createEncryptionStore(
     edges = [],
     personType,
     edgeTypes,
+    ego,
+    interview,
     stageMetadata,
     onSync = () => Promise.resolve(),
   }: EncryptionStoreOptions = {},
@@ -273,6 +278,8 @@ export function createEncryptionStore(
           [NODE_TYPE]: { ...personDefinition, variables, ...personType },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
+        ...(ego ? { ego } : {}),
+        ...(interview ? { interview } : {}),
         // Each layout a stage places nodes in.
         layouts: Object.fromEntries(
           stages.flatMap((stage) =>

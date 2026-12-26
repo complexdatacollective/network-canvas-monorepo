@@ -337,7 +337,7 @@ describe('v8 to v9 Family Pedigree migration', () => {
     );
     expect(withoutIds(pedigreeOf(migrated))).toEqual({
       type: 'FamilyPedigree',
-      label: en('Your family'),
+      label: 'Your family',
       interviewScript: 'Draw the family with the participant.',
       subject: { entity: 'node', types: ['person'] },
       prompt: en('Who is in your family? {braces} it’s fine'),
@@ -569,7 +569,7 @@ describe('v8 to v9 Family Pedigree migration', () => {
       expect(isProtocolObjectId(introductionOf(migrated).id)).toBe(true);
       expect(withoutIds(introductionOf(migrated))).toEqual({
         type: 'Information',
-        label: en('Your family (introduction)'),
+        label: 'Your family (introduction)',
         content: en(
           '# Introduction\n\nWe will draw your *family*.\n\n![A drawn family tree](asset:family-image)',
         ),
@@ -1062,7 +1062,7 @@ describe('v8 to v9 Family Pedigree migration', () => {
     expect(withoutIds(stagesOf(migrated))).toEqual([
       {
         type: 'FamilyPedigree',
-        label: en('Your family'),
+        label: 'Your family',
         subject: { entity: 'node', types: ['person'] },
         prompt: en('Who is in your family? {braces} it’s fine'),
         nodeConfiguration: {
@@ -1260,7 +1260,7 @@ describe('v8 to v9 Narrative Pedigree migration', () => {
     );
     expect(withoutIds(stage)).toEqual({
       type: 'NarrativePedigree',
-      label: en('How it runs in the family'),
+      label: 'How it runs in the family',
       sourceStageId: migratedStageId(document, migrated, 'pedigree'),
       showAtRiskStatuses: true,
       // The wording Network Canvas supplies is not written into the stage.

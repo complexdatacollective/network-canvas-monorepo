@@ -62,7 +62,10 @@ export type ValidationRuleProps = Readonly<{
   ruleKey: string;
   label: string;
   isOn: boolean;
-  /** Whether the rule cannot be switched on at all, with `hint` saying why. */
+  /**
+   * Whether the rule cannot be switched on at all. `hint` says why, unless the
+   * type has no other attribute that the rule could name.
+   */
   isUnavailable?: boolean;
   /** Whether nothing on the row can be changed. */
   readOnly?: boolean;
@@ -71,14 +74,14 @@ export type ValidationRuleProps = Readonly<{
   /** What the rule takes as its value, if it takes one at the end of the row. */
   control?: RuleValueControl;
   onToggle(ruleKey: string, nextState: boolean): void;
-  /** What else describes the rule, such as a sentence shared by several rows. */
-  describedBy?: string;
   /**
    * What the rule asks for under its row while it is on, for a rule whose
    * value does not fit at the end of one line (a text pattern).
    */
   children?: ReactNode;
 }>;
+
+const NO_ACTIONS: readonly never[] = [];
 
 /** Focus leaving the whole value control, not moving inside it. */
 const leftControl =
@@ -117,7 +120,6 @@ export default function ValidationRule({
   issues,
   control,
   onToggle,
-  describedBy: describedByAlso,
   children,
 }: ValidationRuleProps) {
   const rowId = useId();
@@ -132,12 +134,8 @@ export default function ValidationRule({
   const valueDisabled = !isOn || isUnavailable;
 
   const describedBy =
-    [
-      fieldDescribedBy(rowId, { hint: Boolean(hint), error: hasIssues }),
-      describedByAlso,
-    ]
-      .filter(Boolean)
-      .join(' ') || undefined;
+    fieldDescribedBy(rowId, { hint: Boolean(hint), error: hasIssues }) ||
+    undefined;
 
   const handleValueKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' || control?.kind !== 'number') return;
@@ -188,6 +186,9 @@ export default function ValidationRule({
           <VariablePickerField
             name={`validation-value-${ruleKey}`}
             options={control.options}
+            // A picker with no attributes and no `actions` draws a sentence in
+            // place of its control. The row always keeps the control.
+            actions={NO_ACTIONS}
             {...(isOn && control.value !== '' ? { value: control.value } : {})}
             onChange={(next) => control.onChange(next ?? '')}
             disabled={valueDisabled}

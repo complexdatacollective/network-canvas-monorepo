@@ -567,9 +567,14 @@ describe('the person form', () => {
           about: 'node',
           rules: [
             {
-              type: 'participant',
+              type: 'node',
               id: testId('rule is participant'),
-              options: { is: true },
+              options: {
+                type: config.personType,
+                attribute: asEntityAttributeReference(config.egoAttribute),
+                operator: 'EXACTLY',
+                value: true,
+              },
             },
           ],
         },

@@ -1,16 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import {
-  escapeMessageText,
-  getLocaleMetadata,
-} from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   mountedAs,
   stageNameInput,
@@ -58,7 +54,7 @@ const openStage = (fields: SectionDoc = {}) => ({
     id: testId('language-chooser-stage'),
     type: 'LanguageChooser' as const,
     fields: {
-      label: { [FIXTURE_LANGUAGE]: 'Language' },
+      label: 'Language',
       title: { [FIXTURE_LANGUAGE]: 'Choose a language' },
       ...fields,
     },
@@ -67,41 +63,49 @@ const openStage = (fields: SectionDoc = {}) => ({
 });
 
 describe('the editor for the stage where a participant chooses a language', () => {
-  it('lists the protocol languages alphabetically by their own names, without letting the stage change them', () => {
-    renderStageEditor({ ...openStage(), localization: THREE_LANGUAGES });
-
-    const list = screen.getByRole('list', {
-      name: 'Languages participants can choose',
+  it('lists the protocol languages with controls that change them', async () => {
+    const harness = renderStageEditor({
+      ...openStage(),
+      localization: THREE_LANGUAGES,
     });
-    const items = within(list).getAllByRole('listitem');
-    expect(items.map((item) => item.textContent)).toEqual([
-      `${getLocaleMetadata(FIXTURE_LANGUAGE).label}Default`,
-      'français',
-      'العربية',
-    ]);
-    const arabic = within(list).getByText('العربية');
+    await harness.opened();
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Remove / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Remove American English', 'Remove Arabic', 'Remove French']);
+    const arabic = screen.getByText('العربية');
     expect(arabic).toHaveAttribute('lang', 'ar');
     expect(arabic).toHaveAttribute('dir', 'rtl');
-
-    expect(within(list).queryAllByRole('textbox')).toEqual([]);
-    expect(within(list).queryAllByRole('checkbox')).toEqual([]);
     expect(
-      screen.queryByText(/written in one language/),
-    ).not.toBeInTheDocument();
+      screen.getByRole('combobox', { name: 'Default language' }),
+    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add languages' })).toBeEnabled();
+  });
+
+  it('does not let a person who can only read the protocol change its languages', async () => {
+    const harness = renderStageEditor({
+      ...openStage(),
+      localization: THREE_LANGUAGES,
+      readOnly: true,
+    });
+    await harness.opened();
+
+    expect(
+      screen.getByRole('combobox', { name: 'Default language' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Add languages' }),
+    ).toBeDisabled();
   });
 
   it('says a protocol in one language offers participants a single choice', () => {
     renderStageEditor(openStage());
 
+    expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
     expect(
-      within(
-        screen.getByRole('list', { name: 'Languages participants can choose' }),
-      ).getAllByRole('listitem'),
-    ).toHaveLength(1);
-    expect(
-      screen.getByText(
-        'This protocol is written in one language, so participants will see it as their only choice.',
-      ),
+      screen.getByText(/^This protocol is written in one language/),
     ).toBeInTheDocument();
   });
 
@@ -163,31 +167,41 @@ describe('the editor for the stage where a participant chooses a language', () =
     expect(saved?.stageDocument).toEqual({
       id: expect.any(String),
       type: 'LanguageChooser',
-      label: { [FIXTURE_LANGUAGE]: escapeMessageText(proposed) },
+      label: proposed,
     });
   });
 
-  it('starts a new stage without a heading or a proposed name in a language Network Canvas has no wording in', async () => {
+  it('needs a heading for a new stage in a language Network Canvas has no wording in', async () => {
     const user = userEvent.setup();
     const harness = renderStageEditor({
       create: { type: 'LanguageChooser', position: 0 },
       editor: mountedAs(languageChooserStageEditor.LanguageChooser),
       localization: { defaultLocale: 'en-GB', locales: ['en-GB'] },
     });
-    // en-GB is not a language Network Canvas supplies wording in, so no name
-    // is proposed: the researcher names the stage.
-    await waitFor(() =>
-      expect(stageNameInput()).not.toHaveAttribute('readonly'),
-    );
-    expect(stageNameInput()).toHaveValue('');
-    await user.type(stageNameInput(), 'Language');
+    // The stage's name is not in the protocol's language: it is proposed in
+    // the language of the interface, which is English here.
+    await waitFor(() => expect(stageNameInput()).not.toHaveValue(''));
+    const proposed = stageNameInput().value;
+    expect(proposed).toMatch(/^Language Chooser/);
 
+    // en-GB is not a language Network Canvas supplies wording in, so there is
+    // no heading to show in the protocol's default language. That is said
+    // only once the researcher tries to save.
+    const heading = await screen.findByRole('textbox', { name: 'Heading' });
+    expect(heading).toHaveTextContent('');
+    expect(screen.queryByText('This field is required.')).toBeNull();
+    expect(await harness.submit()).toBeNull();
+    expect(
+      await screen.findByText('This field is required.'),
+    ).toBeInTheDocument();
+
+    await user.type(heading, 'Choose a language');
     const saved = await harness.submit();
-    // Built-in wording may hold no text while the protocol is being written;
-    // the researcher writes it before the protocol can be downloaded.
-    expect(saved?.stageDocument).toEqual(
-      expect.objectContaining({ label: { 'en-GB': 'Language' } }),
-    );
-    expect(saved?.stageDocument).not.toHaveProperty('title');
+    expect(saved?.stageDocument).toEqual({
+      id: expect.any(String),
+      type: 'LanguageChooser',
+      label: proposed,
+      title: { 'en-GB': 'Choose a language' },
+    });
   });
 });

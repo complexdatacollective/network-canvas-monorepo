@@ -30,7 +30,7 @@ import {
   variableDisplayName,
 } from '../form/arrayFields/crossClassPick.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
@@ -92,7 +92,7 @@ const optionsOf = (
  */
 export function subjectVariableOptions(
   context: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject | null,
+  subject: AttributeSubject | null,
   variableType: VariableType,
   intl: Pick<IntlShape, 'formatMessage' | 'formatList' | 'formatListToParts'>,
 ): SlotVariableOption[] {
@@ -110,7 +110,7 @@ export function subjectVariableOptions(
           ...(options === undefined ? {} : { options }),
           ...(variable.type === variableType
             ? {}
-            : { unavailableReason: wrongType, unavailableForType: true }),
+            : { unavailableReason: wrongType }),
         },
       ];
     },
@@ -174,7 +174,7 @@ export type SlotPickerOptionsInput<T extends SlotVariableOption> = Readonly<{
   slotMap: ExclusiveVariableSlotMap;
   /** Exclusive claims this stage's own unsaved draft has made. */
   draftSlotMap: ExclusiveVariableSlotMap;
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   options: readonly T[];
   currentValue?: string;
   /** The exclusive interface slot this picker fills, if any. */
@@ -276,7 +276,7 @@ export type SlotCrossClassInput = Readonly<{
   roleMap: VariableRoleMap;
   slotMap: ExclusiveVariableSlotMap;
   draftSlotMap: ExclusiveVariableSlotMap;
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   /** The pick being judged. */
   variableId: unknown;
   /** This slot's COMMITTED value, which escapes the cross-class rules. */
@@ -386,7 +386,7 @@ export function unusableVariableIssue(
 
 /** One exclusive slot's live pick: the type it names an attribute of, and the pick. */
 export type DraftSlotBinding = Readonly<{
-  subject: CodebookSubject | null;
+  subject: AttributeSubject | null;
   slot: string;
   variableId: unknown;
 }>;

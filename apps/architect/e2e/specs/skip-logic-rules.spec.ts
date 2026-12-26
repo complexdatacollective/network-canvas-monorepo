@@ -1,3 +1,7 @@
+import type { Locator, Page } from '@playwright/test';
+
+import { CurrentProtocolSchema } from '@codaco/protocol-validation';
+
 import { expect, test } from '../fixtures/architect-test.js';
 import {
   PERSON_TYPE,
@@ -5,9 +9,18 @@ import {
 } from '../fixtures/piped-text-protocol.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
 import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-types.js';
 import { configureStageFilter } from '../pageobjects/editor-sections/filter.js';
+import {
+  chooseFunction,
+  chooseJoin,
+  finishNumberRule,
+  ruleDialog,
+  selectAttribute,
+} from '../pageobjects/editor-sections/rule-builder.js';
 import { configureSkipLogic } from '../pageobjects/editor-sections/skip-logic.js';
+import { writeHeadingAndText } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
 
@@ -94,13 +107,12 @@ test('skip-logic rule cards carry valid, distinct semantics', async ({
   const ruleItems = rules.getByRole('list').getByRole('listitem');
   await expect(ruleItems).toHaveCount(2);
 
-  for (const item of await ruleItems.all()) {
-    await expect(item.getByText('or', { exact: true })).toHaveCount(0);
-    await expect(item.getByText('and', { exact: true })).toHaveCount(0);
-  }
   await expect(
-    section.getByRole('radio', { name: 'Any rule can match', exact: true }),
-  ).toBeChecked();
+    section.getByRole('combobox', { name: 'Rule matching' }),
+  ).toHaveText('any');
+  await expect(
+    section.getByText('Skip this stage if any of these is true:'),
+  ).toBeVisible();
 
   for (const sentence of [FLAGGED_RULE, HIGHLIGHTED_RULE]) {
     await expect(
@@ -170,37 +182,12 @@ test('network-filter rules use the same editable-list workflow', async ({
   ).toHaveCount(1);
 });
 
-test('rules in a node type’s Label compare a function and never ask whether the node is the participant, and the Label’s conditions store them', async ({
-  architectPage: page,
-  seed,
-}) => {
-  await seed(protocolWithCensus());
-  await page.goto('/protocol/codebook');
-  await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
-    .click();
-  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
-  const section = dialog.getByRole('region', { name: 'Custom label' });
-  await section.getByRole('switch', { name: 'Custom label' }).click();
-
-  // The Label becomes one word, made inline logic.
-  const label = section.getByRole('textbox', { name: 'Label' });
-  await label.click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('Friend');
-  await page.keyboard.press('Shift+Home');
-  await section.getByRole('button', { name: 'Logic', exact: true }).click();
-  const logic = new TextAttributes(page).logicPopover();
-  await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
-    'If … else',
-  );
-
-  const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  // The Label is shown wherever the node appears, and whether a node is the
-  // participant is known only in a Family Pedigree stage’s person form, so
-  // a rule about the node offers only its attributes and its presence.
-  await logic.getByRole('button', { name: 'Add new rule' }).click();
+/**
+ * Chooses a rule about the node itself in the open dialog, and checks that the
+ * rule can ask about its attributes or its presence, and not about whether the
+ * node is the participant.
+ */
+const expectNodeRulesWithoutParticipant = async (rule: Locator) => {
   const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
   await expect(nodeTarget).toHaveCount(1);
   await nodeTarget.check({ force: true });
@@ -210,21 +197,80 @@ test('rules in a node type’s Label compare a function and never ask whether th
   await expect(rule.getByRole('option', { name: /^Participant/ })).toHaveCount(
     0,
   );
+};
+
+/**
+ * Closes the menu of the first parameter of a function, which opens as soon as
+ * the function is chosen. A menu takes the keyboard a moment after it is
+ * drawn, and Escape before then goes to the rule.
+ */
+const closeParameterMenu = async (page: Page) => {
+  const menu = page.getByRole('dialog', { name: 'Choose a value' });
+  await expect(menu.getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+};
+
+test('rules in a node type’s label compare a function and never ask whether the node is the participant, and the label’s conditions store them', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(protocolWithCensus());
+  await page.goto('/protocol/codebook');
+  await page
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+
+  // The Label becomes one word, made conditional text.
+  const label = dialog.getByRole('textbox', { name: 'Label', exact: true });
+  await label.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Friend');
+  await page.keyboard.press('Shift+Home');
+  const attributes = new TextAttributes(page);
+  await attributes.insertConditionalText('Label', 'Rules');
+  const logic = attributes.conditionalTextSettings();
+
+  const rule = ruleDialog(page);
+  // The Label is shown wherever the node appears, and whether a node is the
+  // participant is known only in a Family Pedigree stage’s person form, so
+  // a rule about the node offers only its attributes and its presence.
+  await logic.getByRole('button', { name: 'Add a rule' }).click();
+  await expectNodeRulesWithoutParticipant(rule);
 
   // A function's result, compared.
-  await rule
-    .getByRole('radio', { name: /^Function - / })
-    .check({ force: true });
-  await rule.getByRole('option', { name: 'Node number' }).click();
-  await rule
-    .getByRole('combobox', { name: 'Operator' })
-    .selectOption({ label: 'is greater than' });
-  await rule.getByRole('spinbutton').fill('1');
-  await rule.getByRole('button', { name: 'Finish and Close' }).click();
-  await expect(rule).toBeHidden();
+  // The protocol has only one node type, so it is filled in and no menu opens.
+  await chooseFunction(rule, /^Number of nodes/);
   await expect(
-    logic.getByRole('group', { name: 'Rules' }).getByRole('listitem'),
-  ).toHaveCount(1);
+    rule.getByRole('button', { name: /^Node type, Number of nodes/ }),
+  ).toHaveText('Person');
+
+  // Another function is chosen from a popover. Escape closes the popover, and
+  // not the rule or the function that it already compares.
+  const change = rule.getByRole('button', { name: 'Change function' });
+  const functions = page.getByRole('listbox', { name: 'Functions' });
+  await change.click();
+  await expect(
+    page.getByRole('combobox', { name: 'Find a function' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(functions).toBeHidden();
+  await expect(change).toBeFocused();
+  await expect(
+    rule.getByRole('button', { name: /^Node type, Number of nodes/ }),
+  ).toBeVisible();
+  await change.click();
+  await functions.getByRole('option', { name: /^Number of edges/ }).click();
+  await expect(functions).toBeHidden();
+  await closeParameterMenu(page);
+  await finishNumberRule(rule, 'is greater than', 1);
+  await expect(
+    logic.getByRole('button', {
+      name: 'Edit rule: Number of edges (any type) (function) is greater than 1',
+    }),
+  ).toBeVisible();
 
   await logic.getByRole('textbox', { name: 'Show: Otherwise' }).click();
   await page.keyboard.type('Someone');
@@ -235,7 +281,9 @@ test('rules in a node type’s Label compare a function and never ask whether th
 
   const saved = await readProtocolJson(
     page,
-    (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+    (protocol) =>
+      protocol.codebook.node?.[PERSON_TYPE]?.label?.en?.includes('Someone') ===
+      true,
   );
   const person = saved.codebook.node?.[PERSON_TYPE];
   const conditions = Object.values(person?.conditions ?? {});
@@ -249,7 +297,7 @@ test('rules in a node type’s Label compare a function and never ask whether th
   const functionId =
     functionRule?.type === 'function' ? functionRule.options.function : '';
   expect(person?.functions?.[functionId]).toEqual({
-    function: 'nodeNumber',
+    function: 'numberOfEdges',
     about: 'node',
   });
 });
@@ -261,73 +309,158 @@ test('rules in a node type’s dynamic attribute never ask whether the node is t
   await seed(protocolWithCensus());
   await page.goto('/protocol/codebook');
   await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
   await dialog
     .getByRole('region', { name: 'Dynamic attributes' })
     .getByRole('button', { name: 'Create dynamic attribute' })
     .click();
-  const create = page.getByRole('dialog', {
-    name: 'Create a dynamic attribute',
-  });
-  await create.getByRole('textbox', { name: 'Name' }).fill('Address');
-
-  // The value becomes one word, made inline logic.
-  await create.getByRole('textbox', { name: 'Value' }).click();
-  await page.keyboard.type('you');
-  await page.keyboard.press('Shift+Home');
-  await create.getByRole('button', { name: 'Logic', exact: true }).click();
-  const logic = new TextAttributes(page).logicPopover();
-  await expect(logic.getByRole('combobox', { name: 'Logic' })).toHaveText(
-    'If … else',
-  );
+  const editor = new DynamicAttributeEditor(page, 'Person nodes');
+  await editor.describe('Is a couple', 'Boolean');
 
   // Codebook text has no stage, so it never knows whether its node is the
   // participant: only the fields of a Family Pedigree stage’s person form
   // do (covered in protocol-builder's useEditorEnvironment tests). A rule
   // about the node offers only its attributes and its presence, as in the
   // Label.
-  const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  await logic.getByRole('button', { name: 'Add new rule' }).click();
-  const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
-  await expect(nodeTarget).toHaveCount(1);
-  await nodeTarget.check({ force: true });
-  await expect(
-    rule.getByRole('listbox', { name: 'Rule type' }).getByRole('option'),
-  ).toHaveCount(2);
-  await expect(rule.getByRole('option', { name: /^Participant/ })).toHaveCount(
-    0,
+  const rule = await editor.addRule();
+  await expectNodeRulesWithoutParticipant(rule);
+
+  // The Boolean is true when its rule matches, here on a function's result.
+  await chooseFunction(rule, /^Number of edges/);
+  await closeParameterMenu(page);
+  await finishNumberRule(rule, 'is exactly', 2);
+  await editor.save();
+  await dialog.getByRole('button', { name: 'Save entity' }).click();
+  await expect(dialog).toBeHidden();
+
+  const saved = await readProtocolJson(
+    page,
+    (protocol) =>
+      protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes !== undefined,
   );
+  const person = saved.codebook.node?.[PERSON_TYPE];
+  const [attribute, ...others] = Object.values(person?.dynamicAttributes ?? {});
+  expect(others).toEqual([]);
+  if (attribute?.type !== 'boolean') throw new Error('no Boolean attribute');
+  expect(attribute.name).toBe('Is a couple');
+  const [asked, ...rules] =
+    person?.conditions?.[attribute.conditionId]?.rules ?? [];
+  expect(rules).toEqual([]);
+  if (asked?.type !== 'function') throw new Error('no rule on a function');
+  expect(asked.options).toMatchObject({ operator: 'EXACTLY', value: 2 });
+  expect(person?.functions?.[asked.options.function]).toEqual({
+    function: 'numberOfEdges',
+    about: 'node',
+  });
 });
 
-test('skip logic offers neither the participant rule nor a function rule', async ({
+/** A dynamic attribute of the interview, which a rule can compare. */
+const WAVE = 'c2f6a9d0-54b1-4f7e-8a3d-1e90b7c5d264';
+
+const protocolWithInterviewAttribute = () => {
+  const protocol = protocolWithCensus();
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      interview: {
+        dynamicAttributes: {
+          [WAVE]: { name: 'wave', type: 'number', value: { number: 2 } },
+        },
+      },
+    },
+  });
+};
+
+test('skip logic compares the result of a function and a dynamic attribute of the interview, and stores both rules', async ({
   architectPage: page,
   seed,
 }) => {
-  await seed(protocolWithCensus());
+  await seed(protocolWithInterviewAttribute());
   const editor = new StageEditor(page);
   await editor.createNew('Information');
   await editor.setStageName('Skippable Screen');
   const section = editor.section('Skip logic');
   await section.getByRole('switch', { name: 'Skip logic' }).click();
   await section
-    .getByRole('button', { name: 'Add new skip logic rule' })
+    .getByRole('radio', { name: 'Skip this stage', exact: true })
     .click();
-  const rule = page.getByRole('dialog', { name: 'Construct a Rule' });
-  await expect(rule).toBeVisible();
-  // The rule's targets have rendered before the check that one is missing.
-  const nodeTarget = rule.getByRole('radio', { name: /^Node - / });
-  await expect(nodeTarget).toHaveCount(1);
-  await expect(rule.getByRole('radio', { name: /^Function - / })).toHaveCount(
-    0,
-  );
-  await nodeTarget.check({ force: true });
+  const add = section.getByRole('button', { name: 'Add new skip logic rule' });
+  const rule = ruleDialog(page);
+
+  await add.click();
+  await chooseFunction(rule, /^Number of nodes/);
+  // The protocol's only node type is chosen already.
   await expect(
-    rule.getByRole('listbox', { name: 'Rule type' }).getByRole('option'),
-  ).toHaveCount(2);
-  await expect(rule.getByRole('option', { name: /^Participant/ })).toHaveCount(
+    rule.getByRole('button', { name: /^Node type, Number of nodes: Person\./ }),
+  ).toBeVisible();
+  await finishNumberRule(rule, 'is greater than', 3);
+
+  await add.click();
+  await rule
+    .getByRole('radio', { name: /^Interview - / })
+    .check({ force: true });
+  await selectAttribute(rule, 'wave');
+  await finishNumberRule(rule, 'is exactly', 2);
+
+  await chooseJoin(section, 'All rules');
+  await writeHeadingAndText(editor.richText(), 'Welcome', 'Thank you.');
+  await editor.save();
+  const saved = await readProtocolJson(page, (protocol) =>
+    protocol.stages.some(({ label }) => label === 'Skippable Screen'),
+  );
+  const stage = saved.stages.find(({ label }) => label === 'Skippable Screen');
+  const functions = Object.entries(stage?.functions ?? {});
+  expect(functions).toEqual([
+    [expect.any(String), { function: 'numberOfNodes', nodeType: PERSON_TYPE }],
+  ]);
+  expect(stage?.skipLogic).toEqual({
+    action: 'SKIP',
+    filter: {
+      join: 'AND',
+      rules: [
+        {
+          id: expect.any(String),
+          type: 'function',
+          options: {
+            function: functions[0]?.[0],
+            operator: 'GREATER_THAN',
+            value: 3,
+          },
+        },
+        {
+          id: expect.any(String),
+          type: 'interview',
+          options: { attribute: WAVE, operator: 'EXACTLY', value: 2 },
+        },
+      ],
+    },
+  });
+});
+
+test('a stage filter offers a function and no rule about the ego or the interview', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(protocolWithInterviewAttribute());
+  const editor = new StageEditor(page);
+  await editor.createNew('Sociogram');
+  await editor.setStageName('Filtered Network');
+  await selectOrCreateNodeType(page, 'Person');
+  const section = editor.section('Filter network');
+  await section.getByRole('switch', { name: 'Filter network' }).click();
+  await section.getByRole('button', { name: 'Add new filter rule' }).click();
+  const rule = ruleDialog(page);
+  // The rule's targets have rendered before the check that two are missing.
+  await expect(rule.getByRole('radio', { name: /^Node - / })).toHaveCount(1);
+  await expect(rule.getByRole('radio', { name: /^Function - / })).toHaveCount(
+    1,
+  );
+  await expect(rule.getByRole('radio', { name: /^Interview - / })).toHaveCount(
     0,
   );
+  await expect(rule.getByRole('radio', { name: /^Ego - / })).toHaveCount(0);
 });

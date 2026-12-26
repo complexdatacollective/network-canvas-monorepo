@@ -160,6 +160,8 @@ export function CollectionFilterInput({
       )}
       {showClearButton && hasQuery && (
         <IconButton
+          // Fits the input it is drawn in, whatever that is mounted in.
+          size="md"
           variant="text"
           onClick={handleClear}
           aria-label="Clear search"

@@ -8,8 +8,9 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import LikertScaleField from '@codaco/fresco-ui/form/fields/LikertScale';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import Section from '@codaco/fresco-ui/Section';
+import { canSearchRosterBy } from '@codaco/protocol-validation';
 
+import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import BuilderSection, {
@@ -28,7 +29,7 @@ const FUZZINESS = 'searchOptions.fuzziness';
 const messages = defineMessages({
   title: {
     id: 'protocolBuilder.searchOptions.title',
-    defaultMessage: 'Roster search',
+    defaultMessage: 'Search behavior',
     description:
       'Heading of the section letting a participant find someone in a roster by typing. A roster is a list of people imported from a data file.',
   },
@@ -43,32 +44,6 @@ const messages = defineMessages({
     defaultMessage: 'Select a roster data source before configuring search.',
     description:
       'Shown in place of the roster-search section’s description while no data file has been chosen, so there are no columns for a search to match against.',
-  },
-  searchMatchingTitle: {
-    id: 'protocolBuilder.searchOptions.searchMatchingTitle',
-    defaultMessage: 'Search matching',
-    description:
-      'Heading of the group holding which attributes of the data file a participant’s typing is compared against. Also names the group to assistive technology.',
-  },
-  searchMatchingDescription: {
-    id: 'protocolBuilder.searchOptions.searchMatchingDescription',
-    defaultMessage:
-      "Choose the roster attributes considered when matching a participant's search.",
-    description:
-      'Description of the search-matching group. A roster is a list of people imported from a data file.',
-  },
-  matchToleranceTitle: {
-    id: 'protocolBuilder.searchOptions.matchToleranceTitle',
-    defaultMessage: 'Match tolerance',
-    description:
-      'Heading of the group holding how close a participant’s typing has to be to count as a match. Also names the group to assistive technology.',
-  },
-  matchToleranceDescription: {
-    id: 'protocolBuilder.searchOptions.matchToleranceDescription',
-    defaultMessage:
-      "Choose how closely a participant's search must match roster text.",
-    description:
-      'Description of the match-tolerance group. Roster text is what the imported data file holds for each person.',
   },
   toleranceNotice: {
     id: 'protocolBuilder.searchOptions.toleranceNotice',
@@ -86,7 +61,7 @@ const messages = defineMessages({
   matchHint: {
     id: 'protocolBuilder.searchOptions.matchHint',
     defaultMessage:
-      "You can configure which attributes are considered when matching roster nodes to the user's query.",
+      "Configure which attributes are considered when matching with the participant's search term. Only text and number attributes are supported.",
     description:
       'Guidance under the checkboxes choosing what a participant’s search is matched against.',
   },
@@ -298,32 +273,51 @@ export default function SearchOptionsSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
 
-  // A checked attribute to which no column is mapped, so the researcher can
+  // A checked attribute that the search cannot read, so the researcher can
   // see what their search is actually matching against. The list holds
-  // attribute ids rather than rows, which is the only thing that differs from
-  // the card and sort lists — the judgement, the label and the refusal are the
-  // same ones.
+  // attribute ids rather than rows, and a search reads only some types of
+  // attribute; the rest of the judgement is that of the card and sort lists.
+  const searchable = useMemo(
+    () => columns.attributes?.filter(canSearchRosterBy),
+    [columns.attributes],
+  );
   const orphans = useOrphanedColumnChoices(
     MATCH_PROPERTIES,
+    searchable,
     columns.attributes,
   );
 
   // Attributes nobody knows yet and a mapping that maps nothing are both
   // nothing to offer, so this section reads them the same way. Orphans are
-  // appended rather than mixed in: they are not mapped attributes, they are
+  // appended rather than mixed in: they cannot be chosen, they are
   // ids the stage still holds, and each is offered only while it is still
   // checked.
   const options = useMemo(
     () => [
-      // An attribute name is whatever the researcher wrote, in no recorded
-      // language: it reads in its own direction.
-      ...(columns.attributes ?? []).map(({ value, label }) => ({
+      ...(searchable ?? []).map(({ value, label, type }) => ({
         value,
-        label: { text: label, dir: 'auto' as const },
+        label,
+        content: <VariablePill name={label} kind={type} size="md" />,
       })),
-      ...orphans.options.map(({ value, label }) => ({ value, label })),
+      ...orphans.options.map(({ value, label, type, unavailableReason }) => ({
+        value,
+        label,
+        content: (
+          <>
+            <VariablePill
+              name={label}
+              kind={type}
+              missing={type === undefined}
+              size="md"
+            />{' '}
+            <span className="text-destructive-ink text-sm">
+              {unavailableReason}
+            </span>
+          </>
+        ),
+      })),
     ],
-    [columns.attributes, orphans.options],
+    [searchable, orphans.options],
   );
 
   const shell = useColumnSectionShell(
@@ -359,49 +353,39 @@ export default function SearchOptionsSection() {
       title={intl.formatMessage(messages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Not reset when another data file is chosen. See `CardDisplaySection`,
+      // Not reset when another data file is chosen. See `RosterCardProperties`,
       // which keeps its rows for the same reason.
       capability={SEARCH_CAPABILITY}
     >
-      <Section
-        title={intl.formatMessage(messages.searchMatchingTitle)}
-        description={intl.formatMessage(messages.searchMatchingDescription)}
-      >
-        <Alert variant="info" className="my-7">
-          <AlertDescription>
-            {intl.formatMessage(messages.keystrokeNotice)}
-          </AlertDescription>
-        </Alert>
-        <Field<typeof CheckboxGroupField>
-          name={MATCH_PROPERTIES}
-          component={CheckboxGroupField}
-          label={intl.formatMessage(messages.matchLabel)}
-          hint={intl.formatMessage(messages.matchHint)}
-          options={options}
-          required={MATCH_REQUIRED}
-          custom={matchValidation}
-        />
-      </Section>
+      <Alert variant="info" className="my-7">
+        <AlertDescription>
+          {intl.formatMessage(messages.keystrokeNotice)}
+        </AlertDescription>
+      </Alert>
+      <Field<typeof CheckboxGroupField>
+        name={MATCH_PROPERTIES}
+        component={CheckboxGroupField}
+        label={intl.formatMessage(messages.matchLabel)}
+        hint={intl.formatMessage(messages.matchHint)}
+        options={options}
+        required={MATCH_REQUIRED}
+        custom={matchValidation}
+      />
 
-      <Section
-        title={intl.formatMessage(messages.matchToleranceTitle)}
-        description={intl.formatMessage(messages.matchToleranceDescription)}
-      >
-        <Alert variant="info" className="my-7">
-          <AlertDescription>
-            {intl.formatMessage(messages.toleranceNotice)}
-          </AlertDescription>
-        </Alert>
-        <Field<typeof LikertScaleField>
-          name={FUZZINESS}
-          component={LikertScaleField}
-          label={intl.formatMessage(messages.toleranceLabel)}
-          hint={intl.formatMessage(messages.toleranceHint)}
-          options={tolerances}
-          required={TOLERANCE_REQUIRED}
-        />
-        <StartingTolerance />
-      </Section>
+      <Alert variant="info" className="my-7">
+        <AlertDescription>
+          {intl.formatMessage(messages.toleranceNotice)}
+        </AlertDescription>
+      </Alert>
+      <Field<typeof LikertScaleField>
+        name={FUZZINESS}
+        component={LikertScaleField}
+        label={intl.formatMessage(messages.toleranceLabel)}
+        hint={intl.formatMessage(messages.toleranceHint)}
+        options={tolerances}
+        required={TOLERANCE_REQUIRED}
+      />
+      <StartingTolerance />
     </BuilderSection>
   );
 }

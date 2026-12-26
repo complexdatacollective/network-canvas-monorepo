@@ -6,13 +6,20 @@ import {
   POP_DIRECTIONAL_ISOLATE,
 } from '@codaco/app-i18n/messages';
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   dynamicValueNameFor,
+  type Functions,
+  type FunctionUse,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
+import { namingFor } from '../../fields/dynamicText/valueNaming.ts';
 import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
 import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
@@ -26,7 +33,6 @@ const CLOSENESS = testVariableId('closeness');
 const CONSENT = testVariableId('consent');
 const EGO_NAME = testVariableId('egoName');
 const FAVOURITE_COLOUR = testVariableId('favouriteColour');
-const GONE = testVariableId('gone');
 const HOME = testVariableId('home');
 const MET = testVariableId('met');
 const MOOD = testVariableId('mood');
@@ -50,8 +56,6 @@ describe('describeRule', () => {
       kind: 'node',
       typeId: PERSON,
       label: 'Person',
-      color: 'node-color-seq-2',
-      shape: 'square',
       missing: false,
     });
     expect(description.attribute).toBeUndefined();
@@ -216,12 +220,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Participant',
+      label: 'Ego',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Participant has EgoName that is exactly equal to Alex',
+      'Ego has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -243,7 +247,6 @@ describe('describeRule', () => {
     expect(description.entity).toMatchObject({
       kind: 'edge',
       label: 'Friend',
-      color: 'edge-color-seq-3',
       missing: false,
     });
     expect(description.attribute?.type).toBe('scalar');
@@ -297,9 +300,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe(
-        'Participant has EgoName that has an answer',
-      );
+      expect(description.text).toBe('Ego has EgoName that has an answer');
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -617,16 +618,6 @@ describe('describeRule', () => {
         ).toEqual([]);
       },
     );
-
-    it('reports nothing in a rule set that may read encrypted attributes', () => {
-      expect(
-        describeRule({
-          rule: encryptedRule,
-          codebook,
-          allowEncryptedAttributes: true,
-        }).problems,
-      ).toEqual([]);
-    });
   });
 
   /**
@@ -1003,7 +994,7 @@ describe('describeRule', () => {
         'unusableOption',
       );
       expect(description.problems.map((problem) => problem.message)).toContain(
-        'This rule compares its attribute against a true/false value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
+        'This rule compares its attribute against a Boolean value, which cannot be one of that attribute’s choices. Edit or delete the rule.',
       );
     });
   });
@@ -1135,119 +1126,22 @@ describe('a problem beside an operator that negates its comparison', () => {
   });
 });
 
-describe('a rule that counts edges', () => {
-  const edgeType = Object.keys(codebook.edge ?? {})[0] ?? '';
-  const edgeName = codebook.edge?.[edgeType]?.name ?? '';
-
-  it('reads as what it counts, how, and the number', () => {
-    const description = describeRule({
-      rule: {
-        id: 'count-1',
-        type: 'edge',
-        options: { type: edgeType, count: 'GREATER_THAN', value: 3 },
-      },
-      codebook,
-    });
-    expect(description.text).toBe(
-      `Number of “${edgeName}” edges is more than 3`,
-    );
-    // One sentence, with nothing beside it for a row to draw apart.
-    expect(description.entity).toBeUndefined();
-    expect(description.operand).toBeUndefined();
-    expect(description.problems).toEqual([]);
-  });
-
-  it('counts every edge when it names no type, which is not a missing type', () => {
-    const description = describeRule({
-      rule: { id: 'count-2', type: 'edge', options: { count: 'MOST' } },
-      codebook,
-    });
-    expect(description.text).toBe(
-      'Has the highest number of edges of any type among nodes of its type',
-    );
-    expect(description.operand).toBeUndefined();
-    expect(description.problems).toEqual([]);
-  });
-
-  it('is unfinished without the number its comparison needs', () => {
-    const description = describeRule({
-      rule: { id: 'count-3', type: 'edge', options: { count: 'EXACTLY' } },
-      codebook,
-    });
-    expect(description.problems.map((problem) => problem.code)).toEqual([
-      'incomplete',
-    ]);
-  });
-
-  it('reports an edge type that has left the codebook', () => {
-    const description = describeRule({
-      rule: {
-        id: 'count-4',
-        type: 'edge',
-        options: { type: GONE, count: 'FEWEST' },
-      },
-      codebook,
-    });
-    expect(description.problems.map((problem) => problem.code)).toEqual([
-      'missingEntityType',
-    ]);
-  });
-});
-
-describe('a rule that asks whether the node is the participant', () => {
-  it('says which answer it matches', () => {
-    const is = describeRule({
-      rule: { id: testId('is'), type: 'participant', options: { is: true } },
-      codebook,
-    });
-    const isNot = describeRule({
-      rule: {
-        id: testId('is-not'),
-        type: 'participant',
-        options: { is: false },
-      },
-      codebook,
-    });
-
-    expect(is.text).toBe('The node is the participant');
-    expect(is.target).toBe('node');
-    expect(is.problems).toEqual([]);
-    expect(isNot.text).toBe('The node is not the participant');
-  });
-
-  it('is refused where the rule set asks nothing about nodes', () => {
-    const description = describeRule({
-      rule: {
-        id: testId('ego-only'),
-        type: 'participant',
-        options: { is: true },
-      },
-      codebook,
-      targets: ['ego'],
-    });
-
-    expect(description.problems.map(({ code }) => code)).toEqual([
-      'targetNotOffered',
-    ]);
-  });
-
-  it('is unfinished until it says which answer it matches', () => {
-    const description = describeRule({
-      rule: { id: testId('unfinished'), type: 'participant', options: {} },
-      codebook,
-    });
-
-    expect(description.problems.map(({ code }) => code)).toEqual([
-      'incomplete',
-    ]);
-  });
-});
-
 describe('a rule that compares the result of a function', () => {
   const NUMBER = testId('function/number');
+  const EDGES = testId('function/edges');
   const functions: FunctionRuleReading = {
-    label: (id) => (id === NUMBER ? 'Node number' : undefined),
-    resultType: (id) => (id === NUMBER ? 'number' : undefined),
+    label: (id) =>
+      id === NUMBER
+        ? 'Number of nodes (Person)'
+        : id === EDGES
+          ? 'Number of edges (Friend)'
+          : undefined,
+    kind: (id) =>
+      id === NUMBER
+        ? 'numberOfNodes'
+        : id === EDGES
+          ? 'numberOfEdges'
+          : undefined,
   };
   const rule = (options: Record<string, unknown>) => ({
     id: testId('rule/function'),
@@ -1261,7 +1155,7 @@ describe('a rule that compares the result of a function', () => {
       codebook,
       functions,
     });
-    expect(description.text).toBe('Node number is greater than 2');
+    expect(description.text).toBe('Number of nodes (Person) is greater than 2');
     expect(description.problems).toEqual([]);
   });
 
@@ -1272,14 +1166,14 @@ describe('a rule that compares the result of a function', () => {
         codebook,
         functions,
       }).text,
-    ).toBe('Node number has an answer');
+    ).toBe('Number of nodes (Person) has an answer');
     expect(
       describeRule({
         rule: rule({ function: NUMBER, operator: 'NOT_EXISTS' }),
         codebook,
         functions,
       }).text,
-    ).toBe('Node number has no answer');
+    ).toBe('Number of nodes (Person) has no answer');
   });
 
   it('refuses a comparison that the type of the result does not allow', () => {
@@ -1292,10 +1186,52 @@ describe('a rule that compares the result of a function', () => {
     ).toEqual(['invalidOperator']);
   });
 
+  it.each([
+    ['MOST', 'highest'],
+    ['FEWEST', 'lowest'],
+  ])(
+    'compares the node with the others of its type, with no value: %s',
+    (operator, words) => {
+      const description = describeRule({
+        // A value stored beside it is never read, so it is not shown.
+        rule: rule({ function: EDGES, operator, value: 3 }),
+        codebook,
+        functions,
+      });
+      expect(description.text).toBe(
+        `Number of edges (Friend) is the ${words} among nodes of its type`,
+      );
+      expect(description.operand).toBeUndefined();
+      expect(description.problems).toEqual([]);
+    },
+  );
+
+  it('refuses to compare the nodes of a type by a function that cannot', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'MOST' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['invalidOperator']);
+  });
+
+  it('is unfinished without the number that its comparison needs', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: EDGES, operator: 'EXACTLY' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['incomplete']);
+  });
+
   it('only checks for an answer from a function that reads an encrypted attribute', () => {
     const KEPT_SECRET = testTypeId('person/encrypted');
     const CODE_NAME = testVariableId('code name');
     const INITIALS = testId('function/initials');
+    const ALIAS = testId('dynamic/alias');
+    const ALIAS_INITIALS = testId('function/alias-initials');
     const reading = functionRuleReadingOf({
       functions: {
         [INITIALS]: {
@@ -1308,11 +1244,23 @@ describe('a rule that compares the result of a function', () => {
             }),
           },
         },
-        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+        [ALIAS_INITIALS]: {
+          function: 'initials',
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'dynamicAttribute',
+              role: 'node',
+              id: ALIAS,
+            }),
+          },
+        },
+        [NUMBER]: { function: 'numberOfNodes', nodeType: KEPT_SECRET },
       },
       // Not read: the rules below are described by `label`.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
-      naming: {} as FunctionRuleSource['naming'],
+      naming: {
+        functionParts: () => undefined,
+      } as unknown as FunctionRuleSource['naming'],
       codebook: {
         node: {
           [KEPT_SECRET]: nodeTypeFixture({
@@ -1320,12 +1268,27 @@ describe('a rule that compares the result of a function', () => {
             variables: {
               [CODE_NAME]: { name: 'secret', type: 'text', encrypted: true },
             },
+            dynamicAttributes: {
+              [ALIAS]: {
+                name: 'alias',
+                type: 'text',
+                value: {
+                  value: dynamicValueNameFor({
+                    kind: 'attribute',
+                    role: 'node',
+                    variableId: CODE_NAME,
+                  }),
+                },
+              },
+            },
           }),
         },
       },
       entities: [{ role: 'node', entity: 'node', type: KEPT_SECRET }],
     });
     expect(reading.readsEncrypted?.(INITIALS)).toBe(true);
+    // Through a dynamic attribute that has its answer.
+    expect(reading.readsEncrypted?.(ALIAS_INITIALS)).toBe(true);
     expect(reading.readsEncrypted?.(NUMBER)).toBe(false);
 
     const encrypted: FunctionRuleReading = {
@@ -1353,6 +1316,130 @@ describe('a rule that compares the result of a function', () => {
         functions,
       }).problems.map((problem) => problem.code),
     ).toEqual(['missingFunction']);
+  });
+
+  describe('and the function names something that has left the codebook', () => {
+    const USED = testId('function/used');
+    const NESTED = testId('function/nested');
+    const DYNAMIC = testId('dynamic/gone');
+    const nested = {
+      value: dynamicValueNameFor({ kind: 'function', id: NESTED }),
+    };
+    const ANY_EDGES = testId('function/any edges');
+    const anyEdges = {
+      value: dynamicValueNameFor({ kind: 'function', id: ANY_EDGES }),
+    };
+    const deletedAttribute = {
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: testVariableId('gone'),
+      }),
+    };
+    const problemsOf = (used: Functions, from: Codebook = codebook) =>
+      describeRule({
+        rule: rule({ function: USED, operator: 'EXISTS' }),
+        codebook: from,
+        functions: functionRuleReadingOf({
+          functions: used,
+          naming: namingFor(createAppIntl({ locale: 'en' }), {
+            context: {
+              roles: new Set(['node']),
+              variablesFor: () => undefined,
+              functions: used,
+            },
+            codebook: from,
+          }),
+          codebook: from,
+        }),
+      }).problems;
+    const edgeType = /refers to an edge type that is no longer in the codebook/;
+    const nodeType = /refers to a node type that is no longer in the codebook/;
+    const attribute =
+      /refers to an attribute that is no longer in the codebook/;
+
+    it.each<[string, Functions, string, RegExp]>([
+      [
+        'an edge type',
+        {
+          [USED]: { function: 'numberOfEdges', about: 'node', edgeType: GHOST },
+        },
+        'missingEntityType',
+        edgeType,
+      ],
+      [
+        'a node type',
+        { [USED]: { function: 'numberOfNodes', nodeType: GHOST } },
+        'missingEntityType',
+        nodeType,
+      ],
+      [
+        'an edge type that a parameter counts',
+        {
+          // Beside a count of the edges of every type, which names no type.
+          [USED]: { function: 'add', values: [anyEdges, nested] },
+          [ANY_EDGES]: { function: 'numberOfEdges', about: 'node' },
+          [NESTED]: {
+            function: 'numberOfEdges',
+            about: 'node',
+            edgeType: GHOST,
+          },
+        },
+        'missingEntityType',
+        edgeType,
+      ],
+      [
+        'an attribute',
+        { [USED]: { function: 'initials', from: deletedAttribute } },
+        'missingAttribute',
+        attribute,
+      ],
+      ...(
+        [
+          { kind: 'dynamicAttribute', role: 'node', id: DYNAMIC },
+          { kind: 'interviewDynamicAttribute', id: DYNAMIC },
+        ] as const
+      ).map((path): [string, Functions, string, RegExp] => [
+        `a dynamic attribute (${path.kind})`,
+        {
+          [USED]: {
+            function: 'add',
+            values: [{ number: 1 }, { value: dynamicValueNameFor(path) }],
+          },
+        },
+        'missingAttribute',
+        attribute,
+      ]),
+    ])('reports %s', (_name, used, code, message) => {
+      expect(problemsOf(used)).toEqual([
+        { code, message: expect.stringMatching(message) },
+      ]);
+    });
+
+    it('reports nothing for what the codebook has, or for any edge type', () => {
+      const [knownEdge = ''] = Object.keys(codebook.edge ?? {});
+      expect(knownEdge).not.toBe('');
+      for (const use of [
+        { function: 'numberOfEdges', about: 'node', edgeType: knownEdge },
+        { function: 'numberOfEdges', about: 'node' },
+        { function: 'numberOfNodes', nodeType: PERSON },
+        {
+          function: 'add',
+          values: [
+            { number: 1 },
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: AGE,
+              }),
+            },
+          ],
+        },
+      ] satisfies FunctionUse[]) {
+        expect(problemsOf({ [USED]: use })).toEqual([]);
+      }
+    });
   });
 
   it('still says that it compares a function where the function cannot be named', () => {

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
+import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 
 import { expect, test } from '../fixtures/test.js';
 import { clickWhenDeckSettles, waitForDeckToSettle } from '../helpers/deck.js';
@@ -52,7 +53,10 @@ const audit = async (page: Page, screen: string) => {
   await page.evaluate(() => document.fonts.ready);
   expect
     .soft(
-      await page.evaluate(auditArabicPage, { untranslated: UNTRANSLATED }),
+      await page.evaluate(auditArabicPage, {
+        untranslated: UNTRANSLATED,
+        pending: pendingTranslations('ar'),
+      }),
       screen,
     )
     .toEqual([]);

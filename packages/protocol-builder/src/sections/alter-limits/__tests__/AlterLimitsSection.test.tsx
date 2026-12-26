@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import {
@@ -10,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { nameGeneratorWording } from '../../name-generator-wording/nameGeneratorWording.tsx';
 import AlterLimitsSection from '../AlterLimitsSection.tsx';
 
@@ -41,7 +41,7 @@ const unlimitedStage = {
     id: testId('unlimited-stage'),
     type: 'NameGenerator' as const,
     fields: {
-      label: en('Name Generator'),
+      label: 'Name Generator',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: en('Add a person'),

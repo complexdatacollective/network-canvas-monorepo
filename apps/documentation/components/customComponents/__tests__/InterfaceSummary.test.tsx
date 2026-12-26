@@ -1,13 +1,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getCompatibility } from '~/lib/interfaceCompatibility';
 import en from '~/messages/en.json';
 import es from '~/messages/es.json';
 import fr from '~/messages/fr.json';
 
-import { InterfaceMeta } from '../InterfaceSummary';
+import { InterfaceMeta, InterfaceSummary } from '../InterfaceSummary';
 
 const messagesByLocale = { en, es, fr };
 
@@ -33,7 +33,47 @@ const renderMeta = (
 // The requirement's text sits directly in its pill, beside the icon.
 const pill = (text: string) => screen.getByText(text);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const renderSummary = (locale: keyof typeof messagesByLocale, type: string) =>
+  render(
+    <NextIntlClientProvider
+      locale={locale}
+      messages={messagesByLocale[locale]}
+      timeZone="UTC"
+    >
+      <InterfaceSummary type={type}>Facts</InterfaceSummary>
+    </NextIntlClientProvider>,
+  );
+
+describe('InterfaceSummary', () => {
+  it.each(['en', 'es'] as const)(
+    'shows the illustration of the interface with a label in %s',
+    (locale) => {
+      renderSummary(locale, 'NameGenerator');
+
+      const { InterfaceSummary: summary, InterfaceNames: names } =
+        messagesByLocale[locale];
+      expect(
+        screen.getByRole('img', {
+          name: summary.screenshotAlt.replace('{name}', names.NameGenerator),
+        }),
+      ).toHaveAttribute('data-interface', 'NameGenerator');
+      expect(screen.getByText('Facts')).toBeInTheDocument();
+    },
+  );
+
+  it('refuses an interface type that has no illustration', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    expect(() => renderSummary('en', 'NotAnInterface')).toThrow(
+      '<InterfaceSummary> received unknown interface type "NotAnInterface"',
+    );
+  });
+});
 
 describe('InterfaceMeta', () => {
   it('labels its fields in the page language', () => {

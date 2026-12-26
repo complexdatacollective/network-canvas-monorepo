@@ -6,10 +6,13 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import RichTextField from '../../fields/RichTextField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useResourceClient } from '../../resources/client.tsx';
 import type { ResourceDescriptor } from '../../resources/types.ts';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -33,7 +36,6 @@ import {
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../renderStageEditor.tsx';
-import { testId, testVariableId } from '../testId.ts';
 
 const commonSections = (
   <>
@@ -110,7 +112,7 @@ function RosterColumnsSection({
   }, [resources, resourceId]);
 
   return (
-    <BuilderSection sectionKey="card-display" title="Card display">
+    <BuilderSection sectionKey="side-panels" title="Card display">
       <p>
         {unreadable || columns.length === 0
           ? 'That roster could not be read.'
@@ -165,7 +167,7 @@ describe('the stage-editor test harness', () => {
     // The fixture's own name, written out rather than read back off the seed:
     // a control showing whatever the seed happens to hold would pass over a
     // form that was never given the document at all.
-    expect(harness.seeded.fields.label).toEqual({ 'en-US': 'Information' });
+    expect(harness.seeded.fields.label).toBe('Information');
     expect(screen.getByRole('textbox', { name: 'Stage name' })).toHaveValue(
       'Information',
     );
@@ -217,7 +219,7 @@ describe('the stage-editor test harness', () => {
     const harness = renderStageEditor({
       stage: {
         type: 'Information',
-        fields: { label: {}, content: {} },
+        fields: { label: '', content: {} },
       },
       sections: commonSections,
     });
@@ -661,14 +663,7 @@ describe('the resources a harnessed stage can reach', () => {
 
 /** The interview the fixture describes, in order, as the researcher sees it. */
 const fixtureStageLabels = (): string[] =>
-  fixtureStageIds().map(
-    (id) =>
-      resolveTranslation(
-        loadFixtureStage(id).fields.label,
-        undefined,
-        undefined,
-      ).text,
-  );
+  fixtureStageIds().map((id) => String(loadFixtureStage(id).fields.label));
 
 /** Where `information-1` sits in that interview. */
 const INFORMATION_INDEX = fixtureStageIds().indexOf(
@@ -696,12 +691,8 @@ const destinationOptions = (): string[] => {
 /** The stages the interview may continue at, as the researcher will see them. */
 // The fixture ends at its finish stage, which is offered as ending the
 // interview rather than as a stage.
-const stagesFrom = (index: number, displaced: number): string[] =>
-  fixtureStageLabels()
-    .slice(index, -1)
-    .map(
-      (label, offset) => `Stage ${index + offset + 1 + displaced} — ${label}`,
-    );
+const stagesFrom = (index: number): string[] =>
+  fixtureStageLabels().slice(index, -1);
 
 /** Long enough for a proposal that is still armed to have written the field. */
 const settle = () =>
@@ -750,7 +741,7 @@ describe('a stage being created', () => {
         type: 'Information',
         position: INFORMATION_INDEX,
         fields: {
-          label: { 'en-US': 'A new page' },
+          label: 'A new page',
           content: { 'en-US': 'A new page' },
           // A destination its insertion position allows, so the schema's rule
           // about skipping forwards is judged against the interview it joins.
@@ -781,7 +772,7 @@ describe('a stage being created', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'Information',
-      label: { 'en-US': 'A new page' },
+      label: 'A new page',
     });
     // Under an id the edit minted, in the section the host answered with: the
     // stage is in the protocol now, which is what saving a new one means.
@@ -802,10 +793,10 @@ describe('a stage being created', () => {
     await switchSkipLogicOn(harness);
 
     // Everything from the insertion point onwards, including the stage this
-    // one displaces — numbered as the interview will be once it exists.
+    // one displaces.
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      ...stagesFrom(INFORMATION_INDEX, 1),
+      ...stagesFrom(INFORMATION_INDEX),
       'End the interview',
     ]);
   });
@@ -822,7 +813,7 @@ describe('a stage the interview already contains', () => {
       stage: {
         id: fixtureStageId('information-1'),
         type: 'Information',
-        fields: { label: {}, content: { 'en-US': 'A page' } },
+        fields: { label: '', content: { 'en-US': 'A page' } },
       },
       sections: <></>,
     });
@@ -841,7 +832,7 @@ describe('a stage the interview already contains', () => {
 
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      ...stagesFrom(INFORMATION_INDEX + 1, 0),
+      ...stagesFrom(INFORMATION_INDEX + 1),
       'End the interview',
     ]);
   });
@@ -880,7 +871,7 @@ describe('the harness editor slot', () => {
    */
   it('does not accept an editor written for a different interface', () => {
     const mismatched: RenderStageEditorOptions<'Information'> = {
-      stage: { type: 'Information', fields: { label: {} } },
+      stage: { type: 'Information', fields: { label: '' } },
       // @ts-expect-error an EgoForm editor cannot edit an Information stage
       editor: EgoFormEditor,
     };

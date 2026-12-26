@@ -9,6 +9,11 @@ import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
@@ -17,7 +22,6 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
 import { protocolContextFromSections } from '../../protocol-context.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   markCrossClassUses,
   markInterfaceOwned,
@@ -103,7 +107,7 @@ const sections = (): Record<string, SectionDoc> => ({
   [sectionId({ kind: 'stage', stageId: FORM_STAGE_ID })]: {
     id: FORM_STAGE_ID,
     type: 'AlterForm',
-    label: { en: 'Form' },
+    label: 'Form',
     subject: STAGE_SUBJECT,
     form: {
       content: { en: fieldBlockMarkdown(testId('field-1')) },
@@ -119,7 +123,7 @@ const sections = (): Record<string, SectionDoc> => ({
   [sectionId({ kind: 'stage', stageId: BIN_STAGE_ID })]: {
     id: BIN_STAGE_ID,
     type: 'CategoricalBin',
-    label: { en: 'Bin' },
+    label: 'Bin',
     subject: STAGE_SUBJECT,
     prompts: [
       {
@@ -142,7 +146,7 @@ const familySections = (): Record<string, SectionDoc> => ({
     id: FAMILY_STAGE_ID,
     type: 'FamilyPedigree',
     wording: familyPedigreeWordingIn(),
-    label: { en: 'Family Pedigree' },
+    label: 'Family Pedigree',
     subject: FAMILY_STAGE_SUBJECT,
     prompt: { en: 'Build your family' },
     nodeConfiguration: {

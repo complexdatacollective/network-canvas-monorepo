@@ -141,9 +141,9 @@ export default function UpdateSettingsValue({
         </p>
       )}
       {newValue !== initialValue && (
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex items-center justify-end gap-2">
           {!isSaving && (
-            <Button onClick={handleReset}>
+            <Button size="sm" onClick={handleReset}>
               {intl.formatMessage(messages.reset)}
             </Button>
           )}

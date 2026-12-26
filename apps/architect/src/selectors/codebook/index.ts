@@ -1,15 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
-import { find, get, isObject } from 'es-toolkit/compat';
+import { get } from 'es-toolkit/compat';
 
-import type {
-  Codebook,
-  EdgeDefinition,
-  EgoDefinition,
-  NodeDefinition,
-  VariableOptions,
-  Variables,
-  VariableType,
-} from '@codaco/protocol-validation';
+import type { VariableOptions, Variables } from '@codaco/protocol-validation';
 import type { RootState } from '~/ducks/store';
 
 import { getCodebook } from '../protocol';
@@ -22,14 +14,6 @@ type Subject = {
   type?: string;
 };
 
-type VariableWithEntity = {
-  uuid: string;
-  name: string;
-  entity: 'node' | 'edge' | 'ego';
-  entityType: string | null;
-  type: VariableType;
-};
-
 type VariableOption = {
   label: string;
   value: string;
@@ -38,26 +22,6 @@ type VariableOption = {
   isUsed?: boolean;
   options?: VariableOptions;
 };
-
-// Memoized selector for getting a specific type
-const getTypeSelector = createSelector(
-  [getCodebook, (_state: RootState, subject: Subject) => subject],
-  (
-    codebook,
-    subject,
-  ): NodeDefinition | EdgeDefinition | EgoDefinition | null => {
-    if (!subject || !codebook) {
-      return null;
-    }
-    const path = subject.type
-      ? [subject.entity, subject.type]
-      : [subject.entity];
-    return get(codebook, path, null);
-  },
-);
-
-export const getType = (state: RootState, subject: Subject) =>
-  getTypeSelector(state, subject);
 
 // Referentially-stable empty result. Reselect's single-slot memoization only
 // caches the LAST call, so any unrelated codebook edit (which always changes
@@ -86,172 +50,6 @@ export const getVariablesForSubject = (
   state: RootState,
   subject: Subject,
 ): Variables => getVariablesForSubjectSelector(state, subject);
-
-// Legacy function for backward compatibility
-export const getAllVariablesByUUID = (codebook: Codebook): Variables => {
-  if (!codebook) {
-    return {};
-  }
-
-  const { node: nodeTypes = {}, edge: edgeTypes = {}, ego } = codebook;
-  const flattenedVariables: Variables = {};
-
-  const addVariables = (variables: Variables | null | undefined) => {
-    if (!variables || !isObject(variables)) {
-      return;
-    }
-
-    for (const [uuid, variable] of Object.entries(variables)) {
-      flattenedVariables[uuid] = variable;
-    }
-  };
-
-  // Process node types
-  for (const nodeType of Object.values(nodeTypes) as NodeDefinition[]) {
-    addVariables(nodeType.variables);
-  }
-
-  // Process edge types
-  for (const edgeType of Object.values(edgeTypes) as EdgeDefinition[]) {
-    addVariables(edgeType.variables);
-  }
-
-  // Process ego variables
-  if (ego?.variables) {
-    addVariables(ego.variables);
-  }
-
-  return flattenedVariables;
-};
-
-// Memoized selector for getting all variables with entity information
-const getAllVariablesByEntitySelector = createSelector(
-  [getCodebook],
-  (codebook): VariableWithEntity[] => {
-    if (!codebook) return [];
-
-    const variables: VariableWithEntity[] = [];
-    const { node: nodeTypes = {}, edge: edgeTypes = {}, ego } = codebook;
-
-    // Process nodes
-    for (const [nodeType, typeData] of Object.entries(nodeTypes) as [
-      string,
-      NodeDefinition,
-    ][]) {
-      const nodeVariables = typeData.variables || {};
-      for (const [uuid, variable] of Object.entries(nodeVariables)) {
-        if (!variable || typeof variable !== 'object') continue;
-        variables.push({
-          uuid,
-          name: variable.name,
-          entity: 'node',
-          entityType: nodeType,
-          type: variable.type,
-        });
-      }
-    }
-
-    // Process edges
-    for (const [edgeType, typeData] of Object.entries(edgeTypes) as [
-      string,
-      EdgeDefinition,
-    ][]) {
-      const edgeVariables = typeData.variables || {};
-      for (const [uuid, variable] of Object.entries(edgeVariables)) {
-        if (!variable || typeof variable !== 'object') continue;
-        variables.push({
-          uuid,
-          name: variable.name,
-          entity: 'edge',
-          entityType: edgeType,
-          type: variable.type,
-        });
-      }
-    }
-
-    // Process ego
-    const egoVariables = ego?.variables || {};
-    for (const [uuid, variable] of Object.entries(egoVariables)) {
-      if (!variable || typeof variable !== 'object') continue;
-      variables.push({
-        uuid,
-        name: variable.name,
-        entity: 'ego',
-        entityType: null,
-        type: variable.type,
-      });
-    }
-
-    return variables;
-  },
-);
-
-// Legacy function for backward compatibility
-export const getAllVariableUUIDsByEntity = (
-  codebook: Codebook,
-): VariableWithEntity[] => {
-  if (!codebook) return [];
-
-  const variables: VariableWithEntity[] = [];
-  const { node: nodeTypes = {}, edge: edgeTypes = {}, ego } = codebook;
-
-  // Process nodes
-  for (const [nodeType, typeData] of Object.entries(nodeTypes) as [
-    string,
-    NodeDefinition,
-  ][]) {
-    const nodeVariables = typeData.variables || {};
-    for (const [uuid, variable] of Object.entries(nodeVariables)) {
-      if (!variable || typeof variable !== 'object') continue;
-      variables.push({
-        uuid,
-        name: variable.name,
-        entity: 'node',
-        entityType: nodeType,
-        type: variable.type,
-      });
-    }
-  }
-
-  // Process edges
-  for (const [edgeType, typeData] of Object.entries(edgeTypes) as [
-    string,
-    EdgeDefinition,
-  ][]) {
-    const edgeVariables = typeData.variables || {};
-    for (const [uuid, variable] of Object.entries(edgeVariables)) {
-      if (!variable || typeof variable !== 'object') continue;
-      variables.push({
-        uuid,
-        name: variable.name,
-        entity: 'edge',
-        entityType: edgeType,
-        type: variable.type,
-      });
-    }
-  }
-
-  // Process ego
-  const egoVariables = ego?.variables || {};
-  for (const [uuid, variable] of Object.entries(egoVariables)) {
-    if (!variable || typeof variable !== 'object') continue;
-    variables.push({
-      uuid,
-      name: variable.name,
-      entity: 'ego',
-      entityType: null,
-      type: variable.type,
-    });
-  }
-
-  return variables;
-};
-
-// Factory for creating a memoized selector for a specific variable
-export const makeGetVariableWithEntity = (uuid: string) =>
-  createSelector([getAllVariablesByEntitySelector], (variables) =>
-    find(variables, { uuid }),
-  );
 
 // Main selector for getting variable options. Its inputs are chosen for
 // identity stability: `getIsUsed` keeps its map reference across live-value

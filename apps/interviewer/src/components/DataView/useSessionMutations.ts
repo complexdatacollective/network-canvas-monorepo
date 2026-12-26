@@ -503,7 +503,7 @@ export function useSessionMutations({
   const handleMarkUnfinished = useCallback(
     async (
       session: Pick<StoredSessionLite, 'id' | 'caseId' | 'protocolHash'>,
-      protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
+      protocol: Pick<CurrentProtocol, 'stages' | 'codebook' | 'localization'>,
     ) => {
       // Guarded against the export flow so a session mutation can't race an
       // export that is preparing or has an unsaved archive in flight.

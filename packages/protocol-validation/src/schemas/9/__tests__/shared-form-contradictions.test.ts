@@ -154,7 +154,7 @@ const familyPedigreeProtocol = () => ({
       id: 'family',
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
-      label: localized('Family'),
+      label: 'Family',
       subject: { entity: 'node', types: ['person'] },
       prompt: localized('Build your family'),
       nodeConfiguration: {
@@ -188,7 +188,7 @@ describe('shared form stage-effective validation contradictions', () => {
           {
             id: 'ego',
             type: 'EgoForm',
-            label: localized('Ego'),
+            label: 'Ego',
             introductionPanel: { title: localized('About you') },
             form: formOf(formFields),
           },
@@ -204,7 +204,7 @@ describe('shared form stage-effective validation contradictions', () => {
           {
             id: 'alter',
             type: 'AlterForm',
-            label: localized('Alter'),
+            label: 'Alter',
             subject: { entity: 'node', types: ['person'] },
             form: formOf(formFields),
           },
@@ -220,7 +220,7 @@ describe('shared form stage-effective validation contradictions', () => {
           {
             id: 'edge',
             type: 'AlterEdgeForm',
-            label: localized('Edge'),
+            label: 'Edge',
             subject: { entity: 'edge', type: 'knows' },
             form: formOf(formFields),
           },
@@ -236,7 +236,7 @@ describe('shared form stage-effective validation contradictions', () => {
           {
             id: 'names',
             type: 'NameGenerator',
-            label: localized('Names'),
+            label: 'Names',
             subject: { entity: 'node', types: ['person'] },
             form: {
               title: localized('Add person'),
@@ -280,7 +280,7 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'alter',
           type: 'AlterForm',
-          label: localized('Alter'),
+          label: 'Alter',
           subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'name', prompt: localized('Name?') },
@@ -302,7 +302,7 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'alter',
           type: 'AlterForm',
-          label: localized('Alter'),
+          label: 'Alter',
           subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'boolA', prompt: localized('First?') },
@@ -311,7 +311,7 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'composer',
           type: 'NetworkComposer',
-          label: localized('Composer'),
+          label: 'Composer',
           nodes: [
             {
               id: 'personEntry',
@@ -349,14 +349,14 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'alter',
           type: 'AlterForm',
-          label: localized('Alter'),
+          label: 'Alter',
           subject: { entity: 'node', types: ['person'] },
           form: formOf(formFields),
         },
         {
           id: 'composer',
           type: 'NetworkComposer',
-          label: localized('Composer'),
+          label: 'Composer',
           nodes: [
             {
               id: 'personEntry',
@@ -431,7 +431,7 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'alter',
           type: 'AlterForm',
-          label: localized('Alter'),
+          label: 'Alter',
           subject: { entity: 'node', types: ['person'] },
           form: formOf(formFields),
         },
@@ -468,7 +468,7 @@ describe('shared form stage-effective validation contradictions', () => {
         {
           id: 'alter',
           type: 'AlterForm',
-          label: localized('Alter'),
+          label: 'Alter',
           subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'age', prompt: localized('Age?') },
@@ -496,7 +496,7 @@ describe('shared form stage-effective validation contradictions', () => {
         id: 'quick',
         type: 'NameGeneratorQuickAdd',
         addNamePlaceholder: localized('Type a name, then press Enter'),
-        label: localized('Quick add'),
+        label: 'Quick add',
         subject: { entity: 'node', types: ['person'] },
         quickAdd: 'name',
         prompts: [{ id: 'prompt', text: localized('Who do you know?') }],
@@ -511,7 +511,7 @@ describe('shared form stage-effective validation contradictions', () => {
         allAddedNotice: localized(
           'There is nothing left to add from this list.',
         ),
-        label: localized('Roster'),
+        label: 'Roster',
         subject: { entity: 'node', types: ['person'] },
         dataSource: 'roster',
         columnMapping: [],

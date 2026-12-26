@@ -208,7 +208,7 @@ function friendship(from: string, to: string): NcEdge {
 const nodes: NcNode[] = [
   person('mother', 'female', { [NAME_VAR]: 'Mother', [DISEASE_A_VAR]: true }),
   person('father', 'male', { [NAME_VAR]: 'Father' }),
-  person('ego', 'male', { [NAME_VAR]: 'Ego', [EGO_VAR]: true }),
+  person('ego', 'male', { [EGO_VAR]: true }),
   person('partner', 'female', { [NAME_VAR]: 'Partner' }),
   person('child', 'female', { [NAME_VAR]: 'Child' }),
   person('colleague', 'female', { [NAME_VAR]: 'Colleague' }),
@@ -227,7 +227,7 @@ const edges: NcEdge[] = [
 const sourceStage = {
   id: SOURCE_STAGE_ID,
   type: 'FamilyPedigree' as const,
-  label: { en: 'Family Pedigree' },
+  label: 'Family Pedigree',
   subject: { entity: 'node' as const, types: [NODE_TYPE] },
   prompt: { en: 'Build your pedigree.' },
   nodeConfiguration: {
@@ -250,7 +250,7 @@ function makeNarrativeStage(): NarrativeStage {
   return {
     id: testId('np-1'),
     type: 'NarrativePedigree',
-    label: { en: 'Disease Pedigree' },
+    label: 'Disease Pedigree',
     sourceStageId: SOURCE_STAGE_ID,
     showAtRiskStatuses: false,
     ...narrativePedigreeWords(),
@@ -298,30 +298,35 @@ function TestHost({ children }: { children: ReactNode }) {
   );
 }
 
-function makeCodebook(encryptNames = false, customShape = false) {
+function makeCodebook(
+  encryptNames = false,
+  customShape = false,
+  label?: Readonly<Record<string, string>>,
+) {
   return {
     node: {
-      [NODE_TYPE]: withDefaultNodeLabel({
-        name: 'Person',
-        color: 'node-color-seq-1',
-        ...(customShape
-          ? {
-              shape: { default: 'custom:house' },
-              customShapes: {
-                house: { name: 'House', asset: CUSTOM_SHAPE_ASSET },
-              },
-            }
-          : { shape: { default: 'square' } }),
-        variables: encryptNames
-          ? {
-              [NAME_VAR]: {
-                type: 'text',
-                name: 'name',
-                encrypted: true,
-              },
-            }
-          : {},
-      }),
+      [NODE_TYPE]: {
+        ...withDefaultNodeLabel({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          ...(customShape
+            ? {
+                shape: { default: 'custom:house' },
+                customShapes: {
+                  house: { name: 'House', asset: CUSTOM_SHAPE_ASSET },
+                },
+              }
+            : { shape: { default: 'square' } }),
+          variables: {
+            [NAME_VAR]: {
+              type: 'text',
+              name: 'name',
+              ...(encryptNames && { encrypted: true }),
+            },
+          },
+        }),
+        ...(label && { label }),
+      },
     },
     edge: {
       [EDGE_TYPE]: {
@@ -346,6 +351,8 @@ type StoreOptions = {
   encryption?: { key?: CryptoKey };
   /** Draw every person with a custom shape, wider than it is tall. */
   customShape?: boolean;
+  /** The person type's own Label, in place of the starting one. */
+  label?: Readonly<Record<string, string>>;
   /** Settings of the source stage besides the fixture's own. */
   sourceSettings?: Record<string, unknown>;
   /** The participant's answers. */
@@ -363,13 +370,14 @@ function makeStore({
   customShape,
   sourceSettings,
   egoAttributes = {},
+  label,
 }: StoreOptions = {}) {
   const store = configureStore({
     reducer: { protocol, session, ui },
     preloadedState: {
       protocol: {
         localization: { defaultLocale: 'en', locales: ['en', 'es'] },
-        codebook: makeCodebook(encryption !== undefined, customShape),
+        codebook: makeCodebook(encryption !== undefined, customShape, label),
         stages: [
           { ...sourceStage, ...sourceSettings, framing: sourceFraming },
           narrativeStage,
@@ -384,13 +392,6 @@ function makeStore({
         },
         stageMetadata: chosenFraming ? { 0: { framing: chosenFraming } } : {},
       } as never,
-      ui: {
-        FORM_IS_READY: false,
-        encryptionKeyId: null,
-        showPassphrasePrompter: false,
-        passphrasePrompterDismissed: false,
-        localePreference: null,
-      },
     },
     middleware: (g) => g({ serializableCheck: false }),
   });
@@ -519,6 +520,28 @@ describe('NarrativePedigreeView — who is drawn', () => {
     expect(
       screen.getByRole('button', { name: 'Focus on Partner' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the participant by the name their node has, on their symbol and to a screen reader', async () => {
+    renderView({
+      network: {
+        nodes: nodes.map((node) =>
+          node[entityPrimaryKeyProperty] === 'ego'
+            ? {
+                ...node,
+                [entityAttributesProperty]: {
+                  ...node[entityAttributesProperty],
+                  [NAME_VAR]: 'Ari',
+                },
+              }
+            : node,
+        ),
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('ego')).toHaveAccessibleName('Focus on Ari');
+    expect(member('ego')).toHaveTextContent('Ari');
   });
 
   it('calls the participant as the source stage does, worded by its own conditions', async () => {
@@ -679,6 +702,53 @@ describe('NarrativePedigreeView — labels for unnamed relatives', () => {
   });
 });
 
+describe('NarrativePedigreeView — the Label of the person type', () => {
+  const nameValue = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NAME_VAR,
+  });
+
+  it('shows it for people with a name and for those described by the source stage’s words', async () => {
+    renderView({
+      label: { en: `★ {${nameValue}}` },
+      network: {
+        nodes: [
+          person('mother', 'female', { [NAME_VAR]: 'Rosa' }),
+          ...unnamed.nodes.filter(
+            (node) => node[entityPrimaryKeyProperty] !== 'mother',
+          ),
+        ],
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('mother')).toHaveTextContent('★ Rosa');
+    expect(member('mother')).toHaveAccessibleName('Focus on ★ Rosa');
+    expect(member('father')).toHaveTextContent('★ Father');
+    expect(member('ego')).toHaveTextContent('★ You');
+  });
+
+  it('draws a blank Label as a blank symbol, and calls the person by their name or words', async () => {
+    renderView({
+      label: { en: `{${nameValue}, select, missing {} other {}}` },
+      network: {
+        nodes: unnamed.nodes.map((node) =>
+          node[entityPrimaryKeyProperty] === 'mother'
+            ? person('mother', 'female', { [NAME_VAR]: 'Rosa' })
+            : node,
+        ),
+        edges,
+      },
+    });
+    await waitForFamily();
+    expect(member('mother').textContent).toBe('');
+    expect(member('mother')).toHaveAccessibleName('Focus on Rosa');
+    expect(member('father').textContent).toBe('');
+    expect(member('father')).toHaveAccessibleName('Focus on Father');
+  });
+});
+
 describe('NarrativePedigreeView — encrypted names', () => {
   const encryptedNetwork = async () => ({
     nodes: [
@@ -718,7 +788,7 @@ describe('NarrativePedigreeView — node mode selection', () => {
   // such as the people's names and status summaries, stays in English.
   it('reformats selected condition, status, focus and snapshot in place while preserving authored copy and network data', async () => {
     const stage = makeNarrativeStage();
-    stage.label = { en: 'Árbol **del estudio**' };
+    stage.label = 'Árbol **del estudio**';
     const firstDisease = stage.diseases[0];
     if (!firstDisease) throw new Error('The condition fixture is missing');
     firstDisease.label = { en: 'Condition <b>A</b>' };
@@ -1091,7 +1161,7 @@ function renderCousinView(showAtRiskStatuses = true) {
     narrativeStage: {
       id: testId('np-cousin'),
       type: 'NarrativePedigree',
-      label: { en: 'Cousin Union Disease Pedigree' },
+      label: 'Cousin Union Disease Pedigree',
       sourceStageId: SOURCE_STAGE_ID,
       showAtRiskStatuses,
       ...narrativePedigreeWords(),

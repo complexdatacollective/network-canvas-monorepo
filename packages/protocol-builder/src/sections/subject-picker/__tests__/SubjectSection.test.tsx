@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import { COLOR_SEQUENCE_HUE_NAMES } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { NodeColorSequence } from '@codaco/protocol-validation';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  englishNodeLabelWording,
+  NodeColorSequence,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { newEntityDraft } from '../../../codebook/components/CodebookEntityEditorDialog.tsx';
@@ -17,7 +24,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   TestPromptEditor,
   TestPromptPreview,
@@ -85,7 +91,9 @@ const edgeTypeNames = (harness: Harness): string[] =>
 
 /** What the prompt list is showing, one entry per row. */
 const promptRows = (): string[] =>
-  within(screen.getByRole('list', { name: 'Prompts' }))
+  within(
+    screen.getByRole('list', { name: 'Create or edit prompts for this stage' }),
+  )
     .getAllByRole('listitem')
     .map((row) => row.textContent ?? '');
 
@@ -163,8 +171,8 @@ describe('the section that says what a stage is about', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(2));
     expect(harness.outline().map((section) => section.title)).toEqual([
-      'Node setup',
-      'Prompt collection',
+      'Node configuration',
+      'Prompts',
     ]);
   });
 
@@ -207,7 +215,7 @@ describe('the section that says what a stage is about', () => {
         id: fixtureStageId('name-generator-1'),
         type: 'NameGenerator' as const,
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
         },
       },
@@ -321,7 +329,7 @@ const createNodeTypeNamed = async (
   name: string,
 ): Promise<void> => {
   await harness.user.click(
-    await screen.findByRole('button', { name: 'Create new node type' }),
+    await screen.findByRole('button', { name: 'Create new' }),
   );
   await harness.user.type(
     await screen.findByRole('textbox', { name: 'Node type name' }),
@@ -364,7 +372,7 @@ describe('creating the type a stage needs without leaving it', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new node type' }),
+      await screen.findByRole('button', { name: 'Create new' }),
     );
 
     // The fixture protocol's own node types are what the next colour counts
@@ -372,6 +380,7 @@ describe('creating the type a stage needs without leaving it', () => {
     const draft = newEntityDraft(
       'node',
       Object.keys(harness.hostCodebook().node ?? {}).length,
+      englishNodeLabelWording(),
     );
     const color = draftString(draft, 'color');
     const shape = draftString(draft, 'shape', 'default');
@@ -599,7 +608,7 @@ describe('creating the type a stage needs without leaving it', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new node type' }),
+      await screen.findByRole('button', { name: 'Create new' }),
     );
     await harness.user.type(
       await screen.findByRole('textbox', { name: 'Node type name' }),
@@ -626,7 +635,7 @@ describe('creating the type a stage needs without leaving it', () => {
     // until the host answers its acquire.
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: 'Create new node type' }),
+        screen.queryByRole('button', { name: 'Create new' }),
       ).not.toBeInTheDocument(),
     );
   });
@@ -710,7 +719,7 @@ describe('naming a new type', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new node type' }),
+      await screen.findByRole('button', { name: 'Create new' }),
     );
     await harness.user.type(
       await screen.findByRole('textbox', { name: 'Node type name' }),
@@ -848,7 +857,7 @@ describe('changing a subject the stage is configured for', () => {
         id: fixtureStageId('name-generator-1'),
         type: 'NameGenerator' as const,
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
         },
       },
@@ -899,7 +908,7 @@ describe('choosing a type for a stage that has never had one', () => {
   const configuredWithoutASubject = {
     type: 'AlterForm' as const,
     fields: {
-      label: en('Details'),
+      label: 'Details',
       filter: {
         rules: [
           {
@@ -966,7 +975,7 @@ describe('choosing a type for a stage that has never had one', () => {
     // The section is left switched on with nothing in it, which is what it
     // reports about itself.
     expect(harness.outline()).toEqual([
-      { title: 'Node setup', state: 'Finished' },
+      { title: 'Node configuration', state: 'Finished' },
       { title: 'Filter network', state: 'Not finished' },
     ]);
   });
@@ -977,7 +986,7 @@ describe('choosing a type for a stage that has never had one', () => {
    */
   it('does not ask when the stage really has nothing to lose', async () => {
     const harness = renderStageEditor({
-      stage: { type: 'AlterForm' as const, fields: { label: en('Details') } },
+      stage: { type: 'AlterForm' as const, fields: { label: 'Details' } },
       sections: nodeSubjectAndFilter,
     });
 
@@ -1074,7 +1083,7 @@ describe('the node types a Sociogram shows', () => {
       id: testId('several-types-sociogram'),
       type: 'Sociogram' as const,
       fields: {
-        label: en('Sociogram'),
+        label: 'Sociogram',
         ...(types === undefined ? {} : { subject: { entity: 'node', types } }),
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -1143,7 +1152,7 @@ describe('the node types a Sociogram shows', () => {
               },
               {
                 id: testId('sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [FAMILY_MEMBER, PERSON],
               },
             ],
@@ -1182,7 +1191,7 @@ describe('the node types a Sociogram shows', () => {
   it('adding a type leaves a rule that sorts by node type as it is', async () => {
     const byTypeRule = {
       id: testId('sort-by-type'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(
@@ -1552,7 +1561,7 @@ describe('the node types a Narrative shows', () => {
       id: testId('several-types-narrative'),
       type: 'Narrative' as const,
       fields: {
-        label: en('Narrative'),
+        label: 'Narrative',
         subject: { entity: 'node', types },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { freeDraw: true, allowRepositioning: true },

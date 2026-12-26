@@ -51,7 +51,7 @@ type Stage = Record<string, unknown>;
 const roster = (overrides: Stage = {}): Stage => ({
   id: testId('s1'),
   type: 'NameGeneratorRoster',
-  label: localized('Roster'),
+  label: 'Roster',
   subject,
   dataSource: 'roster_data',
   columnMapping: [
@@ -66,7 +66,7 @@ const roster = (overrides: Stage = {}): Stage => ({
 const nameGenerator = (panels: unknown[]): Stage => ({
   id: testId('s2'),
   type: 'NameGenerator',
-  label: localized('Name generator'),
+  label: 'Name generator',
   subject,
   form: { title: localized('Add a person'), fields: [] },
   prompts: [{ id: testId('p1'), text: localized('Who do you know?') }],
@@ -273,7 +273,7 @@ describe('a column mapped to an option of a categorical attribute', () => {
     const stages = [
       roster({
         columnMapping: optionMapping,
-        searchOptions: { fuzziness: 0.5, matchProperties: [CATEGORY] },
+        sortOptions: { sortOrder: [{ property: CATEGORY, direction: 'asc' }] },
       }),
       nameGenerator([
         panel({
@@ -300,6 +300,32 @@ describe('a column mapped to an option of a categorical attribute', () => {
     expect(
       stages.map((stage) => stageMapsColumnTo(stage, 'person', CATEGORY)),
     ).toEqual([true, true]);
+  });
+
+  it('refuses a roster search by an attribute that is not a Text or Number attribute', () => {
+    expect(
+      findColumnMappingProblems(
+        protocolWith([
+          roster({
+            columnMapping: [
+              { column: 'Name', variable: NAME },
+              { column: 'Age', variable: AGE },
+              { column: 'Category', variable: CATEGORY },
+            ],
+            searchOptions: {
+              fuzziness: 0.5,
+              matchProperties: [NAME, AGE, CATEGORY],
+            },
+          }),
+        ]),
+      ),
+    ).toEqual([
+      {
+        path: ['stages', 0, 'searchOptions', 'matchProperties', 2],
+        message:
+          'Participants can search the roster by the attribute "category", but only Text and Number attributes can be searched. Choose another attribute.',
+      },
+    ]);
   });
 });
 
@@ -412,7 +438,7 @@ describe('findColumnMappingProblems', () => {
             },
             sortOptions: {
               sortOrder: [
-                { property: '*', direction: 'asc' },
+                { function: testId('order'), direction: 'asc' },
                 { property: NAME, direction: 'asc' },
               ],
               sortableProperties: [
@@ -677,11 +703,13 @@ describe('findColumnMappingProblems', () => {
     ]);
   });
 
-  it('leaves a setting that names an attribute that does not exist, or the nomination order outside the sort order, to reference validation', () => {
+  it('leaves a setting that names an attribute that does not exist, and a function of a sort rule, to reference validation', () => {
     const stages = [
       roster({
-        sortOptions: { sortOrder: [{ property: '*', direction: 'asc' }] },
-        searchOptions: { fuzziness: 0.5, matchProperties: ['missing-id', '*'] },
+        sortOptions: {
+          sortOrder: [{ function: testId('order'), direction: 'asc' }],
+        },
+        searchOptions: { fuzziness: 0.5, matchProperties: ['missing-id'] },
       }),
     ];
 
@@ -690,10 +718,7 @@ describe('findColumnMappingProblems', () => {
       validateEntityAttributeReferences(asProtocol(stages)).map((issue) =>
         issue.path.join('.'),
       ),
-    ).toEqual([
-      'stages.0.searchOptions.matchProperties.0',
-      'stages.0.searchOptions.matchProperties.1',
-    ]);
+    ).toEqual(['stages.0.searchOptions.matchProperties.0']);
   });
 
   it('reports a setting that names an attribute that does not exist once, as a missing attribute', () => {

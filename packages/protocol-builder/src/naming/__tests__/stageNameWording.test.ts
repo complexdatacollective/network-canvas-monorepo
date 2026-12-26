@@ -131,6 +131,21 @@ describe('the wording a proposed stage name is made from', () => {
     },
   };
 
+  // The word for several panels, which the interface uses only inside longer
+  // text, such as the button that removes them all.
+  const PANELS: Readonly<Record<string, string>> = {
+    'en': 'panels',
+    'ar': 'اللوحات',
+    'de': 'panels',
+    'es': 'paneles',
+    'fr': 'panneaux',
+    'it': 'pannelli',
+    'nl': 'panelen',
+    'pt-BR': 'painéis',
+    'zh-Hans': '面板',
+    'zh-Hant': '面板',
+  };
+
   it('uses the terms the interface uses for panels, media and how an interview ends', () => {
     const lower = (text: string) => text.toLocaleLowerCase();
     for (const locale of SUPPLIED_LANGUAGES) {
@@ -142,9 +157,12 @@ describe('the wording a proposed stage name is made from', () => {
             [argument]: value,
           }),
         );
-      expect(ask(wording.panels, 'source', 'both')).toContain(
-        lower(catalogText(locale, 'protocolBuilder.nodePanels.fieldLabel')),
-      );
+      const panels = PANELS[locale];
+      if (panels === undefined) throw new Error(`No panels term: ${locale}`);
+      expect(ask(wording.panels, 'source', 'both')).toContain(panels);
+      expect(
+        lower(catalogText(locale, 'protocolBuilder.nodePanels.clearConfirm')),
+      ).toContain(panels);
       for (const [kind, id] of [
         ['image', 'imageLabel'],
         ['video', 'videoLabel'],

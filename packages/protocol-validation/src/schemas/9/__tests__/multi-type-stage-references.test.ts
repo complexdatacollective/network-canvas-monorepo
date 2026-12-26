@@ -13,7 +13,6 @@ import {
   entityAttributeReference,
   getEntityAttributeReferenceDescriptor,
 } from '../entity-attribute-reference.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import {
   getLocalizedStringDescriptor,
   localizedString,
@@ -460,7 +459,7 @@ describe('stage-subject references on stages that run several node types', () =>
       };
     });
 
-    const nodeTypeSortProperty = (stage: Fields) => {
+    const sortByReplacedProperty = (stage: Fields) => {
       const prompt: unknown = Array.isArray(stage.prompts)
         ? stage.prompts[0]
         : undefined;
@@ -468,7 +467,7 @@ describe('stage-subject references on stages that run several node types', () =>
       prompt.bucketSortOrder = [
         {
           id: '0c2b5bd4-8f39-4e33-9d1b-31c4f1e3b8a2',
-          property: NODE_TYPE_SORT_KEY,
+          property: '*',
           direction: 'asc',
         },
       ];
@@ -580,7 +579,7 @@ describe('stage-subject references on stages that run several node types', () =>
     });
 
     it('reports an entry whose stage lists one type', () => {
-      const rejects = ordinalBinWith(nodeTypeSortProperty);
+      const rejects = ordinalBinWith(sortByReplacedProperty);
       expect(issuePathsOf(rejects())).toContain(SORT_PATH.join('.'));
       expect(
         unprovenListedFields({

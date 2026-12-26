@@ -21,7 +21,7 @@ const protocolWith = (
 const finish = (extra: Readonly<Record<string, unknown>> = {}) => ({
   id: 'finish',
   type: 'FinishSession',
-  label: { en: 'Finish' },
+  label: 'Finish',
   ...extra,
 });
 
@@ -30,7 +30,7 @@ describe('a protocol with the wording it shows written out', () => {
     const stored = protocolWith({
       stages: [
         finish({ finishLabel: { en: 'All done', sw: 'Maliza' } }),
-        { id: 'info', type: 'Information', label: { en: 'Welcome' } },
+        { id: 'info', type: 'Information', label: 'Welcome' },
       ],
       interfaceText: { navigation: { back: { de: 'Vorherige Seite' } } },
     });
@@ -82,6 +82,7 @@ describe("Network Canvas's own wording for a text of a protocol", () => {
   });
 
   it('is not given for text Network Canvas does not word', () => {
+    expect(supplied(['stages', 0, 'content'])).toBeUndefined();
     expect(supplied(['stages', 0, 'label'])).toBeUndefined();
     expect(supplied(['stages', 3, 'finishLabel'])).toBeUndefined();
     expect(

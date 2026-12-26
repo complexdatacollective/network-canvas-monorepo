@@ -10,7 +10,6 @@ import {
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-values.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
@@ -34,7 +33,7 @@ const PROMPT_FIELDS: Record<CensusType, Fields> = {
 
 // The base protocol's name generator followed by a census of `stageType`,
 // asking `prompts` about the `knows` edge type with the given settings, and
-// with the given stage `conditions`. Each prompt asks about `types` unless
+// with the given stage `conditions` and `functions`. Each prompt asks about `types` unless
 // its settings say otherwise: a Dyad Census or Tie Strength Census prompt as
 // its node types, and a One-to-Many prompt as its focal and listed types.
 const NICKNAME = testVariableId('nickname');
@@ -45,12 +44,14 @@ const censusProtocol = ({
   prompts = [{}],
   knows = {},
   conditions,
+  functions,
 }: {
   stageType: CensusType;
   types?: string[];
   prompts?: Fields[];
   knows?: Fields;
   conditions?: Fields;
+  functions?: Fields;
 }) => {
   const base = createBaseProtocol();
   const [nameGenerator] = base.stages;
@@ -67,6 +68,11 @@ const censusProtocol = ({
             [NICKNAME]: { name: 'Nickname', type: 'text' },
           },
         },
+        place: {
+          ...base.codebook.node.colleague,
+          name: 'Place',
+          variables: {},
+        },
       },
       edge: {
         ...base.codebook.edge,
@@ -78,9 +84,10 @@ const censusProtocol = ({
       {
         id: testId('census'),
         type: stageType,
-        label: localized('Census'),
+        label: 'Census',
         ...CENSUS_FIELDS[stageType],
         ...(conditions !== undefined && { conditions }),
+        ...(functions !== undefined && { functions }),
         prompts: prompts.map((fields, index) => ({
           id: testId(`census prompt ${index}`),
           text: localized(`Prompt ${index}`),
@@ -108,7 +115,7 @@ const sortRule = (type: string, property: string) => ({
 
 const nodeTypeRule = (order: string[]) => ({
   id: testId(`sort node type ${order.join(' ')}`),
-  property: NODE_TYPE_SORT_KEY,
+  contextual: 'nodeType',
   order,
 });
 
@@ -317,11 +324,11 @@ describe('a census prompt about several node types', () => {
         {
           bucketSortOrder: [
             sortRule('colleague', 'department'),
-            nodeTypeRule(['person', 'person']),
+            nodeTypeRule(['person']),
           ],
           binSortOrder: [
             sortRule('colleague', 'colleagueName'),
-            nodeTypeRule(['person', 'person']),
+            nodeTypeRule(['person']),
           ],
         },
       ],
@@ -336,9 +343,10 @@ describe('a census prompt about several node types', () => {
         message: `A sort rule is about node type "Colleague", which is not one of the ${side} node types of this prompt.`,
       });
       expect(issues).toContainEqual({
-        path: `stages.1.prompts.0.${rulesKey}.1.order.1`,
+        path: `stages.1.prompts.0.${rulesKey}.1.contextual`,
         code: 'custom',
-        message: 'A sort rule lists node type "Person" more than once.',
+        message:
+          'This sort rule is by node type, but the list that it sorts has only one node type. Remove this rule.',
       });
     }
     expect(
@@ -357,11 +365,10 @@ describe('a census prompt about several node types', () => {
     ).toEqual([]);
   });
 
-  // A sort rule's attribute is not checked for existence (a node may not
-  // have it yet, and `*` sorts by nomination order), so what a two-type stage
-  // must not lose is the row's own type: each rule's attribute is judged
-  // against the type its row names, and a row about a type that the prompt
-  // does not ask about is refused.
+  // A sort rule's attribute is not checked for existence (it may have been
+  // deleted), so what a two-type stage must not lose is the row's own type:
+  // each rule's attribute is judged against the type its row names, and a row
+  // about a type that the prompt does not ask about is refused.
   it('rejects an unknown variable on every per-type row of a two-type One-to-Many', () => {
     const protocol = censusProtocol({
       stageType: 'OneToManyDyadCensus',
@@ -427,7 +434,7 @@ describe('a census prompt about several node types', () => {
       path: 'stages.1.prompts.0.text.en',
       code: 'custom',
       message:
-        'This wording cannot use an attribute of the first node of the pair, because this prompt asks about several node types, so only the label of the first node of the pair can be shown.',
+        'This wording cannot use an attribute of the first node of the pair, because this prompt asks about several node types, so none of the attributes of the first node of the pair can be shown.',
     });
     // Each prompt is judged by its own node types.
     expect(
@@ -482,15 +489,26 @@ describe('a census prompt about several node types', () => {
     ).toEqual([]);
   });
 
-  it('accepts an edge-count condition about focal on a two-type census', () => {
+  it('accepts a condition by the number of edges of the focal node on a two-type census', () => {
+    const NUMBER_OF_EDGES = testId('number of edges');
+    const functions = {
+      [NUMBER_OF_EDGES]: {
+        function: 'numberOfEdges',
+        about: 'focal',
+        edgeType: testTypeId('knows'),
+      },
+    };
     const conditions = {
       [conditionId]: {
-        about: 'focal',
         rules: [
           {
             id: testId('census rule'),
-            type: 'edge',
-            options: { type: 'knows', count: 'GREATER_THAN', value: 1 },
+            type: 'function',
+            options: {
+              function: NUMBER_OF_EDGES,
+              operator: 'GREATER_THAN',
+              value: 1,
+            },
           },
         ],
       },
@@ -500,6 +518,7 @@ describe('a census prompt about several node types', () => {
         stageType: 'OneToManyDyadCensus',
         prompts: [{ text: textWithCondition }],
         conditions,
+        functions,
       }),
     ).toEqual([]);
   });
@@ -729,8 +748,8 @@ describe('the focal and listed node types of a One-to-Many prompt', () => {
 
   it('sorts the focal nodes by focal node types and the listed nodes by listed node types', () => {
     const issues = oneToMany({
-      focalTypes: ['person'],
-      listedTypes: ['colleague'],
+      focalTypes: ['person', 'place'],
+      listedTypes: ['colleague', 'place'],
       bucketSortOrder: [
         sortRule('colleague', 'department'),
         nodeTypeRule(['person', 'colleague']),

@@ -8,6 +8,10 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -24,7 +28,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import NameGeneratorPromptsSection from '../NameGeneratorPromptsSection.tsx';
 
 const CONTACTED = testVariableId('contacted');
@@ -217,7 +220,7 @@ describe("a name generator's prompts", () => {
       dialog.getByRole('button', { name: 'Add new attribute to assign' }),
     );
     await chooseStamp(harness, dialog, HIGHLIGHTED);
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -405,7 +408,7 @@ describe("a name generator's prompts", () => {
       within(stampPicker(dialog)).getByText('nominated_early'),
     ).toBeInTheDocument();
 
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -556,7 +559,7 @@ describe("a name generator's prompts", () => {
       }),
     );
     await expectWindowClosed(window);
-    await harness.user.click(dialog.getByRole('radio', { name: 'True' }));
+    await harness.user.click(dialog.getByRole('radio', { name: 'true' }));
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -584,14 +587,14 @@ describe("a name generator prompt's preview", () => {
   /**
    * The preview reads a prompt as the participant will, with each set of
    * versions folded into the pill of the value that chooses between them. The
-   * inline logic here chooses by a condition of the stage, so the preview can
+   * conditional text here chooses by a condition of the stage, so the preview can
    * only name it if the section reads the stage's conditions.
    */
-  it('shows inline logic as the pill of its versions', async () => {
+  it('shows conditional text as the pill of its versions', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
     const named = testId('condition/named');
     const sentence = (people: string) =>
-      `Who did you see **{now}**? Name the ${people} you saw.`;
+      `Who did you see **{today}**? Name the ${people} you saw.`;
     renderStageEditor({
       stage: {
         type,
@@ -623,12 +626,12 @@ describe("a name generator prompt's preview", () => {
 
     // The logic is drawn as the pill of its versions, as the editor draws it.
     const logic = await waitFor(() => {
-      const pill = document.querySelector('[data-inline-logic-summary]');
+      const pill = document.querySelector('[data-conditional-text-summary]');
       expect(pill).not.toBeNull();
       return pill;
     });
     expect(logic).toHaveTextContent(/Name the friends you saw\./);
     expect(logic).toHaveTextContent(/Name the people you saw\./);
-    expect(screen.queryByText(/\{(now|condition_)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{(today|condition_)/)).not.toBeInTheDocument();
   });
 });

@@ -21,8 +21,8 @@ to ship."
 
 1. **Visual baselines — assess only.** Run the classifier and diff inspection
    from `preparing-e2e-visual-baselines` ("Determine affected suites") to
-   decide whether the branch can move any Architect, Interview, or Interviewer
-   PNG baseline. **Never generate PNGs locally — not natively and not in the
+   decide whether the branch can move any Architect, Interview, Interviewer, or
+   Fresco PNG baseline. **Never generate PNGs locally — not natively and not in the
    pinned Docker image.** Canonical baselines come only from the
    `Regenerate E2E Visual Snapshots` GitHub Actions workflow: an arm64 host
    runs the amd64 image under emulation and rasterises different pixels, so a

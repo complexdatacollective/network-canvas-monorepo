@@ -149,6 +149,9 @@ export default function InterviewClient({
       requestedLocales={requestedLocales}
       payload={payload}
       currentStep={currentStep}
+      // The address can name another step, which is checked against skip
+      // logic when the interview opens.
+      storedStep={initialStep}
       onStepChange={onStepChange}
       onSync={onSync}
       onFinish={onFinish}

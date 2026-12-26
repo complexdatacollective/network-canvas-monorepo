@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type AttributeDynamicValueRole,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
+  optionCaseKey,
   type LabelledDynamicValueRole,
 } from '@codaco/protocol-validation';
+import {
+  dynamicAttributeName,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 
 import { enIntl } from '../../../testing/i18n.ts';
-import { testId } from '../../../testing/testId.ts';
 import { namingFor } from '../valueNaming.ts';
 
 const NICKNAME = testId('dynamic/nickname');
@@ -32,7 +38,7 @@ const context: DynamicValueSiteContext = {
   dynamicAttributesFor: (role) =>
     role === 'edge' || role === 'ego'
       ? undefined
-      : { [NICKNAME]: { name: 'Nickname' } },
+      : { [NICKNAME]: { name: 'Nickname', type: 'text' } },
 };
 
 const naming = namingFor(enIntl, { context });
@@ -40,21 +46,19 @@ const naming = namingFor(enIntl, { context });
 const read = (name: string) =>
   presentationalTextValue(naming.recordedLabel(name));
 
-describe('the names of a node’s Label and dynamic attributes', () => {
+describe('the names of a node’s label and dynamic attributes', () => {
   it.each<readonly [LabelledDynamicValueRole, string]>([
-    ['node', 'Label'],
-    ['dyadSource', 'First node: Label'],
-    ['dyadTarget', 'Second node: Label'],
-    ['edgeFrom', 'First node: Label'],
-    ['edgeTo', 'Second node: Label'],
-  ])('names the Label of %s as “%s”', (role, shown) => {
+    ['node', 'label'],
+    ['dyadSource', 'First node: label'],
+    ['dyadTarget', 'Second node: label'],
+    ['edgeFrom', 'First node: label'],
+    ['edgeTo', 'Second node: label'],
+  ])('names the label of %s as “%s”', (role, shown) => {
     const name = dynamicValueNameFor({ kind: 'label', role });
     expect(read(name)).toBe(shown);
-    // Drawn as the dynamic attribute that it is.
-    expect(naming.pillFor(name)).toMatchObject({
-      name: shown,
-      kind: 'dynamic',
-    });
+    const pill = naming.pillFor(name);
+    expect(pill).toMatchObject({ name: shown, kind: 'label' });
+    expect(pill).not.toHaveProperty('dynamic');
   });
 
   it.each<readonly [AttributeDynamicValueRole, string]>([
@@ -71,7 +75,11 @@ describe('the names of a node’s Label and dynamic attributes', () => {
       });
       expect(read(name)).toBe(shown);
       const pill = naming.pillFor(name);
-      expect(pill).toMatchObject({ name: shown, kind: 'dynamic' });
+      expect(pill).toMatchObject({
+        name: shown,
+        kind: 'text',
+        dynamic: true,
+      });
       expect(pill).not.toHaveProperty('missing');
     },
   );
@@ -83,10 +91,34 @@ describe('the names of a node’s Label and dynamic attributes', () => {
       id: GONE,
     });
     expect(read(name)).toBe('Deleted dynamic attribute');
-    expect(naming.pillFor(name)).toMatchObject({
-      kind: 'dynamic',
-      missing: true,
-    });
+    const pill = naming.pillFor(name);
+    expect(pill).toMatchObject({ missing: true });
+    // Nothing says what type it had.
+    expect(pill).not.toHaveProperty('kind');
+  });
+});
+
+describe('the names of a dynamic attribute that the place does not offer', () => {
+  it('names one that a node type in the codebook has by its name', () => {
+    const named = namingFor(enIntl, {
+      context,
+      codebook: {
+        node: {
+          [testId('type/person')]: nodeTypeFixture({
+            name: 'Person',
+            dynamicAttributes: {
+              [GONE]: {
+                name: 'Age',
+                type: 'number',
+                value: { value: functionName(testId('function/age')) },
+              },
+            },
+          }),
+        },
+      },
+    }).pillFor(dynamicAttributeName('node', GONE));
+    expect(named).toMatchObject({ name: 'Age', kind: 'number', dynamic: true });
+    expect(named).not.toHaveProperty('missing');
   });
 });
 
@@ -95,15 +127,11 @@ describe('the names of the uses of functions', () => {
   const LETTERS = testId('function/letters');
   const FIND = testId('function/find');
   const functions = {
-    [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+    [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' },
     [LETTERS]: {
       function: 'firstLetters',
       from: {
-        value: dynamicValueNameFor({
-          kind: 'dynamicAttribute',
-          role: 'dyadTarget',
-          id: NICKNAME,
-        }),
+        value: dynamicAttributeName('dyadTarget', NICKNAME),
       },
       count: { number: 2 },
     },
@@ -116,38 +144,91 @@ describe('the names of the uses of functions', () => {
   const withFunctions = namingFor(enIntl, {
     context: { ...context, functions },
   });
-  const name = (id: string) => dynamicValueNameFor({ kind: 'function', id });
 
   it.each([
-    [NUMBER, 'First node: Node number'],
+    [NUMBER, 'First node: Number of edges (any type)'],
     [LETTERS, 'First letters (Second node: Nickname, 2)'],
     [FIND, 'Find attribute (name)'],
   ])('names %s with its settings, as “%s”', (id, shown) => {
-    expect(presentationalTextValue(withFunctions.recordedLabel(name(id)))).toBe(
-      shown,
-    );
-    expect(withFunctions.pillFor(name(id))).toMatchObject({
+    expect(
+      presentationalTextValue(withFunctions.recordedLabel(functionName(id))),
+    ).toBe(shown);
+    expect(withFunctions.pillFor(functionName(id))).toMatchObject({
       name: shown,
       kind: 'function',
     });
   });
 
   it('names a use that the owner no longer declares as deleted', () => {
-    expect(read(name(NUMBER))).toBe('Deleted function');
-    expect(naming.pillFor(name(NUMBER))).toMatchObject({
+    expect(read(functionName(NUMBER))).toBe('Deleted function');
+    expect(naming.pillFor(functionName(NUMBER))).toMatchObject({
       kind: 'function',
       missing: true,
     });
   });
+});
 
-  it('draws Today’s date as a function, and the interview’s other values as text', () => {
-    expect(naming.pillFor('now')).toMatchObject({
+describe('the names of contextual attributes', () => {
+  const PERSON = testId('type/person');
+  const named = namingFor(enIntl, {
+    context,
+    codebook: { node: { [PERSON]: nodeTypeFixture({ name: 'Person' }) } },
+  });
+
+  it('are pills of their type with the mark, which say which node of a pair they are of', () => {
+    expect(named.pillFor('today')).toMatchObject({
       name: 'Today’s date',
-      kind: 'function',
+      kind: 'datetime',
+      contextual: true,
     });
-    expect(naming.pillFor('protocolName')).toMatchObject({
-      name: 'Protocol name',
-      kind: 'text',
+    expect(named.pillFor('dyadTarget_number')).toMatchObject({
+      name: 'Second node: Node number',
+      kind: 'number',
+      contextual: true,
     });
   });
+
+  it('name each answer of the node type by the name of the type', () => {
+    expect(
+      named.answerLabel('dyadSource_type', optionCaseKey(PERSON)),
+    ).toMatchObject({ text: 'Person' });
+  });
+});
+
+it('names an edge type by its id where it has no name', () => {
+  const { edgeTypeName } = namingFor(enIntl, {
+    context,
+    codebook: {
+      edge: {
+        friend: { name: 'Friend', color: 'edge-color-seq-1' },
+        unnamed: { name: '', color: 'edge-color-seq-1' },
+      },
+      // A node type's key is never read as an edge type's.
+      node: { person: nodeTypeFixture({ name: 'Person' }) },
+    },
+  });
+  expect(['friend', 'unnamed', 'gone', 'person'].map(edgeTypeName)).toEqual([
+    'Friend',
+    'unnamed',
+    'gone',
+    'person',
+  ]);
+});
+
+// The schema accepts an empty name, which would leave a gap in a sentence.
+it('names a node type by its id where it has no name', () => {
+  const { nodeTypeName } = namingFor(enIntl, {
+    context,
+    codebook: {
+      node: {
+        person: nodeTypeFixture({ name: 'Person' }),
+        unnamed: nodeTypeFixture({ name: '' }),
+      },
+    },
+  });
+  expect(['person', 'unnamed', 'gone'].map(nodeTypeName)).toEqual([
+    'Person',
+    'unnamed',
+    'gone',
+  ]);
 });

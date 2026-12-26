@@ -5,8 +5,9 @@ import {
   type DynamicTextPart,
   type DynamicValueFormatters as TextFormatters,
   encryptionOf,
+  type InterviewValues,
+  type LogicSources,
   resolveTextParts,
-  type TextSources,
 } from '@codaco/network-query';
 import {
   ASCII_PUNCTUATION,
@@ -15,10 +16,8 @@ import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
   inlineMarkdownText,
-  type IntrinsicDynamicValue,
   type LocaleTag,
   markdownTree,
-  type Variable,
 } from '@codaco/protocol-validation';
 import {
   boundedCache,
@@ -31,11 +30,11 @@ export type { DynamicTextPart } from '@codaco/network-query';
 /**
  * Everything a stage's text can show at one place in the interview: what
  * logic reads there (`LogicSources`: the values the interview itself knows,
- * the attributes of each entity on screen, with the codebook variables that
- * describe them, its entity type, the label each node on screen shows, and
- * the conditions and functions the text can read), the codebook, whose
- * entity types' dynamic attributes text shows, and the network that
- * functions read. Text names each of these directly (see
+ * the attributes of each entity on screen, its entity type, the label each
+ * node on screen shows, the conditions and functions the text can read, the
+ * codebook, whose variables describe the attributes and whose dynamic
+ * attributes and Labels are read, and the network and today's date, which
+ * functions read). Text names each of these directly (see
  * `parseDynamicValueName`). Built by `DynamicValueScope`; a role with no
  * attributes or label is not on screen, so a value about it reads as
  * missing.
@@ -47,12 +46,9 @@ export type { DynamicTextPart } from '@codaco/network-query';
  * the answer does (`resolveDynamicText`). `withDynamicValueEntities` binds
  * it to the entities as `readAttribute`.
  */
-export type DynamicValueSources = TextSources &
+export type DynamicValueSources = LogicSources &
   Readonly<{
-    intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
-    variablesFor: (
-      role: DynamicValueRole,
-    ) => Readonly<Record<string, Variable>> | undefined;
+    interviewValues: InterviewValues;
     readStoredAttribute?: (
       sources: DynamicValueSources,
       role: DynamicValueRole,
@@ -113,7 +109,7 @@ const referencesIn: (message: string) => readonly DynamicValueReference[] =
  * values (see `isolatedText`), part by part: the items of a list are parts
  * that share one name, and each of them keeps its own direction, so an
  * English name after an Arabic one in an English sentence is decided on its
- * own. Wording (a dynamic attribute or Label) is the researcher's text in the
+ * own. Wording (a node's Label) is the researcher's text in the
  * sentence's own language, so it is not isolated itself: it shows its words
  * without markup, as its `text` does, with the values it shows isolated in
  * turn.
@@ -461,8 +457,8 @@ export const markdownSource = ({
   const dropped = valuesInAttributes(parts);
   return joinMarkdownParts(parts, (part, index) => {
     if (dropped.has(index)) return '';
-    // A dynamic attribute's version is the researcher's markdown, with its
-    // own values written as text.
+    // A Label is the researcher's markdown, with its own values written as
+    // text.
     return part.wording === true
       ? markdownSource({ text: part.text, parts: part.parts })
       : literalMarkdown(part.text);

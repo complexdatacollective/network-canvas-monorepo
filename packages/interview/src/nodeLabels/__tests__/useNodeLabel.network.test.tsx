@@ -11,7 +11,13 @@ import {
   type Label,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  conditionName,
+  dynamicAttributeName,
+  formOf,
+  functionName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -27,7 +33,12 @@ import {
   useNodeLabel,
   useNodeLabeller,
 } from '../../interfaces/Anonymisation/useNodeLabel';
-import { addEdge, addNode, deleteNode } from '../../store/modules/session';
+import {
+  addEdge,
+  addNode,
+  deleteEdge,
+  deleteNode,
+} from '../../store/modules/session';
 import { store as createStore } from '../../store/store';
 
 const PLACE = testTypeId('place');
@@ -44,10 +55,6 @@ const NAME = dynamicValueNameFor({
 });
 
 const conditionId = (label: string) => testId(`condition ${label}`);
-
-/** The name text gives the condition called `label`. */
-const conditionName = (label: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId: conditionId(label) });
 
 const place = (
   id: string,
@@ -73,15 +80,17 @@ const variables = {
 } as const;
 
 /**
- * A store whose place type has `own` over the default Label (none: the
- * default Label), and whose road type has the default Label.
+ * A store whose place type has `own` over the starting Label (none: the
+ * starting Label), and whose road type has the starting Label.
  */
 function storeWith(
   own: Partial<NodeDefinition>,
   nodes: NcNode[],
   edges: NcEdge[] = [],
+  interview?: Codebook['interview'],
 ) {
   const codebook: Codebook = {
+    ...(interview && { interview }),
     node: {
       [PLACE]: { ...nodeTypeFixture({ name: 'Place', variables }), ...own },
       [ROAD]: nodeTypeFixture({ name: 'Road', variables }),
@@ -114,7 +123,7 @@ function storeWith(
         {
           id: testId('stage-1'),
           type: 'NameGenerator',
-          label: { en: 'Name generator' },
+          label: 'Name generator',
           subject: { entity: 'node', types: [PLACE] },
           form: {
             title: { en: 'Add a place' },
@@ -162,19 +171,27 @@ const edgeRule = (id: string, options: Record<string, unknown>) => ({
   rules: [{ type: 'edge' as const, id: testId(id), options }],
 });
 
+const EDGES = testId('function edges');
+
 /**
  * A Label that marks a place with an edge with 🔗, and a place with an edge
  * of the near type with 📍, before its name.
  */
 const CONNECTED_LABEL = {
   label: {
-    en: `{${conditionName('near')}, select, true {📍 {${NAME}}} other {{${conditionName('linked')}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
+    en: `{${conditionName(conditionId('near'))}, select, true {📍 {${NAME}}} other {{${conditionName(conditionId('linked'))}, select, true {🔗 {${NAME}}} other {{${NAME}}}}}}`,
   } satisfies Label,
+  functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
   conditions: {
-    [conditionId('linked')]: edgeRule('r1', {
-      count: 'GREATER_THAN',
-      value: 0,
-    }),
+    [conditionId('linked')]: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('r1'),
+          options: { function: EDGES, operator: 'GREATER_THAN', value: 0 },
+        },
+      ],
+    },
     [conditionId('near')]: edgeRule('r2', { type: NEAR, operator: 'EXISTS' }),
   },
 } as unknown as Partial<NodeDefinition>;
@@ -239,6 +256,74 @@ describe('a label that reads the order of the nodes', () => {
   });
 });
 
+describe('a label that shows a number that the interview counts', () => {
+  const ROADS = testId('dynamic roads');
+  const NUMBER_OF_ROADS = testId('function number of roads');
+  const roads = dynamicValueNameFor({
+    kind: 'interviewDynamicAttribute',
+    id: ROADS,
+  });
+  const interview: Codebook['interview'] = {
+    functions: {
+      [NUMBER_OF_ROADS]: { function: 'numberOfNodes', nodeType: ROAD },
+    },
+    dynamicAttributes: {
+      [ROADS]: {
+        name: 'roads',
+        type: 'number',
+        value: {
+          value: functionName(NUMBER_OF_ROADS),
+        },
+      },
+    },
+  };
+  const a = place('a', { [NAME_VAR]: 'Harbour' });
+  const addNodeOfType = async (store: TestStore, type: string, id: string) =>
+    act(async () => {
+      await store.dispatch(
+        addNode({
+          type,
+          modelData: { [entityPrimaryKeyProperty]: id },
+          currentStep: 0,
+        }),
+      );
+    });
+
+  it('follows the number, and is not redrawn for a node that it does not count', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const label = renderLabel(store, a);
+    expect(label.result.current).toBe('Harbour, 0 roads');
+    const before = label.renders();
+
+    await addNodeOfType(store, PLACE, 'b');
+    expect(label.renders()).toBe(before);
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(label.result.current).toBe('Harbour, 1 roads');
+  });
+
+  it('follows the number in something that labels many nodes at once', async () => {
+    const store = storeWith(
+      { label: { en: `{${NAME}}, {${roads}} roads` } },
+      [a],
+      [],
+      interview,
+    );
+    const { result } = renderHook(() => useNodeLabeller(() => undefined), {
+      wrapper: wrapperFor(store),
+    });
+    expect(result.current(a)).toBe('Harbour, 0 roads');
+
+    await addNodeOfType(store, ROAD, 'r');
+    expect(result.current(a)).toBe('Harbour, 1 roads');
+  });
+});
+
 describe('a label that follows how its node is connected', () => {
   const a = place('a', { [NAME_VAR]: 'A' });
   const b = place('b', { [NAME_VAR]: 'B' });
@@ -293,5 +378,75 @@ describe('a label that follows how its node is connected', () => {
       'D',
       'Node 1',
     ]);
+  });
+});
+
+describe('a label that shows how many edges its node has', () => {
+  const TIES = testId('dynamic ties');
+  const NEAR_EDGES = testId('function near edges');
+  const a = place('a', { [NAME_VAR]: 'A' });
+  const b = place('b', { [NAME_VAR]: 'B' });
+  const c = place('c', { [NAME_VAR]: 'C' });
+
+  /** A place type that counts edges of the near type and of any type. */
+  const counting = (label: string): Partial<NodeDefinition> => ({
+    label: { en: label },
+    functions: {
+      [EDGES]: { function: 'numberOfEdges', about: 'node' },
+      [NEAR_EDGES]: {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: NEAR,
+      },
+    },
+    dynamicAttributes: {
+      [TIES]: {
+        name: 'ties',
+        type: 'number',
+        value: { value: functionName(NEAR_EDGES) },
+      },
+    },
+  });
+  const join = (store: TestStore, from: string, to: string, type: string) =>
+    act(async () => {
+      await store.dispatch(addEdge({ from, to, type, currentStep: 0 }));
+    });
+
+  it.each([
+    ['itself', `{${functionName(NEAR_EDGES)}}`],
+    ['through a dynamic attribute', `{${dynamicAttributeName('node', TIES)}}`],
+  ])(
+    'follows the edges that it counts, and is not redrawn for any other: %s',
+    async (_how, shown) => {
+      const store = storeWith(counting(`{${NAME}} ${shown}`), [a, b, c]);
+      const labelOfA = renderLabel(store, a);
+      expect(labelOfA.result.current).toBe('A 0');
+
+      const before = labelOfA.renders();
+      await join(store, 'b', 'c', NEAR);
+      await join(store, 'a', 'c', FAR);
+      expect(labelOfA.renders()).toBe(before);
+
+      await join(store, 'b', 'a', NEAR);
+      expect(labelOfA.result.current).toBe('A 1');
+    },
+  );
+
+  it('follows an edge that is deleted, and one of any type', () => {
+    const store = storeWith(
+      counting(`{${functionName(EDGES)}} {${functionName(NEAR_EDGES)}}`),
+      [a, b, c],
+      [edge('1', 'a', 'b', FAR), edge('2', 'c', 'a', NEAR)],
+    );
+    const labelOfA = renderLabel(store, a);
+    expect(labelOfA.result.current).toBe('2 1');
+    act(() => {
+      store.dispatch(deleteEdge('1'));
+    });
+    expect(labelOfA.result.current).toBe('1 1');
+    act(() => {
+      store.dispatch(deleteEdge('2'));
+    });
+    expect(labelOfA.result.current).toBe('0 0');
   });
 });

@@ -10,12 +10,17 @@
  * `undefined`. Define and read the property as the object's own instead.
  */
 
-/** The object's own value under `key`, or `undefined` when it has none. */
+/**
+ * The object's own value under `key`, or `undefined` when it has none, or when
+ * there is no object or no key.
+ */
 export function readOwnProperty<Value>(
-  target: Readonly<Record<string, Value>>,
-  key: string,
+  target: Readonly<Record<string, Value>> | undefined,
+  key: string | undefined,
 ): Value | undefined {
-  return Object.hasOwn(target, key) ? target[key] : undefined;
+  return target !== undefined && key !== undefined && Object.hasOwn(target, key)
+    ? target[key]
+    : undefined;
 }
 
 /** Sets `key` as the object's own property, whatever the key. */

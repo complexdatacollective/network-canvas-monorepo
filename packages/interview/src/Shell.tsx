@@ -20,6 +20,7 @@ import { Provider, useSelector } from 'react-redux';
 import { AppMessage } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import useHasHydrated from '@codaco/fresco-ui/hooks/useHasHydrated';
 import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
@@ -36,6 +37,7 @@ import RefusedWriteDialog from './components/RefusedWriteDialog';
 import {
   StageChromeBottomRow,
   StageChromeProvider,
+  stageFade,
 } from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
@@ -59,19 +61,17 @@ import type {
   SyncHandler,
 } from './contract/types';
 import { DecryptLockedAnswers } from './dynamicValues/DecryptLockedAnswers';
-import {
-  InterviewDynamicValues,
-  StageDynamicValues,
-} from './dynamicValues/DynamicValueScope';
+import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 import { navigationMessages } from './i18n/navigationMessages';
 import { CompletedInterview } from './interfaces/FinishSession/FinishSession';
 import { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
+import { storeLocalePreference } from './localization/localePreferenceStorage';
 import {
-  readStoredLocalePreference,
-  storeLocalePreference,
-} from './localization/localePreferenceStorage';
+  interviewLanguageAtOpening,
+  openingLocalePreference,
+} from './localization/openingLanguage';
 import {
   ProtocolLocalizationProvider,
   useProtocolLocale,
@@ -89,6 +89,7 @@ import {
 import {
   getLocalePreference,
   localePreferenceRestored,
+  requestedLocalesStated,
   setLocalePreference,
 } from './store/modules/ui';
 import { store, useAppDispatch, type RootState } from './store/store';
@@ -98,6 +99,7 @@ import {
   InterviewToastProvider,
   InterviewToastViewport,
 } from './toast/InterviewToast';
+import { interviewDate } from './utils/interviewDate';
 
 // `interface` is required (not `type`) so this declaration MERGES with the
 // global Window from lib.dom.d.ts instead of replacing it. Exposes the live
@@ -135,6 +137,7 @@ type InterviewProps = {
   initialTextScale?: number;
   onTextScaleChange?: (scale: number) => void;
   initialStageOverrideIndex?: number;
+  storedStep?: number;
   reviewMode?: boolean;
 };
 
@@ -144,6 +147,7 @@ type ChromeStyle = TextScaleStyle & {
   '--interview-top-start': string;
   '--interview-bottom-row': string;
   '--interview-bottom-row-full': string;
+  '--interview-bottom-gap': string;
 };
 
 /**
@@ -293,6 +297,7 @@ function ActiveInterview({
   textScale,
   onTextScaleChange,
   initialStageOverrideIndex,
+  storedStep,
   reviewMode,
 }: InterviewProps & {
   textScale: number;
@@ -316,7 +321,7 @@ function ActiveInterview({
     disableMoveBackward,
     pulseNext,
     progress,
-  } = useInterviewNavigation(initialStageOverrideIndex, reviewMode);
+  } = useInterviewNavigation(initialStageOverrideIndex, reviewMode, storedStep);
   const promptIndex = useSelector(getPromptIndex);
 
   useStageNavigationAnalytics({
@@ -344,6 +349,8 @@ function ActiveInterview({
   // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
   //   open drawer or a tall bottom-start control, for content that moves
   //   up out of their way.
+  // - `--interview-bottom-gap`: the space under that row, for a stage
+  //   whose content ends level with the navigation cluster.
   const [topRowHeight, setTopRowHeight] = useState(0);
   const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
   const [clusterHeight, setClusterHeight] = useState(0);
@@ -357,10 +364,12 @@ function ActiveInterview({
         : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
     '--interview-bottom-row': hideNavigation
       ? '0px'
-      : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
+      : `calc(${clusterHeight}px + var(--spacing-base) * 4 + var(--interview-bottom-gap))`,
     '--interview-bottom-row-full': hideNavigation
       ? '0px'
       : `${bottomRowHeight}px`,
+    '--interview-bottom-gap':
+      'calc(var(--spacing-base) * 4 + env(safe-area-inset-bottom))',
   };
 
   // The interview's language boundary. Everything the Shell renders (stage,
@@ -425,7 +434,7 @@ function ActiveInterview({
                         animate="animate"
                         exit="exit"
                         variants={variants}
-                        transition={{ duration: 0.5 }}
+                        transition={stageFade}
                       >
                         <div
                           className="relative flex size-full flex-col items-center justify-center"
@@ -507,6 +516,51 @@ function ActiveInterview({
 }
 
 /**
+ * Puts what decides the interview's language into the store. Rules compare the
+ * language, and the first arrival at a stage is judged by skip logic in a layout
+ * effect, once. React runs the layout effects of an earlier sibling, and of
+ * everything inside it, before those of a later one, so this is rendered before
+ * the interview: its language is then in the store before anything in the
+ * interview reads the route. It renders nothing.
+ *
+ * The participant's choice is not interview data, and no host stores it. A
+ * choice made earlier in this tab (before a reload, or before leaving and
+ * resuming) comes back from the tab's sessionStorage, if the protocol still
+ * declares it. It is read after mount, so a server render and its hydration
+ * agree, but before the browser paints, so the language does not visibly
+ * change once the interview is on screen.
+ */
+function InterviewLanguageInputs({
+  requestedLocales,
+  statedLocale,
+}: {
+  requestedLocales: readonly string[];
+  statedLocale: string | undefined;
+}) {
+  const dispatch = useAppDispatch();
+  const localization = useSelector(getProtocolLocalization);
+  const interviewId = useSelector(getInterviewId);
+
+  useLayoutEffect(() => {
+    dispatch(requestedLocalesStated(requestedLocales));
+  }, [dispatch, requestedLocales]);
+
+  // A language that the host states replaces the preference in the store, as a
+  // language chooser stage does, so nothing remounts and unsaved input stays.
+  // Only a change of the host's statement applies: the participant can still
+  // state another in between.
+  useLayoutEffect(() => {
+    dispatch(
+      localePreferenceRestored(
+        openingLocalePreference({ interviewId, localization, statedLocale }),
+      ),
+    );
+  }, [dispatch, interviewId, localization, statedLocale]);
+
+  return null;
+}
+
+/**
  * Connects the interview's language to it: negotiated once, from the
  * protocol's languages, and changed through the store when the participant
  * (or the host) states another. The interview's built-in messages are
@@ -533,20 +587,6 @@ function InterviewLocalization({
   const interviewId = useSelector(getInterviewId);
   const localePreference = useSelector(getLocalePreference);
 
-  // The participant's choice is not interview data, and no host stores it.
-  // A choice made earlier in this tab (before a reload, or before leaving and
-  // resuming) comes back from the tab's sessionStorage, if the protocol still
-  // declares it. Read after mount, so a server render and its hydration
-  // agree, but before the browser paints, so the language does not visibly
-  // change once the interview is on screen.
-  useLayoutEffect(() => {
-    dispatch(
-      localePreferenceRestored(
-        readStoredLocalePreference(interviewId, localization.locales),
-      ),
-    );
-  }, [dispatch, interviewId, localization.locales]);
-
   const reportLocalePreference = useEffectEvent((locale: string) => {
     onLocalePreferenceChange?.(locale);
   });
@@ -555,17 +595,6 @@ function InterviewLocalization({
     storeLocalePreference(interviewId, localePreference);
     reportLocalePreference(localePreference);
   }, [interviewId, localePreference]);
-
-  // A language the host states replaces the held preference in the store, as
-  // a language chooser stage does, so nothing remounts and unsaved input
-  // stays. Only a change of the host's statement applies: the participant can
-  // still state another in between. A language the protocol does not declare
-  // is not a preference it can hold.
-  useEffect(() => {
-    if (statedLocale === undefined) return;
-    if (!localization.locales.includes(statedLocale)) return;
-    dispatch(setLocalePreference(statedLocale));
-  }, [dispatch, statedLocale, localization.locales]);
 
   const handleLocalePreferenceChange = useCallback(
     (locale: string) => dispatch(setLocalePreference(locale)),
@@ -581,11 +610,15 @@ function InterviewLocalization({
         localePreference={localePreference}
         onLocalePreferenceChange={handleLocalePreferenceChange}
       >
-        <InterviewDynamicValues>
+        <InterviewLanguageInputs
+          requestedLocales={requestedLocales}
+          statedLocale={statedLocale}
+        />
+        <StageDynamicValues stage={undefined}>
           <InterfaceTextOverlay interfaceText={interfaceText}>
             {children}
           </InterfaceTextOverlay>
-        </InterviewDynamicValues>
+        </StageDynamicValues>
       </ProtocolLocalizationProvider>
     </InterviewI18nProvider>
   );
@@ -615,19 +648,17 @@ type ShellProps = {
    * chooser stage would. Each time it changes it replaces the preference the
    * interview holds, in place: the step, the prompt and unsaved input stay. A
    * held preference outranks `requestedLocales`, so this is how a host changes the
-   * language once one is held without re-creating the interview. Architect's
-   * preview passes its toolbar's choice. Omit it to leave the preference to
-   * the participant.
+   * language once one is held without re-creating the interview. Omit it to
+   * leave the preference to the participant.
    */
   statedLocale?: string;
   /**
    * Told the language the interview now holds as the participant's
    * preference, whenever it changes: chosen on a language chooser stage,
    * stated through `statedLocale`, or restored from the tab's sessionStorage.
-   * For a host whose own controls follow the interview's language, as
-   * Architect's preview toolbar does. The choice is not interview data: the
-   * interview keeps it itself, so a host must not store it with the session
-   * or export it.
+   * For a host whose own controls follow the interview's language. The
+   * choice is not interview data: the interview keeps it itself, so a host
+   * must not store it with the session or export it.
    */
   onLocalePreferenceChange?: (locale: string) => void;
   payload: InterviewPayload;
@@ -669,8 +700,7 @@ type ShellProps = {
   reviewMode?: boolean;
   /**
    * Render the interview without the navigation so the stage fills
-   * the viewport. Used by screenshot-capture stories; not intended for
-   * production interviews.
+   * the viewport. Not intended for production interviews.
    */
   hideNavigation?: boolean;
   allowStageNavigation?: boolean;
@@ -711,11 +741,23 @@ type ShellProps = {
    */
   interactionSounds?: boolean;
   /**
-   * Allow this unavailable stage to render on the initial visit only. The
-   * override is cleared as soon as stage navigation occurs. Architect preview
-   * uses this to show the stage being edited without removing its skip logic.
+   * Show this stage when the interview opens, even if its skip logic would
+   * pass it, or it has nothing to ask. Needed only for the first stage, and
+   * for a step that is not the `storedStep`: an interview that opens at a
+   * later step otherwise stays there. Architect's preview uses this to show
+   * the stage being edited without removing its skip logic.
    */
   initialStageOverrideIndex?: number;
+  /**
+   * The step that the host has stored for this interview, where that can
+   * differ from the step that it opens at, as when an address names the step.
+   * An interview that opens at the later step that is stored stays there, even
+   * if that stage's skip logic is now met, because the participant had reached
+   * it. One that opens at another step is checked against skip logic first, as
+   * it is when the host changes the step. Without this, the opening step is
+   * taken to be the stored one.
+   */
+  storedStep?: number;
 };
 
 const Shell = ({
@@ -744,6 +786,7 @@ const Shell = ({
   onTextScaleChange,
   interactionSounds = false,
   initialStageOverrideIndex,
+  storedStep,
 }: ShellProps) => {
   // The store factory receives a stable forwarder rather than onSync itself
   // (the sync middleware closes over it once at store creation). Hosts
@@ -863,33 +906,71 @@ const Shell = ({
     };
   }, [reduxStore, flags?.isE2E]);
 
+  // Whether this is past the hydration of a server render, which could not read
+  // the choice that this tab keeps.
+  const hydrated = useHasHydrated();
+  const stageAtStep =
+    currentStep === undefined
+      ? undefined
+      : payload.protocol.stages[currentStep];
+  const reentersBeforeFinish =
+    openFinishedAsActive &&
+    stageAtStep?.type === 'FinishSession' &&
+    stageAtStep.mode === 'automatic';
+  // A review stops before the finish stage, so a step at or past it enters
+  // at the last stage the review can show.
+  const finishIndex = payload.protocol.stages.findIndex(
+    (stage) => stage.type === 'FinishSession',
+  );
+  const reviewEnd =
+    finishIndex === -1 ? payload.protocol.stages.length : finishIndex;
+  const reviewsFromPastEnd =
+    reviewMode === true &&
+    currentStep !== undefined &&
+    currentStep >= reviewEnd;
+  // Both enter at a step of the route, which can depend on the language, so
+  // the interview is not shown until its language is known.
+  const entryKnown = hydrated || !(reentersBeforeFinish || reviewsFromPastEnd);
+
+  // What the route of the saved interview reads of the interview itself, in the
+  // language that it opens in.
+  const routeValues = useMemo(
+    () => ({
+      interviewId: payload.session.id,
+      protocolName: payload.protocol.name,
+      interviewLanguage: interviewLanguageAtOpening({
+        interviewId: payload.session.id,
+        localization: payload.protocol.localization,
+        requestedLocales,
+        statedLocale,
+      }),
+    }),
+    [payload.session.id, payload.protocol, statedLocale, requestedLocales],
+  );
+
   // A finished interview reopened to be changed would finish again at once
   // on an automatic finish stage, which also cannot be left backwards, so it
   // enters at the last stage before the interview ended instead. With no such
   // stage it has nothing to change, and stays finished.
   const automaticReentryStep = useMemo(() => {
-    const stageAtStep =
-      currentStep === undefined
-        ? undefined
-        : payload.protocol.stages[currentStep];
-    if (
-      !openFinishedAsActive ||
-      stageAtStep?.type !== 'FinishSession' ||
-      stageAtStep.mode !== 'automatic'
-    ) {
-      return undefined;
-    }
+    if (!entryKnown || !reentersBeforeFinish) return undefined;
     return (
       getLastAvailableAuthoredStageIndex(
         payload.protocol,
         payload.session.network,
+        // The interview keeps its finish while it is changed, and the export
+        // uses it.
+        interviewDate(payload.session.finishTime),
+        routeValues,
       ) ?? null
     );
   }, [
-    currentStep,
-    openFinishedAsActive,
+    entryKnown,
+    reentersBeforeFinish,
     payload.protocol,
+    payload.session.finishTime,
     payload.session.network,
+    routeValues,
   ]);
   const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
 
@@ -926,21 +1007,10 @@ const Shell = ({
   );
 
   const reviewEntry = useMemo(() => {
-    // A review stops before the finish stage, so a step at or past it enters
-    // at the last stage the review can show.
-    const finishIndex = payload.protocol.stages.findIndex(
-      (stage) => stage.type === 'FinishSession',
-    );
-    const reviewEnd =
-      finishIndex === -1 ? payload.protocol.stages.length : finishIndex;
     if (automaticReentryStep !== undefined && automaticReentryStep !== null) {
       return { currentStep: automaticReentryStep, initialStageOverrideIndex };
     }
-    if (
-      reviewMode !== true ||
-      currentStep === undefined ||
-      currentStep < reviewEnd
-    ) {
+    if (!reviewsFromPastEnd) {
       return {
         currentStep,
         initialStageOverrideIndex,
@@ -950,6 +1020,8 @@ const Shell = ({
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
       payload.protocol,
       payload.session.network,
+      interviewDate(payload.session.finishTime),
+      routeValues,
     );
     const hasAuthoredStage = reviewEnd > 0;
 
@@ -965,8 +1037,11 @@ const Shell = ({
     currentStep,
     initialStageOverrideIndex,
     payload.protocol,
+    payload.session.finishTime,
     payload.session.network,
-    reviewMode,
+    reviewEnd,
+    reviewsFromPastEnd,
+    routeValues,
   ]);
 
   return (
@@ -1000,34 +1075,37 @@ const Shell = ({
                   <InterviewQueryClientProvider
                     protocolKey={`${payload.protocol.id}\n${payload.protocol.hash}\n${payload.protocol.importedAt}`}
                   >
-                    <InterviewCompletionProvider
-                      // A new payload is a new interview.
-                      key={payload.session.id}
-                      initialCompletion={initialCompletion}
-                      completedActions={completedActions}
-                    >
-                      <CurrentStepProvider
-                        currentStep={reviewEntry.currentStep}
-                        onStepChange={onStepChange}
+                    {entryKnown && (
+                      <InterviewCompletionProvider
+                        // A new payload is a new interview.
+                        key={payload.session.id}
+                        initialCompletion={initialCompletion}
+                        completedActions={completedActions}
                       >
-                        <Interview
-                          onExit={onExit}
-                          hideNavigation={hideNavigation}
-                          allowStageNavigation={
-                            allowStageNavigation &&
-                            (currentStep === undefined ||
-                              onStepChange !== undefined)
-                          }
-                          allowUserScaling={allowUserScaling}
-                          initialTextScale={initialTextScale}
-                          onTextScaleChange={onTextScaleChange}
-                          initialStageOverrideIndex={
-                            reviewEntry.initialStageOverrideIndex
-                          }
-                          reviewMode={reviewMode}
-                        />
-                      </CurrentStepProvider>
-                    </InterviewCompletionProvider>
+                        <CurrentStepProvider
+                          currentStep={reviewEntry.currentStep}
+                          onStepChange={onStepChange}
+                        >
+                          <Interview
+                            onExit={onExit}
+                            hideNavigation={hideNavigation}
+                            allowStageNavigation={
+                              allowStageNavigation &&
+                              (currentStep === undefined ||
+                                onStepChange !== undefined)
+                            }
+                            allowUserScaling={allowUserScaling}
+                            initialTextScale={initialTextScale}
+                            onTextScaleChange={onTextScaleChange}
+                            initialStageOverrideIndex={
+                              reviewEntry.initialStageOverrideIndex
+                            }
+                            storedStep={storedStep}
+                            reviewMode={reviewMode}
+                          />
+                        </CurrentStepProvider>
+                      </InterviewCompletionProvider>
+                    )}
                   </InterviewQueryClientProvider>
                 </ContractProvider>
               </WritesInFlightProvider>

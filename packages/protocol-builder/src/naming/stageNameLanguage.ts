@@ -18,29 +18,28 @@ export type StageNameLanguage = Readonly<{
 }>;
 
 /**
- * What a protocol that declares no languages is taken to be written in, which
- * is what the schema 8 to 9 migration records for one that never said.
- */
-const UNDECLARED_LANGUAGE: LocaleTag = 'en';
-
-/**
- * The language a stage of this protocol is named in: its DEFAULT language,
- * whatever language the researcher has Architect's own interface in, because
- * the name is written into the protocol as the default language's text.
- * `undefined` when Network Canvas supplies no wording in that language
- * (`stageNameWordingFor`): such a protocol is given no proposed names at all,
- * and its researcher names every stage.
+ * The language a stage's proposed name is written in. A stage's name is one
+ * plain string that is not translated, so it is proposed in the language the
+ * researcher reads: the language that Architect's own interface is shown in
+ * (`appLocale`). Where Network Canvas supplies no wording in that language
+ * (`stageNameWordingFor`), it is proposed in the protocol's default language
+ * instead. `undefined` when there is wording in neither, or when there is
+ * none in the interface language and the protocol's languages are not known
+ * yet: nothing is proposed, and the researcher names the stage.
  *
- * A protocol whose languages are not known yet is named in English, which is
- * what a proposal was before it followed the protocol. Nothing is WRITTEN
- * until they are known (`useAutoStageName`).
+ * `appLocale` is left out only by a caller that has no interface language,
+ * which is then given the name in the protocol's default language.
  */
 export function stageNameLanguageOf(
   localization: ProtocolLocalization | undefined,
+  appLocale?: LocaleTag,
 ): StageNameLanguage | undefined {
-  const locale = localization?.defaultLocale ?? UNDECLARED_LANGUAGE;
-  const wording = stageNameWordingFor(locale);
-  return wording === undefined ? undefined : { locale, wording };
+  for (const locale of [appLocale, localization?.defaultLocale]) {
+    if (locale === undefined) continue;
+    const wording = stageNameWordingFor(locale);
+    if (wording !== undefined) return { locale, wording };
+  }
+  return undefined;
 }
 
 const parsed = new Map<LocaleTag, Map<string, IntlMessageFormat>>();

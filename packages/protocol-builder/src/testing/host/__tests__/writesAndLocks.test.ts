@@ -9,6 +9,11 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -17,7 +22,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../protocolFixture.ts';
-import { testId, testTypeId, testVariableId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -259,7 +263,7 @@ const CALLS: readonly Call[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: { 'en-US': 'Renamed by the enumeration' },
+          label: 'Renamed by the enumeration',
         }),
         revision: host.store.read(INFORMATION).revision,
       }),

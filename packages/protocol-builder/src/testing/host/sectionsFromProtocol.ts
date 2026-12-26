@@ -1,9 +1,8 @@
 import { Predicate } from 'effect';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { protocolSections } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-
-import { protocolSections } from '../../host/protocolSections.ts';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return Predicate.isObject(value) ? value : {};
@@ -42,6 +41,9 @@ export function sectionsFromProtocol(
         node: recordsIn(book.node),
         edge: recordsIn(book.edge),
         ...(Predicate.isObject(book.ego) ? { ego: book.ego } : {}),
+        ...(Predicate.isObject(book.interview)
+          ? { interview: book.interview }
+          : {}),
         layouts: recordsIn(book.layouts),
       },
       stages: stageDocs,

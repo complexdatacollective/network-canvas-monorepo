@@ -85,6 +85,7 @@ function buildStore(
         id: 'p',
         hash: 'h',
         schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
             [PERSON]: withDefaultNodeLabel({

@@ -172,7 +172,7 @@ type StageOptions = {
   sortByName?: boolean;
   /** Prompt text naming the person being placed, by `{node_label}`. */
   namingFocal?: string;
-  /** The person type's Label, in place of the default Label. */
+  /** The person type's Label, in place of the starting Label. */
   typeLabel?: Label;
 };
 
@@ -182,7 +182,7 @@ const buildStage = (
 ): StageProps<'OrdinalBin'>['stage'] => ({
   id: STAGE_ID,
   type: 'OrdinalBin',
-  label: { en: 'Rate people' },
+  label: 'Rate people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   ...(mode === 'select' && { behaviours: { interactionMode: 'select' } }),
   prompts: [
@@ -344,6 +344,9 @@ const startDragOf = (
 const binListZone = (index: number) =>
   `ORDBIN_NODE_LIST_${STAGE_ID}_${PROMPT_ID}_${index}-container`;
 
+// The drawer comes on screen closed and shows its people once it has opened.
+const drawerOpened = () => screen.findByTestId('node-drawer-nodes');
+
 const announcement = (name: string) =>
   screen.findAllByText(`Choose where ${name} belongs.`);
 
@@ -369,6 +372,7 @@ describe('OrdinalBin in select mode (#1652)', () => {
     const { attributesOf } = renderStage('select');
 
     await announcement('Ann');
+    await drawerOpened();
     // The person being placed is shown once, selected in the drawer.
     expect(screen.getAllByText('Ann')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Ann' })).toHaveAttribute(
@@ -427,6 +431,7 @@ describe('OrdinalBin in select mode (#1652)', () => {
     });
 
     await announcement('this item');
+    await drawerOpened();
     expect(
       screen.getByRole('button', { name: 'Item without a name' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -529,6 +534,8 @@ describe('OrdinalBin in select mode (#1652)', () => {
     async (mode, present) => {
       const { getDndStore } = renderStage(mode);
       await screen.findByText('Close');
+
+      await drawerOpened();
 
       // A drag source announces itself with the grab cursor at rest.
       expect(document.querySelector('[style*="cursor: grab"]') !== null).toBe(

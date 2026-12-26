@@ -7,7 +7,7 @@ export class ProtocolRepository extends Context.Service<
   ProtocolRepository,
   {
     readonly getProtocols: (
-      hashes: readonly string[],
+      keys: readonly string[],
     ) => Effect.Effect<Record<string, ProtocolExportInput>, DatabaseError>;
   }
 >()('NetworkExporters/ProtocolRepository') {}

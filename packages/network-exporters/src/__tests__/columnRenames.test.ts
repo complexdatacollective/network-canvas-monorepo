@@ -8,23 +8,12 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
-import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
-import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { csvFile, fileFor, runRecordedExport } from './exportHarness';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
-
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
 
 // Names a protocol written before the editors refused them can still have:
 // a built-in column's name, and a name another variable's column has.
@@ -86,7 +75,7 @@ const interview = (id: string, suffix: string): InterviewExportInput => ({
   participantIdentifier: `case-${suffix}`,
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [
@@ -126,27 +115,6 @@ const interview = (id: string, suffix: string): InterviewExportInput => ({
   },
 });
 
-const fileFor = (files: Map<string, string>, id: string, ending: string) => {
-  const found = [...files].find(
-    ([name]) => name.includes(id) && name.endsWith(ending),
-  );
-  if (!found) throw new Error(`No ${ending} file for ${id}`);
-  return found[1];
-};
-
-// Each data row as a map from header to cell. No cell here holds a line break.
-const csvRows = (csv: string) => {
-  const [headerRow = '', ...rows] = csv.split('\r\n').filter(Boolean);
-  const headers = parseCsvRecord(headerRow);
-  return {
-    headers,
-    rows: rows.map((row) => {
-      const cells = parseCsvRecord(row);
-      return new Map(headers.map((header, index) => [header, cells[index]]));
-    }),
-  };
-};
-
 const renamed = (
   format: 'csv' | 'graphml',
   entity: 'ego' | 'node' | 'edge',
@@ -173,28 +141,26 @@ describe('an export whose columns would share a name', () => {
 
   beforeAll(async () => {
     const run = await runRecordedExport(
-      options,
+      exportOptions(false),
       [interview('interview-a', 'a'), interview('interview-b', 'b')],
       {
         hash: 'protocol-1',
         name: 'Renames',
         codebook,
         layoutNodeTypes: {},
-        ...currentProtocolWording,
+        ...currentProtocolLanguages,
       },
     );
     files = run.files;
     warnings = run.result.warnings;
     graphml = new DOMParser().parseFromString(
-      fileFor(files, 'interview-a', '.graphml'),
+      fileFor(files, '.graphml', 'interview-a'),
       MIME_TYPE.XML_APPLICATION,
     );
   });
 
   it('writes every value of the node list under a column of its own', () => {
-    const { headers, rows } = csvRows(
-      fileFor(files, 'interview-a', 'Person.csv'),
-    );
+    const { headers, rows } = csvFile(files, 'Person.csv', 'interview-a');
 
     expect(headers).toEqual([
       'nodeID',
@@ -220,8 +186,8 @@ describe('an export whose columns would share a name', () => {
   });
 
   it('writes the ego and edge values under columns of their own', () => {
-    const ego = csvRows(fileFor(files, 'interview-a', '_ego.csv'));
-    const edges = csvRows(fileFor(files, 'interview-a', 'Knows.csv'));
+    const ego = csvFile(files, '_ego.csv', 'interview-a');
+    const edges = csvFile(files, 'Knows.csv', 'interview-a');
 
     expect(ego.rows[0]?.get('networkCanvasCaseID')).toBe('case-a');
     expect(ego.rows[0]?.get('networkCanvasCaseID_2')).toBe('their case a');

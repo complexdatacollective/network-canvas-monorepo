@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import StageEditor from '../../StageEditor.tsx';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import {
   fixtureStageId,
   fixtureVariableId,
@@ -49,15 +50,16 @@ export const OrderingTheRoster: Story = {
 
     // The columns arrive from the gateway, and the attributes in which they
     // are stored are offered once they have.
-    await canvas.findByText(/2 of 2 columns are mapped\./);
+    await canvas.findByRole('table');
 
     const sortable = await canvas.findByRole('list', {
       name: /Sortable properties/,
     });
-    await userEvent.selectOptions(
-      within(sortable).getByRole('combobox', { name: /Attribute/ }),
-      'name',
-    );
+    const attribute = within(sortable).getByRole('combobox', {
+      name: /Attribute/,
+    });
+    await chooseOption(canvasElement, attribute, 'name');
+    await waitFor(() => expect(attribute).toHaveTextContent('name'));
     await userEvent.type(
       within(sortable).getByRole('textbox', { name: /Label/ }),
       'Name',
@@ -77,6 +79,39 @@ export const OrderingTheRoster: Story = {
     ).toHaveTextContent(
       `"variable": "${fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name')}"`,
     );
+  },
+};
+
+/**
+ * Starting the roster in the order of the rows in its data file, from the last
+ * to the first: the contextual attribute Existing order.
+ */
+export const StartingInTheOrderOfTheFile: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await canvas.findByRole('table');
+
+    const rules = await canvas.findByRole('list', { name: /Sort rule/ });
+    const sortBy = within(rules).getByRole('combobox', { name: /^Sort by/ });
+    await chooseOption(canvasElement, sortBy, 'Existing order');
+    await waitFor(() =>
+      expect(sortBy).toHaveAccessibleName('Sort by Existing order'),
+    );
+    await userEvent.selectOptions(
+      within(rules).getByRole('combobox', { name: 'Direction' }),
+      'desc',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
+
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('status', { name: 'Save status' }),
+      ).toHaveTextContent('Saved “Name Generator Roster”.');
+    });
+    await expect(
+      canvas.getByRole('region', { name: 'What the host was asked to commit' }),
+    ).toHaveTextContent('"contextual": "existingOrder"');
   },
 };
 

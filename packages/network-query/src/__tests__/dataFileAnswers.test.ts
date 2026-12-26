@@ -15,6 +15,7 @@ import {
 } from '@codaco/shared-consts';
 
 import filter from '../filter.ts';
+import { readsOf } from './helpers.ts';
 
 /**
  * Rules about the answers of nodes that a roster added, read from a data file
@@ -85,7 +86,10 @@ const rule = (
 });
 
 const matching = (network: NcNetwork, ruleToCheck: Rule) =>
-  filter({ rules: [ruleToCheck] })(network)
+  filter(
+    { rules: [ruleToCheck] },
+    readsOf(network),
+  )(network)
     .nodes.map((node) => node[entityPrimaryKeyProperty])
     .toSorted();
 

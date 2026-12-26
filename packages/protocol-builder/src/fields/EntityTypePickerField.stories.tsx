@@ -5,14 +5,15 @@ import { buttonVariants } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { REQUIRED } from '../form/requiredField.ts';
 import { useEdgeTypeConnectionsReason } from '../sections/useEdgeTypeConnectionsReason.ts';
 import { useStageNodeTypes } from '../sections/useStageSubject.ts';
+import { chooseSelectOption } from '../testing/chooseSelectOption.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
-import { testTypeId } from '../testing/testId.ts';
 import EntityTypePickerField, {
   EntitySubjectPickerField,
   NodeTypeListPickerField,
@@ -83,9 +84,8 @@ function drawnSize(
 /**
  * The stage as the protocol holds it: one type chosen out of the two it has.
  *
- * The buttons that make and change a type are ordinary buttons on the page,
- * so they are drawn at the size every other button on the screen is. They
- * shipped a size down, which read as a different class of control.
+ * The buttons that make and change a type are in a section, so they are small,
+ * as every other button in a section is.
  */
 export const Chosen: Story = {
   play: async ({ canvasElement }) => {
@@ -93,8 +93,8 @@ export const Chosen: Story = {
     await awaitPassiveEffects();
 
     const triggers = [
-      await canvas.findByRole('button', { name: 'Create new node type' }),
-      canvas.getByRole('button', { name: 'Edit this node type' }),
+      await canvas.findByRole('button', { name: 'Create new' }),
+      canvas.getByRole('button', { name: 'Edit' }),
     ];
     const standard = drawnSize(canvasElement, 'default');
     const small = drawnSize(canvasElement, 'sm');
@@ -102,10 +102,8 @@ export const Chosen: Story = {
     await expect(standard.height).not.toBe(small.height);
 
     for (const trigger of triggers) {
-      await expect(trigger.getBoundingClientRect().height).toBe(
-        standard.height,
-      );
-      await expect(getComputedStyle(trigger).fontSize).toBe(standard.fontSize);
+      await expect(trigger.getBoundingClientRect().height).toBe(small.height);
+      await expect(getComputedStyle(trigger).fontSize).toBe(small.fontSize);
     }
   },
 };
@@ -221,7 +219,7 @@ export const MakingAType: Story = {
     await awaitPassiveEffects();
 
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Create new node type' }),
+      await canvas.findByRole('button', { name: 'Create new' }),
     );
     const editor = within(
       await screen.findByRole('dialog', { name: 'Create new node type' }),
@@ -249,9 +247,7 @@ export const EditingTheHeldType: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Edit this node type' }),
-    );
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit' }));
 
     // Open on the type the stage holds, not on an empty draft.
     await expect(
@@ -313,11 +309,9 @@ export const WithoutCodebookEditing: Story = {
       await canvas.findByRole('radio', { name: 'person' }),
     ).toBeInTheDocument();
     await expect(
-      canvas.queryByRole('button', { name: 'Create new node type' }),
+      canvas.queryByRole('button', { name: 'Create new' }),
     ).toBeNull();
-    await expect(
-      canvas.queryByRole('button', { name: 'Edit this node type' }),
-    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull();
   },
 };
 
@@ -359,7 +353,7 @@ export const OnAProtocolWithNoTypes: Story = {
       await canvas.findByText('No node types currently defined'),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole('button', { name: 'Create new node type' }),
+      canvas.getByRole('button', { name: 'Create new' }),
     ).toBeInTheDocument();
   },
 };
@@ -443,7 +437,7 @@ export const NodeTypesThatCannotBeChosen: Story = {
     await expect(person).toBeChecked();
     await expect(family).not.toBeChecked();
     await expect(
-      canvas.queryByRole('button', { name: 'Create new node type' }),
+      canvas.queryByRole('button', { name: 'Create new' }),
     ).toBeNull();
 
     await expect(family).toHaveAttribute('aria-disabled', 'true');
@@ -730,8 +724,8 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
     if (between === undefined || and === undefined) {
       throw new Error('The new connection has no node type controls.');
     }
-    await userEvent.selectOptions(between, 'person');
-    await userEvent.selectOptions(and, 'person');
+    await chooseSelectOption(userEvent, between, 'person');
+    await chooseSelectOption(userEvent, and, 'person');
     await userEvent.click(editor.getByRole('button', { name: 'Save entity' }));
 
     // The type can be chosen as soon as the change is saved.

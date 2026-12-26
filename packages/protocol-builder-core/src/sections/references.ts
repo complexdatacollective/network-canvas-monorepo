@@ -9,9 +9,10 @@
 // happens to know about.
 import {
   collectEntityAttributeReferences,
-  collectEntityTypeReferences,
+  collectEntityTypeUses,
   collectLayoutReferences,
   collectStageReferences,
+  type EntityTypeWithAttributes,
   findRulesNamingLayout,
 } from '@codaco/protocol-validation';
 
@@ -32,7 +33,8 @@ export type SectionReference = {
   path: DocumentPath;
 };
 
-export type CodebookSubject =
+/** The owner of a codebook variable. The interview owns none. */
+export type AttributeSubject =
   | { entity: 'node'; type: string }
   | { entity: 'edge'; type: string }
   | { entity: 'ego' };
@@ -82,9 +84,11 @@ export function sectionReferenceAt(
         path: path.slice(3),
       };
     }
-    if (path[1] === 'ego') {
+    if (path[1] === 'ego' || path[1] === 'interview') {
       return {
-        sectionId: sectionId({ kind: 'codebookEgo' }),
+        sectionId: sectionId({
+          kind: path[1] === 'ego' ? 'codebookEgo' : 'codebookInterview',
+        }),
         path: path.slice(2),
       };
     }
@@ -109,7 +113,7 @@ export function sectionReferenceAt(
   return { sectionId: sectionId({ kind: 'settings' }), path };
 }
 
-function sameSubject(a: CodebookSubject, b: CodebookSubject): boolean {
+function sameSubject(a: AttributeSubject, b: AttributeSubject): boolean {
   if (a.entity !== b.entity) return false;
   return a.entity === 'ego' || b.entity === 'ego' || a.type === b.type;
 }
@@ -122,7 +126,7 @@ function sameSubject(a: CodebookSubject, b: CodebookSubject): boolean {
  */
 export function variableReferences(
   { protocol, stageIds }: AssembledProtocol,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): SectionReference[] {
   return collectEntityAttributeReferences(protocol)
@@ -136,24 +140,20 @@ export function variableReferences(
 /**
  * Every reference to one codebook entity type the current schema declares:
  * stage subjects, edge creation settings, filter rules, the pedigree's relationship type,
- * and the attributes the type owns, which stop existing with it.
+ * and the attributes and dynamic attributes the type has, which stop existing
+ * with it.
+ *
+ * `type` says what the type has (`entityTypeWithAttributes`). A host reads it
+ * before it removes the type: afterwards, nothing in the protocol says which
+ * type an attribute that a function reads belonged to.
  */
 export function entityTypeReferences(
-  assembled: AssembledProtocol,
-  entity: 'node' | 'edge',
-  typeId: string,
+  { protocol, stageIds }: AssembledProtocol,
+  type: EntityTypeWithAttributes,
 ): SectionReference[] {
-  const { protocol, stageIds } = assembled;
-  const subject: CodebookSubject = { entity, type: typeId };
-  const types = collectEntityTypeReferences(protocol)
-    .filter((hit) => hit.entity === entity && hit.typeId === typeId)
-    .map((hit) => sectionReferenceAt(hit.path, stageIds));
-  const attributes = collectEntityAttributeReferences(protocol)
-    .filter((hit) => {
-      return hit.subject !== undefined && sameSubject(hit.subject, subject);
-    })
-    .map((hit) => sectionReferenceAt(hit.path, stageIds));
-  return [...types, ...attributes];
+  return collectEntityTypeUses(protocol, type)
+    .filter((use) => use.entity === type.entity && use.typeId === type.typeId)
+    .map((use) => sectionReferenceAt(use.path, stageIds));
 }
 
 /**
@@ -205,9 +205,21 @@ export function layoutReferences(
 }
 
 /**
- * Where in `path` a list entry can be cut out: the innermost list index, and
- * for a row of a Narrative highlight (`presets.N.highlight.M.attributes.K`)
- * the highlight's index after it.
+ * Whether `path` is an entry of the list of values that a rule compares with:
+ * the node types that a rule about Node type names
+ * (`rules.N.options.value.M`).
+ */
+const isRuleValueEntry = (path: readonly (string | number)[]): boolean =>
+  typeof path.at(-1) === 'number' &&
+  path.at(-2) === 'value' &&
+  path.at(-3) === 'options' &&
+  typeof path.at(-4) === 'number';
+
+/**
+ * Where in `path` a list entry can be cut out: the innermost list index. For a
+ * row of a Narrative highlight (`presets.N.highlight.M.attributes.K`) and for a
+ * value of a rule (`isRuleValueEntry`), the index of the highlight or the rule
+ * comes after it.
  */
 function removalCuts(path: readonly (string | number)[]): number[] {
   const [innermost, enclosing] = [...path.entries()]
@@ -215,6 +227,9 @@ function removalCuts(path: readonly (string | number)[]): number[] {
     .map(([at]) => at)
     .toReversed();
   if (innermost === undefined) return [];
+  if (enclosing !== undefined && isRuleValueEntry(path)) {
+    return [innermost, enclosing];
+  }
   const highlightRow =
     enclosing !== undefined &&
     innermost === enclosing + 2 &&
@@ -233,7 +248,8 @@ function removalCuts(path: readonly (string | number)[]): number[] {
  * option — is removed by dropping the entry that holds it. A row of a
  * Narrative highlight's `attributes` can also be removed with its whole
  * highlight, which the caller takes when the highlight would be left with no
- * attribute. No other entry goes with the last entry of its own list: the
+ * attribute, and a node type that a rule compares with is removed with the rule
+ * when the rule would compare with no other. No other entry goes with the last entry of its own list: the
  * only rule of a preset's or panel's filter and the only attribute of a
  * Sociogram highlight task stay, and the host reports them, because dropping
  * the preset, panel or prompt would lose what the researcher wrote there. A
@@ -246,7 +262,7 @@ function referenceRemovals(
   document: SectionDoc,
   path: readonly (string | number)[],
 ): SectionDoc[] {
-  return removalCuts(path).flatMap((cut) => {
+  return removalCuts(path).flatMap((cut, attempt) => {
     const index = path[cut];
     if (typeof index !== 'number') return [];
     const next = structuredClone(document);
@@ -260,6 +276,11 @@ function referenceRemovals(
     }
     if (!Array.isArray(holder)) return [];
     holder.splice(index, 1);
+    // The shape of a rule allows an empty list of values, for a rule that is
+    // still being written, but a protocol with one is not valid.
+    if (attempt === 0 && holder.length === 0 && isRuleValueEntry(path)) {
+      return [];
+    }
     return [next];
   });
 }

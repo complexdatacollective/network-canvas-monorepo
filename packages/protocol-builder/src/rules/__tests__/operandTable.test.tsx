@@ -8,6 +8,11 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createDefaultFinishSessionStage,
   createProtocolObjectId,
   type FilterOperator,
@@ -17,6 +22,7 @@ import {
   validateProtocol,
   VariableTypesKeys,
   fieldBlockMarkdown,
+  isPresenceOperator,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -24,19 +30,19 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import {
   type OperandControl,
   operandRequirement,
-  isPresenceOperator,
   operatorsForSubject,
   ruleVariableTypes,
 } from '../operators.ts';
 import type { RuleDraft } from '../rule.ts';
 import { isOperandValidForAttributeType } from '../ruleCodebook.ts';
-import RuleEditorDialog, { type RuleTypeOption } from '../RuleEditorDialog.tsx';
+import RuleEditorDialog from '../RuleEditorDialog.tsx';
+import type { RuleTypeOption } from '../ruleMessages.ts';
 import { ruleSetTargets } from '../ruleSet.ts';
 import { RuleEditorHost, STAGE_SECTION } from './ruleEditorHost.tsx';
+import { pressFinishAndClose } from './ruleEditorSteps.ts';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -134,7 +140,7 @@ const STAGE_ID = createProtocolObjectId();
 const AGE_FIELD = createProtocolObjectId();
 
 const stageFields: SectionDoc = {
-  label: { en: 'Details' },
+  label: 'Details',
   subject: { entity: 'node', types: [PERSON] },
   form: {
     content: { en: fieldBlockMarkdown(AGE_FIELD) },
@@ -183,7 +189,7 @@ function Editor({
         open={open}
         seed={seed}
         ruleTypes={RULE_TYPES}
-        allowedTargets={ruleSetTargets('filter')}
+        allowedTargets={ruleSetTargets('stageFilter')}
         onSave={(rule) => {
           onSave(rule);
           setOpen(false);
@@ -215,7 +221,7 @@ const ENTER_OPERAND: Readonly<
   Record<OperandControl, (user: User) => Promise<void>>
 > = Object.freeze({
   boolean: async (user) => {
-    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(await screen.findByRole('radio', { name: 'true' }));
   },
   // Keyed by control, so this one answers for every option-bearing attribute
   // it is offered against: the categorical `Mood` and, for a membership
@@ -384,9 +390,7 @@ describe('the operand every offered rule commits', () => {
       if (requirement?.kind === 'value') {
         await ENTER_OPERAND[requirement.control](user);
       }
-      await user.click(
-        screen.getByRole('button', { name: 'Finish and Close' }),
-      );
+      await pressFinishAndClose(user);
 
       await waitFor(() => expect(onSave).toHaveBeenCalled());
       const rule = onSave.mock.calls[0]?.[0];
@@ -428,9 +432,7 @@ describe('the rule every offered presence operator commits', () => {
       const onSave = renderEditor();
 
       await buildRule(user, ATTRIBUTES[variableType], operator);
-      await user.click(
-        screen.getByRole('button', { name: 'Finish and Close' }),
-      );
+      await pressFinishAndClose(user);
 
       await waitFor(() => expect(onSave).toHaveBeenCalled());
       const rule = onSave.mock.calls[0]?.[0];
@@ -452,7 +454,7 @@ describe('the rule every offered presence operator commits', () => {
  * Every operand is required, and `required` is the only thing standing between
  * an untouched operand and a saved rule. It reads emptiness through Fresco's
  * own `isUnanswered`, so an empty sentinel that is a real answer — `false`,
- * which is exactly what a yes/no control commits for "No" — satisfies the rule
+ * which is exactly what a yes/no control commits for "false" — satisfies the rule
  * the moment an operator is chosen, and the researcher is never asked.
  */
 describe('the operand every offered rule starts empty', () => {
@@ -572,7 +574,7 @@ describe('an ordinal rule already comparing against a set of options', () => {
 
     // Nothing is touched before finishing: the operand's own `required` has to
     // read the stored set as an answer, or the rule cannot be saved as it is.
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]?.[0]?.options?.value).toEqual([1, 2]);
@@ -583,7 +585,7 @@ describe('an ordinal rule already comparing against a set of options', () => {
     const onSave = renderEditor(storedSet);
 
     await user.click(await screen.findByRole('checkbox', { name: 'High' }));
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]?.[0]?.options?.value).toEqual([1]);

@@ -45,6 +45,7 @@ import {
   BlockChromeContext,
   selectBlock,
   selectBlockKeepingFocus,
+  useBlockChrome,
   withBlockChrome,
 } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
@@ -96,7 +97,7 @@ export type RichTextFieldBlockText = 'editable' | 'none';
 
 /**
  * A field as the document stores it: a block of its own among the document's
- * blocks (or inside a logic block's branch). With editable text it contains
+ * blocks (or inside a conditional section's case). With editable text it contains
  * the field's label (the question) and hint as one line of text each; with
  * no text (`RichTextFieldBlocks.text`) it has no content.
  */
@@ -121,9 +122,9 @@ export type RichTextFieldBlockViewProps = Readonly<{
   content: ReactNode;
   /**
    * The block is the selection: clicked, or reached with Escape or the arrow
-   * keys. The view draws the block's tab (`BlockTab`) and its shelf
-   * (`BlockShelfRoot`, `BlockShelf`), which show themselves when they
-   * should. The block as a whole draws no hover state.
+   * keys. The view draws the block's tab (`BlockTab`), which shows itself
+   * when it should, and its settings, in a shelf (`BlockShelf`). The block
+   * as a whole draws no hover state.
    *
    * An element inside the view that carries `data-field-invalid` turns the
    * ring of the selected block to the invalid colour: the view says when the
@@ -328,10 +329,10 @@ const fieldBlockPosition = (
 };
 
 /**
- * The command that puts a new field block in at the caret, with the caret in
- * its question: only where the caret is and a field can stand there (see
- * `blockPlacementAt`), so never with the caret in a field's question or
- * hint, or in a list. It remembers where the selection was, which removing
+ * The command that puts a new field block in after the caret's line, with the
+ * caret in its question, or after the field whose question or hint the caret
+ * is in: only where a field can stand there (see `blockPlacementAt`), so
+ * never with the caret in a list. It remembers where the selection was, which removing
  * the block before it has an attribute or words puts back
  * (`removeFieldBlock`). Asked through `editor.can()`, it says whether a
  * field can go in at the caret.
@@ -386,7 +387,7 @@ export const insertFieldBlock = (
  * Removes the field block at `position`, as one edit. A block still as it
  * was put in (no attribute, no words) is taken back as if it had never been
  * put in, where nothing else has changed since (`takeBackInsertion`): the
- * line it split is whole again, and the caret is where it was. Otherwise
+ * text is as it was, and the caret is where it was. Otherwise
  * the selection goes where it was when the block was put in, if the block
  * is still as it was then (see `insertFieldBlock`), or else to the end of
  * the line before it, so that what is typed next never goes into the field
@@ -428,6 +429,7 @@ function FieldBlockView({
   const chrome = useMemo(() => ({ editor, getPos }), [editor, getPos]);
   const attributes = fieldBlockAttributesOf(node.attrs);
   const indeterminate = attributes.variable === '';
+  const { shows, framed } = useBlockChrome(editor, getPos);
   // A block with no text is a leaf: it has no label or hint to be empty.
   const empty =
     node.isLeaf ||
@@ -442,11 +444,11 @@ function FieldBlockView({
       data-field-block-view=""
       data-field-id={attributes.fieldId}
       data-selected={selected || undefined}
-      data-active={active || undefined}
+      data-ring={framed ? 'focused' : shows ? 'hovered' : undefined}
       data-indeterminate={indeterminate || undefined}
       {...BLOCK_OWN_FRAME_PROPS}
       className={FIELD_BLOCK_CLASSES}
-      // A press on the padding of the box, round what the view draws in it,
+      // A press on the block itself, outside what the view draws in it,
       // selects the field, as a press on the view's own rows does: the
       // browser would put the caret in the nearest text, the question of
       // this field or of the next. ProseMirror leaves presses on a view's
@@ -503,23 +505,26 @@ function FieldBlockView({
   );
 }
 
-// A field is drawn in a grey box, with room inside for its actions row at the
-// top. One whose attribute is not chosen yet has a dashed box. The block as a
-// whole has no hover state. The selected block (with focus in the editor)
-// has a ring outside its box in the selected colour, which turns to the
-// invalid colour while an element inside the view says the field has a
-// problem (`data-field-invalid`); the frame layer draws no other frame for it
-// (`data-block-own-frame`). Its spacing is on the element the editor draws
-// round the view (see `addNodeView`).
+// A field has no box of its own at rest: it is drawn as wide as the text
+// round it. While the pointer is over it, it has a ring outside it in
+// platinum. While the researcher is working in it (the caret is in its
+// question or hint, it is selected, or its settings are open: `framed`), it
+// has the same ring as a form field with focus, which the editor then does not
+// have (`data-focused-part`), unless a value or conditional text in its text is
+// selected, which then has the ring. The ring turns to the invalid colour while an
+// element inside the view says the field has a problem
+// (`data-field-invalid`); the frame layer draws no other frame for it
+// (`data-block-own-frame`). The ring's corners grow with its distance from
+// the field, so the field's own are that much smaller than the corners of
+// other blocks' frames. Its spacing is on the element the editor draws round
+// the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
-  'border-outline relative rounded-sm border-2 px-5 pt-4 pb-5 outline-offset-4',
-  'data-indeterminate:border-dashed data-indeterminate:border-current/30',
-  'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
-  'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
-  // While its shelf is open the field keeps its ring, though focus may be in
-  // a list or a dialog opened from the shelf, outside the editor.
-  'data-selected:has-[[data-block-shelf]]:outline-selected data-selected:has-[[data-block-shelf]]:outline-2',
-  'data-selected:has-[[data-block-shelf]]:has-[[data-field-invalid]]:outline-destructive',
+  'relative rounded-[calc(var(--radius-sm)-10px)] outline-offset-8',
+  'data-[ring=hovered]:outline-platinum data-[ring=hovered]:outline-2',
+  'data-[ring=focused]:outline-2 data-[ring=focused]:outline-(--focus-color,currentColor)',
+  'data-[ring=focused]:has-[[data-field-invalid]]:outline-destructive',
+  'data-[ring=focused]:in-data-[focused-part=inline]:outline-none',
+  '[[data-block-lifted]_&]:outline-none',
 );
 
 // The label looks as the interview's field label does, the hint as its hint.
@@ -789,18 +794,18 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   Backspace in an empty label of a field with an empty hint selects the
  *   field, and a second Backspace removes it.
  * - Escape in the label or hint selects the field. Enter on a selected field
- *   presses the action of its actions row (see `DocumentBlocks`): its settings, or its
- *   attribute list. Enter on a value selected in the label or hint is the
- *   value's own (see `createInlineValueNode`).
- * - Mod-Shift-F puts in a new field at the caret, where a field can go
- *   there (`fieldBlockInsertion`): not in a label or hint, and so
- *   the key does nothing there, as the toolbar's Field button is disabled.
+ *   presses the settings button in its tab (see `DocumentBlocks`). Enter on a
+ *   value selected in the label or hint is the value's own (see
+ *   `createInlineValueNode`).
+ * - Mod-Shift-F puts in a new field where Field in the Insert menu would
+ *   (`fieldBlockInsertion`): from a label or hint, below its field. The key
+ *   does nothing where that item is disabled, such as in a list.
  *
  * Text pasted into a label or hint arrives as one line, since a field can
  * hold nothing else there (see `ContentAtCaret`).
  *
  * A label or hint holds what a line of the editor holds besides text: its
- * values (`inlineValues`) and its inline logic (`versions`), each only where
+ * values (`inlineValues`) and its conditional text (`versions`), each only where
  * the editor has it, with bold and italic as its only marks.
  *
  * With no text (`text: 'none'`, see `RichTextFieldBlocks.text`) the block is
@@ -946,7 +951,7 @@ export const createFieldBlockNodes = (
     addKeyboardShortcuts() {
       return {
         'Enter': ({ editor }) => {
-          // A selected field: Enter presses its actions row's action (see
+          // A selected field: Enter presses its settings button (see
           // `DocumentBlocks`). A value selected in the label or hint: its own
           // Enter opens it.
           if (editor.state.selection instanceof NodeSelection) return false;
@@ -1007,7 +1012,7 @@ export const createFieldBlockNodes = (
           const blocks = source.current();
           if (blocks === undefined || !editor.isEditable) return false;
           // Where no field can go at the caret, the key does nothing, as
-          // the Field button is disabled there.
+          // Field in the Insert menu is disabled there.
           if (
             !editor
               .can()
@@ -1074,7 +1079,11 @@ export const createFieldBlockNodes = (
       // find it the last, as the only thing in that element.
       return withBlockChrome(
         ReactNodeViewRenderer(FieldBlockView, {
-          className: fieldSpacingVariants(),
+          // The first and the last block of a document or a case have no
+          // space beside them for what a field draws outside itself: its tab
+          // above it, and its ring all round. A cell of Architect's
+          // translation table spaces its fields in the same way at rest.
+          className: cx(fieldSpacingVariants(), 'first:mt-7 last:mb-2'),
         }),
       );
     },

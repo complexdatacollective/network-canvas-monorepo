@@ -1,10 +1,17 @@
 'use client';
 
 import { MessageSquareText, Minus } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import {
+  AnimatePresence,
+  motion,
+  type PanInfo,
+  useMotionValue,
+  useTransform,
+} from 'motion/react';
+import {
+  type MouseEvent,
+  type PointerEvent,
   type ReactNode,
-  type RefObject,
   useCallback,
   useId,
   useRef,
@@ -13,20 +20,29 @@ import {
 
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import CornerButton from './CornerButton';
+import { morphContents, morphTransition, OPEN_RADIUS } from './morph';
 import Prompts from './Prompts';
 import { usePrompts } from './Prompts/usePrompts';
+import SurfaceBorder from './SurfaceBorder';
 
-// The interview theme's `rounded` radius, as a number, so the corners can be
-// animated to the round button's.
-const OPEN_RADIUS = 32;
+// How far, in pixels, a press on the card may move and still be a press.
+const DRAG_THRESHOLD = 5;
+
+// Motion's inertia, with a shorter glide than its default, so that a flick
+// moves the card across part of the screen, and a stiffer edge, so that a hard
+// one does not carry it out of sight before it comes back.
+const GLIDE = {
+  power: 0.3,
+  timeConstant: 300,
+  bounceStiffness: 900,
+  bounceDamping: 60,
+};
 
 type PromptCardProps = {
-  /** The area the participant can drag the card around in. */
-  dragConstraints: RefObject<HTMLElement | null>;
   /** More of the stage's task, shown below the prompt. */
   children?: ReactNode;
   /**
@@ -44,39 +60,94 @@ type PromptCardProps = {
    * panel covers it. The participant's choice applies again afterwards.
    */
   minimised?: boolean;
+  /**
+   * Called with the height of the card's contents when it is first shown and
+   * whenever that changes, but not when the card is minimised, for a stage
+   * that keeps clear of the open card.
+   */
+  onOpenHeightChange?: (height: number) => void;
 };
 
 /**
  * The prompt on a canvas, in a card that floats over it: at the top end in
- * landscape and the top centre in portrait. The participant can drag it by any
- * part that is not a button, to move it off the people they have placed.
+ * landscape and the top centre in portrait. The participant can drag it, open
+ * or minimised, to move it off the people they have placed. When they let go,
+ * it glides on with the speed they gave it and stops clear of the bottom row
+ * of controls. A button that the drag started on is not pressed.
  *
- * The minimise button is on the same line as the prompt. Minimising morphs
- * the card into a large round button in the top end corner that restores it:
- * one surface shrinks to the button's size while its corners round into a
- * circle, and its text gives way to the button's icon. Its size and corners are animated
- * themselves, not scaled, so the corners stay true throughout. A new prompt
- * restores it, so the new task is always seen.
+ * The minimise button overlaps the card's corner, as the close button of the
+ * drawer of people does. Minimising morphs the card into a
+ * large round button that restores it: one surface shrinks to the button's
+ * size while its corners round into a circle, and its text gives way to the
+ * button's icon. Its size and corners are animated themselves, not scaled, so
+ * the corners stay true throughout. A new prompt restores it, so the new task
+ * is always seen.
  */
 export default function PromptCard({
-  dragConstraints,
   children,
   subject,
   minimisable = true,
   minimised: forcedMinimised = false,
+  onOpenHeightChange,
 }: PromptCardProps) {
-  const { prompt } = usePrompts();
+  const { prompt, prompts } = usePrompts();
+  const boundsRef = useRef<HTMLDivElement>(null);
   const [minimised, setMinimised] = useState(false);
   const contentId = useId();
   const reduceMotion = usePrefersReducedMotion();
-  const morph = reduced(springs.heavy, reduceMotion);
+  const morph = morphTransition(reduceMotion);
 
   // The round button's size, measured from an element with its size class,
   // because the interview's sizes scale with its text.
-  const [buttonSize, setButtonSize] = useState(64);
+  const [buttonSize, setButtonSize] = useState(80);
   const measureButtonSize = useCallback((sizer: HTMLElement | null) => {
     if (sizer) setButtonSize(sizer.offsetWidth);
   }, []);
+
+  // As the card closes, its width springs past the button's size by far more
+  // than its height does, which would squash the round button. It keeps the
+  // button's size instead, and shrinks as a whole by part of the difference.
+  const width = useMotionValue<number | string>('auto');
+  const scale = useTransform(width, (current) => {
+    const missing = 1 - parseFloat(String(current)) / buttonSize;
+    return missing > 0 ? 1 - missing / 2 : 1;
+  });
+
+  // The contents keep their own size while the card changes shape around them,
+  // so this is never a size from part of the way through. The card is never
+  // shorter than the button, unless its contents are.
+  const [openHeight, setOpenHeight] = useState(Number.POSITIVE_INFINITY);
+  const observeContents = useCallback(
+    (contents: HTMLElement | null) => {
+      if (!contents) return undefined;
+      const report = () => {
+        setOpenHeight(contents.offsetHeight);
+        onOpenHeightChange?.(contents.offsetHeight);
+      };
+      report();
+      const observer = new ResizeObserver(report);
+      observer.observe(contents);
+      return () => observer.disconnect();
+    },
+    [onOpenHeightChange],
+  );
+
+  // Letting go of a drag that started on a button also clicks that button.
+  // The click is stopped if the press moved, going by how far the drag went
+  // or, for a drag over within one frame, by where the click is.
+  const pressRef = useRef({ x: 0, y: 0, dragged: false });
+  const handlePointerDownCapture = ({ clientX, clientY }: PointerEvent) => {
+    pressRef.current = { x: clientX, y: clientY, dragged: false };
+  };
+  const handleClickCapture = (event: MouseEvent) => {
+    // A click from the keyboard or assistive technology has no press.
+    if (event.detail === 0) return;
+    const { x, y, dragged } = pressRef.current;
+    const moved = Math.hypot(event.clientX - x, event.clientY - y);
+    if (!dragged && moved < DRAG_THRESHOLD) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
 
   // Restore for a new prompt. Compared during render rather than in an effect,
   // so the new prompt is never painted inside a minimised card.
@@ -88,6 +159,10 @@ export default function PromptCard({
 
   const isMinimised = forcedMinimised || (minimisable && minimised);
 
+  // Without pips above it, the prompt's first line is level with the minimise
+  // button, which reaches further into the card than its usual padding.
+  const promptIsBesideButton = minimisable && prompts.length <= 1;
+
   // Hiding or showing the instructions unmounts the button that was pressed,
   // so focus moves to the button that replaces it.
   const pendingFocusRef = useRef<'show' | 'hide' | null>(null);
@@ -97,128 +172,144 @@ export default function PromptCard({
       pendingFocusRef.current = null;
       element.focus();
     };
-  // The old contents fade as the surface starts to change shape, staying in
-  // its layout meanwhile, so it changes from their size; the new ones appear
-  // once it has nearly its new shape. The surface's size is set as it
-  // animates, so neither reflows. The states are named, not targets, because
-  // the prompt's own fading containers follow their parent's named states.
-  const appear = {
-    variants: {
-      initial: { opacity: 0 },
-      animate: {
-        opacity: 1,
-        transition: reduced({ duration: 0.15, delay: 0.2 }, reduceMotion),
-      },
-      exit: {
-        opacity: 0,
-        transition: reduced({ duration: 0.12 }, reduceMotion),
-      },
-    },
-    initial: 'initial',
-    animate: 'animate',
-    exit: 'exit',
-  };
-
   return (
+    // The area the card can be dragged around in. It ends above the bottom row
+    // of controls, which is drawn over the stage and would hide the round
+    // button.
     <div
+      ref={boundsRef}
       className={cx(
         // In portrait, as on a phone, it is below the row with Exit, which is
         // too narrow to have it beside them.
-        'pointer-events-none absolute inset-x-4 top-4 z-10 flex justify-end portrait:top-[max(var(--interview-top-row,0px),--spacing(4))]',
+        '@container pointer-events-none absolute inset-x-4 top-4 bottom-[max(var(--interview-bottom-row-full,0px),--spacing(4))] z-10 flex items-start justify-end portrait:top-[max(var(--interview-top-row,0px),--spacing(4))]',
         !isMinimised && 'portrait:justify-center',
       )}
     >
-      <MotionSurface
-        initial={false}
-        animate={
-          isMinimised
-            ? {
-                width: buttonSize,
-                height: buttonSize,
-                borderRadius: buttonSize / 2,
-              }
-            : { width: 'auto', height: 'auto', borderRadius: OPEN_RADIUS }
-        }
-        // In portrait it also moves from the centre to the end as it
-        // shrinks. Only its position is projected, so nothing is scaled.
+      <motion.div
+        // In portrait it also moves from the centre to the end as it shrinks.
+        // This is not the element that changes size, because Motion alters
+        // the corners of an element that it moves in this way.
         layout="position"
-        transition={{ ...morph, layout: morph }}
+        transition={{ layout: morph }}
         data-testid={isMinimised ? undefined : 'collapsible-prompts'}
         data-motion-drag-container="prompt-panel"
         className={cx(
-          'bg-surface/80 pointer-events-auto relative overflow-hidden backdrop-blur-md',
-          !isMinimised && 'max-w-sm cursor-move',
+          'pointer-events-auto relative shrink-0',
+          !isMinimised && 'cursor-move',
         )}
-        drag={!isMinimised}
-        dragConstraints={dragConstraints}
-        dragMomentum={false}
-        noContainer
-        spacing="none"
-        shadow="lg"
+        drag
+        dragConstraints={boundsRef}
+        dragMomentum={!reduceMotion}
+        dragTransition={GLIDE}
+        onDrag={(_event: unknown, { offset }: PanInfo) => {
+          if (Math.hypot(offset.x, offset.y) >= DRAG_THRESHOLD) {
+            pressRef.current.dragged = true;
+          }
+        }}
+        onPointerDownCapture={handlePointerDownCapture}
+        onClickCapture={handleClickCapture}
       >
-        <span
-          ref={measureButtonSize}
-          aria-hidden
-          className="pointer-events-none invisible absolute size-16"
-        />
-        <AnimatePresence initial={false}>
-          {isMinimised ? (
-            <motion.div
-              key="minimised"
-              className="absolute inset-0 flex items-center justify-center"
-              {...appear}
-            >
-              <IconButton
-                variant="text"
-                size="lg"
-                icon={<MessageSquareText />}
-                aria-label="Show instructions"
-                lang="en"
-                aria-expanded={false}
-                aria-controls={contentId}
-                ref={focusOnMount('show')}
-                onClick={() => {
-                  pendingFocusRef.current = 'hide';
-                  setMinimised(false);
-                }}
-                data-testid="prompts-toggle"
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="card"
-              id={contentId}
-              className="flex w-max max-w-sm flex-col items-center gap-4 px-6 py-4"
-              {...appear}
-            >
-              <div className="flex w-full items-start gap-2">
-                {subject}
-                <div className="min-w-0 flex-1 self-center">
-                  <Prompts small />
-                </div>
-                {minimisable && (
+        <MotionSurface
+          initial={false}
+          style={{
+            width,
+            scale,
+            minWidth: buttonSize,
+            minHeight: Math.min(buttonSize, openHeight),
+          }}
+          animate={
+            isMinimised
+              ? {
+                  width: buttonSize,
+                  height: buttonSize,
+                  borderRadius: buttonSize / 2,
+                }
+              : { width: 'auto', height: 'auto', borderRadius: OPEN_RADIUS }
+          }
+          transition={morph}
+          // Its width is limited by its contents alone: a limit here would cut
+          // off the spring as the card opens past its size and settles back.
+          className="bg-surface/80 relative flex items-start justify-center overflow-visible backdrop-blur-md"
+          noContainer
+          spacing="none"
+          shadow="lg"
+        >
+          <span
+            ref={measureButtonSize}
+            aria-hidden
+            className="pointer-events-none invisible absolute size-20"
+          />
+          {/* Clips the contents while the card changes size, but not the button
+            on its corner. */}
+          <div className="flex size-full min-w-0 items-start justify-center overflow-hidden rounded-[inherit]">
+            <AnimatePresence initial={false}>
+              {isMinimised ? (
+                <motion.div
+                  key="minimised"
+                  className="absolute inset-0 flex items-center justify-center"
+                  {...morphContents('minimised', reduceMotion)}
+                >
                   <IconButton
-                    size="sm"
                     variant="text"
-                    icon={<Minus />}
-                    aria-label="Hide instructions"
+                    size="xl"
+                    // It keeps its shape while the card springs past its size.
+                    className="max-w-none shrink-0 cursor-grab active:cursor-grabbing"
+                    icon={<MessageSquareText />}
+                    aria-label="Show instructions"
                     lang="en"
-                    aria-expanded
+                    aria-expanded={false}
                     aria-controls={contentId}
-                    ref={focusOnMount('hide')}
+                    ref={focusOnMount('show')}
                     onClick={() => {
-                      pendingFocusRef.current = 'show';
-                      setMinimised(true);
+                      pendingFocusRef.current = 'hide';
+                      setMinimised(false);
                     }}
                     data-testid="prompts-toggle"
                   />
-                )}
-              </div>
-              {children}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </MotionSurface>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="card"
+                  id={contentId}
+                  ref={observeContents}
+                  className={cx(
+                    'flex w-max max-w-[min(var(--container-sm),100cqw)] shrink-0 flex-col items-center gap-4 py-4',
+                    promptIsBesideButton ? 'px-10' : 'px-6',
+                  )}
+                  {...morphContents('open', reduceMotion)}
+                >
+                  <div className="flex w-full items-start gap-2">
+                    {subject}
+                    <div className="min-w-0 flex-1 self-center">
+                      <Prompts small />
+                    </div>
+                  </div>
+                  {children}
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <SurfaceBorder />
+          </div>
+          <AnimatePresence initial={false}>
+            {minimisable && !isMinimised && (
+              <CornerButton
+                key="hide"
+                icon={<Minus />}
+                aria-label="Hide instructions"
+                lang="en"
+                aria-expanded
+                aria-controls={contentId}
+                ref={focusOnMount('hide')}
+                onClick={() => {
+                  pendingFocusRef.current = 'show';
+                  setMinimised(true);
+                }}
+                data-testid="prompts-toggle"
+              />
+            )}
+          </AnimatePresence>
+        </MotionSurface>
+      </motion.div>
     </div>
   );
 }

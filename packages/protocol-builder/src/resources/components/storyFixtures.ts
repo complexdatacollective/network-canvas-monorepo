@@ -5,12 +5,12 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import type { ResourceKind } from '../types.ts';
 
 /**
@@ -132,13 +132,6 @@ export const PROTOCOL_RESOURCES: readonly StoryResource[] = Object.freeze([
 export function skylineImageFile(): File {
   return new File([NEIGHBOURHOOD_SVG], 'skyline.svg', {
     type: 'image/svg+xml',
-  });
-}
-
-/** A roster file an import story drops on a data file control. */
-export function communityRosterFile(): File {
-  return new File([COMMUNITY_ROSTER], 'community.json', {
-    type: 'application/json',
   });
 }
 

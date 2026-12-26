@@ -6,13 +6,13 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
-  settleInlineLogicRunsIn,
+  settleConditionalTextRunsIn,
   TOUCHING_TEXT_ATTRIBUTE,
 } from './versionsPill';
 
 /**
  * The pills that are drawn among the words of a line: a value (an attribute,
- * or a function with its parameters) and inline logic. A field is a block of
+ * or a function with its parameters) and conditional text. A field is a block of
  * its own, never inside a line.
  */
 const PILLS: ReadonlySet<string> = new Set([INLINE_VALUE_NODE, VERSIONS_NODE]);
@@ -134,24 +134,24 @@ const TOUCHING_TEXT = new PluginKey<DecorationSet>('touchingText');
  * that it touches: a line never breaks between a pill and a character
  * straight before or after it, with no space between them
  * ("{pill}/{pill}", "({pill})", "{pill}’s"). A space beside a pill is a place
- * to break, as it is anywhere else, and a long piece of inline logic still
+ * to break, as it is anywhere else, and a long piece of conditional text still
  * wraps at the spaces inside it.
  *
  * A browser may break a line before and after an element drawn as a box of
  * its own (a value's pill, or the words at the start and at the end of a
- * piece of inline logic: `InlineLogicTogetherRun`) where the element before
+ * piece of conditional text: `ConditionalTextTogetherRun`) where the element before
  * the break, or one that closes there, lets its lines wrap, or where the
  * characters on either side allow a break. So the last character before a
  * pill, and a pill that has a character straight after it, do not wrap, and
- * end in a word joiner. Inline logic never wraps after its last box, while
- * its words wrap inside it (`InlineLogicPillContent`).
+ * end in a word joiner. Conditional text never wraps after its last box, while
+ * its words wrap inside it (`ConditionalTextPillContent`).
  *
  * Where such a box and the character that touches it are wider together
  * than a line, the browser breaks the line between them, as it breaks a word
  * that is wider than a line. So each pill that text touches names the sides
  * where it does (`TOUCHING_TEXT_ATTRIBUTE`), and the words at that side of a
- * piece of inline logic are then drawn among the pill's words, wrapping at
- * their spaces, rather than as a box (`InlineLogicTogetherRun`).
+ * piece of conditional text are then drawn among the pill's words, wrapping at
+ * their spaces, rather than as a box (`ConditionalTextTogetherRun`).
  */
 export const TouchingText = Extension.create({
   name: 'touchingText',
@@ -168,10 +168,10 @@ export const TouchingText = Extension.create({
         props: {
           decorations: (state) => TOUCHING_TEXT.getState(state),
         },
-        // Whether the words that end or start a piece of inline logic are a
+        // Whether the words that end or start a piece of conditional text are a
         // box of their own depends on the characters that touch them, which
         // a change to the text can add without resizing anything that those
-        // words watch (`InlineLogicTogetherRun`). So they are settled again,
+        // words watch (`ConditionalTextTogetherRun`). So they are settled again,
         // once the change is drawn.
         view: (view) => {
           let frame: number | undefined;
@@ -182,7 +182,7 @@ export const TouchingText = Extension.create({
               }
               frame = requestAnimationFrame(() => {
                 frame = undefined;
-                settleInlineLogicRunsIn(view.dom);
+                settleConditionalTextRunsIn(view.dom);
               });
             },
             destroy: () => {

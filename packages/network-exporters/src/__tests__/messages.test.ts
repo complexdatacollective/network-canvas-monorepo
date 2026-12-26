@@ -171,30 +171,6 @@ describe('the warnings shown after an export', () => {
     ]);
   });
 
-  it('names each node type whose nodes have no label, and says why', () => {
-    const groups = formatExportWarnings(intl, [
-      {
-        kind: 'node-label-unworded',
-        protocolName: 'Friendship study',
-        nodeTypeName: 'Person',
-      },
-      renamed({}),
-    ]);
-
-    expect(groups.map(({ kind }) => kind)).toEqual([
-      'column-renamed',
-      'node-label-unworded',
-    ]);
-    const [, unworded] = groups;
-    expect(unworded?.title).toBe(
-      'Some nodes have no label in the GraphML files',
-    );
-    expect(unworded?.description).toContain('default label');
-    expect(unworded?.items.map(({ text }) => text)).toEqual([
-      'The node type “Person” in Friendship study',
-    ]);
-  });
-
   it('names the protocol without the characters the GraphML files could not hold', () => {
     const bell = String.fromCharCode(0x7);
     const protocolName = `Friendship${bell} study`;

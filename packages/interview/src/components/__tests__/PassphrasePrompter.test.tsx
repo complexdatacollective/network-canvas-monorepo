@@ -61,7 +61,7 @@ const anonymisationStage = (
 ): StageProps<'Anonymisation'>['stage'] => ({
   id: testId(id),
   type: 'Anonymisation',
-  label: { en: 'Protect your answers' },
+  label: 'Protect your answers',
   explanationText: { en: '# Protect your answers\n\nChoose one.' },
   validation,
 });
@@ -69,7 +69,7 @@ const anonymisationStage = (
 const informationStage: Stages[number] = {
   id: testId('information'),
   type: 'Information',
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   content: { en: '# Welcome' },
 };
 

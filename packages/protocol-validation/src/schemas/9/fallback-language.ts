@@ -1,3 +1,4 @@
+import { matchLocalePreferences } from '../../localization/localePreferences.ts';
 import type {
   LocaleTag,
   LocalizationDeclaration,
@@ -12,8 +13,12 @@ import { hasSuppliedWording, SUPPLIED_LANGUAGES } from './supplied-text.ts';
  * whether a protocol has one:
  *
  * - A protocol whose default language Network Canvas has wording in
- *   (`hasSuppliedWording`) has none, and may not name one: every text falls
- *   back to the default language, and Network Canvas has that text in it.
+ *   (`hasSuppliedWording`), or that includes a closely related language
+ *   Network Canvas has wording in (British English, with English added),
+ *   has none, and may not name one: every text falls back to the default
+ *   language, which is shown in that related language where Network Canvas
+ *   has no wording in it (`resolveAddedText`), so the fallback language
+ *   would never be read.
  * - Any other protocol names exactly one, and it is one of the languages
  *   Network Canvas has wording in (`SUPPLIED_LANGUAGES`). It need not be a
  *   language the protocol declares: nothing the protocol holds is read in it.
@@ -22,8 +27,15 @@ import { hasSuppliedWording, SUPPLIED_LANGUAGES } from './supplied-text.ts';
  * being written may still lack the one it needs; a protocol handed over may
  * not (`findMissingFallbackLanguage`, and `releaseIssues`).
  */
-export const needsFallbackLanguage = (defaultLocale: LocaleTag): boolean =>
-  !hasSuppliedWording(defaultLocale);
+export const needsFallbackLanguage = ({
+  defaultLocale,
+  locales,
+}: Pick<LocalizationDeclaration, 'defaultLocale' | 'locales'>): boolean =>
+  !hasSuppliedWording(defaultLocale) &&
+  matchLocalePreferences(
+    [defaultLocale],
+    locales.filter((locale) => hasSuppliedWording(locale)),
+  ) === undefined;
 
 /** Whether `locale` is a language a protocol may name as its fallback. */
 export const isFallbackLanguageChoice = (locale: LocaleTag): boolean =>
@@ -41,12 +53,14 @@ export type FallbackLanguageProblem =
  */
 export const findFallbackLanguageProblem = ({
   defaultLocale,
+  locales,
   fallbackLocale,
-}: Pick<LocalizationDeclaration, 'defaultLocale' | 'fallbackLocale'>):
-  | FallbackLanguageProblem
-  | undefined => {
+}: Pick<
+  LocalizationDeclaration,
+  'defaultLocale' | 'locales' | 'fallbackLocale'
+>): FallbackLanguageProblem | undefined => {
   if (fallbackLocale === undefined) return undefined;
-  if (!needsFallbackLanguage(defaultLocale)) return 'not-needed';
+  if (!needsFallbackLanguage({ defaultLocale, locales })) return 'not-needed';
   return isFallbackLanguageChoice(fallbackLocale) ? undefined : 'not-supplied';
 };
 
@@ -57,11 +71,14 @@ export const findFallbackLanguageProblem = ({
  */
 export const findMissingFallbackLanguage = ({
   defaultLocale,
+  locales,
   fallbackLocale,
-}: Pick<LocalizationDeclaration, 'defaultLocale' | 'fallbackLocale'>):
-  | LocaleTag
-  | undefined =>
-  fallbackLocale === undefined && needsFallbackLanguage(defaultLocale)
+}: Pick<
+  LocalizationDeclaration,
+  'defaultLocale' | 'locales' | 'fallbackLocale'
+>): LocaleTag | undefined =>
+  fallbackLocale === undefined &&
+  needsFallbackLanguage({ defaultLocale, locales })
     ? defaultLocale
     : undefined;
 
@@ -80,8 +97,7 @@ export const withFallbackLanguage = <
   fallbackLocale: LocaleTag | undefined,
 ): Omit<Declaration, 'fallbackLocale'> & { fallbackLocale?: LocaleTag } => {
   const { fallbackLocale: _previous, ...declared } = localization;
-  return fallbackLocale !== undefined &&
-    needsFallbackLanguage(declared.defaultLocale)
+  return fallbackLocale !== undefined && needsFallbackLanguage(declared)
     ? { ...declared, fallbackLocale }
     : declared;
 };

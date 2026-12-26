@@ -25,13 +25,13 @@ test('creates a valid NameGenerator stage from scratch', async ({
   await selectOrCreateNodeType(architectPage, 'person');
 
   // The shared form section (`sections/form-document/FormDocumentSection.tsx`,
-  // "Form") shows the form's own title, labelled "Dialog title", only when
+  // "Form Configuration") shows the form's own title, labelled "Dialog title", only when
   // the interface asks for one: `nameGeneratorFormFields` passes `hasTitle`,
   // and the other forms do not. It is an ordinary field at `form.title`, so
   // the `data-field-name` seam reaches it directly.
   await editor.field('form.title').getByRole('textbox').fill('Add a person');
 
-  await addFormField(editor.section('Form'), {
+  await addFormField(editor.section('Form Configuration'), {
     variableName: 'age',
     promptText: 'What is your name?',
     inputControl: 'Text Input',

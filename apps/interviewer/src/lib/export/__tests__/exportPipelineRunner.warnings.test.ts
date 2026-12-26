@@ -1,7 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
@@ -54,7 +53,7 @@ const session: InterviewExportInput = {
     edges: [],
     ego: { _uid: 'ego-1', attributes: {} },
   },
-  protocolHash: 'hash-1',
+  protocolKey: 'hash-1',
 };
 
 describe('runPipelineWithData with an answer GraphML cannot store', () => {
@@ -69,7 +68,6 @@ describe('runPipelineWithData with an answer GraphML cannot store', () => {
             codebook,
             layoutNodeTypes: {},
             localization: { defaultLocale: 'en', locales: ['en'] },
-            suppliedWording: SUPPLIED_WORDING,
           },
         },
       },

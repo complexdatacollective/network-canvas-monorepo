@@ -12,8 +12,9 @@ import {
   type LocalizedString,
   type Variable,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
-import { testVariableId } from '../../__tests__/testIds';
+import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { contentFormatFor } from '../../localization/contentFormat';
 import { DynamicMarkdown } from '../DynamicText';
 import {
@@ -31,7 +32,7 @@ import {
 
 const NAME = testVariableId('name');
 const AGE = testVariableId('age');
-const GREETING_ID = testVariableId('greeting');
+const PERSON = testTypeId('person');
 /** The text a page shows for `html`, read from the parsed document. */
 const drawnText = (html: string): string =>
   new DOMParser().parseFromString(html, 'text/html').body.textContent;
@@ -41,24 +42,15 @@ const VARIABLES: Record<string, Variable> = {
   [AGE]: { name: 'age', type: 'number' },
 };
 
-const attribute = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-
 const N = {
-  name: attribute(NAME),
-  age: attribute(AGE),
-  today: dynamicValueNameFor({ kind: 'intrinsic', name: 'now' }),
+  name: attributeName('ego', NAME),
+  age: attributeName('ego', AGE),
 };
 
 const sources = (ego: Record<string, unknown>): DynamicValueSources => ({
-  intrinsics: {
-    now: new Date('2026-10-13T12:00:00Z'),
-    protocolName: undefined,
-    interviewLanguage: undefined,
-    interviewId: undefined,
-  },
+  interviewValues: {},
   attributes: { ego },
-  variablesFor: (role) => (role === 'ego' ? VARIABLES : undefined),
+  codebook: { ego: { variables: VARIABLES } },
 });
 
 const formatters = (locale = 'en'): DynamicValueFormatters => ({
@@ -70,7 +62,6 @@ const formatters = (locale = 'en'): DynamicValueFormatters => ({
     return { message: found?.[1] ?? '', locale: found?.[0] ?? locale };
   },
   encryptedValue: () => '🔒',
-  defaultNodeLabel: () => undefined,
 });
 
 const resolve = (
@@ -107,21 +98,22 @@ describe('resolveDynamicText', () => {
   });
 
   it('isolates the values in wording that the sentence shows, but not the wording', () => {
-    const greeting = dynamicValueNameFor({
-      kind: 'dynamicAttribute',
-      role: 'ego',
-      id: GREETING_ID,
+    const greeting = dynamicValueNameFor({ kind: 'label', role: 'node' });
+    const theirName = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'node',
+      variableId: NAME,
     });
+    // A node on screen whose type's Label is a greeting.
     const withGreeting = (name: string): DynamicValueSources => ({
-      ...sources({ [NAME]: name }),
+      ...sources({}),
+      attributes: { ego: {}, node: { [NAME]: name } },
+      types: { node: PERSON },
       codebook: {
-        ego: {
-          variables: VARIABLES,
-          dynamicAttributes: {
-            [GREETING_ID]: {
-              name: 'greeting',
-              text: { en: `Dear **{${N.name}}**` },
-            },
+        node: {
+          [PERSON]: {
+            variables: VARIABLES,
+            label: { en: `Dear **{${theirName}}**` },
           },
         },
       },
@@ -219,7 +211,11 @@ describe('showsDynamicValues', () => {
         prompts: [{ text: { en: 'Hello', fr: `Bonjour {${N.name}}` } }],
       }),
     ).toBe(true);
-    expect(showsDynamicValues({ title: { en: `Since {${N.today}}` } })).toBe(
+    const today = dynamicValueNameFor({
+      kind: 'function',
+      id: testId('function today'),
+    });
+    expect(showsDynamicValues({ title: { en: `Since {${today}}` } })).toBe(
       true,
     );
   });

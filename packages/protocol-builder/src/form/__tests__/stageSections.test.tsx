@@ -6,6 +6,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -14,7 +15,6 @@ import type {
   StageSectionsStore,
 } from '../../stage-editor-contract.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { REQUIRED } from '../requiredField.ts';
 import { focusStageSection } from '../stageSections.ts';
 
@@ -55,7 +55,7 @@ function captureSections() {
 const en = (text: string) => ({ 'en-US': text });
 
 const initialFields: SectionDoc = {
-  label: en('Welcome'),
+  label: 'Welcome',
   content: en('Welcome to the study'),
 };
 
@@ -127,6 +127,21 @@ const titlesOf = (store: StageSectionsStore): string[] =>
   store.getSnapshot().map((section) => section.title);
 
 describe('the sections a stage editor publishes to its host', () => {
+  it('lists the fields of each section with their labels', async () => {
+    const { probe } = renderEditor(twoSections);
+    await waitFor(() =>
+      expect(
+        probe
+          .store()
+          .getSnapshot()
+          .map(({ fields }) => fields),
+      ).toEqual([
+        [{ name: 'content', label: 'Page heading' }],
+        [{ name: 'interviewScript', label: 'Script' }],
+      ]),
+    );
+  });
+
   it('hands the host the same store however often the editor re-renders', async () => {
     const { harness, probe } = renderEditor(twoSections);
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));
@@ -216,7 +231,7 @@ describe('the sections a stage editor publishes to its host', () => {
 
   it('tells a subscriber when the form’s own errors change', async () => {
     const { harness, probe } = renderEditor(twoSections, {
-      label: en('Welcome'),
+      label: 'Welcome',
     });
     await waitFor(() => expect(probe.store().getSnapshot()).toHaveLength(2));
     expect(probe.store().getSnapshot()[0]?.status).toBe('incomplete');

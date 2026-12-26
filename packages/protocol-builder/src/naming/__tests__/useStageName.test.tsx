@@ -9,10 +9,17 @@ import userEvent from '@testing-library/user-event';
 import { Fragment, StrictMode, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import type { AppLocale } from '@codaco/app-i18n/locales';
+import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -30,7 +37,6 @@ import {
   HARNESS_PRINCIPAL,
   SeedProtocolCache,
 } from '../../testing/seedProtocolCache.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { StageLabelPanel } from '../proposeStageLabel.ts';
 import { type StageName, useStageName } from '../useStageName.ts';
 import { useStageNameField } from '../useStageNameField.ts';
@@ -62,12 +68,23 @@ const personNode = (name: string): SectionDoc =>
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,
   type: 'Information',
-  label: { en: label },
+  label: label,
   content: { en: label },
 });
 
 const ENGLISH = { defaultLocale: 'en', locales: ['en'] };
 const ENGLISH_AND_SPANISH = { defaultLocale: 'en', locales: ['en', 'es'] };
+
+/**
+ * The languages that an interface here is shown in. Network Canvas has wording
+ * for stage names in all of them but Swahili.
+ */
+const INTERFACE_LANGUAGES: readonly AppLocale[] = [
+  { locale: 'en', label: 'English', direction: 'ltr' },
+  { locale: 'es', label: 'Español', direction: 'ltr' },
+  { locale: 'de', label: 'Deutsch', direction: 'ltr' },
+  { locale: 'sw', label: 'Kiswahili', direction: 'ltr' },
+];
 
 type SectionMap = Record<string, SectionDoc>;
 
@@ -102,6 +119,8 @@ type EditorOptions = Readonly<{
    * instead. What a host with a rename dialog and no stage title does.
    */
   headless?: boolean;
+  /** The language the interface is shown in. English unless given. */
+  interfaceLanguage?: string;
   /**
    * Mounts the editor under `StrictMode`, which runs every effect, its cleanup
    * and the effect again before the first paint — what a host's development
@@ -220,32 +239,39 @@ function renderEditor(options: EditorOptions = {}) {
   let readLiveDraft: (() => SectionDoc) | null = null;
   let standing: StandingStageNameProposal | null = null;
 
-  render(
+  const editorIn = (interfaceLanguage: string) => (
     <Wrapper>
-      <DialogProvider>
-        <Editor
-          sections={sections}
-          target={target}
-          headless={headless}
-          onStore={(api) => {
-            storeApi = api;
-          }}
-          onLiveDraft={(read) => {
-            readLiveDraft = read;
-          }}
-          onStanding={(answer) => {
-            standing = answer;
-          }}
-          onHost={(built) => {
-            host = built;
-          }}
-          onName={(name) => {
-            stageName = name;
-          }}
-        />
-      </DialogProvider>
-    </Wrapper>,
+      <AppI18nProvider
+        locale={interfaceLanguage}
+        locales={INTERFACE_LANGUAGES}
+        manageDocument={false}
+      >
+        <DialogProvider>
+          <Editor
+            sections={sections}
+            target={target}
+            headless={headless}
+            onStore={(api) => {
+              storeApi = api;
+            }}
+            onLiveDraft={(read) => {
+              readLiveDraft = read;
+            }}
+            onStanding={(answer) => {
+              standing = answer;
+            }}
+            onHost={(built) => {
+              host = built;
+            }}
+            onName={(name) => {
+              stageName = name;
+            }}
+          />
+        </DialogProvider>
+      </AppI18nProvider>
+    </Wrapper>
   );
+  const view = render(editorIn(options.interfaceLanguage ?? 'en'));
 
   const input = headless
     ? undefined
@@ -269,6 +295,9 @@ function renderEditor(options: EditorOptions = {}) {
       act(() => {
         storeApi?.getState().setFieldValue(name, value);
       }),
+    /** The researcher changed the language the interface is shown in. */
+    changeInterfaceLanguage: (interfaceLanguage: string) =>
+      view.rerender(editorIn(interfaceLanguage)),
     /** The protocol's languages changed somewhere other than this editor. */
     changeLocalization: (localization: {
       defaultLocale: string;
@@ -518,7 +547,7 @@ describe('useStageName', () => {
   it('proposes nothing for a stage that is not being created', async () => {
     const { input, setValue } = renderEditor({
       type: 'Sociogram',
-      fields: { label: { en: 'Hand named' } },
+      fields: { label: 'Hand named' },
       existing: true,
     });
 
@@ -552,7 +581,7 @@ describe('useStageName', () => {
     });
 
     await waitFor(() => expect(name()?.value).toBe('Person Sociogram'));
-    expect(liveDraft()?.label).toEqual({ en: 'Person Sociogram' });
+    expect(liveDraft()?.label).toBe('Person Sociogram');
   });
 
   it('leaves an existing stage with an empty name empty', async () => {
@@ -584,7 +613,7 @@ describe('useStageName', () => {
   it('renames a stage from a host that draws no control', async () => {
     const { name, liveDraft } = renderEditor({
       type: 'Sociogram',
-      fields: { label: { en: 'Hand named' } },
+      fields: { label: 'Hand named' },
       existing: true,
       headless: true,
     });
@@ -601,48 +630,46 @@ describe('useStageName', () => {
       name()?.setValue('Renamed from a menu');
     });
 
-    expect(liveDraft()?.label).toEqual({ en: 'Renamed from a menu' });
+    expect(liveDraft()?.label).toBe('Renamed from a menu');
     expect(name()?.value).toBe('Renamed from a menu');
   });
 });
 
-describe('a name written in more than one language', () => {
+/**
+ * A stage's name is one plain string, whatever languages the protocol has and
+ * whichever of them is being edited.
+ */
+describe('a name in a protocol with more than one language', () => {
   const bilingual = (extra: SectionMap = {}) =>
     protocolSections({
       [sectionId({ kind: 'settings' })]: { localization: ENGLISH_AND_SPANISH },
       ...extra,
     });
 
-  it('renames only the translation in the editing language', async () => {
-    const user = userEvent.setup();
+  it('is one string, with no language to choose', async () => {
     const { input, liveDraft } = renderEditor({
       type: 'Sociogram',
-      fields: { label: { en: 'Hand named', es: 'Nombrado a mano' } },
+      fields: { label: 'Hand named' },
       existing: true,
       sections: bilingual(),
     });
     await settle();
     expect(input).toHaveValue('Hand named');
-    expect(input.closest('[lang]')).toHaveAttribute('lang', 'en');
+    expect(
+      screen.queryByRole('button', { name: /Editing language/ }),
+    ).toBeNull();
+    // Its language is not known, so none is claimed for it.
+    expect(input.closest('[lang]')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: /Editing language/ }));
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: /^español/ }),
-    );
-
-    const spanish = screen.getByRole('textbox', { name: 'Stage name' });
-    expect(spanish).toHaveValue('Nombrado a mano');
-    expect(spanish.closest('[lang]')).toHaveAttribute('lang', 'es');
-
-    fireEvent.change(spanish, { target: { value: 'Sociograma' } });
-    expect(liveDraft()?.label).toEqual({ en: 'Hand named', es: 'Sociograma' });
+    fireEvent.change(input, { target: { value: 'Sociograma' } });
+    expect(liveDraft()?.label).toBe('Sociograma');
   });
 
-  it('writes a proposal as the default language and keeps the translations', async () => {
+  it('is replaced whole by a proposal that a host accepts', async () => {
     const { name, liveDraft } = renderEditor({
       type: 'Sociogram',
       fields: {
-        label: { es: 'Sociograma' },
+        label: 'Sociograma',
         subject: { entity: 'node', types: [PERSON] },
       },
       existing: true,
@@ -650,32 +677,25 @@ describe('a name written in more than one language', () => {
       sections: bilingual(),
     });
     await settle();
-    expect(name()?.value).toBe('');
+    expect(name()?.value).toBe('Sociograma');
 
     act(() => {
       name()?.acceptProposal();
     });
 
-    await waitFor(() =>
-      expect(liveDraft()?.label).toEqual({
-        es: 'Sociograma',
-        en: 'Person Sociogram',
-      }),
-    );
+    await waitFor(() => expect(liveDraft()?.label).toBe('Person Sociogram'));
   });
 
-  it('dedupes a proposal against the default-language names only', async () => {
+  it('is proposed with a number when another stage has the name', async () => {
     const { input } = renderEditor({
       type: 'Information',
       sections: bilingual({
-        [sectionId({ kind: 'stage', stageId: testId('stage-other') })]: {
-          ...informationStage(testId('stage-other'), 'About the study'),
-          label: { en: 'About the study', es: 'Information' },
-        },
+        [sectionId({ kind: 'stage', stageId: testId('stage-other') })]:
+          informationStage(testId('stage-other'), 'Information'),
       }),
     });
 
-    await waitFor(() => expect(input).toHaveValue('Information'));
+    await waitFor(() => expect(input).toHaveValue('Information #2'));
   });
 });
 
@@ -689,16 +709,16 @@ const inDefaultLanguage = (
     },
   });
 
-describe('a name in the protocol’s default language', () => {
-  it('is proposed in that language, and written as that language alone', async () => {
+describe('the language of a proposed name', () => {
+  it('is the language of the interface, not of the protocol', async () => {
     const { input, setValue, liveDraft } = renderEditor({
-      sections: inDefaultLanguage('es', ['es', 'en']),
+      interfaceLanguage: 'es',
+      sections: inDefaultLanguage('en'),
     });
 
     await waitFor(() =>
       expect(input).toHaveValue('Generador de nombres (con formularios)'),
     );
-    expect(input.closest('[lang]')).toHaveAttribute('lang', 'es');
 
     setValue('subject', { entity: 'node', types: [PERSON] });
     await waitFor(() =>
@@ -706,16 +726,29 @@ describe('a name in the protocol’s default language', () => {
         'Generador de nombres (con formularios): Person',
       ),
     );
-    expect(liveDraft()?.label).toEqual({
-      es: 'Generador de nombres (con formularios): Person',
+    expect(liveDraft()?.label).toBe(
+      'Generador de nombres (con formularios): Person',
+    );
+  });
+
+  it('is the protocol’s default language when Network Canvas has no wording in the interface’s', async () => {
+    const { input, liveDraft } = renderEditor({
+      interfaceLanguage: 'sw',
+      sections: inDefaultLanguage('es', ['es', 'en']),
     });
+
+    await waitFor(() =>
+      expect(input).toHaveValue('Generador de nombres (con formularios)'),
+    );
+    expect(liveDraft()?.label).toBe('Generador de nombres (con formularios)');
   });
 
   // The standing proposal is what makes typing replace it: it must stand in
   // the language it was written in.
   it('stands as a proposal until the researcher changes it', async () => {
     const { input, standing } = renderEditor({
-      sections: inDefaultLanguage('de'),
+      interfaceLanguage: 'de',
+      sections: inDefaultLanguage('en'),
     });
     await waitFor(() =>
       expect(input).toHaveValue('Namensgenerator (mit Formularen)'),
@@ -726,90 +759,82 @@ describe('a name in the protocol’s default language', () => {
     expect(standing()?.isStanding()).toBe(false);
   });
 
-  describe('when the default language changes while the stage is open', () => {
+  describe('when the interface’s language changes while the stage is open', () => {
     it('proposes the name again in the new language, and drops the old proposal', async () => {
-      const { input, changeLocalization, liveDraft } = renderEditor({
-        sections: inDefaultLanguage('en', ['en', 'es']),
-      });
+      const { input, changeInterfaceLanguage, liveDraft } = renderEditor();
       await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
 
-      changeLocalization({
-        defaultLocale: 'es',
-        locales: ['en', 'es'],
-      });
+      changeInterfaceLanguage('es');
 
       await waitFor(() =>
         expect(input).toHaveValue('Generador de nombres (con formularios)'),
       );
-      // The English text was the editor's own proposal, not the researcher's.
-      expect(liveDraft()?.label).toEqual({
-        es: 'Generador de nombres (con formularios)',
-      });
+      expect(liveDraft()?.label).toBe('Generador de nombres (con formularios)');
     });
 
-    it('clears the old proposal when the new default has no wording', async () => {
-      const { input, changeLocalization, liveDraft } = renderEditor({
-        sections: inDefaultLanguage('en', ['en', 'sw']),
+    it('clears the old proposal when there is no wording for a new one', async () => {
+      const { input, changeInterfaceLanguage, liveDraft } = renderEditor({
+        sections: inDefaultLanguage('sw'),
       });
       await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
 
-      changeLocalization({
-        defaultLocale: 'sw',
-        locales: ['en', 'sw'],
-      });
+      changeInterfaceLanguage('sw');
       await settle();
 
       expect(input).toHaveValue('');
       expect(liveDraft()?.label).toBeUndefined();
     });
 
-    it('keeps text the researcher wrote in the new default language', async () => {
-      const { input, changeLocalization, liveDraft, setValue } = renderEditor({
-        sections: inDefaultLanguage('en', ['en', 'es']),
-      });
-      await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
-      setValue('label', {
-        en: 'Form Name Generator',
-        es: 'Mis amigos',
-      });
-
-      changeLocalization({
-        defaultLocale: 'es',
-        locales: ['en', 'es'],
-      });
-      await settle();
-
-      expect(input).toHaveValue('Mis amigos');
-      expect(liveDraft()?.label).toEqual({
-        en: 'Form Name Generator',
-        es: 'Mis amigos',
-      });
-    });
-
     it('keeps a name the researcher typed', async () => {
-      const { input, changeLocalization, liveDraft } = renderEditor({
-        sections: inDefaultLanguage('en', ['en', 'es']),
-      });
+      const { input, changeInterfaceLanguage, liveDraft } = renderEditor();
       await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
       fireEvent.change(input, { target: { value: 'Friends' } });
 
-      changeLocalization({
-        defaultLocale: 'es',
-        locales: ['en', 'es'],
-      });
+      changeInterfaceLanguage('es');
       await settle();
 
-      expect(liveDraft()?.label).toEqual({ en: 'Friends' });
+      expect(liveDraft()?.label).toBe('Friends');
     });
   });
 
-  describe('when Network Canvas has no wording in it', () => {
-    const swahili = () => inDefaultLanguage('sw', ['sw', 'en']);
+  describe('when the protocol’s default language changes while the stage is open', () => {
+    it('keeps the proposal in the language of the interface', async () => {
+      const { input, changeLocalization, standing } = renderEditor({
+        sections: inDefaultLanguage('en', ['en', 'es']),
+      });
+      await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
+
+      changeLocalization({ defaultLocale: 'es', locales: ['en', 'es'] });
+      await settle();
+
+      expect(input).toHaveValue('Form Name Generator');
+      expect(standing()?.isStanding()).toBe(true);
+    });
+
+    it('proposes the name again where the default language is what names stages', async () => {
+      const { input, changeLocalization, liveDraft } = renderEditor({
+        interfaceLanguage: 'sw',
+        sections: inDefaultLanguage('en', ['en', 'es']),
+      });
+      await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
+
+      changeLocalization({ defaultLocale: 'es', locales: ['en', 'es'] });
+
+      await waitFor(() =>
+        expect(input).toHaveValue('Generador de nombres (con formularios)'),
+      );
+      expect(liveDraft()?.label).toBe('Generador de nombres (con formularios)');
+    });
+  });
+
+  describe('when Network Canvas has wording in neither language', () => {
+    const swahili = () => ({
+      interfaceLanguage: 'sw',
+      sections: inDefaultLanguage('sw', ['sw', 'en']),
+    });
 
     it('proposes nothing and writes nothing', async () => {
-      const { input, liveDraft, standing } = renderEditor({
-        sections: swahili(),
-      });
+      const { input, liveDraft, standing } = renderEditor(swahili());
       await settle();
 
       expect(input).toHaveValue('');
@@ -821,7 +846,7 @@ describe('a name in the protocol’s default language', () => {
 
     it('leaves the name empty when it is clicked into and left', async () => {
       const user = userEvent.setup();
-      const { input, liveDraft } = renderEditor({ sections: swahili() });
+      const { input, liveDraft } = renderEditor(swahili());
       await settle();
 
       await user.click(input);
@@ -833,7 +858,7 @@ describe('a name in the protocol’s default language', () => {
     });
 
     it('leaves a name the researcher typed alone as the stage is configured', async () => {
-      const { input, setValue } = renderEditor({ sections: swahili() });
+      const { input, setValue } = renderEditor(swahili());
       await settle();
       fireEvent.change(input, { target: { value: 'Marafiki' } });
 
@@ -848,7 +873,7 @@ describe('a name in the protocol’s default language', () => {
         existing: true,
         headless: true,
         type: 'Sociogram',
-        sections: swahili(),
+        ...swahili(),
       });
       await settle();
       expect(name()?.proposal).toBeUndefined();
@@ -910,7 +935,7 @@ describe('a proposed name nobody has touched', () => {
     await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
 
     expect(standing()?.isStanding()).toBe(true);
-    expect(liveDraft()?.label).toEqual({ en: 'Form Name Generator' });
+    expect(liveDraft()?.label).toBe('Form Name Generator');
     expect(
       standing()?.withoutProposal(liveDraft() ?? {}, {}).label,
     ).toBeUndefined();
@@ -918,54 +943,9 @@ describe('a proposed name nobody has touched', () => {
     fireEvent.change(input, { target: { value: 'Friends' } });
 
     expect(standing()?.isStanding()).toBe(false);
-    expect(standing()?.withoutProposal(liveDraft() ?? {}, {}).label).toEqual({
-      en: 'Friends',
-    });
-  });
-
-  it('keeps a translation added beside it as unsaved work', async () => {
-    const { input, liveDraft, setValue, standing } = renderEditor({
-      sections: protocolSections({
-        [sectionId({ kind: 'settings' })]: {
-          localization: ENGLISH_AND_SPANISH,
-        },
-      }),
-    });
-    await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
-
-    setValue('label', { en: 'Form Name Generator', es: 'Generador' });
-
-    expect(standing()?.withoutProposal(liveDraft() ?? {}, {}).label).toEqual({
-      es: 'Generador',
-    });
-  });
-
-  it('is not selected while another language is being edited', async () => {
-    const user = userEvent.setup();
-    const { input } = renderEditor({
-      sections: protocolSections({
-        [sectionId({ kind: 'settings' })]: {
-          localization: ENGLISH_AND_SPANISH,
-        },
-      }),
-    });
-    await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
-
-    await user.click(screen.getByRole('button', { name: /Editing language/ }));
-    await user.click(
-      await screen.findByRole('menuitemradio', { name: /^español/ }),
+    expect(standing()?.withoutProposal(liveDraft() ?? {}, {}).label).toBe(
+      'Friends',
     );
-    const spanish = screen.getByRole('textbox', { name: 'Stage name' });
-    fireEvent.change(spanish, { target: { value: 'Generador' } });
-    act(() => {
-      spanish.blur();
-    });
-
-    // The English name is still the proposal, but the Spanish one shown is
-    // the researcher's.
-    await user.click(spanish);
-    await user.keyboard('!');
-    expect(spanish).toHaveValue('Generador!');
   });
 
   it('never stands on a stage the interview already contains', async () => {
@@ -984,9 +964,9 @@ describe('a proposed name nobody has touched', () => {
 
     // Accepting a proposal for a stage that exists is a rename, and unsaved.
     expect(standing()?.isStanding()).toBe(false);
-    expect(standing()?.withoutProposal(liveDraft() ?? {}, {}).label).toEqual({
-      en: 'Person Sociogram',
-    });
+    expect(standing()?.withoutProposal(liveDraft() ?? {}, {}).label).toBe(
+      'Person Sociogram',
+    );
   });
 });
 

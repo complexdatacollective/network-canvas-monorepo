@@ -468,3 +468,93 @@ describe('lists through markdown and back', () => {
     expect(settles('- a\n\nBetween\n\n- b')).toBe('- a\n\nBetween\n\n- b');
   });
 });
+
+describe('blank lines through markdown and back', () => {
+  const text = (value: string): RichTextContent => ({
+    type: 'text',
+    text: value,
+  });
+  const line = (...content: RichTextContent[]): RichTextContent =>
+    content.length === 0
+      ? { type: 'paragraph' }
+      : { type: 'paragraph', content };
+  const lineBreak: RichTextContent = { type: 'hardBreak' };
+  const doc = (...content: RichTextContent[]): RichTextContent => ({
+    type: 'doc',
+    content,
+  });
+  const item = (...content: RichTextContent[]): RichTextContent => ({
+    type: 'listItem',
+    content,
+  });
+  const list = (...content: RichTextContent[]): RichTextContent => ({
+    type: 'bulletList',
+    content,
+  });
+
+  it.each([
+    [
+      'one between two paragraphs',
+      doc(line(text('One')), line(), line(text('Two'))),
+      'One\n\n&nbsp;\n\nTwo',
+    ],
+    [
+      'several between two paragraphs',
+      doc(line(text('One')), line(), line(), line(text('Two'))),
+      'One\n\n&nbsp;\n\n&nbsp;\n\nTwo',
+    ],
+    [
+      'one made with line breaks',
+      doc(line(text('One'), lineBreak, lineBreak, text('Two'))),
+      'One  \n&nbsp;  \nTwo',
+    ],
+    [
+      'a paragraph of line breaks alone',
+      doc(line(text('One')), line(lineBreak), line(text('Two'))),
+      'One\n\n&nbsp;  \n&nbsp;\n\nTwo',
+    ],
+    [
+      'one in a list item',
+      doc(list(item(line(text('One')), line(), line(text('Two'))))),
+      '- One\n\n  &nbsp;\n\n  Two',
+    ],
+    [
+      'one between two lists',
+      doc(list(item(line(text('One')))), line(), list(item(line(text('Two'))))),
+      '- One\n\n&nbsp;\n\n- Two',
+    ],
+  ])('keeps %s', (_name, document, markdown) => {
+    expect(richTextContentToMarkdown(document)).toBe(markdown);
+    expect(markdownToRichTextContent(markdown)).toEqual(document);
+  });
+
+  it('leaves out those at either end, some of which the editor adds', () => {
+    expect(
+      richTextContentToMarkdown(
+        doc(line(), line(text('One')), line(text('Two')), line(), line()),
+      ),
+    ).toBe('One\n\nTwo');
+  });
+
+  it('reads a line of spaces as a blank line', () => {
+    expect(
+      richTextContentToMarkdown(
+        doc(line(text('One')), line(text('  ')), line(text('Two'))),
+      ),
+    ).toBe('One\n\n&nbsp;\n\nTwo');
+  });
+
+  it('does not make a blank line of an image that shows nothing', () => {
+    expect(roundTrip('One\n\n![](https://example.com/a.png)\n\nTwo')).toBe(
+      'One\n\nTwo',
+    );
+  });
+
+  it('keeps the characters of a reference that was typed', () => {
+    expect(
+      richTextContentToMarkdown(
+        doc(line(text('One')), line(text('&nbsp;')), line(text('Two'))),
+      ),
+    ).toBe('One\n\n&amp;nbsp;\n\nTwo');
+  });
+});

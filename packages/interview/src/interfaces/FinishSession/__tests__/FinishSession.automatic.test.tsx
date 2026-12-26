@@ -20,7 +20,7 @@ const finishStage = {
   id: testId('finish'),
   type: 'FinishSession',
   mode: 'automatic',
-  label: { en: 'Finish' },
+  label: 'Finish',
   finishedContent: { en: '# Finished\n\nThank you.' },
   finishLabel: { en: 'Finish' },
   finishConfirmation: { en: 'Are you sure you want to finish the interview?' },

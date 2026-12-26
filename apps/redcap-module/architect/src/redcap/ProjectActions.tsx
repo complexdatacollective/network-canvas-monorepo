@@ -1,22 +1,23 @@
 /*
- * REDCap build: replaces apps/architect's ProjectActions, the toolbar at the
+ * REDCap build: replaces apps/architect's ProjectActions, the toolbars at the
  * foot of the protocol pages (architect/vite.config.ts swaps the module).
- * Differences from Architect's own toolbar:
- * - "Return to Start Screen" becomes "Back to the REDCap project";
+ * Differences from Architect's own toolbars:
+ * - "Close protocol" becomes "Back to the REDCap project";
  * - "Export" becomes a "Protocol file" menu: download the published protocol
  *   as a .netcanvas file, which REDCap puts together from its stored copy
  *   (for backups, the Protocol Gallery or Interviewer), import
  *   a .netcanvas file in place of the protocol, and download the project's
  *   data dictionary;
  * - "Publish" (with the version that interviews use) takes Export's place as
- *   the main action;
+ *   the main action, and is offered with the file menu on every page;
  * - actions that depend on Architect's own website are not offered: Send to
  *   Interviewer and the automated protocol review. Save-to-source exists only
  *   in developer builds of Architect and is not offered either.
  */
 import {
-  ArrowLeftToLine,
+  ArrowLeft,
   Check,
+  ChevronDown,
   Download,
   FileDown,
   FileUp,
@@ -31,15 +32,14 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { DropdownMenuItem } from '@codaco/fresco-ui/DropdownMenu';
 import {
   ToolbarButton,
-  ToolbarGroup,
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
 import { HistoryToolbarControls } from '~/components/ProjectNav/historyToolbarItems';
 import { useAppSelector } from '~/ducks/hooks';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
 import { getAssetManifest } from '~/selectors/protocol';
 
 import { parentHost } from '../host';
@@ -215,116 +215,114 @@ const ProjectActions = ({
 
   const toolbarProps = useMemo(
     () => ({
-      leadingActions: showHistoryActions ? (
-        <HistoryToolbarControls
-          key="history-controls"
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={scopedUndo}
-          onRedo={scopedRedo}
-        />
-      ) : undefined,
-      children: [
-        <ToolbarGroup key="project-navigation" aria-label="Navigation actions">
-          <ToolbarButton
-            icon={
-              leaving ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <ArrowLeftToLine className="rtl:rotate-180" />
-              )
-            }
-            onClick={handleReturn}
-            disabled={leaving}
-            data-nc-action="back"
-          >
-            {returnsToTimeline
-              ? 'Return to Stages'
-              : leaving
-                ? 'Saving…'
-                : 'Back to the REDCap project'}
-          </ToolbarButton>
-        </ToolbarGroup>,
-        <ToolbarSeparator key="project-navigation-separator" />,
-        extraActions ? (
-          <ToolbarGroup key="additional" aria-label="Additional actions">
-            {extraActions}
-          </ToolbarGroup>
-        ) : null,
-        extraActions ? <ToolbarSeparator key="additional-separator" /> : null,
-        <ToolbarGroup key="file" aria-label="Protocol file actions">
-          <ToolbarMenu
-            trigger={
-              <ToolbarButton
-                icon={
-                  importing ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <Package />
-                  )
-                }
-                disabled={importing}
-                data-nc-action="file-menu"
-              >
-                {importing ? 'Importing…' : 'Protocol file'}
-              </ToolbarButton>
-            }
-          >
-            <DropdownMenuItem
-              icon={<Download />}
-              onClick={() => void handleDownload()}
-              data-nc-action="download-netcanvas"
-              disabled={!published}
-              title={
-                published
-                  ? `Version ${published.version}: the version that interviews use.`
-                  : 'Nothing has been published yet.'
+      actions: [
+        <ToolbarButton
+          key="publish"
+          icon={
+            publishing ? (
+              <LoaderCircle className="animate-spin" />
+            ) : upToDate ? (
+              <Check />
+            ) : (
+              <Send />
+            )
+          }
+          variant="default"
+          color="primary"
+          collapsible
+          disabled={!canPublish}
+          onClick={handlePublish}
+          data-nc-action="publish"
+          title={
+            upToDate
+              ? 'Interviews use the latest saved version of the protocol.'
+              : (status?.publishBlocked ??
+                'Make the latest saved version the one that interviews use.')
+          }
+        >
+          {publishLabel}
+        </ToolbarButton>,
+        <ToolbarMenu
+          key="file"
+          contentProps={{ side: 'top', align: 'start' }}
+          trigger={
+            <ToolbarButton
+              icon={
+                importing ? (
+                  <LoaderCircle className="animate-spin" />
+                ) : (
+                  <Package />
+                )
               }
+              trailingIcon={<ChevronDown aria-hidden />}
+              collapsible
+              disabled={importing}
+              data-nc-action="file-menu"
             >
-              Download the published protocol (.netcanvas)
-            </DropdownMenuItem>
-            {mode !== 'locked' && (
-              <DropdownMenuItem
-                icon={<FileUp />}
-                onClick={() => fileInput.current?.click()}
-              >
-                Import a protocol file (.netcanvas)…
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem icon={<FileDown />} onClick={handleDictionary}>
-              Download the data dictionary (CSV)
-            </DropdownMenuItem>
-          </ToolbarMenu>
-        </ToolbarGroup>,
-        <ToolbarSeparator key="file-separator" />,
-        <ToolbarGroup key="publish" aria-label="Publish actions">
-          {/* Publish stays last: it is the action an overflowing toolbar
-              keeps in view. */}
-          <ToolbarButton
-            icon={
-              publishing ? (
-                <LoaderCircle className="animate-spin" />
-              ) : upToDate ? (
-                <Check />
-              ) : (
-                <Send />
-              )
-            }
-            variant="default"
-            className="bg-sea-green text-white"
-            disabled={!canPublish}
-            onClick={handlePublish}
-            data-nc-action="publish"
+              {importing ? 'Importing…' : 'Protocol file'}
+            </ToolbarButton>
+          }
+        >
+          <DropdownMenuItem
+            icon={<Download />}
+            onClick={() => void handleDownload()}
+            data-nc-action="download-netcanvas"
+            disabled={!published}
             title={
-              upToDate
-                ? 'Interviews use the latest saved version of the protocol.'
-                : (status?.publishBlocked ??
-                  'Make the latest saved version the one that interviews use.')
+              published
+                ? `Version ${published.version}: the version that interviews use.`
+                : 'Nothing has been published yet.'
             }
           >
-            {publishLabel}
-          </ToolbarButton>
-        </ToolbarGroup>,
+            Download the published protocol (.netcanvas)
+          </DropdownMenuItem>
+          {mode !== 'locked' && (
+            <DropdownMenuItem
+              icon={<FileUp />}
+              onClick={() => fileInput.current?.click()}
+            >
+              Import a protocol file (.netcanvas)…
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem icon={<FileDown />} onClick={handleDictionary}>
+            Download the data dictionary (CSV)
+          </DropdownMenuItem>
+        </ToolbarMenu>,
+        extraActions,
+      ],
+      navigation: [
+        showHistoryActions ? (
+          <HistoryToolbarControls
+            key="history"
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={scopedUndo}
+            onRedo={scopedRedo}
+          />
+        ) : null,
+        showHistoryActions ? (
+          <ToolbarSeparator key="history-separator" />
+        ) : null,
+        <ToolbarButton
+          key="return"
+          icon={
+            leaving ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <ArrowLeft className="rtl:-scale-x-100" />
+            )
+          }
+          collapsible
+          onClick={handleReturn}
+          disabled={leaving}
+          data-nc-action="back"
+        >
+          {returnsToTimeline
+            ? 'Return to Stages'
+            : leaving
+              ? 'Saving…'
+              : 'Back to the REDCap project'}
+        </ToolbarButton>,
       ],
     }),
     [

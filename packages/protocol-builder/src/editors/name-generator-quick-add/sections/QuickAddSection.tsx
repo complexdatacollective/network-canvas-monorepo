@@ -25,7 +25,7 @@ import VariablePickerField, {
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -85,7 +85,7 @@ const messages = defineMessages({
   fieldHint: {
     id: 'protocolBuilder.quickAdd.fieldHint',
     defaultMessage:
-      "Select the attribute that is assigned a value when creating a new node using the Quick Add button. Use an attribute called 'name' here, unless you have a good reason not to. Interviewer will then automatically use this attribute as the label for the node in the interview.",
+      "This attribute is where the value entered by the participant is stored. If you use an attribute containing 'name' here, it will automatically be used to label the node when using the default labeling behavior.",
     description:
       'Guidance under the quick-add attribute control. "Quick Add" is the name of the button a participant uses, "Interviewer" is the name of the app that runs an interview, and the quoted attribute name is a protocol identifier: none of the three is translated.',
   },
@@ -116,7 +116,7 @@ const CHOOSE_AN_ATTRIBUTE = createMessageError(messages.fieldRequired);
  * the researcher's own — so it falls back to the type id rather than to a noun
  * this section chose.
  */
-const useTypeName = (subject: CodebookSubject | undefined): string => {
+const useTypeName = (subject: AttributeSubject | undefined): string => {
   const protocolContext = useProtocolContext();
   if (subject === undefined || subject.entity === 'ego') return '';
   return (

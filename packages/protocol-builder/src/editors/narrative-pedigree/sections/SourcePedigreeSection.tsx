@@ -21,17 +21,12 @@ import {
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
 import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
-import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
 import { narrativePedigreeMessages } from './narrativePedigreeMessages.ts';
-import {
-  resolveSourceStages,
-  type SourceStageOption,
-  type SourceStageProblem,
-} from './sourceStage.ts';
+import { resolveSourceStages, type SourceStageProblem } from './sourceStage.ts';
 
 const SOURCE_FIELD = 'sourceStageId';
 const DISEASES_FIELD = 'diseases';
@@ -98,7 +93,6 @@ const SOURCE_CHANGE_QUESTION: SourceChangeQuestion = Object.freeze({
  */
 export default function SourcePedigreeSection() {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
   const { creation, identity, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
@@ -128,26 +122,6 @@ export default function SourcePedigreeSection() {
     [creation?.position, identity.id, protocolContext, sourceStageId],
   );
 
-  /**
-   * Each pedigree named by where it runs as well as by what it is called.
-   *
-   * A stage label is required to be non-empty and is not required to be
-   * unique, and the host proposes one name per interface — so two Family
-   * Pedigree stages can read identically here while collecting different
-   * families. Numbered, they cannot; the same reason, and the same phrasing,
-   * as the skip-logic destination control.
-   */
-  const numbered = useCallback(
-    (option: SourceStageOption): SourcePedigreeOption => ({
-      value: option.value,
-      label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
-        position: option.position,
-        stageLabel: localize(option.label).text,
-      }),
-    }),
-    [intl, localize],
-  );
-
   // A stored choice the list no longer contains is still offered, as the
   // current one and labelled with what is wrong: blanking the control would
   // hide the very reference the researcher has to resolve, and would then
@@ -156,12 +130,11 @@ export default function SourcePedigreeSection() {
   // to read a name from.
   const selectOptions = useMemo<SourcePedigreeOption[]>(() => {
     if (problem === null || typeof sourceStageId !== 'string') {
-      return options.map(numbered);
+      return [...options];
     }
-    const chosenName =
-      chosenLabel === undefined ? '' : localize(chosenLabel).text;
+    const chosenName = chosenLabel ?? '';
     return [
-      ...options.map(numbered),
+      ...options,
       {
         value: sourceStageId,
         label: intl.formatMessage(
@@ -171,7 +144,7 @@ export default function SourcePedigreeSection() {
         disabled: true,
       },
     ];
-  }, [chosenLabel, intl, localize, numbered, options, problem, sourceStageId]);
+  }, [chosenLabel, intl, options, problem, sourceStageId]);
 
   /**
    * The resolver's verdict, expressed as the control's own validation.

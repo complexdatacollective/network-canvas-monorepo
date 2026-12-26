@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
-import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
+import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { resolveFieldErrorTarget } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import type { MessageRule } from '@codaco/fresco-ui/form/validation/helpers';
+import type { VariableType } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
-import {
-  type SortableProperty,
-  unusableSortProperties,
-} from '../../../fields/sortOrderOptions.ts';
+import type { UnofferedAttribute } from '../../../fields/sortRules.ts';
 import type {
+  ColumnOption,
   DanglingCells,
   OptionGetter,
 } from '../../../form/arrayFields/MultiSelect.tsx';
@@ -33,12 +33,30 @@ export const DATA_SOURCE = 'dataSource';
 export const COLUMN_MAPPING = 'columnMapping';
 
 const messages = defineMessages({
-  unmappedAttribute: {
-    id: 'protocolBuilder.rosterColumns.unmappedAttribute',
-    defaultMessage:
-      '{attribute} — no column of the data file is mapped to this attribute',
+  unmappedAttributeReason: {
+    id: 'protocolBuilder.rosterColumns.unmappedAttributeReason',
+    defaultMessage: 'No column of the data file is mapped to this attribute.',
     description:
-      'Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
+      'Shown in the Attribute picker of a roster list, under an attribute that a row still names but to which no column of the data file is mapped, so the people in the roster have no value for it. Also shown in the “Sort by” control of the rule that sets the starting order of the roster, under such an attribute. Also shown after the name of such an attribute beside its checkbox in the roster search settings.',
+  },
+  unsearchableAttributeReason: {
+    id: 'protocolBuilder.rosterColumns.unsearchableAttributeReason',
+    defaultMessage: 'Only Text and Number attributes can be searched.',
+    description:
+      'Shown after the name of an attribute beside its checkbox in the roster search settings. The attribute is of another type, such as Categorical, so a participant’s search cannot match it. “Text” and “Number” are the names that Architect gives to these types of attribute.',
+  },
+  unsearchableSearchAttribute: {
+    id: 'protocolBuilder.rosterColumns.unsearchableSearchAttribute',
+    defaultMessage:
+      'One of the checked attributes cannot be searched, because it is not a Text or Number attribute. Uncheck that attribute and choose another.',
+    description:
+      'Refusal shown against the checkboxes of the roster search settings when an attribute of another type, such as Categorical, is still checked. “Text” and “Number” are the names that Architect gives to these types of attribute.',
+  },
+  usedByAnotherRow: {
+    id: 'protocolBuilder.rosterColumns.usedByAnotherRow',
+    defaultMessage: 'Another row in this list already uses this attribute.',
+    description:
+      'Shown in the Attribute picker of one row of a roster list (the attributes shown on a card, or the attributes that participants can sort by), under an attribute that cannot be chosen because another row of the same list already names it.',
   },
   unmappedAttributeRefusal: {
     id: 'protocolBuilder.rosterColumns.unmappedAttributeRefusal',
@@ -77,7 +95,7 @@ export type RosterColumns = Readonly<{
    * EMPTY list is a real answer: no column is mapped, so every setting the
    * stage holds names an attribute that its people do not carry.
    */
-  attributes: readonly SortableProperty[] | undefined;
+  attributes: readonly ColumnOption[] | undefined;
   /**
    * The columns of the data file, in the order of the file, once the file
    * has been read — and `undefined` until it has been.
@@ -95,12 +113,9 @@ export type RosterColumns = Readonly<{
   problem?: string;
 }>;
 
-const NO_ATTRIBUTES: readonly SortableProperty[] = Object.freeze([]);
-const NO_ORPHANS: readonly SortableProperty[] = Object.freeze([]);
+const NO_ATTRIBUTES: readonly ColumnOption[] = Object.freeze([]);
+const NO_ORPHANS: readonly ColumnOption[] = Object.freeze([]);
 const NO_NAMES: readonly string[] = Object.freeze([]);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * The attributes that a column mapping stores, as options: each attribute of
@@ -110,11 +125,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 const mappedAttributes = (
   mapping: unknown,
-  variables: Readonly<Record<string, Readonly<{ name: string }>>>,
-): readonly SortableProperty[] => {
+  variables: Readonly<
+    Record<string, Readonly<{ name: string; type: VariableType }>>
+  >,
+): readonly ColumnOption[] => {
   if (!Array.isArray(mapping)) return NO_ATTRIBUTES;
   const seen = new Set<string>();
-  const attributes: SortableProperty[] = [];
+  const attributes: ColumnOption[] = [];
   for (const entry of mapping) {
     if (!isRecord(entry)) continue;
     const { variable } = entry;
@@ -128,7 +145,11 @@ const mappedAttributes = (
     seen.add(variable);
     const definition = variables[variable];
     if (definition === undefined) continue;
-    attributes.push({ value: variable, label: definition.name });
+    attributes.push({
+      value: variable,
+      label: definition.name,
+      type: definition.type,
+    });
   }
   return attributes;
 };
@@ -271,50 +292,39 @@ export function useColumnSectionShell(
  * the rows, and it is `useOrphanedColumns` that makes it.
  */
 export function useColumnOptionGetter(
-  attributes: readonly SortableProperty[] | undefined,
-  orphans: readonly SortableProperty[],
+  attributes: readonly ColumnOption[] | undefined,
+  orphans: readonly ColumnOption[],
 ): OptionGetter {
+  const intl = useAppIntl();
   return useMemo<OptionGetter>(
-    () => (fieldName, _rowValues, allValues) => {
+    () => (fieldName, rowValues, allValues) => {
       if (fieldName !== 'variable') return [];
-      const used = chosenColumns(allValues);
+      const used = usedByOtherRows(
+        chosenColumns(allValues),
+        rowValues.variable,
+      );
+      const usedReason = intl.formatMessage(messages.usedByAnotherRow);
       return [
-        ...(attributes ?? NO_ATTRIBUTES).map(({ value, label }) => ({
-          value,
-          label,
-          ...(used.includes(value) ? { disabled: true } : {}),
-        })),
-        ...orphans.map(({ value, label }) => ({
-          value,
-          label,
-          disabled: true,
-        })),
+        ...(attributes ?? NO_ATTRIBUTES).map((attribute) =>
+          used.has(attribute.value)
+            ? { ...attribute, disabled: true, unavailableReason: usedReason }
+            : attribute,
+        ),
+        ...orphans,
       ];
     },
-    [attributes, orphans],
+    [attributes, intl, orphans],
   );
 }
 
 /**
- * How a roster setting names an attribute to which no column is mapped.
- *
- * The attribute is named by its codebook name while it is in the codebook,
- * and by its stored id once it has been deleted, which is all that is left of
- * it.
- *
- * Takes the reader's own formatter rather than reaching for one, exactly as
- * `missingSortPropertyLabel` does: this is a label the caller renders, and a
- * module-level English formatter here would make the one option a dangling row
- * can still show the one option nobody can read in their own language.
+ * The codebook name and type of an attribute of the stage's node type, by id,
+ * for showing an attribute that a setting holds. A deleted attribute is named
+ * by its id, and has no type.
  */
-const unmappedAttributeLabel = (attribute: string, intl: IntlShape): string =>
-  intl.formatMessage(messages.unmappedAttribute, { attribute });
-
-/**
- * The codebook name of each attribute of the stage's node type, by id, for
- * naming an attribute that a setting holds.
- */
-function useAttributeNameOf(): (variableId: string) => string {
+function useAttributeOf(): (
+  variableId: string,
+) => Readonly<{ name: string; type?: VariableType }> {
   const subject = useStageSubject('node');
   const protocolContext = useProtocolContext();
   return useMemo(() => {
@@ -322,10 +332,15 @@ function useAttributeNameOf(): (variableId: string) => string {
       subject === undefined
         ? undefined
         : variablesForSubject(protocolContext, subject);
-    return (variableId) =>
-      variables !== undefined && Object.hasOwn(variables, variableId)
-        ? (variables[variableId]?.name ?? variableId)
-        : variableId;
+    return (variableId) => {
+      const held =
+        variables !== undefined && Object.hasOwn(variables, variableId)
+          ? variables[variableId]
+          : undefined;
+      return held === undefined
+        ? { name: variableId }
+        : { name: held.name, type: held.type };
+    };
   }, [protocolContext, subject]);
 }
 
@@ -357,6 +372,10 @@ const MISSING_SEARCH_COLUMN_MESSAGE = createMessageError(
   messages.unmappedSearchAttributeRefusal,
 );
 
+const UNSEARCHABLE_ATTRIBUTE_MESSAGE = createMessageError(
+  messages.unsearchableSearchAttribute,
+);
+
 /**
  * Attributes a list names to which no column is mapped, deduped and in the
  * order the list names them.
@@ -377,29 +396,21 @@ const MISSING_SEARCH_COLUMN_MESSAGE = createMessageError(
  */
 function useOrphanedColumnNames(
   named: readonly unknown[] | undefined,
-  attributes: readonly SortableProperty[] | undefined,
+  attributes: readonly ColumnOption[] | undefined,
 ): readonly string[] {
-  // Only the orphans' NAMES are wanted here, but the finder builds a label for
-  // each as it goes and needs a formatter to write it in. Taken from the
-  // provider rather than made here: a module-level English one would be the
-  // formatter every caller shared, and the labels it writes are read by the
-  // controls these names reach.
-  const intl = useAppIntl();
   return useMemo(() => {
-    // The sort-rule finder, asked the same question about a different list:
-    // naming each entry's attribute `property` reuses its dedupe, its "the
-    // caller does not know the attributes yet" guard, and its skipping of the
-    // source-order sentinel, none of which differ here. `undefined` is handed
-    // straight through, because it means the same thing on both sides. Every
-    // mapped attribute counts as offered: here the question is only whether a
-    // column is mapped to it.
-    const found = unusableSortProperties(
-      named?.map((attribute) => ({ property: attribute })),
-      attributes,
-      intl,
-    ).map(({ option }) => option.value);
-    return found.length === 0 ? NO_NAMES : found;
-  }, [attributes, intl, named]);
+    if (named === undefined || attributes === undefined) return NO_NAMES;
+    // Every mapped attribute counts as offered: here the question is only
+    // whether a column is mapped to it.
+    const mapped = new Set(attributes.map(({ value }) => value));
+    const found = new Set(
+      named.filter(
+        (name): name is string =>
+          typeof name === 'string' && name !== '' && !mapped.has(name),
+      ),
+    );
+    return found.size === 0 ? NO_NAMES : [...found];
+  }, [attributes, named]);
 }
 
 /**
@@ -440,9 +451,8 @@ function danglingCellsOf(
  * Attributes a roster list's rows name to which no column is mapped, as the
  * two things a `MultiSelect` owner needs to hand them back.
  *
- * A roster's lists have the same hole a codebook sort rule has, for the same
- * reason: the value is the id itself, the cell renders from the option list,
- * so an id no option carries leaves the control BLANK while the value behind
+ * The value of a cell is the id itself, and the cell renders from the option
+ * list, so an id no option carries leaves the control BLANK while the value behind
  * it is untouched — the researcher sees an empty required cell, cannot find
  * out what it points at, and saves the dangling reference straight back.
  *
@@ -453,10 +463,10 @@ function danglingCellsOf(
 export function useOrphanedColumns(
   fieldName: string,
   path: string,
-  attributes: readonly SortableProperty[] | undefined,
+  attributes: readonly ColumnOption[] | undefined,
 ): Readonly<{
   /** Offered back so the cell shows what it holds. Never choosable. */
-  options: readonly SortableProperty[];
+  options: readonly ColumnOption[];
   /** The array-level rule that refuses a save while a row holds one. */
   dangling: readonly DanglingCells[];
 }> {
@@ -475,7 +485,7 @@ export function useOrphanedColumns(
   );
   const values = useOrphanedColumnNames(named, attributes);
   const liveOrphans = useLiveOrphans(values);
-  const nameOf = useAttributeNameOf();
+  const attributeOf = useAttributeOf();
 
   const dangling = useMemo<readonly DanglingCells[]>(
     () => [danglingCellsOf(fieldName, liveOrphans)],
@@ -488,10 +498,13 @@ export function useOrphanedColumns(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: unmappedAttributeLabel(nameOf(value), intl),
+            label: attributeOf(value).name,
             disabled: true,
+            unavailableReason: intl.formatMessage(
+              messages.unmappedAttributeReason,
+            ),
           })),
-    [intl, nameOf, values],
+    [attributeOf, intl, values],
   );
 
   return useMemo(() => ({ options, dangling }), [dangling, options]);
@@ -559,16 +572,21 @@ function useFocusAfterVanishing(path: string, values: readonly string[]): void {
  * `useFocusAfterVanishing` is here for, because it is also what takes the
  * clicked control off the screen.
  *
+ * `attributes` are those that a search can read, and `mapped` is every
+ * attribute that a column is mapped to: an attribute that is mapped but cannot
+ * be searched, because of its type, is reported for that instead.
+ *
  * And the refusal is one plain rule rather than a `DanglingCells`, because
  * there are no cells: the whole field is one value, and `messageRuleValidation`
  * is where this section's other rules already live.
  */
 export function useOrphanedColumnChoices(
   path: string,
-  attributes: readonly SortableProperty[] | undefined,
+  attributes: readonly ColumnOption[] | undefined,
+  mapped: readonly ColumnOption[] | undefined,
 ): Readonly<{
   /** Offered back so a checked column is on screen. Gone once unchecked. */
-  options: readonly SortableProperty[];
+  options: readonly ColumnOption[];
   /** Refuses the save while one is still checked. One stable identity. */
   refusal: MessageRule;
 }> {
@@ -576,22 +594,30 @@ export function useOrphanedColumnChoices(
   const held = useStageValue(path);
   const named = useMemo(() => (Array.isArray(held) ? held : undefined), [held]);
   const values = useOrphanedColumnNames(named, attributes);
+  const unsearchable = useMemo(
+    () =>
+      values.filter((value) =>
+        mapped?.some((attribute) => attribute.value === value),
+      ),
+    [mapped, values],
+  );
   const liveOrphans = useLiveOrphans(values);
-  const nameOf = useAttributeNameOf();
+  const liveUnsearchable = useLiveOrphans(unsearchable);
+  const attributeOf = useAttributeOf();
   useFocusAfterVanishing(path, values);
   // The data file's columns arrive without the form changing, so the
   // editor's check of the draft is asked to judge the refusal below again.
   useRecheckWhenChanged(values);
 
   const refusal = useCallback<MessageRule>(
-    (value) =>
-      Array.isArray(value) &&
-      value.some(
-        (entry) => typeof entry === 'string' && liveOrphans().includes(entry),
-      )
-        ? MISSING_SEARCH_COLUMN_MESSAGE
-        : undefined,
-    [liveOrphans],
+    (value) => {
+      if (!Array.isArray(value)) return undefined;
+      const names = (ids: readonly string[]) =>
+        value.some((entry) => typeof entry === 'string' && ids.includes(entry));
+      if (names(liveUnsearchable())) return UNSEARCHABLE_ATTRIBUTE_MESSAGE;
+      return names(liveOrphans()) ? MISSING_SEARCH_COLUMN_MESSAGE : undefined;
+    },
+    [liveOrphans, liveUnsearchable],
   );
 
   const options = useMemo(
@@ -600,13 +626,52 @@ export function useOrphanedColumnChoices(
         ? NO_ORPHANS
         : values.map((value) => ({
             value,
-            label: unmappedAttributeLabel(nameOf(value), intl),
+            label: attributeOf(value).name,
+            type: attributeOf(value).type,
+            unavailableReason: intl.formatMessage(
+              unsearchable.includes(value)
+                ? messages.unsearchableAttributeReason
+                : messages.unmappedAttributeReason,
+            ),
           })),
-    [intl, nameOf, values],
+    [attributeOf, intl, unsearchable, values],
   );
 
   return useMemo(() => ({ options, refusal }), [options, refusal]);
 }
+
+/**
+ * What the starting order's list calls an attribute that a rule names and that
+ * no column is mapped to, and what it says of it: the words that the other
+ * lists of the roster use.
+ */
+export function useUnmappedSortAttribute(): (id: string) => UnofferedAttribute {
+  const intl = useAppIntl();
+  const attributeOf = useAttributeOf();
+  return useCallback(
+    (id) => ({
+      label: attributeOf(id).name,
+      reason: intl.formatMessage(messages.unmappedAttributeReason),
+      refusal: MISSING_COLUMN_MESSAGE,
+    }),
+    [attributeOf, intl],
+  );
+}
+
+/**
+ * The values that rows other than the current one name. The current row's
+ * value is counted once less, so a row is never told that its own choice is
+ * taken.
+ */
+const usedByOtherRows = (
+  values: readonly string[],
+  current: unknown,
+): ReadonlySet<string> => {
+  const others = [...values];
+  const own = typeof current === 'string' ? others.indexOf(current) : -1;
+  if (own !== -1) others.splice(own, 1);
+  return new Set(others);
+};
 
 /** The column each row of a list field currently names. */
 function chosenColumns(allValues: unknown): string[] {

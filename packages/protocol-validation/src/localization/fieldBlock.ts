@@ -13,7 +13,7 @@
  * field can be placed in the document of each language.
  *
  * A field block is the only content of a paragraph that is a direct child of
- * the document, or of a version of a logic block (see `contentDocument.ts`).
+ * the document, or of a version of a conditional section (see `contentDocument.ts`).
  * It is written exactly as `fieldBlockMarkdown` writes it: a form that
  * CommonMark also reads as the same image (with a title, or with the address
  * in angle brackets) is a problem of the document (`fieldNotStandard`).

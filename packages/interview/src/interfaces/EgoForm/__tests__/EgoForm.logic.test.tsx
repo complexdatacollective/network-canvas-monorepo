@@ -61,7 +61,7 @@ const spanish = [english, fieldBlockMarkdown(FIELD.nickname)].join('\n\n');
 const stage = {
   id: 'ego-form',
   type: 'EgoForm',
-  label: { en: 'About you', es: 'Sobre usted' },
+  label: 'About you',
   form: {
     content: { en: english, es: spanish },
     fields: [
@@ -92,7 +92,7 @@ const kindName = dynamicValueNameFor({
 
 // The kind of work is asked only of someone who is employed, and the
 // business's name only of someone who works for themselves. The second
-// logic block reads the answer to a field that the first one can hide.
+// conditional section reads the answer to a field that the first one can hide.
 const chained = {
   ...stage,
   id: 'chained-ego-form',

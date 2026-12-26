@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { writeInto } from '../../editors/__tests__/writeInto.ts';
 import TieStrengthCensusPromptsSection from '../../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';
@@ -15,7 +16,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CLOSENESS = fixtureVariableId(
@@ -147,7 +147,7 @@ describe('the answers a prompt writes back to its attribute', () => {
     );
     // The list is on screen and seeded from the codebook, which is the whole
     // difficulty: the row is holding it whether or not anybody touched it.
-    await screen.findByRole('region', { name: 'Choice values' });
+    await screen.findByRole('region', { name: 'Options' });
     await writeInto(
       harness,
       await screen.findByRole('textbox', { name: 'Prompt text' }),
@@ -170,7 +170,7 @@ describe('the answers a prompt writes back to its attribute', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
-    await screen.findByRole('region', { name: 'Choice values' });
+    await screen.findByRole('region', { name: 'Options' });
 
     collaboratorEdits(harness, withAnExtraPoint);
     await waitFor(() => expect(scale(harness).options).toHaveLength(4));
@@ -216,7 +216,7 @@ describe('the answers a prompt writes back to its attribute', () => {
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     await harness.user.click(
       values.getByRole('button', { name: 'Edit option 1' }),

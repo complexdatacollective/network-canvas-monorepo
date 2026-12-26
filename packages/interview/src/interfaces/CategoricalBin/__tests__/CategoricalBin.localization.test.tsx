@@ -61,7 +61,7 @@ const LOCALIZATION: LocalizationDeclaration = {
 const stage: StageProps<'CategoricalBin'>['stage'] = {
   id: testId('stage'),
   type: 'CategoricalBin',
-  label: { en: 'Categorise people', ar: 'تصنيف الأشخاص' },
+  label: 'Categorise people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {

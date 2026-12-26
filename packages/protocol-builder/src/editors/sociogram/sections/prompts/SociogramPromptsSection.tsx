@@ -24,7 +24,7 @@ import type {
 } from '../../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../../form/stageEditorContext.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../../protocol-context.ts';
 import { asNestedText, asText } from '../../../../sections/canvas/rowValues.ts';
@@ -155,7 +155,10 @@ export default function SociogramPromptsSection() {
       const issue = entries
         .map((entry) => {
           if (entry.variable === undefined) return undefined;
-          const subject: CodebookSubject = { entity: 'node', type: entry.type };
+          const subject: AttributeSubject = {
+            entity: 'node',
+            type: entry.type,
+          };
           return crossClassPickIssue({
             variableId: entry.variable,
             originalVariableId: savedMarkFor(context.openedOn.id, entry.type),

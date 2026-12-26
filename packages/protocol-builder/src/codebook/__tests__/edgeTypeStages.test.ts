@@ -2,16 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
+  collectEntityTypeUses,
+  dynamicValueNameFor,
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId } from '../../testing/testId.ts';
 import {
   heldByDraft,
   stagesLeftWithoutWork,
   stagesLeftWithUnworkableOneToManyTypes,
+  stagesUsingEdgeType,
   stagesWithDraft,
 } from '../edgeTypeStages.ts';
 
@@ -23,7 +31,7 @@ const OTHER = testId('stage/other');
 const census = (id: string, prompt: SectionDoc = {}): SectionDoc => ({
   id,
   type: 'OneToManyDyadCensus',
-  label: { 'en-US': id },
+  label: id,
   prompts: [
     {
       id: testId(`${id}/prompt`),
@@ -70,13 +78,8 @@ describe('the stages an edge type edit inside a stage edit is judged against', (
 
 const PLACE = testTypeId('place');
 const GROUP = testTypeId('group');
-const nodeType = (name: string): NonNullable<Codebook['node']>[string] => ({
-  name,
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape: { default: 'circle' },
-  label: 'default',
-});
+const nodeType = (name: string): NonNullable<Codebook['node']>[string] =>
+  nodeTypeFixture({ name, icon: 'add-a-person' });
 const codebook: Codebook = {
   node: {
     [PERSON]: nodeType('Person'),
@@ -86,12 +89,112 @@ const codebook: Codebook = {
   edge: { [EDGE]: { name: 'edge', color: 'edge-color-seq-1' } },
 };
 
+describe('the stages that a change of direction changes', () => {
+  it('leaves out a stage that only counts edges of the type', () => {
+    const EDGES = testId('edges');
+    const counter = asStage({
+      id: UNDER_EDIT,
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', types: [PERSON] },
+      layout: testVariableId('layout'),
+      background: { concentricCircles: 4 },
+      functions: {
+        [EDGES]: { function: 'numberOfEdges', about: 'node', edgeType: EDGE },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule'),
+            options: { function: EDGES, operator: 'MOST' },
+          },
+        ],
+      },
+      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    });
+    const stages = [counter, OTHER_STAGE];
+    // The stage names the type all the same, so the type cannot be deleted.
+    expect(
+      collectEntityTypeUses({ codebook, stages }).some(
+        ({ typeId, path }) => typeId === EDGE && path[1] === 0,
+      ),
+    ).toBe(true);
+    expect(
+      stagesUsingEdgeType(stages, codebook, EDGE, ({ id }) => id).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([OTHER]);
+  });
+
+  it('leaves out a stage that only reads the edge type’s attribute through a function', () => {
+    const DURATION = testVariableId('duration');
+    const SUM = testId('sum');
+    const reader = asStage({
+      id: UNDER_EDIT,
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', types: [PERSON] },
+      layout: testVariableId('layout'),
+      background: { concentricCircles: 4 },
+      functions: {
+        [SUM]: {
+          function: 'add',
+          values: [
+            {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'edge',
+                variableId: DURATION,
+              }),
+            },
+            { number: 1 },
+          ],
+        },
+      },
+      filter: {
+        rules: [
+          {
+            type: 'function',
+            id: testId('rule'),
+            options: { function: SUM, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+      },
+      prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    });
+    const stages = [reader, OTHER_STAGE];
+    const withDuration: Codebook = {
+      ...codebook,
+      edge: {
+        [EDGE]: {
+          name: 'edge',
+          color: 'edge-color-seq-1',
+          variables: { [DURATION]: { name: 'duration', type: 'number' } },
+        },
+      },
+    };
+    // The stage uses the type all the same, so the type cannot be deleted.
+    expect(
+      collectEntityTypeUses({ codebook: withDuration, stages }).some(
+        ({ typeId, path }) => typeId === EDGE && path[1] === 0,
+      ),
+    ).toBe(true);
+
+    expect(
+      stagesUsingEdgeType(stages, withDuration, EDGE, ({ id }) => id).map(
+        ({ id }) => id,
+      ),
+    ).toEqual([OTHER]);
+  });
+});
+
 describe('the stages that an edge type change leaves without work', () => {
   const dyadCensus = (id: string, nodeTypes: string[]) =>
     asStage({
       id,
       type: 'DyadCensus',
-      label: { 'en-US': id },
+      label: id,
       prompts: [
         {
           id: testId(`${id}/prompt`),

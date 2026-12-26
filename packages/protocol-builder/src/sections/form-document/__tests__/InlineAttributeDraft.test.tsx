@@ -5,7 +5,7 @@ import type { Codebook, Variable } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../../codebook/validation/CodebookVariableValidationSection.tsx';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -15,12 +15,13 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import AttributeValueFields from '../../AttributeValueFields.tsx';
 import type { FieldCodebookWrites } from '../fieldCodebookWrites.ts';
 import { InlineAttributeDraft } from '../InlineAttributeDraft.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 const CONTACT_TYPE = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'contactType',
@@ -89,21 +90,18 @@ function OptionsOfContactType() {
           subject={SUBJECT}
           variableId={CONTACT_TYPE}
           rowComponent={component}
-          heading="Options"
-          density="compact"
         />
       </InlineAttributeDraft>
       {/* As in a field's settings, below the options. */}
       <CodebookVariableValidationSection
         subject={SUBJECT}
         variableId={CONTACT_TYPE}
-        density="compact"
       />
     </section>
   );
 }
 
-/** The attribute's Minimum selection rule in `codebook`. */
+/** The attribute's Minimum number selected rule in `codebook`. */
 const minSelectedIn = (codebook: Readonly<Codebook>): unknown =>
   Reflect.get(
     Reflect.get(
@@ -246,16 +244,62 @@ describe('an attribute’s options edited in place', () => {
     expect(settings.queryByRole('alert')).toBeNull();
   });
 
-  // A Minimum selection rule of 3 needs all three options: protocol
-  // validation refuses the attribute without one of them.
-  it('says why removing an option that the Minimum selection needs is refused, and removes it once the minimum is made smaller', async () => {
+  it('takes the refusal away when the refused change is cancelled, and leaves the options as they were', async () => {
+    const { harness, settings } = await open();
+    host.refuses = true;
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const value = await settings.findByRole('textbox', { name: 'Value' });
+    await harness.user.clear(value);
+    await harness.user.type(value, 'video');
+    expect(await settings.findByRole('alert')).toHaveTextContent(REFUSAL);
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Cancel editing option' }),
+    );
+
+    await waitFor(() => expect(settings.queryByRole('alert')).toBeNull());
+    expect(
+      settings.getByRole('button', { name: 'Edit option 2' }).closest('li'),
+    ).toHaveTextContent('call');
+    expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED);
+  });
+
+  it('writes an accepted change back when it is cancelled', async () => {
     const { harness, settings } = await open();
 
     await harness.user.click(
-      settings.getByRole('checkbox', { name: 'Minimum selection' }),
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const value = await settings.findByRole('textbox', { name: 'Value' });
+    await harness.user.type(value, 'ed');
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual([
+        'in_person',
+        'called',
+        'text',
+      ]),
+    );
+    await harness.user.keyboard('{Escape}');
+
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED),
+    );
+  });
+
+  // A Minimum number selected rule of 3 needs all three options: protocol
+  // validation refuses the attribute without one of them.
+  it('says why removing an option that the Minimum number selected needs is refused, and removes it once the minimum is made smaller', async () => {
+    const { harness, settings } = await open();
+
+    await switchOnValidation(harness.user, settings);
+    await harness.user.click(
+      settings.getByRole('checkbox', { name: 'Minimum number selected' }),
     );
     const minimum = settings.getByRole('spinbutton', {
-      name: 'Minimum selection',
+      name: 'Minimum number selected',
     });
     await harness.user.clear(minimum);
     await harness.user.type(minimum, '3');

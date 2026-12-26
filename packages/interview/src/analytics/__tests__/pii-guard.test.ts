@@ -81,6 +81,7 @@ function buildStore(tracker: Tracker) {
         schemaVersion: 9,
         name: 'PROMPT_TEXT_TRIGGER',
         description: 'PROMPT_TEXT_TRIGGER',
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
             [NODE_TYPE_KEY]: withDefaultNodeLabel({
@@ -237,6 +238,7 @@ function buildRosterStore(tracker: Tracker) {
         id: 'p1',
         hash: 'h1',
         schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: rosterCodebook,
         stages: [
           { id: 's0', type: 'Information' },

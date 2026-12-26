@@ -69,7 +69,7 @@ const form: TForm = {
 const stage: StageProps<'NameGenerator'>['stage'] = {
   id: testId('name-generator-stage'),
   type: 'NameGenerator',
-  label: { en: 'Add people' },
+  label: 'Add people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   form,
   prompts: [

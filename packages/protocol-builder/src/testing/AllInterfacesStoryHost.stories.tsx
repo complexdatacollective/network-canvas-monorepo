@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { INTERFACE_NAMES } from '../interfaces/interfaceNames.ts';
-import { resolveTranslation } from '../localization/localizedText.ts';
 import { AllInterfacesStoryHost } from './AllInterfacesStoryHost.tsx';
 import { fixtureStageIds, loadFixtureStage } from './protocolFixture.ts';
 
@@ -39,16 +38,11 @@ export const EveryInterface: Story = {
     const canvas = within(canvasElement);
     const stages = fixtureStageIds().map((stageId) => {
       const { type, fields } = loadFixtureStage(stageId);
-      // The box shows the editing language, which opens on the fixture's
-      // default. Thrown rather than compared as empty: a stage with no name
-      // would be compared against nothing, which an editor that rendered
-      // nothing at all would satisfy.
-      const { text: label } = resolveTranslation(
-        fields.label,
-        undefined,
-        undefined,
-      );
-      if (label === '') {
+      // Thrown rather than compared as empty: a stage with no name would be
+      // compared against nothing, which an editor that rendered nothing at
+      // all would satisfy.
+      const { label } = fields;
+      if (typeof label !== 'string' || label === '') {
         throw new TypeError(`The fixture stage "${stageId}" has no name.`);
       }
       return { stageId, name: INTERFACE_NAMES[type], label };

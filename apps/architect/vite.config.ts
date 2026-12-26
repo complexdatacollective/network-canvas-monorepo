@@ -25,6 +25,7 @@ import { createUnsupportedBrowserPlugin } from '../../scripts/buildtime/unsuppor
 import { version } from './package.json';
 import { contentSecurityPolicy } from './scripts/content-security-policy';
 import { createProtocolSourceAuthoringPlugin } from './scripts/protocol-source-authoring';
+import { createWordingEditorPlugin } from './scripts/wording-editor/plugin';
 
 const rootDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(rootDir, '../..');
@@ -104,6 +105,7 @@ export default defineConfig(({ command, mode }) => {
         repoRoot,
         enabled: env.VITE_PROTOCOL_SOURCE_AUTHORING === 'true',
       }),
+      createWordingEditorPlugin({ repoRoot }),
       // Fresco compiles with the React Compiler too, so every host runs the same
       // code (oxc-transform-react, the compiler's Rust port).
       react({ compiler: true }),
@@ -175,13 +177,8 @@ export default defineConfig(({ command, mode }) => {
           // bundle's retained precache (including between same-version dev
           // deploys and while offline).
           cacheId: pwaCacheId,
-          // Screen thumbnails are not guaranteed to be requested before the
-          // installed app loses its connection. Precache every responsive
-          // 4:3 candidate so the chooser and timeline work on first offline
-          // use, regardless of which width Safari selects from srcset.
           globPatterns: [
             '**/*.{js,css,html}',
-            '**/*.4x3.*.webp',
             // Every bundled font face. A browser fetches a face only when
             // text on the page needs it, and the installing page's requests
             // never fill a runtime cache, so a device that had not yet shown
@@ -307,11 +304,12 @@ export default defineConfig(({ command, mode }) => {
             {
               // skipWaiting activation advances every already-controlled tab,
               // not just the fresh tab that requested it. An older app bundle
-              // can therefore ask the new worker for an old lazy chunk or
-              // responsive screen preview. These filenames are content-hashed,
-              // so an exact global cache lookup is unambiguous and lets that
-              // tab keep working offline. Never broaden this to stable HTML or
-              // image URLs such as index.html or PWA icons.
+              // can therefore ask the new worker for an old lazy chunk, or, if
+              // it is older than the drawn stage pictures, for a captured
+              // stage preview (.4x3). These filenames are content-hashed, so an exact global cache lookup
+              // is unambiguous and lets that tab keep working offline. Never
+              // broaden this to stable HTML or image URLs such as index.html
+              // or PWA icons.
               urlPattern: ({ sameOrigin, url }) =>
                 sameOrigin &&
                 url.pathname.startsWith('/assets/') &&

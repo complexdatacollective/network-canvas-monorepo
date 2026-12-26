@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,6 +6,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -22,10 +24,8 @@ import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
-import type { ArchitectStore } from '~/protocolBuilder/architectStore';
-import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 
-import { architectStageEditors } from '../architectStageEditors';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
 
 vi.mock('~/components/PreviewHost/launchPreview', () => ({
@@ -53,13 +53,13 @@ const protocol: CurrentProtocol = {
     {
       id: STAGE_ID,
       type: 'Information',
-      label: { en: 'Welcome' },
+      label: 'Welcome',
       content: { en: 'Welcome to the study.' },
     },
     {
       id: createProtocolObjectId(),
       type: 'FinishSession',
-      label: { en: 'Finish' },
+      label: 'Finish',
       mode: 'confirmation',
       content: { en: '# All done\n\nThank you.' },
       finishedContent: { en: 'This interview is finished.' },
@@ -96,7 +96,7 @@ const checkFor = (
   };
 };
 
-const header = () => <StageEditorHeader stageId={STAGE_ID} />;
+const header = () => <StageEditorHeader />;
 
 const mount = (freeze = false) => {
   const frozen: { snapshot?: StageCheckSnapshot; freeze: boolean } = {
@@ -113,13 +113,14 @@ const mount = (freeze = false) => {
         problems={context.problems}
         check={checkFor(context.check, frozen)}
         elsewhere={context.elsewhere}
+        history={context.history}
         outlineHost={null}
         onCancel={() => undefined}
       />
     );
   };
-  function Editor({ store }: Readonly<{ store: ArchitectStore }>) {
-    const { adapter } = useArchitectClient(store, 'Another tab');
+  function Editor() {
+    const { adapter } = useEditorHost();
     return (
       <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
         <StageEditor
@@ -129,7 +130,6 @@ const mount = (freeze = false) => {
           formId={FORM_ID}
           actions={chrome}
           header={header}
-          registry={architectStageEditors}
         />
       </ProtocolBuilder>
     );
@@ -143,9 +143,13 @@ const mount = (freeze = false) => {
   store.dispatch(setActiveProtocol(protocol));
   render(
     <Provider store={store}>
-      <ActionToolbarProvider>
-        <Editor store={store} />
-      </ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <ArchitectEditorHostProvider>
+            <Editor />
+          </ArchitectEditorHostProvider>
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>,
   );
   return {
@@ -211,7 +215,7 @@ describe('Preview in the stage editor', () => {
     // launched, and no dialog asks the researcher anything.
     await waitFor(() => expect(realCheck().getSnapshot().reporting).toBe(true));
     const issues = await screen.findByRole('dialog');
-    expect(issues).toHaveTextContent(/Issues \(\d+\)/);
+    expect(issues).toHaveTextContent(/\d+ issues?/);
     expect(issues).toHaveTextContent('Stage name');
     expect(launchPreview).not.toHaveBeenCalled();
     expect(screen.getAllByRole('dialog')).toEqual([issues]);
@@ -234,7 +238,7 @@ describe('Preview in the stage editor', () => {
     );
     expect(realCheck().getSnapshot().reporting).toBe(true);
 
-    expect(screen.queryByRole('button', { name: /^Issues/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^\d+ issues?$/ })).toBeNull();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Preview' }),

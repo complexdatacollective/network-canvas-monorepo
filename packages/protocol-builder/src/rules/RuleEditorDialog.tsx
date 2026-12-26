@@ -23,22 +23,31 @@ import Section from '@codaco/fresco-ui/Section';
 import {
   type Codebook,
   createProtocolObjectId,
-  EdgeCountComparisons,
-  edgeCountNeedsValue,
-  functionInputs,
   type Functions,
-  type FunctionUse,
-  parseDynamicValueName,
+  ownDynamicAttributeName,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
-import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
+import { readsEditedReason } from '../fields/dynamicText/entityGroups.ts';
+import {
+  comparesNodes,
+  functionResult,
+} from '../fields/dynamicText/functionCatalog.ts';
+import { CodebookTypePickerField } from '../fields/EntityTypePickerField.tsx';
 import FunctionRuleField from '../fields/FunctionRuleField.tsx';
+import {
+  functionParametersValidation,
+  functionRuleUses,
+  type FunctionRuleValue,
+  functionRuleValueOf,
+  storedFunctionRuleValue,
+} from '../fields/functionRuleValue.ts';
 import {
   emptyRuleValue,
   RULE_VALUE_FIELD,
   RuleOperandField,
-  WholeNumberValueField,
+  type RuleOperandOption,
 } from '../fields/RuleValueField.tsx';
 import VariablePickerField from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
@@ -47,28 +56,34 @@ import DialogForm, {
   type DialogFormProps,
 } from '../form/DialogForm.tsx';
 import { rowId } from '../form/rowDialog.tsx';
+import { useWriteRefusal } from '../form/stageEditorContext.ts';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { quotedNameListValue } from '../naming/quotedNameList.ts';
-import { useHasProtocolBuilderHost } from '../state/context.ts';
 import { useLatest } from '../state/useLatest.ts';
+import {
+  ANY_NODE_TARGET,
+  contextualAttributeChosen,
+  contextualRuleChoices,
+  contextualRuleOptions,
+  editorSeedOf,
+  storedRuleOf,
+} from './contextualRules.tsx';
 import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
 import { formAnswerGroups, useFormAnswerScope } from './formAnswerScope.ts';
-import type {
-  RuleAttributeType,
-  RuleOperatorOption,
-  RuleOperatorSubject,
-} from './operators.ts';
 import {
-  incompleteRulePart,
-  isEdgeCountComparison,
-  isEdgeCountRuleDraft,
-  type RuleDraft,
-  type RulePart,
-} from './rule.ts';
+  contextualOperandType,
+  type RuleAttributeType,
+  type RuleOperatorOption,
+  type RuleOperatorSubject,
+} from './operators.ts';
+import { incompleteRulePart, type RuleDraft, type RulePart } from './rule.ts';
 import {
   assertNoSuchDateProblem,
   assertNoSuchNumberProblem,
+  codebookLabel,
+  hasEntityType,
+  isDynamicRuleVariable,
   isRuleTargetType,
   type OperandDateProblem,
   operandDateProblems,
@@ -76,7 +91,6 @@ import {
   operandNumberProblems,
   type OperandOptionProblem,
   operandOptionProblems,
-  type RuleChoiceOption,
   DEFAULT_DATE_PARAMETERS,
   type RuleDateParameters,
   type RuleEntityTarget,
@@ -85,7 +99,7 @@ import {
   ruleOperatorOptions,
   ruleOperatorSubject,
   ruleAttributeType,
-  ruleEntityTypeOptions,
+  ruleVariable,
   ruleVariableChoices,
   ruleVariableDateParameters,
   ruleLayoutOptions,
@@ -93,28 +107,25 @@ import {
   ruleVariables,
 } from './ruleCodebook.ts';
 import {
-  FunctionRulesProvider,
   functionRuleReadingOf,
   useDataFileRowAttributes,
   useFunctionRules,
-  useHasGivenRuleCodebook,
-  useOffersEdgeCountRules,
-  useOffersParticipantRules,
-  useRuleCodebook,
-  useRuleStages,
+  useRuleProtocol,
 } from './ruleCodebookSource.ts';
 import {
+  CONTEXTUAL_REFUSAL_MESSAGES,
+  contextualRefusalOf,
   describeRule,
-  edgeCountComparisonText,
-  edgeCountMessages,
+  type FunctionLimit,
   functionOperatorText,
   type FunctionRuleReading,
-  participantRuleMessages,
+  missingContextualValues,
   type RuleProblemCode,
 } from './ruleDescription.ts';
 import {
   dateResolutionMessages,
   ruleEditorRequiredMessage,
+  type RuleTypeOption,
 } from './ruleMessages.ts';
 
 const messages = defineMessages({
@@ -133,9 +144,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.ruleEditor.description',
     defaultMessage:
-      'Rules are used to filter the data in your study. You can use them to show or hide nodes and edges based on their attributes. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic> and <networkFiltering>network filtering</networkFiltering>.',
+      'A rule is a condition that the data of an interview either meets or does not meet. Rules can decide whether a stage is skipped, which nodes and edges a stage shows, which wording or section participants see, and the value of a dynamic attribute. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic>, <networkFiltering>network filtering</networkFiltering>, <conditionalText>conditional text and conditional sections</conditionalText>, and <dynamicAttributes>dynamic attributes</dynamicAttributes>.',
     description:
-      'Opening paragraph of the rule editor. Nodes are the members of an interview network and edges the relationships between them. The two tags wrap the link text for documentation articles: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on.',
+      'Opening paragraph of the rule editor, which is the same wherever a rule is written: in skip logic, in a filter, in conditional text, in a conditional section and in a dynamic attribute. Nodes are the members of an interview network and edges the relationships between them. Each tag wraps the link text for a documentation article: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on, conditional text and conditional sections are parts of the text of an interview that are shown only when their rules are met, and a dynamic attribute is a value that is worked out during the interview from other values.',
   },
   ruleTargetSection: {
     id: 'protocolBuilder.ruleEditor.ruleTargetSection',
@@ -147,13 +158,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.ruleEditor.entityLabel',
     defaultMessage: 'Entity',
     description:
-      'Label of the control where a researcher chooses whether a rule is about a node, an edge, or the ego. Entity is the general word for a thing in the interview network.',
+      'Label of the control where a researcher chooses what a rule is about: a node, an edge, the ego, the interview or the result of a function. Entity is the general word for a thing in the interview network.',
   },
   entityHint: {
     id: 'protocolBuilder.ruleEditor.entityHint',
-    defaultMessage: 'Select which network entity your rule should target.',
+    defaultMessage: 'Select what your rule is about.',
     description:
-      'Guidance under the control where a researcher chooses whether a rule is about a node, an edge, or the ego.',
+      'Guidance under the control where a researcher chooses what a rule is about: a node, an edge, the ego, the interview or the result of a function.',
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.ruleEditor.nodeTypeLabel',
@@ -170,16 +181,30 @@ const messages = defineMessages({
   nodeTypeHint: {
     id: 'protocolBuilder.ruleEditor.nodeTypeHint',
     defaultMessage:
-      'Choose a node type to base your rule on. Remember you can add multiple rules if you need to cover different types.',
+      'Choose a node type to base your rule on. Each rule is about one node type.',
     description:
       'Guidance under the control where a researcher chooses which kind of node a rule is about. One rule covers one type, so several types need several rules.',
   },
   edgeTypeHint: {
     id: 'protocolBuilder.ruleEditor.edgeTypeHint',
     defaultMessage:
-      'Choose an edge type to base your rule on. Remember you can add multiple rules if you need to cover different types.',
+      'Choose an edge type to base your rule on. Each rule is about one edge type.',
     description:
       'Guidance under the control where a researcher chooses which kind of edge a rule is about. One rule covers one type, so several types need several rules.',
+  },
+  nodeTypeUnavailable: {
+    id: 'protocolBuilder.ruleEditor.nodeTypeUnavailable',
+    defaultMessage:
+      'These rules are checked against a node of the type {type}.',
+    description:
+      'The reason that a node type cannot be chosen for a rule of conditional text, of a conditional section or of a dynamic attribute: the rules are checked against one node, which is always of another type. Shown over the node type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that node, such as Person.',
+  },
+  edgeTypeUnavailable: {
+    id: 'protocolBuilder.ruleEditor.edgeTypeUnavailable',
+    defaultMessage:
+      'These rules are checked against an edge of the type {type}.',
+    description:
+      'The reason that an edge type cannot be chosen for a rule of conditional text or of a dynamic attribute: the rules are checked against one edge (a relationship between two network members), which is always of another type. Shown over the edge type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that edge, such as Friendship.',
   },
   ruleBasisSection: {
     id: 'protocolBuilder.ruleEditor.ruleBasisSection',
@@ -212,24 +237,24 @@ const messages = defineMessages({
     description:
       'One of two choices for what a rule is based on: whether anything of this type is in the interview network at all.',
   },
-  ruleKindCount: {
-    id: 'protocolBuilder.ruleEditor.ruleKindCount',
-    defaultMessage: 'Number of edges',
-    description:
-      'One of the choices for what a rule about edges (relationships between network members) is based on: how many edges join the node to others.',
-  },
-  ruleKindCountHint: {
-    id: 'protocolBuilder.ruleEditor.ruleKindCountHint',
-    defaultMessage:
-      'Based on how many edges join the node to other nodes, or on whether it has more or fewer of them than the other nodes of its type.',
-    description:
-      'Explains the "Number of edges" choice for a rule about edges — relationships between network members.',
-  },
   targetFunction: {
     id: 'protocolBuilder.ruleEditor.targetFunction',
     defaultMessage: 'Function - compare the result of a function.',
     description:
-      'Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, inline logic or a logic block: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
+      'Choice offered when a researcher starts a rule: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
+  },
+  targetAnyNode: {
+    id: 'protocolBuilder.ruleEditor.targetAnyNode',
+    defaultMessage:
+      'All node types - compare a contextual attribute of the nodes of every type.',
+    description:
+      'Choice offered when a researcher starts a rule that filters nodes: the rule compares a contextual attribute of a node, which is a value that Network Canvas supplies, such as Node number. Such a rule names no node type, so it applies to the nodes of every type.',
+  },
+  targetNodeInText: {
+    id: 'protocolBuilder.ruleEditor.targetNodeInText',
+    defaultMessage: 'Node - compare a contextual attribute of a node.',
+    description:
+      'Choice offered when a researcher starts a rule for a case of conditional text or of a conditional section, where the text refers to a node that can have one of several node types, or to the two nodes that an edge connects: the rule compares a contextual attribute of the node, which is a value that Network Canvas supplies, such as Node type.',
   },
   functionSection: {
     id: 'protocolBuilder.ruleEditor.functionSection',
@@ -257,6 +282,13 @@ const messages = defineMessages({
     description:
       'Guidance under the comparison control, for a rule that compares the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
   },
+  comparedNodesHint: {
+    id: 'protocolBuilder.ruleEditor.comparedNodesHint',
+    defaultMessage:
+      '“Is the highest” and “Is the lowest” compare the node with all the nodes of its type in the interview. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of that type has the same number.',
+    description:
+      'Guidance under the comparison control, for a rule about a function, such as Number of edges, whose result for the node can also be compared with its results for the other nodes of the same node type. “Is the highest” and “Is the lowest” are the first words of two of the choices of that control (“is the highest among nodes of its type” and “is the lowest among nodes of its type”), and must match their translations.',
+  },
   refuseMissingFunction: {
     id: 'protocolBuilder.ruleEditor.refuseMissingFunction',
     defaultMessage:
@@ -269,57 +301,7 @@ const messages = defineMessages({
     defaultMessage:
       'The rules in this rule set cannot compare the result of a function. Choose another option under “Entity”, or delete this rule.',
     description:
-      'Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter.',
-  },
-  ruleKindParticipant: {
-    id: 'protocolBuilder.ruleEditor.ruleKindParticipant',
-    defaultMessage: 'Participant',
-    description:
-      'One of the choices for what a rule about a node is based on: whether the node is the participant (the person being interviewed). Offered only where a node can be the participant, such as on the person form of a Family Pedigree stage.',
-  },
-  ruleKindParticipantHint: {
-    id: 'protocolBuilder.ruleEditor.ruleKindParticipantHint',
-    defaultMessage: 'Based on whether this node is the participant.',
-    description:
-      'Explains the "Participant" choice for a rule about a node: the rule asks whether the node is the participant (the person being interviewed).',
-  },
-  participantSection: {
-    id: 'protocolBuilder.ruleEditor.participantSection',
-    defaultMessage: 'Participant',
-    description:
-      'Heading of the part of the rule editor where a researcher says whether the rule matches the participant (the person being interviewed) or everyone else.',
-  },
-  participantOperatorHint: {
-    id: 'protocolBuilder.ruleEditor.participantOperatorHint',
-    defaultMessage:
-      'Choose whether the rule matches when the node is the participant, or when it is someone else.',
-    description:
-      'Guidance under the control where a researcher chooses whether a rule matches a node that is the participant (the person being interviewed) or a node that is someone else.',
-  },
-  edgeCountSection: {
-    id: 'protocolBuilder.ruleEditor.edgeCountSection',
-    defaultMessage: 'Number of edges',
-    description:
-      'Heading of the part of the rule editor where a researcher says how a count of edges (relationships) is compared.',
-  },
-  edgeCountLabel: {
-    id: 'protocolBuilder.ruleEditor.edgeCountLabel',
-    defaultMessage: 'Comparison',
-    description:
-      'Label of the control where a researcher chooses how the number of edges joining a node to others is compared: exactly, more than, the most, and so on.',
-  },
-  edgeCountHint: {
-    id: 'protocolBuilder.ruleEditor.edgeCountHint',
-    defaultMessage:
-      '“Is the highest” and “Is the lowest” compare the node’s number of edges with those of the other nodes of its type. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of that type has the same number of edges.',
-    description:
-      'Guidance under the control where a researcher chooses how a count of edges is compared.',
-  },
-  edgeCountValueLabel: {
-    id: 'protocolBuilder.ruleEditor.edgeCountValueLabel',
-    defaultMessage: 'Number of edges',
-    description:
-      'Label of the control where a researcher types the number a count of edges is compared with.',
+      'Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file.',
   },
   ruleKindNodeAttributeHint: {
     id: 'protocolBuilder.ruleEditor.ruleKindNodeAttributeHint',
@@ -368,23 +350,41 @@ const messages = defineMessages({
   },
   egoAttributeLabel: {
     id: 'protocolBuilder.ruleEditor.egoAttributeLabel',
-    defaultMessage: 'Participant attribute',
+    defaultMessage: 'Ego attribute',
     description:
-      'Label of the control where a researcher chooses which attribute of the participant (the person being interviewed, the ego) a rule asks about.',
+      'Label of the control where a researcher chooses which attribute of the ego (the person being interviewed) a rule asks about.',
   },
   egoAttributeHint: {
     id: 'protocolBuilder.ruleEditor.egoAttributeHint',
-    defaultMessage:
-      'Select the participant attribute that this rule will be based on.',
+    defaultMessage: 'Select the ego attribute that this rule will be based on.',
     description:
       'Guidance under the control where a researcher chooses which attribute of the ego — the interview participant themselves — a rule asks about.',
   },
   egoAttributeEmpty: {
     id: 'protocolBuilder.ruleEditor.egoAttributeEmpty',
     defaultMessage:
-      'This protocol has no participant attributes that a rule can compare.',
+      'This protocol has no ego attributes that a rule can compare.',
     description:
       'Shown in place of the attribute list when the protocol records nothing about the ego — the interview participant themselves — that a rule could compare.',
+  },
+  interviewAttributeLabel: {
+    id: 'protocolBuilder.ruleEditor.interviewAttributeLabel',
+    defaultMessage: 'Interview attribute',
+    description:
+      'Label of the control where a researcher chooses which attribute of the interview a rule compares: a dynamic attribute, which the codebook defines and which is worked out during the interview, or a contextual attribute, which is a value that Network Canvas supplies, such as Today’s date.',
+  },
+  interviewAttributeHint: {
+    id: 'protocolBuilder.ruleEditor.interviewAttributeHint',
+    defaultMessage:
+      'Select the attribute of the interview that this rule will be based on.',
+    description:
+      'Guidance under the control where a researcher chooses which attribute of the interview a rule compares.',
+  },
+  interviewAttributeEmpty: {
+    id: 'protocolBuilder.ruleEditor.interviewAttributeEmpty',
+    defaultMessage: 'The interview has no attributes that a rule can compare.',
+    description:
+      'Shown in place of the list of attributes of the interview when a rule can compare none of them.',
   },
   nodeAttributeLabel: {
     id: 'protocolBuilder.ruleEditor.nodeAttributeLabel',
@@ -431,7 +431,7 @@ const messages = defineMessages({
   egoOperatorHint: {
     id: 'protocolBuilder.ruleEditor.egoOperatorHint',
     defaultMessage:
-      'Select the operator that will be used to compare the participant attribute to the value.',
+      'Select the operator that will be used to compare the ego attribute to the value.',
     description:
       'Guidance under the comparison control, for a rule about the ego — the interview participant themselves.',
   },
@@ -448,6 +448,13 @@ const messages = defineMessages({
       'This attribute is encrypted. Rules are checked without the participant’s passphrase, so a rule can only check whether it is answered.',
     description:
       'Guidance under the comparison control, for a rule about an encrypted attribute in skip logic or a filter. An encrypted attribute’s answers can only be read with the passphrase the participant chose, so the control only offers "exists" (it was answered) and "does not exist" (it was not).',
+  },
+  encryptedDynamicOperatorHint: {
+    id: 'protocolBuilder.ruleEditor.encryptedDynamicOperatorHint',
+    defaultMessage:
+      'This dynamic attribute reads an encrypted attribute. Rules are checked without the participant’s passphrase, so a rule can only check whether the dynamic attribute has an answer.',
+    description:
+      'Guidance under the comparison control, for a rule about a dynamic attribute whose value comes from an encrypted attribute. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose, so the control offers only the comparisons that check whether there is an answer.',
   },
   entityTypeOperatorHint: {
     id: 'protocolBuilder.ruleEditor.entityTypeOperatorHint',
@@ -474,7 +481,7 @@ const messages = defineMessages({
     defaultMessage:
       'This rule compares against {list}, which cannot be one of this attribute’s options. Choose from the options it offers.',
     description:
-      'Refusal shown on the value control when the rule holds values of a kind no authored option could ever be. list is the offending values, joined for the reader’s language — each is a noun phrase such as "a true/false value".',
+      'Refusal shown on the value control when the rule holds values of a kind no authored option could ever be. list is the offending values, joined for the reader’s language — each is a noun phrase such as "a Boolean value".',
   },
   staleMissingOptions: {
     id: 'protocolBuilder.ruleEditor.staleMissingOptions',
@@ -521,9 +528,16 @@ const messages = defineMessages({
   refuseTargetEgo: {
     id: 'protocolBuilder.ruleEditor.refuseTargetEgo',
     defaultMessage:
-      'The rules in this rule set cannot ask about the participant. Choose another option under “Entity”.',
+      'The rules in this rule set cannot ask about the ego. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them.',
+  },
+  refuseTargetInterview: {
+    id: 'protocolBuilder.ruleEditor.refuseTargetInterview',
+    defaultMessage:
+      'The rules in this rule set cannot ask about the interview. Choose another option under “Entity”.',
+    description:
+      'Refusal shown on the target control when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time.',
   },
   refuseTargetNode: {
     id: 'protocolBuilder.ruleEditor.refuseTargetNode',
@@ -565,7 +579,7 @@ const messages = defineMessages({
     defaultMessage:
       'This rule is pointed at "{typeId}", which is no longer in the codebook. Choose another type.',
     description:
-      'Refusal shown on the type control when the node or edge type the rule names has been deleted. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records.',
+      'Refusal shown on the type control when the node or edge type the rule names has been deleted, or under a function when one of its parameters names the deleted type. typeId is that type’s own identifier, shown unchanged so the researcher can match it against the rule. The codebook is the protocol’s definition of the types and attributes a study records.',
   },
   refuseMissingEntityTypeUnnamed: {
     id: 'protocolBuilder.ruleEditor.refuseMissingEntityTypeUnnamed',
@@ -574,12 +588,26 @@ const messages = defineMessages({
     description:
       'Refusal shown on the type control when the node or edge type the rule names has been deleted and the rule records no identifier to name.',
   },
+  anyNodeAttributeEmpty: {
+    id: 'protocolBuilder.ruleEditor.anyNodeAttributeEmpty',
+    defaultMessage:
+      'There are no contextual attributes that a rule can compare.',
+    description:
+      'Shown in place of the list of contextual attributes of a node when the rule cannot compare any of them here. A contextual attribute is a value that Network Canvas supplies, such as Node number.',
+  },
+  refuseImpossibleNodeType: {
+    id: 'protocolBuilder.ruleEditor.refuseImpossibleNodeType',
+    defaultMessage:
+      'The node can never have a node type that is chosen here. Choose only the node types that it can have.',
+    description:
+      'Refusal shown on the value control when a rule compares the node type of a node with a type that the stage never shows there.',
+  },
   refuseMissingAttribute: {
     id: 'protocolBuilder.ruleEditor.refuseMissingAttribute',
     defaultMessage:
       'This rule is about "{attributeId}", which is no longer in the codebook. Choose another attribute.',
     description:
-      'Refusal shown on the attribute control when the attribute the rule asks about has been deleted. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule.',
+      'Refusal shown on the attribute control when the attribute the rule asks about has been deleted, or under a function when one of its parameters reads the deleted attribute. attributeId is that attribute’s own identifier, shown unchanged so the researcher can match it against the rule.',
   },
   refuseMissingAttributeUnnamed: {
     id: 'protocolBuilder.ruleEditor.refuseMissingAttributeUnnamed',
@@ -595,10 +623,38 @@ const messages = defineMessages({
     description:
       'Refusal shown on the comparison control when the rule compares the answers to an encrypted attribute, in a rule set whose rules are checked without the participant’s passphrase and so cannot read encrypted answers. The operators still allowed are "exists" and "does not exist".',
   },
+  refuseEncryptedDynamicAttribute: {
+    id: 'protocolBuilder.ruleEditor.refuseEncryptedDynamicAttribute',
+    defaultMessage:
+      'This dynamic attribute reads an encrypted attribute, so a rule can only check whether it has an answer. Choose another operator or another attribute.',
+    description:
+      'Refusal shown on the comparison control when the rule compares a dynamic attribute whose value comes from an encrypted attribute. Rules are checked without the participant’s passphrase and so cannot read encrypted answers.',
+  },
+  refuseFunctionReadsStage: {
+    id: 'protocolBuilder.ruleEditor.refuseFunctionReadsStage',
+    defaultMessage:
+      'This function reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Choose another function or other parameters.',
+    description:
+      'Refusal shown on the function control of the rule editor, for a rule of skip logic. Skip logic decides whether a stage is shown, before any one node or edge is on screen.',
+  },
+  refuseFunctionReadsNoEntity: {
+    id: 'protocolBuilder.ruleEditor.refuseFunctionReadsNoEntity',
+    defaultMessage:
+      'A filter can compare only the result of a function that reads the node or the edge that is filtered, and not both. Choose another function or other parameters.',
+    description:
+      'Refusal shown on the function control of the rule editor, for a rule that filters the nodes and edges of a stage, when the result of the function would be the same for every node and edge, or could not be worked out.',
+  },
+  refuseFunctionReadsOther: {
+    id: 'protocolBuilder.ruleEditor.refuseFunctionReadsOther',
+    defaultMessage:
+      'This function reads a value that is not available in this panel. Choose another function or other parameters.',
+    description:
+      'Refusal shown on the function control of the rule editor, for a rule that filters a side panel, when the function reads something other than the listed node, the ego (the person being interviewed) or the interview.',
+  },
   refuseMissingEgo: {
     id: 'protocolBuilder.ruleEditor.refuseMissingEgo',
     defaultMessage:
-      'This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another option under “Entity”.',
+      'This protocol no longer defines any ego attributes, so this rule cannot be about the ego. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more.',
   },
@@ -659,25 +715,6 @@ const TYPE_RULE = 'ALTER/TYPE';
  * operator carried over from a text attribute cannot be applied to a
  * categorical one, and a value carried over from either is meaningless.
  */
-const COUNT_RULE = 'EDGE/COUNT';
-const COUNT_FIELD = 'options.count';
-
-/**
- * A node rule that asks whether the node is the participant. Its answer is
- * chosen with the operator control, as `IS` or `IS_NOT`, and stored as the
- * rule's `is`.
- */
-const PARTICIPANT_RULE = 'NODE/PARTICIPANT';
-const PARTICIPANT_IS = 'IS';
-const PARTICIPANT_IS_NOT = 'IS_NOT';
-
-/**
- * In the type control of a rule that counts edges, the choice of every edge
- * rather than one type's. Never stored: a rule that counts every edge names
- * no type. Not a name an edge type's id can take.
- */
-const ANY_EDGE_TYPE = '$any';
-
 const RULE_CASCADE = [
   TARGET_FIELD,
   ENTITY_TYPE_FIELD,
@@ -689,42 +726,6 @@ const RULE_CASCADE = [
 
 /** Written out per entity kind: an entity class is a token, never copy. */
 const ruleKindOptions = (
-  target: RuleEntityTarget,
-  intl: IntlShape,
-  {
-    counts,
-    onlyCounts,
-    participant,
-  }: Readonly<{ counts: boolean; onlyCounts: boolean; participant: boolean }>,
-): readonly Readonly<{
-  label: string;
-  description: string;
-  value: string;
-}>[] => [
-  ...(counts && target === 'edge'
-    ? [
-        {
-          label: intl.formatMessage(messages.ruleKindCount),
-          description: intl.formatMessage(messages.ruleKindCountHint),
-          value: COUNT_RULE,
-        },
-      ]
-    : []),
-  // Every edge has no one type's attributes, and is "present" exactly when
-  // its count is more than none.
-  ...(onlyCounts ? [] : entityRuleKindOptions(target, intl)),
-  ...(participant && target === 'node'
-    ? [
-        {
-          label: intl.formatMessage(messages.ruleKindParticipant),
-          description: intl.formatMessage(messages.ruleKindParticipantHint),
-          value: PARTICIPANT_RULE,
-        },
-      ]
-    : []),
-];
-
-const entityRuleKindOptions = (
   target: RuleEntityTarget,
   intl: IntlShape,
 ): readonly Readonly<{
@@ -751,14 +752,6 @@ const entityRuleKindOptions = (
     value: TYPE_RULE,
   },
 ];
-
-/** One choice of rule target, as offered by the editor's Entity control. */
-export type RuleTypeOption = Readonly<{
-  label: string;
-  value: RuleTargetType;
-  /** Shown so a stored target is visible, but not offered as a choice. */
-  disabled?: boolean;
-}>;
 
 /**
  * What each target is CALLED, for the one option the host does not supply.
@@ -787,18 +780,24 @@ const RULE_TARGET_NOT_OFFERED_LABELS = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.ruleEditor.targetNotOfferedEgoLabel',
-    defaultMessage: 'Participant (not offered in this rule set)',
+    defaultMessage: 'Ego (not offered in this rule set)',
     description:
-      'The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set cannot contain rules about the participant.',
+      'The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set cannot contain rules about the ego.',
+  },
+  interview: {
+    id: 'protocolBuilder.ruleEditor.targetNotOfferedInterviewLabel',
+    defaultMessage: 'Interview (not offered in this rule set)',
+    description:
+      'The choice shown, and disabled, when a stored rule compares a dynamic attribute of the interview and this rule set cannot contain rules about the interview.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
 
 /**
  * The targets on offer, plus the one this rule already has.
  *
- * The protocol schema accepts an ego, node or edge rule in any rule set, while
- * a host offers only the targets its own rule set builds — so a stored rule can
- * hold a target that is not on the list. Left out, the radio group showed
+ * A rule set offers only the targets that its rules can be about, and an import
+ * or a change of a side panel's source can leave a rule about something else in
+ * it — so a stored rule can hold a target that is not on the list. Left out, the radio group showed
  * nothing chosen over a rule that is pointed somewhere, and saved it back that
  * way. Shown and disabled, the researcher can read what the rule targets and
  * still has to choose again to change it.
@@ -824,30 +823,14 @@ const asString = (value: FieldValue | undefined): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined;
 
 const seedRuleKind = (rule: RuleDraft): string | undefined => {
-  if (rule.type === 'participant') return PARTICIPANT_RULE;
   const options = rule.options;
   if (options === undefined) return undefined;
-  if (isEdgeCountRuleDraft(rule)) return COUNT_RULE;
   if (typeof options.type !== 'string' || options.type === '') return undefined;
   return typeof options.attribute === 'string' ? VARIABLE_RULE : TYPE_RULE;
 };
 
-/**
- * What the target control starts on: a rule that asks whether a node is the
- * participant is a node rule.
- */
-const seedTarget = (rule: RuleDraft): string | undefined => {
-  if (rule.type === 'participant') return 'node';
-  return rule.type === '' ? undefined : rule.type;
-};
-
-/** What a stored participant rule's operator control starts on. */
-const seedParticipantAnswer = (rule: RuleDraft): string | undefined => {
-  if (rule.type !== 'participant') return undefined;
-  const is = rule.options?.is;
-  if (typeof is !== 'boolean') return undefined;
-  return is ? PARTICIPANT_IS : PARTICIPANT_IS_NOT;
-};
+const seedTarget = (rule: RuleDraft): string | undefined =>
+  rule.type === '' ? undefined : rule.type;
 
 const seedString = (rule: RuleDraft, key: string): string | undefined => {
   const value = rule.options?.[key];
@@ -867,12 +850,14 @@ const ruleOptionsFromValues = (
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return {};
   }
-  const { type, attribute, operator, ...rest } = value;
+  const { type, attribute, operator, function: chosen, ...rest } = value;
+  const functionId = functionRuleValueOf(chosen)?.id;
   return {
     ...rest,
     ...(typeof type === 'string' ? { type } : {}),
     ...(typeof attribute === 'string' ? { attribute } : {}),
     ...(typeof operator === 'string' ? { operator } : {}),
+    ...(functionId !== undefined && { function: functionId }),
   };
 };
 
@@ -885,6 +870,12 @@ const ruleOptionsFromValues = (
  * `value`. `ruleKind` describes the shape rather than the rule, so it is not
  * carried across.
  *
+ * A rule that compares a contextual attribute is stored in its own form
+ * (`storedRuleOf`).
+ *
+ * The function that a rule compares is stored by its id: its parameters, which
+ * the form contains too, belong to the owner's functions.
+ *
  * The id belongs to the rule being edited rather than to the values on screen,
  * so it is joined on at the one place a rule leaves the editor — a check that
  * only reads the draft has no business minting one.
@@ -892,43 +883,13 @@ const ruleOptionsFromValues = (
 const ruleDraftFromValues = (values: Record<string, FieldValue>): RuleDraft => {
   const type =
     typeof values[TARGET_FIELD] === 'string' ? values[TARGET_FIELD] : '';
-  const { count, ...options } = ruleOptionsFromValues(values.options);
-  // A rule that asks whether the node is the participant holds only the
-  // answer it matches.
-  if (type === 'node' && values[RULE_KIND_FIELD] === PARTICIPANT_RULE) {
-    const answer = options.operator;
-    return {
-      type: 'participant',
-      options:
-        answer === PARTICIPANT_IS
-          ? { is: true }
-          : answer === PARTICIPANT_IS_NOT
-            ? { is: false }
-            : {},
-    };
-  }
-  if (type !== 'edge' || values[RULE_KIND_FIELD] !== COUNT_RULE) {
-    return { type, options };
-  }
-  // A rule that counts edges holds what it counts, how the count is
-  // compared and, for a comparison with a number, the number.
-  return {
-    type,
-    options: {
-      ...(typeof options.type === 'string' &&
-        options.type !== ANY_EDGE_TYPE && { type: options.type }),
-      count,
-      ...(isEdgeCountComparison(count) &&
-        edgeCountNeedsValue(count) &&
-        typeof options.value === 'number' && { value: options.value }),
-    },
-  };
+  return storedRuleOf({ type, options: ruleOptionsFromValues(values.options) });
 };
 
 /** One of a draft's option ids, or `undefined` when it is not answered. */
 const draftString = (
   rule: RuleDraft,
-  key: 'type' | 'attribute' | 'operator',
+  key: 'type' | 'attribute' | 'operator' | 'function',
 ): string | undefined => {
   const value = rule.options?.[key];
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -966,6 +927,15 @@ const staleRuleDates = (
   codebook: Readonly<Codebook>,
   rule: RuleDraft,
 ): OperandDateProblem[] => {
+  if (rule.type === 'contextual') {
+    const attribute = draftString(rule, 'attribute') ?? '';
+    return operandDateProblems(
+      { [attribute]: { name: attribute, type: 'datetime', dynamic: true } },
+      attribute,
+      draftString(rule, 'operator') ?? '',
+      rule.options?.value,
+    );
+  }
   const target = isRuleTargetType(rule.type) ? rule.type : undefined;
   if (target === undefined) return [];
   const variables = ruleVariables(codebook, target, draftString(rule, 'type'));
@@ -1119,6 +1089,15 @@ const TARGET_NOT_OFFERED_MESSAGES: Readonly<Record<RuleTargetType, string>> =
     ego: createMessageError(messages.refuseTargetEgo),
     node: createMessageError(messages.refuseTargetNode),
     edge: createMessageError(messages.refuseTargetEdge),
+    interview: createMessageError(messages.refuseTargetInterview),
+  });
+
+/** Why a function cannot be compared, by what the functions here may read. */
+const FUNCTION_NOT_ALLOWED_MESSAGES: Readonly<Record<FunctionLimit, string>> =
+  Object.freeze({
+    interview: createMessageError(messages.refuseFunctionReadsStage),
+    entity: createMessageError(messages.refuseFunctionReadsNoEntity),
+    any: createMessageError(messages.refuseFunctionReadsOther),
   });
 
 /** The control the researcher has to visit to supply each part of a rule. */
@@ -1145,19 +1124,22 @@ type RuleProblemPlacement = Readonly<{ field: string; message: string }>;
  * it closed onto marked the rule broken a moment later.
  *
  * A total mapping over `RULE_PROBLEM_CODES` rather than a list of the codes
- * this dialog happens to know, for the same reason `RULE_PROBLEM_SUMMARIES` in
- * `ruleSet.ts` is one: a problem added to the description arrives here as a
+ * this dialog happens to know: a problem added to the description arrives here as a
  * typecheck failure rather than as a save nothing refuses.
  *
  * Only the placement is decided here, never whether a problem counts. The
- * words differ from the row's for one reason: the row addresses a researcher
+ * words differ from the field's for one reason: the field addresses a researcher
  * looking at a list ("Edit or delete the rule"), and this addresses one
  * already standing in front of the control that holds it.
  */
 const RULE_PROBLEM_PLACEMENTS: Readonly<
   Record<
     RuleProblemCode,
-    (rule: RuleDraft, codebook: Readonly<Codebook>) => RuleProblemPlacement
+    (
+      rule: RuleDraft,
+      codebook: Readonly<Codebook>,
+      functions: FunctionRuleReading | undefined,
+    ) => RuleProblemPlacement
   >
 > = Object.freeze({
   // Nothing on screen can say what this rule is about, so the question to
@@ -1173,12 +1155,10 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
     if (rule.type === FUNCTION_TARGET) {
       return { field: TARGET_FIELD, message: FUNCTION_NOT_OFFERED_MESSAGE };
     }
-    // A rule that asks whether a node is the participant is a node rule.
-    const target = rule.type === 'participant' ? 'node' : rule.type;
     return {
       field: TARGET_FIELD,
-      message: isRuleTargetType(target)
-        ? TARGET_NOT_OFFERED_MESSAGES[target]
+      message: isRuleTargetType(rule.type)
+        ? TARGET_NOT_OFFERED_MESSAGES[rule.type]
         : INCOMPLETE_RULE_MESSAGE,
     };
   },
@@ -1188,30 +1168,94 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
     field: FUNCTION_FIELD,
     message: MISSING_FUNCTION_MESSAGE,
   }),
-  missingEntityType: (rule) =>
-    rule.type === 'ego'
+  // The function, or one that its parameters read, reads something that is not
+  // in reach of the rules here.
+  functionNotAllowed: (rule, _codebook, functions) => {
+    const id = draftString(rule, 'function');
+    const limit = id === undefined ? undefined : functions?.refusedBy?.(id);
+    return {
+      field: FUNCTION_FIELD,
+      message:
+        limit === undefined
+          ? INCOMPLETE_RULE_MESSAGE
+          : FUNCTION_NOT_ALLOWED_MESSAGES[limit],
+    };
+  },
+  contextualNotAllowed: (rule, _codebook, functions) => {
+    const refusal = contextualRefusalOf(draftString(rule, 'attribute') ?? '', {
+      functions,
+      targets: [],
+    });
+    return {
+      field: ATTRIBUTE_FIELD,
+      message:
+        refusal === undefined
+          ? INCOMPLETE_RULE_MESSAGE
+          : createMessageError(CONTEXTUAL_REFUSAL_MESSAGES[refusal]),
+    };
+  },
+  // Of a rule about a function, one of the function's parameters names it, and
+  // the parameters are in the function's control.
+  missingEntityType: (rule, codebook, functions) => {
+    // A rule about the node type of a node names the type as its value.
+    if (rule.type === 'contextual') {
+      const [missing] = missingContextualValues(rule, { codebook, functions });
+      return {
+        field: RULE_VALUE_FIELD,
+        message:
+          missing === undefined
+            ? createMessageError(messages.refuseImpossibleNodeType)
+            : missingEntityTypeMessage(String(missing)),
+      };
+    }
+    if (rule.type === FUNCTION_TARGET) {
+      return {
+        field: FUNCTION_FIELD,
+        message: missingEntityTypeMessage(missingIdOf(rule, functions)),
+      };
+    }
+    return rule.type === 'ego'
       ? { field: TARGET_FIELD, message: MISSING_EGO_MESSAGE }
       : {
           field: ENTITY_TYPE_FIELD,
           message: missingEntityTypeMessage(draftString(rule, 'type')),
+        };
+  },
+  missingAttribute: (rule, _codebook, functions) =>
+    rule.type === FUNCTION_TARGET
+      ? {
+          field: FUNCTION_FIELD,
+          message: missingAttributeMessage(missingIdOf(rule, functions)),
+        }
+      : {
+          field: ATTRIBUTE_FIELD,
+          message: missingAttributeMessage(draftString(rule, 'attribute')),
         },
-  missingAttribute: (rule) => ({
-    field: ATTRIBUTE_FIELD,
-    message: missingAttributeMessage(draftString(rule, 'attribute')),
-  }),
   // The attribute is a fine one to ask about; what it cannot be is compared.
-  encryptedAttribute: () => ({
+  encryptedAttribute: (rule, codebook) => ({
     field: OPERATOR_FIELD,
-    message: ENCRYPTED_ATTRIBUTE_MESSAGE,
+    message:
+      isRuleTargetType(rule.type) &&
+      isDynamicRuleVariable(
+        ruleVariable(
+          ruleVariables(codebook, rule.type, draftString(rule, 'type')),
+          draftString(rule, 'attribute'),
+        ),
+      )
+        ? ENCRYPTED_DYNAMIC_ATTRIBUTE_MESSAGE
+        : ENCRYPTED_ATTRIBUTE_MESSAGE,
   }),
   // The presence of the `attribute` KEY is what tells the two rule shapes
   // apart, here as everywhere else, and it decides which question the operator
-  // was answering.
+  // was answering. A rule about a function compares its result, as a rule about
+  // an attribute compares its answer.
   invalidOperator: (rule) => ({
     field: OPERATOR_FIELD,
-    message: Object.hasOwn(rule.options ?? {}, 'attribute')
-      ? INVALID_OPERATOR_MESSAGE
-      : INVALID_PRESENCE_OPERATOR_MESSAGE,
+    message:
+      rule.type === FUNCTION_TARGET ||
+      Object.hasOwn(rule.options ?? {}, 'attribute')
+        ? INVALID_OPERATOR_MESSAGE
+        : INVALID_PRESENCE_OPERATOR_MESSAGE,
   }),
   invalidOperand: () => ({
     field: RULE_VALUE_FIELD,
@@ -1225,15 +1269,21 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
     message: INVALID_REG_EXP_MESSAGE,
   }),
   // Both option problems name the VALUES they are about, which is the one
-  // thing the row's summary cannot do from a list. Whether an operand is still
+  // thing the error of the list cannot do. Whether an operand is still
   // one of its attribute's options is the editor's question to ask at all: the
   // protocol schema checks the shape of a value and stops there on purpose,
   // because protocols already in the field name options a collaborator has
   // since renamed, and refusing to LOAD one would lock the researcher out of
   // the editor that could fix it (ruling on issue #1548).
-  missingOption: (rule, codebook) => ({
+  missingOption: (rule, codebook, functions) => ({
     field: RULE_VALUE_FIELD,
-    message: staleOptionsMessage(staleRuleOptions(codebook, rule)),
+    message: staleOptionsMessage(
+      rule.type === 'contextual'
+        ? missingContextualValues(rule, { codebook, functions }).map(
+            (value) => ({ kind: 'unknownOption', value: String(value) }),
+          )
+        : staleRuleOptions(codebook, rule),
+    ),
   }),
   unusableOption: (rule, codebook) => ({
     field: RULE_VALUE_FIELD,
@@ -1273,6 +1323,47 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   duplicateId: () => ({ field: TARGET_FIELD, message: MISSING_ID_MESSAGE }),
 });
 
+type TypeReach = Readonly<{
+  /** What the rules may be about. */
+  codebook: Readonly<Codebook>;
+  /** What lists the types. */
+  wholeCodebook: Readonly<Codebook>;
+  allowedTargets: readonly RuleTargetType[];
+}>;
+
+/**
+ * Why the rules cannot be about a type that the codebook has, or `undefined`
+ * where they can: the rules of a case are checked against one node, or one
+ * edge, which is of another type.
+ */
+const unavailableType = (
+  { codebook, wholeCodebook, allowedTargets }: TypeReach,
+  target: RuleEntityTarget,
+  typeId: string,
+):
+  | Readonly<{ message: MessageDescriptor; values?: { type: string } }>
+  | undefined => {
+  if (!hasEntityType(wholeCodebook, target, typeId)) return undefined;
+  const [reachable] = Object.entries(codebook[target] ?? {});
+  if (!allowedTargets.includes(target) || reachable === undefined) {
+    return {
+      message:
+        target === 'node'
+          ? messages.refuseTargetNode
+          : messages.refuseTargetEdge,
+    };
+  }
+  if (hasEntityType(codebook, target, typeId)) return undefined;
+  const [reachableId, { name }] = reachable;
+  return {
+    message:
+      target === 'node'
+        ? messages.nodeTypeUnavailable
+        : messages.edgeTypeUnavailable,
+    values: { type: codebookLabel(name, reachableId) },
+  };
+};
+
 /**
  * Everything the editor can tell about a draft without leaving it, as the
  * refusal it becomes.
@@ -1294,12 +1385,13 @@ export const ruleDraftRefusal = (
   codebook: Readonly<Codebook>,
   allowedTargets: readonly RuleTargetType[],
   {
-    allowEncryptedAttributes = false,
     functions,
+    wholeCodebook = codebook,
   }: Readonly<{
-    allowEncryptedAttributes?: boolean;
     /** The owner's uses of functions, where function rules are offered. */
     functions?: FunctionRuleReading;
+    /** The codebook with the types that the rules may not be about. */
+    wholeCodebook?: Readonly<Codebook>;
   }> = {},
 ): DialogFormErrors | undefined => {
   // One refusal, however many problems the rule has: the dialog focuses the
@@ -1307,15 +1399,38 @@ export const ruleDraftRefusal = (
   const [problem] = describeRule({
     rule,
     codebook,
+    wholeCodebook,
     targets: allowedTargets,
-    allowEncryptedAttributes,
     ...(functions !== undefined && { functions }),
   }).problems;
   if (problem === undefined) return undefined;
+  if (
+    problem.code === 'missingEntityType' &&
+    (rule.type === 'node' || rule.type === 'edge')
+  ) {
+    const unavailable = unavailableType(
+      { codebook, wholeCodebook, allowedTargets },
+      rule.type,
+      draftString(rule, 'type') ?? '',
+    );
+    if (unavailable !== undefined) {
+      return {
+        fieldErrors: {
+          [ENTITY_TYPE_FIELD]: createMessageError(
+            unavailable.message,
+            unavailable.values,
+          ),
+        },
+      };
+    }
+  }
 
   const { field, message } = RULE_PROBLEM_PLACEMENTS[problem.code](
     rule,
-    codebook,
+    // A rule about a contextual attribute names no type that the rules are
+    // about, only node types of the protocol.
+    rule.type === 'contextual' ? wholeCodebook : codebook,
+    functions,
   );
   return { fieldErrors: { [field]: message } };
 };
@@ -1329,6 +1444,8 @@ export const ruleDraftRefusal = (
 const useRuleCascade = (
   values: Record<(typeof RULE_CASCADE)[number], FieldValue | undefined>,
   emptyValue: FieldValue,
+  /** The type that a rule about what is chosen now starts on, if any. */
+  startingType: string | undefined,
 ) => {
   const setFieldValue = useFormStore((state) => state.setFieldValue);
   const previous = useRef(values);
@@ -1349,15 +1466,19 @@ const useRuleCascade = (
     if (changed === -1) return;
 
     for (const name of RULE_CASCADE.slice(changed + 1)) {
-      setFieldValue(name, undefined);
+      setFieldValue(
+        name,
+        name === ENTITY_TYPE_FIELD ? startingType : undefined,
+      );
     }
     setFieldValue(RULE_VALUE_FIELD, emptyValue);
-  }, [emptyValue, setFieldValue, values]);
+  }, [emptyValue, setFieldValue, startingType, values]);
 };
 
 /**
- * A rule's attribute list. In a logic block of a form, the answers on the
- * form come first (`FormAnswerScopeProvider`).
+ * A rule's attribute list, dynamic attributes among the others. In a conditional
+ * section of a form, the answers on the form come first
+ * (`FormAnswerScopeProvider`).
  */
 const useAttributeList = (
   variableOptions: readonly RuleVariableOption[],
@@ -1366,9 +1487,42 @@ const useAttributeList = (
   | Readonly<{ groups: VariablePickerGroup[] }> => {
   const intl = useAppIntl();
   const scope = useFormAnswerScope();
-  return scope === undefined
-    ? { options: variableOptions }
-    : { groups: formAnswerGroups(variableOptions, scope, intl) };
+  if (scope !== undefined) {
+    return { groups: formAnswerGroups(variableOptions, scope, intl) };
+  }
+  return { options: variableOptions };
+};
+
+/**
+ * `options` with each dynamic attribute that the rules may not read, as
+ * `refuses` says, marked as not available, with the reason.
+ */
+const withRefusedUnavailable = (
+  options: readonly RuleVariableOption[],
+  target: RuleTargetType | undefined,
+  refuses: FunctionRuleSource['refuses'],
+  intl: IntlShape,
+): readonly RuleVariableOption[] =>
+  target === undefined || refuses === undefined
+    ? options
+    : options.map((option) =>
+        option.dynamic === true &&
+        refuses(ownDynamicAttributeName(target, option.value))
+          ? { ...option, unavailableReason: readsEditedReason(intl) }
+          : option,
+      );
+
+/** What the comparison of an attribute is asked as, under its control. */
+const operatorHintOf = (
+  { attributeId, operatorSubject, variableOptions }: BranchProps,
+  plain: MessageDescriptor,
+): MessageDescriptor => {
+  if (operatorSubject !== 'encrypted') return plain;
+  return variableOptions.some(
+    ({ value, dynamic }) => value === attributeId && dynamic === true,
+  )
+    ? messages.encryptedDynamicOperatorHint
+    : messages.encryptedOperatorHint;
 };
 
 type BranchProps = Readonly<{
@@ -1379,21 +1533,54 @@ type BranchProps = Readonly<{
   operatorOptions: readonly RuleOperatorOption[];
   operatorSubject: RuleOperatorSubject;
   variableType: RuleAttributeType | undefined;
-  variableChoices: readonly RuleChoiceOption[] | undefined;
+  variableChoices: readonly RuleOperandOption[] | undefined;
   dateParameters: RuleDateParameters;
 }>;
 
-function EgoRuleFields({
-  seed,
-  attributeId,
-  operator,
-  variableOptions,
-  operatorOptions,
-  operatorSubject,
-  variableType,
-  variableChoices,
-  dateParameters,
-}: BranchProps) {
+/** The words for choosing an attribute of the ego, of the interview, and of a node of any type. */
+const OWNER_WORDS = {
+  ego: {
+    label: messages.egoAttributeLabel,
+    hint: messages.egoAttributeHint,
+    empty: messages.egoAttributeEmpty,
+    operatorHint: messages.egoOperatorHint,
+    regExpHint: messages.egoRegExpHint,
+  },
+  interview: {
+    label: messages.interviewAttributeLabel,
+    hint: messages.interviewAttributeHint,
+    empty: messages.interviewAttributeEmpty,
+    operatorHint: messages.attributeOperatorHint,
+    regExpHint: messages.attributeRegExpHint,
+  },
+  [ANY_NODE_TARGET]: {
+    label: messages.nodeAttributeLabel,
+    hint: messages.attributeHint,
+    empty: messages.anyNodeAttributeEmpty,
+    operatorHint: messages.attributeOperatorHint,
+    regExpHint: messages.attributeRegExpHint,
+  },
+} as const;
+
+/**
+ * The rule's questions about the ego, the interview or a node of any type, for
+ * which no type is chosen: which attribute, how it is compared, and with what.
+ */
+function OwnerRuleFields({
+  owner,
+  ...branch
+}: BranchProps & Readonly<{ owner: keyof typeof OWNER_WORDS }>) {
+  const {
+    seed,
+    attributeId,
+    operator,
+    variableOptions,
+    operatorOptions,
+    variableType,
+    variableChoices,
+    dateParameters,
+  } = branch;
+  const words = OWNER_WORDS[owner];
   const intl = useAppIntl();
   const attributeList = useAttributeList(variableOptions);
   return (
@@ -1403,11 +1590,11 @@ function EgoRuleFields({
     >
       <Field
         name={ATTRIBUTE_FIELD}
-        label={intl.formatMessage(messages.egoAttributeLabel)}
-        hint={intl.formatMessage(messages.egoAttributeHint)}
+        label={intl.formatMessage(words.label)}
+        hint={intl.formatMessage(words.hint)}
         component={VariablePickerField}
         {...attributeList}
-        emptyMessage={intl.formatMessage(messages.egoAttributeEmpty)}
+        emptyMessage={intl.formatMessage(words.empty)}
         initialValue={seedString(seed, 'attribute')}
         required={intl.formatMessage(ruleEditorRequiredMessage)}
       />
@@ -1415,11 +1602,7 @@ function EgoRuleFields({
         <Field
           name={OPERATOR_FIELD}
           label={intl.formatMessage(messages.operatorLabel)}
-          hint={intl.formatMessage(
-            operatorSubject === 'encrypted'
-              ? messages.encryptedOperatorHint
-              : messages.egoOperatorHint,
-          )}
+          hint={intl.formatMessage(operatorHintOf(branch, words.operatorHint))}
           component={NativeSelectField}
           placeholder={intl.formatMessage(messages.operatorPlaceholder)}
           options={[...operatorOptions]}
@@ -1433,7 +1616,7 @@ function EgoRuleFields({
         options={variableChoices}
         dateParameters={dateParameters}
         initialValue={seed.options?.value}
-        regExpHint={intl.formatMessage(messages.egoRegExpHint)}
+        regExpHint={intl.formatMessage(words.regExpHint)}
       />
     </Section>
   );
@@ -1444,34 +1627,24 @@ type EntityBranchProps = BranchProps &
     target: RuleEntityTarget;
     entityTypeId: string | undefined;
     ruleKind: string | undefined;
-    /** Whether the rule may count edges (see `EdgeCountRulesProvider`). */
-    offersCounts: boolean;
-    /**
-     * Whether the rule may ask whether the node is the participant (see
-     * `ParticipantRulesProvider`).
-     */
-    offersParticipant: boolean;
-    /** How the count is compared, once chosen. */
-    count: string | undefined;
   }>;
 
 function EntityRuleFields({
   target,
-  seed,
   entityTypeId,
   ruleKind,
-  offersCounts,
-  offersParticipant,
-  count,
-  attributeId,
-  operator,
-  variableOptions,
-  operatorOptions,
-  operatorSubject,
-  variableType,
-  variableChoices,
-  dateParameters,
+  ...branch
 }: EntityBranchProps) {
+  const {
+    seed,
+    attributeId,
+    operator,
+    variableOptions,
+    operatorOptions,
+    variableType,
+    variableChoices,
+    dateParameters,
+  } = branch;
   // `rule.type` is the entity CLASS, so it is an internal token and never
   // display copy. Interpolating it produced "node Type" and "Choose an node
   // type…". Each heading and sentence is written out whole rather than
@@ -1492,78 +1665,11 @@ function EntityRuleFields({
           label={intl.formatMessage(messages.ruleKindLabel)}
           hint={intl.formatMessage(messages.ruleKindHint)}
           component={RichSelectGroupField}
-          options={[
-            ...ruleKindOptions(target, intl, {
-              counts: offersCounts,
-              onlyCounts: entityTypeId === ANY_EDGE_TYPE,
-              // A stored participant rule stays readable where it is not
-              // offered, and is refused when it is saved there.
-              participant: offersParticipant || seed.type === 'participant',
-            }),
-          ]}
+          options={[...ruleKindOptions(target, intl)]}
           initialValue={seedRuleKind(seed)}
           required={intl.formatMessage(ruleEditorRequiredMessage)}
         />
       </Section>
-
-      {ruleKind === COUNT_RULE && entityTypeId !== undefined && (
-        <Section title={intl.formatMessage(messages.edgeCountSection)}>
-          <Field
-            name={COUNT_FIELD}
-            label={intl.formatMessage(messages.edgeCountLabel)}
-            hint={intl.formatMessage(messages.edgeCountHint)}
-            component={NativeSelectField}
-            placeholder={intl.formatMessage(messages.operatorPlaceholder)}
-            options={EdgeCountComparisons.map((comparison) => ({
-              value: comparison,
-              label: edgeCountComparisonText(comparison, intl),
-            }))}
-            initialValue={
-              isEdgeCountComparison(seed.options?.count)
-                ? seed.options.count
-                : undefined
-            }
-            required={intl.formatMessage(ruleEditorRequiredMessage)}
-          />
-          {isEdgeCountComparison(count) && edgeCountNeedsValue(count) && (
-            <Field
-              name={RULE_VALUE_FIELD}
-              label={intl.formatMessage(messages.edgeCountValueLabel)}
-              component={WholeNumberValueField}
-              min={0}
-              initialValue={
-                typeof seed.options?.value === 'number'
-                  ? seed.options.value
-                  : undefined
-              }
-              required={intl.formatMessage(ruleEditorRequiredMessage)}
-            />
-          )}
-        </Section>
-      )}
-
-      {ruleKind === PARTICIPANT_RULE && entityTypeId !== undefined && (
-        <Section title={intl.formatMessage(messages.participantSection)}>
-          <Field
-            name={OPERATOR_FIELD}
-            label={intl.formatMessage(messages.operatorLabel)}
-            hint={intl.formatMessage(messages.participantOperatorHint)}
-            component={RadioGroupField}
-            options={[
-              {
-                value: PARTICIPANT_IS,
-                label: intl.formatMessage(participantRuleMessages.is),
-              },
-              {
-                value: PARTICIPANT_IS_NOT,
-                label: intl.formatMessage(participantRuleMessages.isNot),
-              },
-            ]}
-            initialValue={seedParticipantAnswer(seed)}
-            required={intl.formatMessage(ruleEditorRequiredMessage)}
-          />
-        </Section>
-      )}
 
       {ruleKind === TYPE_RULE && entityTypeId !== undefined && (
         <Section title={intl.formatMessage(messages.presenceConditionSection)}>
@@ -1607,9 +1713,7 @@ function EntityRuleFields({
               name={OPERATOR_FIELD}
               label={intl.formatMessage(messages.operatorLabel)}
               hint={intl.formatMessage(
-                operatorSubject === 'encrypted'
-                  ? messages.encryptedOperatorHint
-                  : messages.attributeOperatorHint,
+                operatorHintOf(branch, messages.attributeOperatorHint),
               )}
               component={NativeSelectField}
               placeholder={intl.formatMessage(messages.operatorPlaceholder)}
@@ -1632,43 +1736,62 @@ function EntityRuleFields({
   );
 }
 
+/** `functions` with the uses of a rule's function as they are written now. */
+const withFunctionInForm = (
+  functions: Functions,
+  value: FunctionRuleValue | undefined,
+): Functions => ({
+  ...functions,
+  ...(value !== undefined && functionRuleUses(value)),
+});
+
 /**
- * The rule's questions when it compares the result of a function: which use
- * of a function (its parameters first), then the comparison, by the type of
- * the function's result, then what it compares with.
+ * The rule's questions when it compares the result of a function: which
+ * function, with its parameters, then the comparison, of those that the
+ * function has (`functionRuleOperators`), then what it compares with.
  */
 function FunctionRuleFields({
   seed,
   source,
-  functionId,
+  chosen,
   operator,
 }: Readonly<{
   seed: RuleDraft;
   source: FunctionRuleSource;
-  functionId: string | undefined;
+  /** The function in the form, with its parameters. */
+  chosen: FunctionRuleValue | undefined;
   operator: string | undefined;
 }>) {
   const intl = useAppIntl();
-  const reading = functionRuleReadingOf(source);
-  const resultType =
-    functionId === undefined ? undefined : reading.resultType(functionId);
+  const seeded = seedString(seed, 'function');
+  const [initialFunction] = useState(() =>
+    seeded === undefined
+      ? undefined
+      : storedFunctionRuleValue(seeded, source.functions),
+  );
+  // Known as soon as a function is chosen, before its parameters are.
+  const kind = chosen?.uses[chosen.id]?.function;
   // A result that may come from an encrypted attribute can only be checked
   // for an answer: rules are checked without the participant's passphrase.
   const readsEncrypted =
-    functionId !== undefined && reading.readsEncrypted?.(functionId) === true;
+    chosen !== undefined &&
+    functionRuleReadingOf({
+      ...source,
+      functions: withFunctionInForm(source.functions, chosen),
+    }).readsEncrypted?.(chosen.id) === true;
   const operatorOptions = useMemo(
     () =>
-      resultType === undefined
+      kind === undefined
         ? []
         : ruleOperatorOptions(
-            readsEncrypted ? 'encrypted' : resultType,
+            readsEncrypted ? 'encrypted' : { function: kind },
             operator,
             intl,
           ).map((option) => ({
             ...option,
             label: functionOperatorText(option.value, intl),
           })),
-    [intl, operator, resultType, readsEncrypted],
+    [intl, operator, kind, readsEncrypted],
   );
   return (
     <Section
@@ -1680,14 +1803,19 @@ function FunctionRuleFields({
         label={intl.formatMessage(messages.functionLabel)}
         component={FunctionRuleField}
         source={source}
-        initialValue={seedString(seed, 'function')}
+        initialValue={initialFunction}
         required={intl.formatMessage(ruleEditorRequiredMessage)}
+        custom={functionParametersValidation}
       />
-      {resultType !== undefined && (
+      {kind !== undefined && (
         <Field
           name={OPERATOR_FIELD}
           label={intl.formatMessage(messages.operatorLabel)}
-          hint={intl.formatMessage(messages.functionOperatorHint)}
+          hint={intl.formatMessage(
+            !readsEncrypted && comparesNodes(kind)
+              ? messages.comparedNodesHint
+              : messages.functionOperatorHint,
+          )}
           component={NativeSelectField}
           placeholder={intl.formatMessage(messages.operatorPlaceholder)}
           options={operatorOptions}
@@ -1695,9 +1823,9 @@ function FunctionRuleFields({
           required={intl.formatMessage(ruleEditorRequiredMessage)}
         />
       )}
-      {resultType !== undefined && (
+      {kind !== undefined && (
         <RuleOperandField
-          variableType={resultType}
+          variableType={functionResult(kind)}
           operator={operator}
           options={undefined}
           dateParameters={DEFAULT_DATE_PARAMETERS}
@@ -1710,33 +1838,52 @@ function FunctionRuleFields({
 }
 
 function RuleEditorFields({
-  seed,
+  seed: storedSeed,
   ruleTypes,
-  allowEncryptedAttributes,
+  allowedTargets,
   description,
 }: Readonly<{
   seed: RuleDraft;
   ruleTypes: readonly RuleTypeOption[];
-  allowEncryptedAttributes: boolean;
+  allowedTargets: readonly RuleTargetType[];
   description: ReactNode;
 }>) {
-  const codebook = useRuleCodebook();
-  const stages = useRuleStages();
-  // A codebook given for these rules holds the only types they may be
-  // about, so the type is chosen from it and not from the protocol's.
-  const givenCodebook = useHasGivenRuleCodebook();
-  const hasProtocolHost = useHasProtocolBuilderHost() && !givenCodebook;
-  const offersCounts = useOffersEdgeCountRules();
-  const offersParticipant = useOffersParticipantRules();
+  const { codebook, wholeCodebook, stages, stillReading } = useRuleProtocol();
   const functionRules = useFunctionRules();
+  const refuses = functionRules?.refuses;
   const dataFileRows = useDataFileRowAttributes();
   const intl = useAppIntl();
   const localize = useLocalizedText();
   const values = useFormValue(RULE_CASCADE);
-  const count = asString(useFormValue([COUNT_FIELD])[COUNT_FIELD]);
   const target = isRuleTargetType(values[TARGET_FIELD])
     ? values[TARGET_FIELD]
     : undefined;
+  const isAboutAnyNode = values[TARGET_FIELD] === ANY_NODE_TARGET;
+  // The rules of a condition about one node are about its one type.
+  const aboutOneType =
+    functionRules !== undefined &&
+    functionRules.site === undefined &&
+    allowedTargets.includes('node');
+  const [seed] = useState(() =>
+    editorSeedOf(
+      storedSeed,
+      aboutOneType ? Object.keys(codebook.node ?? {})[0] : undefined,
+    ),
+  );
+  const contextual = useMemo(() => {
+    const reading =
+      functionRules === undefined
+        ? undefined
+        : functionRuleReadingOf(functionRules);
+    return {
+      reading,
+      ...contextualRuleOptions(functionRules, reading, {
+        listsDataFile: dataFileRows !== undefined,
+        aboutOneType,
+        intl,
+      }),
+    };
+  }, [aboutOneType, dataFileRows, functionRules, intl]);
   const entityTypeId = asString(values[ENTITY_TYPE_FIELD]);
   const ruleKind = asString(values[RULE_KIND_FIELD]);
   const attributeId = asString(values[ATTRIBUTE_FIELD]);
@@ -1746,6 +1893,17 @@ function RuleEditorFields({
   // collaborator adds, renames or deletes while this dialog is open changes
   // what the controls below offer without the dialog being reopened.
   const derived = useMemo(() => {
+    const contextualOptions = isAboutAnyNode
+      ? contextual.anyNode
+      : target === 'interview'
+        ? contextual.interview
+        : target === 'node'
+          ? contextual.nodeType
+          : [];
+    const compared = contextualAttributeChosen(
+      isAboutAnyNode ? ANY_NODE_TARGET : target,
+      attributeId,
+    );
     const variables =
       target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
     const variableType = ruleAttributeType(
@@ -1759,10 +1917,16 @@ function RuleEditorFields({
       // not available, with the reason, where the rules read those rows.
       variableOptions: withUnmappedAttributesUnavailable(
         [
-          ...ruleVariableOptions(variables, intl),
+          ...withRefusedUnavailable(
+            ruleVariableOptions(variables, intl),
+            target,
+            refuses,
+            intl,
+          ),
+          ...contextualOptions,
           ...(target === 'node'
             ? ruleLayoutOptions(
-                codebook,
+                wholeCodebook,
                 stages,
                 entityTypeId,
                 attributeId,
@@ -1776,52 +1940,53 @@ function RuleEditorFields({
         intl,
       ),
       operatorSubject:
-        variableType === 'layout'
-          ? variableType
-          : ruleOperatorSubject(variables, attributeId, {
-              allowEncryptedAttributes,
-            }),
-      variableType,
-      variableChoices: ruleVariableChoices(
-        variables,
-        attributeId,
-        (label) => localize(label).text,
-      ),
+        compared !== undefined
+          ? { contextual: compared }
+          : variableType === 'layout'
+            ? variableType
+            : ruleOperatorSubject(variables, attributeId),
+      variableType:
+        compared === undefined ? variableType : contextualOperandType(compared),
+      variableChoices:
+        compared === undefined || attributeId === undefined
+          ? ruleVariableChoices(
+              variables,
+              attributeId,
+              (label) => localize(label).text,
+            )
+          : contextualRuleChoices(
+              attributeId,
+              attributeId === seed.options?.attribute
+                ? seed.options.value
+                : undefined,
+              wholeCodebook,
+              contextual.reading,
+            ),
       dateParameters: ruleVariableDateParameters(variables, attributeId),
     };
   }, [
-    allowEncryptedAttributes,
     attributeId,
     codebook,
+    contextual,
     dataFileRows,
     entityTypeId,
     intl,
+    isAboutAnyNode,
     localize,
+    refuses,
+    seed,
     stages,
     target,
+    wholeCodebook,
   ]);
 
-  const entityTypeChoices = useMemo(
-    () =>
-      target === 'node' || target === 'edge'
-        ? [
-            ...(target === 'edge' && offersCounts
-              ? [
-                  {
-                    value: ANY_EDGE_TYPE,
-                    label: intl.formatMessage(edgeCountMessages.anyEdge),
-                  },
-                ]
-              : []),
-            // Only each type's name is offered here, so no shape image
-            // is needed to draw one.
-            ...ruleEntityTypeOptions(codebook, target, {}).map(
-              ({ value, label }) => ({ value, label }),
-            ),
-          ]
-        : [],
-    [codebook, intl, offersCounts, target],
-  );
+  // A new rule starts on the only type that it can be about, where there is one.
+  const availableTypes =
+    (target === 'node' || target === 'edge') && allowedTargets.includes(target)
+      ? Object.keys(codebook[target] ?? {})
+      : [];
+  const startingType =
+    availableTypes.length === 1 ? availableTypes[0] : undefined;
 
   // The operator the rule HOLDS is part of the list, because a stored operator
   // the editor no longer offers has to be visible rather than left showing the
@@ -1841,7 +2006,25 @@ function RuleEditorFields({
     [derived.variableType, operator],
   );
 
-  useRuleCascade(values, emptyValue);
+  // Changing a parameter of the function keeps the comparison below it: only
+  // another function clears it.
+  const chosenFunction = functionRuleValueOf(values[FUNCTION_FIELD]);
+  useRuleCascade(
+    { ...values, [FUNCTION_FIELD]: chosenFunction?.id },
+    emptyValue,
+    startingType,
+  );
+
+  // A rule can be about the interview only where there is an attribute of it to
+  // compare. A stored rule about it is always shown.
+  const offeredTypes = ruleTypes.filter(
+    ({ value }) =>
+      value !== 'interview' ||
+      seed.type === 'interview' ||
+      contextual.interview.length > 0 ||
+      ruleVariableOptions(ruleVariables(codebook, 'interview', undefined))
+        .length > 0,
+  );
 
   const branchProps = {
     seed,
@@ -1872,7 +2055,20 @@ function RuleEditorFields({
           hint={intl.formatMessage(messages.entityHint)}
           component={RadioGroupField}
           options={[
-            ...ruleTargetOptions(ruleTypes, seedTarget(seed) ?? '', intl),
+            ...ruleTargetOptions(offeredTypes, seedTarget(seed) ?? '', intl),
+            ...(contextual.anyNode.length > 0 || seed.type === ANY_NODE_TARGET
+              ? [
+                  {
+                    value: ANY_NODE_TARGET,
+                    label: intl.formatMessage(
+                      allowedTargets.includes('node')
+                        ? messages.targetAnyNode
+                        : messages.targetNodeInText,
+                    ),
+                    ...(contextual.anyNode.length === 0 && { disabled: true }),
+                  },
+                ]
+              : []),
             // A rule that compares a function's result, where the owner's
             // functions can be read; a stored one stays readable elsewhere,
             // and is refused there.
@@ -1889,12 +2085,7 @@ function RuleEditorFields({
           initialValue={seedTarget(seed)}
           required={intl.formatMessage(ruleEditorRequiredMessage)}
         />
-        {(target === 'node' || target === 'edge') && !hasProtocolHost && (
-          // Outside a `ProtocolBuilder` (a node type's label condition, in
-          // the codebook) there is no protocol read model for the type
-          // picker to list, rename or create types through, so the types of
-          // the codebook the rule set was given are a plain choice. Where
-          // there is only one to choose, a new rule starts on it.
+        {(target === 'node' || target === 'edge') && (
           <Field
             key={target}
             name={ENTITY_TYPE_FIELD}
@@ -1906,52 +2097,41 @@ function RuleEditorFields({
             hint={intl.formatMessage(
               target === 'node' ? messages.nodeTypeHint : messages.edgeTypeHint,
             )}
-            component={NativeSelectField}
-            options={entityTypeChoices}
-            initialValue={
-              seedString(seed, 'type') ??
-              (target === seed.type && isEdgeCountRuleDraft(seed)
-                ? ANY_EDGE_TYPE
-                : entityTypeChoices.length === 1
-                  ? entityTypeChoices[0]?.value
-                  : undefined)
-            }
-            required={intl.formatMessage(ruleEditorRequiredMessage)}
-          />
-        )}
-        {(target === 'node' || target === 'edge') && hasProtocolHost && (
-          <Field
-            name={ENTITY_TYPE_FIELD}
-            label={intl.formatMessage(
-              target === 'node'
-                ? messages.nodeTypeLabel
-                : messages.edgeTypeLabel,
-            )}
-            hint={intl.formatMessage(
-              target === 'node' ? messages.nodeTypeHint : messages.edgeTypeHint,
-            )}
-            component={EntityTypePickerField}
+            component={CodebookTypePickerField}
             entityType={target}
-            // A rule is about what the protocol already collects, so there is
-            // nothing here to invent a type for — and this picker sits inside
-            // a dialog inside a dialog, where a third one would be a stack
-            // nobody can see out of. Architect refuses the same picker the
-            // same affordance, in the same editor
-            // (`Query/Rules/RuleEditor.tsx:788`, `allowCreation={false}`).
-            allowCodebookEditing={false}
-            initialValue={seedString(seed, 'type')}
+            codebook={wholeCodebook}
+            stillReading={stillReading}
+            unavailableReason={(typeId: string) => {
+              const unavailable = unavailableType(
+                { codebook, wholeCodebook, allowedTargets },
+                target,
+                typeId,
+              );
+              return unavailable === undefined
+                ? undefined
+                : intl.formatMessage(unavailable.message, unavailable.values);
+            }}
+            initialValue={
+              (seed.type === target ? seedString(seed, 'type') : undefined) ??
+              startingType
+            }
             required={intl.formatMessage(ruleEditorRequiredMessage)}
           />
         )}
       </Section>
 
-      {target === 'ego' && <EgoRuleFields {...branchProps} />}
+      {(target === 'ego' || target === 'interview') && (
+        <OwnerRuleFields {...branchProps} owner={target} />
+      )}
+      {isAboutAnyNode && (
+        <OwnerRuleFields {...branchProps} owner={ANY_NODE_TARGET} />
+      )}
       {values[TARGET_FIELD] === FUNCTION_TARGET &&
         functionRules !== undefined && (
           <FunctionRuleFields
             seed={seed}
             source={functionRules}
-            functionId={asString(values[FUNCTION_FIELD])}
+            chosen={chosenFunction}
             operator={operator}
           />
         )}
@@ -1961,66 +2141,18 @@ function RuleEditorFields({
           target={target}
           entityTypeId={entityTypeId}
           ruleKind={ruleKind}
-          offersCounts={offersCounts}
-          offersParticipant={offersParticipant}
-          count={count}
         />
       )}
     </>
   );
 }
 
-/**
- * The owner's uses of functions as the rule editor offers them: with the
- * uses chosen in this dialog, which are kept here until the rule is saved.
- * Choosing a function in a rule that is then cancelled must change nothing
- * of the owner's: not its functions, and not a node type's default Label,
- * which a write would make the type's own. `commitPendingUse` adds the
- * chosen use that the saved rule compares, and no other.
- */
-const usePendingFunctionUses = (
-  owner: FunctionRuleSource | undefined,
-):
-  | Readonly<{
-      source: FunctionRuleSource;
-      commitPendingUse: (id: string | undefined) => void;
-    }>
-  | undefined => {
-  const [pending, setPending] = useState<Readonly<Record<string, FunctionUse>>>(
-    {},
-  );
-  return useMemo(() => {
-    if (owner === undefined) return undefined;
-    const { add } = owner;
-    return {
-      source: {
-        ...owner,
-        functions: { ...owner.functions, ...pending },
-        ...(add !== undefined && {
-          add: (uses: Functions) =>
-            setPending((current) => ({ ...current, ...uses })),
-        }),
-      },
-      commitPendingUse: (id) => {
-        if (id === undefined || !Object.hasOwn(pending, id)) return;
-        // The compared use, with the uses nested in its parameters.
-        const committed: Record<string, FunctionUse> = {};
-        const waiting = [id];
-        while (waiting.length > 0) {
-          const next = waiting.pop();
-          if (next === undefined || Object.hasOwn(committed, next)) continue;
-          const use = Object.hasOwn(pending, next) ? pending[next] : undefined;
-          if (use === undefined) continue;
-          committed[next] = use;
-          for (const { name } of functionInputs(use)) {
-            const parsed = parseDynamicValueName(name);
-            if (parsed?.kind === 'function') waiting.push(parsed.id);
-          }
-        }
-        add?.(committed);
-      },
-    };
-  }, [owner, pending]);
+/** The function that a rule compares, in the values of the rule's form. */
+const functionInForm = (
+  values: Readonly<Record<string, FieldValue>>,
+): FunctionRuleValue | undefined => {
+  const { options } = values;
+  return isRecord(options) ? functionRuleValueOf(options.function) : undefined;
 };
 
 export type RuleEditorDialogProps = Readonly<{
@@ -2039,11 +2171,6 @@ export type RuleEditorDialogProps = Readonly<{
    */
   allowedTargets: readonly RuleTargetType[];
   /**
-   * Whether this rule may compare an encrypted attribute's answers. Off unless
-   * the set it was opened from says so; see `ruleSetAllowsEncryptedAttributes`.
-   */
-  allowEncryptedAttributes?: boolean;
-  /**
    * Takes the finished rule, or REFUSES it.
    *
    * A caller that cannot accept the rule right now — a list that has stopped
@@ -2061,7 +2188,12 @@ export type RuleEditorDialogProps = Readonly<{
    * because this dialog is handed one rule, never the set around it.
    */
   idIsShared?: boolean;
-  onSave: (rule: RuleDraft) => void | DialogFormErrors;
+  /**
+   * Undefined while the list is not accepting changes, which can begin while
+   * the dialog is open, because another person can take over the protocol. The
+   * draft stays, and cannot be saved.
+   */
+  onSave: ((rule: RuleDraft) => void | DialogFormErrors) | undefined;
   onCancel: () => void;
   finalFocus?: DialogFormProps['finalFocus'];
   /** Matches an existing list row to this dialog for its shared morph. */
@@ -2092,7 +2224,6 @@ export default function RuleEditorDialog({
   seed,
   ruleTypes,
   allowedTargets,
-  allowEncryptedAttributes = false,
   idIsShared = false,
   onSave,
   onCancel,
@@ -2113,12 +2244,13 @@ export default function RuleEditorDialog({
   const saved = useRef(false);
 
   const intl = useAppIntl();
+  const writeRefusal = useWriteRefusal();
 
   // The codebook as it now stands, read through a getter so the check below
   // stays live without giving the validator a new identity on every revision
   // that reaches it. Same reason `useRuleSetValidation` does it: a codebook
   // edit committed elsewhere has to reach a dialog that is already open.
-  const currentCodebook = useRuleCodebook();
+  const { codebook: currentCodebook, wholeCodebook } = useRuleProtocol();
 
   /**
    * Everything the editor can tell about a draft without leaving it, run after
@@ -2126,21 +2258,17 @@ export default function RuleEditorDialog({
    * each is about one: a rule the researcher cannot save is never a general
    * fault with the draft, it is a specific thing that is missing or wrong.
    *
-   * The draft is read through the same `describeRule` the rule's own row reads
-   * it through, so the two cannot disagree about whether a rule is broken —
+   * The draft is read through the same `describeRule` the rule set's error
+   * reads it through, so the two cannot disagree about whether a rule is broken —
    * which is what let a rule pointed at a deleted entity type be saved from
-   * here and marked broken by the row a moment later.
+   * here and reported by the list a moment later.
    */
-  const ownerFunctionRules = useFunctionRules();
-  const functionRules = usePendingFunctionUses(ownerFunctionRules);
+  const functionRules = useFunctionRules();
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
+    wholeCodebook,
     targets: allowedTargets,
-    allowEncryptedAttributes,
-    functions:
-      functionRules === undefined
-        ? undefined
-        : functionRuleReadingOf(functionRules.source),
+    functionRules,
   });
 
   /**
@@ -2166,9 +2294,15 @@ export default function RuleEditorDialog({
         current.codebook,
         current.targets,
         {
-          allowEncryptedAttributes: current.allowEncryptedAttributes,
-          ...(current.functions !== undefined && {
-            functions: current.functions,
+          wholeCodebook: current.wholeCodebook,
+          ...(current.functionRules !== undefined && {
+            functions: functionRuleReadingOf({
+              ...current.functionRules,
+              functions: withFunctionInForm(
+                current.functionRules.functions,
+                functionInForm(values),
+              ),
+            }),
           }),
         },
       );
@@ -2176,9 +2310,9 @@ export default function RuleEditorDialog({
     [judgeAgainst],
   );
 
-  const { commitPendingUse } = functionRules ?? {};
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): DialogFormErrors | undefined => {
+      if (onSave === undefined) return { formErrors: [writeRefusal] };
       const rule: RuleDraft = {
         id: ruleId.current,
         ...ruleDraftFromValues(values),
@@ -2188,15 +2322,24 @@ export default function RuleEditorDialog({
       // save as this session's outcome would leave the editor with no way out:
       // `handleClose` swallows every dismissal that follows one.
       if (refused !== undefined) return refused;
-      // The use of a function that the rule compares reaches the owner with
-      // the rule, never before it.
-      if (rule.type === FUNCTION_TARGET) {
-        commitPendingUse?.(seedString(rule, 'function'));
+      // The function that the rule compares, and its parameters, reach the
+      // owner with the rule, never before it: a rule that is cancelled
+      // changes nothing of the owner's functions.
+      const chosen =
+        rule.type === FUNCTION_TARGET ? functionInForm(values) : undefined;
+      const uses = chosen === undefined ? undefined : functionRuleUses(chosen);
+      if (
+        uses !== undefined &&
+        Object.entries(uses).some(
+          ([id, use]) => !isEqual(functionRules?.functions[id], use),
+        )
+      ) {
+        functionRules?.add?.(uses);
       }
       saved.current = true;
       return undefined;
     },
-    [commitPendingUse, onSave],
+    [functionRules, onSave, writeRefusal],
   );
 
   const handleClose = useCallback(() => {
@@ -2212,22 +2355,18 @@ export default function RuleEditorDialog({
       formId={RULE_EDITOR_FORM_ID}
       validate={validate}
       onSubmit={handleSubmit}
+      unavailable={onSave === undefined ? writeRefusal : undefined}
       submitLabel={intl.formatMessage(messages.submit)}
       size="editor"
       finalFocus={finalFocus}
       layoutId={layoutId}
     >
-      <FunctionRulesProvider value={functionRules?.source}>
-        <RuleEditorFields
-          seed={seed}
-          ruleTypes={ruleTypes}
-          allowEncryptedAttributes={allowEncryptedAttributes}
-          description={intl.formatMessage(
-            messages.description,
-            descriptionTags,
-          )}
-        />
-      </FunctionRulesProvider>
+      <RuleEditorFields
+        seed={seed}
+        ruleTypes={ruleTypes}
+        allowedTargets={allowedTargets}
+        description={intl.formatMessage(messages.description, descriptionTags)}
+      />
     </DialogForm>
   );
 }
@@ -2255,6 +2394,26 @@ const descriptionTags = {
     <NativeLink
       key="networkFiltering"
       href={protocolAuthoringLinks.networkFiltering}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+  conditionalText: (chunks: ReactNode) => (
+    <NativeLink
+      key="conditionalText"
+      href={protocolAuthoringLinks.conditionalText}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+  dynamicAttributes: (chunks: ReactNode) => (
+    <NativeLink
+      key="dynamicAttributes"
+      href={protocolAuthoringLinks.dynamicAttributes}
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -2293,6 +2452,15 @@ const missingEntityTypeMessage = (typeId: string | undefined): string =>
     ? createMessageError(messages.refuseMissingEntityTypeUnnamed)
     : createMessageError(messages.refuseMissingEntityType, { typeId });
 
+/** The id of what the function of `rule` names and the codebook has lost. */
+const missingIdOf = (
+  rule: RuleDraft,
+  functions: FunctionRuleReading | undefined,
+): string | undefined => {
+  const id = draftString(rule, 'function');
+  return id === undefined ? undefined : functions?.missing?.(id)?.id;
+};
+
 const missingAttributeMessage = (attributeId: string | undefined): string =>
   attributeId === undefined
     ? createMessageError(messages.refuseMissingAttributeUnnamed)
@@ -2300,6 +2468,9 @@ const missingAttributeMessage = (attributeId: string | undefined): string =>
 
 const ENCRYPTED_ATTRIBUTE_MESSAGE = createMessageError(
   messages.refuseEncryptedAttribute,
+);
+const ENCRYPTED_DYNAMIC_ATTRIBUTE_MESSAGE = createMessageError(
+  messages.refuseEncryptedDynamicAttribute,
 );
 const MISSING_EGO_MESSAGE = createMessageError(messages.refuseMissingEgo);
 const INVALID_OPERATOR_MESSAGE = createMessageError(

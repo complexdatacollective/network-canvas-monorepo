@@ -5,6 +5,7 @@ import {
   dynamicValueNameFor,
   optionCaseKey,
 } from '@codaco/protocol-validation';
+import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
@@ -24,6 +25,12 @@ import {
 import { switchesIn } from '../helpers/message-switches.js';
 import { readProtocolJson, readStageJson } from '../helpers/read-store.js';
 import { allowErroneousWriteToLand } from '../helpers/refusal.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
+import {
+  finishRule,
+  selectAttribute,
+  selectOperator,
+} from '../pageobjects/editor-sections/rule-builder.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { TextAttributes } from '../pageobjects/text-attributes.js';
@@ -32,18 +39,15 @@ import { TextAttributes } from '../pageobjects/text-attributes.js';
  * Attributes in the text that participants read, authored in Architect:
  * the menu that inserts an attribute, what a text may refer to, what the
  * editor refuses, and what the protocol stores. Stored text is an ICU
- * message that names each value directly (`ego_<attribute id>`, `now`).
+ * message that names each value directly (`ego_<attribute id>`).
  */
-const PAGE_TEXT = 'Rich Text';
+const PAGE_TEXT = 'Create or edit content';
 
-/** The name stored text uses for one of the participant's attributes. */
-const egoName = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-const FIRST_NAME = egoName(EGO_FIRST_NAME_ID);
+const FIRST_NAME = attributeName('ego', EGO_FIRST_NAME_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
-  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a condition, an interview attribute or today’s date\./;
+  /This wording cannot use "ghost": it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or a contextual attribute\./;
 
 type Stage = CurrentProtocol['stages'][number];
 
@@ -83,37 +87,43 @@ test.describe('the Attribute menu', () => {
     await page.mouse.move(0, 0);
     await page.keyboard.type(' on ');
 
-    // Typing the trigger opens the menu at the caret. It has one group for
-    // each entity that the text can show: the participant's attributes, its
-    // dynamic attributes and the functions read on it; the interview's
-    // attributes; and the functions that are about no entity. No node is in
+    // Typing the trigger opens the menu at the caret. It has the attributes of
+    // each entity that the text can show and of the interview, dynamic ones
+    // included, and then the functions. No node is in
     // context on an Information stage, so no node type's attribute is listed.
     await page.keyboard.type('{');
     await expect(attributes.menu()).toBeVisible();
     await expectNames(
-      attributes.menuGroup('Participant, Attributes').getByRole('option'),
-      ['first_name', 'age', 'mood'],
+      attributes.menuGroup('Ego, Attributes').getByRole('option'),
+      ['first_name', 'age', 'mood', /^Create dynamic attribute/],
     );
     await expectNames(
-      attributes
-        .menuGroup('Participant, Dynamic attributes')
-        .getByRole('option'),
-      [/^Create dynamic attribute/],
+      attributes.menuGroup('Ego, Functions').getByRole('option'),
+      ['First letters (text, how many)', 'Initials (text)'],
     );
     await expectNames(
-      attributes.menuGroup('Participant, Functions').getByRole('option'),
-      ['First letters (attribute, how many)', 'Initials (attribute)'],
+      attributes.menuGroup('Interview, Attributes').getByRole('option'),
+      [
+        'Interview ID',
+        'Protocol name',
+        'Interview language',
+        'Today’s date',
+        /^Create dynamic attribute/,
+      ],
     );
-    await expectNames(attributes.menuGroup('Interview').getByRole('option'), [
-      'Interview ID',
-      'Protocol name',
-      'Interview language',
-    ]);
-    await expectNames(attributes.menuGroup('Functions').getByRole('option'), [
-      'Number of nodes (node type)',
-      'Today’s date',
-    ]);
-    await expect(attributes.menuOptions()).toHaveCount(11);
+    await expectNames(
+      attributes.menuGroup('Interview, Functions').getByRole('option'),
+      [
+        'Number of nodes (node type)',
+        'Add (value, value)',
+        'Subtract (subtract from, value to subtract)',
+        'Multiply (value, value)',
+        'Divide (value to divide, divide by)',
+        'Average (value, value)',
+        'Years since (date)',
+      ],
+    );
+    await expect(attributes.menuOptions()).toHaveCount(18);
     await expect(
       attributes.menu().getByRole('option', { name: /nickname/ }),
     ).toHaveCount(0);
@@ -139,12 +149,15 @@ test.describe('the Attribute menu', () => {
       JSON.stringify(saved).includes(FIRST_NAME),
     );
     const content = contentIn(stage, 'en');
+    // Today's date is a contextual attribute: the text names it, and the stage
+    // defines nothing beside its text.
+    expect(stage).not.toHaveProperty('functions');
     // A value with no answer shows nothing: the text chooses nothing itself.
-    expect(content).toBe(`Welcome to the study on {now} for {${FIRST_NAME}}`);
+    expect(content).toBe(`Welcome to the study on {today} for {${FIRST_NAME}}`);
     expect(switchesIn(content)).toEqual([]);
   });
 
-  test('is on the toolbar of each text that can show a value, and no other', async ({
+  test('is in the Insert menu of each text that can show a value, and no other', async ({
     architectPage: page,
     seed,
   }) => {
@@ -152,16 +165,18 @@ test.describe('the Attribute menu', () => {
     await openStage(page, INFO_STAGE_ID);
 
     // The stage's own name is shown to researchers, not participants, so the
-    // page's one Attribute button belongs to its text.
+    // page's one Insert menu belongs to its text.
     await expect(
       page.getByRole('textbox', { name: 'Stage name', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Attribute', exact: true }),
+      page.getByRole('button', { name: 'Insert', exact: true }),
     ).toHaveCount(1);
+    const attributes = new TextAttributes(page);
+    await attributes.insertButton(PAGE_TEXT).click();
     await expect(
-      new TextAttributes(page).attributeButton(PAGE_TEXT),
-    ).toHaveCount(1);
+      page.getByRole('menuitem', { name: /^Attribute/ }),
+    ).toBeVisible();
   });
 });
 
@@ -186,14 +201,16 @@ test.describe('text that names a value that does not exist', () => {
     // The stage's outline already says which section has the problem.
     const section = editor
       .outline()
-      .getByRole('button', { name: /^Content Has a problem/ });
+      .getByRole('button', { name: /^Configure content Has a problem/ });
     await expect(section).toBeVisible();
 
     // Edited, the stage will not save.
     await attributes.focusEnd(PAGE_TEXT);
     await page.keyboard.type('!');
     await page.getByRole('button', { name: 'Finished Editing' }).click();
-    const summary = page.getByRole('alert').filter({ hasText: 'Content:' });
+    const summary = page
+      .getByRole('alert')
+      .filter({ hasText: 'Configure content:' });
     await expect(summary).toContainText(GHOST_PROBLEM);
     await expect(page).toHaveURL(
       new RegExp(`/protocol/stage/${INFO_STAGE_ID}$`),
@@ -220,7 +237,7 @@ test.describe('text that names a value that does not exist', () => {
     const table = dialog.getByRole('table', {
       name: /^Everything participants see/,
     });
-    const cellName = /^Stage 2 .*\bContent English$/;
+    const cellName = /^Stage · Welcome .*\bConfigure content English$/;
 
     // Read: the cell shows the name the text recorded.
     const cell = table.getByRole('button', { name: cellName });
@@ -240,7 +257,9 @@ test.describe('text that names a value that does not exist', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' there');
     await table
-      .getByRole('button', { name: /^Stage 2 .*Stage name English$/ })
+      .getByRole('button', {
+        name: /^Stage · Your answers .*Configure content English$/,
+      })
       .click();
     await expect(table.getByRole('button', { name: cellName })).toHaveAttribute(
       'aria-invalid',
@@ -264,26 +283,32 @@ test.describe('deleting an attribute that stage text shows', () => {
   }) => {
     await seed(protocolWithNickname({ shown: true }));
     await page.goto('/protocol/codebook');
-    const row = page.getByRole('row', {
-      name: /Edit attribute name: ego_nickname/,
-    });
+    await page
+      .getByRole('button', { name: 'Edit attribute ego_nickname', exact: true })
+      .click();
+    const ego = page.getByRole('rowgroup', { name: 'Ego', exact: true });
 
-    await expect(row.getByRole('link', { name: 'Welcome' })).toHaveAttribute(
+    // Only its use in the stage's text holds it: no form collects it.
+    await expect(ego.getByRole('link')).toHaveCount(1);
+    await expect(ego.getByRole('link', { name: 'Welcome' })).toHaveAttribute(
       'href',
       `/protocol/stage/${INFO_STAGE_ID}`,
     );
-    const remove = row.getByRole('button', {
-      name: 'In use — cannot be deleted',
-    });
-    await expect(remove).toBeDisabled();
-    // Only its use in the stage's text holds it: no form collects it.
-    await expect(row.getByRole('link')).toHaveCount(1);
+    await expect(
+      ego.getByText(
+        'To delete this attribute, first remove it from the stages listed under “Used in”.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Delete attribute' }),
+    ).toHaveCount(0);
 
     // The same codebook offers the delete where nothing uses the attribute.
+    await page
+      .getByRole('button', { name: 'Edit attribute nickname', exact: true })
+      .click();
     await expect(
-      page
-        .getByRole('row', { name: /Edit attribute name: nickname/ })
-        .getByRole('button', { name: 'Delete attribute' }),
+      page.getByRole('button', { name: 'Delete attribute' }),
     ).toBeEnabled();
 
     const stored = await readProtocolJson(page);
@@ -296,12 +321,18 @@ test.describe('deleting an attribute that stage text shows', () => {
   }) => {
     await seed(protocolWithNickname({ shown: false }));
     await page.goto('/protocol/codebook');
-    const row = page.getByRole('row', {
-      name: /Edit attribute name: ego_nickname/,
+    const row = page.getByRole('button', {
+      name: 'Edit attribute ego_nickname',
+      exact: true,
     });
 
-    await expect(row.getByRole('link')).toHaveCount(0);
-    await row.getByRole('button', { name: 'Delete attribute' }).click();
+    await row.click();
+    await expect(
+      page
+        .getByRole('rowgroup', { name: 'Ego', exact: true })
+        .getByRole('link'),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Delete attribute' }).click();
     await page
       .getByRole('dialog', { name: 'Delete attribute', exact: true })
       .getByRole('button', { name: 'Delete attribute', exact: true })
@@ -316,13 +347,14 @@ test.describe('deleting an attribute that stage text shows', () => {
   });
 });
 
-const EACH_ANSWER = 'Different wording for each answer';
+/** What the cases of conditional text depend on, for one for each answer. */
+const EACH_ANSWER = 'An answer';
 
 /** The participant's mood, as stored text names it. */
-const MOOD = egoName(EGO_MOOD_ID);
+const MOOD = attributeName('ego', EGO_MOOD_ID);
 
-test.describe('inline logic', () => {
-  test('is inserted from the Logic button, words each answer of an attribute, and is edited from its pill', async ({
+test.describe('conditional text', () => {
+  test('is inserted from the Insert menu, words each answer of an attribute, and is edited from its pill', async ({
     architectPage: page,
     seed,
   }) => {
@@ -330,28 +362,29 @@ test.describe('inline logic', () => {
     await seed(pipedTextProtocol());
     await openStage(page, INFO_STAGE_ID);
 
-    // A new last word of the text, made inline logic: the selection is the
-    // first version's wording.
+    // A new last word of the text, made conditional text, whose cases depend
+    // on an answer: the selection is the words of the first case.
     await attributes.focusEnd(PAGE_TEXT);
     await page.keyboard.type(', friend');
     for (let letter = 0; letter < 'friend'.length; letter += 1) {
       await page.keyboard.press('Shift+ArrowLeft');
     }
-    await attributes.logicButton(PAGE_TEXT).click();
-    const logic = attributes.logicPopover();
-    await expect(logic).toBeVisible();
-    await expect(logic.getByRole('textbox', { name: 'Show: If' })).toHaveText(
+    await attributes.insertConditionalText(PAGE_TEXT, EACH_ANSWER);
+    const logic = attributes.conditionalTextSettings();
+    await expect(logic.getByRole('textbox', { name: /^Show: / })).toHaveText([
       'friend',
-    );
-    // Another kind of logic has other versions, so the wording goes, after
-    // a confirmation.
-    await attributes.chooseLogicDiscardingWording(logic, EACH_ANSWER);
-    // The participant's one categorical attribute is chosen, with a version
-    // for each of its answers, one for no answer and one for any other.
+      '',
+      '',
+      '',
+      '',
+    ]);
+    // The participant's one categorical attribute is chosen, with a case for
+    // each of its answers, one for any other and one for no answer.
     await expect(
       logic.getByRole('combobox', { name: 'Attribute mood' }),
     ).toBeVisible();
     await logic.getByRole('textbox', { name: 'Show: Happy' }).click();
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('happy friend');
     await logic.getByRole('textbox', { name: 'Show: Sad' }).click();
     await page.keyboard.type('friend, take care');
@@ -359,7 +392,7 @@ test.describe('inline logic', () => {
     await expect(logic).toBeHidden();
 
     // The pill shows its versions.
-    const pill = attributes.logicPills(PAGE_TEXT, EACH_ANSWER);
+    const pill = attributes.conditionalTextPills(PAGE_TEXT);
     await expect(pill).toHaveCount(1);
     await expect(pill).toHaveAccessibleName(/happy friend.*friend, take care/);
 
@@ -385,7 +418,7 @@ test.describe('inline logic', () => {
 
     // Edited from its pill.
     await openStage(page, INFO_STAGE_ID);
-    await attributes.logicPills(PAGE_TEXT, EACH_ANSWER).click();
+    await attributes.conditionalTextPills(PAGE_TEXT).click();
     await expect(logic).toBeVisible();
     const sadVersion = logic.getByRole('textbox', { name: 'Show: Sad' });
     await placeCaretAtEnd(sadVersion);
@@ -418,7 +451,7 @@ test.describe('a function', () => {
     await attributes.openMenu(PAGE_TEXT);
     await attributes
       .menu()
-      .getByRole('option', { name: 'First letters (attribute, how many)' })
+      .getByRole('option', { name: 'First letters (text, how many)' })
       .click();
     // The function goes in at once, with the keyboard in its attribute and
     // the menu of values of that attribute's type open.
@@ -477,7 +510,7 @@ test.describe('a function', () => {
 });
 
 test.describe('a dynamic attribute', () => {
-  test('is created from the Attribute menu with inline logic in its value, stored on the participant, and inserted by its name', async ({
+  test('is created with a type and cases from the Attribute menu, inserted by its name, and changed from its pill', async ({
     architectPage: page,
     seed,
   }) => {
@@ -489,61 +522,65 @@ test.describe('a dynamic attribute', () => {
     await page.keyboard.type(', ');
     await attributes.openMenu(PAGE_TEXT);
     await attributes
-      .menuGroup('Participant, Dynamic attributes')
+      .menuGroup('Ego, Attributes')
       .getByRole('option', { name: /^Create dynamic attribute/ })
       .click();
-    const dialog = page.getByRole('dialog', {
-      name: 'Create a dynamic attribute',
-    });
-    await expect(dialog).toBeVisible();
+    const editor = new DynamicAttributeEditor(page, 'the ego');
+    await editor.describe('Known as', 'Text');
+    await editor.dependOnRules();
+
+    // The first name of those who gave one, and no value otherwise.
+    const rule = await editor.addRule();
+    await rule.getByRole('radio', { name: /^Ego - / }).check({ force: true });
+    await selectAttribute(rule, 'first_name');
+    await selectOperator(rule, 'exists');
+    await finishRule(rule);
+    const [caseValue, otherwise] = await editor.values(2);
+    await editor.choose(caseValue, /^first_name/);
+
+    // Otherwise has to be chosen, even when it is that there is no value.
+    await editor.saveButton().click();
     await expect(
-      dialog.getByText(
-        'The new dynamic attribute is added to the participant, and you can use it in any stage.',
+      editor.dialog.getByText('Choose a value.', { exact: true }),
+    ).toBeVisible();
+    await editor.choose(otherwise, /^No value/);
+    await expect(
+      editor.dialog.getByText(
+        'The value is first_name if first_name has an answer, and no value otherwise.',
       ),
     ).toBeVisible();
-    await dialog.getByRole('textbox', { name: 'Name' }).fill('Mood word');
+    await editor.save();
+    await attributes.expectPills(PAGE_TEXT, ['Known as']);
 
-    // Its value is one line, here only inline logic on the mood.
-    await dialog.getByRole('textbox', { name: 'Value' }).click();
-    await dialog.getByRole('button', { name: 'Logic', exact: true }).click();
-    const logic = attributes.logicPopover();
-    await expect(logic).toBeVisible();
-    await attributes.chooseLogic(logic, EACH_ANSWER);
-    await logic.getByRole('textbox', { name: 'Show: Happy' }).click();
-    await page.keyboard.type('cheerful');
-    await logic
-      .getByRole('textbox', { name: 'Show: Any other answer' })
-      .click();
-    await page.keyboard.type('steady');
-    await page.keyboard.press('Escape');
-    await expect(logic).toBeHidden();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Create and insert' }).click();
-    await expect(dialog).toBeHidden();
+    // Its pill opens it again.
+    await attributes.pills(PAGE_TEXT).click();
+    await expect(editor.name()).toHaveValue('Known as');
+    await editor.name().fill('Name to use');
+    await editor.save();
+    await attributes.expectPills(PAGE_TEXT, ['Name to use']);
 
-    // The pill shows the dynamic attribute's name.
-    await expect(
-      attributes.textbox(PAGE_TEXT).locator('data.variable-pill'),
-    ).toHaveAttribute('value', 'Mood word');
-
+    // The stage keeps the attribute until it is saved.
+    expect(
+      (await readProtocolJson(page)).codebook.ego?.dynamicAttributes ?? {},
+    ).toEqual({});
     await new StageEditor(page).save();
     const protocol = await readProtocolJson(page, (saved) =>
       JSON.stringify(saved.stages).includes('_dynamic_'),
     );
-    const [created, ...others] = Object.entries(
-      protocol.codebook.ego?.dynamicAttributes ?? {},
-    );
+    const ego = protocol.codebook.ego;
+    const [created, ...others] = Object.entries(ego?.dynamicAttributes ?? {});
     expect(others).toEqual([]);
     if (created === undefined) throw new Error('no dynamic attribute');
     const [id, attribute] = created;
-    expect(attribute.name).toBe('Mood word');
-    const value = attribute.text.en ?? '';
-    const [choice] = switchesIn(value);
-    expect(choice?.argument).toBe(MOOD);
-    expect(value).toContain(
-      `${optionCaseKey(MOOD_OPTION_IDS.happy)} {cheerful}`,
-    );
-    expect(value).toContain('other {steady}');
+    const [conditionId, ...conditions] = Object.keys(ego?.conditions ?? {});
+    expect(conditions).toEqual([]);
+    expect(attribute).toEqual({
+      name: 'Name to use',
+      type: 'text',
+      value: {
+        cases: [{ conditionId, when: 'met', value: { value: FIRST_NAME } }],
+      },
+    });
     const name = dynamicValueNameFor({
       kind: 'dynamicAttribute',
       role: 'ego',
@@ -555,53 +592,37 @@ test.describe('a dynamic attribute', () => {
   });
 });
 
-test.describe('a Label pill', () => {
-  test('opens the node type’s Label, which the stage writes to the codebook when it is saved', async ({
+test.describe('a label pill', () => {
+  test('opens the node type’s label in a dialog, which the stage writes to the codebook when it is saved', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
+    const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
+      ?.label;
+    if (before === undefined) throw new Error('the type has a label');
     await page.goto(`/protocol/stage/${CENSUS_STAGE_ID}`);
     await page.getByRole('button', { name: 'Edit prompt' }).click();
     const prompt = page.getByRole('textbox', { name: 'Prompt text' });
     await expect(prompt).toBeEditable();
-    await expectPillNames(prompt, ['First node: Label', 'Second node: Label']);
+    await expectPillNames(prompt, ['First node: label', 'Second node: label']);
 
     await prompt.locator('[data-inline-value]').first().click();
-    const popover = page.getByRole('dialog', { name: 'Label of a node type' });
-    await expect(popover).toBeVisible();
-    await expect(
-      popover.getByRole('heading', { name: 'Label of Person nodes' }),
-    ).toBeVisible();
-    // The default Label, which applies to every Person node.
-    await expect(
-      popover.getByText('Default label', { exact: true }),
-    ).toBeVisible();
-    await expect(
-      popover.getByText(/This is the label of every Person node\./),
-    ).toBeVisible();
-    await expect(
-      popover.getByText(
-        'Your changes are saved to the codebook when you save this stage.',
-      ),
-    ).toBeVisible();
-    const useDefault = popover.getByRole('button', {
-      name: 'Use the default label',
-    });
-    await expect(useDefault).toBeDisabled();
-
-    // A first edit makes the Label the type's own.
-    const label = popover.getByRole('textbox', {
+    const labelDialog = page.getByRole('dialog', {
       name: 'Label of Person nodes',
     });
-    await placeCaretAtEnd(label);
-    await page.keyboard.type(' ⭐');
-    await expect(useDefault).toBeEnabled();
+    await expect(labelDialog).toBeVisible();
+    // The Label, which applies to every Person node.
     await expect(
-      popover.getByText('Default label', { exact: true }),
-    ).toBeHidden();
-    await page.keyboard.press('Escape');
-    await expect(popover).toBeHidden();
+      labelDialog.getByText(/This is the label of every Person node\./),
+    ).toBeVisible();
+    // An edit changes the starting Label.
+    await placeCaretAtEnd(labelDialog.getByRole('textbox', { name: 'Label' }));
+    await page.keyboard.type(' ⭐');
+    await labelDialog
+      .getByRole('button', { name: 'Save', exact: true })
+      .click();
+    await expect(labelDialog).toBeHidden();
 
     // Saving the prompt keeps the edit in the stage being edited.
     const promptDialog = page.getByRole('dialog').filter({ has: prompt });
@@ -610,22 +631,21 @@ test.describe('a Label pill', () => {
       .click();
     await expect(promptDialog).toBeHidden();
 
-    // Nothing is written until the stage is saved. Read after the popover and
-    // the prompt's dialog have both closed, so that a write made when either
+    // Nothing is written until the stage is saved. Read after the label's and
+    // the prompt's dialogs have both closed, so that a write made when either
     // closed would already be in the protocol.
     expect(
       (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]?.label,
-    ).toBe('default');
+    ).toEqual(before);
     await new StageEditor(page).save();
     const saved = await readProtocolJson(
       page,
-      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+      (protocol) =>
+        protocol.codebook.node?.[PERSON_TYPE]?.label?.en !== before.en,
     );
-    const custom = saved.codebook.node?.[PERSON_TYPE]?.label;
-    if (custom === undefined || custom === 'default') {
-      throw new Error('the Label was not made custom');
-    }
-    expect(custom.en).toMatch(/ ⭐$/);
+    const edited = saved.codebook.node?.[PERSON_TYPE]?.label;
+    if (edited === undefined) throw new Error('the label was not changed');
+    expect(edited.en).toMatch(/ ⭐$/);
   });
 });
 

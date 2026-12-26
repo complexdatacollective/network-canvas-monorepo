@@ -1,0 +1,1888 @@
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  RICH_TEXT_CARET_LIST,
+  VERSIONS_SETTINGS,
+  type RichTextAssetBlocks,
+  type RichTextOutsideValue,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import { useFormFieldScope } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import {
+  markdownElementsFor,
+  RenderMarkdown,
+} from '@codaco/fresco-ui/RenderMarkdown';
+import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+import { displayAssetManifestOf } from '@codaco/protocol-builder-core/derived/assets';
+import type { TranslationRow } from '@codaco/protocol-builder-core/derived/translationRows';
+import {
+  assetBlockFile,
+  type Codebook,
+  type ContextualBinding,
+  ownerDefinitionOf,
+  ownerOfTextPath,
+  parseDynamicValueName,
+  type DynamicValueSite,
+  dynamicValueContextFor,
+  interfaceTextValueContext,
+  labelValueContext,
+  type LocaleTag,
+  type LocalizedString,
+  type LocalizedStringFormat,
+  type CurrentProtocol,
+  getStageNodeTypes,
+  type Stage,
+} from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
+
+import { codebookWithOwner } from '../../codebook/codebookOwners.ts';
+import { LineInParagraph } from '../../display/LineInParagraph.tsx';
+import { useLanguageName } from '../../display/useLanguageName.ts';
+import {
+  AssetBlockLine,
+  createAssetBlockImages,
+} from '../../fields/assetBlocks/assetBlockImages.tsx';
+import { createAssetBlockView } from '../../fields/assetBlocks/AssetBlockView.tsx';
+import { DynamicMessageEditor } from '../../fields/dynamicText/DynamicMessageEditor.tsx';
+import {
+  type BlockMarkdown,
+  DynamicMessageSummary,
+} from '../../fields/dynamicText/DynamicMessageSummary.tsx';
+import {
+  type EditorOwner,
+  EditorOwnerContext,
+  type TextDefinitions,
+} from '../../fields/dynamicText/editorEnvironment.ts';
+import type { DynamicMessageSite } from '../../fields/dynamicText/messageSite.ts';
+import {
+  WordingSlot,
+  type WordingSource,
+} from '../../fields/dynamicText/WordingPopover.tsx';
+import PlainTextField from '../../fields/PlainTextField.tsx';
+import RichTextField from '../../fields/RichTextField.tsx';
+import { useEditorProtocol } from '../../host/EditorHostProvider.tsx';
+import { useReadOnlyReason } from '../../host/ReadOnlyReason.tsx';
+import {
+  localeDirection,
+  type ProtocolLocalization,
+  resolveTranslation,
+} from '../../localization/localizedText.ts';
+import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
+import { textFieldPropsFor } from '../../localization/textShape.ts';
+import { FieldTextInTable } from '../../sections/form-document/FieldTextInTable.tsx';
+import { FormDocumentEditor } from '../../sections/form-document/FormDocumentEditor.tsx';
+import {
+  type FormFieldDraft,
+  formFieldDraftsOf,
+} from '../../sections/form-document/formDocumentValue.ts';
+import { describeLanguage } from '../languageChoices.ts';
+import { useStablePath } from './cellNames.ts';
+import { formVariables } from './formTranslations.ts';
+import {
+  findRow,
+  cellMessage,
+  missingVersionsIn,
+  hasUntranslatedVersions,
+  isBlankTranslation,
+  missingVersionsOf,
+  rowValueWithCell,
+  sourceOf,
+} from './rowText.ts';
+import { isWholeLogic } from './sourceLogic.ts';
+import {
+  type DefinitionsInTable,
+  useCellLogicHistory,
+  useDefinitionsInTable,
+  useInTableAt,
+  useTranslationDraft,
+  useUsedInTable,
+  useWordingWrite,
+} from './translationDrafts.ts';
+
+/**
+ * The description of a cell whose translation still has versions of its
+ * logic to translate. Read only by a screen reader, so English (see
+ * `@codaco/app-i18n`): a sighted user sees the row's "Needs translation" tag
+ * and the empty versions in the cell's logic.
+ */
+const UNTRANSLATED_VERSIONS = 'Some versions are not translated yet.';
+
+/**
+ * The description of an empty cell whose wording participants see in
+ * another language (`language`, its English name). Read only by a screen
+ * reader, so English, as `UNTRANSLATED_VERSIONS` is: a sighted user sees the
+ * cell's "Shown in …" tag.
+ */
+const notTranslatedDescription = (
+  language: string,
+  unlessBrowserLists: boolean,
+) =>
+  unlessBrowserLists
+    ? `Not translated yet. Participants see it in ${language}, unless their browser also lists a language that has a translation.`
+    : `Not translated yet. Participants see it in ${language}.`;
+
+const messages = defineMessages({
+  shownIn: {
+    id: 'protocolBuilder.languages.translationTable.shownIn',
+    defaultMessage: 'Shown in {language}',
+    description:
+      'Tag in an empty cell of the translation table, under the wording participants see instead of the missing translation. language is the language of that wording.',
+  },
+  shownInUnlessBrowserLists: {
+    id: 'protocolBuilder.languages.translationTable.shownInUnlessBrowserLists',
+    defaultMessage: 'Shown in {language}*',
+    description:
+      'Tag in an empty cell of the translation table, under the wording participants see instead of the missing translation, when they may see another language instead. The asterisk refers to a note below the table explaining that the participant’s browser can list a language that has a translation. language is the language of the wording shown.',
+  },
+  formFieldTextsInRows: {
+    id: 'protocolBuilder.languages.translationTable.formFieldTextsInRows',
+    defaultMessage:
+      'The question and hint of each field are translated in their own rows.',
+    description:
+      'Shown below the text of a form in the translation table. The text of the form is translated in this cell, and the fields of the form are shown in it, but the question and hint of each field have their own rows in the table.',
+  },
+  notUsed: {
+    id: 'protocolBuilder.languages.translationTable.notUsed',
+    defaultMessage: 'Not used in {language}',
+    description:
+      'Shown in a cell of the translation table in place of a translation, when the localized string is not used in that language: the question or hint of a field that the form in that language does not include. The cell cannot be edited. language is the name of the language.',
+  },
+  versionNotTranslated: {
+    id: 'protocolBuilder.languages.translationTable.versionNotTranslated',
+    defaultMessage: 'Not translated yet.',
+    description:
+      'Shown in a cell of the translation table under one case of conditional text or of a conditional section (such as the words shown for one answer) when the case has words in the protocol’s default language but none yet in the cell’s language.',
+  },
+  noTranslation: {
+    id: 'protocolBuilder.languages.translationTable.noTranslation',
+    defaultMessage: 'Not translated into any language.',
+    description:
+      'Shown in an empty cell of the translation table when the localized string has no translation in any of the protocol’s languages.',
+  },
+});
+
+export type TranslationCellProps = {
+  /** The text, as the protocol has it. */
+  row: TranslationRow;
+  locale: LocaleTag;
+  localization: ProtocolLocalization;
+  /** The row header and column header that name the cell. */
+  labelledBy: string;
+  rowIndex: number;
+  colIndex: number;
+  /** Moves focus to the cell `delta` rows away; false where there is none. */
+  onMove: (delta: number) => boolean;
+};
+
+// A cell pointed at gets a thin frame and a cell being edited a thick one, so
+// the two read apart without relying on colour. The thick one is the focus
+// ring of a form field, drawn inside the cell. A cell is being edited while
+// focus is in it, or in what its editor has opened over the page
+// (`data-working`). While that is in a part of the text, such as a block, the
+// part has the ring in place of the cell (`data-focused-part`).
+const CELL_CLASSES = cx(
+  'border-outline relative border-e border-b p-0 align-top',
+  'hover:not-focus-within:not-has-data-working:bg-current/3 hover:not-focus-within:not-has-data-working:outline-1 hover:not-focus-within:not-has-data-working:-outline-offset-1 hover:not-focus-within:not-has-data-working:outline-current/30',
+  'focus-within:bg-input focus-within:text-input-contrast focus-within:outline-2 focus-within:-outline-offset-2',
+  'has-data-working:bg-input has-data-working:text-input-contrast has-data-working:outline-2 has-data-working:-outline-offset-2',
+  'has-data-focused-part:outline-none!',
+);
+
+// A cell whose text cannot be saved is framed as an error, beside the note
+// that says why.
+const INVALID_CELL_CLASSES =
+  'focus-within:outline-destructive has-data-working:outline-destructive';
+
+/**
+ * Marks a change not yet saved into the protocol, in the end corner of its
+ * cell. Saving the table saves it, and the mark goes. Undo and Redo in the
+ * toolbar of the cell's editor change its text.
+ */
+const UnsavedMark = () => (
+  <span
+    aria-hidden
+    data-unsaved-mark=""
+    className="bg-primary pointer-events-none absolute inset-e-1.5 bottom-1.5 size-1.5 rounded-full"
+  />
+);
+
+// The text and the stand-in that shows through an empty cell share one
+// padding and wrapping, so each lines up over the other. A word longer than
+// the column breaks wherever it must: the cell is a grid item, which
+// `break-word` would let widen past its column.
+const CELL_TEXT_CLASSES = 'px-3 py-2 wrap-anywhere';
+
+/**
+ * Where a cell whose editor frames its blocks keeps its text, edited or not
+ * (`CELL_EDITOR_CLASSES`): past the gutters of the blocks' handles and tabs,
+ * and above the room below for a tab, so that the text stays in place as the
+ * cell is edited.
+ */
+const BLOCK_FRAMES_PADDING = 'ps-11 pe-14 pb-6';
+const PLAIN_TEXT_CLASSES = cx(CELL_TEXT_CLASSES, 'whitespace-pre-wrap');
+
+/** Every declared language the text has a translation in. */
+const translatedLocales = (
+  value: LocalizedString,
+  localization: ProtocolLocalization,
+) => localization.locales.filter((locale) => Object.hasOwn(value, locale));
+
+// A heading in a cell looks as it does in the cell's editor and the stage
+// editor (`headingVariants`), but is drawn as a paragraph: a heading element
+// would add to the page's outline from inside a table cell.
+const headingAsParagraph = (level: 'h1' | 'h2' | 'h3' | 'h4') =>
+  function CellHeading({ children }: { children?: ReactNode }) {
+    return <p className={headingVariants({ level })}>{children}</p>;
+  };
+
+// What a cell draws text with: what the interview draws it with, but for
+// headings, drawn as paragraphs (`headingAsParagraph`), and links. A link
+// would add a stop to the Tab order between cells, so a cell draws a link as
+// its text.
+const cellMarkdownElements = (singleLine: boolean) =>
+  markdownElementsFor(singleLine).filter((element) => element !== 'a');
+
+const CellParagraph = ({ children }: { children?: ReactNode }) => (
+  <p className="mb-2 last:mb-0">{children}</p>
+);
+
+const cellMarkdownComponents = {
+  p: CellParagraph,
+  h1: headingAsParagraph('h1'),
+  h2: headingAsParagraph('h2'),
+  h3: headingAsParagraph('h3'),
+  h4: headingAsParagraph('h4'),
+  h5: headingAsParagraph('h4'),
+  h6: headingAsParagraph('h4'),
+};
+
+const wholeProtocol = (protocol: CurrentProtocol) => protocol;
+
+/** The file a block names, as the protocol being translated holds it. */
+const useProtocolAsset = (assetId: string) =>
+  assetBlockFile(useEditorProtocol(displayAssetManifestOf), assetId);
+
+// A file a text holds as a block is one line in a cell that shows the text
+// (see `createAssetBlockImages`), and the same line in a cell that edits it,
+// with what changes how it shows below it while it is selected. The table
+// has no way to add one: which files a page shows is the page's to decide,
+// in its stage editor, and a translation says the same page in other words.
+const CELL_BLOCK_IMAGES = createAssetBlockImages(useProtocolAsset);
+const CELL_ASSET_BLOCKS: RichTextAssetBlocks = {
+  View: createAssetBlockView({
+    useAsset: useProtocolAsset,
+    Preview: ({ kind, name }) => <AssetBlockLine kind={kind} name={name} />,
+  }),
+};
+
+/** The same rules for text that shows values. */
+const CELL_BLOCK_MARKDOWN: BlockMarkdown = {
+  allowedElements: cellMarkdownElements(false),
+  components: cellMarkdownComponents,
+};
+const CELL_ASSET_BLOCK_MARKDOWN: BlockMarkdown = {
+  ...CELL_BLOCK_MARKDOWN,
+  blockImages: CELL_BLOCK_IMAGES,
+};
+
+const CellMarkdown = ({
+  children,
+  assetBlocks,
+  singleLine,
+}: {
+  children: string;
+  /** Whether the text holds files as blocks, which a cell then names. */
+  assetBlocks: boolean;
+  /**
+   * Whether the text is one line, which is drawn with only what the editor
+   * offers for one line (bold and italics), as the interview draws it.
+   */
+  singleLine: boolean;
+}) => (
+  <LineInParagraph singleLine={singleLine} paragraph={CellParagraph}>
+    <RenderMarkdown
+      allowedElements={cellMarkdownElements(singleLine)}
+      components={cellMarkdownComponents}
+      blockImages={assetBlocks ? CELL_BLOCK_IMAGES : undefined}
+      unwrapDisallowed
+    >
+      {children}
+    </RenderMarkdown>
+  </LineInParagraph>
+);
+
+/**
+ * The translation participants reading in `locale` see where the text has none
+ * of its own, or null where it has no translation at all. Only a related
+ * language is certain: the editor cannot know which other languages a browser
+ * lists, and that only matters when the text has more than one translation to
+ * choose from. `own` when the text has a translation in `locale` itself,
+ * which an empty cell's text has only where Network Canvas words it.
+ */
+export const fallbackFor = (
+  value: LocalizedString | undefined,
+  locale: LocaleTag,
+  localization: ProtocolLocalization,
+) => {
+  if (value === undefined) return null;
+  const translated = translatedLocales(value, localization);
+  if (translated.length === 0) return null;
+  const shown = resolveTranslation(value, localization, locale);
+  return shown.lang === undefined
+    ? null
+    : {
+        text: shown.text,
+        lang: shown.lang,
+        dir: shown.dir,
+        own: Object.hasOwn(value, locale),
+        unlessBrowserLists:
+          shown.matchedBy !== 'selected' && translated.length > 1,
+      };
+};
+
+/**
+ * What participants reading in `locale` see while the cell is empty, muted:
+ * Network Canvas's own wording in that language for a text it words, which
+ * the cell goes back to when it is left empty, and otherwise the text the
+ * interview falls back to, tagged with its language.
+ */
+type FallbackProps = {
+  value: LocalizedString | undefined;
+  format: LocalizedStringFormat;
+  /** Whether the text holds files as blocks (see `CellMarkdown`). */
+  assetBlocks?: boolean;
+  /** Whether the text is one line (see `CellMarkdown`). */
+  singleLine?: boolean;
+  locale: LocaleTag;
+  localization: ProtocolLocalization;
+  /**
+   * For text that shows values: where it sits, and whether its field holds
+   * several lines (see `DynamicMessageSummary`).
+   */
+  dynamic?: Readonly<{
+    site: DynamicMessageSite;
+    singleLine: boolean;
+    /** Whether its words are markdown; as `format` says when not given. */
+    markdown?: boolean;
+    fieldSummary?: (fieldId: string) => ReactNode;
+  }>;
+  /**
+   * The source's logic that a translation in `locale` starts from, each
+   * version empty (`startingTranslation`): drawn in place of the text that
+   * participants see, with each version that has words in `source` drawn
+   * as not translated yet. No tag names a language then: none of the
+   * wording that participants see is drawn.
+   */
+  starting?: string;
+  /** The text that `starting` starts from (see `DynamicSummary`). */
+  source?: string | undefined;
+};
+
+/**
+ * How text with values draws `message`: one piece of logic in a line is
+ * written out, each version under the case it is shown in, as text of
+ * several lines draws a conditional section; other text of one line is drawn in a
+ * paragraph, with its logic as the pill of its versions.
+ */
+const linesOf = (message: string, markdown: boolean, singleLine: boolean) => {
+  const writtenOut = singleLine && markdown && isWholeLogic(message);
+  return {
+    multiline: !singleLine || writtenOut,
+    inParagraph: singleLine && !writtenOut,
+  };
+};
+
+/** A text with values, read-only, drawn as `linesOf` says. */
+const DynamicSummary = ({
+  message,
+  markdown,
+  singleLine,
+  locale,
+  site,
+  assetBlocks,
+  fieldSummary,
+  source,
+}: Readonly<{
+  message: string;
+  markdown: boolean;
+  singleLine: boolean;
+  locale: LocaleTag;
+  site: DynamicMessageSite;
+  assetBlocks: boolean;
+  fieldSummary?: (fieldId: string) => ReactNode;
+  /**
+   * The text that `message` translates, whose versions that have words are
+   * drawn as not translated yet where `message` has none.
+   */
+  source?: string | undefined;
+}>) => {
+  const { multiline, inParagraph } = linesOf(message, markdown, singleLine);
+  return (
+    <LineInParagraph singleLine={inParagraph} paragraph={CellParagraph}>
+      <DynamicMessageSummary
+        message={message}
+        markdown={markdown}
+        multiline={multiline}
+        // A line of text written out by version is conditional text, which
+        // chooses wording, as its editor calls it.
+        logicChooses={singleLine ? 'wording' : 'content'}
+        locale={locale}
+        site={site}
+        blockMarkdown={
+          assetBlocks ? CELL_ASSET_BLOCK_MARKDOWN : CELL_BLOCK_MARKDOWN
+        }
+        fieldSummary={fieldSummary}
+        {...(source !== undefined && {
+          source,
+          untranslatedVersion: <UntranslatedVersion />,
+        })}
+      />
+    </LineInParagraph>
+  );
+};
+
+/**
+ * What a version of a translation's logic shows while it waits for its
+ * translation, in the language of the interface.
+ */
+const UntranslatedVersion = () => {
+  const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
+  return (
+    <span {...interfaceLanguage} className="text-match-parent">
+      {intl.formatMessage(messages.versionNotTranslated)}
+    </span>
+  );
+};
+
+const Fallback = ({
+  id,
+  value,
+  format,
+  locale,
+  localization,
+  dynamic,
+  starting,
+  source,
+  assetBlocks = false,
+  singleLine = false,
+  blockFrames = false,
+}: FallbackProps & {
+  id: string;
+  /** Whether the cell's editor frames its blocks (see `EditedCellFrame`). */
+  blockFrames?: boolean;
+}) => {
+  const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
+  const languageName = useLanguageName();
+  const shown = fallbackFor(value, locale, localization);
+
+  if (shown === null) {
+    return (
+      <p
+        id={id}
+        className={cx(
+          CELL_TEXT_CLASSES,
+          blockFrames && BLOCK_FRAMES_PADDING,
+          'pointer-events-none col-start-1 row-start-1 text-current/70 italic',
+        )}
+      >
+        {/* Laid out as the cell's text is, in the cell's language; the
+            note itself is in the language of the interface. */}
+        <span {...interfaceLanguage}>
+          {intl.formatMessage(messages.noTranslation)}
+        </span>
+      </p>
+    );
+  }
+
+  const { unlessBrowserLists } = shown;
+  const language = languageName(shown.lang);
+  const drawn = starting ?? shown.text;
+
+  // The tag lines up with the text it names the language of, not with the
+  // column's language when the two are written in different directions.
+  return (
+    <div
+      id={id}
+      dir={shown.dir}
+      className={cx(
+        format === 'markdown' ? CELL_TEXT_CLASSES : PLAIN_TEXT_CLASSES,
+        blockFrames && BLOCK_FRAMES_PADDING,
+        'pointer-events-none col-start-1 row-start-1 flex flex-col items-start gap-1',
+      )}
+    >
+      <div
+        lang={starting === undefined ? shown.lang : locale}
+        data-starting-translation={starting === undefined ? undefined : ''}
+        className="w-full text-current/70"
+      >
+        {dynamic !== undefined ? (
+          <DynamicSummary
+            message={drawn}
+            markdown={dynamic.markdown ?? format === 'markdown'}
+            singleLine={dynamic.singleLine}
+            locale={starting === undefined ? shown.lang : locale}
+            site={dynamic.site}
+            assetBlocks={assetBlocks}
+            fieldSummary={dynamic.fieldSummary}
+            source={starting === undefined ? undefined : source}
+          />
+        ) : format === 'markdown' ? (
+          <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
+            {shown.text}
+          </CellMarkdown>
+        ) : (
+          shown.text
+        )}
+      </div>
+      {!shown.own && (
+        <>
+          {starting === undefined && (
+            <span
+              {...interfaceLanguage}
+              aria-hidden
+              className="text-match-parent max-w-full rounded-sm bg-current/8 px-1.5 text-xs leading-5 text-current/80"
+            >
+              {intl.formatMessage(
+                unlessBrowserLists
+                  ? messages.shownInUnlessBrowserLists
+                  : messages.shownIn,
+                { language },
+              )}
+            </span>
+          )}
+          <span lang="en" className="sr-only">
+            {notTranslatedDescription(
+              describeLanguage(shown.lang, 'en').name,
+              unlessBrowserLists,
+            )}
+          </span>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** Why the cell's text cannot be saved, in the language of the interface. */
+const ProblemNote = ({ id, children }: { id: string; children: string }) => {
+  const interfaceLanguage = useInterfaceLanguage();
+  return (
+    <output
+      id={id}
+      aria-live="polite"
+      {...interfaceLanguage}
+      className="text-destructive-ink text-match-parent block px-3 pb-2 text-sm"
+    >
+      {children}
+    </output>
+  );
+};
+
+/**
+ * Whether the caret in a contenteditable is at the very start or end of its
+ * text, where the up and down arrow keys have no line left to move to.
+ */
+const isEditableCaretAt = (editable: HTMLElement, edge: 'start' | 'end') => {
+  const selection = editable.ownerDocument.getSelection();
+  if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) {
+    return false;
+  }
+  const caret = selection.getRangeAt(0);
+  const before = editable.ownerDocument.createRange();
+  before.selectNodeContents(editable);
+  if (edge === 'start') before.setEnd(caret.startContainer, caret.startOffset);
+  else before.setStart(caret.endContainer, caret.endOffset);
+  return before.toString() === '';
+};
+
+// The stage editor's rich-text field, fitted to a cell: no frame of its own,
+// its text where the cell shows text, with headings drawn as the cell draws
+// them when it is not being edited. The toolbar of a text of several lines
+// stays in view below the sticky headings while a long text scrolls under it
+// (`RICH_TEXT_COVERED_TOP`); that of a text of one line is at the end of the
+// line, or under it in a narrow cell. Text whose blocks have frames keeps a
+// start gutter wide enough for their drag handles (`BlockFrameLayer` draws
+// each 40px before its block), and an end gutter as wide as the stage
+// editor's for the tab of a field, a conditional section or a file (`BlockTab`), with
+// room below for the tab of a short last block, so that a handle and a tab
+// stay inside the cell rather than over the column beside it
+// (`BLOCK_FRAMES_PADDING`).
+const CELL_EDITOR_CLASSES = cx(
+  // The cell draws the focus ring, not the editor in it.
+  'min-w-0 rounded-none border-0 bg-transparent text-current outline-none!',
+  '[--rich-text-covered-top:var(--translation-table-sticky-top,0px)]',
+  '[&>:has(>.tiptap)]:min-h-0 [&>:has(>.tiptap)]:py-2',
+  '[&:not([data-block-frames-host])>:has(>.tiptap)]:px-3',
+  '[&[data-block-frames-host]>:has(>.tiptap)]:ps-11 [&[data-block-frames-host]>:has(>.tiptap)]:pe-14 [&[data-block-frames-host]>:has(>.tiptap)]:pb-6',
+  '[&_.tiptap.ProseMirror]:min-h-0 [&>:has(>.tiptap)>.tiptap]:py-0',
+  '[&>[role=toolbar]:first-child]:mx-0.5 [&>[role=toolbar]:first-child]:mt-0.5 [&>[role=toolbar]:first-child]:w-auto [&>[role=toolbar]:first-child]:min-w-0 [&>[role=toolbar]:first-child]:self-stretch [&>[role=toolbar]:first-child]:px-1',
+  // Under the column of names, which stays in view as the table scrolls
+  // sideways.
+  '[&:not([data-block-frames-host])>[role=toolbar]:first-child]:z-1',
+);
+
+const EDITABLE_SELECTOR = '[contenteditable="true"]';
+
+const focusEditorIn = (cell: HTMLElement | null) =>
+  cell
+    ?.querySelector<HTMLElement>(EDITABLE_SELECTOR)
+    ?.focus({ preventScroll: true });
+
+/**
+ * Whether the editor's selection is a whole block or value, rather than a
+ * caret or a range of text: ProseMirror marks what it selects so.
+ */
+const hasSelectedNode = (editable: HTMLElement) =>
+  editable.querySelector('.ProseMirror-selectednode') !== null;
+
+/**
+ * A cell shown as participants see it until it has focus, then edited in
+ * place: whether it is being edited, and what to do as focus comes and goes.
+ * Leaving the cell checks its text and keeps it. Escape leaves the cell once
+ * the editor has nothing of its own to close or select with it, and Enter,
+ * where it moves on, moves to the cell below. A cell does not open while the
+ * protocol can only be read, but one that is open already stays open until it
+ * is left.
+ */
+const useEditedCell = ({
+  draft,
+  singleLine,
+  onMove,
+  isAtEdge,
+  readOnly,
+}: {
+  draft: ReturnType<typeof useTranslationDraft>;
+  singleLine: boolean;
+  onMove: (delta: number) => boolean;
+  isAtEdge: (editable: HTMLElement, edge: 'start' | 'end') => boolean;
+  readOnly: boolean;
+}) => {
+  const cellRef = useRef<HTMLTableCellElement>(null);
+  const leaveTimer = useRef<number | null>(null);
+  const [editing, setEditing] = useState(false);
+
+  // The cell holds focus while the editor replaces what had it, so focus is
+  // never left nowhere in between.
+  const holdFocus = () => cellRef.current?.focus({ preventScroll: true });
+
+  useEffect(
+    () => () => {
+      if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    },
+    [],
+  );
+
+  const cancelLeaving = () => {
+    if (leaveTimer.current === null) return;
+    window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = null;
+  };
+
+  const onFocus = (event: FocusEvent<HTMLTableCellElement>) => {
+    cancelLeaving();
+    if (!editing) {
+      if (readOnly) return;
+      holdFocus();
+      setEditing(true);
+    } else if (event.target === cellRef.current) {
+      focusEditorIn(cellRef.current);
+    }
+  };
+
+  // Focus that moves into the editor's link form has left the cell's
+  // elements but not the cell: the form is in a portal, and its focus event
+  // reaches the cell through React before this check runs.
+  const onBlur = (event: FocusEvent<HTMLTableCellElement>) => {
+    if (!editing) return;
+    const next = event.relatedTarget;
+    if (next instanceof Node && cellRef.current?.contains(next)) return;
+    // Focus can leave twice before it comes back, as when it passes through
+    // a popup's trigger on its way into the popup: only the last leaving
+    // counts, so a focus that comes back cancels it.
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null;
+      // The window itself lost focus, as when switching to another app; focus
+      // comes back here with it.
+      if (!document.hasFocus()) return;
+      if (cellRef.current?.contains(document.activeElement)) return;
+      setEditing(false);
+      draft.leave();
+    }, 0);
+  };
+
+  /**
+   * Leaves the cell, as a press elsewhere on the page would: focus goes
+   * nowhere in particular, the cell is checked, and its change is kept.
+   */
+  const leaveCell = () => {
+    const active = cellRef.current?.ownerDocument.activeElement;
+    if (active instanceof HTMLElement && cellRef.current?.contains(active)) {
+      active.blur();
+    }
+    // Left here, rather than once focus has settled as `onBlur` waits for.
+    cancelLeaving();
+    setEditing(false);
+    draft.leave();
+  };
+
+  // Whether a key is from the cell's own elements: a popup that the editor
+  // opened, such as the rules of a conditional section or a pill's wording, is
+  // elsewhere on the page, but its keys reach the cell through React.
+  const fromCell = (target: EventTarget) =>
+    target instanceof Node && cellRef.current?.contains(target) === true;
+
+  // Caught before the editor sees them, and only from its text: the toolbar
+  // and the link form keep their own keys, and so does a popup that the
+  // editor opened, a list that it has open at the caret, or the settings of
+  // conditional text, which are in the cell under its line.
+  const onKeyDownCapture = (event: KeyboardEvent<HTMLTableCellElement>) => {
+    const editable = event.target;
+    if (
+      !(editable instanceof HTMLElement) ||
+      !editable.matches(EDITABLE_SELECTOR) ||
+      !fromCell(editable) ||
+      editable.closest(`[${RICH_TEXT_CARET_LIST}], [${VERSIONS_SETTINGS}]`) !==
+        null
+    ) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      // With a block or a value selected, the editor has nothing left to do
+      // with Escape: it leaves the cell.
+      if (event.nativeEvent.isComposing || !hasSelectedNode(editable)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      leaveCell();
+      return;
+    }
+    if (event.key === 'Enter' && !event.shiftKey && !event.altKey) {
+      const modifier = event.metaKey || event.ctrlKey;
+      if (!singleLine && !modifier) return;
+      event.preventDefault();
+      event.stopPropagation();
+      // The last row has nowhere to go, so the cell is checked where it is.
+      if (!onMove(1)) draft.leave();
+      return;
+    }
+    if (
+      (event.key === 'ArrowUp' && isAtEdge(editable, 'start')) ||
+      (event.key === 'ArrowDown' && isAtEdge(editable, 'end'))
+    ) {
+      if (onMove(event.key === 'ArrowUp' ? -1 : 1)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+  };
+
+  // Escape, once whatever in the cell had a use for it has had it: the
+  // editor closes its own list with it, and selects the block that the caret
+  // is in, where blocks have frames. Escape that is left leaves the cell,
+  // and keeps its change.
+  const onKeyDown = (event: KeyboardEvent<HTMLTableCellElement>) => {
+    if (
+      event.key !== 'Escape' ||
+      event.nativeEvent.isComposing ||
+      !fromCell(event.target)
+    ) {
+      return;
+    }
+    const { target } = event;
+    // The editor prevents the default of every Escape in its text, and stops
+    // the ones that it has a use for from coming here.
+    const inText =
+      target instanceof HTMLElement && target.matches(EDITABLE_SELECTOR);
+    if (inText ? hasSelectedNode(target) : event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    leaveCell();
+  };
+
+  return {
+    editing,
+    cellProps: {
+      ref: cellRef,
+      tabIndex: -1,
+      onFocus,
+      onBlur,
+      onKeyDownCapture: editing ? onKeyDownCapture : undefined,
+      onKeyDown: editing ? onKeyDown : undefined,
+    },
+  };
+};
+
+/** Focus, by any means, turns the cell into its editor. */
+const CellOpener = ({
+  labelledBy,
+  describedBy,
+  invalid,
+  readOnly,
+  rowIndex,
+  colIndex,
+}: {
+  labelledBy: string;
+  describedBy: string;
+  invalid: boolean;
+  readOnly: boolean;
+  rowIndex: number;
+  colIndex: number;
+}) => (
+  <button
+    type="button"
+    aria-labelledby={labelledBy}
+    aria-describedby={describedBy}
+    // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- the closed cell's opener stands in for the editor it opens; screen readers still say "invalid entry" for it, which the description alone does not.
+    aria-invalid={invalid}
+    aria-disabled={readOnly || undefined}
+    data-row={rowIndex}
+    data-col={colIndex}
+    className="absolute inset-0 cursor-text scroll-ms-(--translation-table-names) scroll-mt-(--translation-table-sticky-top) outline-none aria-disabled:pointer-events-none"
+  />
+);
+
+/** What a cell's editor is given by the frame it is drawn in. */
+type CellEditorProps = Readonly<{
+  id: string;
+  describedBy: string;
+  invalid: boolean;
+}>;
+
+/**
+ * The frame of a cell that is shown as participants see it until it has
+ * focus, then edited in place (see `useEditedCell`): what participants see
+ * while it is empty, its text, its editor, why it cannot be saved, and
+ * whether it is unsaved.
+ */
+const EditedCellFrame = ({
+  row,
+  locale,
+  localization,
+  labelledBy,
+  rowIndex,
+  colIndex,
+  onMove,
+  draft,
+  singleLine,
+  fallback,
+  summary,
+  summaryClassName,
+  renderEditor,
+  note,
+  formText = false,
+  blockFrames = false,
+  providesLocalization = false,
+  untranslated = false,
+}: TranslationCellProps & {
+  draft: ReturnType<typeof useTranslationDraft>;
+  /** Whether the text is one line, so that Enter always moves on. */
+  singleLine: boolean;
+  /** What participants see while the cell is empty (see `Fallback`). */
+  fallback: FallbackProps;
+  /** The cell's text as participants see it. */
+  summary: ReactNode;
+  summaryClassName: string;
+  renderEditor: (props: CellEditorProps) => ReactNode;
+  /** Shown below the text, edited or not. */
+  note?: ReactNode;
+  /** Whether the cell holds the text of a form. */
+  formText?: boolean;
+  /**
+   * Whether the cell's editor frames its blocks, with their handles in a
+   * gutter at its start (`CELL_EDITOR_CLASSES`): a text of several lines
+   * that can contain fields, conditional sections or files. The text keeps that
+   * inset when it is not edited too, so it stays in place as the cell is
+   * edited.
+   */
+  blockFrames?: boolean;
+  /**
+   * Whether the cell's text and editor read the protocol's languages, as
+   * text that shows values does.
+   */
+  providesLocalization?: boolean;
+  /**
+   * Whether the translation still has versions of its logic to translate
+   * (`hasUntranslatedVersions`), which the cell's description says.
+   */
+  untranslated?: boolean;
+}) => {
+  const contentId = useId();
+  const editorId = useId();
+  const noteId = useId();
+  const untranslatedId = useId();
+  const formScope = useFormFieldScope();
+  const readOnly = useReadOnlyReason();
+  const { text, error } = draft;
+  const { editing, cellProps } = useEditedCell({
+    draft,
+    singleLine,
+    onMove,
+    isAtEdge: isEditableCaretAt,
+    readOnly: readOnly !== undefined,
+  });
+  const empty = isBlankTranslation(row, text);
+  const fallbackShown = empty && error === undefined;
+  const untranslatedShown = untranslated && !empty;
+  const describedBy = [
+    fallbackShown || !editing ? contentId : undefined,
+    untranslatedShown ? untranslatedId : undefined,
+    error === undefined ? undefined : noteId,
+    editing ? undefined : readOnly?.id,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const content = editing ? (
+    <>
+      {fallbackShown && (
+        <div className="sr-only">
+          <Fallback id={contentId} {...fallback} blockFrames={blockFrames} />
+        </div>
+      )}
+      <CellWordingSlot locale={locale} localization={localization}>
+        {renderEditor({
+          id: editorId,
+          describedBy,
+          invalid: error !== undefined,
+        })}
+      </CellWordingSlot>
+    </>
+  ) : (
+    <>
+      <div className="grid">
+        {empty ? (
+          <Fallback id={contentId} {...fallback} blockFrames={blockFrames} />
+        ) : (
+          <div
+            id={contentId}
+            className={cx(
+              summaryClassName,
+              blockFrames && BLOCK_FRAMES_PADDING,
+              'col-start-1 row-start-1',
+            )}
+          >
+            {summary}
+          </div>
+        )}
+      </div>
+      <CellOpener
+        labelledBy={labelledBy}
+        describedBy={describedBy}
+        invalid={error !== undefined}
+        readOnly={readOnly !== undefined}
+        rowIndex={rowIndex}
+        colIndex={colIndex}
+      />
+    </>
+  );
+
+  return (
+    <td
+      {...cellProps}
+      lang={locale}
+      dir={localeDirection(locale)}
+      // Typed in this column's language: nothing to guess.
+      data-typed-language=""
+      data-field-path={draft.name}
+      data-field-form={formScope}
+      data-form-text={formText ? '' : undefined}
+      className={cx(CELL_CLASSES, error !== undefined && INVALID_CELL_CLASSES)}
+    >
+      {providesLocalization ? (
+        <ProtocolLocalizationProvider
+          localization={localization}
+          initialLocale={locale}
+        >
+          {content}
+        </ProtocolLocalizationProvider>
+      ) : (
+        content
+      )}
+      {note}
+      {untranslatedShown && (
+        <span id={untranslatedId} lang="en" className="sr-only">
+          {UNTRANSLATED_VERSIONS}
+        </span>
+      )}
+      {error !== undefined && <ProblemNote id={noteId}>{error}</ProblemNote>}
+      {draft.changed && <UnsavedMark />}
+    </td>
+  );
+};
+
+/**
+ * The message that a cell shows and edits for its translation as the table
+ * holds it (`cellMessage`): where it has none, the source's logic that it
+ * starts from (`starting`); where it lacks versions of the source's logic,
+ * the translation with them put in, empty. The same for the translation as
+ * the protocol has it (`savedMessage`), where the history of the cell's
+ * editor starts while the cell has a change that is not saved yet. And
+ * whether it still has versions to translate (`untranslated`).
+ */
+const useCellLogic = (
+  row: TranslationRow,
+  locale: LocaleTag,
+  localization: ProtocolLocalization,
+  text: string,
+  saved: string,
+) => {
+  const missing = useEditorProtocol((protocol) =>
+    missingVersionsOf(missingVersionsIn(protocol), row.path, locale),
+  );
+  const { defaultLocale } = localization;
+  return useMemo(() => {
+    const starting = cellMessage(row, locale, defaultLocale, '', missing);
+    return {
+      source: sourceOf(row, locale, defaultLocale),
+      message: cellMessage(row, locale, defaultLocale, text, missing),
+      savedMessage: cellMessage(row, locale, defaultLocale, saved, missing),
+      starting:
+        starting !== '' && isBlankTranslation(row, text) ? starting : undefined,
+      untranslated: hasUntranslatedVersions(
+        row,
+        locale,
+        defaultLocale,
+        text,
+        missing,
+      ),
+    };
+  }, [row, locale, defaultLocale, text, saved, missing]);
+};
+
+/**
+ * The translation that a cell's editor writes as the message `shown`: the
+ * translation as the protocol has it (`saved`) where `shown` is the message
+ * that it shows as (`savedShown`), else `shown`.
+ * The message that a cell shows can add to its translation (`cellMessage`),
+ * so writing that message back would leave a cell that was put back as it
+ * was, by Undo or by hand, different from the protocol.
+ */
+const writtenTranslation = (
+  shown: string,
+  savedShown: string,
+  saved: string,
+) => (shown === savedShown ? saved : shown);
+
+/**
+ * Rich text, shown as participants see it until the cell has focus, then
+ * edited in the cell with the same editor the stage editor uses.
+ */
+const RichTextCell = (props: TranslationCellProps) => {
+  const { row, locale, localization, labelledBy } = props;
+  // The editor the text's field declares, as the stage editor offers it: a
+  // one-line text gets bold and italics, a text of several lines the whole
+  // toolbar, whatever its translations hold now.
+  const { singleLine, assetBlocks, topHeadingLevel } = textFieldPropsFor(row);
+  const draft = useTranslationDraft({ row, locale });
+  const value = rowValueWithCell(row, locale, draft.text);
+  return (
+    <EditedCellFrame
+      {...props}
+      draft={draft}
+      singleLine={singleLine}
+      blockFrames={!singleLine && assetBlocks}
+      fallback={{
+        value,
+        format: row.format,
+        assetBlocks,
+        singleLine,
+        locale,
+        localization,
+      }}
+      summaryClassName={CELL_TEXT_CLASSES}
+      summary={
+        <CellMarkdown assetBlocks={assetBlocks} singleLine={singleLine}>
+          {draft.text}
+        </CellMarkdown>
+      }
+      renderEditor={({ id, describedBy, invalid }) => (
+        <RichTextField
+          id={id}
+          name={id}
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          value={draft.text}
+          onChange={(markdown) => draft.change(markdown ?? '')}
+          singleLine={singleLine}
+          {...(topHeadingLevel !== undefined && { topHeadingLevel })}
+          assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
+          {...(draft.changed && { historyStart: draft.saved })}
+          // In this column's language, whatever the first letter of the
+          // translation: an Arabic sentence that opens with a product name
+          // is still right to left.
+          dir={localeDirection(locale)}
+          className={CELL_EDITOR_CLASSES}
+          autoFocus
+        />
+      )}
+    />
+  );
+};
+
+/**
+ * Plain text, with no formatting at all, shown as participants see it until
+ * the cell has focus, then edited in the cell with the rich text editor, as
+ * every cell is: its toolbar offers undo and redo, and nothing that formats
+ * the text (`PlainTextField`).
+ */
+const PlainTextCell = (props: TranslationCellProps) => {
+  const { row, locale, localization, labelledBy } = props;
+  // As the text's field declares it, so Enter in a one-line text moves on.
+  const { singleLine } = textFieldPropsFor(row);
+  const draft = useTranslationDraft({ row, locale });
+  const value = rowValueWithCell(row, locale, draft.text);
+  return (
+    <EditedCellFrame
+      {...props}
+      draft={draft}
+      singleLine={singleLine}
+      fallback={{
+        value,
+        format: row.format,
+        singleLine,
+        locale,
+        localization,
+      }}
+      summaryClassName={PLAIN_TEXT_CLASSES}
+      summary={draft.text}
+      renderEditor={({ id, describedBy, invalid }) => (
+        <PlainTextField
+          id={id}
+          name={id}
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
+          value={draft.text}
+          onChange={(text) => draft.change(text ?? '')}
+          singleLine={singleLine}
+          {...(draft.changed && { historyStart: draft.saved })}
+          dir={localeDirection(locale)}
+          className={CELL_EDITOR_CLASSES}
+          autoFocus
+        />
+      )}
+    />
+  );
+};
+
+/**
+ * The node type whose Label is the text at `path`, or undefined for any other
+ * text. A Label is the only text that the codebook writes with values.
+ */
+const labelledTypeAt = (path: TranslationRow['path']): string | undefined => {
+  const [root, entity, type, key] = path;
+  return root === 'codebook' &&
+    entity === 'node' &&
+    key === 'label' &&
+    typeof type === 'string'
+    ? type
+    : undefined;
+};
+
+/**
+ * What a stage's conditions are asked of, as the stage's check asks them:
+ * the node types it shows (a Network Composer's node entries' included), or
+ * the edge type it is about.
+ */
+type ConditionSubject = NonNullable<
+  DynamicMessageSite['conditions']
+>['subject'];
+
+const conditionSubjectOf = (stage: Stage): ConditionSubject => {
+  const types = getStageNodeTypes(stage);
+  const [only] = types;
+  if (types.length === 1 && only !== undefined) {
+    return { entity: 'node', type: only };
+  }
+  if (types.length > 1) return { entity: 'node', types };
+  return 'subject' in stage && stage.subject.entity === 'edge'
+    ? stage.subject
+    : undefined;
+};
+
+/**
+ * What text at `path` can show: the roles on screen where it sits and their
+ * attributes, and the conditions and uses of functions that its stage
+ * declares, as the table holds them. A node type's Label shows what is known
+ * of its own node instead, and the conditions and functions that the type
+ * declares. A cell writes the conditions as the stage editor does: its
+ * conditional sections can test new rules (see `useDefinitionsInTable`).
+ * `locale` is the language of the cell whose editor writes them, which keeps
+ * the change as one of its own, unsaved until the table is saved, and a step
+ * of the editor's undo history (see `useCellLogicHistory`); without it they
+ * are only read.
+ *
+ * Built-in wording can also show its contextual attributes (`contextual`),
+ * some of which it must show. Interface text belongs to no stage: it shows
+ * only those and the contextual and dynamic attributes of the interview, and
+ * has no owner.
+ */
+const useDynamicSite = (
+  path: TranslationRow['path'],
+  site: DynamicValueSite,
+  locale?: LocaleTag,
+  contextual?: ContextualBinding,
+): Readonly<{
+  site: DynamicMessageSite;
+  owner: EditorOwner | null;
+}> => {
+  const protocol = useEditorProtocol(wholeProtocol);
+  const stablePath = useStablePath(path);
+  const history = useCellLogicHistory(path, locale);
+  const definitions = useDefinitionsInTable(
+    ownerOfTextPath(path),
+    locale === undefined ? undefined : { path, locale },
+  );
+  const conditions = definitions?.conditions;
+  const functions = definitions?.functions;
+  const interfaceText = site === 'interfaceText';
+  const owner = useMemo(
+    () =>
+      interfaceText
+        ? null
+        : cellEditorOwner(stablePath, conditions, functions, history),
+    [interfaceText, stablePath, conditions, functions, history],
+  );
+  const messageSite = useMemo((): DynamicMessageSite => {
+    if (interfaceText) {
+      return {
+        context: interfaceTextValueContext(contextual, protocol.codebook),
+      };
+    }
+    const [root, stageIndex, ...sitePath] = stablePath;
+    const stage =
+      root === 'stages' && typeof stageIndex === 'number'
+        ? protocol.stages[stageIndex]
+        : undefined;
+    const codebook = protocol.codebook;
+    const conditionValues = conditions?.values ?? {};
+    const setConditions =
+      conditions?.set === undefined ? {} : { set: conditions.set };
+    const held =
+      conditions === undefined || functions === undefined
+        ? undefined
+        : { conditions: conditions.values, functions: functions.values };
+    // A node type's Label reads only its own node, whatever stage shows it.
+    const labelled =
+      site === 'codebookDefinition' ? labelledTypeAt(stablePath) : undefined;
+    if (labelled !== undefined) {
+      const labelOwner = { entity: 'node', type: labelled } as const;
+      return {
+        context: labelValueContext({
+          codebook:
+            codebook === undefined || held === undefined
+              ? codebook
+              : codebookWithOwner(codebook, labelOwner, {
+                  ...ownerDefinitionOf(codebook, labelOwner),
+                  ...held,
+                }),
+          type: labelled,
+        }),
+        conditions: {
+          values: conditionValues,
+          ...setConditions,
+          codebook,
+          subject: labelOwner,
+          // Only a stage's text reads the participant.
+          allowEgoRules: false,
+        },
+      };
+    }
+    const drafted =
+      isRecord(stage) && held !== undefined ? { ...stage, ...held } : stage;
+    const context = dynamicValueContextFor({
+      codebook,
+      stage: drafted,
+      sitePath,
+      site,
+    });
+    return {
+      context: contextual === undefined ? context : { ...context, contextual },
+      conditions: {
+        values: conditionValues,
+        ...setConditions,
+        codebook,
+        subject: stage === undefined ? undefined : conditionSubjectOf(stage),
+        allowEgoRules: true,
+      },
+    };
+  }, [
+    interfaceText,
+    contextual,
+    protocol,
+    stablePath,
+    site,
+    conditions,
+    functions,
+  ]);
+  return { site: messageSite, owner };
+};
+
+/**
+ * The owner of the text of a cell, for its editor (`EditorOwnerContext`): the
+ * stage, or the node type whose Label the text is, with the conditions and uses of functions as the table holds them, and how the
+ * cell writes them (see `useDefinitionsInTable`), each write a step of the
+ * cell's undo history (`history`, see `useCellLogicHistory`). Where they are
+ * only read (the editor in a pill's popover), it has no `writeDefinitions`,
+ * so that only the wording of its logic can be changed. Null where there is
+ * no owner.
+ */
+const cellEditorOwner = (
+  path: TranslationRow['path'],
+  conditions: DefinitionsInTable | undefined,
+  functions: DefinitionsInTable | undefined,
+  history: RichTextOutsideValue | undefined,
+): EditorOwner | null => {
+  if (conditions === undefined || functions === undefined) return null;
+  const setConditions = conditions.set;
+  const setFunctions = functions.set;
+  const definitions: TextDefinitions = {
+    conditions: conditions.values,
+    functions: functions.values,
+  };
+  const type = labelledTypeAt(path);
+  if (type === undefined && ownerOfTextPath(path)?.[0] !== 'stages') {
+    return null;
+  }
+  return {
+    owner:
+      type === undefined
+        ? { kind: 'stage' }
+        : { kind: 'codebook', entity: 'node', type },
+    definitions,
+    ...(setConditions !== undefined &&
+      setFunctions !== undefined && {
+        writeDefinitions: (
+          update: (current: TextDefinitions) => TextDefinitions,
+        ) => {
+          const next = update(definitions);
+          if (next.conditions !== definitions.conditions) {
+            setConditions(next.conditions);
+          }
+          if (next.functions !== definitions.functions) {
+            setFunctions(next.functions);
+          }
+        },
+        ...(history !== undefined && { history }),
+      }),
+  };
+};
+
+/**
+ * A field where the text of a form places it, in a cell of the translation
+ * table: its question and hint, drawn as the cell's editor draws them
+ * (`FieldTextInTable`), so the cell keeps its layout when it is edited.
+ */
+const CellFieldSummary = ({
+  field,
+  path,
+  locale,
+  localization,
+}: Readonly<{
+  field: FormFieldDraft;
+  path: TranslationRow['path'];
+  locale: LocaleTag;
+  localization: ProtocolLocalization;
+}>) => {
+  const { site } = useDynamicSite(path, 'formField');
+  // Spaced as the cell's editor spaces a field, by where the element that the
+  // summary draws round it (`data-field-summary`) stands in the text.
+  return (
+    <div className="mt-4 mb-8 [[data-field-summary]:first-child>&]:mt-7 [[data-field-summary]:last-child>&]:mb-2">
+      <FieldTextInTable
+        question={field.prompt}
+        hint={field.hint}
+        locale={locale}
+        localization={localization}
+        site={site}
+      />
+    </div>
+  );
+};
+
+/** Below the text of a form: where its fields' questions are translated. */
+const FormTextNote = () => {
+  const intl = useAppIntl();
+  const interfaceLanguage = useInterfaceLanguage();
+  return (
+    <p
+      {...interfaceLanguage}
+      className="text-match-parent px-3 pb-2 text-sm text-current/70"
+    >
+      {intl.formatMessage(messages.formFieldTextsInRows)}
+    </p>
+  );
+};
+
+/**
+ * The fields of the form at `formPath`, with their questions and hints, as
+ * the table holds the protocol (`protocolInTable`).
+ */
+const useFieldsInTable = (
+  formPath: TranslationRow['path'],
+): readonly FormFieldDraft[] => {
+  const fields = useInTableAt([...formPath, 'fields']);
+  return useMemo(() => formFieldDraftsOf(fields), [fields]);
+};
+
+/**
+ * The text of a form: shown with its fields, each with its question, until
+ * the cell has focus, then edited in the cell with the stage editor's form
+ * editor. The text is translated here, with its conditional sections and dynamic
+ * attributes, which can be created and changed here as in the stage editor;
+ * each field's question and hint are shown and translated in rows of their
+ * own, and only the form's own fields can be put in. New fields and
+ * attributes are made in the stage editor.
+ */
+const FormContentCell = ({
+  formPath,
+  ...props
+}: TranslationCellProps & { formPath: TranslationRow['path'] }) => {
+  const { row, locale, localization, labelledBy } = props;
+  const protocol = useEditorProtocol(wholeProtocol);
+  const { site, owner } = useDynamicSite(row.path, 'formField', locale);
+  // The levels of heading that the form's declaration allows, as the stage
+  // editor offers them.
+  const { topHeadingLevel } = textFieldPropsFor(row);
+  const fields = useFieldsInTable(formPath);
+  const variables = useMemo(
+    () => formVariables(protocol, fields),
+    [fields, protocol],
+  );
+  const draft = useTranslationDraft({ row, locale });
+  const { message, savedMessage, starting, source, untranslated } =
+    useCellLogic(row, locale, localization, draft.text, draft.saved);
+  const value = rowValueWithCell(row, locale, draft.text);
+  const fieldSummary = (fieldId: string) => {
+    const index = fields.findIndex(({ id }) => id === fieldId);
+    const field = fields[index];
+    return field === undefined ? null : (
+      <CellFieldSummary
+        field={field}
+        path={[...formPath, 'fields', index, 'prompt']}
+        locale={locale}
+        localization={localization}
+      />
+    );
+  };
+
+  return (
+    <EditedCellFrame
+      {...props}
+      draft={draft}
+      singleLine={false}
+      formText
+      blockFrames
+      providesLocalization
+      untranslated={untranslated}
+      note={<FormTextNote />}
+      fallback={{
+        value,
+        format: row.format,
+        assetBlocks: true,
+        locale,
+        localization,
+        dynamic: { site, singleLine: false, fieldSummary },
+        starting,
+        source,
+      }}
+      summaryClassName={CELL_TEXT_CLASSES}
+      summary={
+        <DynamicMessageSummary
+          message={message}
+          markdown
+          multiline
+          locale={locale}
+          site={site}
+          blockMarkdown={CELL_ASSET_BLOCK_MARKDOWN}
+          fieldSummary={fieldSummary}
+          {...(source !== undefined && {
+            source,
+            untranslatedVersion: <UntranslatedVersion />,
+          })}
+        />
+      }
+      renderEditor={({ id, describedBy, invalid }) => (
+        <EditorOwnerContext value={owner}>
+          <FormDocumentEditor
+            id={id}
+            name={id}
+            ariaLabelledBy={labelledBy}
+            ariaDescribedBy={describedBy}
+            ariaInvalid={invalid}
+            ariaRequired={false}
+            autoFocus
+            editable
+            className={CELL_EDITOR_CLASSES}
+            message={message}
+            onMessageChange={(next) =>
+              draft.change(
+                writtenTranslation(next ?? '', savedMessage, draft.saved),
+              )
+            }
+            {...(draft.changed && { historyStart: savedMessage })}
+            content={value}
+            fields={fields}
+            locale={locale}
+            localization={localization}
+            interfaceText={undefined}
+            site={site}
+            showsProblems={false}
+            assetBlocks={CELL_ASSET_BLOCKS}
+            {...(topHeadingLevel !== undefined && { topHeadingLevel })}
+            variables={variables}
+            editing={{ kind: 'translation' }}
+          />
+        </EditorOwnerContext>
+      )}
+    />
+  );
+};
+
+/**
+ * Text that can show values the interview fills in: shown with its values
+ * as pills until the cell has focus, then edited in the cell with the stage
+ * editor's own editor, offering the values text there can show.
+ */
+const DynamicTextCell = ({
+  site,
+  owner,
+  shape,
+  ...props
+}: TranslationCellProps &
+  Readonly<{
+    site: DynamicMessageSite;
+    owner: EditorOwner | null;
+    /** How the text's field declares it (see `RichTextCell`). */
+    shape: Readonly<{
+      markdown: boolean;
+      singleLine: boolean;
+      assetBlocks: boolean;
+    }>;
+  }>) => {
+  const { row, locale, localization, labelledBy } = props;
+  const { markdown, singleLine, assetBlocks } = shape;
+  const draft = useTranslationDraft({ row, locale });
+  const { message, savedMessage, starting, source, untranslated } =
+    useCellLogic(row, locale, localization, draft.text, draft.saved);
+  const value = rowValueWithCell(row, locale, draft.text);
+  return (
+    <EditedCellFrame
+      {...props}
+      draft={draft}
+      singleLine={singleLine}
+      // Text of several lines offers conditional sections (`DynamicMessageEditor`).
+      blockFrames={!singleLine && (markdown || assetBlocks)}
+      providesLocalization
+      untranslated={untranslated}
+      fallback={{
+        value,
+        format: row.format,
+        assetBlocks,
+        locale,
+        localization,
+        dynamic: { site, singleLine, markdown },
+        starting,
+        source,
+      }}
+      summaryClassName={markdown ? CELL_TEXT_CLASSES : PLAIN_TEXT_CLASSES}
+      summary={
+        <DynamicSummary
+          message={message}
+          markdown={markdown}
+          singleLine={singleLine}
+          locale={locale}
+          site={site}
+          assetBlocks={assetBlocks}
+          source={source}
+        />
+      }
+      renderEditor={({ id, describedBy, invalid }) => (
+        <EditorOwnerContext value={owner}>
+          <DynamicMessageEditor
+            id={id}
+            name={id}
+            ariaLabelledBy={labelledBy}
+            ariaDescribedBy={describedBy}
+            ariaInvalid={invalid}
+            autoFocus
+            readOnly={false}
+            markdown={markdown}
+            singleLine={singleLine}
+            assetBlocks={assetBlocks ? CELL_ASSET_BLOCKS : undefined}
+            message={message}
+            onMessageChange={(next) =>
+              draft.change(
+                writtenTranslation(next ?? '', savedMessage, draft.saved),
+              )
+            }
+            {...(draft.changed && { historyStart: savedMessage })}
+            // Text that cannot be formatted is offered nothing to put in
+            // besides the values that it can show.
+            emojiMenu={markdown}
+            locale={locale}
+            site={site}
+            showsProblems={false}
+            className={CELL_EDITOR_CLASSES}
+          />
+        </EditorOwnerContext>
+      )}
+    />
+  );
+};
+
+/** Text that can show values the interview fills in (see `DynamicTextCell`). */
+const DynamicCell = ({
+  dynamicValues,
+  ...props
+}: TranslationCellProps & { dynamicValues: DynamicValueSite }) => {
+  const { site, owner } = useDynamicSite(
+    props.row.path,
+    dynamicValues,
+    props.locale,
+    props.row.contextualValues,
+  );
+  return (
+    <DynamicTextCell
+      {...props}
+      site={site}
+      owner={owner}
+      shape={textFieldPropsFor(props.row)}
+    />
+  );
+};
+
+/** The row of a translation, and the language of one of its cells. */
+type CellAt = Readonly<{ path: TranslationRow['path']; locale: LocaleTag }>;
+
+/**
+ * The editor of a Label's wording, the row `target`, in its cell's language,
+ * in the popover that a pill opens in another cell (`CellWordingSlot`): the
+ * same editor as the row's own cell, whose changes are the row's own
+ * (`useWordingWrite`), unsaved there until the table is saved. What it can
+ * show and its logic are read from the definitions of its own node type, not
+ * from the opening cell's; they are only read, so only the wording of the
+ * cases can be changed here.
+ */
+const WordingEditor = ({
+  target,
+  localization,
+  labelledBy,
+}: Readonly<{
+  target: CellAt;
+  localization: ProtocolLocalization;
+  labelledBy: string;
+}>) => {
+  const id = useId();
+  const row = useEditorProtocol((protocol) => findRow(protocol, target.path));
+  const write = useWordingWrite();
+  const { site, owner } = useDynamicSite(target.path, 'codebookDefinition');
+  if (row === undefined) return null;
+  return (
+    <WordingEditorFor
+      id={id}
+      row={row}
+      locale={target.locale}
+      localization={localization}
+      site={site}
+      owner={owner}
+      labelledBy={labelledBy}
+      onChange={(text) => write(target, text)}
+    />
+  );
+};
+
+const WordingEditorFor = ({
+  id,
+  row,
+  locale,
+  localization,
+  site,
+  owner,
+  labelledBy,
+  onChange,
+}: Readonly<{
+  id: string;
+  row: TranslationRow;
+  locale: LocaleTag;
+  localization: ProtocolLocalization;
+  site: DynamicMessageSite;
+  owner: EditorOwner | null;
+  labelledBy: string;
+  onChange: (text: string) => void;
+}>) => {
+  const draft = useTranslationDraft({ row, locale });
+  const { message, savedMessage } = useCellLogic(
+    row,
+    locale,
+    localization,
+    draft.text,
+    draft.saved,
+  );
+  // The target's own owner, in place of the opening cell's.
+  return (
+    <EditorOwnerContext value={owner}>
+      <div lang={locale}>
+        <DynamicMessageEditor
+          id={id}
+          name={id}
+          ariaLabelledBy={labelledBy}
+          ariaDescribedBy=""
+          readOnly={false}
+          markdown
+          singleLine
+          message={message}
+          onMessageChange={(next) =>
+            onChange(writtenTranslation(next ?? '', savedMessage, draft.saved))
+          }
+          locale={locale}
+          site={site}
+          showsProblems={false}
+        />
+      </div>
+    </EditorOwnerContext>
+  );
+};
+
+/**
+ * What the Label pills in the editor of a cell in `locale` open (see
+ * `CellWordingSlot`).
+ */
+const cellWordingSource =
+  ({
+    codebook,
+    locale,
+    localization,
+  }: Readonly<{
+    codebook: Codebook | undefined;
+    locale: LocaleTag;
+    localization: ProtocolLocalization;
+  }>): WordingSource =>
+  (valueName, entities) => {
+    const parsed = parseDynamicValueName(valueName);
+    if (parsed?.kind !== 'label') return undefined;
+    const type = entities.find(
+      (entity) => entity.role === parsed.role && entity.entity === 'node',
+    )?.type;
+    const definition =
+      type === undefined
+        ? undefined
+        : ownerDefinitionOf(codebook, { entity: 'node', type });
+    if (type === undefined || definition === undefined) return undefined;
+    return {
+      typeName: definition.name ?? '',
+      editor: (labelledBy) => (
+        <WordingEditor
+          target={{ path: ['codebook', 'node', type, 'label'], locale }}
+          localization={localization}
+          labelledBy={labelledBy}
+        />
+      ),
+    };
+  };
+
+/**
+ * The editor of a cell, whose Label pills open the wording of their node
+ * type's Label in the cell's language (`WordingSlot`), written into its own
+ * row of the table as a change of that row (see `WordingEditor`). For an end
+ * of an edge, which can be a node of any type, a pill first asks which node
+ * type's Label to edit, naming each stage in the cell's language.
+ */
+const CellWordingSlot = ({
+  locale,
+  localization,
+  children,
+}: Readonly<{
+  locale: LocaleTag;
+  localization: ProtocolLocalization;
+  children: ReactNode;
+}>) => {
+  const protocol = useEditorProtocol(wholeProtocol);
+  const codebook = protocol.codebook;
+  const stages = protocol.stages;
+  const source = useMemo(
+    () => cellWordingSource({ codebook, locale, localization }),
+    [codebook, locale, localization],
+  );
+  const nodeTypes = useMemo(
+    () => ({
+      codebook,
+      stages,
+      stageName: (stageId: string) => {
+        const stage = stages.find((candidate) => candidate.id === stageId);
+        return stage?.label ?? '';
+      },
+    }),
+    [codebook, stages],
+  );
+  return (
+    <WordingSlot source={source} nodeTypes={nodeTypes}>
+      {children}
+    </WordingSlot>
+  );
+};
+
+/**
+ * The cell of a localized string in a language that it is not used in, such
+ * as the question of a field that the form in that language does not
+ * include. It has no translation to write, so it cannot be edited. It still
+ * marks its row, without a column, so that moving from cell to cell passes
+ * over it even when every cell of its row that is shown is one of these.
+ */
+const NotUsedCell = ({
+  locale,
+  rowIndex,
+}: Pick<TranslationCellProps, 'locale' | 'rowIndex'>) => {
+  const intl = useAppIntl();
+  const languageName = useLanguageName();
+  return (
+    <td
+      data-row={rowIndex}
+      className="border-outline border-e border-b p-0 align-top"
+    >
+      <div className={cx(CELL_TEXT_CLASSES, 'text-sm text-current/70 italic')}>
+        {intl.formatMessage(messages.notUsed, {
+          language: languageName(locale),
+        })}
+      </div>
+    </td>
+  );
+};
+
+/** One translation of one text: a cell of the translation table. */
+const TranslationCell = (props: TranslationCellProps) => {
+  const { dynamicValues, format } = props.row;
+  const used = useUsedInTable(props.row, props.locale);
+  // A translation that is there is still shown, so that it can be cleared.
+  if (!used && !Object.hasOwn(props.row.value, props.locale)) {
+    return <NotUsedCell locale={props.locale} rowIndex={props.rowIndex} />;
+  }
+  const { place } = props.row;
+  if (place.kind === 'formContent' && dynamicValues !== undefined) {
+    return <FormContentCell {...props} formPath={place.form} />;
+  }
+  if (dynamicValues !== undefined) {
+    return <DynamicCell {...props} dynamicValues={dynamicValues} />;
+  }
+  return format === 'markdown' ? (
+    <RichTextCell {...props} />
+  ) : (
+    <PlainTextCell {...props} />
+  );
+};
+
+export default TranslationCell;

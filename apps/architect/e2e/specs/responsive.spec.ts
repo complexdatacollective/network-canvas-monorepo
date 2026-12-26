@@ -12,7 +12,8 @@ import {
   stageIdOfType,
 } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { anyNodeOfFirstType } from '../helpers/skip-logic.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // No `@visual` tag: these assertions are measurements read out of the layout,
 // not rasterised pixels, so they belong in the native lane and need no
@@ -29,7 +30,7 @@ type ScrollMetrics = {
  * The document-level check ALONE is worthless here: `<html>` never reports the
  * overflow, because the app scrolls inside its own container — the element
  * `ProjectLayout` renders. That container is where the horizontal scrollbar
- * actually appeared — 873 vs 753 on the timeline at tablet width, 432 vs 390
+ * actually appeared — 873 vs 753 on the Stages page at tablet width, 432 vs 390
  * on the stage editor at phone width — so both are measured and both are
  * asserted.
  *
@@ -549,7 +550,7 @@ const EDITOR_TYPES_UNDER_TEST = [
 ] as const;
 
 for (const viewport of VIEWPORTS) {
-  test(`the timeline fits a ${viewport.name} viewport`, async ({
+  test(`the map of the stages fits a ${viewport.name} viewport`, async ({
     architectPage,
     seed,
   }) => {
@@ -560,54 +561,51 @@ for (const viewport of VIEWPORTS) {
       height: viewport.height,
     });
     await gotoProtocol(architectPage);
-    await expect(new Timeline(architectPage).rows().first()).toBeVisible();
+    const map = new StagesMap(architectPage);
+    await map.expectStages(protocol.stages.map(({ label }) => label));
+    await map.waitUntilRevealed();
 
     expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
   });
 
-  test(`the timeline keeps its badges on the spine at ${viewport.name} width`, async ({
+  // Skip logic draws paths beside the stages, so a drawing can be wider than
+  // the page. It scrolls sideways in its own frame then.
+  test(`a wide map of the stages does not widen a ${viewport.name} viewport`, async ({
     architectPage,
     seed,
   }) => {
-    const { protocol, assets } = loadAllInterfacesFixture();
-    await seed(protocol, { name: 'All Interfaces', assets });
+    const { protocol } = loadAllInterfacesFixture();
+    const stages = Array.from({ length: 20 }, (_, index) => ({
+      id: createProtocolObjectId(),
+      label: `Skipped ${index + 1}`,
+      type: 'Information' as const,
+      content: { en: `# Skipped ${index + 1}` },
+      skipLogic: {
+        action: 'SKIP' as const,
+        filter: anyNodeOfFirstType(protocol),
+        destination: { type: 'finish' as const },
+      },
+    }));
+    await seed({
+      ...emptyProtocol(),
+      codebook: protocol.codebook,
+      stages: [...stages, ...emptyProtocol().stages],
+    });
     await architectPage.setViewportSize({
       width: viewport.width,
       height: viewport.height,
     });
     await gotoProtocol(architectPage);
 
-    // The card, not its list item: the list item also spans the insertion
-    // point above the card, and it is the card's own grid that puts the badge
-    // on the spine.
-    const timeline = new Timeline(architectPage);
-    const row = timeline.stageCards().first();
-    const badge = timeline.stageBadges().first();
-    const spine = timeline.spine();
-    await expect(row).toBeVisible();
-    await expect(badge).toBeVisible();
-    await expect(spine).toBeAttached();
-
-    // The spine is one absolutely-positioned line at `left-1/2` of the
-    // timeline wrapper. Each row's numbered badge only lands on it because the
-    // row's flanking grid tracks are `minmax(0, 1fr)` — equal by construction
-    // at every width, with no content floor to push one side wider. A bare
-    // `1fr` would let a long label or the trailing action cluster drift the
-    // badge off the line, which no pixel-free assertion but this one notices.
-    const [rowBox, badgeBox, spineBox] = await Promise.all([
-      row.boundingBox(),
-      badge.boundingBox(),
-      spine.boundingBox(),
-    ]);
-    if (!rowBox || !badgeBox || !spineBox) {
-      throw new Error('timeline row, badge or spine has no box');
-    }
-    const centre = (box: { x: number; width: number }) => box.x + box.width / 2;
-
-    expect(Math.abs(centre(badgeBox) - centre(rowBox))).toBeLessThanOrEqual(1);
-    expect(Math.abs(centre(badgeBox) - centre(spineBox))).toBeLessThanOrEqual(
-      1,
-    );
+    const map = new StagesMap(architectPage);
+    await map.waitUntilRevealed();
+    // Without this, the check below would pass for a drawing that fits.
+    const { drawing, frame } = await map.region.evaluate((region) => ({
+      drawing: region.scrollWidth,
+      frame: region.clientWidth,
+    }));
+    expect(drawing).toBeGreaterThan(frame);
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
   });
 
   test(`stage editors fit a ${viewport.name} viewport`, async ({
@@ -666,7 +664,41 @@ for (const viewport of VIEWPORTS) {
     expect(form.left).toBeLessThan(outline.right);
   });
 
-  test(`the page-actions toolbar stays inside a ${viewport.name} viewport`, async ({
+  test(`the codebook fits a ${viewport.name} viewport, with an attribute open`, async ({
+    architectPage,
+    seed,
+  }) => {
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'All Interfaces', assets });
+    await architectPage.setViewportSize({
+      width: viewport.width,
+      height: viewport.height,
+    });
+    await architectPage.goto('/protocol/codebook');
+
+    const sections = architectPage.getByRole('navigation', {
+      name: 'Codebook sections',
+    });
+    const table = architectPage.getByRole('table', { name: 'Codebook' });
+    await expect(table).toBeVisible();
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
+    // The list of sections is above the table rather than beside it.
+    const list = await sections.boundingBox();
+    const rows = await table.boundingBox();
+    if (!list || !rows) throw new Error('the codebook has no boxes');
+    expect(list.y + list.height).toBeLessThanOrEqual(rows.y);
+
+    await sections.getByRole('button', { name: /^person/ }).click();
+    await table
+      .getByRole('button', { name: 'Edit attribute contactFreq', exact: true })
+      .click();
+    await expect(
+      table.getByRole('textbox', { name: 'Attribute name' }),
+    ).toBeVisible();
+    expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
+  });
+
+  test(`the actions toolbar stays inside a ${viewport.name} viewport`, async ({
     architectPage,
     seed,
   }) => {
@@ -683,7 +715,8 @@ for (const viewport of VIEWPORTS) {
     // scroll internally, but no part of the pill itself may sit outside the
     // viewport.
     const toolbar = architectPage.getByRole('toolbar', {
-      name: 'Page actions',
+      name: 'Actions',
+      exact: true,
     });
     const trailing = toolbar.getByRole('button', { name: 'Export' });
     await expect(trailing).toBeVisible();
@@ -727,7 +760,7 @@ const MAXIMAL_DESCRIPTION =
 /**
  * Deliberately NOT the all-interfaces fixture. Its Geospatial stage carries the
  * shared Mapbox testing token, so `TestingMapboxTokenAlert` renders a banner
- * above the card that pushes the timeline below the fold on its own (measured:
+ * above the card that pushes the stages below the fold on its own (measured:
  * the card's own top at y=457 on a 720px viewport, before the name contributes
  * anything). A viewport assertion on that fixture would be measuring the
  * banner, not the name.
@@ -738,7 +771,7 @@ function protocolWithStages(): CurrentProtocol {
     stages: [
       ...[1, 2, 3].map((index) => ({
         id: createProtocolObjectId(),
-        label: { en: `Information ${index}` },
+        label: `Information ${index}`,
         type: 'Information' as const,
         content: { en: `# Information ${index}` },
       })),
@@ -770,6 +803,25 @@ async function readNameControlMetrics(page: Page) {
   });
 }
 
+/**
+ * The path begins on the screen, with the button that adds a stage before the
+ * first one. At phone width the banner that offers to install Architect takes
+ * 195 pixels, so the first card is a few pixels below the screen, as it was in
+ * the timeline before the map. At the other widths the card has to be on the
+ * screen too. That is tight: its top is at y=710 of 720 at desktop width, so a
+ * name with one more line fails here.
+ */
+async function expectStagesOnScreen(
+  page: Page,
+  viewport: (typeof NAME_VIEWPORTS)[number]['name'],
+) {
+  const map = new StagesMap(page);
+  await expect(map.addAtStart()).toBeInViewport();
+  if (viewport !== 'phone') {
+    await expect(map.card('Information 1')).toBeInViewport();
+  }
+}
+
 function expectNameWithinBound(metrics: {
   offsetHeight: number;
   lineHeight: number;
@@ -780,7 +832,7 @@ function expectNameWithinBound(metrics: {
 }
 
 for (const viewport of NAME_VIEWPORTS) {
-  test(`an oversized protocol name stays bounded and leaves the timeline on screen at ${viewport.name} width`, async ({
+  test(`an oversized protocol name stays bounded and leaves the stages on screen at ${viewport.name} width`, async ({
     architectPage,
     seed,
   }) => {
@@ -792,13 +844,11 @@ for (const viewport of NAME_VIEWPORTS) {
     await gotoProtocol(architectPage);
 
     // AC4, the filed defect, asserted FIRST so it is what a regression reports:
-    // the timeline's first row measured y=1189 inside a 720px viewport before
+    // the first stage measured y=1189 inside a 720px viewport before
     // this. `toBeInViewport` compares against the real viewport; `offsetTop`
     // would not — this app scrolls inside a container, so an
     // offset-parent-relative number can be small while the list is off screen.
-    // This assertion is genuinely tight: a four-line bound instead of three put
-    // the row at y=726 and failed here.
-    await expect(new Timeline(architectPage).rows().first()).toBeInViewport();
+    await expectStagesOnScreen(architectPage, viewport.name);
 
     const metrics = await readNameControlMetrics(architectPage);
 
@@ -842,7 +892,7 @@ for (const viewport of NAME_VIEWPORTS) {
     expect(metrics.scrollHeight).toBeGreaterThan(metrics.offsetHeight);
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
     expectNameWithinBound(metrics);
-    await expect(new Timeline(architectPage).rows().first()).toBeInViewport();
+    await expectStagesOnScreen(architectPage, viewport.name);
     expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
   });
 

@@ -8,6 +8,7 @@ import {
   DialogDraftRegistrarContext,
   type DialogDraftRegistrar,
 } from './form/dialogDraftRegistrar.ts';
+import type { EditorAccess } from './host/editorHost.ts';
 import { protocolLocalizationOf } from './localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from './localization/ProtocolLocalization.tsx';
 import { useProtocolChannel } from './state/channel.ts';
@@ -23,6 +24,12 @@ const SETTINGS = sectionId({ kind: 'settings' });
 export type ProtocolBuilderProps = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
+  /**
+   * Whether the host lets this person change the protocol. Absent: always. A
+   * stage that is open when that ends can only be read, and keeps its unsaved
+   * changes.
+   */
+  access?: EditorAccess;
   /**
    * Told about each of this package's dialogs while it holds unsaved work, so
    * the host's own ways out can ask before throwing it away (see
@@ -41,11 +48,15 @@ export type ProtocolBuilderProps = Readonly<{
 export function ProtocolBuilder({
   adapter,
   protocolId,
+  access,
   dialogDraftRegistrar,
   children,
 }: ProtocolBuilderProps) {
   const queryClient = useMemo(() => createProtocolQueryClient(), []);
-  const value = useMemo(() => ({ adapter, protocolId }), [adapter, protocolId]);
+  const value = useMemo(
+    () => ({ adapter, protocolId, access }),
+    [adapter, protocolId, access],
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -121,7 +121,7 @@ function renderInformation(
 const makeStage = (content: LocalizedString | string): InformationStage => ({
   id: testId('info-1'),
   type: 'Information',
-  label: { en: 'Info' },
+  label: 'Info',
   content: typeof content === 'string' ? { en: content } : content,
 });
 

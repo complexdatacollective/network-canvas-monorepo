@@ -33,6 +33,7 @@ export {
   protocolFieldLayout,
 } from './forms/ProtocolField';
 export { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
+export { interviewLanguageAtOpening } from './localization/openingLanguage';
 export {
   ProtocolLocalizationProvider,
   useContentLocale,
@@ -44,3 +45,4 @@ export { createInitialNetwork } from './contract/network';
 // Public utilities (consumed by sibling monorepo packages, e.g. network-exporters)
 export { getLastAvailableAuthoredStageIndex } from './selectors/skip-logic';
 export { getInterviewProgress } from './selectors/utils';
+export { interviewDate } from './utils/interviewDate';

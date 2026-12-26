@@ -216,6 +216,33 @@ describe('focus after a removal that is not confirmed', () => {
     expect(screen.getByRole('button', { name: 'Remove three' })).toHaveFocus();
   });
 
+  it('goes to the add button when an item is discarded, with no confirmation', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <ArrayField<Row>
+        value={['one', 'two'].map((label) => ({ id: label, label }))}
+        getId={(item) => item.id}
+        onChange={onChange}
+        itemComponent={({ item, onDiscard }) => (
+          <button type="button" onClick={onDiscard}>
+            {`Cancel ${item.label ?? ''}`}
+          </button>
+        )}
+        addButtonLabel="Add row"
+        // The list confirms its deletions; a discarded item is not one.
+        confirmDelete
+        immediateAdd
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel one' }));
+
+    expect(confirms).toHaveLength(0);
+    expect(onChange).toHaveBeenCalledWith([{ id: 'two', label: 'two' }]);
+    expect(screen.getByRole('button', { name: 'Add row' })).toHaveFocus();
+  });
+
   it('goes to the add button when the list is emptied', async () => {
     const user = userEvent.setup();
     renderUnconfirmed(['only']);

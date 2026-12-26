@@ -46,7 +46,7 @@ const stageIdWhere = (
 const labelled =
   (type: string, label: string) =>
   (stage: DevelopmentStage): boolean =>
-    stage.type === type && stage.label.en === label;
+    stage.type === type && stage.label === label;
 
 const nodeTypeNamed = (name: string) => {
   const found = Object.entries(developmentProtocol.codebook.node ?? {}).find(

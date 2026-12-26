@@ -5,6 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   findDuplicateDiseaseLabels,
   type LocalizedString,
@@ -24,7 +25,6 @@ import {
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,
@@ -321,7 +321,6 @@ export default function DiseasesSection() {
       Editor: DiseaseEditor,
       addTitle: narrativePedigreeMessages.diseasesAddTitle,
       editTitle: narrativePedigreeMessages.diseasesEditTitle,
-      description: narrativePedigreeMessages.diseaseDetailsDescription,
       formId: 'disease-editor',
       name: DISEASES_FIELD,
       beforeSave,

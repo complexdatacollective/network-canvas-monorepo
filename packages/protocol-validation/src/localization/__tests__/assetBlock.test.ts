@@ -7,6 +7,7 @@ import {
   assetBlocksInMarkdown,
   assetBlocksInMessage,
   assetBlockUrl,
+  messageWithAssetReplaced,
   readAssetBlockUrl,
 } from '../assetBlock.ts';
 import { escapeMessageText } from '../messageSyntax.ts';
@@ -338,5 +339,106 @@ describe('assetBlocksInMessage', () => {
   it('searches the text as written when it is not a valid message', () => {
     const message = '![](asset:a) {unclosed';
     expect(ids(message)).toEqual(['a']);
+  });
+});
+
+describe('messageWithAssetReplaced', () => {
+  const idsIn = (message: string) =>
+    assetBlocksInMessage(message).map(({ block }) => block.assetId);
+  const TO = "o'neill (new).png";
+  const NEW = 'asset:o%27neill%20%28new%29.png';
+
+  it.each([
+    ['the plain address', '![A](asset:old)', `![A](${NEW})`],
+    ['a hexadecimal colon', '![A](asset&#x3A;old)', `![A](${NEW})`],
+    ['a decimal colon with zeros', '![A](asset&#058;old)', `![A](${NEW})`],
+    ['a named colon', '![A](asset&colon;old)', `![A](${NEW})`],
+    ['an escaped colon', '![A](asset\\:old)', `![A](${NEW})`],
+    ['a letter as a reference', '![A](ass&#101;t:old)', `![A](${NEW})`],
+    ['an id with a reference', '![A](asset:&#x6f;ld)', `![A](${NEW})`],
+    ['an encoded id', '![A](asset:%6Fld)', `![A](${NEW})`],
+    ['capitals', '![A](ASSET:old)', `![A](${NEW})`],
+    ['angle brackets', '![A]( <asset:old> "T")', `![A]( <${NEW}> "T")`],
+    ['a setting', '![A](asset:old?size=small)', `![A](${NEW}?size=small)`],
+    [
+      'a setting after an encoded mark',
+      '![A](asset&#58;old&#x3F;size=small)',
+      `![A](${NEW}&#x3F;size=small)`,
+    ],
+    [
+      'a setting after an escaped mark',
+      '![A](asset:old\\?size=small)',
+      `![A](${NEW}\\?size=small)`,
+    ],
+    [
+      'a setting after a named mark',
+      '![A](asset:old&quest;size=small)',
+      `![A](${NEW}&quest;size=small)`,
+    ],
+    [
+      'a definition',
+      '![A][m]\n\n[m]: asset&#x3A;old "T"',
+      `![A][m]\n\n[m]: ${NEW} "T"`,
+    ],
+    [
+      'a definition on two lines of a quotation',
+      '> [m]:\n> <asset&#x3A;old>',
+      `> [m]:\n> <${NEW}>`,
+    ],
+    [
+      'an image after a tab and a line break of two characters',
+      'a\r\n\r\n-\t![A](asset&#x3A;old)',
+      `a\r\n\r\n-\t![A](${NEW})`,
+    ],
+    [
+      'text that starts with a byte order mark',
+      '\uFEFF![A](asset:old)',
+      `\uFEFF![A](${NEW})`,
+    ],
+    [
+      'two images',
+      '![A](asset&#58;old) ![B](asset:other) ![C](asset:old)',
+      `![A](${NEW}) ![B](asset:other) ![C](${NEW})`,
+    ],
+    [
+      'versions, and text around a value',
+      "{n} ![A](asset&#x3A;old) {n, plural, one {![B](asset&'#'58;old)} other {{c, select, true {![C](ass&#101;t:old)} other {D}}}} ![E](asset:old?size={n})",
+      `{n} ![A](${NEW}) {n, plural, one {![B](${NEW})} other {{c, select, true {![C](${NEW})} other {D}}}} ![E](${NEW}?size={n})`,
+    ],
+    [
+      'a message that cannot be read',
+      '![A](asset&#x3A;old) {',
+      `![A](${NEW}) {`,
+    ],
+  ])('replaces %s', (_name, message, expected) => {
+    expect(idsIn(message)).toContain('old');
+    const replaced = messageWithAssetReplaced(message, 'old', TO);
+    expect(replaced).toBe(expected);
+    expect(idsIn(replaced)).toEqual(
+      idsIn(message).map((id) => (id === 'old' ? TO : id)),
+    );
+  });
+
+  it.each([
+    'asset:old',
+    '`![A](asset:old)`',
+    '\\![A](asset:older)',
+    '![A](asset:older)',
+    '![A](https://example.org/asset:old)',
+    "It''s {n, select,  other {plain}}",
+  ])('leaves %s as it is', (message) => {
+    expect(messageWithAssetReplaced(message, 'old', TO)).toBe(message);
+  });
+
+  it('leaves text that only mentions the address beside an image', () => {
+    expect(
+      messageWithAssetReplaced(
+        '![A](asset:old)\n\n`![A](asset:old)` asset:old \\![x\\](asset:old)',
+        'old',
+        'new',
+      ),
+    ).toBe(
+      '![A](asset:new)\n\n`![A](asset:old)` asset:old \\![x\\](asset:old)',
+    );
   });
 });

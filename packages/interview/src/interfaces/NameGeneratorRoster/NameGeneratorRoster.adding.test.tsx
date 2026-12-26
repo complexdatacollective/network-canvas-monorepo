@@ -15,7 +15,11 @@ import {
   asEntityAttributeReference,
   type Variable,
 } from '@codaco/protocol-validation';
-import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNode,
+} from '@codaco/shared-consts';
 
 import { testId } from '../../__tests__/testIds';
 import type { DropTargetProp } from '../../components/dragAndDropProps';
@@ -34,10 +38,13 @@ import {
 import NameGeneratorRoster from './NameGeneratorRoster';
 import type { UseItemElement } from './useItems';
 
+const BOOLEAN_VARIABLE = 'is-neighbour';
+
 /** The person type's attributes, none of them encrypted. */
 const variables: Record<string, Variable> = {
   [NAME_VARIABLE]: { name: 'name', type: 'text', component: 'Text' },
   [AGE_VARIABLE]: { name: 'age', type: 'number', component: 'Number' },
+  [BOOLEAN_VARIABLE]: { name: 'is_neighbour', type: 'boolean' },
 };
 
 const aliceRow = {
@@ -72,13 +79,18 @@ vi.mock('../../hooks/useExternalData', () => ({
 // The roster's virtualised cards do not lay out in jsdom, nor can a drag be
 // performed there. What the roster hands its collection, and what it does with
 // a drop onto the added list, is what is under test, so both are captured.
-let roster: { items: UseItemElement[]; disabledKeys?: Iterable<unknown> } = {
+let roster: {
+  items: UseItemElement[];
+  disabledKeys?: Iterable<unknown>;
+  filterKeys?: readonly unknown[];
+} = {
   items: [],
 };
 vi.mock('@codaco/fresco-ui/collection/components/Collection', () => ({
   Collection: (props: {
     items: UseItemElement[];
     disabledKeys?: Iterable<unknown>;
+    filterKeys?: readonly unknown[];
   }) => {
     roster = props;
     return null;
@@ -118,7 +130,7 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   type: 'NameGeneratorRoster',
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
   panelTitle: { en: 'Available to add' },
-  label: { en: 'Roster' },
+  label: 'Roster',
   subject: { entity: 'node', types: [NODE_TYPE] },
   dataSource: 'roster-data',
   columnMapping: [
@@ -185,6 +197,32 @@ function renderRoster(
 
   return { store, draggable, dropAlice, startDroppingAlice };
 }
+
+describe('NameGeneratorRoster search', () => {
+  const searchedBy = (ids: string[]) => {
+    renderRoster({
+      ...stage,
+      searchOptions: {
+        fuzziness: 0.5,
+        matchProperties: ids.map((id) => asEntityAttributeReference(id)),
+      },
+    });
+    return roster.filterKeys;
+  };
+
+  it('matches only Text and Number attributes', () => {
+    expect(searchedBy([NAME_VARIABLE, AGE_VARIABLE, BOOLEAN_VARIABLE])).toEqual(
+      [
+        ['data', entityAttributesProperty, NAME_VARIABLE],
+        ['data', entityAttributesProperty, AGE_VARIABLE],
+      ],
+    );
+  });
+
+  it('is off when it names no Text or Number attribute', () => {
+    expect(searchedBy([BOOLEAN_VARIABLE])).toBeUndefined();
+  });
+});
 
 describe('NameGeneratorRoster adding several people at once', () => {
   it('adds everyone dropped together, in the order of the drop', async () => {

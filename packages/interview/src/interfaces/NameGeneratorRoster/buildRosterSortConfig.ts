@@ -11,7 +11,9 @@ import { mapNCType } from '../../utils/createSorter';
 
 type NodeVariables = ReturnType<typeof getNodeVariables>;
 
-type ProtocolSortRule = { property: string; direction: 'asc' | 'desc' };
+type ProtocolSortRule =
+  | { property: string; direction: 'asc' | 'desc' }
+  | { contextual: string; direction: 'asc' | 'desc' };
 
 type RosterSortOptions = {
   sortOrder?: ProtocolSortRule[];
@@ -48,17 +50,19 @@ const getHierarchy = (
 };
 
 /**
- * Builds a Collection sort rule from a single protocol sort rule. A '*'
- * property is passed through as the scalar insertion-order property; every
- * other property is an attribute that the column mapping stores, read at its
- * attribute path and typed from the codebook (ordinal and categorical
- * variables carry their option order as `hierarchy`).
+ * Builds a Collection sort rule from a single protocol sort rule. A rule by a
+ * contextual attribute becomes the Collection's own rule for the order in which
+ * it was given its items, which is that of the rows in the data file: the schema
+ * allows none there but Existing order (`contextualSortRefusal`). A property is an
+ * attribute that the column mapping stores, read at its attribute path and
+ * typed from the codebook (ordinal and categorical variables carry their option
+ * order as `hierarchy`).
  */
 const buildSortRule = (
   rule: ProtocolSortRule,
   nodeVariables: NodeVariables,
 ): SortRule => {
-  if (rule.property === '*') {
+  if ('contextual' in rule) {
     return { property: '*', direction: rule.direction, type: 'number' };
   }
 

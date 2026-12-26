@@ -7,23 +7,12 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
-import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
-import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
-import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { csvFile, fileFor, runRecordedExport } from './exportHarness';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testVariableId } from './testIds';
-
-const options: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
 
 // Ego variables a protocol written before the outcome column existed can have:
 // the internal name, which stays an ordinary column, and the printed name.
@@ -61,7 +50,7 @@ const interview = (
   participantIdentifier: `case-${id}`,
   startTime: new Date('2025-01-01'),
   finishTime: finishOutcome ? new Date('2025-01-02') : null,
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome,
   network: {
     nodes: [],
@@ -76,29 +65,9 @@ const interview = (
   },
 });
 
-const fileFor = (files: Map<string, string>, id: string, ending: string) => {
-  const found = [...files].find(
-    ([name]) => name.includes(id) && name.endsWith(ending),
-  );
-  if (!found) throw new Error(`No ${ending} file for ${id}`);
-  return found[1];
-};
-
-const egoCells = (files: Map<string, string>, id: string) => {
-  const [headerRow = '', row = ''] = fileFor(files, id, '_ego.csv')
-    .split('\r\n')
-    .filter(Boolean);
-  const headers = parseCsvRecord(headerRow);
-  const cells = parseCsvRecord(row);
-  return {
-    headers,
-    cells: new Map(headers.map((header, index) => [header, cells[index]])),
-  };
-};
-
 const graphFor = (files: Map<string, string>, id: string) =>
   new DOMParser()
-    .parseFromString(fileFor(files, id, '.graphml'), MIME_TYPE.XML_APPLICATION)
+    .parseFromString(fileFor(files, '.graphml', id), MIME_TYPE.XML_APPLICATION)
     .getElementsByTagName('graph')[0];
 
 describe('an export of sessions that ended in different ways', () => {
@@ -107,14 +76,14 @@ describe('an export of sessions that ended in different ways', () => {
 
   beforeAll(async () => {
     const run = await runRecordedExport(
-      options,
+      exportOptions(false),
       sessions.map(({ id, finishOutcome }) => interview(id, finishOutcome)),
       {
         hash: 'protocol-1',
         name: 'Outcome',
         codebook,
         layoutNodeTypes: {},
-        ...currentProtocolWording,
+        ...currentProtocolLanguages,
       },
     );
     files = run.files;
@@ -123,14 +92,13 @@ describe('an export of sessions that ended in different ways', () => {
 
   it('writes each session’s outcome to its ego file, and leaves it empty when none was recorded', () => {
     for (const { id, finishOutcome } of sessions) {
-      expect(egoCells(files, id).cells.get('networkCanvasFinishOutcome')).toBe(
-        finishOutcome ?? '',
-      );
+      const [ego] = csvFile(files, '_ego.csv', id).rows;
+      expect(ego?.get('networkCanvasFinishOutcome')).toBe(finishOutcome ?? '');
     }
   });
 
   it('writes the outcome after the interview language, before the variable columns', () => {
-    expect(egoCells(files, 'interview-completed').headers).toEqual([
+    expect(csvFile(files, '_ego.csv', 'interview-completed').headers).toEqual([
       'networkCanvasEgoUUID',
       'networkCanvasCaseID',
       'networkCanvasSessionID',
@@ -148,9 +116,9 @@ describe('an export of sessions that ended in different ways', () => {
 
   it('keeps a variable named like the outcome, and renames one with its printed name', () => {
     for (const { id } of sessions) {
-      const { cells } = egoCells(files, id);
-      expect(cells.get('finishOutcome')).toBe(`internal ${id}`);
-      expect(cells.get('networkCanvasFinishOutcome_2')).toBe(`printed ${id}`);
+      const [ego] = csvFile(files, '_ego.csv', id).rows;
+      expect(ego?.get('finishOutcome')).toBe(`internal ${id}`);
+      expect(ego?.get('networkCanvasFinishOutcome_2')).toBe(`printed ${id}`);
     }
     expect(warnings).toEqual([
       {

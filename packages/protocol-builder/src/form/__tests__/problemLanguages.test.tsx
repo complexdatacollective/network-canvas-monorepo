@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { informationStageEditor } from '../../editors/information/InformationStageEditor.ts';
 import { loadFixtureStage } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const NOT_A_VALUE = 'This wording cannot use "ghost"';
 
@@ -27,7 +27,8 @@ const editingLanguage = () =>
   screen.getAllByRole('button', { name: /Editing language/ })[0];
 
 const contentState = (harness: ReturnType<typeof openWithUnknownValueIn>) =>
-  harness.outline().find((section) => section.title === 'Content')?.state;
+  harness.outline().find((section) => section.title === 'Configure content')
+    ?.state;
 
 /**
  * Each language has wording of its own, so a problem with the wording in one
@@ -80,7 +81,7 @@ describe('a problem with the wording in one language', () => {
 
     await waitFor(() =>
       expect(contentState(harness)).toBe(
-        'Has a problem. Rich Text contains logic that has no rules. Add a rule to the logic, or delete the logic. The problem is in the español wording.',
+        'Has a problem. Create or edit content contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case. The problem is in the español wording.',
       ),
     );
   });

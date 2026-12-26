@@ -8,8 +8,8 @@ import {
   hydrateMemoryAsset,
 } from '~/utils/inMemoryAssetStore';
 
+import type { ArchitectPreviewPayload } from '../architectPreviewPayload';
 import { launchPreview } from '../launchPreview';
-import type { PreviewPayload } from '../messages';
 
 // This exercises the REAL cross-realm asset transfer (no getAssetById mock), the
 // exact gap the audit flagged: in Safari private browsing the editor keeps assets
@@ -80,6 +80,7 @@ describe('preview in-memory asset transfer (Safari private browsing)', () => {
       protocol: makeProtocol(),
       startStage: 0,
       useSyntheticData: false,
+      earlierStageData: false,
       respectSkipLogic: false,
     });
 
@@ -92,7 +93,9 @@ describe('preview in-memory asset transfer (Safari private browsing)', () => {
     );
     await promise;
 
-    const [payload] = popup.postMessage.mock.calls[0] as [PreviewPayload];
+    const [payload] = popup.postMessage.mock.calls[0] as [
+      ArchitectPreviewPayload,
+    ];
     expect(payload.memoryAssets).toHaveLength(1);
     expect(payload.memoryAssets[0]).toMatchObject({
       assetId: 'photo',

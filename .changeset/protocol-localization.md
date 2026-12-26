@@ -119,11 +119,7 @@ In Architect:
   Languages page: you can add languages, choose the default, and remove one,
   under the same rules.
 - A preview opens in the language a participant with your browser would see,
-  rather than in Architect's own language. A "Preview language" menu above it
-  switches the interview to any of the protocol's languages while the preview
-  window is open, in place: the screen, the prompt and anything typed but not
-  yet submitted stay, including after a Language Chooser has stated a
-  language.
+  rather than in Architect's own language.
 
 In Interviewer and Fresco:
 

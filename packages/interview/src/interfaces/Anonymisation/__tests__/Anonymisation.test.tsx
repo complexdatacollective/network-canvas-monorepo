@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { NcNode } from '@codaco/shared-consts';
 
+import { ImmediateIntersectionObserver } from '../../../__tests__/layoutObservers';
 import { testId } from '../../../__tests__/testIds';
 import { AnalyticsContext } from '../../../analytics/AnalyticsContext';
 import type { Tracker } from '../../../analytics/tracker';
@@ -28,53 +29,7 @@ import {
   unlockWith,
 } from './encryptionFixtures';
 
-class StubResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class ImmediateIntersectionObserver implements IntersectionObserver {
-  readonly root = null;
-  readonly rootMargin = '';
-  readonly scrollMargin = '';
-  readonly thresholds: readonly number[] = [];
-  private callback: IntersectionObserverCallback;
-
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
-  }
-
-  // Reported after mount, as a real observer would.
-  observe(target: Element) {
-    const bounds = target.getBoundingClientRect();
-    queueMicrotask(() =>
-      this.callback(
-        [
-          {
-            target,
-            isIntersecting: true,
-            intersectionRatio: 1,
-            boundingClientRect: bounds,
-            intersectionRect: bounds,
-            rootBounds: null,
-            time: 0,
-          },
-        ],
-        this,
-      ),
-    );
-  }
-
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
 beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', StubResizeObserver);
   vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver);
 });
 
@@ -121,7 +76,7 @@ function renderStage({
   const stage: AnonymisationStage = {
     id: testId('anonymisation'),
     type: 'Anonymisation',
-    label: { en: 'Protect your answers' },
+    label: 'Protect your answers',
     explanationText: {
       en: '# Protect your answers\n\nSome of your answers are protected by a passphrase.',
     },
@@ -132,7 +87,7 @@ function renderStage({
     {
       id: testId('next-screen'),
       type: 'Information',
-      label: { en: 'Next screen' },
+      label: 'Next screen',
       content: { en: '# Next screen' },
     },
   ]);

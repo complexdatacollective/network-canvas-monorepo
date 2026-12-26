@@ -6,7 +6,7 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
-import { currentProtocolWording } from '../../__tests__/suppliedWordingFixture';
+import { currentProtocolLanguages } from '../../__tests__/protocolLanguagesFixture';
 import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { DatabaseError } from '../../errors';
 import type { InterviewExportInput, ProtocolExportInput } from '../../input';
@@ -28,7 +28,7 @@ const mkSession = (
     edges: [],
     ego: { _uid: ego, [entityAttributesProperty]: {} },
   },
-  protocolHash: hash,
+  protocolKey: hash,
   finishOutcome: 'completed',
 });
 
@@ -37,7 +37,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
   layoutNodeTypes: {},
-  ...currentProtocolWording,
+  ...currentProtocolLanguages,
 });
 
 const mkRepo = (mapping: Record<string, ProtocolExportInput>) =>

@@ -29,7 +29,9 @@ describe('a stage text that names a value that does not exist', () => {
 
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toMatch(/^Has a problem\./),
     );
   });
@@ -41,7 +43,7 @@ describe('a stage text that names a value that does not exist', () => {
     expect(await harness.submit()).toBeNull();
 
     const content = fieldAround(
-      screen.getByRole('textbox', { name: 'Rich Text' }),
+      screen.getByRole('textbox', { name: 'Create or edit content' }),
     );
     expect(await within(content).findByText(NOT_A_VALUE)).toBeInTheDocument();
     const name = fieldAround(
@@ -57,7 +59,9 @@ describe('a stage text that names a value that does not exist', () => {
     expect(await harness.submit()).toBeNull();
 
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Rich Text' })).toHaveFocus(),
+      expect(
+        screen.getByRole('textbox', { name: 'Create or edit content' }),
+      ).toHaveFocus(),
     );
   });
 });

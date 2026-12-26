@@ -4,6 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -13,7 +14,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { tieStrengthCensusStageEditor } from './TieStrengthCensusStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -155,7 +155,7 @@ const knows = (changes: SectionDoc): Record<string, SectionDoc> => ({
 const twoTypeStage = {
   type: 'TieStrengthCensus' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     prompts: [
       {
         id: testId('two-type-tie-strength-census-prompt'),
@@ -399,7 +399,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'TieStrengthCensus',
       fields: {
-        label: { 'en-US': 'Closeness, support and advice' },
+        label: 'Closeness, support and advice',
         prompts: [
           {
             id: testId('prompt-summaries-tie-strength-knows'),

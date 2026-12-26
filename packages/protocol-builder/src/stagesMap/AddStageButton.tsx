@@ -1,0 +1,46 @@
+import { Plus } from 'lucide-react';
+
+import { IconButton } from '@codaco/fresco-ui/Button';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import { addKey } from './mapElements.ts';
+import type { InsertSpot } from './spots.ts';
+
+/** The button on a line that adds a stage there. It is shown while the pointer
+ * is on the line, and when it has the focus. */
+export default function AddStageButton({
+  spot,
+  ariaLabel,
+  isTabStop,
+  isShown,
+  onAdd,
+}: Readonly<{
+  spot: InsertSpot;
+  ariaLabel: string;
+  isTabStop: boolean;
+  isShown: boolean;
+  onAdd: (position: number) => void;
+}>) {
+  const key = addKey(spot.edgeId);
+  return (
+    <span
+      data-map-key={key}
+      data-map-grab=""
+      className={cx(
+        'absolute z-4 flex -translate-1/2 scale-[max(1,0.65/var(--map-scale,1))] group-data-far/map:pointer-events-none group-data-far/map:not-focus-within:opacity-0 focus-within:opacity-100',
+        !isShown && 'pointer-events-none opacity-0',
+      )}
+      style={{ left: spot.x, top: spot.y }}
+    >
+      <IconButton
+        data-map-main=""
+        size="sm"
+        color="primary"
+        icon={<Plus aria-hidden />}
+        tabIndex={isTabStop ? 0 : -1}
+        aria-label={ariaLabel}
+        onClick={() => onAdd(spot.position)}
+      />
+    </span>
+  );
+}

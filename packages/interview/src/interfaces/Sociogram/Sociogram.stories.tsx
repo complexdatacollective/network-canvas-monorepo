@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
@@ -38,6 +38,52 @@ function SociogramStoryWrapper({
   );
 }
 
+type PeopleArgs = {
+  placedPeople: number;
+  unplacedPeople: number;
+};
+
+/** A Sociogram with as many people on the canvas and in the drawer as asked. */
+const buildWithPeople = (
+  seed: number,
+  { placedPeople, unplacedPeople }: PeopleArgs,
+) => {
+  const { si, layoutVar } = createSociogramInterview(seed);
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const count = placedPeople + unplacedPeople;
+  const stage = si.addStage('Sociogram', {
+    layout: layoutVar.id,
+    ...(count > 0 && { initialNodes: { count } }),
+  });
+  stage.addPrompt();
+  for (let i = placedPeople; i < count; i++) {
+    si.unsetNodeAttribute(i, layoutVar.id);
+  }
+  si.addInformationStage({
+    title: 'Complete',
+    text: 'After the main stage.',
+  });
+  return si;
+};
+
+function SociogramPeopleStory({
+  seed,
+  placedPeople,
+  unplacedPeople,
+}: PeopleArgs & { seed: number }) {
+  const buildFn = useCallback(
+    () => buildWithPeople(seed, { placedPeople, unplacedPeople }),
+    [seed, placedPeople, unplacedPeople],
+  );
+  // An interview reads its network once, when it starts.
+  return (
+    <SociogramStoryWrapper
+      key={`${placedPeople}-${unplacedPeople}`}
+      buildFn={buildFn}
+    />
+  );
+}
+
 const meta: Meta = {
   title: 'Interfaces/Sociogram',
   parameters: {
@@ -47,26 +93,26 @@ const meta: Meta = {
 
 export default meta;
 type Story = StoryObj;
+type PeopleStory = StoryObj<PeopleArgs>;
+
+const peopleArgTypes: PeopleStory['argTypes'] = {
+  placedPeople: {
+    control: { type: 'range', min: 0, max: 30 },
+    description:
+      'Number of people on the canvas. With nobody on the canvas or in the drawer, the stage is skipped.',
+  },
+  unplacedPeople: {
+    control: { type: 'range', min: 0, max: 30 },
+    description: 'Number of people in the drawer',
+  },
+};
 
 // --- Stories ---
 
-const buildDefault = () => {
-  const { si, layoutVar } = createSociogramInterview(1);
-  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('Sociogram', {
-    layout: layoutVar.id,
-    initialNodes: { count: 5 },
-  });
-  stage.addPrompt();
-  si.addInformationStage({
-    title: 'Complete',
-    text: 'After the main stage.',
-  });
-  return si;
-};
-
-export const Default: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildDefault} />,
+export const Default: PeopleStory = {
+  args: { placedPeople: 5, unplacedPeople: 0 },
+  argTypes: peopleArgTypes,
+  render: (args) => <SociogramPeopleStory seed={1} {...args} />,
 };
 
 const buildEmptyNetwork = () => {
@@ -85,42 +131,10 @@ export const EmptyNetwork: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildEmptyNetwork} />,
 };
 
-const buildWithUnplacedNodes = () => {
-  const { si, layoutVar } = createSociogramInterview(3);
-  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('Sociogram', {
-    layout: layoutVar.id,
-    initialNodes: { count: 6 },
-  });
-  stage.addPrompt();
-  for (let i = 3; i < 6; i++) {
-    si.unsetNodeAttribute(i, layoutVar.id);
-  }
-  si.addInformationStage({
-    title: 'Complete',
-    text: 'After the main stage.',
-  });
-  return si;
-};
-
-export const WithUnplacedNodes: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
-};
-
-const buildWithOneUnplacedNode = () => {
-  const { si, layoutVar } = createSociogramInterview(3);
-  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('Sociogram', {
-    layout: layoutVar.id,
-    initialNodes: { count: 4 },
-  });
-  stage.addPrompt();
-  si.unsetNodeAttribute(3, layoutVar.id);
-  si.addInformationStage({
-    title: 'Complete',
-    text: 'After the main stage.',
-  });
-  return si;
+export const WithUnplacedNodes: PeopleStory = {
+  args: { placedPeople: 3, unplacedPeople: 3 },
+  argTypes: peopleArgTypes,
+  render: (args) => <SociogramPeopleStory seed={3} {...args} />,
 };
 
 /**
@@ -128,8 +142,10 @@ const buildWithOneUnplacedNode = () => {
  * leaves the screen. Dragging a placed person back towards the bottom of the
  * screen brings the button back, and it opens as the person reaches it.
  */
-export const WithOneUnplacedNode: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildWithOneUnplacedNode} />,
+export const WithOneUnplacedNode: PeopleStory = {
+  args: { placedPeople: 3, unplacedPeople: 1 },
+  argTypes: peopleArgTypes,
+  render: (args) => <SociogramPeopleStory seed={3} {...args} />,
 };
 
 const buildConcentricCircles = () => {
@@ -754,38 +770,39 @@ export const HighlightTask: Story = {
 };
 
 /**
- * Collapsed, the drawer is a segment at the start of the navigation cluster.
- * Open, it replaces that segment with a row of the people waiting, centred in
- * the bottom row and floating over the canvas.
+ * Open, the drawer is a row of the people waiting, centred in the bottom row
+ * and floating over the canvas. It shrinks into a button in the same place.
  */
-export const DrawerInTheNavigation: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
+export const DrawerOverTheCanvas: PeopleStory = {
+  args: { placedPeople: 3, unplacedPeople: 3 },
+  argTypes: peopleArgTypes,
+  render: (args) => <SociogramPeopleStory seed={3} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const collapse = await canvas.findByRole('button', {
       name: /3 unplaced collapse drawer/i,
     });
-    const open = canvasElement.querySelector('div[data-zone-id="node-drawer"]');
-    if (!open) throw new Error('The open drawer is not rendered.');
+    const drawer = canvasElement.querySelector('[data-zone-id="node-drawer"]');
+    if (!drawer) throw new Error('The drawer is not rendered.');
     // Centred on the whole screen, as the bottom row's one centred item.
-    await waitFor(() => {
-      const rect = open.getBoundingClientRect();
-      const { clientWidth } = canvasElement.ownerDocument.documentElement;
-      expect(
-        Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
-      ).toBeLessThan(2);
-    });
+    const expectCentred = () =>
+      waitFor(() => {
+        const rect = drawer.getBoundingClientRect();
+        const { clientWidth } = canvasElement.ownerDocument.documentElement;
+        expect(
+          Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
+        ).toBeLessThan(2);
+      });
+    await expectCentred();
 
     await userEvent.click(collapse);
-    const segment = await within(
-      canvas.getByRole('group', { name: 'Screen controls' }),
-    ).findByRole('button', { name: /3 unplaced expand drawer/i });
-    await waitFor(() => expect(segment).toHaveFocus());
-    await expect(
-      canvasElement.querySelector('div[data-zone-id="node-drawer"]'),
-    ).toBeNull();
+    const expand = await canvas.findByRole('button', {
+      name: /3 unplaced expand drawer/i,
+    });
+    await waitFor(() => expect(expand).toHaveFocus());
+    await expectCentred();
 
-    await userEvent.click(segment);
+    await userEvent.click(expand);
     await waitFor(() =>
       expect(
         canvas.getByRole('button', { name: /3 unplaced collapse drawer/i }),
@@ -840,8 +857,10 @@ export const HighlightTaskWithoutPositioning: Story = {
  * button restores it. Minimised, the prompt is not on the page. Each button
  * hands focus to the one that replaces it.
  */
-export const CollapsiblePromptPanel: Story = {
-  render: () => <SociogramStoryWrapper buildFn={buildDefault} />,
+export const CollapsiblePromptPanel: PeopleStory = {
+  args: { placedPeople: 5, unplacedPeople: 0 },
+  argTypes: peopleArgTypes,
+  render: (args) => <SociogramPeopleStory seed={1} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const hide = await canvas.findByRole('button', {
@@ -928,7 +947,7 @@ const buildSeveralNodeTypes = () => {
   stage.addPrompt({
     text: 'Place the people you know and the places you go.',
     sortOrder: [
-      { property: '@type', order: [place.id, person.id] },
+      { contextual: 'nodeType', order: [place.id, person.id] },
       { type: person.id, property: personName!, direction: 'asc' },
     ],
   });

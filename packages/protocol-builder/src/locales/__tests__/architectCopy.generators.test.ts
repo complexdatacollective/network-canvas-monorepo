@@ -174,14 +174,6 @@ const SENTENCES_THAT_NAME_A_CONTROL: readonly Readonly<{
     ],
   },
   {
-    sentence: 'protocolBuilder.cardDisplay.clearTitle',
-    names: ['protocolBuilder.cardDisplay.title'],
-  },
-  {
-    sentence: 'protocolBuilder.cardDisplay.clearConfirm',
-    names: ['protocolBuilder.cardDisplay.title'],
-  },
-  {
     // Architect's notice quotes two of the accuracy scale's own settings by
     // name, so it is only advice while the scale still offers them under
     // those names.

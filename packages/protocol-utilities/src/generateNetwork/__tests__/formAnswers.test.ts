@@ -6,7 +6,6 @@ import {
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -14,13 +13,14 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { field, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 
 // A form's fields are answered only where a participant sees them: the
 // fields that the form's document places in the participant's language, in
-// the versions of its logic blocks that are shown. The interview clears the
-// answer to a hidden field when the form is submitted, so the network never
+// the versions of its conditional sections that are shown. The interview clears
+// the answer to a hidden field when the form is submitted, so the network never
 // stores one.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -43,9 +43,6 @@ const MET_AT_WORK = testId('met-at-work');
 const WORKPLACE = testId('workplace');
 const CLOSE_CONDITION = testId('close-condition');
 
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
-
 const formField = (variable: string) => ({
   id: `field-${variable}`,
   variable,
@@ -53,22 +50,6 @@ const formField = (variable: string) => ({
 });
 
 const en = (text: string): LocalizedString => ({ en: text });
-
-/** A logic block that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  role: 'ego' | 'node' | 'edge',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
 
 /** An attribute of the participant that no form asks for. */
 const NEVER_ASKED = testId('never-asked');
@@ -79,7 +60,7 @@ const NEVER_ASKED = testId('never-asked');
  */
 const NEVER_MET = testId('condition/never-met');
 
-/** A logic block that shows `content` only when `NEVER_MET` is met. */
+/** A conditional section that shows `content` only when `NEVER_MET` is met. */
 const onlyWhenNeverMet = (content: ContentNodes): ContentNodes[number] => ({
   kind: 'logic',
   logic: {
@@ -129,7 +110,7 @@ const egoForm = (
 ): Stage =>
   ({
     id,
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     conditions: {
       [NEVER_MET]: {
@@ -154,7 +135,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId('name-generator'),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
@@ -173,7 +154,7 @@ const alterForm = (
 ): Stage =>
   ({
     id: testId('alter-form'),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: { content, fields: variables.map(formField) },
@@ -182,7 +163,7 @@ const alterForm = (
 
 const dyadCensus: Stage = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -197,7 +178,7 @@ const dyadCensus: Stage = {
 const alterEdgeForm = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: testId('alter-edge-form'),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: {
@@ -219,7 +200,7 @@ const egoAttributesOf = (network: NcNetwork) =>
   network.ego[entityAttributesProperty];
 
 describe('generateNetwork answers only the fields a participant sees', () => {
-  it('answers a field in a logic block only when its logic shows it', () => {
+  it('answers a field in a conditional section only when its logic shows it', () => {
     const stage = egoForm(
       [field(HAS_PARTNER), whenTrue('ego', HAS_PARTNER, [field(PARTNER_NAME)])],
       [HAS_PARTNER, PARTNER_NAME],
@@ -235,7 +216,7 @@ describe('generateNetwork answers only the fields a participant sees', () => {
         expect(attributes).not.toHaveProperty(PARTNER_NAME);
       }
     }
-    // Both versions of the block are reached, so neither branch above is
+    // Both versions of the section are reached, so neither branch above is
     // vacuous.
     expect(outcomes.some((a) => a[HAS_PARTNER] === true)).toBe(true);
     expect(outcomes.some((a) => a[HAS_PARTNER] === false)).toBe(true);
@@ -561,7 +542,7 @@ describe('generateNetwork gives a form’s logic what the interview always knows
     const stage = egoForm(
       [
         whenKnown(
-          { kind: 'intrinsic', name: 'now' },
+          { kind: 'contextualAttribute', attribute: 'today' },
           [field(AGE)],
           [field(NEVER_SHOWN)],
         ),
@@ -725,7 +706,14 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
         [field(NAME), whenResult([field(HOW_OFTEN)])],
         [NAME, HOW_OFTEN],
       ),
-      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+      comparing(
+        {
+          function: 'multiply',
+          values: [{ value: 'node_number' }, { number: 2 }],
+        },
+        'GREATER_THAN',
+        6,
+      ),
     );
 
     for (const seed of SEEDS.slice(0, 10)) {
@@ -747,7 +735,14 @@ describe('generateNetwork gives a form’s logic the stage’s functions and the
       alterForm(en(printContentDocument([whenResult([field(HOW_OFTEN)])])), [
         HOW_OFTEN,
       ]),
-      comparing({ function: 'nodeNumber', about: 'node' }, 'GREATER_THAN', 3),
+      comparing(
+        {
+          function: 'multiply',
+          values: [{ value: 'node_number' }, { number: 2 }],
+        },
+        'GREATER_THAN',
+        6,
+      ),
     );
 
     for (const seed of SEEDS.slice(0, 10)) {

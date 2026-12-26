@@ -1,24 +1,14 @@
-import { hashProtocol as hashLegacyProtocol } from 'fresco-schema-8/protocol-validation';
-
 import {
-  CURRENT_SCHEMA_VERSION,
+  getMigrationInfo,
   createNetcanvasReader,
-  type CurrentProtocol,
-  type ExtractedAsset,
   getProtocolFileErrorKind,
-  hashProtocol,
   isProtocolFileFault,
   loadNetcanvasArchive,
-  missingAssetsError,
-  type NetcanvasReader,
   toReportableProtocolError,
 } from '@codaco/protocol-validation';
 import { describeProtocolFileErrorMessage } from '@codaco/protocol-validation/messages';
 import { validateImportedProtocol } from '~/lib/protocol/validateImportedProtocol';
-import {
-  type LegacyProtocol,
-  validateImportedLegacyProtocol,
-} from '~/lib/schema-8/validateImportedProtocol';
+import { validateImportedLegacyProtocol } from '~/lib/schema-8/validateImportedProtocol';
 import { LEGACY_SCHEMA_VERSION } from '~/lib/schema-8/version';
 
 export async function readProtocolArchive(fileArrayBuffer: ArrayBuffer) {
@@ -41,28 +31,6 @@ export function validateProtocolForImport(
     : validateImportedProtocol(protocolJson);
 }
 
-export function hashImportedProtocol(
-  protocol: CurrentProtocol | LegacyProtocol,
-) {
-  return protocol.schemaVersion === CURRENT_SCHEMA_VERSION
-    ? hashProtocol(protocol)
-    : hashLegacyProtocol(protocol);
-}
-
-export async function readProtocolAssets(
-  reader: NetcanvasReader,
-): Promise<ExtractedAsset[]> {
-  const { assets, missingAssets } = await reader.readAssets();
-
-  // Extraction leaves missing files to the host; Fresco refuses the protocol so
-  // a participant never meets a missing stimulus.
-  if (missingAssets.length > 0) {
-    throw missingAssetsError(missingAssets);
-  }
-
-  return assets;
-}
-
 // A damaged file is the researcher's problem, not a Fresco defect, so it is not
 // reported as an exception. Other classified errors are reported without their
 // message, which can quote the researcher's protocol.
@@ -78,3 +46,6 @@ export function classifyImportError(error: Error) {
         : toReportableProtocolError(error),
   };
 }
+
+/** What the upgrade from schema 8 changes, for the person who confirms it. */
+export const upgradeNotes = () => getMigrationInfo(8, 9).notes;

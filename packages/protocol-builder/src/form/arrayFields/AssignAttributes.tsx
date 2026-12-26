@@ -7,7 +7,7 @@ import ArrayField, {
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import Attribute, {
   assignAttributeCrossClassIssue,
@@ -160,7 +160,7 @@ export type AssignAttributesProps = Omit<
   | 'onOperation'
 > & {
   /** Whose codebook the pickable attributes come from. */
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /**
    * The codebook pool for this subject, with every attribute the host's rules
    * rule out (its type, a use elsewhere) already marked with the reason. Each

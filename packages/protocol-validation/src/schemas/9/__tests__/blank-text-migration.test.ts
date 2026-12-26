@@ -139,11 +139,15 @@ const isAssetItemId = (document: unknown, at: Path): boolean =>
   at[4] === 'content' &&
   getAt(document, [...at.slice(0, 4), 'type']) === 'asset';
 
+/** Whether `at` is a stage's name, which schema 9 keeps as a plain string. */
+const isStageName = (at: Path): boolean =>
+  at.length === 3 && at[0] === 'stages' && at[2] === 'label';
+
 /**
- * The strings of a schema 8 document that become localized text in schema 9,
- * found from what the migration does rather than from a list: each string in
+ * The strings of a schema 8 document that become localized text or the name of
+ * a stage in schema 9, found from what the migration does rather than from a list: each string in
  * turn is replaced with a word of its own, and is one when that word then
- * shows only in the migrated protocol's localized text. A name or id the
+ * shows only in the migrated protocol's localized text and stage names. A name or id the
  * migration copies into text is also still a name or id, so it is not one.
  */
 const textSites = (document: unknown): Path[] =>
@@ -173,7 +177,10 @@ const textSites = (document: unknown): Path[] =>
     });
     return (
       holding.length > 0 &&
-      holding.every((path) => sites.some((site) => startsWith(path, site)))
+      holding.every(
+        (path) =>
+          isStageName(path) || sites.some((site) => startsWith(path, site)),
+      )
     );
   });
 
@@ -292,8 +299,8 @@ const issuePathsOf = (run: () => unknown): Path[] => {
 };
 
 /**
- * Every string of a complete schema 8 protocol that becomes localized text is
- * blanked in turn. Where schema 8 accepted the result, the protocol migrates
+ * Every string of a complete schema 8 protocol that becomes localized text or
+ * the name of a stage is blanked in turn. Where schema 8 accepted the result, the protocol migrates
  * to a valid schema 9 protocol if the text is a title or label, and is
  * refused, at that text, if it is a prompt or question.
  */
@@ -579,9 +586,7 @@ describe('the text given to blank schema 8 text', () => {
     'names a stage "Stage" and its schema 8 position for %j',
     (blank) => {
       const migrated = migrateWith(['stages', 5, 'label'], blank);
-      expect(stageWithId(migrated, stageIdAt(5)).label).toEqual({
-        en: 'Stage 6',
-      });
+      expect(stageWithId(migrated, stageIdAt(5)).label).toBe('Stage 6');
     },
   );
 

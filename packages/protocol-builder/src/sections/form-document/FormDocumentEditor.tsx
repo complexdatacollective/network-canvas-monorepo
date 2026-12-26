@@ -3,12 +3,11 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import {
-  insertFieldKeyShortcut,
   type RichTextAssetBlocks,
   type RichTextCommands,
   type RichTextFieldBlocks,
-  type RichTextInsertState,
-  ToolbarButton,
+  type RichTextInsertAbility,
+  type RichTextInsertItem,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   createProtocolObjectId,
@@ -25,10 +24,10 @@ import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import {
   type FieldText,
   fieldBlockNodeOf,
-  type InlineLogicLabels,
+  type ConditionalTextLabels,
 } from '../../localization/messageDocument.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { useLatest } from '../../state/useLatest.ts';
@@ -40,7 +39,6 @@ import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
 import {
   type FieldBlockHandle,
   type FieldErrorSeam,
-  type FieldPickerTarget,
   type FormAttributeRules,
   type FormDocumentEditingEnvironment,
   type FormDocumentEnvironment,
@@ -58,34 +56,6 @@ import {
 // that shows the text draws its fields with it, so the two look the same.
 
 /**
- * The Field button of the editor's toolbar, which puts in a field without an
- * attribute and opens the attribute list from the new field's own pill. Its
- * key is the editor's Mod-Shift-F.
- */
-function FieldToolbarButton({
-  insert,
-  onInsert,
-}: Readonly<{
-  insert: RichTextInsertState;
-  onInsert: (commands: RichTextCommands) => void;
-}>) {
-  const intl = useAppIntl();
-  return (
-    <ToolbarButton
-      look="labelled"
-      disabled={!insert.canInsertFieldBlocks}
-      onClick={() => onInsert(insert.commands)}
-      // Mod-Shift-F, in the editor, does what the button does.
-      aria-keyshortcuts={insertFieldKeyShortcut()}
-      data-insert-field=""
-    >
-      <TextCursorInput aria-hidden />
-      {intl.formatMessage(messages.fieldButton)}
-    </ToolbarButton>
-  );
-}
-
-/**
  * What a stage editor adds to the form's editor: the questions and hints of
  * the fields, typed in their blocks, their settings, which write to the
  * stage's codebook, and new attributes.
@@ -96,7 +66,7 @@ export type FormDocumentStageEditing = Readonly<{
    * each time it changes, before `onMessageChange`.
    */
   onFieldTextsChange: (fieldTexts: ReadonlyMap<string, FieldText>) => void;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   protocolContext: ProtocolBuilderProtocolContext;
   stageId: string;
   rules: FormAttributeRules;
@@ -176,11 +146,10 @@ const NO_PROBLEM_FIELDS: ReadonlySet<string> = new Set();
 
 /**
  * The text editor of one language's document of a form, with the form's
- * fields as blocks in it, the Field button, and the attribute list of a new
- * field. Used by the stage editor (`FormDocumentField`), where the fields'
- * questions and hints are typed in their blocks and their settings open
- * beside them, and by the translation table, where only the text is
- * translated.
+ * fields as blocks in it, and Field in the Insert menu. Used by the stage editor
+ * (`FormDocumentField`), where the fields' questions and hints are typed in
+ * their blocks and their settings open under them, and by the translation
+ * table, where only the text is translated.
  */
 export function FormDocumentEditor({
   id,
@@ -213,19 +182,20 @@ export function FormDocumentEditor({
   const intl = useAppIntl();
   const latestFields = useLatest(fields);
 
-  // The blocks drawn now, so the attribute list can finish the one it was
-  // opened for.
+  // The blocks drawn now, by the ids of their fields.
   const blocks = useRef(new Map<string, FieldBlockHandle>());
-  // A field just put in whose attribute list opens as soon as its block is
-  // drawn.
-  const pendingPick = useRef<string | null>(null);
+  // The field whose settings are open. There is one at most in the editor.
+  const [settings, setSettings] =
+    useState<FormDocumentEnvironment['settings']>(undefined);
+  // A field just put in whose settings open as soon as its block is drawn.
+  const pendingSettings = useRef<string | null>(null);
   const registerBlock = useCallback(
     (fieldId: string, handle: FieldBlockHandle) => {
       blocks.current.set(fieldId, handle);
-      if (pendingPick.current === fieldId) {
-        pendingPick.current = null;
+      if (pendingSettings.current === fieldId) {
+        pendingSettings.current = null;
         // Once the editor has drawn the rest of the document too.
-        queueMicrotask(() => handle.openPicker());
+        queueMicrotask(() => setSettings({ fieldId, justPutIn: true }));
       }
       const reveal = latestStage()?.reveal;
       if (reveal?.fieldId === fieldId) {
@@ -243,26 +213,30 @@ export function FormDocumentEditor({
     },
     [latestStage],
   );
-  const [picker, setPicker] = useState<FieldPickerTarget | null>(null);
   // A refused write of the control chosen for a field before its attribute
   // is shown by the field's block as it is drawn when the refusal arrives.
   const showControlRefusal = useCallback(
-    (fieldId: string, refusal: string) =>
-      blocks.current.get(fieldId)?.showControlRefusal(refusal),
+    (fieldId: string, variableId: string, refusal: string) =>
+      blocks.current.get(fieldId)?.showControlRefusal(variableId, refusal),
     [],
   );
-  // The editor's commands, for giving the keyboard back once a picker shuts
-  // and for putting a field's own block in.
+  // The editor's commands, for giving the keyboard back once a field's
+  // settings close and for putting a field's own block in.
   const commands = useRef<RichTextCommands | null>(null);
-  // The attribute list closes, and the keyboard goes back into the text
-  // unless it was moved elsewhere.
-  const closePicker = useCallback(({ focus }: Readonly<{ focus: boolean }>) => {
-    setPicker(null);
-    if (focus) commands.current?.focus();
-  }, []);
-  // What the text calls its inline logic, for the questions of the fields
+  const openSettings = useCallback(
+    (fieldId: string) => setSettings({ fieldId, justPutIn: false }),
+    [],
+  );
+  const closeSettings = useCallback(
+    ({ focusText }: Readonly<{ focusText: boolean }>) => {
+      setSettings(undefined);
+      if (focusText) commands.current?.focus();
+    },
+    [],
+  );
+  // What the text calls its conditional text, for the questions of the fields
   // put in as blocks.
-  const logicLabels = useRef<InlineLogicLabels | null>(null);
+  const logicLabels = useRef<ConditionalTextLabels | null>(null);
 
   const startField = useCallback(
     (fieldId: string) => latestStage()?.onFieldStarted(fieldId),
@@ -278,7 +252,12 @@ export function FormDocumentEditor({
   const latestLocale = useLatest(locale);
   const blocksHaveText = stage !== undefined;
   const takeField = useCallback(
-    (handle: FieldBlockHandle, fieldId: string, variable: string) => {
+    (from: string, fieldId: string, variable: string) => {
+      const handle = blocks.current.get(from);
+      if (handle === undefined) return;
+      setSettings((open) =>
+        open?.fieldId === from ? { ...open, fieldId } : open,
+      );
       const text = fieldTextFor(latestFields(), latestLocale())(fieldId);
       const hasText = text?.prompt !== undefined || text?.hint !== undefined;
       // A block with no question or hint takes the field's own, even when
@@ -356,9 +335,9 @@ export function FormDocumentEditor({
       content,
       editable,
       registerBlock,
-      openPicker: setPicker,
-      closePicker,
-      picking: picker ?? undefined,
+      openSettings,
+      closeSettings,
+      settings,
       startField,
       showControlRefusal,
       takeField,
@@ -373,9 +352,10 @@ export function FormDocumentEditor({
       interfaceText,
       locale,
       localization,
-      closePicker,
-      picker,
+      closeSettings,
+      openSettings,
       registerBlock,
+      settings,
       showControlRefusal,
       site,
       startField,
@@ -384,27 +364,36 @@ export function FormDocumentEditor({
     ],
   );
 
-  // The Field button and Mod-Shift-F put in a field without an attribute
-  // (which scrolls it to the middle of the page), and its attribute list
-  // opens in the new block's shelf: at once if the block is drawn, or else
-  // as soon as it is (`registerBlock`).
-  const pickAttributeFor = (fieldId: string) => {
+  // The Insert menu's Form field item and Mod-Shift-F put in a field without an attribute
+  // (which scrolls it to the middle of the page), and its settings open, in
+  // which its attribute is chosen: at once if the block is drawn, or else as
+  // soon as it is (`registerBlock`).
+  const openSettingsOfNew = (fieldId: string) => {
     startField(fieldId);
-    const handle = blocks.current.get(fieldId);
-    if (handle === undefined) pendingPick.current = fieldId;
-    else handle.openPicker();
+    if (blocks.current.has(fieldId)) setSettings({ fieldId, justPutIn: true });
+    else pendingSettings.current = fieldId;
   };
   const onInsert: RichTextFieldBlocks['onInsert'] = ({ fieldId }) =>
-    pickAttributeFor(fieldId);
+    openSettingsOfNew(fieldId);
   const insertField = (into: RichTextCommands) => {
     const fieldId = createProtocolObjectId();
     const block = into.insertFieldBlock({ fieldId, variable: '' });
     if (block === null) return;
-    pickAttributeFor(fieldId);
+    openSettingsOfNew(fieldId);
   };
-  const fieldInsertTool = (insert: RichTextInsertState) => (
-    <FieldToolbarButton insert={insert} onInsert={insertField} />
-  );
+  const fieldInsertItem = (
+    insert: RichTextInsertAbility,
+  ): RichTextInsertItem => ({
+    key: 'field',
+    group: 'content',
+    place: 'ownLine',
+    icon: <TextCursorInput />,
+    label: intl.formatMessage(messages.fieldButton),
+    description: intl.formatMessage(messages.fieldButtonDescription),
+    shortcut: 'Mod-Shift-f',
+    disabled: !insert.canInsertFieldBlocks,
+    onSelect: () => insertField(insert.commands),
+  });
 
   const fieldBlocks: RichTextFieldBlocks =
     stage === undefined
@@ -463,7 +452,7 @@ export function FormDocumentEditor({
             onFieldTextsChange: (fieldTexts) =>
               latestStage()?.onFieldTextsChange(fieldTexts),
           }),
-          insertTool: fieldInsertTool,
+          insertItem: fieldInsertItem,
         }}
         commandsRef={commands}
         logicLabelsRef={logicLabels}

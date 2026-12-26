@@ -86,7 +86,7 @@ async function readShapes(set) {
   return shapes;
 }
 
-// Every node type has the default Label, as Architect writes it.
+// Every node type has the starting Label, as Architect writes it.
 function nodeType({ key, name, color, customShapes }) {
   return withDefaultNodeLabel({
     name,

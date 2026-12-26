@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   attributeField,
@@ -19,7 +20,6 @@ import {
 } from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
 import { nameGeneratorQuickAddStageEditor } from '../NameGeneratorQuickAddStageEditor.ts';
 
 /**
@@ -124,7 +124,7 @@ const quickAddHolding = (fields: SectionDoc) => ({
     id: fixtureStageId('name-generator-quick-add-1'),
     type: 'NameGeneratorQuickAdd' as const,
     fields: {
-      label: { 'en-US': 'Name Generator Quick Add' },
+      label: 'Name Generator Quick Add',
       subject: { entity: 'node', types: [PERSON] },
       ...fields,
     },

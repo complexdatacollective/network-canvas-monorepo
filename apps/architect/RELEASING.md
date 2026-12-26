@@ -410,10 +410,9 @@ declaration bundling can exceed Node's default heap during a clean build.
 Netlify preview builds and the CI release job run `pnpm exec turbo run build
 --filter=@codaco/architect`. The app's `build` command runs Vite and then
 `scripts/assert-pwa-build.mjs`. That assertion fails the build if `dist/` is
-missing the service worker, manifest, or icons, or if any emitted JS chunk or
-responsive screen-preview image was dropped from the Workbox precache manifest
-(e.g. for exceeding the size limit) — which would 404 offline and break either
-the offline boot or first rendering of screen thumbnails. It also fails if
+missing the service worker, manifest, or icons, or if any emitted JS chunk
+was dropped from the Workbox precache manifest (e.g. for exceeding the size
+limit) — which would 404 offline and break the offline boot. It also fails if
 any of the dev-only Development protocol (its JSON or media, matched by
 content) is in `dist/`. Treat an assertion failure as a hard release blocker. Architect asserts that _every_ chunk in
 `dist/assets` is precached: its `globIgnores` leaves out only the bundled

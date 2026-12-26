@@ -175,3 +175,43 @@ function readValueAt(value: unknown, path: ObjectPath): unknown {
   }
   return cursor;
 }
+
+/**
+ * What a document is compared as, on both sides.
+ *
+ * A field that is mounted and empty and a field that is not mounted at all are
+ * the same thing to a researcher, and the form says the first as an absent
+ * value and the second by not being there — so both sides drop absent values
+ * and the empty containers that leaves behind. Clearing a field that had a
+ * committed value still reads as unsaved: the key survives on the committed
+ * side only.
+ *
+ * Narrower than `withoutAbsentValues`, which also drops what a cleared control
+ * submits (an empty string, `NaN`): that is a rule about what a save may
+ * write, and an empty string the researcher typed over a value is still a
+ * change to it.
+ */
+export function withoutMissingValues(
+  value: Readonly<Record<string, unknown>>,
+): Record<string, unknown>;
+export function withoutMissingValues(value: unknown): unknown;
+export function withoutMissingValues(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutMissingValues);
+  if (value === null || typeof value !== 'object') return value;
+
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue;
+    const kept = withoutMissingValues(entry);
+    if (
+      kept !== null &&
+      typeof kept === 'object' &&
+      !Array.isArray(kept) &&
+      Object.keys(kept).length === 0
+    ) {
+      continue;
+    }
+    result[key] = kept;
+  }
+  return result;
+}

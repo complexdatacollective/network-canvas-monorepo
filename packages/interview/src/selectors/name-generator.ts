@@ -1,19 +1,20 @@
 import { createSelector } from '@reduxjs/toolkit';
 
 import { networkPanelNodes } from '@codaco/network-query';
-import type { Panel } from '@codaco/protocol-validation';
+import { canSearchRosterBy, type Panel } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import { filterExternalPanelNodes } from '../contract/rosterData';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getNodeVariables } from './interface';
 import {
   getCurrentStage,
   getNetworkEdges,
-  getNetworkEgo,
   getNetworkNodesForType,
   getPromptId,
   getSingleStageNodeType,
+  getStageRuleReads,
 } from './session';
 import { notInSet } from './utils';
 
@@ -56,13 +57,25 @@ export const getPanelConfiguration = createSelector(
   },
 );
 
-export const getSearchOptions = createSelector(getCurrentStage, (stage) => {
-  if (stage.type !== 'NameGeneratorRoster') {
-    return undefined;
-  }
+/**
+ * How the roster of the current stage is searched: only by its Text and Number
+ * attributes. `undefined` where there is nothing to search it by.
+ */
+export const getSearchOptions = createSelector(
+  getCurrentStage,
+  getNodeVariables,
+  (stage, variables) => {
+    if (stage.type !== 'NameGeneratorRoster' || !stage.searchOptions) {
+      return undefined;
+    }
 
-  return stage.searchOptions;
-});
+    const matchProperties = stage.searchOptions.matchProperties.filter(
+      (attribute) => canSearchRosterBy(variables[attribute]),
+    );
+    if (matchProperties.length === 0) return undefined;
+    return { ...stage.searchOptions, matchProperties };
+  },
+);
 
 export const getSortOptions = createSelector(getCurrentStage, (stage) => {
   if (stage.type !== 'NameGeneratorRoster') {
@@ -80,13 +93,14 @@ export const getPanelNodes = (
     getNetworkNodesForType,
     getPromptId,
     getNetworkEdges,
-    getNetworkEgo,
-    (nodesOfType, promptId, networkEdges, networkEgo) => {
+    getStageRuleReads,
+    (nodesOfType, promptId, networkEdges, reads) => {
       if (panelConfig.dataSource === 'existing') {
         return networkPanelNodes(
-          { nodes: nodesOfType, edges: networkEdges, ego: networkEgo },
+          { nodes: nodesOfType, edges: networkEdges },
           promptId,
           panelConfig.filter,
+          reads,
         );
       }
 

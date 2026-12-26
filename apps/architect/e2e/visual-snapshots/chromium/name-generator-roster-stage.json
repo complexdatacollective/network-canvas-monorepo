@@ -22,9 +22,7 @@
   ],
   "dataSource": "roster_data",
   "id": "id-4",
-  "label": {
-    "en": "Select From Roster"
-  },
+  "label": "Select From Roster",
   "prompts": [
     {
       "id": "id-5",

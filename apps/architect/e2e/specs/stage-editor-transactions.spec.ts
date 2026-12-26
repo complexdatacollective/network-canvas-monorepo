@@ -11,7 +11,7 @@ import {
   openFieldSettings,
 } from '../pageobjects/editor-sections/forms.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * What a stage edit owns.
@@ -76,7 +76,7 @@ async function seedStageWithVariable(
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
 
-  await addFormField(editor.section('Form'), {
+  await addFormField(editor.section('Form Configuration'), {
     variableName: 'age',
     promptText: 'How old are you?',
     inputControl: 'Number Input',
@@ -86,7 +86,7 @@ async function seedStageWithVariable(
   return editor;
 }
 
-// Re-opens the committed stage. The timeline links to it by id, which the
+// Re-opens the committed stage. The Stages page links to it by id, which the
 // seeded protocol only knows after the first save.
 async function reopenStage(
   architectPage: Parameters<typeof readProtocolJson>[0],
@@ -111,11 +111,11 @@ async function reopenStage(
 async function requireAnAnswerFromTheFieldSettings(
   editor: StageEditor,
 ): Promise<void> {
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
   const settings = await openFieldSettings(form, 'How old are you?');
   const rules = await validationSection(settings);
   const required = rules.getByRole('checkbox', {
-    name: 'Required answer',
+    name: 'Required',
     exact: true,
   });
   await required.click();
@@ -174,7 +174,7 @@ test('a rule set in a field’s settings is dropped when the stage is discarded'
   // Dropped: the rule went with the discarded stage…
   expect(validationOf(byName(after, 'age'))).toBeUndefined();
   // …and so did the stage's own name.
-  expect(after.stages[0]?.label).toEqual({ en: 'About You' });
+  expect(after.stages[0]?.label).toBe('About You');
 });
 
 test('a rule set in a field’s settings is written when the stage is saved', async ({
@@ -256,7 +256,7 @@ test('the attribute a discarded field created is not kept in the codebook', asyn
   // Add a second field on a brand-new attribute, then remove the field again.
   // The attribute belongs to the stage's draft, so removing the field and then
   // throwing the whole stage edit away leaves it out of the codebook.
-  const section = editor.section('Form');
+  const section = editor.section('Form Configuration');
   await addFormField(section, {
     variableName: 'orphanVar',
     promptText: 'Something we will discard.',
@@ -272,7 +272,7 @@ test('the attribute a discarded field created is not kept in the codebook', asyn
   // went back to what it was: its committed name, and the one question it was
   // committed asking.
   expect(byName(after, 'age')).toBeDefined();
-  expect(after.stages[0]?.label).toEqual({ en: 'About You' });
+  expect(after.stages[0]?.label).toBe('About You');
   expect(formFieldsOf(after.stages[0])).toHaveLength(1);
 });
 
@@ -294,10 +294,10 @@ test('leaving a stage editor does not swallow later codebook edits', async ({
 
   await seedStageWithVariable(architectPage);
 
-  // Entered through the timeline so the editor is a client-side pushState:
+  // Entered through the Stages page so the editor is a client-side pushState:
   // Back is then a popstate the app handles in place, with no reload — the
   // realistic path, and the only one that leaves the store intact.
-  await new Timeline(architectPage).openStage('About You');
+  await new StagesMap(architectPage).openStage('About You');
   await architectPage.goBack();
   await architectPage.waitForURL(/\/protocol$/);
 
@@ -308,13 +308,12 @@ test('leaving a stage editor does not swallow later codebook edits', async ({
   await architectPage.waitForURL(/\/protocol\/codebook$/);
 
   await architectPage
-    .getByRole('button', { name: 'Edit attribute name: age' })
-    .first()
-    .dblclick();
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
   await architectPage
     .getByRole('textbox', { name: 'Attribute name' })
     .fill('ageAfterLeaving');
-  await architectPage.getByRole('button', { name: 'Save Changes' }).click();
+  await architectPage.getByRole('button', { name: 'Save changes' }).click();
 
   const after = await readProtocolJson(architectPage, (protocol) =>
     Object.values(protocol.codebook.ego?.variables ?? {}).some(
@@ -356,7 +355,7 @@ test('a field added to a re-opened stage is unsaved work the editor offers to sa
     architectPage.getByRole('button', { name: 'Finished Editing' }),
   ).toBeHidden();
 
-  await addFormField(editor.section('Form'), {
+  await addFormField(editor.section('Form Configuration'), {
     variableName: 'favouriteColour',
     promptText: 'What is your favourite colour?',
   });

@@ -4,10 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ecosystemLocales } from '@codaco/app-i18n/locales';
 import { createAppIntl, withoutIsolates } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { describeRule } from '../ruleDescription.ts';
 import RulePreview from '../RulePreview.tsx';
 
@@ -101,7 +105,7 @@ describe('a rule’s operands, read in its sentence and drawn in its preview', (
               locales={ecosystemLocales}
               manageDocument={false}
             >
-              <RulePreview description={description} />
+              <RulePreview description={description} codebook={codebook} />
             </AppI18nProvider>,
           );
           const operand = container.querySelector('[data-rule-part="operand"]');
@@ -131,7 +135,9 @@ it('draws each operand isolated from the words around it, as the sentence isolat
     },
     codebook,
   });
-  const { container } = render(<RulePreview description={description} />);
+  const { container } = render(
+    <RulePreview description={description} codebook={codebook} />,
+  );
   const tokens = Array.from(
     container.querySelectorAll('[data-rule-part="value"]'),
   );
@@ -191,7 +197,7 @@ it('draws each operand in the direction that the sentence isolates it in', () =>
         locales={ecosystemLocales}
         manageDocument={false}
       >
-        <RulePreview description={description} />
+        <RulePreview description={description} codebook={mixedCodebook} />
       </AppI18nProvider>,
     );
     const tokens = Array.from(
@@ -273,7 +279,9 @@ describe('an operand that is not an option label', () => {
 
   it('draws the value of a removed option and of an unlabelled option as stored, in the preview', () => {
     const description = describeOperands(['isabel', '_other_', '1.']);
-    const { container } = render(<RulePreview description={description} />);
+    const { container } = render(
+      <RulePreview description={description} codebook={unlabelledCodebook} />,
+    );
     const tokens = Array.from(
       container.querySelectorAll('[data-rule-part="value"]'),
     );
@@ -319,7 +327,7 @@ it('joins the operands in the preview by their first sounds', () => {
         locales={ecosystemLocales}
         manageDocument={false}
       >
-        <RulePreview description={description} />
+        <RulePreview description={description} codebook={codebook} />
       </AppI18nProvider>,
     );
     const drawn = container.querySelector(
@@ -344,22 +352,23 @@ it('joins the operands in the preview by their first sounds', () => {
  */
 it('isolates the name of the type that a rule is about', () => {
   const entityIn = (locale: string, name: string) => {
+    const named: Codebook = {
+      node: {
+        [PERSON]: nodeTypeFixture({
+          name,
+          color: 'node-color-seq-2',
+          shape: { default: 'square' },
+          variables: {},
+        }),
+      },
+    };
     const description = describeRule({
       rule: {
         id: 'rule-1',
         type: 'node',
         options: { type: PERSON, operator: 'EXISTS' },
       },
-      codebook: {
-        node: {
-          [PERSON]: nodeTypeFixture({
-            name,
-            color: 'node-color-seq-2',
-            shape: { default: 'square' },
-            variables: {},
-          }),
-        },
-      },
+      codebook: named,
       intl: createAppIntl({ locale }),
     });
     const { container, unmount } = render(
@@ -368,7 +377,7 @@ it('isolates the name of the type that a rule is about', () => {
         locales={ecosystemLocales}
         manageDocument={false}
       >
-        <RulePreview description={description} />
+        <RulePreview description={description} codebook={named} />
       </AppI18nProvider>,
     );
     const drawnName = container.querySelector('[data-rule-entity="node"] bdi');

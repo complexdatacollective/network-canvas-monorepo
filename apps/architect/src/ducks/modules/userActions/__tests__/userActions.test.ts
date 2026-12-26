@@ -168,9 +168,6 @@ const schema8WithBlankPrompt = () => ({
   assetManifest: {},
 });
 
-const REFUSED_CONTENT_MESSAGE =
-  'This protocol cannot be migrated to the current version, because it contains something that the current version does not accept. In the version of Architect that was used to make the protocol, correct each problem listed, then open the protocol again. Nothing has been changed on this device.';
-
 const makeProtocol = (): CurrentProtocol => ({
   name: 'My Study',
   schemaVersion: APP_SCHEMA_VERSION,
@@ -338,10 +335,8 @@ describe('userActions', () => {
         {
           id: expect.any(String),
           type: 'FinishSession',
-          label: {
-            fr: DEFAULT_FINISH_SESSION_TEXT.fr.label,
-            en: DEFAULT_FINISH_SESSION_TEXT.en.label,
-          },
+          // Named in the language of Architect's interface, not translated.
+          label: DEFAULT_FINISH_SESSION_TEXT.en.label,
           mode: 'confirmation',
           content: {
             fr: DEFAULT_FINISH_SESSION_TEXT.fr.content,
@@ -364,7 +359,7 @@ describe('userActions', () => {
   // protocol is written and reopened like any other; only downloading it is
   // refused until the text is written (`bundleProtocol`).
   describe('a new protocol in a language with no supplied closing text', () => {
-    it('is created with an empty finish stage, saved, and reopened', async () => {
+    it('is created with a finish stage whose text is empty, saved, and reopened', async () => {
       const actual = await vi.importActual<
         typeof import('@codaco/protocol-validation')
       >('@codaco/protocol-validation');
@@ -380,7 +375,7 @@ describe('userActions', () => {
         {
           id: expect.any(String),
           type: 'FinishSession',
-          label: {},
+          label: DEFAULT_FINISH_SESSION_TEXT.en.label,
           mode: 'confirmation',
           content: {},
           finishedContent: {},
@@ -451,7 +446,7 @@ describe('userActions', () => {
           {
             id: createProtocolObjectId(),
             type: 'Information',
-            label: { en: 'After the end' },
+            label: 'After the end',
             content: { en: '# After the end' },
           },
           finish(),
@@ -465,6 +460,7 @@ describe('userActions', () => {
         message: expect.stringContaining(
           'This stage comes after a Finish Screen stage, so no participant can reach it.',
         ),
+        failure: expect.objectContaining({ reason: 'issues', protocol }),
       });
       expect(setActiveProtocol).not.toHaveBeenCalled();
     });
@@ -610,15 +606,11 @@ describe('userActions', () => {
       expect(result.payload).toMatchObject({
         status: 'validation-error',
         message: expect.stringMatching(/^Stage “Friends”, prompt 1: /),
-        showDetails: true,
+        failure: {
+          reason: 'refused-content',
+          problems: [{ place: 'Stage “Friends”, prompt 1' }],
+        },
       });
-      expect(
-        (
-          result.payload as {
-            localizedMessage: { message: { defaultMessage: string } };
-          }
-        ).localizedMessage.message.defaultMessage,
-      ).toBe(REFUSED_CONTENT_MESSAGE);
       expect(putStoredProtocol).not.toHaveBeenCalled();
       expect(setActiveProtocol).not.toHaveBeenCalled();
       expect(reportError).not.toHaveBeenCalled();
@@ -1068,6 +1060,10 @@ describe('userActions', () => {
       expect(result.payload).toEqual({
         status: 'validation-error',
         message: error.message,
+        failure: expect.objectContaining({
+          reason: 'issues',
+          issues: error.issues,
+        }),
       });
       expect(markStoredProtocolValidated).not.toHaveBeenCalled();
       expect(dispatch).not.toHaveBeenCalledWith({ type: 'setActiveProtocol' });
@@ -1104,6 +1100,11 @@ describe('userActions', () => {
         message: expect.stringContaining(
           `schema version ${APP_SCHEMA_VERSION - 1}`,
         ),
+        failure: {
+          reason: 'schema-version',
+          found: APP_SCHEMA_VERSION - 1,
+          expected: APP_SCHEMA_VERSION,
+        },
       });
       expect(migrateProtocol).not.toHaveBeenCalled();
       expect(validateProtocol).not.toHaveBeenCalled();
@@ -1419,18 +1420,11 @@ describe('userActions', () => {
       expect(result.payload).toMatchObject({
         status: 'validation-error',
         message: expect.stringMatching(/^Stage “Friends”, prompt 1: /),
-        showDetails: true,
+        failure: {
+          reason: 'refused-content',
+          problems: [{ place: 'Stage “Friends”, prompt 1' }],
+        },
       });
-      const payload = result.payload as {
-        localizedTitle: { message: { defaultMessage: string } };
-        localizedMessage: { message: { defaultMessage: string } };
-      };
-      expect(payload.localizedTitle.message.defaultMessage).toBe(
-        'Failed to Open Protocol',
-      );
-      expect(payload.localizedMessage.message.defaultMessage).toBe(
-        REFUSED_CONTENT_MESSAGE,
-      );
       expect(writeUpgradedLegacyCopy).not.toHaveBeenCalled();
       expect(setActiveProtocol).not.toHaveBeenCalled();
       // The protocol's own content, not a defect in the upgrade.
@@ -1479,6 +1473,10 @@ describe('userActions', () => {
       expect(result.payload).toEqual({
         status: 'validation-error',
         message: error.message,
+        failure: expect.objectContaining({
+          reason: 'issues',
+          issues: error.issues,
+        }),
       });
       expect(writeUpgradedLegacyCopy).not.toHaveBeenCalled();
       expect(setActiveProtocol).not.toHaveBeenCalled();

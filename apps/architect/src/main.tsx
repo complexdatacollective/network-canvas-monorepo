@@ -3,6 +3,7 @@ import { Toast } from '@base-ui/react/toast';
 import '@codaco/tailwind-config/fonts/inclusive-sans.css';
 import '@codaco/tailwind-config/fonts/nunito.css';
 import '@codaco/tailwind-config/fonts/readex-pro.css';
+import '@codaco/protocol-builder/summary/protocol-summary.css';
 import './analytics';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
@@ -11,10 +12,12 @@ import { Provider } from 'react-redux';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { applyFreshLoadServiceWorkerUpdate } from '@codaco/fresco-ui/appUpdate/applyFreshLoadServiceWorkerUpdate';
 import { registerPwaBuildLease } from '@codaco/fresco-ui/appUpdate/registerPwaBuildLease';
+import { ButtonSizeByContainer } from '@codaco/fresco-ui/ContainerButtonSize';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import LocaleLoadFailureToast from '@codaco/fresco-ui/LocaleLoadFailureToast';
 import { PortalContainerProvider } from '@codaco/fresco-ui/PortalContainer';
 import { Toaster } from '@codaco/fresco-ui/Toast';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import BootLoaderHandoff from './components/BootLoaderHandoff';
 import { ArchitectLanguageNaming } from './components/Localization/ArchitectLanguageNaming';
@@ -92,18 +95,14 @@ pruneExpiredHandoffs().catch((error: unknown) => {
 
 // During idle time, once the start screen is up, fetch what opening a protocol
 // needs: the protocol editor, which is loaded apart from the start screen (see
-// Routes) so the start screen need not wait for it, and the stage thumbnails
-// the timeline and stage editor render. Offline use does not depend on this —
-// the service worker precaches every chunk — and a failed fetch is tried again
-// when the editor is opened. When running as an installed PWA, also warm the
+// Routes) so the start screen need not wait for it. Offline use does not depend
+// on this — the service worker precaches every chunk — and a failed fetch is
+// tried again when the editor is opened. When running as an installed PWA, also warm the
 // service-worker cache with the bundled template/Sample assets so those
 // protocols can be installed offline. (A browser tab registers no service
 // worker, so the warm is skipped there.)
 const warmCaches = () => {
   loadProtocolRoutes().catch(() => undefined);
-  import('./images/timeline')
-    .then(({ preloadTimelineImages }) => preloadTimelineImages())
-    .catch(() => undefined);
   if (isRunningAsInstalledPwa()) {
     void warmBundledTemplateAssets();
   }
@@ -161,28 +160,32 @@ async function startApp(): Promise<void> {
               {/* PortalContainerProvider outermost so fresco-ui overlays portal into
               its viewport layer; the `root` (isolation: isolate) wrapper keeps the
               app's own stacking contexts from competing with that layer. */}
-              <PortalContainerProvider>
-                {/* Transient, non-blocking notices. Inside PortalContainerProvider
+              <ButtonSizeByContainer>
+                <PortalContainerProvider>
+                  {/* Transient, non-blocking notices. Inside PortalContainerProvider
                   so the viewport lands in the same overlay layer as dialogs, and
                   outside DialogProvider so a toast is never unmounted with the
                   dialog that happened to be open. */}
-                <Toast.Provider>
-                  <DialogProvider>
-                    <ArchitectLanguageNaming>
-                      <div className="root h-full">
-                        <AppView />
-                      </div>
-                    </ArchitectLanguageNaming>
-                  </DialogProvider>
-                  <LocaleLoadFailureToast
-                    onReload={() => window.location.reload()}
-                    onFailure={(error, locale) =>
-                      reportError(error, { operation: 'locale-load', locale })
-                    }
-                  />
-                  <Toaster />
-                </Toast.Provider>
-              </PortalContainerProvider>
+                  <Toast.Provider>
+                    <TooltipProvider>
+                      <DialogProvider>
+                        <ArchitectLanguageNaming>
+                          <div className="root h-full">
+                            <AppView />
+                          </div>
+                        </ArchitectLanguageNaming>
+                      </DialogProvider>
+                    </TooltipProvider>
+                    <LocaleLoadFailureToast
+                      onReload={() => window.location.reload()}
+                      onFailure={(error, locale) =>
+                        reportError(error, { operation: 'locale-load', locale })
+                      }
+                    />
+                    <Toaster />
+                  </Toast.Provider>
+                </PortalContainerProvider>
+              </ButtonSizeByContainer>
             </QueryClientProvider>
           </Provider>
         </AnimationProvider>

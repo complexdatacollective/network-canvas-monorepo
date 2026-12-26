@@ -2,17 +2,13 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import { VARIABLE_TYPES, getVariableTypeLabel } from '~/config/variables';
-import { architectCatalogSource } from '~/locales/catalogs';
 import {
   assertCompressedSizeWithinLimit,
   MAX_COMPRESSED_BYTES,
   NetcanvasTooLargeError,
-} from '~/utils/netcanvasSizeGuard';
-import {
-  describeImportFailure,
-  PROTOCOL_OPEN_FAILURE_MESSAGE,
-} from '~/utils/protocolImportErrors';
+} from '@codaco/protocol-builder-core/protocolFile/sizeGuard';
+import { architectCatalogSource } from '~/locales/catalogs';
+import { describeImportFailure } from '~/utils/importFailure';
 
 const spanish = createAppIntl({
   locale: 'es',
@@ -28,14 +24,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('translates attribute type labels while preserving stable type identifiers', () => {
-  expect(getVariableTypeLabel('datetime', spanish)).toBe('Fecha');
-  expect(getVariableTypeLabel('Unrecognized_Research_Type', spanish)).toBe(
-    'Unrecognized_Research_Type',
-  );
-  expect(VARIABLE_TYPES.datetime.value).toBe('datetime');
-});
-
 it('preserves the byte boundary and provides complete localized oversized-file guidance', () => {
   expect(() =>
     assertCompressedSizeWithinLimit(MAX_COMPRESSED_BYTES),
@@ -47,11 +35,7 @@ it('preserves the byte boundary and provides complete localized oversized-file g
     failure = error;
   }
   expect(failure).toBeInstanceOf(NetcanvasTooLargeError);
-  const described = describeImportFailure(
-    failure,
-    PROTOCOL_OPEN_FAILURE_MESSAGE,
-    spanish,
-  );
+  const described = describeImportFailure(failure, 'protocol', spanish);
   expect(described.message).toBe(
     'Este archivo de protocolo es demasiado grande para abrirlo (501 MB). El tamaño máximo admitido es de 500 MB.',
   );

@@ -202,7 +202,7 @@ describe('creating a dyad census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'DyadCensus',
-      label: { 'en-US': 'Dyad Census #2' },
+      label: 'Dyad Census #2',
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {

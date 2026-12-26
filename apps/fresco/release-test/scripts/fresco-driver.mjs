@@ -341,9 +341,13 @@ export async function uploadProtocol(
   { timeoutMs = 60_000 } = {},
 ) {
   const input = page.locator('input[type=file]').first();
-  const opener = page.getByRole('button', { name: /Import protocol/i }).first();
-  // The dashboard keeps the dropzone behind a button; the setup wizard's step
-  // shows it outright. Which of the two is there is not known until the page
+  // "Import protocols" in Fresco 4, whose page kept the dropzone behind it.
+  const opener = page
+    .getByRole('button', { name: /^Import( protocols)?$/i })
+    .first();
+  // The list of protocols and the setup wizard's step have the input in the
+  // page from the start; Fresco 4's dashboard adds it when the button is
+  // pressed. Which of the two is there is not known until the page
   // has hydrated, and a freshly booted container takes its time over the first
   // render of a route — so both are waited for together rather than one being
   // assumed and the other timing out.

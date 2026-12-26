@@ -36,6 +36,8 @@ import {
   type StepChangeHandler,
   type SyncHandler,
   getLastAvailableAuthoredStageIndex,
+  interviewDate,
+  interviewLanguageAtOpening,
   useContentLocaleIn,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
@@ -558,6 +560,16 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
       const lastAvailableStage = getLastAvailableAuthoredStageIndex(
         protocol.protocol,
         session.network,
+        interviewDate(session.finishedAt),
+        {
+          interviewId: session.id,
+          protocolName: protocol.protocol.name,
+          interviewLanguage: interviewLanguageAtOpening({
+            interviewId: session.id,
+            localization: protocol.protocol.localization,
+            requestedLocales,
+          }),
+        },
       );
       const hasNoAvailableAuthoredStage =
         lastAvailableStage === undefined && protocol.protocol.stages.length > 0;
@@ -616,6 +628,7 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
     getAuthorizedInterviewId,
     setAuthorizedInterviewId,
     reviewRequested,
+    requestedLocales,
     isLiveRoute,
     writeStates,
   ]);
@@ -845,7 +858,7 @@ function LoadFailure({
         floating
         spacing="lg"
         shadow="lg"
-        className="flex flex-col items-center gap-4 text-center"
+        className="flex flex-col items-center text-center"
       >
         <Heading level="h1">{heading}</Heading>
         <Paragraph>{body}</Paragraph>

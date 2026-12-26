@@ -31,6 +31,9 @@ export type StageSectionStatus =
  * wrong with it that nothing on the page already says. Where that list is
  * DRAWN — beside the form, above it, in an inspector, or nowhere — belongs to
  * the host, which owns the page the editor sits in.
+ *
+ * A section inside another section is not in this list: its fields and their
+ * problems count towards the section around it.
  */
 export type StageSection = Readonly<{
   /** The DOM id of the section's own element, for `focusStageSection`. */
@@ -57,6 +60,11 @@ export type StageSection = Readonly<{
    * that unlocks the rest.
    */
   problems: readonly string[];
+  /**
+   * The fields on the page in this section, as a host names them: where the
+   * value is in the stage (`prompts`, `behaviours.minNodes`), and the label.
+   */
+  fields: readonly Readonly<{ name: string; label: string }>[];
 }>;
 
 /**
@@ -86,6 +94,21 @@ export type StageProblemsStore = Readonly<{
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => readonly string[];
   getServerSnapshot: () => readonly string[];
+}>;
+
+/**
+ * The undo history of the open stage editor: every change the researcher has
+ * made since the stage was opened or last saved, in steps. A host draws Undo
+ * and Redo from `getSnapshot`, and calls `undo` and `redo`, which answer
+ * whether anything was changed. A read-only editor has nothing to step
+ * through.
+ */
+export type StageHistoryStore = Readonly<{
+  subscribe: (listener: () => void) => () => void;
+  getSnapshot: () => Readonly<{ canUndo: boolean; canRedo: boolean }>;
+  getServerSnapshot: () => Readonly<{ canUndo: boolean; canRedo: boolean }>;
+  undo: () => boolean;
+  redo: () => boolean;
 }>;
 
 /** Whether the editor may write to the stage yet: see `StageEditorActionContext`. */
@@ -120,7 +143,7 @@ export type StageEditorActionContext = Readonly<{
    *
    * The slot is called inside the form's own provider, so chrome rendered here
    * can subscribe to this and draw the list wherever the host's page has room
-   * for it — the package draws no list of its own.
+   * for it, as `stagePage/StageEditorChrome` does.
    */
   sections: StageSectionsStore;
   /** The refusals no section answers for: the other half of `sections`. */
@@ -137,6 +160,8 @@ export type StageEditorActionContext = Readonly<{
    * like the rest. No section answers for them, so a host lists them itself.
    */
   elsewhere: StageElsewhereStore;
+  /** Undo and Redo over the changes that the researcher has made here. */
+  history: StageHistoryStore;
 }>;
 
 export type StageEditorActions = (
@@ -182,12 +207,6 @@ export type StageEditorRegistry = {
  * to know how any of them is built.
  */
 export type StageEditorRegistryPart = Partial<StageEditorRegistry>;
-
-export function defineStageEditorRegistry<T extends StageEditorRegistry>(
-  registry: T,
-): T {
-  return registry;
-}
 
 export function missingStageEditors(
   registry: Partial<StageEditorRegistry>,

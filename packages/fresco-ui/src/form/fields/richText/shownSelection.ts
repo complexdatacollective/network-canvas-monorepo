@@ -7,7 +7,7 @@ import { type EditorView } from '@tiptap/pm/view';
  * moment ago. The browser changes the page's selection before the editor
  * reads it, so it is read from the page. Where the page still shows the
  * editor's own selection, that selection is the one shown: the page can draw
- * a selected element (a field, a logic block, a value) only as a range round
+ * a selected element (a field, a conditional section, a value) only as a range round
  * it, which read back as text would select the element's text in its place.
  * Null while the keyboard is somewhere else.
  */

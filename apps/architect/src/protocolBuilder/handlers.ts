@@ -19,6 +19,11 @@ import type {
 import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
 import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
+  ASSETS_SECTION,
+  SETTINGS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
+import {
   sectionReferenceAt,
   type SectionReference,
 } from '@codaco/protocol-builder-core/sections/references';
@@ -31,14 +36,8 @@ import {
   sectionShapeIssues,
   toSectionIssues,
 } from '@codaco/protocol-builder-core/sections/validation';
-import {
-  ASSETS_SECTION,
-  SETTINGS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '@codaco/protocol-builder/host/protocolSections';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
 import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
-import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
 import {
   deleteTypeAsync,
@@ -50,6 +49,7 @@ import {
   stagesRewrittenByDirection,
 } from '~/ducks/modules/protocol/setEdgeTypeDirection';
 import type { RootState } from '~/ducks/modules/root';
+import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import {
   getEntityTypeUsageHitsById,
@@ -127,6 +127,7 @@ export const ArchitectHandlers = (
                 document,
                 revision: state.revision,
                 holder,
+                reason: { kind: 'ownOtherTab' as const },
               };
             }
             revisions.acquire(input.sectionId);
@@ -280,7 +281,7 @@ export const ArchitectHandlers = (
               };
             }
             const retire = input.retire;
-            const { result } = yield* Effect.promise(() =>
+            const { result, changed } = yield* Effect.promise(() =>
               revisions.write(async () => {
                 const stepBefore = newestUndoStep(store);
                 const written = await submitSection(
@@ -307,13 +308,17 @@ export const ArchitectHandlers = (
                 issues: result.issues,
               });
             }
-            const after = revisions.read(input.sectionId);
-            if (after === undefined) {
+            // A write that leaves the interview's section empty removes it, so
+            // its revision is then the one of the removal.
+            const revision =
+              revisions.read(input.sectionId)?.revision ??
+              changed.get(input.sectionId);
+            if (revision === undefined) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
             }
-            complete(after.revision);
+            complete(revision);
             return {
-              revision: after.revision,
+              revision,
               ...(promoted === undefined ? {} : { promoted }),
             };
           }),
@@ -672,7 +677,7 @@ export const ArchitectHandlers = (
             yield* requireOpen(input.protocolId);
             const importRefusal = refusedCommitError(
               getProtocolLockState(store.getState()),
-              assetImportSurface(hasOpenNestedEditor()),
+              assetImportSurface(nestedDrafts.hasOpen()),
             );
             if (importRefusal !== null) {
               return {

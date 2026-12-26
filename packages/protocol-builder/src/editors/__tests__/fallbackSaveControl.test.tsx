@@ -26,10 +26,14 @@ vi.mock('../../fields/RichTextField.tsx', () => ({
 }));
 
 const READ_ONLY_REFUSAL =
-  'This stage is read-only, so your change was not made. Somebody else is editing it.';
+  'This stage is read-only, so your change was not made. Robin is editing this protocol.';
 
 const FAMILIES = [
-  { family: 'form', stageId: 'information-1', settleLabel: 'Rich Text' },
+  {
+    family: 'form',
+    stageId: 'information-1',
+    settleLabel: 'Create or edit content',
+  },
   {
     family: 'name generator',
     stageId: 'name-generator-1',

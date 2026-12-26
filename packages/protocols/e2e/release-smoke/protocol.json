@@ -91,7 +91,54 @@
             "component": "Toggle"
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "0122d363-ac28-541e-8362-04c33d8e1c63": {
         "name": "family member",
@@ -215,7 +262,54 @@
             ]
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -368,10 +462,7 @@
     {
       "id": "f368b301-a426-5ef7-aa1f-783e4267060d",
       "type": "LanguageChooser",
-      "label": {
-        "en-US": "Language",
-        "es": "Idioma"
-      },
+      "label": "Language",
       "title": {
         "en-US": "Choose a language",
         "es": "Elige un idioma"
@@ -380,22 +471,16 @@
     {
       "id": "92e1117d-5067-58f1-b956-e3cbe2c51f6e",
       "type": "Information",
-      "label": {
-        "en-US": "Welcome",
-        "es": "Bienvenida"
-      },
+      "label": "Welcome",
       "content": {
-        "en-US": "# Welcome\n\n# Release smoke\n\nThis short interview exercises every data write path. Today is {now}.",
-        "es": "# Bienvenida\n\n# Prueba de humo\n\nEsta breve entrevista pone a prueba todas las vías de escritura de datos. Hoy es {now}."
+        "en-US": "# Welcome\n\n# Release smoke\n\nThis short interview exercises every data write path. Today is {today}.",
+        "es": "# Bienvenida\n\n# Prueba de humo\n\nEsta breve entrevista pone a prueba todas las vías de escritura de datos. Hoy es {today}."
       }
     },
     {
       "id": "087490a6-a432-5b70-8e82-e7afb38db2f2",
       "type": "EgoForm",
-      "label": {
-        "en-US": "About you",
-        "es": "Sobre ti"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en-US": "# Introduction\n\nTell us about **you**.\n\n![](field:c9079860-d80d-5883-95d8-a0651ecb0e79)\n\n![](field:81135797-4a1b-5732-89af-c60b6fa9a438)",
@@ -423,10 +508,7 @@
     },
     {
       "id": "a3add452-aaf8-56ff-b022-e5d032908b21",
-      "label": {
-        "en-US": "Privacy",
-        "es": "Privacidad"
-      },
+      "label": "Privacy",
       "type": "Anonymisation",
       "explanationText": {
         "en-US": "# This interview uses enhanced privacy protection\n\nThis interview allows you to encrypt the names of the people you mention so that they cannot be seen by anyone but you - even the researchers running this study. \n\nTo use this feature, enter a passphrase below, and click the button.",
@@ -460,10 +542,7 @@
     {
       "id": "2576a148-0481-55b0-8c1b-10862d43aa63",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en-US": "Name people",
-        "es": "Nombra a personas"
-      },
+      "label": "Name people",
       "conditions": {
         "b7e79bd1-a882-47e9-843e-3a37691d39b8": {
           "rules": [
@@ -512,10 +591,7 @@
     {
       "id": "0f29c982-b213-5979-927b-35c328be4449",
       "type": "Sociogram",
-      "label": {
-        "en-US": "Place and connect",
-        "es": "Ubica y conecta"
-      },
+      "label": "Place and connect",
       "subject": {
         "entity": "node",
         "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
@@ -549,10 +625,7 @@
     {
       "id": "863b2c2e-6148-502d-ab6e-45c18705fa51",
       "type": "Information",
-      "label": {
-        "en-US": "Friendships",
-        "es": "Amistades"
-      },
+      "label": "Friendships",
       "content": {
         "en-US": "# Friendships\n\nYou will be asked about each pair of people you named.",
         "es": "# Amistades\n\nSe te preguntará por cada par de personas que nombraste."
@@ -561,10 +634,7 @@
     {
       "id": "05e2638c-07d2-57e2-85d8-c58d716538c7",
       "type": "DyadCensus",
-      "label": {
-        "en-US": "Friendships",
-        "es": "Amistades"
-      },
+      "label": "Friendships",
       "prompts": [
         {
           "id": "ad584752-caa8-57d3-94cc-ac099ff3931a",
@@ -580,10 +650,7 @@
     {
       "id": "c449a0b7-c849-5486-a78f-2423abcfae97",
       "type": "CategoricalBin",
-      "label": {
-        "en-US": "Context",
-        "es": "Contexto"
-      },
+      "label": "Context",
       "subject": {
         "entity": "node",
         "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
@@ -609,10 +676,7 @@
     {
       "id": "788c98ec-4645-594e-9f23-94a1755ea70e",
       "type": "AlterForm",
-      "label": {
-        "en-US": "Follow-up",
-        "es": "Seguimiento"
-      },
+      "label": "Follow-up",
       "subject": {
         "entity": "node",
         "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
@@ -651,10 +715,7 @@
     {
       "id": "bd887e02-6980-5bb2-ba85-c1c7558e6f7d",
       "type": "OrdinalBin",
-      "label": {
-        "en-US": "Closeness",
-        "es": "Cercanía"
-      },
+      "label": "Closeness",
       "subject": {
         "entity": "node",
         "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
@@ -971,10 +1032,7 @@
         }
       },
       "type": "FamilyPedigree",
-      "label": {
-        "en-US": "Family",
-        "es": "Familia"
-      },
+      "label": "Family",
       "subject": {
         "entity": "node",
         "types": ["0122d363-ac28-541e-8362-04c33d8e1c63"]
@@ -1050,10 +1108,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview",
-        "es": "Finalizar entrevista"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora."
@@ -1068,10 +1123,7 @@
       "id": "5f5818c7-5122-5b8f-99ea-dbd4f766c2a8",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Not Taking Part",
-        "es": "No participa"
-      },
+      "label": "Not Taking Part",
       "content": {
         "en-US": "# You Chose Not to Take Part\n\nThank you for your time. Because you chose not to take part in this study, the interview ends here. If you chose this by mistake, go back and change your answer. Otherwise, press Finish.",
         "es": "# Elegiste no participar\n\nGracias por tu tiempo. Como elegiste no participar en este estudio, la entrevista termina aquí. Si lo elegiste por error, vuelve atrás y cambia tu respuesta. De lo contrario, pulsa Finalizar."

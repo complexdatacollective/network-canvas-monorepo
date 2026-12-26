@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
   type StructuralCodebook,
-  TRUE_CASE,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -18,6 +18,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { whenMissing, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { resolveGenerationConfig } from '../config.ts';
@@ -89,7 +90,7 @@ const codebook = {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       variables: {
         [NAME]: { name: 'name', type: 'text', component: 'Text' },
         [K1]: { name: 'k1', type: 'boolean', component: 'Boolean' },
@@ -198,36 +199,6 @@ const codebook = {
 const field = (variable: string, prefix = '') =>
   ({ kind: 'field', fieldId: testId(`${prefix}field-${variable}`) }) as const;
 
-/** A logic block that shows `content` only while a value has no answer. */
-const whenMissing = (
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-    missing: content,
-    versions: [],
-    other: [],
-  },
-});
-
-/** A logic block that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
-
 const form = (content: ContentNodes, prefix = '') => {
   const asked = content.flatMap((node) =>
     node.kind === 'field'
@@ -278,7 +249,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, `${id}-`) },
@@ -306,7 +277,7 @@ const roster = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',
@@ -340,7 +311,7 @@ const rosterRows = (k2: readonly boolean[]): NcNode[] =>
 const alterForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, `${id}-`),
@@ -349,7 +320,7 @@ const alterForm = (id: string, content: ContentNodes): Stage =>
 const dyadCensus = (id: string): Stage =>
   ({
     id: testId(id),
-    label: en('Who knows whom'),
+    label: 'Who knows whom',
     type: 'DyadCensus',
     prompts: [
       {
@@ -364,7 +335,7 @@ const dyadCensus = (id: string): Stage =>
 const tieStrengthCensus = (id: string, edgeVariable: string): Stage =>
   ({
     id: testId(id),
-    label: en('How close'),
+    label: 'How close',
     type: 'TieStrengthCensus',
     prompts: [
       {
@@ -381,7 +352,7 @@ const tieStrengthCensus = (id: string, edgeVariable: string): Stage =>
 const alterEdgeForm = (id: string, content: ContentNodes): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, `${id}-`),
@@ -390,7 +361,7 @@ const alterEdgeForm = (id: string, content: ContentNodes): Stage =>
 const networkComposer = (id: string, edgeFields: string[]): Stage =>
   ({
     id: testId(id),
-    label: en('Compose'),
+    label: 'Compose',
     type: 'NetworkComposer',
     nodes: [
       {
@@ -422,7 +393,7 @@ const networkComposer = (id: string, edgeFields: string[]): Stage =>
 const sociogram = (id: string): Stage =>
   ({
     id: testId(id),
-    label: en('Sociogram'),
+    label: 'Sociogram',
     type: 'Sociogram',
     subject: { entity: 'node', types: [PERSON] },
     layout: LAYOUT,
@@ -571,7 +542,7 @@ describe('a value that people added from a data file may carry', () => {
   });
   const panel = panelMapping([X]);
   const hiddenWhenX = alterForm('alter', [
-    whenMissing(X, [field(U, 'alter-')]),
+    whenMissing('node', X, [field(U, 'alter-')]),
   ]);
 
   it('is not read as always missing where a column of the panel is mapped to it', () => {
@@ -641,7 +612,9 @@ describe('a value that a stage gives without a form is drawn without its own rul
     // where the Sociogram gives it.
     const stages = [
       nameGenerator('ng', [field(NAME, 'ng-')], 3),
-      alterForm('alter', [whenTrue(NEVER, [field(HIGHLIGHT, 'alter-')])]),
+      alterForm('alter', [
+        whenTrue('node', NEVER, [field(HIGHLIGHT, 'alter-')]),
+      ]),
       sociogram('s'),
     ];
     for (const network of networks(stages)) {
@@ -858,7 +831,9 @@ describe('a value that a later form asks again', () => {
         given: { [SAME_AS_K1]: true },
       }),
       nameGenerator('ng2', [field(NAME, 'ng2-'), field(SAME_AS_K1, 'ng2-')], 1),
-      alterForm('alter', [whenMissing(NEVER, [field(SAME_AS_K1, 'alter-')])]),
+      alterForm('alter', [
+        whenMissing('node', NEVER, [field(SAME_AS_K1, 'alter-')]),
+      ]),
     ];
     for (const network of networks(stages)) {
       const [first, second] = nodesOf(network) as [
@@ -1111,7 +1086,7 @@ describe('a unique answer held equal to a value that the prompt gives', () => {
   const quickAdd = (people: [number, number]): Stage =>
     ({
       id: testId('qa'),
-      label: en('Quick add'),
+      label: 'Quick add',
       type: 'NameGeneratorQuickAdd',
       subject: { entity: 'node', types: [PERSON] },
       quickAdd: SAME_AS_K1,

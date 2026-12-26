@@ -1,5 +1,6 @@
 import { invariant } from 'es-toolkit';
 
+import { localToday } from '@codaco/network-query';
 import {
   type ComponentType,
   CURRENT_SCHEMA_VERSION,
@@ -20,17 +21,18 @@ import {
   informationPageContent,
   type FinishMode,
   type FinishOutcome,
+  type FunctionUse,
   type Experiments,
   type LocalizedString,
   collectLocalizedStrings,
   CONTEXTUAL_VALUES,
   type ContextualBinding,
+  type DefinitionOwner,
   findBuiltInWordingProblems,
   hasSuppliedWording,
+  englishNodeLabelWording,
   isVariableId,
   messageText,
-  NODE_TYPE_SORT_KEY,
-  NOMINATION_ORDER_SORT_KEY,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
   suppliedStageSettingPaths,
@@ -115,7 +117,11 @@ import type {
   AssetBlockInput,
   CategoricalBinPromptEntry,
   ColumnMappingInput,
+  ConditionInput,
+  ConditionsInput,
+  DefinitionsEntry,
   DyadCensusPromptEntry,
+  DynamicAttributeInput,
   EdgeEntry,
   EdgeTypeEntry,
   FilterInput,
@@ -182,6 +188,11 @@ type VariableRef = {
   id: string;
 };
 
+/** A dynamic attribute, condition or use of a function in the codebook. */
+type DefinitionRef = {
+  id: string;
+};
+
 type NodeTypeHandle = {
   id: string;
   addVariable: (opts?: AddVariableInput) => VariableRef;
@@ -190,7 +201,7 @@ type NodeTypeHandle = {
    * the Label's text reads (`NodeLabelInput`).
    */
   setLabel: (label: NodeLabelInput) => void;
-  /** Gives the type the default Label again, which every type starts with. */
+  /** Gives the type the starting Label again, which every type starts with. */
   setDefaultLabel: () => void;
   setShape: (shape: NodeTypeEntry['shape']) => void;
   /** The custom shapes a shape may name as `custom:<shape id>`. */
@@ -571,18 +582,13 @@ const withRowIds = <Row extends object>(
   }));
 
 // A sort rule that names no node type sorts the stage's first node type,
-// unless it sorts by nomination order or by node type.
+// unless it sorts by a function, by a contextual attribute or by node type.
 const typedSortRules = (
   rules: readonly NodeTypeSortRuleInput[],
   nodeType: string,
 ): NodeTypeSortRuleEntry[] =>
   rules.map((rule): NodeTypeSortRuleEntry => {
-    if (rule.property === NOMINATION_ORDER_SORT_KEY && 'direction' in rule) {
-      return { property: NOMINATION_ORDER_SORT_KEY, direction: rule.direction };
-    }
-    if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
-      return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
-    }
+    if ('function' in rule || 'contextual' in rule) return rule;
     return { ...rule, type: rule.type ?? nodeType };
   });
 
@@ -590,6 +596,19 @@ const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   filter: F,
   scope: string,
 ) => ({ ...filter, rules: withRowIds(filter.rules, `${scope}/rules`) });
+
+/** The conditions of `owner`, a stage or an owner in the codebook, by id. */
+const conditionsWithRuleIds = (conditions: ConditionsInput, owner: string) =>
+  Object.fromEntries(
+    Object.entries(conditions).map(([key, condition]) => [
+      key,
+      withFilterRuleIds(condition, `${owner}/conditions/${key}`),
+    ]),
+  );
+
+/** The key of an owner of definitions: its type's id, `ego` or `interview`. */
+const definitionOwnerKey = (owner: DefinitionOwner): string =>
+  'type' in owner ? owner.type : owner.entity;
 
 /**
  * The variables whose values an entity that the builder creates answers. A
@@ -619,6 +638,7 @@ export class SyntheticInterview {
   private assets: Record<string, unknown>[] = [];
   private egoVariables = new Map<string, VariableEntry>();
   private layouts = new Map<string, { name: string }>();
+  private definitions = new Map<string, DefinitionsEntry>();
   private nodeTypeCounter = 0;
   private edgeTypeCounter = 0;
   private ordinalPromptCounter = 0;
@@ -668,7 +688,7 @@ export class SyntheticInterview {
       variables: new Map(),
     };
 
-    // Seed a "name" text variable, which the default Label shows, so
+    // Seed a "name" text variable, which the starting Label shows, so
     // generated initial nodes receive a realistic full name via
     // ValueGenerator. Without it, each node is labelled "Node" and its number.
     const nameVarId = this.variableIdFor(id, undefined);
@@ -842,6 +862,65 @@ export class SyntheticInterview {
 
     this.egoVariables.set(varId, entry);
     return { id: varId };
+  }
+
+  /** The definitions of `owner`, which must be in the codebook. */
+  private definitionsOf(owner: DefinitionOwner): DefinitionsEntry {
+    if (owner.entity === 'node' && !this.nodeTypes.has(owner.type)) {
+      throw new Error(`Node type "${owner.type}" not found`);
+    }
+    if (owner.entity === 'edge' && !this.edgeTypes.has(owner.type)) {
+      throw new Error(`Edge type "${owner.type}" not found`);
+    }
+    const key = definitionOwnerKey(owner);
+    let entry = this.definitions.get(key);
+    if (entry === undefined) {
+      entry = {
+        dynamicAttributes: new Map(),
+        conditions: new Map(),
+        functions: new Map(),
+      };
+      this.definitions.set(key, entry);
+    }
+    return entry;
+  }
+
+  /**
+   * Adds a dynamic attribute to a node type, an edge type, the participant or
+   * the interview. Its id is a UUID that the same calls give again; a rule
+   * names it by that id, and text by `dynamicValueNameFor`.
+   */
+  addDynamicAttribute(
+    owner: DefinitionOwner,
+    definition: DynamicAttributeInput,
+  ): DefinitionRef {
+    const { dynamicAttributes } = this.definitionsOf(owner);
+    const id = this.nextObjectId('dynamic-attribute');
+    dynamicAttributes.set(id, definition);
+    return { id };
+  }
+
+  /** Adds a condition that the dynamic attributes and Label of `owner` read. */
+  addCondition(
+    owner: DefinitionOwner,
+    condition: ConditionInput,
+  ): DefinitionRef {
+    const { conditions } = this.definitionsOf(owner);
+    const id = this.nextObjectId('condition');
+    conditions.set(id, condition);
+    return { id };
+  }
+
+  /**
+   * Adds a use of a function that the dynamic attributes, conditions and Label
+   * of `owner` read. The functions that a stage reads are the stage's own
+   * (`addStage`).
+   */
+  addFunction(owner: DefinitionOwner, use: FunctionUse): DefinitionRef {
+    const { functions } = this.definitionsOf(owner);
+    const id = this.nextObjectId('function');
+    functions.set(id, use);
+    return { id };
   }
 
   /**
@@ -1314,7 +1393,7 @@ export class SyntheticInterview {
     title?: TextInput;
     text?: TextInput;
     blocks?: AssetBlockInput[];
-    label?: TextInput;
+    label?: string;
     interviewScript?: string;
     skipLogic?: SkipLogicInput;
   }): InformationHandle {
@@ -1324,7 +1403,7 @@ export class SyntheticInterview {
     const entry: StageEntry = {
       id: stageId,
       type: 'Information',
-      label: opts?.label ?? title,
+      label: opts?.label ?? (typeof title === 'string' ? title : 'Information'),
       interviewScript: opts?.interviewScript,
       skipLogic: opts?.skipLogic,
       information: { title, text: opts?.text, blocks: opts?.blocks ?? [] },
@@ -1347,7 +1426,7 @@ export class SyntheticInterview {
     mode?: FinishMode;
     content?: TextInput;
     finishedContent?: TextInput;
-    label?: TextInput;
+    label?: string;
     outcome?: FinishOutcome;
     interviewScript?: string;
   }): FinishSessionHandle {
@@ -2691,9 +2770,15 @@ export class SyntheticInterview {
         }),
       );
 
+    // Each node type draws personal names for the attributes that the starting
+    // Label may show, whatever its own Label is, so giving a type a Label of
+    // its own moves none of its values.
     const codebook: StructuralCodebook = {
       node: Object.fromEntries(
-        [...this.nodeTypes].map(([id, entry]) => [id, { name: entry.name }]),
+        [...this.nodeTypes].map(([id, entry]) => [
+          id,
+          withDefaultNodeLabel({ name: entry.name }),
+        ]),
       ),
       edge: Object.fromEntries(
         [...this.edgeTypes].map(([id, entry]) => [id, { name: entry.name }]),
@@ -2703,7 +2788,10 @@ export class SyntheticInterview {
     return {
       codebook,
       valueGen: new ValueGenerator(this.seed, today),
-      config: resolveGenerationConfig({ today }),
+      config: resolveGenerationConfig({
+        today,
+        interviewDate: localToday(),
+      }),
       usedRosterUids: new Set(),
       externalData: undefined,
       respectSkipLogicAndFiltering: false,
@@ -3174,6 +3262,45 @@ export class SyntheticInterview {
       }));
   }
 
+  /**
+   * What the owner with this key defines, as the codebook stores it: only the
+   * kinds of definition that it has.
+   */
+  private buildDefinitions(ownerKey: string): {
+    dynamicAttributes?: Record<string, unknown>;
+    conditions?: Record<string, unknown>;
+    functions?: Record<string, FunctionUse>;
+  } {
+    const entry = this.definitions.get(ownerKey);
+    if (entry === undefined) return {};
+    const { dynamicAttributes, conditions, functions } = entry;
+    return {
+      ...(dynamicAttributes.size > 0 && {
+        dynamicAttributes: Object.fromEntries(
+          [...dynamicAttributes].map(([id, definition]) => [
+            id,
+            definition.type === 'categorical'
+              ? {
+                  ...definition,
+                  options: definition.options.map((option) => ({
+                    ...option,
+                    label: this.localized(option.label),
+                  })),
+                }
+              : definition,
+          ]),
+        ),
+      }),
+      ...(conditions.size > 0 && {
+        conditions: conditionsWithRuleIds(
+          Object.fromEntries(conditions),
+          ownerKey,
+        ),
+      }),
+      ...(functions.size > 0 && { functions: Object.fromEntries(functions) }),
+    };
+  }
+
   private buildCodebook() {
     const node: Record<string, unknown> = {};
     for (const [id, entry] of this.nodeTypes) {
@@ -3190,25 +3317,31 @@ export class SyntheticInterview {
         shape: entry.shape,
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
+        ...this.buildDefinitions(id),
       };
-      // A node type is labelled by the default Label unless it was given
-      // its own.
+      // A node type is given the starting Label unless it was given its
+      // own. Written in English in the default language, as the finish
+      // stage's text is: this package cannot read the interview's
+      // catalogues.
       const { label } = entry;
       node[id] =
         label === undefined
-          ? withDefaultNodeLabel(definition)
+          ? withDefaultNodeLabel(
+              definition,
+              englishNodeLabelWording(this.localization.defaultLocale),
+            )
           : {
               ...definition,
               label: this.localized(label.text),
               ...(label.conditions && {
-                conditions: Object.fromEntries(
-                  Object.entries(label.conditions).map(([key, condition]) => [
-                    key,
-                    withFilterRuleIds(condition, `${id}/conditions/${key}`),
-                  ]),
-                ),
+                conditions: {
+                  ...definition.conditions,
+                  ...conditionsWithRuleIds(label.conditions, id),
+                },
               }),
-              ...(label.functions && { functions: label.functions }),
+              ...(label.functions && {
+                functions: { ...definition.functions, ...label.functions },
+              }),
             };
     }
 
@@ -3228,23 +3361,34 @@ export class SyntheticInterview {
         }
         edgeEntry.variables = variables;
       }
+      Object.assign(edgeEntry, this.buildDefinitions(id));
       edge[id] = edgeEntry;
     }
 
-    // Build ego codebook if ego variables exist
+    // The participant and the interview are in the codebook only when they have
+    // something in it.
     let ego: { variables: Record<string, Record<string, unknown>> } | undefined;
-    if (this.egoVariables.size > 0) {
+    if (this.egoVariables.size > 0 || this.definitions.has('ego')) {
       const variables: Record<string, Record<string, unknown>> = {};
       for (const [varId, varEntry] of this.egoVariables) {
         variables[varId] = this.buildVariable(varEntry);
       }
-      ego = { variables };
+      ego = { variables, ...this.buildDefinitions('ego') };
     }
+    const interview = this.definitions.has('interview')
+      ? this.buildDefinitions('interview')
+      : undefined;
 
     const layouts =
       this.layouts.size > 0 ? Object.fromEntries(this.layouts) : undefined;
 
-    return { node, edge, ego, ...(layouts && { layouts }) };
+    return {
+      node,
+      edge,
+      ego,
+      ...(interview && { interview }),
+      ...(layouts && { layouts }),
+    };
   }
 
   private buildPrompt(prompt: PromptEntry): Record<string, unknown> {
@@ -3262,13 +3406,12 @@ export class SyntheticInterview {
       built.sortOrder = withRowIds(prompt.sortOrder, `${prompt.id}/sortOrder`);
     }
     if ('bucketSortOrder' in prompt && prompt.bucketSortOrder) {
-      built.bucketSortOrder = withRowIds(
-        prompt.bucketSortOrder,
-        `${prompt.id}/bucketSortOrder`,
-      );
+      built.bucketSortOrder = withRowIds<
+        (typeof prompt.bucketSortOrder)[number]
+      >(prompt.bucketSortOrder, `${prompt.id}/bucketSortOrder`);
     }
     if ('binSortOrder' in prompt && prompt.binSortOrder) {
-      built.binSortOrder = withRowIds(
+      built.binSortOrder = withRowIds<(typeof prompt.binSortOrder)[number]>(
         prompt.binSortOrder,
         `${prompt.id}/binSortOrder`,
       );
@@ -3297,7 +3440,7 @@ export class SyntheticInterview {
    */
   private informationContent(
     { title, text, blocks }: NonNullable<StageEntry['information']>,
-    label: TextInput,
+    label: string,
   ): LocalizedString | undefined {
     const content = informationPageContent(
       [
@@ -3429,9 +3572,9 @@ export class SyntheticInterview {
    */
   private defaultFinishStage(): Record<string, unknown> {
     const id = syntheticObjectId(`protocol-${this.seed}/default-finish-stage`);
-    const fields = defaultFinishSessionFields(this.localization);
+    const { label, ...fields } = defaultFinishSessionFields(this.localization);
     const { defaultLocale } = this.localization;
-    for (const field of ['label', 'content', 'finishedContent'] as const) {
+    for (const field of ['content', 'finishedContent'] as const) {
       if (fields[field][defaultLocale] === undefined) {
         fields[field] = {
           ...fields[field],
@@ -3444,6 +3587,7 @@ export class SyntheticInterview {
         id,
         type: 'FinishSession',
         mode: 'confirmation',
+        label: label === '' ? DEFAULT_FINISH_SESSION_TEXT.en.label : label,
         ...fields,
         outcome: 'completed',
       },
@@ -3475,7 +3619,7 @@ export class SyntheticInterview {
     const config: Record<string, unknown> = {
       id: stage.id,
       type: stage.type,
-      label: this.localized(stage.label),
+      label: stage.label,
     };
 
     if (stage.interviewScript !== undefined) {
@@ -3497,12 +3641,7 @@ export class SyntheticInterview {
     }
 
     if (stage.conditions) {
-      config.conditions = Object.fromEntries(
-        Object.entries(stage.conditions).map(([key, condition]) => [
-          key,
-          withFilterRuleIds(condition, `${stage.id}/conditions/${key}`),
-        ]),
-      );
+      config.conditions = conditionsWithRuleIds(stage.conditions, stage.id);
     }
 
     if (stage.functions) {

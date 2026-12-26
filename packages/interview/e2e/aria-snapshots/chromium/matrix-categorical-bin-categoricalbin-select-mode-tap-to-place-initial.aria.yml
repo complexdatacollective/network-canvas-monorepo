@@ -12,7 +12,6 @@
   - navigation "Interview navigation":
     - button "Alice" [pressed]
     - button "Bob"
-    - text: Collapse drawer
     - toolbar "Interview controls":
       - group "Move through the interview":
         - button "Previous Step" [disabled]

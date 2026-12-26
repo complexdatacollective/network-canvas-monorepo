@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
-import { testVariableId } from '../../testing/testId.ts';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+
 import type { ValidationMap } from '../variableValidation.ts';
 import VariableValidationEditor from './VariableValidationEditor.tsx';
 
@@ -136,14 +137,14 @@ export const CategoricalLikeTheMockup: Story = {
     const canvas = within(canvasElement);
 
     await expect(
-      canvas.getByRole('checkbox', { name: 'Required answer' }),
+      canvas.getByRole('checkbox', { name: 'Required' }),
     ).toBeChecked();
     const maximum = canvas.getByRole('spinbutton', {
-      name: 'Maximum selection',
+      name: 'Maximum number selected',
     });
     await expect(maximum).toBeDisabled();
     await userEvent.click(
-      canvas.getByRole('checkbox', { name: 'Maximum selection' }),
+      canvas.getByRole('checkbox', { name: 'Maximum number selected' }),
     );
     await expect(maximum).toBeEnabled();
   },
@@ -210,7 +211,7 @@ export const ComparisonWithAnUnavailableTarget: Story = {
     });
     await expect(picker).not.toHaveAttribute('aria-disabled');
     await userEvent.click(picker);
-    const list = within(document.body).getByRole('listbox');
+    const list = await within(document.body).findByRole('listbox');
     await expect(
       within(list).getByRole('option', { name: /^Ceiling/ }),
     ).toHaveAttribute('aria-disabled', 'true');
@@ -221,8 +222,8 @@ export const ComparisonWithAnUnavailableTarget: Story = {
 };
 
 /**
- * No other attribute of the same type: one sentence takes the place of the
- * comparison rows.
+ * No other attribute of the same type: the comparison rules are listed, and
+ * cannot be switched on.
  */
 export const NoCandidate: Story = {
   args: {
@@ -233,14 +234,18 @@ export const NoCandidate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
+    const sameValue = canvas.getByRole('checkbox', {
+      name: 'Must have the same value as another attribute',
+    });
+    await expect(sameValue).toBeVisible();
+    await expect(sameValue).toHaveAttribute('aria-disabled', 'true');
+    // In place of its picker, a rule must not say that there is nothing to
+    // choose from: the disabled control is enough.
     await expect(
-      canvas.getByText(
-        'No other attribute of this type exists to compare against.',
-      ),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole('checkbox', { name: 'Same as another attribute' }),
-    ).toBeNull();
+      canvas.getByRole('combobox', {
+        name: /^Must have the same value as another attribute/,
+      }),
+    ).toHaveAttribute('aria-disabled', 'true');
     const minimum = canvas.getByRole('spinbutton', {
       name: 'Minimum text length',
     });
@@ -252,7 +257,7 @@ export const NoCandidate: Story = {
 };
 
 /**
- * A text attribute's Email address and Text pattern rules. A pattern asks for
+ * A text attribute's email and regular expression rules. A pattern asks for
  * its regular expression and the two sentences the participant reads.
  */
 export const TextPatternAndEmail: Story = {
@@ -272,13 +277,13 @@ export const TextPatternAndEmail: Story = {
     const canvas = within(canvasElement);
 
     await expect(
-      canvas.getByRole('checkbox', { name: 'Email address' }),
+      canvas.getByRole('checkbox', { name: 'Must be a valid email address' }),
     ).toBeChecked();
     await expect(
       canvas.getByRole('textbox', { name: 'Regular expression' }),
     ).toHaveValue('^[A-Z]{2}[0-9]{4}$');
     await userEvent.click(
-      canvas.getByRole('checkbox', { name: 'Text pattern' }),
+      canvas.getByRole('checkbox', { name: 'Must match a regular expression' }),
     );
     await expect(
       canvas.queryByRole('textbox', { name: 'Regular expression' }),

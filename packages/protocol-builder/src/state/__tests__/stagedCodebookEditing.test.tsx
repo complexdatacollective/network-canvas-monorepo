@@ -26,7 +26,7 @@ const inventPlace = async (
   stage: 'moveTheStage' | 'keepTheStage',
 ) => {
   await harness.user.click(
-    await screen.findByRole('button', { name: 'Create new node type' }),
+    await screen.findByRole('button', { name: 'Create new' }),
   );
   await harness.user.type(
     await screen.findByRole('textbox', { name: 'Node type name' }),

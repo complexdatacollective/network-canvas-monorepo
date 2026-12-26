@@ -1,10 +1,9 @@
-import { Fragment, useId, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import Hint from '@codaco/fresco-ui/form/Hint';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   decimalPlaces,
@@ -127,13 +126,6 @@ type VariableValidationEditorProps = Readonly<{
 }>;
 
 const messages = defineMessages({
-  noOtherAttributeOfThisType: {
-    id: 'protocolBuilder.variableValidation.noOtherAttributeOfThisType',
-    defaultMessage:
-      'No other attribute of this type exists to compare against.',
-    description:
-      'Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. "Attribute" is a codebook variable.',
-  },
   everyComparableAttributeWouldMakeThis: {
     id: 'protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis',
     defaultMessage:
@@ -144,9 +136,9 @@ const messages = defineMessages({
   thisAttributeHasOnlyPossibleValues: {
     id: 'protocolBuilder.variableValidation.uniqueValueCount',
     defaultMessage:
-      '{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Unique value’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}',
+      '{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Must be unique’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}',
     description:
-      'Shown beneath the "Unique value" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Unique value’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers.',
+      'Shown beneath the "Must be unique" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Must be unique’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers.',
   },
 });
 
@@ -353,7 +345,6 @@ export default function VariableValidationEditor({
   dateBounds,
 }: VariableValidationEditorProps) {
   const intl = useAppIntl();
-  const editorId = useId();
   /**
    * What is in each number box, while it differs from what the map holds.
    *
@@ -609,7 +600,7 @@ export default function VariableValidationEditor({
    * Why a pattern rule's expression cannot be read, if it cannot. Said under
    * the box that the expression is typed in (`PatternRuleFields`), which it
    * marks as invalid, not under the rule: the rule's hint and error message
-   * lie between the two, and in a field's settings popover the rule's foot is
+   * lie between the two, and in a field's settings the rule's foot is
    * out of view while the researcher types.
    */
   const regexIssueFor = (ruleKey: string): string | undefined =>
@@ -666,7 +657,7 @@ export default function VariableValidationEditor({
     const hostReason = unavailableRules?.[ruleKey];
     if (hostReason !== undefined) return hostReason;
     if (isUnavailable) {
-      // With no other attribute of the type, the list says so once.
+      // With no other attribute of the type, the disabled checkbox is enough.
       return candidateIds.length === 0
         ? undefined
         : intl.formatMessage(messages.everyComparableAttributeWouldMakeThis);
@@ -721,26 +712,9 @@ export default function VariableValidationEditor({
     );
   };
 
-  const noTargetHintId = `${editorId}-no-other-attribute`;
-  const firstComparison = options.find(({ value: ruleKey }) =>
-    isValidationWithListValue(ruleKey),
-  )?.value;
-
   const ruleRow = ({ value: ruleKey, label }: ValidationOption) => {
     const isOn = holdsRule(value, ruleKey);
     const takesTarget = isValidationWithListValue(ruleKey);
-    // With nothing to compare against, the six comparison rows say nothing
-    // that one sentence does not say better. A rule that is already on is
-    // still drawn, so that it can be switched off.
-    if (takesTarget && candidateIds.length === 0 && !isOn) {
-      return ruleKey === firstComparison ? (
-        <div key={ruleKey} className="mb-0.5 py-1.5 last:mb-0">
-          <Hint id={noTargetHintId}>
-            {intl.formatMessage(messages.noOtherAttributeOfThisType)}
-          </Hint>
-        </div>
-      ) : null;
-    }
     const isUnavailable =
       !isOn &&
       ((Object.hasOwn(unavailableRules ?? {}, ruleKey) &&
@@ -788,8 +762,6 @@ export default function VariableValidationEditor({
         issues={issuesFor(ruleKey)}
         {...(control === undefined ? {} : { control })}
         onToggle={toggleRule}
-        {...(takesTarget &&
-          candidateIds.length === 0 && { describedBy: noTargetHintId })}
       >
         {isValidationWithPatternValue(ruleKey) ? (
           <PatternRuleFields
@@ -859,6 +831,16 @@ export type DateBounds = Readonly<{
   issues: ParameterIssues;
   onChange(bound: 'min' | 'max', value: string | undefined): void;
 }>;
+
+/**
+ * The bounds of a date picker in a Validation section, which has a switch.
+ * Switching the section off removes both bounds with the rules.
+ */
+export type ClearableDateBounds = DateBounds &
+  Readonly<{
+    /** Removes both bounds. Answers whether they were removed. */
+    onClear(): boolean | Promise<boolean>;
+  }>;
 
 const DATE_BOUND_ROWS = [
   {

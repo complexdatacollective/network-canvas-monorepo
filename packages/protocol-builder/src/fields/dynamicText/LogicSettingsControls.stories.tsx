@@ -2,131 +2,101 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type {
-  Codebook,
-  DynamicValueRole,
-  DynamicValueSiteContext,
-} from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import { Button } from '@codaco/fresco-ui/Button';
+import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
-import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
+import { chooseOption } from '../../testing/chooseOptionStories.ts';
+import { expectLevel } from '../../testing/layoutStories.ts';
 import {
-  DynamicTextEnvironmentContext,
-  type EditorOwner,
-  EditorOwnerContext,
-  type TextDefinitions,
-} from './editorEnvironment.ts';
-import { functionsOf } from './functionCatalog.ts';
-import type { LogicBlockState } from './logicBlockModel.ts';
-import { LogicSettingsControls } from './LogicSettingsControls.tsx';
-import { useEditorEnvironment } from './useEditorEnvironment.ts';
+  casesByRules,
+  expectNotClipped,
+  linesOf,
+  PERSON_SCOPE,
+  EDIT_SHORT_RULE,
+  rulesIn,
+  SHORT_RULE,
+} from '../../testing/logicStories.ts';
+import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
+import { conditionalTextOf } from './conditionalTextModel.ts';
+import type { LogicState } from './logicModel.ts';
+import type { LogicKind } from './logicOptions.ts';
+import {
+  LogicKindChoice,
+  LogicSettingsControls,
+} from './LogicSettingsControls.tsx';
 
-const PERSON = testTypeId('person');
-const KNOWN = testId('story/condition/known');
-const NODE_VARIABLES = {
-  [testVariableId('name')]: { name: 'Name', type: 'text' },
-  [testVariableId('age')]: { name: 'Age', type: 'number' },
-} as const;
-const CODEBOOK: Codebook = {
-  node: {
-    [PERSON]: nodeTypeFixture({ name: 'Person', variables: NODE_VARIABLES }),
-  },
-};
+type HarnessProps = Readonly<{
+  /** The logic that the settings open with, in place of cases by rules. */
+  initial?: LogicState;
+  /** How many cases there are, each with its rules. */
+  cases?: number;
+  /** How many rules each case has; none for logic just put in. */
+  rules?: number;
+  /** The width of the settings, in rem. */
+  width?: number;
+  /** Whether the logic can be changed, not only read. */
+  changesLogic?: boolean;
+  /** Whether each case has a field for what it gives. */
+  withContent?: boolean;
+  /** Whether the settings are drawn in a dialog, which scrolls. */
+  inDialog?: boolean;
+}>;
 
-/** An “If … else” whose one condition version has no rules yet. */
-const AN_IF: LogicBlockState = {
-  option: 'if',
-  conditionVersions: [{ conditionId: KNOWN, when: 'met' }],
-  value: undefined,
-  answerKeys: [],
-};
+/** Stands for what a case gives. */
+const valueField = (key: string) => (
+  <InputField name={`value-${key}`} aria-label={`Value of ${key}`} />
+);
 
-/** The controls, in the environment of a text about a Person node. */
-function Controls({
-  definitions,
-  readOnly,
-}: Readonly<{ definitions: TextDefinitions; readOnly: boolean }>) {
-  const context: DynamicValueSiteContext = {
-    roles: new Set<DynamicValueRole>(['node']),
-    entityTypeOf: () => PERSON,
-    variablesFor: () => NODE_VARIABLES,
-    functions: functionsOf(definitions.functions),
-  };
-  const { environment } = useEditorEnvironment({
-    site: {
-      context,
-      conditions: {
-        values: definitions.conditions,
-        codebook: CODEBOOK,
-        subject: { entity: 'node', type: PERSON },
-        allowEgoRules: false,
-      },
-    },
-    locale: 'en',
-    readOnly,
-  });
-  const [state, setState] = useState<LogicBlockState>(AN_IF);
-  return (
-    <DynamicTextEnvironmentContext value={environment}>
-      <LogicSettingsControls
-        name="story-logic"
-        subject="content"
-        state={state}
-        apply={setState}
-      />
-      <output data-testid="logic">{JSON.stringify(state)}</output>
-    </DynamicTextEnvironmentContext>
-  );
-}
-
-/** A rule that the condition of `AN_IF` has where its rules are only read. */
-const KNOWN_RULES = {
-  [KNOWN]: {
-    about: 'node',
-    rules: [
-      {
-        id: testId('story/rule/name'),
-        type: 'node',
-        options: {
-          type: PERSON,
-          attribute: testVariableId('name'),
-          operator: 'EXISTS',
-        },
-      },
-    ],
-  },
-};
-
+/** The settings of logic, as a dynamic attribute has them: no text editor. */
 function Harness({
-  readOnly = false,
-  definitionsOnlyRead = false,
-}: Readonly<{ readOnly?: boolean; definitionsOnlyRead?: boolean }>) {
-  const [definitions, setDefinitions] = useState<TextDefinitions>({
-    conditions: definitionsOnlyRead ? KNOWN_RULES : { [KNOWN]: { rules: [] } },
-    functions: {},
-  });
-  // Where the owner's definitions are only read, it cannot write them.
-  const owner: EditorOwner = definitionsOnlyRead
-    ? { owner: { kind: 'stage' }, definitions }
-    : {
-        owner: { kind: 'stage' },
-        definitions,
-        writeDefinitions: (update) => setDefinitions(update),
-      };
+  initial,
+  cases = 1,
+  rules = 1,
+  width = 36,
+  changesLogic = true,
+  withContent = false,
+  inDialog = false,
+}: HarnessProps) {
+  const [{ state: first, conditions }] = useState(() =>
+    casesByRules(cases, rules),
+  );
+  const [state, setState] = useState<LogicState>(initial ?? first);
+  const settings = (
+    <LogicSettingsControls
+      name="story-logic"
+      subject="wording"
+      state={state}
+      apply={(next) => setState(next)}
+      keys={conditionalTextOf(state, 'en').keys}
+      {...(withContent && {
+        content: valueField,
+      })}
+    />
+  );
   return (
-    <ProtocolLocalizationProvider
-      localization={{ defaultLocale: 'en', locales: ['en'] }}
+    <TextEnvironmentStoryHost
+      scope={PERSON_SCOPE}
+      initialConditions={conditions}
+      changesLogic={changesLogic}
     >
-      <DialogProvider>
-        <EditorOwnerContext value={owner}>
-          <div className="max-w-xl p-8">
-            <Controls definitions={definitions} readOnly={readOnly} />
+      {inDialog ? (
+        <Dialog open title="Dynamic attribute" footer={<Button>Save</Button>}>
+          {settings}
+        </Dialog>
+      ) : (
+        <div className="max-w-full p-4">
+          <div className="max-w-full" style={{ width: `${width}rem` }}>
+            {settings}
           </div>
-        </EditorOwnerContext>
-      </DialogProvider>
-    </ProtocolLocalizationProvider>
+        </div>
+      )}
+      <output data-testid="logic" hidden>
+        {JSON.stringify(state)}
+      </output>
+    </TextEnvironmentStoryHost>
   );
 }
 
@@ -137,7 +107,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The one editor of logic and its rules, which the settings of a logic block and of inline logic both draw: the logic (“If … else”, “If not … else”, a version for each answer, or wording for singular or plural numbers), the rules of each case of an “If”, with “Add else if”, or the attribute whose answers or number the logic reads.',
+          'The settings that conditional text, conditional sections and dynamic attributes share: what the cases depend on, a row for each case, and “Add case”. They need no text editor around them. A row can have a place for what its case gives, beside what selects it where there is room.',
       },
     },
   },
@@ -148,67 +118,326 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/**
- * An “If … else”: its rules, and “Add else if”, which adds a case with a
- * condition of its own.
- */
-export const AnIfWithAnElseIf: Story = {
+const rowsOf = (canvasElement: HTMLElement) =>
+  Array.from(
+    canvasElement.ownerDocument.querySelectorAll<HTMLElement>(
+      '[data-logic-case]',
+    ),
+  );
+
+/** “Add case” adds a case with rules of its own, before “Otherwise”. */
+export const CasesByRules: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole('combobox', { name: /Logic/ }),
-    ).toHaveTextContent('If … else');
+      await canvas.findByRole('combobox', { name: /Cases depend on/ }),
+    ).toHaveTextContent('Rules');
+    await expect(
+      canvas.getByRole('button', { name: EDIT_SHORT_RULE }),
+    ).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Add else if' }));
-    await waitFor(async () => {
-      const state = JSON.parse(
-        canvas.getByTestId('logic').textContent ?? '{}',
-      ) as LogicBlockState;
-      await expect(state.conditionVersions).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: 'Add case' }));
+    await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(3));
+    const [, added, last] = rowsOf(canvasElement);
+    await expect(added).toHaveTextContent('Else if');
+    await expect(last).toHaveTextContent('Otherwise');
+    // Said, but not as a problem: the case was added a moment ago.
+    await expect(canvas.getByText('Add at least one rule.')).not.toHaveClass(
+      'text-destructive-ink',
+    );
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove case 2' }),
+    );
+    await waitFor(() => expect(rowsOf(canvasElement)).toHaveLength(2));
+    // The keyboard goes to the case before it.
+    await waitFor(() =>
+      expect(rowsOf(canvasElement)[0]).toContainElement(
+        canvasElement.ownerDocument.activeElement as HTMLElement | null,
+      ),
+    );
+  },
+};
+
+/**
+ * With an answer, each answer has a case that can be removed and added
+ * again, in the order that the attribute has them. “Not known” is last.
+ */
+export const CasesByAnswer: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await chooseOption(
+      canvasElement,
+      await canvas.findByRole('combobox', { name: /Cases depend on/ }),
+      /^An answer/,
+    );
+    const names = () =>
+      rowsOf(canvasElement).map((row) => row.textContent?.trim());
+    const all = ['Part time', 'Full time', 'Any other answer', 'Not known'];
+    await waitFor(() => expect(names()).toEqual(all));
+    // Each answer has a case, so there is none to add.
+    await expect(canvas.queryByRole('button', { name: 'Add case' })).toBeNull();
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Remove the case: Part time' }),
+    );
+    await waitFor(() => expect(names()).toEqual(all.slice(1)));
+    await userEvent.click(canvas.getByRole('button', { name: 'Add case' }));
+    await userEvent.click(
+      await body.findByRole('menuitem', { name: 'Part time' }),
+    );
+    await waitFor(() => expect(names()).toEqual(all));
+  },
+};
+
+/**
+ * With a place for what each case gives, and no text editor around the
+ * settings: under the rules of the case, and starting where they start.
+ */
+export const CasesWithContent: Story = {
+  args: { cases: 2, width: 60, withContent: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const fields = await canvas.findAllByRole('textbox', { name: /^Value of/ });
+    await expect(fields).toHaveLength(3);
+    const [rule] = rulesIn(canvasElement);
+    const [field] = fields;
+    if (rule === undefined || field === undefined) throw new Error('No case');
+    const selects = rule.getBoundingClientRect();
+    // The box that is drawn round the text input.
+    const gives = field.parentElement?.getBoundingClientRect();
+    await expect(gives?.left).toBeCloseTo(selects.left, 0);
+    await expect(gives?.top).toBeGreaterThanOrEqual(selects.bottom);
+    // “If” is beside the rules, in a column of its own.
+    const [when] = canvas.getAllByRole('combobox', { name: /^When case/ });
+    await expect(when?.getBoundingClientRect().right).toBeLessThan(
+      selects.left,
+    );
+  },
+};
+
+/** In a narrow container, what a case gives is under what selects it. */
+export const CasesWithContentInANarrowContainer: Story = {
+  args: { cases: 2, width: 24, withContent: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [field] = await canvas.findAllByRole('textbox', {
+      name: /^Value of/,
     });
+    const [rule] = rulesIn(canvasElement);
+    if (rule === undefined || field === undefined) throw new Error('No case');
+    await expect(field.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      rule.getBoundingClientRect().bottom,
+    );
   },
 };
 
-/** Read-only: the logic is shown, and nothing can be added to it. */
-export const ReadOnly: Story = {
-  args: { readOnly: true },
+/** The widths, in rem, at which a short rule must stay on one line. */
+const WIDTHS = [20, 24, 28, 32, 36, 42, 43, 46, 52, 60] as const;
+
+/**
+ * A short rule is never broken in the middle, whatever the width of the
+ * settings: it goes under “If” before that.
+ */
+export const AShortRuleStaysOnOneLine: Story = {
+  render: () => (
+    <div>
+      {WIDTHS.map((width) => (
+        <div key={width} data-story-width={width}>
+          <Harness cases={2} rules={2} width={width} withContent />
+        </div>
+      ))}
+    </div>
+  ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole('combobox', { name: /Logic/ }),
-    ).toHaveTextContent('If … else');
-    await expect(
-      canvas.queryByRole('button', { name: 'Add else if' }),
-    ).toBeNull();
+    const rules = await waitFor(() => {
+      const found = rulesIn(canvasElement);
+      expect(found).toHaveLength(WIDTHS.length * 4);
+      return found;
+    });
+    for (const rule of rules) {
+      // The room of a narrow window is less than the widths ask for.
+      await expect(linesOf(rule)).toBe(1);
+    }
   },
 };
 
 /**
- * Where the owner's definitions are only read (an owner without
- * `writeDefinitions`, as in a pill's popover in Architect's translation
- * table, or the default Label's fixed logic), the text can still be edited
- * but its logic cannot: the logic and its rules are shown, and nothing
- * offers to change them.
+ * With more cases than fit, the dialog scrolls, and at its end the whole of
+ * “Add case” is in sight, with the ring that shows that it has focus.
  */
-export const DefinitionsOnlyRead: Story = {
-  args: { definitionsOnlyRead: true },
+export const ManyCasesInADialog: Story = {
+  args: { cases: 14, inDialog: true },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+      'dialog',
+      { name: 'Dynamic attribute' },
+    );
+    const scroller = await waitFor(() => {
+      const found = Array.from(
+        dialog.querySelectorAll<HTMLElement>('.scroll-area-viewport'),
+      ).find((each) => each.scrollHeight > each.clientHeight + 1);
+      if (found === undefined) throw new Error('Nothing scrolls');
+      return found;
+    });
+    scroller.scrollTop = scroller.scrollHeight;
+    const add = within(dialog).getByRole('button', { name: 'Add case' });
+    await waitFor(() => expectNotClipped(add));
+    // It is as high as the other buttons of the dialog, and a rule as high as
+    // the control that it is beside.
+    await expect(add.getBoundingClientRect().height).toBe(
+      within(dialog)
+        .getByRole('button', { name: 'Save' })
+        .getBoundingClientRect().height,
+    );
+    const rule = rulesIn(dialog)[0]?.parentElement?.parentElement;
+    const when = within(dialog).getByRole('combobox', {
+      name: 'When case 1 is shown',
+    });
+    await expect(rule?.getBoundingClientRect().height).toBe(
+      when.getBoundingClientRect().height,
+    );
+    await expect(rule?.getBoundingClientRect().top).toBe(
+      when.getBoundingClientRect().top,
+    );
+  },
+};
+
+/**
+ * What the cases depend on, and its attribute: side by side where there is room,
+ * and one above the other elsewhere, with the space between two fields.
+ */
+export const WhatTheCasesDependOn: Story = {
+  render: () => (
+    <div>
+      {[36, 60].map((width) => (
+        <div key={width} data-testid={`width-${width}`}>
+          <Harness width={width} />
+        </div>
+      ))}
+    </div>
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const logic = await canvas.findByRole('combobox', { name: /Logic/ });
-    await expect(logic).toHaveTextContent('If … else');
-    await expect(logic).toHaveAttribute('data-readonly');
-    // The rule is read from the owner's definitions.
-    await expect(await canvas.findByRole('listitem')).toHaveTextContent(/Name/);
-    for (const name of [/^Edit rule/, /^Delete rule/]) {
-      await expect(canvas.getByRole('button', { name })).toBeDisabled();
-    }
+    const fieldsIn = async (width: number) => {
+      const harness = await canvas.findByTestId(`width-${width}`);
+      const kind = within(harness).getByRole('combobox', {
+        name: /Cases depend on/,
+      });
+      await chooseOption(canvasElement, kind, /^An answer/);
+      await within(harness).findByRole('combobox', { name: /^Attribute/ });
+      const [first, second] = Array.from(
+        harness.querySelectorAll('[data-field-name^="story-logic-"]'),
+      ).map((field) => field.getBoundingClientRect());
+      if (!first || !second) throw new Error('No fields');
+      return { first, second };
+    };
+    const stacked = await fieldsIn(36);
+    await expect(stacked.second.top - stacked.first.bottom).toBe(32);
+    // One above the other, their controls start at the same place.
+    const [kind, attribute] = within(canvas.getByTestId('width-36'))
+      .getAllByRole('combobox')
+      .map((control) => control.getBoundingClientRect());
+    await expect(kind?.width).toBeGreaterThan(0);
+    await expect(attribute?.left).toBe(kind?.left);
+
+    const beside = await fieldsIn(60);
+    await expect(beside.second.left).toBeGreaterThan(beside.first.right);
+    await expect(beside.second.top).toBe(beside.first.top);
+    const row = canvas
+      .getByTestId('width-60')
+      .querySelector('[data-field-name="story-logic-logic"]')
+      ?.parentElement?.parentElement?.getBoundingClientRect();
+    await expect(row?.bottom).toBe(
+      Math.max(beside.first.bottom, beside.second.bottom),
+    );
+  },
+};
+
+/**
+ * An attribute that has been deleted: what is wrong is said under its control,
+ * and its label stays level with the control, as that of the kind does.
+ */
+export const ADeletedAttribute: Story = {
+  args: {
+    width: 60,
+    initial: {
+      kind: 'answers',
+      conditionVersions: [],
+      value: dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: testVariableId('deleted'),
+      }),
+      answerKeys: [],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await expect(
-      canvas.queryByRole('button', { name: 'Add else if' }),
-    ).toBeNull();
-    // Every control that could change a rule is disabled.
-    for (const button of canvas.queryAllByRole('button')) {
-      if (button.closest('[role="toolbar"]') !== null) continue;
-      await expect(button).toBeDisabled();
+      await canvas.findByText(
+        'This attribute is not available here. Choose another one.',
+      ),
+    ).toBeVisible();
+    for (const name of ['Cases depend on', 'Attribute']) {
+      await expectLevel(
+        canvas.getByText(name, { selector: 'label' }),
+        canvas.getByRole('combobox', { name: new RegExp(`^${name}`) }),
+      );
     }
+  },
+};
+
+/** Where the logic can only be read, nothing offers to change it. */
+export const OnlyRead: Story = {
+  args: { cases: 2, rules: 2, changesLogic: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const kind = await canvas.findByRole('combobox', {
+      name: /Cases depend on/,
+    });
+    await expect(kind).toHaveTextContent('Rules');
+    await expect(kind).toHaveAttribute('data-readonly');
+    // The rules are read, and no button is offered.
+    const rules = rulesIn(canvasElement);
+    await expect(rules).toHaveLength(4);
+    for (const rule of rules) await expect(rule).toHaveTextContent(SHORT_RULE);
+    await expect(canvas.queryByRole('button')).toBeNull();
+  },
+};
+
+function KindChoice() {
+  const [kind, setKind] = useState<LogicKind>();
+  return (
+    <TextEnvironmentStoryHost scope={PERSON_SCOPE}>
+      <div className="max-w-xl p-4">
+        <LogicKindChoice
+          name="story-kind"
+          subject="wording"
+          onChoose={setKind}
+        />
+      </div>
+      <output data-testid="kind">{kind ?? 'none'}</output>
+    </TextEnvironmentStoryHost>
+  );
+}
+
+/**
+ * The first question about logic just put in. The arrow keys reach each
+ * choice without choosing it; Enter does.
+ */
+export const ChoosingWhatTheCasesDependOn: Story = {
+  render: () => <KindChoice />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Cases depend on')).toBeVisible();
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(canvas.getByTestId('kind')).toHaveTextContent('none');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(canvas.getByTestId('kind')).toHaveTextContent('number'),
+    );
   },
 };

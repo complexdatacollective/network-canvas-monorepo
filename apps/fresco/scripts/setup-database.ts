@@ -17,6 +17,7 @@ import {
   FailedMigrationError,
 } from './database-migrations';
 import { migrateInterviewCategoricals } from './migrate-interview-categoricals';
+import { sweepAtSetup } from './sweep-at-setup';
 
 // CLI scripts must use the PG adapter directly because the Neon serverless
 // adapter doesn't work in CLI/Node.js context (only in serverless runtimes)
@@ -163,6 +164,8 @@ try {
     },
     { timeout: DATA_MIGRATION_TIMEOUT_MS },
   );
+
+  await sweepAtSetup(prisma);
 } catch (error) {
   console.error('Error during database setup:', error);
   setupFailed = true;
@@ -170,4 +173,6 @@ try {
   await prisma.$disconnect();
 }
 
-if (setupFailed) process.exit(1);
+// Explicit, because a request to storage that was given up on would otherwise
+// keep the process running.
+process.exit(setupFailed ? 1 : 0);

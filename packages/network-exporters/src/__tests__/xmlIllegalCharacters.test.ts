@@ -13,11 +13,12 @@ import {
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import { exportOptions } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
-import { runRecordedExport } from './exportHarness';
-import { currentProtocolWording } from './suppliedWordingFixture';
+import { fileFor, runRecordedExport } from './exportHarness';
+import { currentProtocolLanguages } from './protocolLanguagesFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 // Built from code points so that no control character sits in this source.
@@ -26,15 +27,7 @@ const bell = String.fromCharCode(0x7);
 const loneSurrogate = String.fromCharCode(0xd800);
 const nonCharacter = String.fromCharCode(0xffff);
 
-const graphmlAndCsv: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const graphmlAndCsv = exportOptions(false);
 
 const codebook: Codebook = {
   ego: {
@@ -97,7 +90,7 @@ const interviewWithBadCharacters: InterviewExportInput = {
   participantIdentifier: badCaseId,
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [
@@ -154,7 +147,7 @@ const cleanInterview: InterviewExportInput = {
   participantIdentifier: 'P-8',
   startTime: new Date('2025-01-01'),
   finishTime: new Date('2025-01-02'),
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   finishOutcome: 'completed',
   network: {
     nodes: [
@@ -196,14 +189,6 @@ const dataValues = (document: Document, key: string) =>
     .filter((data) => data.getAttribute('key') === key)
     .map((data) => data.textContent);
 
-const fileFor = (files: Map<string, string>, id: string, extension: string) => {
-  const found = [...files].find(
-    ([name]) => name.includes(id) && name.endsWith(extension),
-  );
-  if (!found) throw new Error(`No ${extension} file for ${id}`);
-  return found;
-};
-
 const runExport = (
   options: ExportOptions,
   interviews: InterviewExportInput[],
@@ -213,7 +198,7 @@ const runExport = (
     name: `Protocol${control}`,
     codebook,
     layoutNodeTypes: {},
-    ...currentProtocolWording,
+    ...currentProtocolLanguages,
   });
 
 describe('GraphML files for answers holding characters XML cannot store', () => {
@@ -231,12 +216,12 @@ describe('GraphML files for answers holding characters XML cannot store', () => 
     ]);
     files = run.files;
     warnings = run.result.warnings;
-    document = expectWellFormed(fileFor(files, 'interview-bad', '.graphml')[1]);
+    document = expectWellFormed(fileFor(files, '.graphml', 'interview-bad'));
   });
 
   it('writes a well-formed document that a strict reader accepts', () => {
     expect(document.getElementsByTagName('graphml')).toHaveLength(1);
-    expectWellFormed(fileFor(files, 'interview-clean', '.graphml')[1]);
+    expectWellFormed(fileFor(files, '.graphml', 'interview-clean'));
   });
 
   it('removes the characters from answers, and nothing else', () => {
@@ -346,8 +331,8 @@ describe('the CSV files of the same interview', () => {
   });
 
   it('keep every answer exactly as given', () => {
-    const [, attributes] = fileFor(withGraphML, 'interview-bad', 'Person.csv');
-    const [, ego] = fileFor(withGraphML, 'interview-bad', '_ego.csv');
+    const attributes = fileFor(withGraphML, 'Person.csv');
+    const ego = fileFor(withGraphML, '_ego.csv');
 
     expect(attributes).toContain(`Al${bell}ice`);
     expect(attributes).toContain(`from${nonCharacter}roster`);

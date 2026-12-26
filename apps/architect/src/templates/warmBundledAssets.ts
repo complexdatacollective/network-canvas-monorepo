@@ -1,14 +1,4 @@
-import { sampleAssetUrls } from './sample-protocol';
-import { templateAssetUrls } from './template-assets';
-
-// Bundled assets that production templates and the Sample protocol fetch when
-// instantiated into the library. The Development protocol is intentionally
-// excluded: it is a dev-only entry (gated behind `import.meta.env.DEV` in
-// LibraryPanel) and ships a large video that production users never open.
-export const bundledTemplateAssetUrls: string[] = [
-  ...sampleAssetUrls,
-  ...templateAssetUrls,
-];
+import { bundledTemplateAssetUrls } from './template-assets';
 
 const SW_CONTROL_TIMEOUT_MS = 8000;
 

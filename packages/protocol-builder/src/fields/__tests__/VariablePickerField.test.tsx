@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import type { VariableType } from '@codaco/protocol-validation';
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
@@ -22,7 +23,7 @@ import AssignAttributes, {
 } from '../../form/arrayFields/AssignAttributes.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -48,7 +49,6 @@ import {
   type RenderStageEditorOptions,
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
-import { testTypeId } from '../../testing/testId.ts';
 import type { VariableNameScope } from '../variableNameRules.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,
@@ -64,7 +64,6 @@ const OPTIONS: readonly VariablePickerOption[] = [
     label: 'age',
     type: 'number',
     unavailableReason: 'Only Boolean attributes can be used here.',
-    unavailableForType: true,
   },
   {
     value: 'v-weekly',
@@ -99,6 +98,7 @@ type ControlProps = Readonly<{
   emptyMessage?: string;
   readOnly?: boolean;
   disabled?: boolean;
+  opensAtOnce?: boolean;
 }>;
 
 /**
@@ -142,6 +142,7 @@ const mountControl = (props: ControlProps = {}) => {
             : { emptyMessage: current.emptyMessage })}
           readOnly={current.readOnly ?? false}
           disabled={current.disabled ?? false}
+          opensAtOnce={current.opensAtOnce ?? false}
         />
         <button type="button">Somewhere else</button>
       </>
@@ -241,29 +242,37 @@ describe('the attribute picker’s select box', () => {
     expect(attributeSearchBox(popup)).toHaveAccessibleName('Find an attribute');
   });
 
-  it('lists the attributes that can be chosen by name, then the others under their own heading, those ruled out only for their type last', async () => {
+  it('opens its list by itself where asked, and gives focus to the select box once it closes', async () => {
+    const control = mountControl({ opensAtOnce: true });
+    await waitFor(() => expect(popupIsOpen()).toBe(true));
+    const search = screen.getByRole('combobox', { name: 'Find an attribute' });
+    await waitFor(() => expect(search).toHaveFocus());
+
+    await control.user.keyboard('{Escape}');
+
+    await waitFor(() => expect(popupIsOpen()).toBe(false));
+    await waitFor(() => expect(control.trigger()).toHaveFocus());
+    expect(control.onChange).not.toHaveBeenCalled();
+  });
+
+  it('lists every attribute by name, with those that cannot be chosen disabled in their place', async () => {
     const control = mountControl();
     const popup = await control.open();
 
     const rows = within(popup).getAllByRole('option');
-    // `age` sorts before `sees_weekly` by name, but it is ruled out only for
-    // its type, which is the reason a researcher least needs to read.
     expect(rows.map((row) => row.dataset.attributeId)).toEqual([
+      'v-age',
       'v-close',
       'v-married',
       'v-weekly',
-      'v-age',
     ]);
-    expect(rows[0]).toHaveAccessibleName('close_friend');
-    expect(rows[0]).toHaveAccessibleDescription('Attribute type: Boolean');
-    expect(rows[0]).not.toHaveAttribute('aria-disabled');
-
-    const heading = within(popup).getByRole('group', {
-      name: 'Not available here',
-    });
-    expect(within(heading).getAllByRole('option')).toEqual([rows[2], rows[3]]);
-    expect(rows[2]).toHaveAttribute('aria-disabled', 'true');
+    expect(rows[0]).toHaveAttribute('aria-disabled', 'true');
+    expect(rows[1]).toHaveAccessibleName('close_friend');
+    expect(rows[1]).toHaveAccessibleDescription('Attribute type: Boolean');
+    expect(rows[1]).not.toHaveAttribute('aria-disabled');
+    expect(rows[2]).not.toHaveAttribute('aria-disabled');
     expect(rows[3]).toHaveAttribute('aria-disabled', 'true');
+    expect(within(popup).queryByRole('group', { name: /\S/ })).toBeNull();
   });
 
   it('chooses an attribute, tells the caller, closes and gives focus back to the select box', async () => {
@@ -287,7 +296,7 @@ describe('the attribute picker’s select box', () => {
     const control = mountControl();
     await control.open();
 
-    await control.user.keyboard('{ArrowDown}{Enter}');
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
 
     await waitFor(() => expect(popupIsOpen()).toBe(false));
     expect(control.onChange).toHaveBeenCalledExactlyOnceWith('v-close');
@@ -330,10 +339,9 @@ describe('the attribute picker’s select box', () => {
       'v-close',
       'v-married',
     ]);
-    // A reason for the attribute's type is read last.
     expect(await unavailableAttributes(control.user, control.field)).toEqual([
-      'v-weekly',
       'v-age',
+      'v-weekly',
     ]);
 
     const popup = await control.open();
@@ -377,8 +385,8 @@ describe('an attribute that is not available here', () => {
     const popup = await control.open();
     const weekly = optionNamed(popup, 'sees_weekly');
 
-    // Down past the two that can be chosen.
-    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    // Down past `age` and the two that can be chosen.
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
 
     await waitFor(() => expect(weekly).toHaveAttribute('data-highlighted'));
     expect(reasonShownFor(weekly)).toBe(false);
@@ -411,7 +419,7 @@ describe('an attribute that is not available here', () => {
     const popup = await control.open();
     const weekly = optionNamed(popup, 'sees_weekly');
 
-    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    await control.user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
     await waitFor(() => expect(weekly).toHaveAttribute('data-highlighted'));
     await control.user.keyboard('{Enter}');
 
@@ -511,7 +519,7 @@ describe('nothing to offer', () => {
       within(popup)
         .getAllByRole('option')
         .map((row) => row.dataset.attributeId),
-    ).toEqual(['v-weekly', 'v-age']);
+    ).toEqual(['v-age', 'v-weekly']);
   });
 
   it('invites the first attribute in an empty codebook where one can be created', async () => {
@@ -832,7 +840,7 @@ describe('the picker’s blur boundary', () => {
 const PERSON = fixtureTypeId('node', 'person');
 const ON_PERSON = { entity: 'node', typeName: 'person' } as const;
 const FLAGGED = fixtureVariableId(ON_PERSON, 'flagged');
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 const PERSON_SECTION = sectionId({ kind: 'codebookNode', typeId: PERSON });
 const NO_VARIABLES: ReadonlySet<string> = new Set();
 const ROW_PICKER = 'Create or select an attribute';
@@ -849,7 +857,7 @@ const VariablePicker = VariablePickerField as ComponentType<
  * section it lands in, and what it is created as.
  */
 type CreateAs = Readonly<{
-  into: CodebookSubject | undefined;
+  into: AttributeSubject | undefined;
   draft: Readonly<{ type: VariableType; component?: string }>;
 }>;
 
@@ -977,7 +985,7 @@ describe('an attribute created from a stage row', () => {
     expect(personVariableNames(harness, 'editor')).toContain('nominated_early');
     expect(personVariableNames(harness)).not.toContain('nominated_early');
 
-    await harness.user.click(screen.getByRole('radio', { name: 'True' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'true' }));
     await harness.submit();
 
     expect(personVariableNames(harness)).toContain('nominated_early');
@@ -1016,7 +1024,7 @@ describe('an attribute created from a stage row', () => {
 
     await inventAttribute(harness.user, picker(), 'nominated_early');
     await waitFor(() => expect(popupIsOpen()).toBe(false));
-    await harness.user.click(screen.getByRole('radio', { name: 'True' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'true' }));
 
     expect(await harness.submit()).toBeNull();
     expect(

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { sociogramStageEditor } from '../../editors/sociogram/SociogramStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
@@ -11,7 +12,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
@@ -32,7 +32,7 @@ const DELETED_ATTRIBUTE = testId('deleted-attribute');
 const stageWithRules = (sortOrder: readonly Record<string, unknown>[]) => ({
   type: 'Sociogram' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
     background: { concentricCircles: 4, skewedTowardCenter: true },
     behaviours: { automaticLayout: true },
@@ -79,7 +79,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The sort rules of a Sociogram prompt on a stage that shows several node types. One list contains every rule. Each rule sorts by an attribute of one node type, by the order of nomination, or by node type. A rule that sorts by node type or by a categorical or ordinal attribute puts the values in order in a reorderable list.',
+          'The sort rules of a Sociogram prompt on a stage that shows several node types. One list contains every rule. Each rule sorts by an attribute or a dynamic attribute of one node type, by a contextual attribute such as Existing order or Node type, or by a function. A rule that sorts by node type or by a categorical or ordinal attribute puts the values in order in a reorderable list.',
       },
     },
   },
@@ -111,22 +111,24 @@ const saveStage = async (canvasElement: HTMLElement) => {
 const committedText = (committed: HTMLElement) =>
   committed.textContent?.replace(/\s+/gu, '') ?? '';
 
-/** Every rule's attribute picker, named by its label and its current choice. */
-const attributePickers = (dialog: ReturnType<typeof within>) =>
-  dialog.queryAllByRole('combobox', { name: /^Attribute/u });
+/** Every rule's “Sort by” picker, named by its label and its current choice. */
+const sortByPickers = (dialog: ReturnType<typeof within>) =>
+  dialog.queryAllByRole('combobox', { name: /^Sort by/u });
 
 const OPEN_PICKER = '[data-attribute-picker-popup][data-open]';
 
-const chooseAttribute = async (picker: HTMLElement, name: string) => {
+const chooseSortBy = async (picker: HTMLElement, name: string) => {
   await userEvent.click(picker);
   const popup = await waitFor(() => {
     const open = document.querySelector<HTMLElement>(OPEN_PICKER);
-    if (open === null) throw new Error('The attribute picker did not open.');
+    if (open === null) throw new Error('The “Sort by” list did not open.');
     return open;
   });
   await waitFor(() =>
     expect(
-      within(popup).getByRole('combobox', { name: 'Find an attribute' }),
+      within(popup).getByRole('combobox', {
+        name: 'Find an attribute or function',
+      }),
     ).toHaveFocus(),
   );
   const option = within(popup).getByRole('option', { name });
@@ -149,17 +151,17 @@ export const NodeTypeRule: Story = {
         dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
       ).toBeChecked();
     });
-    const attributes = attributePickers(dialog);
+    const attributes = sortByPickers(dialog);
     await expect(attributes).toHaveLength(2);
-    await expect(attributes[0]).toHaveAccessibleName('Attribute name');
-    await expect(attributes[1]).toHaveAccessibleName('Attribute fm_name');
+    await expect(attributes[0]).toHaveAccessibleName('Sort by name');
+    await expect(attributes[1]).toHaveAccessibleName('Sort by fm_name');
 
     await userEvent.click(
       dialog.getByRole('button', { name: 'Add new sort rule' }),
     );
-    const added = attributePickers(dialog)[2];
+    const added = sortByPickers(dialog)[2];
     if (added === undefined) throw new Error('No third rule was added.');
-    await chooseAttribute(added, 'Node type');
+    await chooseSortBy(added, 'Node type');
 
     const order = await dialog.findByRole('list', {
       name: 'Order of node types',
@@ -177,7 +179,7 @@ export const NodeTypeRule: Story = {
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {
       await expect(committedText(committed)).toContain(
-        `"property":"@type","order":["${FAMILY_MEMBER}","${PERSON}"]`,
+        `"contextual":"nodeType","order":["${FAMILY_MEMBER}","${PERSON}"]`,
       );
     });
   },
@@ -198,9 +200,9 @@ export const CategoricalValueOrder: Story = {
     await userEvent.click(
       await dialog.findByRole('button', { name: 'Add new sort rule' }),
     );
-    const [attribute] = attributePickers(dialog);
+    const [attribute] = sortByPickers(dialog);
     if (attribute === undefined) throw new Error('No rule was added.');
-    await chooseAttribute(attribute, 'contactType');
+    await chooseSortBy(attribute, 'contactType');
 
     const order = await dialog.findByRole('list', { name: 'Order of values' });
     await expect(
@@ -226,6 +228,39 @@ export const CategoricalValueOrder: Story = {
 };
 
 /**
+ * A rule by Existing order. The prompt stores the name of the contextual
+ * attribute, and the stage stores nothing.
+ */
+export const ExistingOrder: Story = {
+  args: { stage: stageWithRules([]) },
+  play: async ({ canvasElement }) => {
+    const dialog = await openPrompt(canvasElement);
+
+    await userEvent.click(
+      dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    );
+    await userEvent.click(
+      await dialog.findByRole('button', { name: 'Add new sort rule' }),
+    );
+    const [sortBy] = sortByPickers(dialog);
+    if (sortBy === undefined) throw new Error('No rule was added.');
+    await chooseSortBy(sortBy, 'Existing order');
+    await userEvent.selectOptions(
+      await dialog.findByRole('combobox', { name: 'Direction' }),
+      'desc',
+    );
+
+    const committed = await saveStage(canvasElement);
+    await waitFor(async () => {
+      await expect(committedText(committed)).toMatch(
+        /"contextual":"existingOrder","direction":"desc"/,
+      );
+    });
+    await expect(committedText(committed)).not.toContain('"functions"');
+  },
+};
+
+/**
  * A rule that names a deleted attribute is shown as it is, and the prompt
  * cannot be saved until the rule is changed or deleted. Deleting the rule asks
  * for confirmation first.
@@ -247,11 +282,11 @@ export const RuleNamingDeletedAttribute: Story = {
     const reason =
       'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.';
     await waitFor(async () => {
-      await expect(attributePickers(dialog)[0]).toHaveAccessibleName(
-        `Attribute ${DELETED_ATTRIBUTE}`,
+      await expect(sortByPickers(dialog)[0]).toHaveAccessibleName(
+        `Sort by ${DELETED_ATTRIBUTE}`,
       );
     });
-    await expect(attributePickers(dialog)[0]).toHaveAccessibleDescription(
+    await expect(sortByPickers(dialog)[0]).toHaveAccessibleDescription(
       expect.stringContaining(reason),
     );
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
@@ -272,7 +307,7 @@ export const RuleNamingDeletedAttribute: Story = {
       within(confirm).getByRole('button', { name: 'Delete item' }),
     );
     await waitFor(async () => {
-      await expect(attributePickers(dialog)).toHaveLength(0);
+      await expect(sortByPickers(dialog)).toHaveLength(0);
     });
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {

@@ -1,19 +1,20 @@
-import NextLink from 'next/link';
+'use client';
 
-import { cx } from '@codaco/fresco-ui/utils/cva';
+import type { ComponentProps } from 'react';
 
-const groupClasses =
-  'group text-link focusable rounded-sm font-semibold transition-all duration-300 ease-in-out';
-const spanClasses =
-  'from-link to-link bg-linear-to-r bg-size-[0%_2px] bg-bottom-left bg-no-repeat rtl:bg-bottom-right pb-[2px] transition-all duration-200 ease-out group-hover:bg-size-[100%_2px]';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 
+import GuardedLink from './navigation/GuardedLink';
+
+/** A link in the style of Fresco UI, which asks before it leaves unsaved work. */
 export default function Link({
   className,
+  children,
   ...props
-}: React.ComponentProps<typeof NextLink>) {
+}: ComponentProps<typeof GuardedLink>) {
   return (
-    <NextLink className={cx(groupClasses, className)} {...props}>
-      <span className={spanClasses}>{props.children}</span>
-    </NextLink>
+    <NativeLink className={className} render={<GuardedLink {...props} />}>
+      {children}
+    </NativeLink>
   );
 }

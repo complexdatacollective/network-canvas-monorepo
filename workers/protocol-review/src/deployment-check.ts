@@ -1,10 +1,11 @@
+import { REVIEW_PROVIDERS } from '@codaco/protocol-builder-core/review/contract';
+
 import {
   ALLOWED_ORIGINS,
   PROTOCOL_REVIEW_SERVICE_URL,
   PROVIDERS_PATH,
   ProviderStatusSchema,
   REVIEW_PATH,
-  REVIEW_PROVIDERS,
 } from './contract.ts';
 
 /**

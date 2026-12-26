@@ -4,6 +4,7 @@ import { testId, withTestIds } from '../../../__tests__/testIds.ts';
 import { localizedTextShapeAt } from '../../../utils/collectLocalizedStrings.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import { finishSessionStage } from '../stages/finish-session.ts';
 import { informationStage } from '../stages/information.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 
@@ -163,7 +164,7 @@ describe('files shown as blocks in an Information page', () => {
     ]);
   });
 
-  it('checks a block inside a version of a logic block as it checks any other', () => {
+  it('checks a block inside a version of a conditional section as it checks any other', () => {
     const { index, issues } = issuesWith({
       en: '{kind, select, missing {![](asset:img)} other {![](asset:gone)}}',
     });
@@ -292,9 +293,10 @@ describe('declaring text that holds blocks', () => {
   });
 
   it('is not reported by text that does not hold them', () => {
-    expect(
-      localizedTextShapeAt(informationStage, ['label']),
-    ).not.toHaveProperty('assetBlocks');
+    expect(localizedTextShapeAt(finishSessionStage, ['content'])).toEqual({
+      format: 'markdown',
+      lines: 'multiple',
+    });
   });
 
   it.each([

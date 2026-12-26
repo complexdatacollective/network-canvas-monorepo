@@ -17,6 +17,7 @@ import {
 } from '@codaco/shared-consts';
 
 import filter from '../filter.ts';
+import { readsOf } from './helpers.ts';
 
 /**
  * Which rows of a data file a side panel lists before and after the
@@ -419,10 +420,7 @@ type Panel = {
 
 const panelOf = (id: string): Panel => {
   const stage = migrated.stages.find(
-    (candidate) =>
-      'label' in candidate &&
-      typeof candidate.label === 'object' &&
-      Object.values(candidate.label).includes(id),
+    (candidate) => 'label' in candidate && candidate.label === id,
   );
   const panel =
     stage !== undefined && 'panels' in stage && Array.isArray(stage.panels)
@@ -454,7 +452,10 @@ const schema9Rows = (fileCase: FileCase, panel: Panel) =>
   );
 
 const listed = (stageFilter: Filter | undefined, rows: NcNetwork) =>
-  (stageFilter === undefined ? rows.nodes : filter(stageFilter)(rows).nodes)
+  (stageFilter === undefined
+    ? rows.nodes
+    : filter(stageFilter, readsOf(rows))(rows).nodes
+  )
     .map((node) => node[entityPrimaryKeyProperty])
     .toSorted();
 

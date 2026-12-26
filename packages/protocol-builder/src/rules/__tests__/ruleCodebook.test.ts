@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type LocalizedString,
   type Stage,
@@ -11,7 +16,6 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { translationText } from '../../localization/localizedText.ts';
 import { enIntl } from '../../testing/i18n.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { operatorsForSubject, ruleVariableTypes } from '../operators.ts';
 import type { OperandOptionProblem } from '../ruleCodebook.ts';
 import {
@@ -19,7 +23,6 @@ import {
   operandOptionProblems,
   ruleAttributeType,
   ruleEntityTypeExists,
-  ruleEntityTypeOptions,
   ruleOperatorOptions,
   ruleOperatorSubject,
   ruleVariableChoices,
@@ -173,14 +176,6 @@ describe('the operators an encrypted attribute is offered', () => {
       'EXISTS',
       'NOT_EXISTS',
     ]);
-  });
-
-  it('compares it like any text attribute where the rule set allows that', () => {
-    expect(
-      ruleOperatorSubject(variables, SECRET, {
-        allowEncryptedAttributes: true,
-      }),
-    ).toBe('text');
   });
 
   it('leaves an attribute that is not encrypted to its type', () => {
@@ -538,18 +533,9 @@ describe('codebook entries that are legal but sparse', () => {
     edge: { [PLAIN]: { name: '' } },
   });
 
-  it('falls back to the first edge colour when an edge has none', () => {
-    expect(ruleEntityTypeOptions(sparseCodebook, 'edge', {})).toEqual([
-      { value: PLAIN, label: PLAIN, color: 'edge-color-seq-1' },
-    ]);
-  });
-
-  it('names an entity type and an attribute by id when neither has a name', () => {
+  it('names an attribute by its id when it has no name', () => {
     // A blank label would leave the researcher with a rule they cannot read,
     // and a radio with no accessible name at all.
-    expect(ruleEntityTypeOptions(sparseCodebook, 'node', {})[0]?.label).toBe(
-      BLANK,
-    );
     expect(
       ruleVariableOptions(ruleVariables(sparseCodebook, 'node', BLANK)),
     ).toContainEqual({
@@ -603,7 +589,7 @@ describe('reading the codebook for a rule', () => {
       {
         id: testId('sociogram'),
         type: 'Sociogram',
-        label: { en: 'Sociogram' },
+        label: 'Sociogram',
         subject: { entity: 'node', types: [PERSON] },
         layout: HOME,
         background: { concentricCircles: 3 },
@@ -622,7 +608,6 @@ describe('reading the codebook for a rule', () => {
         type: 'layout',
         unavailableReason:
           'This attribute cannot be used in a rule. Choose another one.',
-        unavailableForType: true,
       },
     ]);
     expect(ruleLayoutOptions(codebook, stages, PLACE, undefined)).toEqual([]);
@@ -641,7 +626,6 @@ describe('reading the codebook for a rule', () => {
         type: 'layout',
         unavailableReason:
           'This attribute cannot be used in a rule. Choose another one.',
-        unavailableForType: true,
       },
     ]);
     expect(ruleLayoutOptions(codebook, undefined, PLACE, undefined)).toEqual(
@@ -676,26 +660,6 @@ describe('reading the codebook for a rule', () => {
       { value: 'sad', label: 'Sad' },
     ]);
     expect(ruleVariableChoices(variables, AGE, inEnglish)).toBeUndefined();
-  });
-
-  it('lists the entity types a rule may be pointed at', () => {
-    expect(ruleEntityTypeOptions(codebook, 'node', {})).toEqual([
-      {
-        value: PERSON,
-        label: 'Person',
-        color: 'node-color-seq-2',
-        shape: 'square',
-      },
-      {
-        value: PLACE,
-        label: 'Place',
-        color: 'node-color-seq-3',
-        shape: 'circle',
-      },
-    ]);
-    expect(ruleEntityTypeOptions(codebook, 'edge', {})).toEqual([
-      { value: FRIEND, label: 'Friend', color: 'edge-color-seq-3' },
-    ]);
   });
 });
 
@@ -837,7 +801,7 @@ describe('an operand that is not the shape an option can have', () => {
   it('reports a boolean left behind by the migration', () => {
     expect(
       asPhrases(operandOptionProblems(variables, MOOD, 'INCLUDES', [true])),
-    ).toEqual([{ kind: 'unusableValue', describedAs: 'a true/false value' }]);
+    ).toEqual([{ kind: 'unusableValue', describedAs: 'a Boolean value' }]);
   });
 
   it('reports a null member rather than skipping it', () => {
@@ -855,7 +819,7 @@ describe('an operand that is not the shape an option can have', () => {
   it('reports a bare value that is not a list at all', () => {
     expect(
       asPhrases(operandOptionProblems(variables, MOOD, 'INCLUDES', true)),
-    ).toEqual([{ kind: 'unusableValue', describedAs: 'a true/false value' }]);
+    ).toEqual([{ kind: 'unusableValue', describedAs: 'a Boolean value' }]);
   });
 
   it('reports every member of a mixed operand, in its own voice', () => {
@@ -869,7 +833,7 @@ describe('an operand that is not the shape an option can have', () => {
         ]),
       ),
     ).toEqual([
-      { kind: 'unusableValue', describedAs: 'a true/false value' },
+      { kind: 'unusableValue', describedAs: 'a Boolean value' },
       { kind: 'unknownOption', value: 'retired' },
       { kind: 'unusableValue', describedAs: 'a list' },
     ]);

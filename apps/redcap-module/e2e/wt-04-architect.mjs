@@ -62,12 +62,12 @@ if (want('information')) {
   await saved('information stage', async () => {
     await A.createStage(frame, 'Information', 0);
     await A.setStageName(frame, 'Welcome');
-    const rt = frame.getByRole('textbox', { name: 'Rich Text' });
+    const rt = frame.getByRole('textbox', { name: 'Create or edit content' });
     await rt.click();
     await rt.pressSequentially(
       'Thank you for taking part. Here is our study mascot.',
     );
-    await A.section(frame, 'Content')
+    await A.section(frame, 'Configure content')
       .getByRole('button', { name: 'Insert image', exact: true })
       .click();
     const browserDlg = frame.getByRole('dialog', { name: 'Choose an image' });

@@ -1,6 +1,7 @@
 import { Effect, Layer, Queue } from 'effect';
 
 import type { ExportEvent } from '../events';
+import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput, ProtocolExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { OutputEntry } from '../output';
@@ -18,6 +19,20 @@ const readAll = async (data: AsyncIterable<Uint8Array>) => {
   return text;
 };
 
+/** An output that keeps every file as text, by name. */
+export const recordingOutput = () => {
+  const files = new Map<string, string>();
+  const layer = Layer.succeed(Output, {
+    begin: () => Effect.succeed({ id: 'recording' }),
+    writeEntry: (_handle, entry: OutputEntry) =>
+      Effect.promise(async () => {
+        files.set(entry.name, await readAll(entry.data));
+      }),
+    end: () => Effect.succeed({ key: 'k' }),
+  });
+  return { files, layer };
+};
+
 /**
  * Runs the whole export pipeline over `interviews` of one protocol, and keeps
  * every file it writes as text, by name.
@@ -27,15 +42,7 @@ export const runRecordedExport = async (
   interviews: InterviewExportInput[],
   protocol: ProtocolExportInput,
 ) => {
-  const files = new Map<string, string>();
-  const output = Layer.succeed(Output, {
-    begin: () => Effect.succeed({ id: 'recording' }),
-    writeEntry: (_handle, entry: OutputEntry) =>
-      Effect.promise(async () => {
-        files.set(entry.name, await readAll(entry.data));
-      }),
-    end: () => Effect.succeed({ key: 'k' }),
-  });
+  const { files, layer: output } = recordingOutput();
   const repositories = Layer.mergeAll(
     Layer.succeed(InterviewRepository, {
       getForExport: () => Effect.succeed(interviews),
@@ -55,4 +62,70 @@ export const runRecordedExport = async (
     }).pipe(Effect.provide(Layer.mergeAll(repositories, output))),
   );
   return { files, result };
+};
+
+/** The contents of the file whose name ends with `ending`, of one interview if an export has several. */
+export const fileFor = (
+  files: ReadonlyMap<string, string>,
+  ending: string,
+  interviewId = '',
+): string => {
+  const found = [...files].find(
+    ([name]) => name.includes(interviewId) && name.endsWith(ending),
+  );
+  if (!found) {
+    throw new Error(
+      `No ${ending} file for ${interviewId || 'the interview'} among ${[...files.keys()].join(', ')}`,
+    );
+  }
+  return found[1];
+};
+
+/**
+ * The headers of a CSV file (see `fileFor`), and its rows, each as a map from
+ * header to cell. No cell of it may contain a line break.
+ */
+export const csvFile = (
+  files: ReadonlyMap<string, string>,
+  ending: string,
+  interviewId?: string,
+) => {
+  const [headerRow = '', ...rows] = fileFor(files, ending, interviewId)
+    .split('\r\n')
+    .filter(Boolean);
+  const headers = parseCsvRecord(headerRow);
+  return {
+    headers,
+    rows: rows.map((row) => {
+      const cells = parseCsvRecord(row);
+      return new Map(headers.map((header, index) => [header, cells[index]]));
+    }),
+  };
+};
+
+/** The cells of the node or edge `id` in `columns`. */
+export const cellsOf = (
+  { rows }: ReturnType<typeof csvFile>,
+  id: string,
+  ...columns: string[]
+) => {
+  const row = rows.find((each) => each.get('networkCanvasUUID') === id);
+  if (!row) throw new Error(`No row for ${id}`);
+  return columns.map((column) => row.get(column));
+};
+
+/** What `run` gives on a device in `timeZone`. */
+export const withTimeZone = async <Result>(
+  timeZone: string,
+  run: () => Promise<Result>,
+): Promise<Result> => {
+  const before = process.env.TZ;
+  process.env.TZ = timeZone;
+  try {
+    return await run();
+  } finally {
+    // Assigning undefined to process.env stores the string 'undefined'.
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 };

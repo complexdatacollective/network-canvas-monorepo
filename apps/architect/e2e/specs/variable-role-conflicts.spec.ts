@@ -1,8 +1,6 @@
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  testVariableId,
-  withTestCodebookIds,
-} from '@codaco/protocol-builder/testing/testId';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { withTestCodebookIds } from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   CurrentProtocolSchema,
@@ -26,7 +24,7 @@ import {
   unavailableReason,
 } from '../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // Two categorical options are the schema minimum (categoricalOptionsSchema:
 // `.min(2)`), and every writer below is on the same `node`/`person` subject —
@@ -113,21 +111,21 @@ function conflictProtocol(): CurrentProtocol {
           {
             id: createProtocolObjectId(),
             type: 'AlterForm',
-            label: { en: 'Person Details' },
+            label: 'Person Details',
             subject: { entity: 'node', types: ['person'] },
             form: oneFieldForm('sharedVar', 'Shared field prompt'),
           },
           {
             id: createProtocolObjectId(),
             type: 'AlterForm',
-            label: { en: 'Extra Person Form' },
+            label: 'Extra Person Form',
             subject: { entity: 'node', types: ['person'] },
             form: oneFieldForm('formOnlyVar', 'Form only field prompt'),
           },
           {
             id: createProtocolObjectId(),
             type: 'CategoricalBin',
-            label: { en: 'Contact Category' },
+            label: 'Contact Category',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -140,7 +138,7 @@ function conflictProtocol(): CurrentProtocol {
           {
             id: createProtocolObjectId(),
             type: 'CategoricalBin',
-            label: { en: 'Extra Category Bin' },
+            label: 'Extra Category Bin',
             subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
@@ -157,12 +155,15 @@ function conflictProtocol(): CurrentProtocol {
   );
 }
 
-test('surfaces a form+bin variable role conflict in the timeline alert and Stages nav tab', async ({
+test('surfaces a form+bin variable role conflict in the Stages page alert and Stages nav tab', async ({
   architectPage,
   seed,
 }) => {
   await seed(conflictProtocol());
   await gotoProtocol(architectPage);
+
+  // The note is in the Issues panel of the toolbar.
+  await architectPage.getByRole('button', { name: /^\d+ issues?$/ }).click();
 
   // VariableRoleConflictsAlert.tsx: singular title text for exactly one
   // conflict (our fixture has only one: sharedVar).
@@ -177,6 +178,7 @@ test('surfaces a form+bin variable role conflict in the timeline alert and Stage
   // (describeHits joins each side's stage labels — "collected by a form in
   // Person Details; written without validation in Contact Category").
   const conflictItem = architectPage
+    .getByRole('dialog')
     .locator('li')
     .filter({ hasText: 'sharedVar' });
   await expect(conflictItem).toHaveCount(1);
@@ -200,14 +202,13 @@ test("lists the other class's variable in each writer's picker as not available,
   await seed(conflictProtocol());
   await gotoProtocol(architectPage);
 
-  const timeline = new Timeline(architectPage);
+  const map = new StagesMap(architectPage);
   const editor = new StageEditor(architectPage);
 
   // Both pickers are `@codaco/protocol-builder`'s `VariablePickerField`. It
   // lists every attribute of the subject, and the caller marks the ones that
   // cannot be chosen here (`codebook/attributeAvailability.ts`): those are
-  // `aria-disabled` (the bin's picker lists them under "Not available here",
-  // a form field's keeps them in place), and choosing one shows the reason
+  // `aria-disabled` in their place in the list, and choosing one shows the reason
   // instead of choosing it. Nothing has been typed in either popup,
   // so there is no create row and every option is an attribute.
   //
@@ -216,9 +217,9 @@ test("lists the other class's variable in each writer's picker as not available,
   // binOnlyVar (an UNVALIDATED-only writer elsewhere), while keeping the
   // field's own current value (sharedVar, also itself part of the conflict)
   // and the unrelated cleanVar on offer.
-  await timeline.openStage('Person Details');
+  await map.openStage('Person Details');
   const settings = await openFieldSettings(
-    editor.section('Form'),
+    editor.section('Form Configuration'),
     'Shared field prompt',
   );
   const attributeField = settings.locator('[data-field-name$="-attribute"]');
@@ -228,8 +229,8 @@ test("lists the other class's variable in each writer's picker as not available,
   await expect(offeredAttributeRows(formWindow, 'sharedVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'cleanVar')).toBeVisible();
   await expect(offeredAttributeRows(formWindow, 'formOnlyVar')).toBeVisible();
-  // A field's picker keeps an attribute that cannot be chosen in its place in
-  // the list, disabled, with the reason beneath it.
+  // An attribute that cannot be chosen is listed, disabled, and says why once
+  // it is chosen.
   await expect(unavailableAttributeRows(formWindow)).toHaveCount(1);
   await expect(
     formWindow.getByRole('option', { name: 'binOnlyVar', exact: true }),
@@ -258,7 +259,7 @@ test("lists the other class's variable in each writer's picker as not available,
   // unvalidated): it must rule out formOnlyVar (a VALIDATED-only writer
   // elsewhere), while keeping the prompt's own current value (sharedVar) and
   // the unrelated cleanVar on offer.
-  await timeline.openStage('Contact Category');
+  await map.openStage('Contact Category');
   await editor
     .field('prompts')
     .getByRole('button', { name: 'Edit prompt' })
@@ -279,16 +280,10 @@ test("lists the other class's variable in each writer's picker as not available,
   await expect(offeredAttributeRows(binWindow, 'sharedVar')).toBeVisible();
   await expect(offeredAttributeRows(binWindow, 'cleanVar')).toBeVisible();
   await expect(offeredAttributeRows(binWindow, 'binOnlyVar')).toBeVisible();
+  await expect(unavailableAttributeRows(binWindow)).toHaveCount(1);
   await expect(
-    binWindow
-      .getByRole('group', { name: 'Not available here', exact: true })
-      .getByRole('option'),
-  ).toHaveCount(1);
-  await expect(
-    binWindow
-      .getByRole('group', { name: 'Not available here', exact: true })
-      .getByRole('option', { name: 'formOnlyVar', exact: true }),
-  ).toHaveAttribute('aria-disabled', 'true');
+    unavailableAttributeRows(binWindow, 'formOnlyVar'),
+  ).toBeVisible();
   expect(await unavailableReason(binWindow, 'formOnlyVar')).toBe(
     'The "Extra Person Form" stage collects this attribute and validates each answer, so it cannot also be set here without validation.',
   );

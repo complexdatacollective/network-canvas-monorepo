@@ -1,6 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -8,12 +12,13 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
+import { insertConditionalText } from '../../../testing/conditionalText.ts';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   composerHolding,
   nodeEntriesOf,
@@ -433,22 +438,6 @@ describe('the node types a network composer lets the participant add', () => {
   });
 });
 
-/**
- * The button of the insert tools of the text field `caption`: the nearest one
- * around it, since each text field in the dialog has its own.
- */
-const insertToolOf = (caption: HTMLElement, name: string): HTMLElement => {
-  for (
-    let around = caption.parentElement;
-    around !== null;
-    around = around.parentElement
-  ) {
-    const [button] = within(around).queryAllByRole('button', { name });
-    if (button !== undefined) return button;
-  }
-  throw new Error(`No ${name} button around the text field`);
-};
-
 describe('the wording of a node entry’s form', () => {
   // A node entry's form describes a node of the entry's own type, which is
   // not the type of every node on the stage, so its fields' captions can
@@ -498,7 +487,7 @@ describe('the wording of a node entry’s form', () => {
     ).toEqual([]);
 
     await harness.user.click(caption);
-    await harness.user.click(insertToolOf(caption, 'Attribute'));
+    await chooseFromInsertMenu(harness.user, /^Attribute/, caption);
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
@@ -507,7 +496,7 @@ describe('the wording of a node entry’s form', () => {
       .map((option) => option.textContent ?? '');
     // The caption can show the family member's own attributes and label,
     // and nothing of the two nodes an edge joins.
-    expect(offered.some((label) => label.startsWith('Label'))).toBe(true);
+    expect(offered.some((label) => label.startsWith('label'))).toBe(true);
     expect(offered.some((label) => label.startsWith('fm_name'))).toBe(true);
     expect(
       offered.filter(
@@ -552,10 +541,13 @@ describe('the rules of an “If” in a node entry’s form', () => {
     const caption = await dialog.findByRole('textbox', { name: /question/i });
     await harness.opened();
     await harness.user.click(caption);
-    await harness.user.click(insertToolOf(caption, 'Logic'));
-    const settings = await screen.findByRole('dialog', { name: 'Logic' });
+    const settings = await insertConditionalText(
+      harness.user,
+      /^Rules/,
+      caption,
+    );
     await harness.user.click(
-      within(settings).getByRole('button', { name: 'Add new rule' }),
+      within(settings).getByRole('button', { name: 'Add a rule' }),
     );
 
     const ruleEditor = dialogAround(
@@ -565,7 +557,7 @@ describe('the rules of an “If” in a node entry’s form', () => {
       ruleEditor.getByRole('radio', { name: /^Node - / }),
     ).toBeInTheDocument();
     expect(
-      ruleEditor.getByRole('radio', { name: /^Edges - / }),
+      ruleEditor.getByRole('radio', { name: /^Edge - / }),
     ).toBeInTheDocument();
   });
 });

@@ -5,7 +5,11 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import ProtocolValidationFailedDetails, {
+  protocolValidationFailedContentClass,
+  protocolValidationFailedTitle,
+} from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+import { posthog } from '~/analytics';
 import { returnToStartScreenMessage } from '~/components/returnToStartScreenMessage';
 import {
   collapseProtocolHistory,
@@ -16,31 +20,13 @@ import {
   subscribeProtocolValidationDialogEvents,
   takeProtocolValidationDialogEvents,
 } from '~/utils/protocolValidationDialogQueue';
+
 const messages = defineMessages({
-  misconfiguredProtocol: {
-    id: 'architect.protocolValidationDialogReporter.misconfiguredProtocol',
-    defaultMessage: 'Misconfigured Protocol',
-    description:
-      'Title of the dialog shown when the latest change left the open protocol invalid and editing cannot continue.',
-  },
-  theLatestChangeMadeThisProtocol: {
-    id: 'architect.protocolValidationDialogReporter.theLatestChangeMadeThisProtocol',
-    defaultMessage:
-      'The latest change made this protocol invalid. Revert to the last valid state to continue editing, or return to the start screen.',
-    description:
-      'Body of the dialog titled Misconfigured Protocol. It offers two buttons: one reverts the protocol to its last valid state, the other returns to the start screen.',
-  },
   revertToLastValidState: {
     id: 'architect.protocolValidationDialogReporter.revertToLastValidState',
     defaultMessage: 'Revert to Last Valid State',
     description:
-      'Button in the Misconfigured Protocol dialog. Pressing it undoes the latest change by restoring the last valid state of the protocol so editing can continue.',
-  },
-  theProtocolContainsValidationErrors: {
-    id: 'architect.protocolValidationDialogReporter.theProtocolContainsValidationErrors',
-    defaultMessage: 'Technical details (English):',
-    description:
-      'Label above the box of technical validation errors in the Misconfigured Protocol dialog. The error text itself is always shown in English, which is what the word in brackets tells the reader.',
+      'Button in the dialog titled Protocol Validation Failed. Pressing it undoes the latest change by restoring the last valid state of the protocol so editing can continue.',
   },
 });
 
@@ -114,8 +100,8 @@ const ProtocolValidationDialogReporter = () => {
       onExitComplete={onSessionExited}
       dismissible={false}
       accent="destructive"
-      title={intl.formatMessage(messages.misconfiguredProtocol)}
-      description={intl.formatMessage(messages.theLatestChangeMadeThisProtocol)}
+      title={intl.formatMessage(protocolValidationFailedTitle)}
+      contentClassName={protocolValidationFailedContentClass}
       footer={
         <>
           <Button onClick={returnToStart}>
@@ -131,19 +117,13 @@ const ProtocolValidationDialogReporter = () => {
         </>
       }
     >
-      <Paragraph>
-        {intl.formatMessage(messages.theProtocolContainsValidationErrors)}
-      </Paragraph>
-      <section
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region has to take focus for keyboard users to scroll it.
-        tabIndex={0}
-        aria-label={'Protocol validation errors'}
-        className="bg-surface-1 max-h-64 overflow-auto rounded-sm p-4 text-sm"
-      >
-        <pre lang="en" dir="ltr" className="whitespace-pre-wrap">
-          {currentEvent.errorMessage}
-        </pre>
-      </section>
+      <ProtocolValidationFailedDetails
+        failure={currentEvent.failure}
+        technicalDetails={currentEvent.technicalDetails}
+        context="editing"
+        appName="Architect"
+        onCopyError={(error) => posthog.captureException(error)}
+      />
     </Dialog>
   );
 };

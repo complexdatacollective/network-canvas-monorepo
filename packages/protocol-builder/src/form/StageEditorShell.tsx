@@ -37,7 +37,6 @@ import {
   firstErrorFieldName,
   focusFirstError,
 } from '@codaco/fresco-ui/form/utils/focusFirstError';
-import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -75,7 +74,7 @@ import {
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
-import { NOT_READY_MESSAGE, useStageEdit } from '../stageEdit.tsx';
+import { useStageEdit, writeRefusalOf } from '../stageEdit.tsx';
 import {
   useProtocolContext,
   useStoredProtocolReading,
@@ -86,6 +85,7 @@ import {
   useStagedCodebookStore,
 } from '../state/stagedCodebook.ts';
 import { useLatest } from '../state/useLatest.ts';
+import { isUnansweredWording } from './defaultLanguageText.ts';
 import {
   dormantFieldsOf,
   mountedPathsOf,
@@ -99,7 +99,6 @@ import {
   findProtocolObjectRow,
   focusProtocolObjectRow,
 } from './protocolObjectRow.ts';
-import { READ_ONLY_MESSAGE } from './readOnlyRefusal.ts';
 import { rewriteFormStore } from './rewriteFormStore.ts';
 import {
   pendingSharedWording,
@@ -126,6 +125,11 @@ import {
   type OwnCommandsResult,
   StageEditorFormContext,
 } from './stageEditorContext.ts';
+import {
+  StageHistoryProvider,
+  useStageHistory,
+} from './StageHistoryProvider.tsx';
+import { stageReadOnlyNotice } from './stageReadOnlyNotice.ts';
 import {
   createStageProblemsStore,
   createStageSectionsStore,
@@ -169,6 +173,7 @@ export type StageEditorShellProps = Readonly<{
  */
 export default function StageEditorShell(props: StageEditorShellProps) {
   const { identity, committedFields, access } = useStageEdit();
+  const protocolStatus = useStoredProtocolReading().status;
   const intl = useAppIntl();
   const [discarded, setDiscarded] = useState(0);
   const [lostMessage, setLostMessage] = useState<string | undefined>(undefined);
@@ -193,6 +198,13 @@ export default function StageEditorShell(props: StageEditorShellProps) {
   // from a document that has not arrived would seed every field from nothing
   // and then have to be written over.
   if (identity === undefined || committedFields === undefined) return null;
+
+  // Nor until the rest of the protocol has been read. A section drawn before
+  // the codebook has arrived reads the node type or attribute that the stage
+  // names as deleted, shows its id in place of its name, and changes size
+  // when the name arrives a moment later. A protocol that could not be read
+  // is drawn as it stands, because it is never going to finish.
+  if (protocolStatus === 'reading') return null;
 
   return (
     <StageDocument
@@ -264,9 +276,11 @@ function StageDocument({
 
   return (
     <FormStoreProvider initialValues={document}>
-      <StagedCodebookProvider>
-        {children(document, setDocument, saved, setSaved)}
-      </StagedCodebookProvider>
+      <StageHistoryProvider>
+        <StagedCodebookProvider>
+          {children(document, setDocument, saved, setSaved)}
+        </StagedCodebookProvider>
+      </StageHistoryProvider>
     </FormStoreProvider>
   );
 }
@@ -326,7 +340,8 @@ function StageEditorFormBody({
     lostMessage: string | undefined;
     discardDraft: (message: string) => void;
   }>) {
-  const { formId, access, holder, creation, save } = useStageEdit();
+  const edit = useStageEdit();
+  const { formId, access, holder, readOnlyReason, creation, save } = edit;
   // Everything below the shell asks one question — may this write? — and a
   // stage the host has not granted yet answers it exactly as one somebody else
   // holds does. What differs is what is SAID about it, and that is decided
@@ -337,10 +352,9 @@ function StageEditorFormBody({
   // (which the shell above answers by drawing something else) cannot be the
   // access a host's slot is called with.
   const slotAccess = access === 'unavailable' ? 'pending' : access;
-  const writeRefusal =
-    access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
+  const writeRefusal = writeRefusalOf(edit);
   const intl = useAppIntl();
-  const { localization, locale } = useEditingLanguage();
+  const { localization } = useEditingLanguage();
   const { name: languageName } = useLanguageNaming();
   const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
@@ -354,6 +368,7 @@ function StageEditorFormBody({
   const latestProtocol = useLatest(protocol);
   const storeApi = useContext(FormStoreContext);
   const stagedCodebook = useStagedCodebookStore();
+  const history = useStageHistory();
   // The document as the controls last left it, and what a structural write
   // reads and writes. Held in the body that does both, and seeded from the
   // document it mounts with; the caller's key remounts the two together.
@@ -491,7 +506,7 @@ function StageEditorFormBody({
    */
   const latestStored = useLatest(storedReading);
   const latestLocalization = useLatest(localization);
-  const latestLocale = useLatest(locale);
+  const latestIdentity = useLatest(identity);
   const latestLanguageName = useLatest(languageName);
   const latestResources = useLatest(stagedResources);
 
@@ -511,6 +526,11 @@ function StageEditorFormBody({
    * to `elsewhere`).
    */
   const [check] = useState(() => {
+    /**
+     * The fields whose error a check showed, and not the form itself, each
+     * with the check's verdict that was shown.
+     */
+    const shownByCheck = new Map<string, string>();
     const source: StageCheckSource = {
       reading: () => latestStored().status,
       prepare: (exactly) => {
@@ -565,7 +585,6 @@ function StageEditorFormBody({
                 standing,
                 fieldVerdicts,
                 localization: latestLocalization(),
-                locale: latestLocale(),
                 languageName: latestLanguageName(),
               },
               validate,
@@ -573,21 +592,47 @@ function StageEditorFormBody({
           },
         };
       },
-      apply: (result, reporting) => {
+      apply: (result, reporting, refused) => {
         const issues = stageIssuesOf(result);
         outline.setValidationIssues(
           reporting ? issues : issues.filter(({ absent }) => !absent),
         );
         elsewhere.set(result.elsewhere);
         if (storeApi === undefined) return;
-        // A field left empty is not shown as an error: its section reads as
-        // not finished, which is what an empty required value is (see
-        // `SectionOutlineStore.attributeIssues`). Any other failing rule is
-        // shown at its field, so the list of problems names it.
+        // Until a save is refused, a field left empty is not shown as an
+        // error: its section reads as not finished, which is what an empty
+        // required value is (see `SectionOutlineStore.attributeIssues`).
+        // Wording with no text in the default language is empty too. Any
+        // other failing rule is shown at its field, so the list of problems
+        // names it. Once a save is refused, an empty field shows its error
+        // too, as the list leaves it to the field to say: one drawn only
+        // after the refusal (its part of the stage opened later) was not
+        // there to be checked by the save.
         const state = storeApi.getState();
+        const defaultLocale = latestLocalization()?.defaultLocale;
+        // An error that an earlier check showed is looked at again once the
+        // check says something else of its field: what caused it may have
+        // changed with nothing typed (a file that was still being read has
+        // now been read), and only the form's own check of the field takes
+        // its error away.
+        for (const [name, shown] of shownByCheck) {
+          const verdict = JSON.stringify(result.fields[name]);
+          if (verdict === shown) continue;
+          if (verdict === undefined) shownByCheck.delete(name);
+          else shownByCheck.set(name, verdict);
+          if ((state.getFieldErrors(name)?.length ?? 0) > 0) {
+            void state.validateField(name, { showErrors: true });
+          }
+        }
         for (const name of Object.keys(result.fields)) {
           if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
-          if (isUnanswered(state.getFieldState(name)?.value)) continue;
+          if (
+            !refused &&
+            isUnansweredWording(state.getFieldState(name)?.value, defaultLocale)
+          ) {
+            continue;
+          }
+          shownByCheck.set(name, JSON.stringify(result.fields[name]));
           void state.validateField(name, { showErrors: true });
         }
       },
@@ -634,7 +679,6 @@ function StageEditorFormBody({
   const checkedInputs = useRef({
     stagedResources,
     localization,
-    locale,
     languageName,
   });
   useEffect(() => {
@@ -642,19 +686,45 @@ function StageEditorFormBody({
     checkedInputs.current = {
       stagedResources,
       localization,
-      locale,
       languageName,
     };
     if (
       previous.stagedResources !== stagedResources ||
       previous.localization !== localization ||
-      previous.locale !== locale ||
       previous.languageName !== languageName
     ) {
       check.changed();
     }
-  }, [check, stagedResources, localization, locale, languageName]);
+  }, [check, stagedResources, localization, languageName]);
   const recheck = useCallback(() => check.recheck(), [check]);
+
+  // The undo history begins at the stage as the editor opened it, once the
+  // stage can be written and the sections have settled what they write as they
+  // open (their effects run before this one).
+  useEffect(() => {
+    if (readOnly || history === undefined) return undefined;
+    return history.attach({
+      read: () => working.read(),
+      write: (next) => {
+        working.write(next);
+        setDocument(next);
+      },
+      subscribe: (listener) => working.subscribe(listener),
+      asSaved: (draft) =>
+        stageAsSaved(latestIdentity(), draft, {
+          localization: latestLocalization(),
+          staged: stagedCodebook?.read() ?? NOTHING_STAGED,
+        }),
+    });
+  }, [
+    history,
+    latestIdentity,
+    latestLocalization,
+    readOnly,
+    setDocument,
+    stagedCodebook,
+    working,
+  ]);
 
   /**
    * How this form writes structurally, as a list editor commits one row
@@ -697,14 +767,24 @@ function StageEditorFormBody({
    */
   const mapDocuments = useCallback(
     (rewrite: (fields: StageFormDraft) => StageFormDraft) => {
-      if (storeApi !== undefined) {
-        rewriteFormStore(storeApi, liveDraft(), rewrite);
+      const carry = () => {
+        if (storeApi !== undefined) {
+          rewriteFormStore(storeApi, liveDraft(), rewrite);
+        }
+        working.write(rewrite(working.read()));
+      };
+      // The host's change, not the researcher's: no step of theirs, and
+      // carried into the steps they have taken, so that Undo cannot put back
+      // what the host took away.
+      if (history === undefined) carry();
+      else {
+        history.join(carry);
+        history.rewrite(rewrite);
       }
-      working.write(rewrite(working.read()));
       setDocument(rewrite);
       setSaved(rewrite);
     },
-    [liveDraft, setDocument, setSaved, storeApi, working],
+    [history, liveDraft, setDocument, setSaved, storeApi, working],
   );
 
   const handleSubmit = useCallback<FormSubmitHandler>(
@@ -732,7 +812,9 @@ function StageEditorFormBody({
         }),
         { localization, staged: stagedCodebook?.read() ?? NOTHING_STAGED },
       );
-      working.write(fields);
+      // Not a step for Undo: asking to save is not a change to the stage.
+      if (history === undefined) working.write(fields);
+      else history.join(() => working.write(fields));
 
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
@@ -825,6 +907,8 @@ function StageEditorFormBody({
           ),
         });
         clearRefusedWrite();
+        // What was undone from here on would be the protocol's own stage.
+        history?.reset();
         return { success: true };
       }
       if (outcome.status === 'lost') {
@@ -843,6 +927,7 @@ function StageEditorFormBody({
       check,
       clearRefusedWrite,
       discardDraft,
+      history,
       identity,
       latestProtocol,
       localization,
@@ -966,6 +1051,7 @@ function StageEditorFormBody({
             identity,
             creation,
             readOnly,
+            writeRefusal,
             outline,
             recheck,
           },
@@ -984,10 +1070,13 @@ function StageEditorFormBody({
       reportRefusedWrite,
       saved,
       storeApi,
+      writeRefusal,
     ],
   );
 
-  if (context === null || sections === undefined) return null;
+  if (context === null || sections === undefined || history === undefined) {
+    return null;
+  }
 
   return (
     <StageEditorFormContext value={context}>
@@ -1018,6 +1107,7 @@ function StageEditorFormBody({
               problems,
               check,
               elsewhere,
+              history,
             })}
             <form
               id={formId}
@@ -1038,15 +1128,19 @@ function StageEditorFormBody({
                 where a top-level `Section` is an `h3`.
               */}
               <LayoutGroup id={layoutGroupId}>
-                {access === 'readOnly' && (
-                  <Alert variant="info">
-                    {holder === undefined
-                      ? intl.formatMessage(messages.heldByNobodyNamed)
-                      : intl.formatMessage(messages.heldBy, {
-                          holder: Redacted.value(holder.displayName),
-                        })}
-                  </Alert>
-                )}
+                {/* Only the host can say what to do about a removed stage. */}
+                {access === 'readOnly' &&
+                  !edit.isRemoved &&
+                  !edit.hostSaysReadOnly && (
+                    <Alert variant="info">
+                      {stageReadOnlyNotice(
+                        intl,
+                        holder,
+                        readOnlyReason,
+                        edit.isProtocolReadOnly,
+                      )}
+                    </Alert>
+                  )}
                 <SaveRefusal
                   key="form-errors"
                   errors={formErrors}
@@ -1073,6 +1167,7 @@ function StageEditorFormBody({
               problems,
               check,
               elsewhere,
+              history,
             })}
           </div>
         </div>
@@ -1237,14 +1332,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.shell.elsewhereProblem',
     defaultMessage: '{place} — {problem}',
     description:
-      'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
-  },
-  heldBy: {
-    id: 'protocolBuilder.shell.heldBy',
-    defaultMessage:
-      '{holder} is editing this stage, so you can read it but not change it.',
-    description:
-      'Shown at the top of a stage editor opened while a collaborator holds it. holder is that person’s display name, which the host supplies. A stage is one step of an interview.',
+      'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example Stage “Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
   },
   stageUnavailable: {
     id: 'protocolBuilder.shell.stageUnavailable',
@@ -1252,13 +1340,6 @@ const messages = defineMessages({
       'This stage could not be opened. It may have been deleted while you were away. Go back to the interview and choose another one.',
     description:
       'Shown in place of a stage editor when the protocol would not open the stage at all — it has been deleted, or the application could not be reached. A stage is one step of an interview.',
-  },
-  heldByNobodyNamed: {
-    id: 'protocolBuilder.shell.heldByNobodyNamed',
-    defaultMessage:
-      'Somebody else is editing this stage, so you can read it but not change it.',
-    description:
-      'Shown at the top of a stage editor opened while somebody the host would not name holds it. A stage is one step of an interview.',
   },
 });
 

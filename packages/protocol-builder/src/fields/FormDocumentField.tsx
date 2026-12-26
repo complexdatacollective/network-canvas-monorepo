@@ -7,6 +7,7 @@ import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { useFocusWithin } from '@codaco/fresco-ui/hooks/useFocusWithin';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   fieldIdsInDocument,
   type LocalizedString,
@@ -15,7 +16,6 @@ import {
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
 import { LocalizedStringField } from '../localization/LocalizedStringControl.tsx';
-import { asLocalizedString } from '../localization/localizedText.ts';
 import { problemLanguageValues } from '../localization/problemLanguage.ts';
 import {
   useEditingLanguage,
@@ -26,7 +26,7 @@ import {
   textFieldPropsFor,
 } from '../localization/textShape.ts';
 import { useDynamicValueSite } from '../localization/useDynamicValueSite.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useFieldCodebookWrites } from '../sections/form-document/fieldCodebookWrites.ts';
 import { FormDocumentEditor } from '../sections/form-document/FormDocumentEditor.tsx';
@@ -58,7 +58,7 @@ export type FormDocumentFieldProps = CreateFormFieldProps<
     'name': string;
     'aria-describedby': string;
     /** Whose codebook the form's fields collect into; undefined until chosen. */
-    'subject': CodebookSubject | undefined;
+    'subject': AttributeSubject | undefined;
     'rules': FormAttributeRules;
     'placeholder'?: string;
     /**
@@ -162,7 +162,7 @@ export function FormDocumentField({
   // Focus that leaves the form for the rest of the page finishes the fields
   // being put in, and the form's fields are judged, as any field is when the
   // researcher leaves it. Focus that moves into what the form opened over
-  // the page (a field's attribute list or settings, a menu) has not left
+  // the page (a field's settings, a menu) has not left
   // the form: React's focus events reach the form from those. A dialog that
   // the form opens through `useDialog` is drawn elsewhere, and is known by
   // `FORM_DOCUMENT_POPUP`.

@@ -4,9 +4,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { migrateProtocol } from '../migration/migrate-protocol.ts';
-import { ConditionRuleSchema } from '../schemas/9/conditions.ts';
 import { filterRuleSchema } from '../schemas/9/filters/filter.ts';
-import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
+import {
+  CURRENT_SCHEMA_VERSION,
+  CurrentProtocolSchema,
+} from '../schemas/index.ts';
 import { collectMigrationResources } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 
@@ -72,30 +74,16 @@ const discoverProtocols = (): string[] =>
 
 const protocolFiles = discoverProtocols();
 
+type FoundRule = { where: string; rule: unknown };
+
 /**
- * Which schema a rule answers to: a rule of a condition (in an owner's
- * `conditions`) may also count edges, use a function or ask whether a node
- * is the participant; every other rule is a filter rule.
+ * Every rule inside any `rules` array, wherever the schema puts one. The rules
+ * of a condition have the same schema as those of a filter.
  */
-type RuleKind = 'filter' | 'condition';
-
-const RULE_SCHEMAS = {
-  filter: filterRuleSchema,
-  condition: ConditionRuleSchema,
-} as const;
-
-type FoundRule = { where: string; rule: unknown; kind: RuleKind };
-
-/** Every rule inside any `rules` array, wherever the schema puts one. */
-const collectRules = (
-  node: unknown,
-  where: string,
-  out: FoundRule[],
-  kind: RuleKind = 'filter',
-): void => {
+const collectRules = (node: unknown, where: string, out: FoundRule[]): void => {
   if (Array.isArray(node)) {
     node.forEach((item, index) =>
-      collectRules(item, `${where}[${index}]`, out, kind),
+      collectRules(item, `${where}[${index}]`, out),
     );
     return;
   }
@@ -103,16 +91,11 @@ const collectRules = (
   const record = node as Record<string, unknown>;
   if (Array.isArray(record.rules)) {
     record.rules.forEach((rule, index) => {
-      out.push({ where: `${where}.rules[${index}]`, rule, kind });
+      out.push({ where: `${where}.rules[${index}]`, rule });
     });
   }
   for (const [key, value] of Object.entries(record)) {
-    collectRules(
-      value,
-      `${where}.${key}`,
-      out,
-      key === 'conditions' ? 'condition' : kind,
-    );
+    collectRules(value, `${where}.${key}`, out);
   }
 };
 
@@ -168,8 +151,8 @@ describe('filter rules in committed protocols', () => {
       const rules: FoundRule[] = [];
       collectRules(migrated, '$', rules);
 
-      const refused = rules.flatMap(({ where, rule, kind }) => {
-        const result = RULE_SCHEMAS[kind].safeParse(rule);
+      const refused = rules.flatMap(({ where, rule }) => {
+        const result = filterRuleSchema.safeParse(rule);
         return result.success
           ? []
           : [`${where}: ${JSON.stringify(rule)} — ${result.error.message}`];
@@ -198,4 +181,47 @@ describe('filter rules in committed protocols', () => {
     }
     expect(rules.length).toBeGreaterThan(50);
   }, 30_000);
+});
+
+/**
+ * The protocols that this repository keeps as `protocol.json`, which its apps,
+ * templates and release tests are built from.
+ */
+const sourceFiles = readdirSync(path.join(repoRoot, 'packages/protocols'), {
+  recursive: true,
+})
+  .filter((entry): entry is string => typeof entry === 'string')
+  .filter(
+    (entry) =>
+      path.basename(entry) === 'protocol.json' &&
+      !entry.includes('node_modules'),
+  )
+  .map((entry) => path.join('packages/protocols', entry))
+  .filter((file) => {
+    const protocol: unknown = JSON.parse(
+      readFileSync(path.join(repoRoot, file), 'utf8'),
+    );
+    return (
+      typeof protocol === 'object' &&
+      protocol !== null &&
+      'schemaVersion' in protocol &&
+      protocol.schemaVersion === CURRENT_SCHEMA_VERSION
+    );
+  })
+  .toSorted();
+
+describe('committed protocols of the current schema', () => {
+  it('are found', () => {
+    expect(sourceFiles.length).toBeGreaterThan(10);
+  });
+
+  it.each(sourceFiles)(
+    '%s is valid, and shows no value named "now"',
+    (file) => {
+      const text = readFileSync(path.join(repoRoot, file), 'utf8');
+      const result = CurrentProtocolSchema.safeParse(JSON.parse(text));
+      expect(result.error?.issues ?? []).toEqual([]);
+      expect(text).not.toContain('{now}');
+    },
+  );
 });

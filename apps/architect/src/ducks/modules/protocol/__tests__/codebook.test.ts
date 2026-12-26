@@ -1,151 +1,40 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
+import { createAppIntl } from '@codaco/app-i18n/messages';
 import {
   testId,
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { entityWithUsageOf } from '@codaco/protocol-builder/display/codebookUsage';
 import {
   asEntityAttributeReference,
-  type Codebook,
   type CurrentProtocol,
-  type Variable,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 import { developmentProtocol } from '~/templates/development-protocol';
 
-import reducer, { deleteLayout, deleteTypeAsync, test } from '../codebook';
+import reducer, { deleteLayout, deleteTypeAsync } from '../codebook';
 
 const PERSON = testTypeId('person');
-const AGE = 'c5fee926-855d-4419-b5bb-54e89010cea6';
 
-const ageVariable = {
-  name: 'age',
-  type: 'number',
-  component: 'Number',
-  validation: { maxValue: 99 },
-} as unknown as Variable;
-
-const codebookWith = (variable: Variable): Codebook =>
-  ({
-    node: { [PERSON]: { name: 'person', variables: { [AGE]: variable } } },
-    edge: {},
-  }) as unknown as Codebook;
-
-const getAge = (state: Codebook) =>
-  (state.node![PERSON]!.variables as Record<string, Variable>)[
-    AGE
-  ] as unknown as Record<string, unknown> | undefined;
-
-describe('codebook.updateVariable', () => {
-  it('preserves properties the caller does not claim', () => {
-    const next = reducer(
-      codebookWith(ageVariable),
-      test.updateVariable({
-        variable: AGE,
-        configuration: { validation: { maxValue: 120 } } as Partial<Variable>,
-        replaceProperties: ['options', 'validation'],
-      }),
-    );
-
-    expect(getAge(next)).toEqual({
-      name: 'age',
-      type: 'number',
-      component: 'Number',
-      validation: { maxValue: 120 },
-    });
+/** A store in which `protocol` is the open protocol. */
+const storeOf = (protocol: CurrentProtocol) => {
+  const store = configureStore({
+    reducer: rootReducer,
+    middleware: (getDefault) =>
+      getDefault({ serializableCheck: false, immutableCheck: false }),
   });
-
-  it('deletes a claimed property when the payload omits it', () => {
-    const next = reducer(
-      codebookWith(ageVariable),
-      test.updateVariable({
-        variable: AGE,
-        configuration: {},
-        replaceProperties: ['validation'],
-      }),
-    );
-
-    expect(getAge(next)).not.toHaveProperty('validation');
-    expect(getAge(next)).toMatchObject({ name: 'age', component: 'Number' });
-  });
-
-  it('does not delete an unclaimed property when the payload omits it', () => {
-    const next = reducer(
-      codebookWith(ageVariable),
-      test.updateVariable({
-        variable: AGE,
-        configuration: {},
-        replaceProperties: ['options'],
-      }),
-    );
-
-    expect(getAge(next)).toEqual(ageVariable);
-  });
-
-  it('keeps component when a composer-style edit claims only options and validation', () => {
-    const next = reducer(
-      codebookWith(ageVariable),
-      test.updateVariable({
-        variable: AGE,
-        configuration: {} as Partial<Variable>,
-        replaceProperties: ['options', 'validation'],
-      }),
-    );
-
-    expect(getAge(next)!.component).toBe('Number');
-  });
-
-  it('keeps readOnly and encrypted through a form-field edit', () => {
-    const guarded = {
-      ...ageVariable,
-      encrypted: true,
-      readOnly: true,
-    } as unknown as Variable;
-
-    const next = reducer(
-      codebookWith(guarded),
-      test.updateVariable({
-        variable: AGE,
-        configuration: {
-          component: 'Number',
-          type: 'number',
-        } as Partial<Variable>,
-        replaceProperties: ['options', 'parameters', 'component', 'validation'],
-      }),
-    );
-
-    expect(getAge(next)).toMatchObject({ encrypted: true, readOnly: true });
-  });
-
-  it('defaults to a pure merge when no properties are claimed', () => {
-    const next = reducer(
-      codebookWith(ageVariable),
-      test.updateVariable({
-        variable: AGE,
-        configuration: { name: 'age_years' } as Partial<Variable>,
-      }),
-    );
-
-    expect(getAge(next)).toEqual({ ...ageVariable, name: 'age_years' });
-  });
-
-  it('ignores an update for a variable that is not in the codebook', () => {
-    const state = codebookWith(ageVariable);
-    const next = reducer(
-      state,
-      test.updateVariable({
-        variable: 'not-a-real-uuid',
-        configuration: { name: 'nope' } as Partial<Variable>,
-      }),
-    );
-
-    expect(next).toEqual(state);
-  });
-});
+  store.dispatch(protocolActions.setActiveProtocol(protocol));
+  return store;
+};
 
 describe('deleteTypeAsync', () => {
   it('deleteTypeAsync refuses a node type that a Composer node entry names', async () => {
@@ -159,20 +48,17 @@ describe('deleteTypeAsync', () => {
         ...base.codebook,
         node: {
           ...base.codebook.node,
-          [SPARE]: {
+          [SPARE]: nodeTypeFixture({
             name: 'Spare',
-            color: 'node-color-seq-1',
-            label: 'default',
-            shape: { default: 'circle' },
             variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
-          },
+          }),
         },
       },
       stages: [
         {
           id: testId('composer'),
           type: 'NetworkComposer',
-          label: { 'en-US': 'Network' },
+          label: 'Network',
           layout: layoutId ?? '',
           background: { concentricCircles: 4 },
           nodes: [
@@ -186,12 +72,7 @@ describe('deleteTypeAsync', () => {
         },
       ],
     };
-    const store = configureStore({
-      reducer: rootReducer,
-      middleware: (getDefault) =>
-        getDefault({ serializableCheck: false, immutableCheck: false }),
-    });
-    store.dispatch(protocolActions.setActiveProtocol(protocol));
+    const store = storeOf(protocol);
 
     await expect(
       store.dispatch(deleteTypeAsync({ entity: 'node', type: SPARE })).unwrap(),
@@ -200,27 +81,179 @@ describe('deleteTypeAsync', () => {
   });
 });
 
+// A function that a filter compares can read what belongs to any type, so a
+// stage of one type can use another type that it does not name.
+describe('a type that only a function in a filter reads', () => {
+  const COLLEAGUE = testTypeId('colleague');
+  const KNOWS = testTypeId('knows');
+  const NAME = testVariableId('name');
+  const DEPARTMENT = testVariableId('department');
+  const DURATION = testVariableId('duration');
+  const LAYOUT = testVariableId('layout');
+  const YEARS = testId('years');
+  const UNIT = testId('unit');
+  const FUNCTION = testId('function');
+
+  type Stage = CurrentProtocol['stages'][number];
+  type Compared = Readonly<{
+    use: NonNullable<Stage['functions']>[string];
+    operator: 'GREATER_THAN' | 'EXACTLY';
+    value: number | string;
+  }>;
+
+  /** A stage of people, whose filter compares what a function gives. */
+  const stageComparing = ({ use, ...compared }: Compared): Stage => ({
+    id: testId('reader'),
+    type: 'Sociogram',
+    label: 'Reader',
+    subject: { entity: 'node', types: [PERSON] },
+    layout: LAYOUT,
+    background: { concentricCircles: 4 },
+    functions: { [FUNCTION]: use },
+    prompts: [{ id: testId('prompt'), text: { 'en-US': 'Place them' } }],
+    filter: {
+      rules: [
+        {
+          type: 'function',
+          id: testId('rule'),
+          options: { function: FUNCTION, ...compared },
+        },
+      ],
+    },
+  });
+
+  const storeWith = (stages: Stage[]) =>
+    storeOf({
+      ...structuredClone(developmentProtocol),
+      codebook: {
+        layouts: { [LAYOUT]: { name: 'layout' } },
+        node: {
+          [PERSON]: nodeTypeFixture({
+            name: 'Person',
+            variables: { [NAME]: { name: 'name', type: 'text' } },
+          }),
+          [COLLEAGUE]: {
+            ...nodeTypeFixture({
+              name: 'Colleague',
+              variables: { [DEPARTMENT]: { name: 'department', type: 'text' } },
+            }),
+            label: { 'en-US': `{${attributeName('node', DEPARTMENT)}}` },
+            dynamicAttributes: {
+              [UNIT]: {
+                name: 'unit',
+                type: 'text',
+                value: { value: attributeName('node', DEPARTMENT) },
+              },
+            },
+          },
+        },
+        edge: {
+          [KNOWS]: {
+            name: 'Knows',
+            color: 'edge-color-seq-1',
+            variables: { [DURATION]: { name: 'duration', type: 'number' } },
+            dynamicAttributes: {
+              [YEARS]: {
+                name: 'years',
+                type: 'number',
+                value: { value: attributeName('edge', DURATION) },
+              },
+            },
+          },
+        },
+      },
+      stages,
+    });
+
+  const usageOf = (store: ReturnType<typeof storeWith>, type: string) => {
+    const protocol = getProtocol(store.getState());
+    if (!protocol) throw new Error('No protocol is open');
+    return entityWithUsageOf(protocol, type, createAppIntl({ locale: 'en' }));
+  };
+
+  // `collectEntityTypeUses` finds the uses, and its own test has every kind of
+  // filter and of attribute.
+  it.each<['node' | 'edge', string, Compared]>([
+    [
+      'node',
+      COLLEAGUE,
+      {
+        use: {
+          function: 'firstLetters',
+          from: { value: attributeName('node', DEPARTMENT) },
+          count: { number: 1 },
+        },
+        operator: 'EXACTLY',
+        value: 'A',
+      },
+    ],
+    [
+      'edge',
+      KNOWS,
+      {
+        use: {
+          function: 'add',
+          values: [{ value: attributeName('edge', DURATION) }, { number: 1 }],
+        },
+        operator: 'GREATER_THAN',
+        value: 3,
+      },
+    ],
+  ])(
+    'cannot be deleted while the function reads an attribute of the %s type, and names the stage',
+    async (entity, type, compared) => {
+      const store = storeWith([stageComparing(compared)]);
+
+      expect(usageOf(store, type)).toMatchObject({
+        inUse: true,
+        usage: [{ id: testId('reader'), label: 'Reader' }],
+      });
+      await expect(
+        store.dispatch(deleteTypeAsync({ entity, type })).unwrap(),
+      ).rejects.toThrow(/in use/i);
+      expect(
+        getProtocol(store.getState())?.codebook[entity]?.[type],
+      ).toBeDefined();
+    },
+  );
+
+  it.each([
+    ['its own Label and dynamic attributes', 'node', COLLEAGUE],
+    ['its own dynamic attributes', 'edge', KNOWS],
+  ] as const)(
+    'can be deleted when only %s read its attributes',
+    async (_, entity, type) => {
+      const store = storeWith([]);
+
+      expect(usageOf(store, type)).toMatchObject({
+        inUse: false,
+        usage: [],
+      });
+      await store.dispatch(deleteTypeAsync({ entity, type })).unwrap();
+      expect(
+        getProtocol(store.getState())?.codebook[entity]?.[type],
+      ).toBeUndefined();
+    },
+  );
+});
+
 describe('codebook.deleteLayout', () => {
   const MAP = testVariableId('map');
   const SPOT = testVariableId('spot');
   const PLACE = testTypeId('place');
-  const nodeType = (
-    name: string,
-    rosterLayoutNames?: Record<string, string>,
-  ): NonNullable<Codebook['node']>[string] => ({
-    name,
-    color: 'node-color-seq-1',
-    label: 'default',
-    shape: { default: 'circle' },
-    ...(rosterLayoutNames === undefined ? {} : { rosterLayoutNames }),
-  });
 
   it('removes the roster names that node types give the layout', () => {
     const next = reducer(
       {
         node: {
-          [PERSON]: nodeType('Person', { Position: MAP }),
-          [PLACE]: nodeType('Place', { Position: MAP, Spot: SPOT }),
+          [PERSON]: nodeTypeFixture({
+            name: 'Person',
+            rosterLayoutNames: { Position: MAP },
+          }),
+          [PLACE]: nodeTypeFixture({
+            name: 'Place',
+            rosterLayoutNames: { Position: MAP, Spot: SPOT },
+          }),
         },
         layouts: { [MAP]: { name: 'map' }, [SPOT]: { name: 'spot' } },
       },
@@ -229,8 +262,11 @@ describe('codebook.deleteLayout', () => {
 
     expect(next).toEqual({
       node: {
-        [PERSON]: nodeType('Person'),
-        [PLACE]: nodeType('Place', { Spot: SPOT }),
+        [PERSON]: nodeTypeFixture({ name: 'Person' }),
+        [PLACE]: nodeTypeFixture({
+          name: 'Place',
+          rosterLayoutNames: { Spot: SPOT },
+        }),
       },
       layouts: { [SPOT]: { name: 'spot' } },
     });

@@ -91,13 +91,13 @@ const payload = {
       {
         id: testId('first-stage'),
         type: 'Information',
-        label: { en: 'First stage' },
+        label: 'First stage',
         content: { en: '# First stage' },
       },
       {
         id: testId('agreed-stage'),
         type: 'Information',
-        label: { en: 'Agreed stage' },
+        label: 'Agreed stage',
         content: { en: '# Agreed stage' },
         skipLogic: {
           action: 'SKIP',
@@ -120,7 +120,7 @@ const payload = {
       {
         id: testId('last-stage'),
         type: 'Information',
-        label: { en: 'Last stage' },
+        label: 'Last stage',
         content: { en: '# Last stage' },
       },
     ],

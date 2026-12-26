@@ -11,13 +11,15 @@ import Section from '@codaco/fresco-ui/Section';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
-  type ProtocolBuilderProtocolContext,
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { validationSectionMessages } from '../codebookMessages.ts';
-import { documentWithUpdatedVariable } from '../editing.ts';
+import {
+  type CodebookBesideAttributes,
+  documentWithUpdatedVariable,
+} from '../editing.ts';
 import {
   dateResolutionOf,
   hasParameterIssues,
@@ -29,6 +31,7 @@ import {
 } from '../variableParameters.ts';
 import {
   completeRuleValues,
+  hasRules,
   heldRuleValues,
   isValidationMap,
   ruleMapIssueForWrite,
@@ -38,17 +41,18 @@ import {
   writableRuleValues,
 } from '../variableValidation.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
+import { useConfirmRemoveRules } from './useConfirmRemoveRules.ts';
 import VariableValidationEditor, {
-  type DateBounds,
+  type ClearableDateBounds,
 } from './VariableValidationEditor.tsx';
 
 export type CodebookVariableValidationSectionProps = Readonly<{
   /** The type whose attribute is being ruled. `undefined` while none is chosen. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The attribute, as the field above this section holds it. */
   variableId: string | undefined;
   /**
-   * Said under the section's title, which has no description otherwise.
+   * Said under the section's title, in place of the default description.
    *
    * A DESCRIPTOR, because the words belong to the section that mounts this:
    * a categorical bin's follow-up attribute is not "the attribute", it is the
@@ -57,13 +61,13 @@ export type CodebookVariableValidationSectionProps = Readonly<{
   description?: MessageDescriptor;
   /**
    * The name of the section's region, in place of its title, for a section
-   * on a stage editor's page where the settings of a field can be open over
-   * it with a Validation section of their own: the field dialog of the
-   * network composer's form, or the settings popover of a field in a form,
-   * such as the Family Pedigree's person form. A screen reader's list of
-   * landmarks cannot tell two regions that are both named "Validation" apart,
-   * and the page stays in that list while the settings are open: the popover
-   * is not modal, and a modal dialog leaves a field's error message, which is
+   * on a stage editor's page where the settings of a field can be open with a
+   * Validation section of their own: the field dialog of the network
+   * composer's form, or the settings of a field in a form, such as the Family
+   * Pedigree's person form. A screen reader's list of landmarks cannot tell
+   * two regions that are both named "Validation" apart, and the page stays in
+   * that list while the settings are open: those of a field in a form are in
+   * the page itself, and a modal dialog leaves a field's error message, which is
    * a live region, exposed with the elements around it. The section is named
    * after its setting, such as "Quick add attribute validation" or "Name
    * validation", and its heading still reads "Validation". Only a screen
@@ -100,11 +104,6 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    */
   unavailableRules?: Readonly<Record<string, string>>;
   /**
-   * `compact` for a section inside a popover (a field's settings), where
-   * every line counts (see fresco-ui's `Section`).
-   */
-  density?: 'default' | 'compact';
-  /**
    * The earliest and latest dates, for a host that stores them somewhere
    * other than the attribute's own `parameters` — a Network Composer field
    * keeps its own. `null` for a host whose control is not the date picker, so
@@ -112,7 +111,7 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * writes the attribute's own bounds when the codebook collects it with the
    * date picker.
    */
-  dateBounds?: DateBounds | null;
+  dateBounds?: ClearableDateBounds | null;
 }>;
 
 /**
@@ -145,7 +144,6 @@ export default function CodebookVariableValidationSection({
   disabled = false,
   stageRendering,
   unavailableRules,
-  density = 'default',
   dateBounds,
   accessibleName,
 }: CodebookVariableValidationSectionProps) {
@@ -173,15 +171,14 @@ export default function CodebookVariableValidationSection({
       subject={subject}
       variableId={variableId}
       variables={variables}
-      layouts={protocolContext.codebook.layouts}
+      codebook={protocolContext.codebook}
       title={
         title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
       }
       {...(accessibleName !== undefined && { accessibleName })}
-      {...(description !== undefined && {
-        description: intl.formatMessage(description),
-      })}
-      density={density}
+      description={intl.formatMessage(
+        description ?? validationSectionMessages.sectionDescription,
+      )}
       disabled={disabled || readOnly}
       {...(stageRendering === undefined ? {} : { stageRendering })}
       {...(unavailableRules === undefined ? {} : { unavailableRules })}
@@ -219,30 +216,29 @@ function VariableValidationSection({
   subject,
   variableId,
   variables,
-  layouts,
+  codebook,
   title,
   accessibleName,
   description,
-  density,
   disabled,
   stageRendering,
   unavailableRules,
   dateBounds: hostDateBounds,
 }: Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
-  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
+  codebook: CodebookBesideAttributes;
   title: string;
   accessibleName?: string;
   description?: string;
-  density: 'default' | 'compact';
   disabled: boolean;
   stageRendering?: StageRendering;
   unavailableRules?: Readonly<Record<string, string>>;
-  dateBounds?: DateBounds | null;
+  dateBounds?: ClearableDateBounds | null;
 }>) {
   const intl = useAppIntl();
+  const confirmRemoveRules = useConfirmRemoveRules();
   const write = useCodebookSectionWrite();
   const variable = variables[variableId];
   const committed = validationOf(variable);
@@ -318,7 +314,7 @@ function VariableValidationSection({
         subject,
         authoritativeDocument: document,
         variableId,
-        layouts,
+        codebook,
         // An empty map REMOVES the key rather than storing `{}`: absence is
         // how the protocol schema spells "no rules", and a stored empty
         // object would go on saying something about an attribute nothing
@@ -358,7 +354,7 @@ function VariableValidationSection({
       parameterShapeFor(variableType, propertyOf(variable, 'component')) ===
         'datePicker',
     subject,
-    layouts,
+    codebook,
     variableId,
     variables,
     variable,
@@ -368,13 +364,62 @@ function VariableValidationSection({
   });
   const dateBounds = hostDateBounds ?? ownDateBounds;
 
+  const hasDates =
+    dateBounds !== undefined &&
+    (dateBounds.min !== undefined || dateBounds.max !== undefined);
+  const configured = hasRules(committed) || hasDates;
+  /**
+   * The section's switch, which is on when there are rules or dates.
+   *
+   * `Section` reads `defaultOpen` once, so rules that arrive from somewhere
+   * else, such as a collaborator, would stay hidden behind a switch that is
+   * off. The section is remounted open for those. It is left open when the
+   * last rule goes, so that unchecking it does not close the section under
+   * the researcher.
+   */
+  const [open, setOpen] = useState(configured);
+  const [seenConfigured, setSeenConfigured] = useState(configured);
+  const [switchGeneration, setSwitchGeneration] = useState(0);
+  if (seenConfigured !== configured) {
+    setSeenConfigured(configured);
+    if (configured && !open) {
+      setOpen(true);
+      setSwitchGeneration((generation) => generation + 1);
+    }
+  }
+
+  const requestOpenChange = async (nextOpen: boolean): Promise<boolean> => {
+    if (!nextOpen) {
+      // Asked only when there is something to lose. A refused change has
+      // removed nothing, so the section stays open over what is still there.
+      if (configured) {
+        const fromAttribute =
+          hasRules(committed) || (hasDates && hostDateBounds === undefined);
+        if (!(await confirmRemoveRules(fromAttribute))) return false;
+        if (hasRules(committed) && !(await commit({}))) return false;
+      }
+      // Asked for whether or not there are dates: a date that was refused is
+      // on the screen but not in `dateBounds`' store.
+      if (dateBounds !== undefined && !(await dateBounds.onClear())) {
+        return false;
+      }
+      setRefusal(undefined);
+      setDraft({});
+    }
+    setOpen(nextOpen);
+    return true;
+  };
+
   return (
     <Section
+      key={switchGeneration}
       title={title}
       {...(accessibleName !== undefined && { accessibleName })}
       {...(description !== undefined && { description })}
-      density={density}
       disabled={disabled}
+      toggleable
+      defaultOpen={configured}
+      onOpenChange={requestOpenChange}
     >
       {refusal !== undefined && (
         <Alert variant={refusal.held ? 'warning' : 'destructive'}>
@@ -426,7 +471,7 @@ type BoundRefusal = Readonly<{ bound: 'min' | 'max'; message: string }>;
 function useOwnDateBounds({
   enabled,
   subject,
-  layouts,
+  codebook,
   variableId,
   variables,
   variable,
@@ -435,15 +480,15 @@ function useOwnDateBounds({
   onRefused,
 }: Readonly<{
   enabled: boolean;
-  subject: CodebookSubject;
-  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
+  subject: AttributeSubject;
+  codebook: CodebookBesideAttributes;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
   variable: unknown;
   committedRules: ValidationMap;
   stageRendering: StageRendering | undefined;
   onRefused(refusal: Refusal): void;
-}>): DateBounds | undefined {
+}>): ClearableDateBounds | undefined {
   const write = useCodebookSectionWrite();
   const committedParameters = propertyOf(variable, 'parameters');
   /** Bounds on screen that were not written, with what is wrong with them. */
@@ -503,12 +548,14 @@ function useOwnDateBounds({
     void writeBounds(written);
   };
 
-  const writeBounds = async (written: Record<string, unknown> | undefined) => {
+  const writeBounds = async (
+    written: Record<string, unknown> | undefined,
+  ): Promise<boolean> => {
     const outcome = await write(subject, (document) =>
       documentWithUpdatedVariable({
         subject,
         authoritativeDocument: document,
-        layouts,
+        codebook,
         variableId,
         // Absent rather than empty when nothing is set, for the reason an
         // empty rule map is absent.
@@ -516,11 +563,24 @@ function useOwnDateBounds({
         replaceProperties: ['parameters'],
       }),
     );
-    if (outcome.status === 'applied') return;
+    if (outcome.status === 'applied') return true;
     onRefused({
       message: outcome.message,
       held: outcome.refusal.kind === 'held',
     });
+    return false;
+  };
+
+  const onClear = async (): Promise<boolean> => {
+    const saved = readParameters(committedParameters);
+    if (saved.min !== undefined || saved.max !== undefined) {
+      const { min: _min, max: _max, ...rest } = saved;
+      const cleared = await writeBounds(parametersForShape('datePicker', rest));
+      if (!cleared) return false;
+    }
+    setPending(undefined);
+    setBoundRefusal(undefined);
+    return true;
   };
 
   return {
@@ -529,6 +589,7 @@ function useOwnDateBounds({
     max: boundText(shown.max),
     issues: parameterIssues,
     onChange,
+    onClear,
   };
 }
 

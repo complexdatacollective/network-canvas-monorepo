@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { JSONContent } from '@tiptap/react';
 import { Braces, Split, Trash2 } from 'lucide-react';
-import { type ComponentProps, useRef, useState } from 'react';
+import { type ComponentProps, useState, useSyncExternalStore } from 'react';
 import { action } from 'storybook/actions';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
@@ -11,6 +11,7 @@ import { Button } from '../../Button';
 import { Popover, PopoverContent } from '../../Popover';
 import { inlineValuesFor } from '../../testing/inlineValues';
 import { withMod } from '../../testing/modKey';
+import { OPENS_NOTHING } from '../../testing/versions';
 import Field from '../Field/Field';
 import Form from '../Form';
 import SubmitButton from '../SubmitButton';
@@ -29,7 +30,6 @@ import RichTextEditorField, {
   type RichTextInlineValueSlots,
   type RichTextVersionsHandle,
   RichTextVersionField,
-  ToolbarButton,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -440,6 +440,7 @@ export const NoToolbar: Story = {
           lists: false,
           history: false,
         }}
+        emojiMenu={false}
         onChange={action('onChange')}
       />
     </div>
@@ -470,6 +471,15 @@ async function measureEditor(canvasElement: HTMLElement) {
     toolbar: toolbar.getBoundingClientRect().height,
   };
 }
+
+/** Opens the toolbar's Insert menu and picks the item whose name matches. */
+const chooseInsertItem = async (canvasElement: HTMLElement, name: RegExp) => {
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(
+    within(canvasElement).getByRole('button', { name: 'Insert' }),
+  );
+  await userEvent.click(await body.findByRole('menuitem', { name }));
+};
 
 /**
  * `singleLine` is for text Enter cannot add a line to, such as a prompt or the
@@ -587,8 +597,8 @@ const wrappingLine: JSONContent = {
 
 /**
  * A single line that is longer than the field wraps, and the row grows to
- * hold it. The row keeps its padding, so the wrapped lines stay clear of the
- * toolbar's border above and the field's edge below.
+ * hold it. The row keeps its padding, so the wrapped lines stay as clear of the
+ * field's edges as a single line is, in a row as tall as the tools at its end.
  */
 export const SingleLineWrapped: Story = {
   render: (args) => (
@@ -617,10 +627,13 @@ export const SingleLineWrapped: Story = {
     // The text wrapped, and the row grew past the toolbar's height to hold it.
     await expect(textBox.height).toBeGreaterThan(lineHeight * 1.5);
     await expect(editable).toBeGreaterThan(toolbar);
-    // Space between the wrapped lines and the row's edges.
-    await expect(textBox.top - editableBox.top).toBeGreaterThanOrEqual(12);
+    // Space between the wrapped lines and the row's edges: what one line has
+    // in a row as tall as the tools, to within a pixel.
+    const space = (toolbar - lineHeight) / 2 - 1;
+    await expect(space).toBeGreaterThan(8);
+    await expect(textBox.top - editableBox.top).toBeGreaterThanOrEqual(space);
     await expect(editableBox.bottom - textBox.bottom).toBeGreaterThanOrEqual(
-      12,
+      space,
     );
   },
 };
@@ -1016,6 +1029,7 @@ function ValueList({ onPick }: { onPick: (value: OfferedValue) => void }) {
       inline
       open
       autoHighlight="always"
+      keepHighlight
       itemToStringValue={(item: OfferedValue) => item.label}
     >
       <div className="flex w-72 flex-col gap-2">
@@ -1043,60 +1057,49 @@ function ValueList({ onPick }: { onPick: (value: OfferedValue) => void }) {
 }
 
 /**
- * A consumer's insert tools: a toolbar button that opens a searchable list
- * of values, which also opens where `{` is typed. A pick goes in through
- * `insert.commands.insertContent`, in place of the brace.
+ * A consumer's list of values, open where `{` was typed or under the Insert
+ * button. A pick goes in through `insert.commands.insertContent`, in place of
+ * the brace.
  */
 function ValueMenu({ insert }: { insert: RichTextInsertState }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const { trigger, commands } = insert;
-  const open = menuOpen || trigger !== null;
-  const close = () => {
-    setMenuOpen(false);
-    trigger?.dismiss();
-  };
-  const pick = (item: OfferedValue) => {
-    setMenuOpen(false);
-    commands.insertContent(item.content);
-  };
+  const { list, commands } = insert;
   return (
-    <>
-      <ToolbarButton
-        ref={button}
-        look="labelled"
-        disabled={!insert.canInsertInline}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setMenuOpen((was) => !was)}
+    <Popover
+      open={list !== null}
+      onOpenChange={(open) => {
+        if (!open) list?.dismiss();
+      }}
+    >
+      <PopoverContent
+        anchor={list?.anchor}
+        side="bottom"
+        align="start"
+        spacing="xs"
+        aria-label={INSERT_LABEL}
+        finalFocus={commands.returnFocus}
       >
-        <Braces aria-hidden />
-        Value
-      </ToolbarButton>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (!next) close();
-        }}
-      >
-        <PopoverContent
-          anchor={trigger?.anchor ?? button}
-          side="bottom"
-          align="start"
-          spacing="xs"
-          aria-label={INSERT_LABEL}
-          finalFocus={commands.returnFocus}
-        >
-          <ValueList onPick={pick} />
-        </PopoverContent>
-      </Popover>
-    </>
+        <ValueList onPick={(item) => commands.insertContent(item.content)} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
+/** The item of the Insert menu that opens the list, and the list. */
 const valueMenu: RichTextInsertTools = {
-  label: 'Insert a value',
-  render: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
+  items: ({ canInsertInline, openList }) => [
+    {
+      key: 'value',
+      group: 'content',
+      place: 'sentence',
+      icon: <Braces aria-hidden />,
+      label: 'Value',
+      description: 'Show an answer that the participant gave.',
+      typed: '{',
+      disabled: !canInsertInline,
+      onSelect: openList,
+    },
+  ],
+  list: (insert: RichTextInsertState) => <ValueMenu insert={insert} />,
 };
 
 function EditorWithValue({ initial }: { initial: JSONContent | undefined }) {
@@ -1164,9 +1167,9 @@ const typeIntoTheValueMenu = async (canvasElement: HTMLElement) => {
 };
 
 /**
- * Typing `{` (`INSERT_TRIGGER`) tells the insert tools where it was typed
- * (`insert.trigger`), and these open their menu there. Choosing an item replaces
- * the brace; Escape closes the menu and keeps it as text (`trigger.dismiss`).
+ * Typing `{` (`INSERT_TRIGGER`) opens the insert tools' list where it was
+ * typed (`insert.list`). Choosing an item replaces the brace; Escape closes
+ * the list and keeps the brace as text (`insert.list.dismiss`).
  * Either way the caret comes back where it was. Pasting a placeholder written
  * as text, such as `{age}`, makes the placeholder.
  */
@@ -1237,8 +1240,8 @@ export const InsertToolsFromTheKeyboardOnASlowDevice: Story = {
  * (`:ro`) suggests emoji beside the caret while the keyboard stays in the
  * text: what is typed next narrows the list, the arrow keys move through
  * it, Enter or Tab takes the one highlighted, and Escape puts it away. A
- * colon in a sentence ("Note: …", "10:30") suggests nothing. The toolbar's
- * button opens the same emoji as a menu to search. An emoji is inserted as
+ * colon in a sentence ("Note: …", "10:30") suggests nothing. “Emoji” in the
+ * toolbar's Insert menu opens the same emoji as a menu to search. An emoji is inserted as
  * the character itself, so the stored text is unchanged.
  * `emojiMenu={false}` leaves both out.
  */
@@ -1252,7 +1255,8 @@ export const Emoji: Story = {
 
     // Typed: suggestions beside the caret, the keyboard still in the text.
     await userEvent.keyboard(':ro');
-    const list = await canvas.findByRole('listbox', {
+    // The list is drawn where popups are, outside the editor.
+    const list = await body.findByRole('listbox', {
       name: 'Emoji suggestions',
     });
     await expect(editor).toHaveFocus();
@@ -1264,10 +1268,10 @@ export const Emoji: Story = {
     );
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(editor).toHaveTextContent('🚀'));
-    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(body.queryByRole('listbox')).toBeNull();
 
-    // From the toolbar: the same emoji, as a menu to search.
-    await userEvent.click(canvas.getByRole('button', { name: 'Insert emoji' }));
+    // From the Insert menu: the same emoji, as a menu to search.
+    await chooseInsertItem(canvasElement, /^Emoji/);
     const search = await body.findByRole('combobox', { name: 'Search' });
     await userEvent.type(search, 'hospital');
     await userEvent.click(await body.findByRole('option', { name: /🏥/ }));
@@ -1331,8 +1335,8 @@ function PageContentField({
 
 /**
  * A field whose text can hold files as blocks among its paragraphs. The
- * consumer chooses a file (`pick`) and draws a block (`View`); the toolbar
- * offers one button for each kind of file. A block is one whole thing,
+ * consumer chooses a file (`pick`) and draws a block (`View`); the Insert
+ * menu offers one item for each kind of file. A block is one whole thing,
  * selected with a frame drawn round it (see `BlockFrameLayer`).
  */
 export const WithAssetBlocks: Story = {
@@ -1355,7 +1359,7 @@ export const WithAssetBlocks: Story = {
     const canvas = within(canvasElement);
     const editor = await canvas.findByRole('textbox', { name: 'Page content' });
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Insert image' }));
+    await chooseInsertItem(canvasElement, /^Image/);
     const summary = await canvas.findByTestId('asset-block-summary');
     await expect(summary).toHaveTextContent('image-1, size full');
     // The block just placed is selected, and framed as its consumer is told
@@ -1715,134 +1719,110 @@ const IF_ELSE = [
   { key: 'other', label: 'Otherwise' },
 ] as const;
 
-/** A consumer's Logic tool: wraps the line, or what is selected, in logic. */
+/**
+ * A consumer's Conditional text item of the Insert menu: wraps the line, or what is
+ * selected, in logic.
+ */
 const logicTool: RichTextInsertTools = {
-  label: 'Insert logic',
-  render: (insert: RichTextInsertState) => (
-    <ToolbarButton
-      look="labelled"
-      disabled={!insert.canInsertVersions}
-      onClick={() =>
-        insert.commands.insertVersions({
+  items: ({ commands, canInsertVersions }) => [
+    {
+      key: 'logic',
+      group: 'content',
+      place: 'sentence',
+      icon: <Split aria-hidden />,
+      label: 'Conditional text',
+      description:
+        'Change the wording in different cases, such as “friend” or “friends”.',
+      disabled: !canInsertVersions,
+      onSelect: () => {
+        commands.insertVersions({
           meta: { logic: 'if' },
-          label: 'Logic',
+          label: 'Conditional text',
           versions: IF_ELSE,
           wrapSelection: true,
-        })
-      }
-    >
-      <Split aria-hidden />
-      Logic
-    </ToolbarButton>
-  ),
+        });
+      },
+    },
+  ],
 };
 
-/** The Show fields' Attribute tool: puts in the Age value. */
+/** The Show fields' Attribute item: puts in the Age value. */
 const attributeTool: RichTextInsertTools = {
-  label: 'Insert an attribute',
-  render: ({ commands, canInsertInline }: RichTextInsertState) => (
-    <ToolbarButton
-      look="labelled"
-      disabled={!canInsertInline}
-      onClick={() => commands.insertInlineValue('age')}
-    >
-      <Braces aria-hidden />
-      Attribute
-    </ToolbarButton>
-  ),
+  items: ({ commands, canInsertInline }) => [
+    {
+      key: 'attribute',
+      group: 'content',
+      place: 'sentence',
+      icon: <Braces aria-hidden />,
+      label: 'Attribute',
+      description: 'Show the value of an attribute, such as an age.',
+      disabled: !canInsertInline,
+      onSelect: () => commands.insertInlineValue('age'),
+    },
+  ],
 };
 
-type OpenedLogic = Readonly<{
-  element: HTMLElement;
-  handle: RichTextVersionsHandle;
-}>;
-
-/**
- * A consumer's settings for inline logic: a Show field for each version,
- * anchored to the pill. Closing them hands the keyboard back to the line,
- * with the logic selected.
- */
-function LogicSettings({
-  opened,
-  onClose,
-}: {
-  opened: OpenedLogic | null;
-  onClose: () => void;
-}) {
-  const versions = opened?.handle.attributes()?.versions ?? [];
+/** The settings of conditional text: a Show field for each version. */
+function LogicSettings({ handle }: { handle: RichTextVersionsHandle }) {
+  const attributes = useSyncExternalStore(handle.subscribe, handle.attributes);
   return (
-    <Popover
-      open={opened !== null}
-      onOpenChange={(open) => {
-        if (open) return;
-        const handle = opened?.handle;
-        onClose();
-        // Back to the line, with the logic selected, once the settings
-        // have gone.
-        queueMicrotask(() => handle?.select());
-      }}
-    >
-      <PopoverContent
-        anchor={opened?.element ?? null}
-        side="bottom"
-        align="start"
-        aria-label="Logic"
-        className="w-[480px]"
-        finalFocus={false}
+    <>
+      {attributes?.versions.map((version) => (
+        <div key={version.key} className="mb-4">
+          <p className="text-info mb-1 text-sm font-semibold">
+            {version.label}
+          </p>
+          <RichTextVersionField
+            versions={handle}
+            versionKey={version.key}
+            aria-label={`Show: ${version.label}`}
+            placeholder="Nothing is shown"
+            insertTools={attributeTool}
+          />
+        </div>
+      ))}
+      <Button
+        size="sm"
+        color="destructive"
+        icon={<Trash2 />}
+        onClick={() => handle.remove()}
       >
-        {versions.map((version) => (
-          <div key={version.key} className="mb-4">
-            <p className="text-info mb-1 text-sm font-semibold">
-              {version.label}
-            </p>
-            {opened !== null && (
-              <RichTextVersionField
-                versions={opened.handle}
-                versionKey={version.key}
-                aria-label={`Show: ${version.label}`}
-                placeholder="Nothing is shown"
-                insertTools={attributeTool}
-              />
-            )}
-          </div>
-        ))}
-        <Button
-          size="sm"
-          color="destructive"
-          icon={<Trash2 />}
-          onClick={() => {
-            opened?.handle.remove();
-            onClose();
-          }}
-        >
-          Delete logic
-        </Button>
-      </PopoverContent>
-    </Popover>
+        Delete logic
+      </Button>
+    </>
   );
 }
 
-function InlineLogicEditor({ initial }: { initial: JSONContent }) {
+function ConditionalTextEditor({ initial }: { initial: JSONContent }) {
   const [value, setValue] = useState<JSONContent | undefined>(initial);
-  const [opened, setOpened] = useState<OpenedLogic | null>(null);
+  const [opened, setOpened] = useState<RichTextVersionsHandle | null>(null);
   return (
     <div className="flex w-[560px] flex-col gap-4">
       <RichTextEditorField
-        id="inline-logic"
-        name="inline-logic"
+        id="conditional-text"
+        name="conditional-text"
         aria-label="Question"
         singleLine
         inlineValues={offeredValues}
         versions={{
-          onActivate: (_meta, element, _position, handle) =>
-            setOpened({ element, handle }),
+          onActivate: setOpened,
+          settings:
+            opened === null
+              ? []
+              : [
+                  {
+                    handle: opened,
+                    name: 'Conditional text settings',
+                    onClose: () => setOpened(null),
+                    children: <LogicSettings handle={opened} />,
+                  },
+                ],
         }}
         insertTools={logicTool}
         changeMode="input"
         value={value}
         onChange={setValue}
       />
-      <LogicSettings opened={opened} onClose={() => setOpened(null)} />
       <pre data-testid="value" className="text-xs whitespace-pre-wrap">
         {JSON.stringify(value)}
       </pre>
@@ -1851,30 +1831,38 @@ function InlineLogicEditor({ initial }: { initial: JSONContent }) {
 }
 
 /**
- * Inline logic: a line of text that reads differently in different cases.
- * `versions={{ onActivate }}` draws each set of versions
- * as a pill that shows them ("Are you / Is this person"); clicking it, or
- * Enter or Space while it is selected, asks the consumer to open its
- * settings, where each version is written in a single-line Show field
- * (`RichTextVersionField`) with Bold, Italic, Emoji and the consumer's own
- * tools. The Show fields' edits are the line's: one history undoes both.
- * The Logic tool here puts it in with `commands.insertVersions`, wrapping
- * the line into the first version.
+ * Conditional text: a line of text that reads differently in different cases.
+ * `versions` draws each set of versions as a pill that shows them
+ * ("Are you / Is this person"), and each case with its words in a tooltip.
+ * Clicking it, or Enter or Space while it is selected, asks the consumer for
+ * its `settings`, which open in the page under the line, for as long as the
+ * logic is selected. Each version is written there in a single-line Show
+ * field (`RichTextVersionField`) with Bold, Italic and an Insert menu of the
+ * consumer's own items and emoji. The Show fields' edits are the line's: one
+ * history undoes both.
+ * The Conditional text item of the Insert menu here puts it in with
+ * `commands.insertVersions`, wrapping the line into the first version.
  *
  * ```tsx
  * <RichTextEditorField
  *   singleLine
- *   versions={{ onActivate: (meta, element, position, handle) => open(...) }}
- *   insertTools={{ label: 'Insert logic', render: ({ commands }) => (
- *     <ToolbarButton onClick={() => commands.insertVersions({ meta, versions, wrapSelection: true })}>Logic</ToolbarButton>
- *   ) }}
+ *   versions={{
+ *     onActivate: setOpened,
+ *     settings: opened === null ? [] : [{ handle: opened, name, onClose, children }],
+ *   }}
+ *   insertTools={{
+ *     items: ({ commands }) => [
+ *       { key: 'logic', group: 'content', place: 'sentence', icon, label: 'Conditional text', disabled: false,
+ *         onSelect: () => commands.insertVersions({ meta, versions, wrapSelection: true }) },
+ *     ],
+ *   }}
  * />
  * <RichTextVersionField versions={handle} versionKey="other" insertTools={attributeTool} />
  * ```
  */
-export const InlineLogic: Story = {
+export const ConditionalText: Story = {
   render: () => (
-    <InlineLogicEditor
+    <ConditionalTextEditor
       initial={{
         type: 'doc',
         content: [
@@ -1888,29 +1876,30 @@ export const InlineLogic: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: 'Question' });
 
-    // The Logic tool wraps the line into the first version, and the logic's
+    // The Conditional text item wraps the line into the first version, and the logic's
     // settings open at once.
     await userEvent.click(editor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic' }));
-    const settings = await body.findByRole('dialog', { name: 'Logic' });
+    await chooseInsertItem(canvasElement, /^Conditional text/);
+    const settings = await canvas.findByRole('group', {
+      name: 'Conditional text settings',
+    });
     const ifShow = within(settings).getByRole('textbox', { name: 'Show: If' });
     await expect(ifShow).toHaveTextContent('Are you living or deceased?');
     const pill = canvas.getByRole('button', {
-      name: 'Logic: Are you living or deceased?',
+      name: 'Conditional text: Are you living or deceased? / nothing',
     });
-    await expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(pill).toHaveAttribute('aria-expanded', 'true');
 
-    // A Show field has Bold, Italic, Emoji and the consumer's Attribute tool.
+    // A Show field has Bold, Italic and the Insert menu.
     const otherShow = within(settings).getByRole('textbox', {
       name: 'Show: Otherwise',
     });
     const otherField = otherShow.closest<HTMLElement>('[data-version-field]');
     if (otherField === null) throw new Error('No Show field');
     const toolbar = within(within(otherField).getByRole('toolbar'));
-    for (const name of ['Bold', 'Italic', 'Insert emoji', 'Attribute']) {
+    for (const name of ['Bold', 'Italic', 'Insert']) {
       await expect(toolbar.getByRole('button', { name })).toBeVisible();
     }
 
@@ -1919,18 +1908,21 @@ export const InlineLogic: Story = {
     await userEvent.keyboard('Is this person living?');
     await expect(
       await canvas.findByRole('button', {
-        name: 'Logic: Are you living or deceased? / Is this person living?',
+        name: 'Conditional text: Are you living or deceased? / Is this person living?',
       }),
     ).toBeVisible();
 
     // Undone from the Show field, in the field's one history.
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await userEvent.click(toolbar.getByRole('button', { name: 'Attribute' }));
+    await chooseInsertItem(otherField, /^Attribute/);
     await waitFor(() =>
       expect(otherShow.querySelector('[data-inline-value="age"]')).not.toBe(
         null,
       ),
     );
+    // The keys go to whatever has the keyboard, which the menu keeps until
+    // the field takes it back.
+    await waitFor(() => expect(otherShow).toHaveFocus());
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
       expect(otherShow.querySelector('[data-inline-value="age"]')).toBe(null),
@@ -1940,16 +1932,34 @@ export const InlineLogic: Story = {
     // logic selected.
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(body.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+      expect(
+        canvas.queryByRole('group', { name: 'Conditional text settings' }),
+      ).toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
-    const logicPill = canvas.getByRole('button', { name: /^Logic: / });
+    const logicPill = canvas.getByRole('button', {
+      name: /^Conditional text: /,
+    });
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
+    const line = editor.closest('[data-rich-text-field]');
+    if (line === null) throw new Error('No field');
+    await expect(line).toHaveAttribute('data-focused-part', 'inline');
+    await expect(getComputedStyle(line).outlineStyle).toBe('none');
 
     // Enter opens the settings again; the pill never opens in place.
     await userEvent.keyboard('{Enter}');
-    await body.findByRole('dialog', { name: 'Logic' });
+    await canvas.findByRole('group', {
+      name: 'Conditional text settings',
+    });
     await expect(canvas.queryByRole('textbox', { name: 'If' })).toBeNull();
+    // Escape is theirs only once they have the keyboard.
+    await waitFor(() =>
+      expect(
+        canvas
+          .getByRole('group', { name: 'Conditional text settings' })
+          .contains(document.activeElement),
+      ).toBe(true),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(editor).toHaveFocus());
 
@@ -1957,6 +1967,9 @@ export const InlineLogic: Story = {
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
     await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(logicPill).not.toHaveAttribute('data-selected'));
+    await waitFor(() =>
+      expect(getComputedStyle(line).outlineStyle).toBe('solid'),
+    );
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(() => expect(logicPill).toHaveAttribute('data-selected'));
 
@@ -1964,11 +1977,13 @@ export const InlineLogic: Story = {
     await new Promise((resolve) => setTimeout(resolve, 600));
     await userEvent.keyboard('{Backspace}');
     await waitFor(() =>
-      expect(canvas.queryByRole('button', { name: /^Logic: / })).toBeNull(),
+      expect(
+        canvas.queryByRole('button', { name: /^Conditional text: / }),
+      ).toBeNull(),
     );
     await userEvent.keyboard(withMod('z'));
     await expect(
-      await canvas.findByRole('button', { name: /^Logic: / }),
+      await canvas.findByRole('button', { name: /^Conditional text: / }),
     ).toBeVisible();
   },
 };
@@ -1983,7 +1998,7 @@ const storyLogic = (
 ): JSONContent => ({
   type: 'versions',
   attrs: {
-    label: 'Logic',
+    label: 'Conditional text',
     meta: { logic: 'if' },
     versions: shown.map((content, index) => ({
       key: IF_ELSE[index]?.key ?? String(index),
@@ -2048,7 +2063,7 @@ function TouchingTextEditor({
         name="touching-text"
         aria-label="Question"
         inlineValues={touchingTextValues}
-        versions={{ onActivate: () => undefined }}
+        versions={OPENS_NOTHING}
         changeMode="input"
         value={value}
         onChange={setValue}
@@ -2084,9 +2099,9 @@ const onOneLine = (one: DOMRect | undefined, other: DOMRect | undefined) => {
 /**
  * Text that touches a pill wraps with it, as punctuation wraps with the word
  * it touches: at no width of the column does a line break between a value or
- * inline logic and a character right before or after it ("{logic}/{logic}",
+ * conditional text and a character right before or after it ("{logic}/{logic}",
  * "({value})", "{value}’s"). A space beside a pill is still a place to break,
- * and a long piece of inline logic still wraps at the spaces inside it.
+ * and a long piece of conditional text still wraps at the spaces inside it.
  */
 export const TextTouchingAPillWrapsWithIt: Story = {
   render: () => <TouchingTextEditor />,
@@ -2175,14 +2190,14 @@ export const TextTouchingAPillWrapsWithIt: Story = {
       '’',
       '.',
     ]);
-    // The first piece of inline logic, the last value with the text before
+    // The first piece of conditional text, the last value with the text before
     // it, which ends in a space, and the run of words that ends the last
-    // piece of inline logic ("called Nickname or first name").
+    // piece of conditional text ("called Nickname or first name").
     const firstLogic = pills[0];
     const lastValue = pills[3];
     const about = lastValue === undefined ? undefined : textBefore(lastValue);
     const lastRun = [
-      ...(pills[4]?.querySelectorAll('[data-inline-logic-together]') ?? []),
+      ...(pills[4]?.querySelectorAll('[data-conditional-text-together]') ?? []),
     ].at(-1);
     if (
       firstLogic === undefined ||
@@ -2203,7 +2218,7 @@ export const TextTouchingAPillWrapsWithIt: Story = {
       width -= 2
     ) {
       column.style.width = `${width}px`;
-      // Inline logic settles whether a run of its words is a box of its own
+      // Conditional text settles whether a run of its words is a box of its own
       // on the frame after the column's width changes.
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -2226,8 +2241,8 @@ export const TextTouchingAPillWrapsWithIt: Story = {
     column.style.width = `${TOUCHING_TEXT_WIDTH}px`;
 
     await expect(apart).toEqual([]);
-    // A space beside a pill is still a place to break the line, and inline
-    // logic still wraps inside itself, also inside the run of words that
+    // A space beside a pill is still a place to break the line, and conditional
+    // text still wraps inside itself, also inside the run of words that
     // ends it, where that run is wider than a line.
     await expect(brokeAtASpace).toBe(true);
     await expect(logicWrapped).toBe(true);
@@ -2242,8 +2257,8 @@ const twoFrames = () =>
   );
 
 /**
- * A character typed straight after inline logic wraps with it, also where
- * the words that end the inline logic fit on a line by themselves, but not
+ * A character typed straight after conditional text wraps with it, also where
+ * the words that end the conditional text fit on a line by themselves, but not
  * with that character. Those words are then drawn among the pill's words,
  * and wrap at their spaces, so that the character stays on a line with the
  * last of them. Typing the character changes neither the size of those words
@@ -2280,7 +2295,7 @@ export const CharacterTypedAfterAPillWrapsWithIt: Story = {
       const logic = found?.querySelector('[data-versions-pill]');
       const run = [
         ...(logic?.querySelectorAll<HTMLElement>(
-          '[data-inline-logic-together]',
+          '[data-conditional-text-together]',
         ) ?? []),
       ].at(-1);
       if (
@@ -2366,8 +2381,8 @@ export const CharacterTypedAfterAPillWrapsWithIt: Story = {
 };
 
 /**
- * A character straight before inline logic wraps with it, also where the
- * words that start the inline logic ("Nickname or first name and") fit on a
+ * A character straight before conditional text wraps with it, also where the
+ * words that start the conditional text ("Nickname or first name and") fit on a
  * line by themselves, but not with that character. Those words are then
  * drawn among the pill's words, and wrap at their spaces, so that the
  * character stays on a line with the first of them.
@@ -2401,7 +2416,7 @@ export const TextBeforeAPillWrapsWithItsFirstWords: Story = {
       const found = editor.querySelector('p');
       const logic = found?.querySelector('[data-versions-pill]');
       const run = logic?.querySelector<HTMLElement>(
-        '[data-inline-logic-together]',
+        '[data-conditional-text-together]',
       );
       const text = [...(found?.childNodes ?? [])]
         .flatMap((node) => (node instanceof Text ? [node] : []))
@@ -2820,5 +2835,202 @@ export const InlineValueWithSlotsKeepsTheLineInOneLineFields: StoryObj<
   render: () => <ValuesWithSlotsInLines singleLine />,
   play: async ({ canvasElement }) => {
     await assertLinesKeepTheirHeight(canvasElement);
+  },
+};
+
+/** What a page editor adds to the Insert menu. */
+const pageTools: RichTextInsertTools = {
+  ...valueMenu,
+  items: (insert) => [...valueMenu.items(insert), ...logicTool.items(insert)],
+};
+
+/** The same, while the text lacks a value that it must show. */
+const pageToolsMissingAValue: RichTextInsertTools = {
+  ...pageTools,
+  items: (insert) =>
+    pageTools
+      .items(insert)
+      .map((item) =>
+        item.key === 'value' ? { ...item, missing: MISSING_VALUE } : item,
+      ),
+};
+
+const MISSING_VALUE = 'This text must show the participant’s name.';
+
+function EditorWithInsertMenu({
+  insertTools = pageTools,
+}: {
+  insertTools?: RichTextInsertTools;
+}) {
+  return (
+    <PageContentField
+      id="insert-menu"
+      name="insert-menu"
+      toolbarOptions={{ links: true, thematicBreak: true }}
+      inlineValues={offeredValues}
+      versions={OPENS_NOTHING}
+      assetBlocks={storyAssetBlocks}
+      insertTools={insertTools}
+      initial={{ type: 'doc', content: [{ type: 'paragraph' }] }}
+    />
+  );
+}
+
+/**
+ * The toolbar's Insert menu lists everything that can be added to the text, in
+ * groups that a line separates: what the text says, then media, then symbols.
+ * Each item says what it does and gives an example of its use.
+ */
+export const InsertMenu: Story = {
+  render: () => <EditorWithInsertMenu />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Insert' }),
+    );
+    const menu = within(await body.findByRole('menu'));
+    const items = menu.getAllByRole('menuitem');
+    const names = [
+      /^Value/,
+      /^Conditional text/,
+      /^Image/,
+      /^Audio/,
+      /^Video/,
+      /^Horizontal line/,
+      /^Emoji/,
+    ];
+    await expect(items).toHaveLength(names.length);
+    for (const [index, name] of names.entries()) {
+      await expect(items[index]).toHaveTextContent(name);
+    }
+    await expect(menu.getAllByRole('separator')).toHaveLength(2);
+  },
+};
+
+/**
+ * Typing `/` at the start of a line or after a space opens the same menu at
+ * the caret. The keyboard stays in the text: what is typed next narrows the
+ * list, and Enter adds the item in place of what was typed.
+ */
+export const InsertMenuFromSlash: Story = {
+  render: () => <EditorWithInsertMenu />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    await userEvent.click(editor);
+    await userEvent.keyboard('/hor');
+    const list = await body.findByRole('listbox', { name: 'Insert' });
+    await waitFor(() =>
+      expect(within(list).getAllByRole('option')).toHaveLength(1),
+    );
+    await userEvent.keyboard('{Enter}');
+    await within(editor).findByRole('separator');
+    await expect(editor).not.toHaveTextContent('/hor');
+  },
+};
+
+/**
+ * An item of the consumer's can open a list of its own. It opens under the
+ * Insert button, and what is chosen goes in where the caret was.
+ */
+export const InsertMenuOpensAList: Story = {
+  render: () => <EditorWithInsertMenu />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    await userEvent.click(editor);
+    await chooseInsertItem(canvasElement, /^Value/);
+    await body.findByRole('dialog', { name: INSERT_LABEL });
+    await searchHasFocus(body);
+    await userEvent.keyboard('age{Enter}');
+    await waitFor(() =>
+      expect(editor.querySelector('[data-inline-value="age"]')).not.toBeNull(),
+    );
+    await waitFor(() => expect(editor).toHaveFocus());
+  },
+};
+
+/**
+ * While the text lacks something that an item adds (`missing`), the Insert
+ * button and the item each have a dot, and the item says what is missing.
+ */
+export const InsertMenuMissingAValue: Story = {
+  render: () => <EditorWithInsertMenu insertTools={pageToolsMissingAValue} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const button = await canvas.findByRole('button', { name: 'Insert' });
+    await expect(button).toHaveAccessibleDescription(MISSING_VALUE);
+    await userEvent.click(button);
+    const menu = within(await body.findByRole('menu'));
+    await expect(
+      menu.getByRole('menuitem', { name: /^Value/ }),
+    ).toHaveTextContent(MISSING_VALUE);
+  },
+};
+
+/**
+ * Where the editor is too narrow for its full row of controls, the toolbar
+ * stays one row, and its More menu has the rest.
+ */
+export const NarrowToolbar: Story = {
+  render: () => (
+    <div className="w-[22rem]">
+      <RichTextEditorField
+        id="narrow-toolbar"
+        name="narrow-toolbar"
+        aria-label="Page content"
+        toolbarOptions={{ links: true, thematicBreak: true }}
+        inlineValues={offeredValues}
+        insertTools={attributeTool}
+        value={simpleContent}
+        onChange={action('onChange')}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
+    const menu = within(await body.findByRole('menu'));
+    await expect(
+      menu.getByRole('menuitemcheckbox', { name: /^Italic/ }),
+    ).toBeInTheDocument();
+    await expect(
+      menu.getByRole('menuitem', { name: 'Add link' }),
+    ).toBeInTheDocument();
+  },
+};
+
+/**
+ * Italic chosen from the More menu leaves the keyboard in the text, so that
+ * what is typed next replaces what is selected.
+ */
+export const NarrowToolbarItalicKeepsTyping: Story = {
+  ...NarrowToolbar,
+  parameters: { chromatic: { disableSnapshot: true } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    await userEvent.click(editor);
+    await userEvent.keyboard(withMod('a'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'More' }));
+    const menu = within(await body.findByRole('menu'));
+    await userEvent.click(
+      menu.getByRole('menuitemcheckbox', { name: /^Italic/ }),
+    );
+    await waitFor(() =>
+      expect(body.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    await expect(editor.querySelector('em')).toHaveTextContent(
+      'This is simple content.',
+    );
+    await waitFor(() => expect(editor).toHaveFocus());
+    await userEvent.keyboard('new words');
+    await expect(editor).toHaveTextContent(/^new words$/);
   },
 };

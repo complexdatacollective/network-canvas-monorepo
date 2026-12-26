@@ -36,6 +36,15 @@ import { oneLineContentOf } from './oneLine';
 import { VERSIONS_NODE } from './versionsNodeName';
 
 /**
+ * Whether `node` (a conditional section's case, or a document) contains nothing but
+ * one empty line: the place where its content is written.
+ */
+export const isOneEmptyLine = (node: ProseMirrorNode): boolean =>
+  node.childCount === 1 &&
+  node.firstChild?.type.name === 'paragraph' &&
+  node.firstChild.content.size === 0;
+
+/**
  * Where something can be put in or changed, decided once for each action by
  * the command that does it: the toolbar enables a control where
  * `editor.can()` says its command can run, and its keys, its Markdown
@@ -43,7 +52,7 @@ import { VERSIONS_NODE } from './versionsNodeName';
  * command or the same check. Each checks the schema at the place it would
  * change, the caret's own line or the block selected: it never climbs to an
  * ancestor that would accept the content, and never lets ProseMirror split a
- * block (a field, a logic block, a list item) to make it fit. Where the
+ * block (a field, a conditional section, a list item) to make it fit. Where the
  * schema does not allow it, the command does nothing.
  *
  * The caret between two blocks that hold no text, or after the last of them
@@ -161,7 +170,7 @@ const onLineAtGap =
   };
 
 /**
- * The block selected whole, wherever it stands (a field, a logic block, a
+ * The block selected whole, wherever it stands (a field, a conditional section, a
  * file, a rule, a whole list, a paragraph selected as a node), or null.
  * Everything put in at the selection asks this one question: blocks go
  * after it, and inline content, typed words and pasted words on a new line
@@ -175,8 +184,8 @@ export const selectedBlockAt = (
     : null;
 
 /**
- * Whether the selection is a block that is not a line: a field, a logic
- * block, a file, a rule, a whole list. The controls that change lines
+ * Whether the selection is a block that is not a line: a field, a conditional
+ * section, a file, a rule, a whole list. The controls that change lines
  * (text style, lists) change nothing in it.
  */
 const isBlockSelected = (selection: Selection): boolean =>
@@ -188,10 +197,10 @@ const inListItem = (selection: Selection, item: NodeType): boolean =>
 
 /**
  * Lifts the list items at the selection out of every list they are in, to
- * stand where the outermost list stands (in the text, or in a logic block's
- * branch): what a list item's first line needs before it can become a
+ * stand where the outermost list stands (in the text, or in a conditional section's
+ * case): what a list item's first line needs before it can become a
  * heading. Null where the selection is not in a list item, or its items
- * cannot be lifted. Never lifts anything out of a field or a logic block.
+ * cannot be lifted. Never lifts anything out of a field or a conditional section.
  */
 const outOfLists = (state: EditorState): Transaction | null => {
   const item = state.schema.nodes.listItem;
@@ -320,7 +329,7 @@ const listWhereItStands =
  * any heading among them is a paragraph (as Markdown's `- ` and `1. `
  * check): never after lifting them out of what they stand in, as Tiptap's
  * own command does when they cannot be wrapped, so never out of a field or
- * a logic block. At a gap, on the line that typing there makes.
+ * a conditional section. At a gap, on the line that typing there makes.
  */
 export const toggleListWhereItFits = (
   toggle: Command,
@@ -353,15 +362,30 @@ export const MarksOnLine = Extension.create({
 });
 
 /**
+ * Whether the line at `$pos` is the only one of its kind that the node it
+ * stands in can hold there: a field's question or hint, a single-line text,
+ * a version's line. Such a line cannot become two, by Enter or by what is
+ * pasted or dropped in it: a hard break, or a line break inside pasted
+ * words, would put a second line in it all the same.
+ */
+const isOneLine = ($pos: ResolvedPos): boolean => {
+  const line = $pos.parent;
+  if (!line.isTextblock || $pos.depth === 0) return false;
+  const after = $pos.index(-1) + 1;
+  return !$pos.node(-1).canReplaceWith(after, after, line.type);
+};
+
+/**
  * Where blocks put in at the selection go (see `blockPlacementAt`):
  *
- * - `at`: at a position between blocks (after a selected block, or at a
- *   gap).
+ * - `at`: at a position between blocks (after a selected block, after the
+ *   field whose question or hint the caret is in, or at a gap).
  * - `line`: at the caret's line, from `start` to `end`, with what is
  *   selected in it (`from` to `to`) taken out first: in place of the line
  *   when that leaves it empty, before it when the caret is at its start,
  *   after it when the caret is at its end, and otherwise splitting it at
- *   the caret.
+ *   the caret. A block that is not to split the line goes after it, or in
+ *   place of it when it is empty.
  */
 type BlockPlacement =
   | Readonly<{ kind: 'at'; at: number }>
@@ -375,17 +399,57 @@ type BlockPlacement =
     }>;
 
 /**
+ * What a block put in on a line of text does to the line: `split` puts it
+ * exactly at the caret, as pasting and typing `---` do; `keep` leaves the
+ * line whole and puts the block after it, as the commands of the toolbar do.
+ * A field's question or hint is one line that nothing can follow inside the
+ * field, so with `keep` the block goes after the field.
+ */
+type LineTreatment = 'split' | 'keep';
+
+/** Where on its line a block goes (`BlockPlacement`), and what it replaces. */
+const placeOnLine = (
+  { $from, $to }: Selection,
+  treatment: LineTreatment,
+): Readonly<{
+  where: 'replace' | 'before' | 'after' | 'inside';
+  from: number;
+  to: number;
+}> => {
+  const line = $from.parent;
+  if (treatment === 'keep') {
+    return {
+      where: line.content.size === 0 ? 'replace' : 'after',
+      from: $to.pos,
+      to: $to.pos,
+    };
+  }
+  const leftEmpty = $from.parentOffset === 0;
+  const rightEmpty = $to.parentOffset === line.content.size;
+  const where = leftEmpty
+    ? rightEmpty
+      ? 'replace'
+      : 'before'
+    : rightEmpty
+      ? 'after'
+      : 'inside';
+  return { where, from: $from.pos, to: $to.pos };
+};
+
+/**
  * Where the blocks `content` go in at `selection`, or null where they
- * cannot: exactly at the caret, in the node its line stands in, which must
- * allow them there; after a selected block, in the node it stands in; at a
- * gap. Never in an ancestor further out: a field cannot go in with the caret
- * in another field's question or hint, or in a list item, and a rule or a
- * file cannot split a field. Nothing goes in where there is no caret
+ * cannot: on the caret's line, as `treatment` says, in the node the line
+ * stands in, which must allow them there; after a selected block, in the node
+ * it stands in; at a gap. With the caret in a field's question or hint, after
+ * the field where the line is to be kept, and nowhere otherwise: a block
+ * never splits a field. Never further out of anything else: a field cannot go
+ * in with the caret in a list item. Nothing goes in where there is no caret
  * (everything selected), or across a selection of several lines.
  */
 const blockPlacementAt = (
   selection: Selection,
   content: Fragment,
+  treatment: LineTreatment,
 ): BlockPlacement | null => {
   if (content.childCount === 0) return null;
   let inline = false;
@@ -409,20 +473,15 @@ const blockPlacementAt = (
       : null;
   }
   if (!$from.sameParent($to) || $from.depth === 0) return null;
+  if (treatment === 'keep' && $from.depth > 1 && isOneLine($from)) {
+    const below = $from.index(-2) + 1;
+    return $from.node(-2).canReplace(below, below, content)
+      ? { kind: 'at', at: $from.after(-1) }
+      : null;
+  }
   const container = $from.node(-1);
   const index = $from.index(-1);
-  const left = line.cut(0, $from.parentOffset);
-  const right = line.cut($to.parentOffset);
-  const leftEmpty = left.content.size === 0;
-  const rightEmpty = right.content.size === 0;
-  const where =
-    leftEmpty && rightEmpty
-      ? 'replace'
-      : leftEmpty
-        ? 'before'
-        : rightEmpty
-          ? 'after'
-          : 'inside';
+  const { where, from, to } = placeOnLine(selection, treatment);
   const fits =
     where === 'replace'
       ? container.canReplace(index, index + 1, content)
@@ -433,15 +492,17 @@ const blockPlacementAt = (
           : container.canReplace(
               index,
               index + 1,
-              Fragment.from(left).append(content).addToEnd(right),
+              Fragment.from(line.cut(0, $from.parentOffset))
+                .append(content)
+                .addToEnd(line.cut($to.parentOffset)),
             );
   return fits
     ? {
         kind: 'line',
         start: $from.before(),
         end: $from.after(),
-        from: $from.pos,
-        to: $to.pos,
+        from,
+        to,
         where,
       }
     : null;
@@ -455,7 +516,7 @@ const blockPlacementAt = (
 export const blockFitsAt = (
   selection: Selection,
   node: ProseMirrorNode,
-): boolean => blockPlacementAt(selection, Fragment.from(node)) !== null;
+): boolean => blockPlacementAt(selection, Fragment.from(node), 'keep') !== null;
 
 /** Puts `content` in at `placement`, in `tr`, and gives back where it went. */
 const applyPlacement = (
@@ -509,8 +570,9 @@ export const placeBlocks = (
   tr: Transaction,
   content: Fragment,
   select: BlockSelection,
+  treatment: LineTreatment = 'split',
 ): number | null => {
-  const placement = blockPlacementAt(tr.selection, content);
+  const placement = blockPlacementAt(tr.selection, content, treatment);
   if (placement === null) return null;
   const at = applyPlacement(tr, placement, content);
   const after = at + content.size;
@@ -546,9 +608,11 @@ export const placeBlocks = (
 };
 
 /**
- * The command that puts the block `make` builds in at the selection (see
- * `placeBlocks`), or that says, asked through `editor.can()`, whether it can
- * go there. `then` adds to the edit once the block is in, given where.
+ * The command that puts the block `make` builds in after the line the caret
+ * is in, in place of an empty one, or after the field whose question or hint
+ * the caret is in (see `placeBlocks`), or that says, asked through
+ * `editor.can()`, whether it can go there. `then` adds to the edit once the
+ * block is in, given where.
  */
 export const insertBlockCommand =
   (
@@ -566,8 +630,10 @@ export const insertBlockCommand =
     } catch {
       return false;
     }
-    if (!dispatch) return blockPlacementAt(tr.selection, content) !== null;
-    const at = placeBlocks(tr, content, select);
+    if (!dispatch) {
+      return blockPlacementAt(tr.selection, content, 'keep') !== null;
+    }
+    const at = placeBlocks(tr, content, select, 'keep');
     if (at === null) return false;
     then?.(tr, at);
     return true;
@@ -718,7 +784,8 @@ export const insertAtCaret =
       return true;
     }
     if (range !== undefined) return false;
-    if (!dispatch) return blockPlacementAt(tr.selection, fragment) !== null;
+    if (!dispatch)
+      return blockPlacementAt(tr.selection, fragment, 'split') !== null;
     return placeBlocks(tr, fragment, 'node') !== null;
   };
 
@@ -756,20 +823,6 @@ const sliceFitsAt = ($pos: ResolvedPos, content: Fragment): boolean => {
 };
 
 /**
- * Whether the line at `$pos` is the only one of its kind that the node it
- * stands in can hold there: a field's question or hint, a single-line text,
- * a version's line. Such a line cannot become two, by Enter or by what is
- * pasted or dropped in it: a hard break, or a line break inside pasted
- * words, would put a second line in it all the same.
- */
-const isOneLine = ($pos: ResolvedPos): boolean => {
-  const line = $pos.parent;
-  if (!line.isTextblock || $pos.depth === 0) return false;
-  const after = $pos.index(-1) + 1;
-  return !$pos.node(-1).canReplaceWith(after, after, line.type);
-};
-
-/**
  * What is pasted or dropped at `$pos`: the slice as it is, where it can stand
  * there (see `sliceFitsAt`) and the line there can hold more than one line;
  * otherwise, in a line, what the slice says run together as one line, with
@@ -796,7 +849,7 @@ const sliceFor = ($pos: ResolvedPos, slice: Slice, schema: Schema): Slice => {
 
 /**
  * The node that each editor's drag moves, noted as the drag begins: a node
- * that can be dragged (a value, a piece of inline logic) that the drag began
+ * that can be dragged (a value, a piece of conditional text) that the drag began
  * on, or null where the drag moves the selection.
  */
 const draggedNodes = new WeakMap<EditorView, NodeSelection | null>();

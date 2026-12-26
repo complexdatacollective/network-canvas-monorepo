@@ -3,7 +3,7 @@ import { Redacted } from 'effect';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { ResourceChoiceCardProps } from './ResourceChoiceCard.tsx';
-import ResourcePreviewBand from './ResourcePreviewBand.tsx';
+import ResourceThumbnail from './ResourceThumbnail.tsx';
 
 /** A small choice of one resource: its picture over its name. */
 export default function ResourceChoiceTile({
@@ -28,11 +28,7 @@ export default function ResourceChoiceTile({
         'disabled:cursor-not-allowed disabled:opacity-50',
       )}
     >
-      <ResourcePreviewBand
-        descriptor={descriptor}
-        shape="tile"
-        presentational
-      />
+      <ResourceThumbnail descriptor={descriptor} shape="tile" />
       <span className="line-clamp-2 w-full text-center wrap-anywhere">
         {name}
       </span>

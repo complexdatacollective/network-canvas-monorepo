@@ -247,7 +247,7 @@ const protocolWithPassphraseRules = (
       {
         id: testId('anonymisation'),
         type: 'Anonymisation' as const,
-        label: localized('Anonymisation'),
+        label: 'Anonymisation',
         explanationText: localized('# Privacy\n\nChoose a passphrase.'),
         ...(validation !== undefined && { validation }),
       },
@@ -446,7 +446,7 @@ describe('Migrating rules about the participant in filters from schema 8 to 9', 
     ).toEqual([
       expect.objectContaining({
         message:
-          'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
+          'A side panel that lists the rows of a data file cannot filter them by a rule about the ego. Remove this rule.',
         path: ['stages', 0, 'panels', 1, 'filter', 'rules', 1, 'type'],
       }),
     ]);
@@ -1220,7 +1220,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       expect(migrated.stages[2]).toEqual({
         id: expect.any(String),
         type: 'Information',
-        label: localized('Welcome'),
+        label: 'Welcome',
         content: localized('# Welcome\n\nSome questions about them.'),
       });
       expect(migrated.stages[3]).not.toHaveProperty('introductionPanel');
@@ -1430,10 +1430,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       schema8WithStages(egoFormWithPanel({ title: ' ', text: ' ' }, ' ')),
     );
     const position = stages.length - 1;
-    expect(stages.at(-2)).toHaveProperty(
-      'label',
-      localized(`Stage ${position}`),
-    );
+    expect(stages.at(-2)).toHaveProperty('label', `Stage ${position}`);
     expect(formDocumentOf(stages.at(-2))).toEqual(
       localized(`# Stage ${position}\n\n${HIDDEN_FIELD_BLOCK}`),
     );
@@ -1492,10 +1489,10 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
 
     expect(result.success).toBe(true);
     expect(migrated.stages.slice(0, 4)).toMatchObject([
-      { label: localized('About you') },
-      { label: localized('Stage 2') },
+      { label: 'About you' },
+      { label: 'Stage 2' },
       { type: 'Information', content: localized('# About them') },
-      { type: 'AlterForm', label: localized('About them') },
+      { type: 'AlterForm', label: 'About them' },
     ]);
     expect(migrated.stages.slice(0, 2).map(formDocumentOf)).toEqual([
       localized(`# About you\n\n${HIDDEN_FIELD_BLOCK}`),
@@ -1518,7 +1515,7 @@ const schema8WithOtherBin = (other: {
       {
         id: testId('bin'),
         type: 'CategoricalBin' as const,
-        label: localized('Sort them'),
+        label: 'Sort them',
         subject: { entity: 'node' as const, type: 'person' },
         prompts: [
           {
@@ -1622,7 +1619,7 @@ const migratedDeclineLabel = (negativeLabel: string) => {
       {
         id: testId('tie-strength'),
         type: 'TieStrengthCensus' as const,
-        label: localized('Rate them'),
+        label: 'Rate them',
         introductionPanel: {
           title: localized('Rate them'),
           text: localized('Rate each pair.'),
@@ -1676,7 +1673,7 @@ const migratedInformationTitle = (title: string) => {
       {
         id: testId('welcome'),
         type: 'Information' as const,
-        label: localized('Welcome'),
+        label: 'Welcome',
         title: localized('Placeholder'),
         items: [
           {
@@ -1730,7 +1727,7 @@ const migratedNarrative = (label: string) => {
       {
         id: testId('narrative'),
         type: 'Narrative' as const,
-        label: localized('Tell the story'),
+        label: 'Tell the story',
         subject: { entity: 'node' as const, type: 'person' },
         presets: [
           {
@@ -2049,7 +2046,7 @@ const migratedInformationItems = (content: string) => {
       {
         id: testId('welcome'),
         type: 'Information' as const,
-        label: localized('Welcome'),
+        label: 'Welcome',
         title: localized('Welcome'),
         items: [
           {
@@ -2256,14 +2253,12 @@ describe('Migrating protocol object ids from schema 8 to 9', () => {
   // makes from its introduction panel, which takes the same label.
   const stageLabelled = (
     protocol: {
-      stages: readonly { id: string; type: string; label: unknown }[];
+      stages: readonly { id: string; type: string; label: string }[];
     },
     label: string,
   ) =>
     protocol.stages.find(
-      (stage) =>
-        stage.type !== 'Information' &&
-        JSON.stringify(stage.label) === JSON.stringify(localized(label)),
+      (stage) => stage.type !== 'Information' && stage.label === label,
     );
 
   it('gives every object a UUID that no other object in the protocol has', () => {
@@ -2426,7 +2421,7 @@ describe('Migrating stage subjects from schema 8 to 9', () => {
   const edgeForm = {
     id: 'edge-form',
     type: 'AlterEdgeForm',
-    label: localized('Edge form'),
+    label: 'Edge form',
     subject: { entity: 'edge', type: 'knows' },
     form: {
       fields: [
@@ -2591,17 +2586,17 @@ describe('Migrating layouts from schema 8 to 9', () => {
     ).toEqual([
       {
         layout: 'near',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 0'), localized('Prompt 1')],
       },
       {
         layout: 'far',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 2'), localized('Prompt 3')],
       },
       {
         layout: 'near',
-        label: localized('Map'),
+        label: 'Map',
         prompts: [localized('Prompt 4')],
       },
     ]);
@@ -3366,10 +3361,11 @@ describe('Migrating layouts from schema 8 to 9', () => {
       },
       {
         id: expect.stringMatching(UUID),
-        property: '*',
+        contextual: 'existingOrder',
         direction: 'asc',
       },
     ]);
+    expect(map).not.toHaveProperty('functions');
     expect(map?.prompts[0]?.sortOrder?.[0]?.id).not.toBe(
       map?.prompts[0]?.sortOrder?.[1]?.id,
     );
@@ -3429,10 +3425,15 @@ describe('Migrating layouts from schema 8 to 9', () => {
     });
     expect(first?.bucketSortOrder).toEqual([rule('close', 'desc')]);
     expect(first?.binSortOrder).toEqual([
-      { id: expect.stringMatching(UUID), property: '*', direction: 'asc' },
+      {
+        id: expect.stringMatching(UUID),
+        contextual: 'existingOrder',
+        direction: 'asc',
+      },
       rule('close', 'asc'),
     ]);
     expect(first?.binSortOrder?.[0]?.id).not.toBe(first?.binSortOrder?.[1]?.id);
+    expect(census).not.toHaveProperty('functions');
     expect(second).not.toHaveProperty('bucketSortOrder');
     expect(second).not.toHaveProperty('binSortOrder');
     for (const prompt of census?.prompts ?? []) {
@@ -3678,7 +3679,7 @@ describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
   const composer = {
     id: 'composer',
     type: 'NetworkComposer',
-    label: localized('Compose'),
+    label: 'Compose',
     nodes: [
       {
         id: 'person-entry',

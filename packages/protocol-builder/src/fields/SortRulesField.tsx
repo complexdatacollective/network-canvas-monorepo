@@ -1,5 +1,6 @@
+import { isEqual } from 'es-toolkit';
 import { Trash2 } from 'lucide-react';
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo, useRef, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -13,26 +14,51 @@ import ArrayField, {
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import Node from '@codaco/fresco-ui/Node';
+import type { Functions } from '@codaco/protocol-validation';
 
+import { nothingMatchesMessage } from '../codebook/dynamicAttributes/ValuePicker.tsx';
 import { DEFAULT_ITEM_LABEL } from '../form/arrayFields/arrayMessages.ts';
 import { cellIssues, requiredCell } from '../form/arrayFields/cellRules.ts';
 import { MULTI_SELECT_RULE_CLASSES } from '../form/arrayFields/MultiSelect.tsx';
 import { useEditedCells } from '../form/arrayFields/useEditedCells.ts';
 import { rowId, rowTemplate } from '../form/rowDialog.tsx';
-import { directionOptions } from './sortOrderOptions.ts';
 import {
+  ATTRIBUTE_SEARCH_LABEL,
+  attributeOrFunctionSearch,
+} from './dynamicText/AttributeMenu.tsx';
+import type { FunctionRuleSource } from './dynamicText/editorEnvironment.ts';
+import { parseFunctionRow, rowPill } from './dynamicText/entityGroups.ts';
+import {
+  type FunctionPillData,
+  functionValueName,
+  pillUses,
+  type ValueDraft,
+} from './dynamicText/functionDraft.ts';
+import { NestedParameters } from './dynamicText/FunctionParameterField.tsx';
+import { newPill } from './dynamicText/functionPill.ts';
+import {
+  listControlIn,
+  useConfirmChange,
+} from './dynamicText/useConfirmChange.ts';
+import {
+  directionOptions,
   orderedEntries,
-  type SortAttributeOption,
+  sortFunctionDraft,
+  sortFunctionIdOf,
   type SortNodeTypeChoice,
   type SortOrderEntry,
+  type SortRuleGroup,
   sortRuleKey,
+  type SortRuleOption,
   sortRuleMessages,
   sortsByOrder,
   storedSortRule,
+  withFunctions,
 } from './sortRules.ts';
 import VariablePickerField, {
   type VariablePickerOption,
 } from './VariablePickerField.tsx';
+import type { VariablePickerGroup } from './VariablePickerList.tsx';
 
 type SortRule = Record<string, unknown>;
 
@@ -158,8 +184,13 @@ function SortValueOrderList({
 type SortRulesContextValue = Readonly<{
   arrayName: string;
   typed: boolean;
-  options: readonly SortAttributeOption[];
+  groups: readonly SortRuleGroup[];
+  unoffered: readonly SortRuleOption[];
+  source: FunctionRuleSource | undefined;
+  refusalOf: SortRulesFieldProps['refusalOf'];
   rules: readonly SortRule[];
+  /** Whether a save was refused, so each parameter says what it needs. */
+  showsProblems: boolean;
 }>;
 
 // A module-level row component keeps ArrayField from remounting the row on
@@ -175,31 +206,103 @@ const useSortRulesContext = () => {
 };
 
 const NO_ENTRIES: readonly SortOrderEntry[] = [];
+const NO_FUNCTIONS: Functions = Object.freeze({});
 
 const CELL_CLASSES = 'flex min-w-0 flex-1 items-start';
 
+/** The sentences of the “Sort by” list, which lists more than attributes. */
+const WORDING = {
+  placeholder: sortRuleMessages.placeholder,
+  searchOnlyPlaceholder: attributeOrFunctionSearch,
+  noMatches: nothingMatchesMessage,
+};
+
+/** What a screen reader calls the search box and the list: English. */
+const ACCESSIBLE_NAMES = {
+  create: ATTRIBUTE_SEARCH_LABEL,
+  only: ATTRIBUTE_SEARCH_LABEL,
+  list: 'Attributes and functions',
+};
+
+/** A choice as the list draws it, with why it cannot be made, if it cannot. */
+const pickerOption = (
+  { key, label, type, dynamic, contextual, description }: SortRuleOption,
+  unavailableReason: string | undefined,
+): VariablePickerOption => ({
+  value: key,
+  label,
+  ...(type !== undefined && { type }),
+  ...(dynamic === true && { dynamic }),
+  ...(contextual === true && { contextual }),
+  ...(description !== undefined && { description }),
+  ...(unavailableReason !== undefined && { unavailableReason }),
+});
+
+/** The shape that a rule's new choice replaces, whatever it was. */
+const NO_CHOICE = {
+  type: undefined,
+  property: undefined,
+  contextual: undefined,
+  function: undefined,
+  uses: undefined,
+  direction: undefined,
+  order: undefined,
+};
+
+/** A function that a rule sorts by, as a value that a change can lose. */
+const asValue = (
+  id: string | undefined,
+  data: FunctionPillData | undefined,
+): ValueDraft => ({
+  uses: data?.uses ?? {},
+  value: id === undefined ? undefined : { value: functionValueName(id) },
+});
+
 /**
- * The attribute picker's choices for one rule. A choice that another rule
- * already makes is unavailable, as is one that can never be chosen again.
+ * The parameters of the function that a rule sorts by, beneath the rule, and
+ * how a choice of the “Sort by” control and a change of a parameter are
+ * written. A function whose parameters are all valid is one of the stage's
+ * functions; until they are, it is kept in the rule (`uses`), so that the stage
+ * never has one that is incomplete.
  */
-const attributePickerOptions = (
-  options: readonly SortAttributeOption[],
-  used: ReadonlySet<string>,
-  current: string | undefined,
-  usedReason: string,
-): VariablePickerOption[] =>
-  options.map((option) => {
-    const unavailableReason =
-      option.unusableReason ??
-      (used.has(option.key) && option.key !== current ? usedReason : undefined);
-    return {
-      value: option.key,
-      label: option.label,
-      ...(option.type === undefined ? {} : { type: option.type }),
-      ...(option.group === undefined ? {} : { group: option.group }),
-      ...(unavailableReason === undefined ? {} : { unavailableReason }),
-    };
-  });
+function useSortFunction(
+  rule: SortRule,
+  onUpdate: ArrayFieldItemProps<SortRule>['onUpdate'],
+) {
+  const { source } = useSortRulesContext();
+  const id = sortFunctionIdOf(rule);
+  const functions = source?.functions ?? NO_FUNCTIONS;
+  const draft = useMemo(
+    () => sortFunctionDraft(rule, functions),
+    [functions, rule],
+  );
+  // What is typed while it already means the stored value, such as “1.” before
+  // “1.5”: the stage's function has only the number.
+  const [typed, setTyped] = useState<FunctionPillData>();
+  const isTyped =
+    id !== undefined &&
+    draft !== undefined &&
+    typed !== undefined &&
+    rule.uses === undefined &&
+    isEqual(pillUses(id, typed), pillUses(id, draft));
+  const data = isTyped ? typed : draft;
+
+  const write = (
+    nextId: string,
+    next: FunctionPillData,
+    change: Partial<SortRule> = {},
+  ) => {
+    const uses = pillUses(nextId, next);
+    setTyped(next);
+    if (uses !== undefined) source?.add?.(uses);
+    onUpdate?.({
+      ...change,
+      function: nextId,
+      uses: uses === undefined ? next.uses : undefined,
+    });
+  };
+  return { id, data, write };
+}
 
 function SortRuleRow({
   item,
@@ -216,52 +319,124 @@ function SortRuleRow({
   deleteTriggerRef,
 }: ArrayFieldItemProps<SortRule>) {
   const intl = useAppIntl();
-  const { arrayName, typed, options, rules } = useSortRulesContext();
+  const {
+    arrayName,
+    typed,
+    groups,
+    unoffered,
+    source,
+    refusalOf,
+    rules,
+    showsProblems,
+  } = useSortRulesContext();
   const { hasEdited, markEdited } = useEditedCells();
+  const confirmChange = useConfirmChange();
+  const choiceCell = useRef<HTMLDivElement>(null);
   const interactionDisabled = disabled || readOnly;
-  const rule = stripManagedProperties(item);
+  const rule = useMemo(() => stripManagedProperties(item), [item]);
   // Bound to the committed position, so a reorder preview cannot relabel it.
   const rowFieldName = `${arrayName}[${committedIndex ?? index}]`;
-  const key = sortRuleKey(rule, typed);
-  const chosen = options.find((option) => option.key === key);
-
-  const used = useMemo(
-    () =>
-      new Set(
-        rules.flatMap((other) => {
-          const otherKey = sortRuleKey(other, typed);
-          return otherKey === undefined ? [] : [otherKey];
-        }),
-      ),
-    [rules, typed],
+  const functions = source?.functions ?? NO_FUNCTIONS;
+  const key = sortRuleKey(rule, typed, functions);
+  const options = useMemo(
+    () => [...groups.flatMap((group) => group.options), ...unoffered],
+    [groups, unoffered],
   );
+  const chosen = options.find((option) => option.key === key);
+  const sortFunction = useSortFunction(rule, onUpdate);
+
+  // A choice that another rule already makes is unavailable, except a function
+  // whose parameters can be different in each rule, as is one that nothing can
+  // be sorted by.
+  const pickerGroups = useMemo(() => {
+    // A function that is not offered is listed only as this rule's choice.
+    const unofferedFunctions = unoffered.filter(
+      (option) =>
+        option.isFunction === true &&
+        (option.unusable !== undefined || option.key === key),
+    );
+    const used = new Set(
+      rules.map((other) => sortRuleKey(other, typed, functions)),
+    );
+    return withFunctions(groups, unofferedFunctions, intl).map(
+      (group): VariablePickerGroup => ({
+        ...group,
+        options: group.options.map((option) =>
+          pickerOption(
+            option,
+            option.unusable?.reason ??
+              (option.isFunction !== true &&
+              option.key !== key &&
+              used.has(option.key)
+                ? intl.formatMessage(sortRuleMessages.usedByAnotherRule)
+                : undefined),
+          ),
+        ),
+      }),
+    );
+  }, [functions, groups, intl, key, rules, typed, unoffered]);
   const pickerOptions = useMemo(
     () =>
-      attributePickerOptions(
-        options,
-        used,
-        key,
-        intl.formatMessage(sortRuleMessages.usedByAnotherRule),
-      ),
-    [intl, key, options, used],
+      unoffered
+        .filter((option) => option.isFunction !== true)
+        .map((option) => pickerOption(option, option.unusable?.reason)),
+    [unoffered],
   );
 
-  const chooseAttribute = (next: unknown) => {
+  const choose = (next: unknown) => {
     markEdited('property', next, key);
     const option = options.find((candidate) => candidate.key === next);
-    if (option === undefined || option.unusableReason !== undefined) return;
-    onUpdate?.({
-      type: undefined,
-      property: undefined,
-      direction: undefined,
-      order: undefined,
-      ...option.rule,
-    });
+    if (
+      option === undefined ||
+      option.unusable !== undefined ||
+      option.key === key
+    ) {
+      return;
+    }
+    const before = asValue(sortFunction.id, sortFunction.data);
+    const row = parseFunctionRow(option.key);
+    if (row === undefined) {
+      confirmChange(
+        before,
+        asValue(undefined, undefined),
+        () => onUpdate?.({ ...NO_CHOICE, ...option.rule }),
+        listControlIn(choiceCell),
+      );
+      return;
+    }
+    const pill = newPill(
+      row.kind,
+      row.role,
+      Object.keys(source?.codebook?.node ?? {}),
+    );
+    confirmChange(
+      before,
+      asValue(pill.id, pill.data),
+      () => sortFunction.write(pill.id, pill.data, NO_CHOICE),
+      listControlIn(choiceCell),
+    );
   };
 
-  const attributeErrors = cellIssues(requiredCell(key));
-  const showAttributeErrors =
-    hasEdited('property') && attributeErrors.length > 0;
+  // A function whose parameters are complete, but that nothing can be sorted
+  // by, says so at once: the choice in the list is not at fault.
+  const refusal =
+    chosen?.unusable !== undefined || rule.uses !== undefined
+      ? undefined
+      : refusalOf?.(rule, functions);
+  const choiceErrors =
+    refusal === undefined ? cellIssues(requiredCell(key)) : [refusal];
+  const showChoiceErrors =
+    refusal !== undefined || (hasEdited('property') && choiceErrors.length > 0);
+
+  const functionKeys = useMemo(
+    () =>
+      new Set(
+        options.flatMap(({ key: each, isFunction }) =>
+          isFunction === true ? [each] : [],
+        ),
+      ),
+    [options],
+  );
 
   const entries = chosen?.entries ?? NO_ENTRIES;
   const order = useMemo(
@@ -331,7 +506,8 @@ function SortRuleRow({
   return (
     <div className={`group items-start! ${MULTI_SELECT_RULE_CLASSES}`}>
       {isSortable && (
-        <div className="flex grow-0 items-center gap-2 px-5">
+        // Level with the select box, below its label, as the delete button is.
+        <div className="mt-9 flex grow-0 items-center gap-2 px-5">
           <ArrayFieldDragHandle
             dragControls={dragControls}
             index={index}
@@ -343,26 +519,57 @@ function SortRuleRow({
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-wrap gap-x-5 px-5">
-        <div className={CELL_CLASSES}>
+        <div ref={choiceCell} className={CELL_CLASSES}>
           <UnconnectedField
             name={`${rowFieldName}.property`}
-            label={intl.formatMessage(sortRuleMessages.attributeLabel)}
+            label={intl.formatMessage(sortRuleMessages.sortByLabel)}
             component={VariablePickerField}
             options={pickerOptions}
+            groups={pickerGroups}
+            optionPill={(option) =>
+              functionKeys.has(option.value) && source !== undefined
+                ? rowPill(source.naming, option)
+                : { name: option.label }
+            }
+            wording={WORDING}
+            accessibleNames={ACCESSIBLE_NAMES}
             value={key}
-            onChange={chooseAttribute}
-            errors={attributeErrors}
-            showErrors={showAttributeErrors}
-            aria-invalid={showAttributeErrors}
+            onChange={choose}
+            errors={choiceErrors}
+            showErrors={showChoiceErrors}
+            aria-invalid={showChoiceErrors}
             disabled={interactionDisabled}
           />
         </div>
         {key !== undefined && <div className={CELL_CLASSES}>{valueCell()}</div>}
+        {source !== undefined &&
+          sortFunction.id !== undefined &&
+          sortFunction.data !== undefined && (
+            <div className="w-full">
+              <NestedParameters
+                rootId={sortFunction.id}
+                ofUse={sortFunction.id}
+                data={sortFunction.data}
+                onChange={(next) => {
+                  if (sortFunction.id !== undefined) {
+                    sortFunction.write(sortFunction.id, next);
+                  }
+                }}
+                source={source}
+                showsProblems={showsProblems}
+                confirmChange={confirmChange}
+                disabled={disabled}
+                readOnly={readOnly}
+              />
+            </div>
+          )}
       </div>
-      <div className="flex grow-0 items-center gap-2 px-5">
+      <div className="mt-9 flex grow-0 items-center gap-2 px-5">
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
+          // As tall as the inputs that it is beside.
+          size="md"
           aria-label="Delete sort rule"
           lang="en"
           color="destructive"
@@ -400,15 +607,31 @@ export type SortRulesFieldProps = Omit<
   addButtonLabel: string;
   /** Whether each rule about an attribute names its node type. */
   typed: boolean;
-  /** Every choice of the Attribute control. See `sortAttributeOptions`. */
-  options: readonly SortAttributeOption[];
+  /** Every choice of the “Sort by” control. See `sortRuleGroups`. */
+  groups: readonly SortRuleGroup[];
+  /** What rules name that is not offered. See `unofferedSortOptions`. */
+  unoffered?: readonly SortRuleOption[];
+  /**
+   * The stage's functions, how to add one, and what their parameters can read.
+   * Absent where nothing owns the rules: no function is then offered.
+   */
+  source?: FunctionRuleSource;
+  /**
+   * Why a rule cannot sort by the function that it names, encoded, if it
+   * cannot: what the parameters of the function read.
+   */
+  refusalOf?: (rule: unknown, functions: Functions) => string | undefined;
 };
 
+const NO_OPTIONS: readonly SortRuleOption[] = [];
+
 /**
- * One ordered list of sort rules. Each rule names an attribute, the order of
- * nomination or the node type in its Attribute control. A rule that sorts by
- * the options of a categorical or ordinal attribute, or by node type, puts
- * them in order in a reorderable list; any other rule sorts in a direction.
+ * One ordered list of sort rules. Each rule names an attribute, a dynamic
+ * attribute, a contextual attribute or a function in its “Sort by” control. A
+ * rule that sorts by the options of a categorical or ordinal attribute, or by
+ * node type,
+ * puts them in order in a reorderable list; any other rule sorts in a
+ * direction. The parameters of a function are beneath its rule.
  *
  * The rules are applied in the order of the list, each one ordering the nodes
  * that the rules before it left tied.
@@ -422,12 +645,25 @@ export default function SortRulesField({
   name = '',
   addButtonLabel,
   typed,
-  options,
+  groups,
+  unoffered = NO_OPTIONS,
+  source,
+  refusalOf,
   ...arrayFieldProps
 }: SortRulesFieldProps) {
+  const showsProblems = arrayFieldProps['aria-invalid'] === true;
   const context = useMemo<SortRulesContextValue>(
-    () => ({ arrayName: name, typed, options, rules: value }),
-    [name, options, typed, value],
+    () => ({
+      arrayName: name,
+      typed,
+      groups,
+      unoffered,
+      source,
+      refusalOf,
+      rules: value,
+      showsProblems,
+    }),
+    [name, typed, groups, unoffered, source, refusalOf, value, showsProblems],
   );
 
   return (

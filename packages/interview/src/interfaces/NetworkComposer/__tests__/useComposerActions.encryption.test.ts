@@ -50,7 +50,7 @@ const variables: Record<string, Variable> = {
 const stage: StageProps<'NetworkComposer'>['stage'] = {
   id: testId('nc1'),
   type: 'NetworkComposer',
-  label: { en: 'Network Composer' },
+  label: 'Network Composer',
   layout: LAYOUT_VAR,
   nodes: [
     {

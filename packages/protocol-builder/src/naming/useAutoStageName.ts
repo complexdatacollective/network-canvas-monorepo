@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import { useJoinStageStep } from '../form/StageHistoryProvider.tsx';
 import { useLatest } from '../state/useLatest.ts';
 import { computeAutoNameUpdate } from './computeAutoNameUpdate.ts';
 import {
@@ -11,6 +11,7 @@ import {
   stageNameOwnership,
   useLiveStageLabel,
   useProposedStageLabel,
+  useStageNameLocale,
   useStageNameWriter,
 } from './stageNameInternals.ts';
 
@@ -41,10 +42,17 @@ export type AutoStageName = Readonly<{
 export function useAutoStageName(): AutoStageName {
   const { storeApi, creation, readOnly } = useStageEditorForm();
   const isNewStage = creation !== undefined;
-  const defaultLocale = useProtocolLocalization()?.defaultLocale;
+  const namingLocale = useStageNameLocale();
   const liveLabel = useLiveStageLabel();
   const proposal = useProposedStageLabel();
-  const write = useStageNameWriter();
+  const writeName = useStageNameWriter();
+  const join = useJoinStageStep();
+  // The editor's own writes, never a step of their own for Undo: a proposal
+  // belongs to the change it follows from.
+  const write = useCallback(
+    (name: string) => join(() => writeName(name, 'proposed')),
+    [join, writeName],
+  );
 
   // The stable blur handler reads the latest values, not the ones it closed
   // over.
@@ -60,35 +68,41 @@ export function useAutoStageName(): AutoStageName {
     // Nothing proposed into a stage this session may not write, and no
     // refusal reported for it: nobody asked for this write, and a create still
     // waiting on its acquire would meet a banner about a name nobody typed.
-    // The effect re-runs when the acquire settles. Likewise before the
-    // protocol's languages are known: there is no default language to name
-    // the stage in yet. And when there is no proposal because Network Canvas
-    // supplies no wording in the default language: nothing is written, and the
-    // name is the researcher's to enter.
-    if (readOnly || defaultLocale === undefined) return;
-    // A proposal made in a language that is no longer the default is taken
-    // back first, whether or not there is a new one to make: the name then
-    // reads as empty and is proposed afresh (or left to the researcher) below.
-    if (isNewStage && releaseSupersededProposal(storeApi, defaultLocale)) {
-      return;
+    // The effect re-runs when the acquire settles.
+    if (readOnly) return;
+    // A proposal made in a language that no longer names stages, such as the
+    // language Architect's interface was shown in before the researcher
+    // changed it, is taken back first, whether or not there is a new one to
+    // make: the name then reads as empty and is proposed afresh (or left to
+    // the researcher) below.
+    if (isNewStage) {
+      let released = false;
+      join(() => {
+        released = releaseSupersededProposal(storeApi, namingLocale);
+      });
+      if (released) return;
     }
+    // No proposal, because Network Canvas supplies no wording in a language
+    // that may name the stage: nothing is written, and the name is the
+    // researcher's to enter.
     if (proposal === undefined) return;
     const ownership = stageNameOwnership(storeApi);
     const update = computeAutoNameUpdate({
       isNewStage,
       isCustom: ownership.isCustom,
       liveLabel,
-      lastGenerated: generatedProposal(ownership, defaultLocale),
+      lastGenerated: generatedProposal(ownership, namingLocale),
       generatedLabel: proposal,
     });
     ownership.isCustom = update.nextIsCustom;
     if (update.label !== undefined) {
-      write(update.label, 'proposed');
+      write(update.label);
     }
   }, [
-    defaultLocale,
     isNewStage,
+    join,
     liveLabel,
+    namingLocale,
     proposal,
     readOnly,
     storeApi,
@@ -99,7 +113,7 @@ export function useAutoStageName(): AutoStageName {
     if (!isNewStage || readOnly) return;
     const proposed = latestProposal();
     if (latestLiveLabel().trim() === '' && proposed !== undefined) {
-      write(proposed, 'proposed');
+      write(proposed);
     }
   }, [isNewStage, latestLiveLabel, latestProposal, readOnly, write]);
 

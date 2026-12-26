@@ -182,6 +182,21 @@ const englishOnlyRuns = (): ReadonlyMap<string, string> => {
 
 const ENGLISH_RUNS = englishOnlyRuns();
 
+/**
+ * The whole English sentences that have no Spanish yet, which are drawn in
+ * English until a translation pass writes it.
+ *
+ * Such a sentence may contain a run of another message that is translated
+ * ("kinship words"), which is not that message drawn in English.
+ */
+const PENDING_TRANSLATION: ReadonlySet<string> = new Set(
+  Object.entries(
+    enCatalog as Record<string, { defaultMessage: string }>,
+  ).flatMap(([id, { defaultMessage }]) =>
+    spanish(spanishBuilder, id) === undefined ? [collapse(defaultMessage)] : [],
+  ),
+);
+
 /** Object keys whose OWN keys are ids a researcher chose and an editor shows. */
 const ID_KEYED_MAPS: ReadonlySet<string> = new Set([
   'node',
@@ -301,14 +316,19 @@ export const localeLeaks = (
     if (content.has(english)) continue;
     const found = strings.some(
       (text) =>
-        text === english || (english.length >= 20 && text.includes(english)),
+        !PENDING_TRANSLATION.has(text) &&
+        (text === english || (english.length >= 20 && text.includes(english))),
     );
     if (found) leaks.push(`${id} rendered in English: ${english}`);
   }
 
   for (const [run, id] of ENGLISH_RUNS) {
     if (content.has(run)) continue;
-    if (strings.some((text) => text.includes(run))) {
+    if (
+      strings.some(
+        (text) => text.includes(run) && !PENDING_TRANSLATION.has(text),
+      )
+    ) {
       leaks.push(`${id} rendered in English: ${run}`);
     }
   }

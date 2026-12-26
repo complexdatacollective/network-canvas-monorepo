@@ -8,15 +8,18 @@ import { dropdownItemVariants } from '@codaco/fresco-ui/styles/controlVariants';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { VariableType } from '@codaco/protocol-validation';
 
+import type { OptionSeed } from '../../codebook/optionRowChoice.ts';
 import { VariableKindMark } from '../../fields/VariablePill.tsx';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import {
   controlsForType,
+  isOptionType,
   needsCodebookEditorToCreate,
   TYPE_OPTIONS,
 } from '../collectableTypes.ts';
 import { useCreateVariableEditor } from '../create-variable/useCreateVariableEditor.tsx';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
-import { useFormStageEnvironment } from './formDocumentEnvironment.ts';
+import { useFormDocumentEnvironment } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
 
 /** What each type of attribute is, as the type step explains it. */
@@ -51,19 +54,26 @@ const COLLECTABLE_TYPES = TYPE_ORDER.flatMap((type) => {
  * name cannot finish (a list of options, a scale), as soon as it is drawn.
  */
 function EditorCreate({
+  subject,
   name,
   type,
   component,
+  seedOptions,
+  givesFocusBack,
   onDone,
 }: Readonly<{
+  subject: AttributeSubject | undefined;
   name: string;
   type: VariableType;
   /** The input control chosen for the field, if one was. */
   component: string | undefined;
+  /** The options that the new attribute starts with, if any. */
+  seedOptions: readonly OptionSeed[] | undefined;
+  /** A cancelled editor gives the keyboard back to what opened it. */
+  givesFocusBack: boolean;
   onDone: (variableId: string | undefined) => void;
 }>) {
   const intl = useAppIntl();
-  const { subject } = useFormStageEnvironment();
   const created = useRef<string | undefined>(undefined);
   const seedComponent = component ?? controlsForType(type)[0]?.value;
   const editorPath = useCreateVariableEditor({
@@ -73,12 +83,12 @@ function EditorCreate({
     // the field, or else with the first control its type offers, as an
     // attribute that a name finishes is.
     ...(seedComponent !== undefined && { seedComponent }),
+    ...(seedOptions !== undefined && { seedOptions }),
     title: intl.formatMessage(messages.newAttributeTitle, { name }),
-    // Once the attribute is created, the field's attribute list closes and
-    // puts the keyboard in the field's question; the editor leaves it there,
-    // rather than taking it back to the type that opened it, which goes as
-    // the list closes. A cancelled editor gives it back to that type.
-    finalFocus: () => created.current === undefined,
+    // Once the attribute is created, whoever asked for it says where the
+    // keyboard goes, as the type that opened the editor goes with its step.
+    // A cancelled editor gives the keyboard back to that type.
+    finalFocus: () => givesFocusBack && created.current === undefined,
     onCreated: (variableId) => {
       created.current = variableId;
     },
@@ -103,20 +113,7 @@ type NewAttributeOutcome =
   | Readonly<{ status: 'created' }>
   | Readonly<{ status: 'refused'; message: string }>;
 
-/**
- * Creates a field's new attribute once its type is known: at once, with
- * `createAttribute`, for a type that a name finishes, and through the
- * codebook's own editor (`editor`, to be drawn by the caller) for one that
- * needs options or a scale. The attribute is collected with `component`, the
- * input control chosen for the field, where one was. `created` is told the
- * new attribute's id. Without `createAttribute` (outside a stage editor),
- * nothing is created. `clearRefusal` clears a refused create, for a caller
- * that leaves the type step and stays mounted.
- */
-export function useNewFieldAttribute(
-  createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
-  created: (variableId: string) => void,
-): Readonly<{
+type NewAttribute = Readonly<{
   createAs: (
     name: string,
     type: VariableType,
@@ -125,7 +122,34 @@ export function useNewFieldAttribute(
   refusal: string | undefined;
   clearRefusal: () => void;
   editor: ReactNode;
-}> {
+}>;
+
+/**
+ * Creates a new attribute of `subject` once its type is known: at once, with
+ * `createAttribute`, for a type that a name finishes, and through the
+ * codebook's own editor (`editor`, to be drawn by the caller) for one that
+ * needs options or a scale. The attribute is collected with `component`, the
+ * input control chosen for it, where one was, and an attribute with options
+ * starts with `seedOptions`. `created` is told the new attribute's id.
+ * Without `createAttribute` (outside a stage editor), nothing is created.
+ * `clearRefusal` clears a refused create, for a caller that leaves the type
+ * step and stays mounted. `cancelled` is told that the codebook's editor was
+ * cancelled, for a caller in a popover: what is in the popover cannot take
+ * focus until the editor has gone, so the caller puts it there.
+ */
+export function useNewAttribute({
+  subject,
+  createAttribute,
+  created,
+  seedOptions,
+  cancelled,
+}: Readonly<{
+  subject: AttributeSubject | undefined;
+  createAttribute: FieldCodebookWrites['createAttribute'] | undefined;
+  created: (variableId: string) => void;
+  seedOptions?: readonly OptionSeed[] | undefined;
+  cancelled?: () => void;
+}>): NewAttribute {
   const [escalated, setEscalated] = useState<
     | Readonly<{ name: string; type: VariableType; component?: string }>
     | undefined
@@ -161,38 +185,61 @@ export function useNewFieldAttribute(
     editor:
       escalated === undefined ? null : (
         <EditorCreate
+          subject={subject}
           name={escalated.name}
           type={escalated.type}
           component={escalated.component}
+          seedOptions={isOptionType(escalated.type) ? seedOptions : undefined}
+          givesFocusBack={cancelled === undefined}
           onDone={(variableId) => {
             setEscalated(undefined);
-            if (variableId !== undefined) created(variableId);
+            if (variableId === undefined) cancelled?.();
+            else created(variableId);
           }}
         />
       ),
   };
 }
 
+/** Creates a form field's new attribute (`useNewAttribute`). */
+export function useNewFieldAttribute(
+  createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
+  created: (variableId: string) => void,
+  cancelled: () => void,
+): NewAttribute {
+  // The translation table draws the form too, and creates no attribute there.
+  const { editing } = useFormDocumentEnvironment();
+  const subject = editing.kind === 'stage' ? editing.subject : undefined;
+  return useNewAttribute({ subject, createAttribute, created, cancelled });
+}
+
 /**
  * The step in which the type of a new attribute is chosen, after its name is
  * typed in the attribute list: a heading naming it, a button back to the
- * list, and a row for each type that a form can collect, which focus moves
- * to as the step opens. Shown by the list of a new field and by a field's
- * settings.
+ * list, and a row for each type that a form can collect, or for each of
+ * `types` alone, which focus moves to as the step opens. Shown by a field's
+ * settings, and by the table that maps the columns of a data file, which
+ * gives the types that can store a column.
  */
 export function NewAttributeTypeStep({
   name,
+  types,
   onBack,
   onChoose,
   refusal,
 }: Readonly<{
   name: string;
+  /** The types listed, in the step's own order. Every type when absent. */
+  types?: readonly VariableType[];
   onBack: () => void;
   onChoose: (type: VariableType) => void;
   refusal: string | undefined;
 }>) {
   const intl = useAppIntl();
   const titleId = useId();
+  const listed = COLLECTABLE_TYPES.filter(
+    ({ value }) => types === undefined || types.includes(value),
+  );
   const rows = useRef<HTMLDivElement>(null);
   // The highlighted row: the one that the arrow keys move from, that has
   // focus, that Tab stops on (one stop for the list, as a menu has), and
@@ -227,7 +274,6 @@ export function NewAttributeTypeStep({
     <div className="flex min-h-0 flex-col gap-2 p-2" data-type-step="">
       <div className="flex items-start gap-2">
         <IconButton
-          size="sm"
           variant="text"
           aria-label="Back to the attributes"
           icon={<ArrowLeft aria-hidden className="rtl:-scale-x-100" />}
@@ -272,7 +318,7 @@ export function NewAttributeTypeStep({
           moveTo(move(current));
         }}
       >
-        {COLLECTABLE_TYPES.map(({ value, label }, index) => (
+        {listed.map(({ value, label }, index) => (
           <button
             key={value}
             ref={index === 0 ? firstType : undefined}

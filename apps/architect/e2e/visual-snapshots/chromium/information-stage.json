@@ -3,8 +3,6 @@
     "en": "# Welcome\n\nThanks for taking part."
   },
   "id": "id-1",
-  "label": {
-    "en": "About This Study"
-  },
+  "label": "About This Study",
   "type": "Information"
 }

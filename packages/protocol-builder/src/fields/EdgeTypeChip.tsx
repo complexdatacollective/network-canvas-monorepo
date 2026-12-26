@@ -2,9 +2,11 @@ import { Funnel } from 'lucide-react';
 import { type CSSProperties, useCallback } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  type Codebook,
   type ColorReference,
   EdgeColorSequence,
 } from '@codaco/protocol-validation';
@@ -17,6 +19,7 @@ import { protocolColor } from '../protocolColor.ts';
 import { codebookLabel, DEFAULT_EDGE_COLOR } from '../rules/ruleCodebook.ts';
 import { useEntityTypes } from '../state/hooks.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
+import { edgeGlyph, type EdgeArrows } from './edgeGlyph.ts';
 
 /**
  * What screen readers read after the name of an edge type in the picker. The
@@ -70,15 +73,30 @@ export const asEdgeColor = (color: string | undefined): ColorReference =>
   EdgeColorSequence.find((candidate) => candidate === color) ??
   DEFAULT_EDGE_COLOR;
 
+/**
+ * The colour of the edge type `type` in `codebook`, as CSS, or undefined for a
+ * type that the codebook does not have.
+ */
+export const edgeTypeColor = (
+  codebook: Readonly<Codebook> | undefined,
+  type: string,
+): string | undefined => {
+  const definition = codebook?.edge?.[type];
+  return definition === undefined
+    ? undefined
+    : protocolColor(asEdgeColor(definition.color));
+};
+
 /** Custom properties the edge glyphs tint themselves through. */
 type EdgeColorStyle = CSSProperties & { '--edge-color'?: string };
 
-export const edgeColorStyle = (color: ColorReference): EdgeColorStyle => ({
-  '--edge-color': protocolColor(color),
+/** Tints the edges inside an element with a CSS colour. */
+export const edgeTint = (color: string | undefined): EdgeColorStyle => ({
+  '--edge-color': color,
 });
 
-/** The arrowheads on an edge: none, at its start, at its end, or at both. */
-export type EdgeArrows = 'none' | 'start' | 'end' | 'both';
+export const edgeColorStyle = (color: ColorReference): EdgeColorStyle =>
+  edgeTint(protocolColor(color));
 
 /**
  * An edge drawn as a line in the colour of the nearest `--edge-color`, with an
@@ -92,37 +110,20 @@ export function EdgeGlyph({
   endpoints,
   className,
 }: Readonly<{ arrows: EdgeArrows; endpoints: boolean; className: string }>) {
-  const width = endpoints ? 44 : 40;
-  const arrowInset = endpoints ? 11 : 2;
-  const lineInset = endpoints ? 9 : 1.5;
-  const atStart = arrows === 'start' || arrows === 'both';
-  const atEnd = arrows === 'end' || arrows === 'both';
-  const x1 = atStart ? arrowInset : lineInset;
-  const x2 = width - (atEnd ? arrowInset : lineInset);
+  const drawing = edgeGlyph(arrows, endpoints);
   return (
     <svg
       aria-hidden
-      viewBox={`0 0 ${width} 20`}
-      className={cx(
-        'shrink-0 overflow-visible',
-        arrows !== 'none' && 'rtl:-scale-x-100',
-        className,
-      )}
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox={drawing.viewBox}
+      className={cx(drawing.className, className)}
     >
-      <g className="stroke-(--edge-color)" strokeWidth={2.5}>
-        <line x1={x1} y1={10} x2={x2} y2={10} />
-        {atStart && <polyline points={`${x1 + 5},5 ${x1},10 ${x1 + 5},15`} />}
-        {atEnd && <polyline points={`${x2 - 5},5 ${x2},10 ${x2 - 5},15`} />}
-      </g>
-      {endpoints && (
-        <>
-          <circle cx={4.5} cy={10} r={4.5} fill="currentColor" />
-          <circle cx={width - 4.5} cy={10} r={4.5} fill="currentColor" />
-        </>
-      )}
+      {drawing.elements.map(({ tag: Tag, className: drawn, attributes }) => (
+        <Tag
+          key={JSON.stringify(attributes)}
+          className={drawn}
+          {...attributes}
+        />
+      ))}
     </svg>
   );
 }
@@ -209,59 +210,66 @@ export const UNKNOWN_EDGE_TRAITS: EdgeTraits = {
 };
 
 /**
- * Reads an edge type's direction and allowed connections from the protocol's
- * codebook, as the pill draws them and as screen readers read them.
+ * An edge type's direction and allowed connections in `codebook`, as the pill
+ * draws them and as screen readers read them.
  */
+export const describedEdgeTraits = (
+  codebook: Readonly<Codebook>,
+  typeId: string,
+  intl: IntlShape,
+): DescribedEdgeTraits => {
+  const hasDirection = isDirectedEdgeType(codebook, typeId);
+  const rules = getEndpointRules(codebook, typeId);
+  const nodeTypeName = (type: string) =>
+    codebookLabel(
+      codebook.node !== undefined && Object.hasOwn(codebook.node, type)
+        ? codebook.node[type]?.name
+        : undefined,
+      type,
+    );
+  if (rules === undefined) {
+    return {
+      hasDirection,
+      allowedConnections: false,
+      description: intl.formatMessage(
+        hasDirection
+          ? edgeTypeMessages.directedAnyPair
+          : edgeTypeMessages.undirectedAnyPair,
+      ),
+    };
+  }
+  const pairs = intl.formatList(
+    rules.map(({ sourceType, targetType }) =>
+      hasDirection
+        ? intl.formatMessage(edgeTypeMessages.directedPair, {
+            source: nodeTypeName(sourceType),
+            target: nodeTypeName(targetType),
+          })
+        : intl.formatMessage(edgeTypeMessages.undirectedPair, {
+            first: nodeTypeName(sourceType),
+            second: nodeTypeName(targetType),
+          }),
+    ),
+    { type: 'unit' },
+  );
+  return {
+    hasDirection,
+    allowedConnections: true,
+    description: intl.formatMessage(
+      hasDirection
+        ? edgeTypeMessages.directedPairs
+        : edgeTypeMessages.undirectedPairs,
+      { pairs },
+    ),
+  };
+};
+
+/** `describedEdgeTraits` of the open protocol's edge types. */
 export function useEdgeTraits(): (typeId: string) => DescribedEdgeTraits {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
   return useCallback(
-    (typeId: string) => {
-      const hasDirection = isDirectedEdgeType(codebook, typeId);
-      const rules = getEndpointRules(codebook, typeId);
-      const nodeTypeName = (type: string) =>
-        codebookLabel(
-          codebook.node !== undefined && Object.hasOwn(codebook.node, type)
-            ? codebook.node[type]?.name
-            : undefined,
-          type,
-        );
-      if (rules === undefined) {
-        return {
-          hasDirection,
-          allowedConnections: false,
-          description: intl.formatMessage(
-            hasDirection
-              ? edgeTypeMessages.directedAnyPair
-              : edgeTypeMessages.undirectedAnyPair,
-          ),
-        };
-      }
-      const pairs = intl.formatList(
-        rules.map(({ sourceType, targetType }) =>
-          hasDirection
-            ? intl.formatMessage(edgeTypeMessages.directedPair, {
-                source: nodeTypeName(sourceType),
-                target: nodeTypeName(targetType),
-              })
-            : intl.formatMessage(edgeTypeMessages.undirectedPair, {
-                first: nodeTypeName(sourceType),
-                second: nodeTypeName(targetType),
-              }),
-        ),
-        { type: 'unit' },
-      );
-      return {
-        hasDirection,
-        allowedConnections: true,
-        description: intl.formatMessage(
-          hasDirection
-            ? edgeTypeMessages.directedPairs
-            : edgeTypeMessages.undirectedPairs,
-          { pairs },
-        ),
-      };
-    },
+    (typeId: string) => describedEdgeTraits(codebook, typeId, intl),
     [codebook, intl],
   );
 }

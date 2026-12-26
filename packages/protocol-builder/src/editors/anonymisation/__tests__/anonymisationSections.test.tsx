@@ -1,20 +1,21 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
 
 import {
-  StageEditorFormContext,
-  useStageEditorForm,
-} from '../../../form/stageEditorContext.ts';
+  findRuleEditor,
+  saveRule,
+} from '../../../rules/__tests__/ruleEditorSteps.ts';
 import {
   attributeField,
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
+import { enIntl } from '../../../testing/i18n.ts';
 import {
   fixtureLayoutId,
   fixtureStageId,
@@ -26,8 +27,9 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
+import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
+import { anonymisationMessages } from '../sections/anonymisationMessages.ts';
 import EncryptedAttributesSection from '../sections/EncryptedAttributesSection.tsx';
 import {
   alreadyProtecting,
@@ -58,35 +60,6 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'relationship_to_ego',
 );
-
-/**
- * Mounts a section on a form the test can make read-only without taking it
- * away.
- *
- * The shell's own transition cannot be driven here: a stage refused for its
- * lock discards the draft and remounts everything under it, so a confirmation
- * opened before that is a closure from a subtree that no longer exists. What
- * this section has to get right is the question it asks when the researcher
- * answers, and the context it reads that from is what moves here.
- */
-function UntilTheEditorIsReadOnly({
-  onStop,
-  children,
-}: Readonly<{
-  /** Handed the function that makes the editor read-only, once mounted. */
-  onStop: (now: () => void) => void;
-  children: ReactNode;
-}>) {
-  const context = useStageEditorForm();
-  const [readOnly, setReadOnly] = useState(false);
-  useEffect(() => {
-    onStop(() => setReadOnly(true));
-  }, [onStop]);
-  const value = useMemo(() => ({ ...context, readOnly }), [context, readOnly]);
-  return (
-    <StageEditorFormContext value={value}>{children}</StageEditorFormContext>
-  );
-}
 
 /**
  * One codebook attribute as the EDITOR shows it: the protocol's, with the
@@ -132,7 +105,7 @@ const openWithRules = (
       id: testId('anonymisation-rules'),
       type: 'Anonymisation',
       fields: {
-        label: { 'en-US': 'Anonymisation' },
+        label: 'Anonymisation',
         explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
         validation,
       },
@@ -476,7 +449,7 @@ describe('how the passphrase rules are put on screen', () => {
         id: testId('anonymisation-contradictory'),
         type: 'Anonymisation',
         fields: {
-          label: { 'en-US': 'Anonymisation' },
+          label: 'Anonymisation',
           explanationText: { 'en-US': '# Privacy\n\nChoose a passphrase.' },
           validation: { minLength: 40, maxLength: 5 },
         },
@@ -729,7 +702,7 @@ describe('the attributes a passphrase protects', () => {
 
       expect(
         await screen.findByText(
-          '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+          '"name" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
         ),
       ).toBeInTheDocument();
       expect(attributeCheckbox('person', 'name')).not.toBeChecked();
@@ -756,7 +729,7 @@ describe('the attributes a passphrase protects', () => {
       await harness.user.click(attributeCheckbox('person', 'name'));
 
       const refusal = await screen.findByText(
-        '"name" cannot be encrypted while 2 rules in "Name Generator" and "Sociogram" compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+        '"name" cannot be encrypted while 2 rules in "Name Generator" and "Sociogram" use its answers. Rules are applied without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules or change them. A rule that only checks whether the attribute is answered can stay.',
       );
       // A notice rather than an alert: nothing is wrong with the protocol, and
       // the tick is fine once the rules are gone.
@@ -794,7 +767,7 @@ describe('the attributes a passphrase protects', () => {
         },
       };
       const refusal =
-        '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.';
+        '"name" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.';
 
       const tickName = async (stageFields: SectionDoc) => {
         const harness = renderAnonymisation({
@@ -883,8 +856,8 @@ describe('the attributes a passphrase protects', () => {
     });
 
     /**
-     * A node type's Label and dynamic attributes choose their wording by the
-     * type's own conditions, whose rules read the node's answers, and the
+     * A node type’s Label chooses its wording, and its dynamic attributes their
+     * values, by the type’s own conditions, whose rules read the node's answers, and the
      * schema refuses a comparison on an encrypted attribute there too.
      */
     describe('in its node type’s conditions', () => {
@@ -902,7 +875,7 @@ describe('the attributes a passphrase protects', () => {
         return harness;
       };
 
-      it('refuses to encrypt it, naming the type whose Label or dynamic attributes compare it', async () => {
+      it('refuses to encrypt it, naming the type whose label or dynamic attributes compare it', async () => {
         await tickNameWithType({
           functions: {
             [FUNCTION]: {
@@ -937,11 +910,61 @@ describe('the attributes a passphrase protects', () => {
         });
         expect(
           await screen.findByText(
-            '"name" cannot be encrypted while 2 rules in the Label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+            '"name" cannot be encrypted while 2 rules in the label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
           ),
         ).toBeInTheDocument();
         expect(attributeCheckbox('person', 'name')).not.toBeChecked();
       });
+
+      it.each([
+        [
+          'edge',
+          1,
+          'a rule in the dynamic attributes of the "knows" edge type compares',
+        ],
+        ['ego', 2, '2 rules in the dynamic attributes of the ego compare'],
+        [
+          'interview',
+          1,
+          'a rule in the dynamic attributes of the interview compares',
+        ],
+      ])(
+        'says where in the codebook another owner compares it (%s)',
+        (entity, ruleCount, phrase) => {
+          expect(
+            enIntl.formatMessage(
+              anonymisationMessages.attributeUsedByOwnerRule,
+              {
+                attributeName: 'name',
+                entity,
+                ruleCount,
+                typeName: 'knows',
+              },
+            ),
+          ).toContain(
+            `"name" cannot be encrypted while ${phrase} its answers.`,
+          );
+        },
+      );
+
+      it.each([
+        [1, 'the dynamic attribute "A" uses its answers'],
+        [2, 'the dynamic attributes "A" and "B" use its answers'],
+      ])(
+        'says which %i dynamic attributes of another type than Text use it',
+        (count, phrase) => {
+          expect(
+            enIntl.formatMessage(
+              anonymisationMessages.attributeReadByDynamicAttribute,
+              {
+                attributeName: 'name',
+                count,
+                dynamicAttributeNames: count === 1 ? '"A"' : '"A" and "B"',
+              },
+            ),
+          ).toContain(`"name" cannot be encrypted while ${phrase}, because`);
+        },
+      );
 
       it('encrypts it when the type’s rules only ask whether it is answered', async () => {
         const harness = await tickNameWithType({
@@ -988,7 +1011,7 @@ describe('the attributes a passphrase protects', () => {
 
       expect(
         await screen.findByText(
-          '"name" cannot be encrypted while a rule in "Narrative" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+          '"name" cannot be encrypted while a rule in "Narrative" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
         ),
       ).toBeInTheDocument();
       expect(attributeCheckbox('person', 'name')).not.toBeChecked();
@@ -1035,7 +1058,7 @@ describe('the attributes a passphrase protects', () => {
       await switchOnType(harness, 'person');
 
       const refusal = (attribute: string) =>
-        `"${attribute}" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.`;
+        `"${attribute}" cannot be encrypted while a rule in "Name Generator" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.`;
       await harness.user.click(attributeCheckbox('person', 'name'));
       expect(await screen.findByText(refusal('name'))).toBeInTheDocument();
 
@@ -1078,7 +1101,7 @@ describe('the attributes a passphrase protects', () => {
       await harness.user.click(
         await screen.findByRole('button', { name: /^Edit rule:/ }),
       );
-      await screen.findByRole('dialog', { name: 'Construct a Rule' });
+      await findRuleEditor();
       await chooseAttributeById(
         harness.user,
         await waitFor(() => attributeField('Node attribute')),
@@ -1092,14 +1115,7 @@ describe('the attributes a passphrase protects', () => {
         await screen.findByRole('textbox', { name: /Attribute value/ }),
         'Ada',
       );
-      await harness.user.click(
-        screen.getByRole('button', { name: 'Finish and Close' }),
-      );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-        ).toBeNull(),
-      );
+      await saveRule(harness.user);
 
       await switchOnType(harness, 'person');
       await harness.user.click(attributeCheckbox('person', 'name'));
@@ -1448,7 +1464,7 @@ describe('the attributes a passphrase protects', () => {
       // they would be left to guess at.
       expect(
         screen.getByText(
-          'This stage is read-only, so your change was not made. Somebody else is editing it.',
+          'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
         ),
       ).toBeInTheDocument();
     });

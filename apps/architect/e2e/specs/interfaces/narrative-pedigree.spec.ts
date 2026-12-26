@@ -1,10 +1,8 @@
 import type { Page } from '@playwright/test';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
-import {
-  testOptionId,
-  withTestCodebookIds,
-} from '@codaco/protocol-builder/testing/testId';
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
+import { withTestCodebookIds } from '@codaco/protocol-builder/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -144,7 +142,7 @@ function protocolWithFamilyPedigreeStage(): CurrentProtocol {
         id: SOURCE_STAGE_ID,
         type: 'FamilyPedigree',
         wording: familyPedigreeWordingIn(),
-        label: { en: 'Family Pedigree' },
+        label: 'Family Pedigree',
         subject: { entity: 'node', types: ['person'] },
         prompt: { en: 'Who is in your family?' },
         nodeConfiguration: {
@@ -218,7 +216,7 @@ test('creates a valid NarrativePedigree stage from scratch', async ({
       // Pick-only: a disease READS an attribute the source pedigree records,
       // so the only attribute the picker lets a researcher choose is
       // `hasConditionX`, which the seeded nomination prompt records; any other
-      // is listed under "Not available here".
+      // is listed but cannot be chosen.
       await chooseAttribute(
         architectPage
           .getByRole('dialog', { name: 'Create disease' })

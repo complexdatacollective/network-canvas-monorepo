@@ -38,6 +38,7 @@ import {
   DEFAULT_REGISTRY_URL,
   npmVersionUrl,
 } from '../../../../scripts/release/check-npm-version-collisions.mjs';
+import { normalLaneChangesets } from '../../../../scripts/release/check-version-packages-freshness.mjs';
 import { readWorkspacePackages } from '../../../../scripts/release/resolve-manifest.mjs';
 import {
   collectClosure,
@@ -56,26 +57,41 @@ function run(cmd, args, opts = {}) {
   }
 }
 
+function readReleasePlan() {
+  const directory = mkdtempSync(join(tmpdir(), 'release-plan-'));
+  try {
+    const planPath = join(directory, 'release-plan.json');
+    run('pnpm', ['exec', 'changeset', 'status', '--output', planPath], {
+      cwd: repoRoot,
+    });
+    return JSON.parse(readFileSync(planPath, 'utf8'));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 // Packages the pending release will bump, from Changesets' own assembled
 // release plan (`changeset status`) — NOT from changeset frontmatter, which
 // understates the plan: a major bump invalidates dependents' caret ranges and
 // the planner auto-adds those dependents as patch releases no changeset names.
-function collectPendingReleases() {
-  const planPath = join(
-    mkdtempSync(join(tmpdir(), 'release-plan-')),
-    'release-plan.json',
-  );
-  run('pnpm', ['exec', 'changeset', 'status', '--output', planPath], {
-    cwd: repoRoot,
-  });
-  const plan = JSON.parse(readFileSync(planPath, 'utf8'));
-  rmSync(join(planPath, '..'), { recursive: true, force: true });
-  const releases = new Map(
-    plan.releases
-      .filter((release) => release.type !== 'none')
+//
+// A tree without a normal-lane changeset is versioned already (after
+// `changeset version`, or on the Version Packages branch) and plans nothing:
+// its packages have their new versions, which npm lacks. `changeset status`
+// is not asked, because it fails when packages differ from the base branch
+// and no changeset says why.
+export function collectPendingReleases(
+  root = repoRoot,
+  readPlan = readReleasePlan,
+) {
+  if (normalLaneChangesets(root).length === 0) {
+    return new Map();
+  }
+  return new Map(
+    readPlan()
+      .releases.filter((release) => release.type !== 'none')
       .map((release) => [release.name, release.newVersion]),
   );
-  return releases;
 }
 
 // The closure packages `changeset publish` will publish without a changeset

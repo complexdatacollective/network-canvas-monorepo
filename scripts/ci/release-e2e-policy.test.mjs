@@ -138,8 +138,18 @@ test('a release branch name into another base is an ordinary feature PR', () => 
         headSha: 'h',
       },
       () => ({
-        required: { interview: false, interviewer: false, architect: true },
-        reasons: { interview: 'x', interviewer: 'x', architect: 'x' },
+        required: {
+          interview: false,
+          interviewer: false,
+          architect: true,
+          fresco: false,
+        },
+        reasons: {
+          interview: 'x',
+          interviewer: 'x',
+          architect: 'x',
+          fresco: 'x',
+        },
       }),
     );
     assert.equal(policy.releaseRef, '');
@@ -189,7 +199,11 @@ test('release lane suites match the workspace dependency graph', () => {
   };
 
   const productLanes = {
-    [NORMAL_RELEASE_REF]: ['@codaco/architect', '@codaco/interviewer'],
+    [NORMAL_RELEASE_REF]: [
+      '@codaco/architect',
+      '@codaco/interviewer',
+      'fresco',
+    ],
     'changeset-release/documentation': ['@codaco/documentation'],
     'changeset-release/protocol-review': ['@codaco/protocol-review-worker'],
     'changeset-release/website': ['networkcanvas.com'],
@@ -215,7 +229,7 @@ test('release lane suites match the workspace dependency graph', () => {
     }
   }
 
-  // The normal lane versions libraries and both apps, so it always requires
+  // The normal lane versions libraries and the apps, so it always requires
   // every suite.
   for (const key of SUITE_KEYS) {
     assert.equal(SUITES_BY_RELEASE_REF['changeset-release/main'][key], true);
@@ -319,6 +333,7 @@ test('merge groups never require E2E', () => {
     interview: false,
     interviewer: false,
     architect: false,
+    fresco: false,
     releaseRef: '',
     snapshotBranch: '',
     reasons: reasonForEverySuite('E2E does not run for merge_group events'),
@@ -330,11 +345,13 @@ test('feature PRs require the suites the affected-path detector reports', () => 
     interview: true,
     interviewer: false,
     architect: true,
+    fresco: false,
   };
   const detectedReasons = {
     interview: 'interview witness',
     interviewer: 'no changed file affects this suite',
     architect: 'architect witness',
+    fresco: 'no changed file affects this suite',
   };
   assert.deepEqual(
     releaseE2EPolicy(
@@ -369,6 +386,7 @@ test('feature PRs require the suites the affected-path detector reports', () => 
       interview: true,
       interviewer: true,
       architect: true,
+      fresco: true,
       releaseRef: '',
       snapshotBranch: '',
       reasons: reasonForEverySuite(
@@ -398,6 +416,12 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
     '{"name":"@codaco/architect","version":"1.0.0","dependencies":{"@codaco/interview":"workspace:^"}}\n',
     'add architect',
   );
+  commitManifest(
+    cwd,
+    'apps/fresco/package.json',
+    '{"name":"fresco","version":"1.0.0","dependencies":{"@codaco/interview":"workspace:^"}}\n',
+    'add fresco',
+  );
   const commonBase = commitManifest(
     cwd,
     'apps/documentation/package.json',
@@ -421,7 +445,7 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
   );
   assert.deepEqual(
     pullRequestRequiredSuites(advancedBase, architectHead, cwd),
-    { interview: false, interviewer: false, architect: true },
+    { interview: false, interviewer: false, architect: true, fresco: false },
     'merge-base diff excludes unrelated movement on the base branch',
   );
 
@@ -434,7 +458,7 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
   );
   assert.deepEqual(
     pullRequestRequiredSuites(advancedBase, interviewHead, cwd),
-    { interview: true, interviewer: true, architect: true },
+    { interview: true, interviewer: true, architect: true, fresco: true },
     'a shared runtime change selects every downstream suite',
   );
 
@@ -447,7 +471,7 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
   );
   assert.deepEqual(
     pullRequestRequiredSuites(advancedBase, documentationHead, cwd),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 
   git(cwd, 'checkout', '-qb', 'feature-root-config', commonBase);
@@ -459,7 +483,7 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
   );
   assert.deepEqual(
     pullRequestRequiredSuites(advancedBase, rootConfigHead, cwd),
-    { interview: true, interviewer: true, architect: true },
+    { interview: true, interviewer: true, architect: true, fresco: true },
     'an unrecognised root path fails closed',
   );
 
@@ -469,6 +493,7 @@ test('feature PR suite selection follows the workspace dependency graph', () => 
     interview: false,
     interviewer: false,
     architect: false,
+    fresco: false,
   });
 });
 
@@ -483,6 +508,7 @@ test('affected path selection fails closed when a suite subject is missing', () 
     interview: false,
     interviewer: false,
     architect: true,
+    fresco: false,
   });
   assert.equal(
     suiteSelectionForPaths(['README.md'], cwd).reasons.architect,
@@ -500,7 +526,12 @@ test('suite selection reasons name the witness path for the status comment', () 
       cwd,
     ),
     {
-      required: { interview: true, interviewer: true, architect: true },
+      required: {
+        interview: true,
+        interviewer: true,
+        architect: true,
+        fresco: true,
+      },
       reasons: {
         interview:
           '`packages/interview/src/index.ts` is in the @codaco/interview workspace dependency closure',
@@ -508,6 +539,8 @@ test('suite selection reasons name the witness path for the status comment', () 
           '`packages/interview/src/index.ts` is in the @codaco/interviewer workspace dependency closure',
         architect:
           '`packages/interview/src/index.ts` is in the @codaco/architect workspace dependency closure',
+        fresco:
+          '`packages/interview/src/index.ts` is in the fresco workspace dependency closure',
       },
     },
   );
@@ -516,12 +549,18 @@ test('suite selection reasons name the witness path for the status comment', () 
   assert.deepEqual(
     suiteSelectionForPaths(['apps/architect/src/main.tsx'], cwd),
     {
-      required: { interview: false, interviewer: false, architect: true },
+      required: {
+        interview: false,
+        interviewer: false,
+        architect: true,
+        fresco: false,
+      },
       reasons: {
         interview: 'no changed file affects this suite',
         interviewer: 'no changed file affects this suite',
         architect:
           '`apps/architect/src/main.tsx` is in the @codaco/architect workspace dependency closure',
+        fresco: 'no changed file affects this suite',
       },
     },
   );
@@ -540,6 +579,7 @@ test('non-PR ordinary events do not require E2E', () => {
     interview: false,
     interviewer: false,
     architect: false,
+    fresco: false,
     releaseRef: '',
     snapshotBranch: '',
     reasons: reasonForEverySuite('E2E does not run for push events'),
@@ -580,6 +620,11 @@ function writeWorkspaceFixture() {
       version: '1.0.0',
       dependencies: { '@codaco/interview': 'workspace:*' },
     },
+    'apps/fresco/package.json': {
+      name: 'fresco',
+      version: '1.0.0',
+      dependencies: { '@codaco/interview': 'workspace:*' },
+    },
   };
   for (const [file, contents] of Object.entries(manifests)) {
     mkdirSync(join(cwd, file, '..'), { recursive: true });
@@ -598,7 +643,7 @@ test('relevance closure follows dependencies, devDependencies, and peerDependenc
   const packages = collectWorkspacePackages(cwd);
   // The fixture's packages/no-manifest directory (no package.json) is
   // tolerated silently and does not appear as a discovered package.
-  assert.equal(packages.size, 5);
+  assert.equal(packages.size, 6);
   assert.deepEqual(
     [...relevanceDirsForSubject('@codaco/interviewer', packages)].toSorted(
       (a, b) => a.localeCompare(b),
@@ -697,6 +742,7 @@ test('unit-only changes select no E2E suites', () => {
     interview: false,
     interviewer: false,
     architect: false,
+    fresco: false,
   };
 
   for (const changedPath of [
@@ -761,7 +807,7 @@ test('Playwright specs remain relevant after unit-test paths become inert', () =
   ]) {
     assert.deepEqual(
       affectedSuitesForPaths([changedPath], REPO_ROOT),
-      { interview: false, interviewer: false, architect: true },
+      { interview: false, interviewer: false, architect: true, fresco: false },
       `${changedPath} remains relevant to Architect E2E`,
     );
   }
@@ -860,6 +906,7 @@ const INTERVIEWER_LANE = {
   interview: true,
   interviewer: true,
   architect: false,
+  fresco: false,
 };
 
 function interviewerLaneCall(cwd, headSha, fetcher) {
@@ -906,6 +953,7 @@ test('equivalence reuse skips suites when the delta cannot affect them', async (
     interview: true,
     interviewer: true,
     architect: false,
+    fresco: false,
   });
 
   // Byte-identical head (re-run at the validated SHA) is the trivial case.
@@ -913,6 +961,7 @@ test('equivalence reuse skips suites when the delta cannot affect them', async (
     interview: true,
     interviewer: true,
     architect: false,
+    fresco: false,
   });
 });
 
@@ -932,6 +981,7 @@ test('equivalence reuse fails closed without a job completion time', async () =>
     interview: false,
     interviewer: false,
     architect: false,
+    fresco: false,
   });
 });
 
@@ -952,7 +1002,7 @@ test('equivalence reuse fails closed on relevant or unrecognised deltas', async 
         jobsByRun: { 1: INTERVIEWER_LANE_SUCCESS_JOBS },
       }),
     ),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 
   const unrecognised = initReleaseBranchRepo();
@@ -971,7 +1021,7 @@ test('equivalence reuse fails closed on relevant or unrecognised deltas', async 
         jobsByRun: { 1: INTERVIEWER_LANE_SUCCESS_JOBS },
       }),
     ),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 });
 
@@ -1004,6 +1054,7 @@ test('a suite needs BOTH of its halves green to be reusable', async () => {
     interview: false,
     interviewer: true,
     architect: false,
+    fresco: false,
   });
 
   // A half that never reported is not a verdict either — this is what a run
@@ -1023,6 +1074,7 @@ test('a suite needs BOTH of its halves green to be reusable', async () => {
     interview: false,
     interviewer: true,
     architect: false,
+    fresco: false,
   });
 
   // A half may be sharded, and GitHub renders a matrix job as
@@ -1046,6 +1098,7 @@ test('a suite needs BOTH of its halves green to be reusable', async () => {
     interview: true,
     interviewer: true,
     architect: false,
+    fresco: false,
   });
 
   // One red shard fails the suite: a green sibling must not carry it.
@@ -1065,6 +1118,7 @@ test('a suite needs BOTH of its halves green to be reusable', async () => {
     interview: true,
     interviewer: false,
     architect: false,
+    fresco: false,
   });
 });
 
@@ -1095,6 +1149,7 @@ test('the newest conclusive verdict is authoritative', async () => {
     interview: true,
     interviewer: false,
     architect: false,
+    fresco: false,
   });
 
   // Non-conclusive runs (cancelled / in-flight / policy-skipped) are walked
@@ -1117,12 +1172,18 @@ test('the newest conclusive verdict is authoritative', async () => {
       interview: true,
       interviewer: true,
       architect: false,
+      fresco: false,
     },
   );
 });
 
 test('equivalence reuse trusts only same-repo runs and healthy inputs', async () => {
-  const none = { interview: false, interviewer: false, architect: false };
+  const none = {
+    interview: false,
+    interviewer: false,
+    architect: false,
+    fresco: false,
+  };
   const { cwd, validatedSha } = initReleaseBranchRepo();
   const headSha = commitManifest(
     cwd,
@@ -1235,7 +1296,7 @@ test('a relevant file renamed to an inert path still forces the suite to run', a
         jobsByRun: { 1: INTERVIEWER_LANE_SUCCESS_JOBS },
       }),
     ),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 
   // Sanity check: confirm this repo's git actually would have collapsed the
@@ -1297,7 +1358,7 @@ test('equivalence reuse fails closed when a workspace manifest is malformed', as
         jobsByRun: { 1: INTERVIEWER_LANE_SUCCESS_JOBS },
       }),
     ),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 });
 
@@ -1331,6 +1392,7 @@ test('equivalence reuse rejects a suite whose subject package is missing from th
         interview: true,
         interviewer: false,
         architect: false,
+        fresco: false,
       },
       fetcher: fakeActionsApi({
         runs: [fakeRun(1, validatedSha)],
@@ -1342,7 +1404,7 @@ test('equivalence reuse rejects a suite whose subject package is missing from th
         },
       }),
     }),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 });
 
@@ -1368,7 +1430,7 @@ test('equivalence reuse fails closed when a jobs listing is truncated', async ()
         totalCountByRun: { 1: INTERVIEWER_LANE_SUCCESS_JOBS.length + 1 },
       }),
     ),
-    { interview: false, interviewer: false, architect: false },
+    { interview: false, interviewer: false, architect: false, fresco: false },
   );
 });
 
@@ -1379,7 +1441,12 @@ const api = (run) =>
   });
 
 test('equivalence reuse ignores runs of pull requests into other bases', async () => {
-  const none = { interview: false, interviewer: false, architect: false };
+  const none = {
+    interview: false,
+    interviewer: false,
+    architect: false,
+    fresco: false,
+  };
   const { cwd, validatedSha } = initReleaseBranchRepo();
   const headSha = commitManifest(
     cwd,
@@ -1408,7 +1475,7 @@ test('equivalence reuse ignores runs of pull requests into other bases', async (
   // passing for an unrelated reason.
   assert.deepEqual(
     await interviewerLaneCall(cwd, headSha, api(fakeRun(1, validatedSha))),
-    { interview: true, interviewer: true, architect: false },
+    { interview: true, interviewer: true, architect: false, fresco: false },
   );
 
   // A run started before the workflow titled its runs carries the pull

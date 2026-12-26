@@ -2,11 +2,17 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   escapeMessageText,
   type LocalizedString,
@@ -28,11 +34,6 @@ import {
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../testing/testId.ts';
 import { richTextOf } from '../../testing/text.ts';
 import BooleanAnswersField from '../BooleanAnswersField.tsx';
 
@@ -176,7 +177,7 @@ function renderAttributeEditor(
   const props: VariableEditorProps = {
     openId: 'open-1',
     mode: 'update',
-    layouts: undefined,
+    codebook: {},
     subject: SUBJECT,
     authoritativeDocument: personDocument({ [CLOSENESS]: committed }),
     variableId: CLOSENESS,
@@ -186,7 +187,9 @@ function renderAttributeEditor(
   };
   render(
     <ProtocolLocalizationProvider localization={ENGLISH}>
-      <VariableEditor {...props} />
+      <DialogProvider>
+        <VariableEditor {...props} />
+      </DialogProvider>
     </ProtocolLocalizationProvider>,
   );
 
@@ -215,16 +218,23 @@ function renderAttributeEditor(
 }
 
 const attributeLabelField = (position: number) =>
-  fieldNamed(`option-${position}-label`);
+  fieldNamed(`variable-options[${position - 1}].label`);
 
-const attributeLabelBox = (position: number) =>
-  screen.getByRole('textbox', { name: `Option ${position} label` });
+const attributeLabelBox = () => screen.getByRole('textbox', { name: 'Label' });
+
+/** Opens one option of the list, which shows its label on one line until then. */
+const editAttributeOption = (
+  user: ReturnType<typeof userEvent.setup>,
+  position: number,
+) =>
+  user.click(screen.getByRole('button', { name: `Edit option ${position}` }));
 
 describe('the codebook’s own attribute editor', () => {
-  it('mounts the one-line option label box for an option label', () => {
-    renderAttributeEditor([
+  it('mounts the one-line option label box for an option label', async () => {
+    const { user } = renderAttributeEditor([
       { label: storedLabel('Distant'), value: 'distant' },
     ]);
+    await editAttributeOption(user, 1);
 
     expectTheOptionLabelBox(attributeLabelField(1));
   });
@@ -235,8 +245,9 @@ describe('the codebook’s own attribute editor', () => {
       { label: storedLabel('Close'), value: 'close' },
     ]);
 
-    await user.clear(attributeLabelBox(1));
-    await user.type(attributeLabelBox(1), PUNCTUATION);
+    await editAttributeOption(user, 1);
+    await user.clear(attributeLabelBox());
+    await user.type(attributeLabelBox(), PUNCTUATION);
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     const written = await saved();
@@ -256,17 +267,18 @@ describe('the codebook’s own attribute editor', () => {
       { label: storedLabel('Close'), value: 'close' },
     ]);
 
+    await editAttributeOption(user, 1);
     // What the participant reads, before anything is saved: the characters,
     // not emphasis.
-    expect(richTextOf(attributeLabelBox(1))).toBe(PAIRED_AS_READ);
+    expect(richTextOf(attributeLabelBox())).toBe(PAIRED_AS_READ);
 
     // Typed INTO rather than merely looked at, because a label nobody edited
     // is carried through as it arrived — it is the re-serialisation of an
     // edited one that has to put every escape back. Where in the line the
     // typing lands is jsdom's business, so what is asserted is the
     // punctuation around it rather than the whole string.
-    await user.click(attributeLabelBox(1));
-    await user.type(attributeLabelBox(1), '65+');
+    await user.click(attributeLabelBox());
+    await user.type(attributeLabelBox(), '65+');
 
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
@@ -290,8 +302,9 @@ describe('the codebook’s own attribute editor', () => {
       { label: storedLabel('Distant'), value: 'distant' },
     ]);
 
+    await editAttributeOption(user, 1);
     // The label is shown as the participant will read it, not as its source.
-    expect(richTextOf(attributeLabelBox(1))).toBe('Very close');
+    expect(richTextOf(attributeLabelBox())).toBe('Very close');
 
     // Something else about the attribute changes, so there is a save to make
     // at all — and the label it carries is the one it arrived with.
@@ -309,8 +322,9 @@ describe('the codebook’s own attribute editor', () => {
       { label: storedLabel('Close'), value: 'close' },
     ]);
 
-    await user.clear(attributeLabelBox(1));
-    await user.type(attributeLabelBox(1), DECOMPOSED);
+    await editAttributeOption(user, 1);
+    await user.clear(attributeLabelBox());
+    await user.type(attributeLabelBox(), DECOMPOSED);
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     const written = await saved();
@@ -324,8 +338,9 @@ describe('the codebook’s own attribute editor', () => {
       { label: storedLabel('Distant'), value: 'distant' },
     ]);
 
-    await user.clear(attributeLabelBox(2));
-    await user.type(attributeLabelBox(2), 'close');
+    await editAttributeOption(user, 2);
+    await user.clear(attributeLabelBox());
+    await user.type(attributeLabelBox(), 'close');
 
     await waitFor(() =>
       expect(attributeLabelField(2)).toHaveTextContent('Labels must be unique'),

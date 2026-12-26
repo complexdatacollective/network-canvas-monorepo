@@ -73,7 +73,7 @@ const makeProtocol = (
       {
         id: FINISH_STAGE_ID,
         type: 'FinishSession',
-        label: { en: 'Finish' },
+        label: 'Finish',
         mode: 'confirmation',
         content: { en: '# All done\n\nThank you.' },
         finishedContent: { en: 'This interview is finished.' },

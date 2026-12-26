@@ -110,7 +110,7 @@ function composerStage(options: {
   return {
     id: testId(stageId),
     type: 'NetworkComposer',
-    label: { 'en-US': 'Compose' },
+    label: 'Compose',
     nodes: [
       {
         id: testId(`${stageId}/node-entry-1`),
@@ -155,7 +155,7 @@ function alterFormStage(
   return {
     id: testId('ordinary-form'),
     type: 'AlterForm',
-    label: { 'en-US': 'Edit person' },
+    label: 'Edit person',
     subject: { entity: 'node', types: ['person'] },
     form: {
       content: {

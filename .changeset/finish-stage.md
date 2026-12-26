@@ -107,9 +107,9 @@ several, such as a separate ending for participants who are not eligible.
   text a researcher cleared — can be edited, saved and reopened, but not
   downloaded. The stage list says so, with a link to the finish stage's
   editor, and every download is refused with the same explanation.
-- Finish stages stay together at the end of the timeline: they can be
-  reordered among themselves, but dragging one above the first finish stage,
-  or another stage below it, stops at that point. A protocol's only finish
+- Finish stages stay together at the end of the protocol: they can be
+  reordered among themselves, but one cannot be moved above another kind of
+  stage, and no other stage can be moved below one. A protocol's only finish
   stage can't be deleted. New stages are added before the finish stages.
 - Adding a language fills in the finish stage's text in that language while
   it is still the text Network Canvas supplied.

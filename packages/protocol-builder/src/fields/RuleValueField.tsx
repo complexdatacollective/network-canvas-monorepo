@@ -9,7 +9,9 @@ import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import DatePickerField from '@codaco/fresco-ui/form/fields/DatePicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 
+import { booleanValueOptions } from '../codebook/booleanValue.ts';
 import {
   operandNumberRange,
   type OperandRequirement,
@@ -19,7 +21,6 @@ import {
 } from '../rules/operators.ts';
 import {
   DEFAULT_DATE_PARAMETERS,
-  type RuleChoiceOption,
   type RuleDateParameters,
 } from '../rules/ruleCodebook.ts';
 import { ruleEditorRequiredMessage } from '../rules/ruleMessages.ts';
@@ -66,6 +67,14 @@ const messages = defineMessages({
 
 /** Every rule operand is stored under this one path. */
 export const RULE_VALUE_FIELD = 'options.value';
+
+/** One of the values that the operand of a rule can be chosen from. */
+export type RuleOperandOption = Readonly<{
+  value: string | number;
+  label: PresentationalText;
+  /** What is drawn in place of `label`, for a node type: its glyph and name. */
+  content?: ReactNode;
+}>;
 
 /** An operand requirement that actually asks for a value. */
 type ValueRequirement = Extract<OperandRequirement, { kind: 'value' }>;
@@ -189,7 +198,7 @@ const DecimalValueField = ({
  * nothing, and the value the control declines to commit is what the field's
  * own `required` then reports.
  */
-export const WholeNumberValueField = ({
+const WholeNumberValueField = ({
   value,
   onChange,
   onBlur,
@@ -223,7 +232,7 @@ type RuleValueFieldProps = Readonly<{
   placeholder?: string;
   /** What the operand table says this operator wants for this attribute. */
   requirement: ValueRequirement;
-  options?: readonly RuleChoiceOption[];
+  options?: readonly RuleOperandOption[];
   /** How a datetime attribute's own date picker is configured. */
   dateParameters?: RuleDateParameters;
   /** The operand as the rule was seeded with it. */
@@ -281,6 +290,7 @@ function RuleValueField({
         <Field
           {...shared}
           component={BooleanField}
+          options={booleanValueOptions(intl)}
           initialValue={asBooleanValue(seeded)}
         />
       );
@@ -298,7 +308,10 @@ function RuleValueField({
         <Field
           {...shared}
           component={RadioGroupField}
-          options={[...(options ?? [])]}
+          options={(options ?? []).map((option) => ({
+            value: option.value,
+            label: option.content ?? option.label,
+          }))}
           initialValue={asOptionValue(seeded)}
         />
       );
@@ -378,7 +391,7 @@ const asOptionValue = (value: OperandValue): string | number | undefined =>
 export type RuleOperandFieldProps = Readonly<{
   variableType: RuleAttributeType | undefined;
   operator: unknown;
-  options?: readonly RuleChoiceOption[];
+  options?: readonly RuleOperandOption[];
   dateParameters?: RuleDateParameters;
   initialValue?: unknown;
   /** Ego rules address the researcher about the ego's own attribute. */

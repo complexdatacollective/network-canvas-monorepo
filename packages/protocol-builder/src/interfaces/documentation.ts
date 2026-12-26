@@ -45,9 +45,10 @@ export const stageTypeDocumentationUrl = (stageType: StageType): string =>
 export const protocolAuthoringLinks = {
   skipLogic: `${DOCS_BASE_URL}/design-protocols/key-concepts/skip-logic/`,
   networkFiltering: `${DOCS_BASE_URL}/design-protocols/key-concepts/network-filtering/`,
+  conditionalText: `${DOCS_BASE_URL}/design-protocols/key-concepts/piped-text/#conditional-text-and-conditional-sections`,
   customNodeShapes: `${DOCS_BASE_URL}/design-protocols/tutorials/custom-node-shapes/`,
   responsiveSvgBackgrounds: `${DOCS_BASE_URL}/design-protocols/tutorials/responsive-svg-backgrounds/`,
   nodeLabelling: `${DOCS_BASE_URL}/design-protocols/key-concepts/node-labelling/`,
-  dynamicAttributes: `${DOCS_BASE_URL}/design-protocols/key-concepts/piped-text/#dynamic-attributes`,
+  dynamicAttributes: `${DOCS_BASE_URL}/design-protocols/key-concepts/dynamic-attributes/`,
   attributeNaming: `${DOCS_BASE_URL}/design-protocols/key-concepts/variables/#variable-naming-best-practices`,
 } as const;

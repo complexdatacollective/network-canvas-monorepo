@@ -1,5 +1,6 @@
 import {
   type ContentNodes,
+  isBlankMarkdown,
   type LocaleTag,
   type LocalizedString,
   type LogicInputs,
@@ -14,14 +15,8 @@ import type { DynamicValueSources } from '../dynamicValues/resolveDynamicText';
 
 /** What text reads outside a stage: no values, and no conditions met. */
 export const NO_SOURCES: DynamicValueSources = {
-  intrinsics: {
-    now: undefined,
-    protocolName: undefined,
-    interviewLanguage: undefined,
-    interviewId: undefined,
-  },
+  interviewValues: {},
   attributes: {},
-  variablesFor: () => undefined,
 };
 
 /** One block the document shows: a run of markdown, or a field. */
@@ -57,11 +52,11 @@ const runValue = (
 
 /**
  * The blocks a document shows, in order, as one flat list
- * (`shownContent`): each logic block is replaced by the version it shows,
+ * (`shownContent`): each conditional section is replaced by the version it shows,
  * read in turn. A run of markdown is keyed by its place in the document,
  * so that markdown in two versions of one block is never taken for the same
  * run. A field is keyed by its id, so a field keeps its place in the form
- * (its answer, its focus) when a logic block before it shows another
+ * (its answer, its focus) when a conditional section before it shows another
  * version.
  */
 export const shownBlocks = (
@@ -130,7 +125,7 @@ const withDefinitionsCache = new WeakMap<
  * The blocks, with each run of markdown given the link reference
  * definitions of every other run shown. A document is one text, whose
  * definitions apply wherever it is read, but it is drawn a run at a time
- * between its fields and the versions of its logic blocks: without them, a
+ * between its fields and the versions of its conditional sections: without them, a
  * link that names a definition written in another run would show as the
  * brackets typed.
  */
@@ -169,9 +164,9 @@ export const withSharedDefinitions = (
 
 /**
  * Whether the blocks a document shows leave nothing to see: no field, and no
- * run of markdown with anything in it but white space and link reference
- * definitions, which are not drawn. A form whose every field logic hides
- * shows nothing, and is drawn without the card around it.
+ * run of markdown with anything in it but white space, blank lines and link
+ * reference definitions, which are not drawn. A form whose every field logic
+ * hides shows nothing, and is drawn without the card around it.
  */
 export const showsNothing = (
   blocks: readonly ShownBlock[],
@@ -180,9 +175,10 @@ export const showsNothing = (
   blocks.every((block) => {
     if (block.kind === 'field') return false;
     const text = block.value[locale] ?? '';
-    return (
-      definitionsIn(text)
-        .reduce((rest, definition) => rest.replace(definition, ''), text)
-        .trim() === ''
+    return isBlankMarkdown(
+      definitionsIn(text).reduce(
+        (rest, definition) => rest.replace(definition, ''),
+        text,
+      ),
     );
   });

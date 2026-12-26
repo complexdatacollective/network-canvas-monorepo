@@ -17,7 +17,8 @@ import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
-import type { Asset } from '@codaco/protocol-validation';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
+import type { Asset, Codebook, RuleSite } from '@codaco/protocol-validation';
 
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
 import ColumnMappingField from '../../fields/ColumnMappingField.tsx';
@@ -40,7 +41,6 @@ import {
 } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import { useStagedResources } from '../../resources/client.tsx';
 import { acceptsResourceKind } from '../../resources/components/resourceKinds.ts';
@@ -48,7 +48,10 @@ import type {
   ResourceDescriptor,
   ResourceKind,
 } from '../../resources/types.ts';
-import type { DataFileRowAttributes } from '../../rules/dataFileRuleAttributes.ts';
+import {
+  comparesDynamicAttribute,
+  type DataFileRowAttributes,
+} from '../../rules/dataFileRuleAttributes.ts';
 import {
   type RowFilterClearWords,
   useRowFilterCapability,
@@ -59,7 +62,6 @@ import {
   isRuleSetValue,
   ruleSetRules,
   ruleSetTargets,
-  type RuleSetVariant,
 } from '../../rules/ruleSet.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
@@ -68,7 +70,6 @@ import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import {
   readColumnMapping,
   type ColumnMappingEntry,
-  type ColumnMappingOwner,
   nodeTypeName,
   useDataFileColumns,
   useColumnMappingRule,
@@ -105,7 +106,8 @@ export const nodePanelsMessages = defineMessages({
   },
   description: {
     id: 'protocolBuilder.nodePanels.description',
-    defaultMessage: 'Configure up to two side panels for this name generator.',
+    defaultMessage:
+      'Side panels allow you to show up to two separate lists of nodes, that the participant can choose to add to this prompt by dragging and dropping.',
     description:
       'Description of the side-panels section. A stage is one step of an interview.',
   },
@@ -117,7 +119,7 @@ export const nodePanelsMessages = defineMessages({
   },
   fieldLabel: {
     id: 'protocolBuilder.nodePanels.fieldLabel',
-    defaultMessage: 'Panels',
+    defaultMessage: 'Create or edit panels',
     description: 'Label of the list of side panels inside the section.',
   },
   addLabel: {
@@ -267,22 +269,23 @@ export const nodePanelsMessages = defineMessages({
   },
   unanswerableRulesClearTitle: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearTitle',
-    defaultMessage: 'This will delete rules an imported file cannot answer',
+    defaultMessage:
+      'This will delete rules that an imported file cannot answer',
     description:
-      'Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about connections between people, or about the participant themselves, cannot be answered by an imported file.',
+      'Title of the dialog asked when a side panel stops listing the interview’s own network, because rules about edges (connections between people), the ego (the participant), the interview itself, a dynamic attribute, a contextual attribute (a value that Network Canvas supplies, such as Node number) or the result of a function cannot be answered by an imported file.',
   },
   unanswerableRulesClearDescription: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearDescription',
     defaultMessage:
-      'Rules about connections between people, or about the participant themselves, ask about the interview the participant is doing — and an imported file is no part of it, so they would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
+      'Rules about edges, the ego, the interview, a dynamic attribute, a contextual attribute such as Node number, or the result of a function test data from the interview that the participant is taking. An imported file is not part of the interview, so those rules would match nobody. Delete them and use the file, or cancel to keep the rules and go on listing the people named so far.',
     description:
-      'Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules an imported file cannot answer, or cancel and keep reading the interview.',
+      'Body of the dialog asked when a side panel stops listing the interview’s own network, naming both answers: delete the rules that an imported file cannot answer, or cancel and keep reading the interview.',
   },
   unanswerableRulesClearConfirm: {
     id: 'protocolBuilder.nodePanels.unanswerableRulesClearConfirm',
     defaultMessage: 'Delete the rules',
     description:
-      'Action that confirms deleting the side panel’s rules an imported file cannot answer, so the panel can list that file instead.',
+      'Action that confirms deleting the side panel’s rules that an imported file cannot answer, so the panel can list that file instead.',
   },
   clearTitle: {
     id: 'protocolBuilder.nodePanels.clearTitle',
@@ -410,15 +413,10 @@ const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
 /** Which rules a panel's filter may be about, given where it reads from. */
-type PanelRuleSetVariant = Extract<
-  RuleSetVariant,
-  'interviewNetworkPanel' | 'externalDataPanel'
->;
+type PanelRuleSite = Extract<RuleSite, 'panelNetwork' | 'panelDataFile'>;
 
-const panelRuleSetVariant = (dataSource: string): PanelRuleSetVariant =>
-  dataSource === INTERVIEW_NETWORK
-    ? 'interviewNetworkPanel'
-    : 'externalDataPanel';
+const panelRuleSite = (dataSource: string): PanelRuleSite =>
+  dataSource === INTERVIEW_NETWORK ? 'panelNetwork' : 'panelDataFile';
 
 /**
  * The attributes that the rows of a panel's data file carry: those of the
@@ -672,12 +670,12 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
   // What this panel's filter is narrowing, which is what decides the rules it
   // may offer and hold. Read from the LIVE source: switching to an imported
   // file changes what the rules can ask about the moment it is switched.
-  const panelVariant = panelRuleSetVariant(dataSource);
+  const panelSite = panelRuleSite(dataSource);
   const dataFileRows = usePanelDataFileRows(
     dataSource,
     useRowValue(COLUMN_MAPPING) ?? item.columnMapping,
   );
-  const filterValidation = useRowFilterValidation(panelVariant, dataFileRows);
+  const filterValidation = useRowFilterValidation(panelSite, dataFileRows);
   const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item.filter,
     PANEL_FILTER_CLEAR_WORDS,
@@ -723,7 +721,6 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
       {dataSource !== INTERVIEW_NETWORK && (
         <PanelColumnMapping
           resourceId={dataSource}
-          panelId={asString(item.id)}
           openedDataSource={openedDataSource}
           openedMapping={item.columnMapping}
         />
@@ -748,7 +745,7 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
             component={FilterRuleSetField}
             label={intl.formatMessage(nodePanelsMessages.filterRulesLabel)}
             hint={intl.formatMessage(nodePanelsMessages.filterRulesHint)}
-            variant={panelVariant}
+            site={panelSite}
             initialValue={isRuleSetValue(item.filter) ? item.filter : undefined}
             {...filterValidation}
           />
@@ -794,13 +791,10 @@ function withPanelColumnMapping(row: RowValues): RowSaveOutcome {
  */
 function PanelColumnMapping({
   resourceId,
-  panelId,
   openedDataSource,
   openedMapping,
 }: Readonly<{
   resourceId: string;
-  /** The panel's id; undefined for a panel that has not been saved yet. */
-  panelId: string | undefined;
   openedDataSource: string;
   openedMapping: unknown;
 }>) {
@@ -842,11 +836,6 @@ function PanelColumnMapping({
     () => readColumnMapping(openedMapping)?.map((entry) => ({ ...entry })),
     [openedMapping],
   );
-  const owner = useMemo<ColumnMappingOwner>(
-    () => ({ kind: 'panel', panelId }),
-    [panelId],
-  );
-
   return (
     <Section
       title={intl.formatMessage(nodePanelsMessages.columnsGroupTitle)}
@@ -872,8 +861,6 @@ function PanelColumnMapping({
         component={ColumnMappingField}
         columns={columns}
         subject={subject}
-        resourceId={resourceId}
-        owner={owner}
         initialValue={initialValue}
         {...validation}
       />
@@ -907,13 +894,10 @@ const PANEL_FILTER_CLEAR_WORDS: RowFilterClearWords = {
  * Asks about the rules an imported network cannot answer, the moment the panel
  * stops reading the interview.
  *
- * A rule about connections, or about the participant themselves, is a question
- * about the interview the participant is doing; an imported file is not part
- * of it — the interview filters its rows with no edges and a stand-in ego — so
- * such a rule can never match and the panel silently shows nobody. The schema
- * accepts an ego rule there, the interview does not report either, and the
- * researcher finds out from an empty panel mid-study — so the panel cannot be
- * left in that state.
+ * A rule about an edge, the ego or the interview, one that compares a dynamic
+ * attribute, and one that compares the result of a function are questions about
+ * the interview that the participant is taking. An imported file is not part of
+ * it, so such a rule can match nobody, and the schema refuses it.
  *
  * Which leaves two answers, and the researcher picks: delete the rules, or
  * keep them and go on reading the interview. Confirmed rather than done —
@@ -930,6 +914,7 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
   const storeApi = useContext(FormStoreContext);
   const { confirm } = useDialog();
   const previous = useRef(dataSource);
+  const currentCodebook = useLatest(useProtocolContext().codebook);
 
   useEffect(() => {
     const wasUsingInterview = previous.current === INTERVIEW_NETWORK;
@@ -943,7 +928,7 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
     const filter = state.hasValue('filter')
       ? state.getValue('filter')
       : undefined;
-    const remaining = withoutUnanswerableRules(filter);
+    const remaining = withoutUnanswerableRules(filter, currentCodebook());
     if (remaining === filter) return undefined;
 
     // Read afresh inside the answer: the dialog is open for as long as the
@@ -965,24 +950,28 @@ function useUnanswerableRulesClearedWithSource(dataSource: string): void {
     return () => {
       abandoned = true;
     };
-  }, [confirm, dataSource, intl, storeApi]);
+  }, [confirm, currentCodebook, dataSource, intl, storeApi]);
 }
 
 /**
- * The same rule set with every rule an imported file cannot answer taken out
+ * The same rule set with every rule that an imported file cannot answer taken out
  * of it.
  *
- * Which those are is `RULE_SET_TARGETS`' answer for a panel over imported
- * data, not a list repeated here: the one place that says what such a panel's
- * rules may be about is also what decides which of the ones it holds have to
- * go, so the two can never disagree.
+ * Which those are is what `ruleSetTargets` says of a panel over imported data,
+ * not a list repeated here. A rule about a node goes too where it compares a
+ * dynamic attribute, whose values the file does not contain.
  */
-function withoutUnanswerableRules(filter: FieldValue): FieldValue {
+function withoutUnanswerableRules(
+  filter: FieldValue,
+  codebook: Readonly<Codebook>,
+): FieldValue {
   if (!isRecord(filter)) return filter;
-  const answerable = new Set<string>(ruleSetTargets('externalDataPanel'));
+  const answerable = new Set<string>(ruleSetTargets('panelDataFile'));
   const rules = ruleSetRules(filter);
   const kept = rules.filter(
-    (rule) => typeof rule.type !== 'string' || answerable.has(rule.type),
+    (rule) =>
+      typeof rule.type !== 'string' ||
+      (answerable.has(rule.type) && !comparesDynamicAttribute(rule, codebook)),
   );
   if (kept.length === rules.length) return filter;
   // An empty rule set is not a filter the schema accepts, so a panel left with

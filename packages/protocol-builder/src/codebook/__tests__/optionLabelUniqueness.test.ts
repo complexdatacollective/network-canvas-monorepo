@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-
-import { readMessage } from '../../testing/i18n.ts';
 import {
   testId,
   testOptionId,
   testTypeId,
   testVariableId,
-} from '../../testing/testId.ts';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+
+import { readMessage } from '../../testing/i18n.ts';
 import {
   documentWithUpdatedVariable,
   InvalidCodebookDraftError,
@@ -69,7 +69,7 @@ const refusal = (options: readonly unknown[]): string | undefined => {
       subject: SUBJECT,
       authoritativeDocument: personDocument(SOUND),
       variableId: CLOSENESS,
-      layouts: undefined,
+      codebook: {},
       draft: { options: withIds(options) },
       replaceProperties: ['options'],
     });

@@ -41,7 +41,8 @@ import { textPlaceOf } from '../../../utils/textPlace.ts';
 import validateProtocol from '../../../validation/validate-protocol.ts';
 import ProtocolSchemaV8 from '../../8/schema.ts';
 import {
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   withDefaultNodeLabel,
 } from '../default-node-label.ts';
 import { legacyMarkdownAsStandard } from '../legacy-markdown.ts';
@@ -249,6 +250,20 @@ const withPanelTexts = (hits: readonly Hit[], document: unknown): Hit[] => [
 const asMigratedPath = (at: Path): Path =>
   at.flatMap((key) => (key === 'nodeForm' ? ['nodes', 0, 'form'] : [key]));
 
+/** Whether `at` is a node type's label, which the migration writes itself. */
+const isNodeTypeLabel = (at: Path): boolean =>
+  at.length === 4 &&
+  at[0] === 'codebook' &&
+  at[1] === 'node' &&
+  at[3] === 'label';
+
+/** The name of each stage of `document`, in order. */
+const stageNames = (document: unknown): unknown[] => {
+  const stages = getAt(document, ['stages']);
+  if (!Array.isArray(stages)) throw new Error('No stages');
+  return stages.map((stage) => getAt(stage, ['label']));
+};
+
 /** Where a migrated path was in the schema 8 document (see `asMigratedPath`). */
 const asSchema8Path = (at: Path): Path =>
   at[2] === 'nodes' && at[3] === 0 && at[4] === 'form'
@@ -429,17 +444,14 @@ describe('v8 to v9 localization migration', () => {
     // Schema 8 has no Language Chooser, so a schema 8 document has none of
     // its text to wrap. The migration writes none of the wording Network
     // Canvas supplies (the interview shows it), so those texts are not
-    // wrapped either. Nor does schema 8 have a node type's own Label,
-    // dynamic attributes, or a text pattern rule (whose hint and error
-    // message are text), and the default Label that a node type is given
-    // stores no wording.
+    // wrapped either. Nor does schema 8 have dynamic attributes, or a text
+    // pattern rule (whose hint and error message are text).
     const missed = [...declarations]
       .filter(([declaration]) => !wrapped.has(declaration))
       .map(([, where]) => where)
       .filter(
         (where) =>
           !where.includes('[type=LanguageChooser]') &&
-          where !== 'protocol.codebook.node{}.label' &&
           !where.includes('.dynamicAttributes{}') &&
           !where.includes('.validation.pattern.') &&
           !isSuppliedDeclaration(where),
@@ -569,6 +581,12 @@ describe('v8 to v9 localization migration', () => {
         continue;
       }
       expect(Object.keys(value)).toEqual(['en']);
+      if (isNodeTypeLabel(at)) {
+        expect(value).toEqual(
+          defaultNodeLabel(englishNodeLabelWording()).label,
+        );
+        continue;
+      }
       const place = textPlaceOf(at);
       if (place.kind === 'formContent') {
         expect(formReading(value.en ?? '')).toEqual(
@@ -585,6 +603,9 @@ describe('v8 to v9 localization migration', () => {
             nameBehindLabel(document, asSchema8Path(at)));
       expect(messageText(value.en ?? '')).toBe(expectedText);
     }
+    // A stage's name is a plain string, so it is kept as it was written. The
+    // finish stage is added by the migration.
+    expect(stageNames(migrated).slice(0, -1)).toEqual(stageNames(document));
   });
 
   // Schema 8 read a typed `>` or `<` as a character, `<br>` as a line
@@ -709,6 +730,11 @@ describe('v8 to v9 localization migration', () => {
         text: getAt(document, at),
       });
     }
+    expect(stageNames(migrated).slice(0, -1)).toEqual(
+      stageNames(schema8Protocol()).map(
+        (name) => `${String(name)} second third`,
+      ),
+    );
   });
 
   // Line breaks and spaces only are blank before the join as after it, so
@@ -718,9 +744,9 @@ describe('v8 to v9 localization migration', () => {
     const document = schema8Protocol();
     const stage = stagePath(document, 'information');
     setAt(document, [...stage, 'label'], '\n');
-    expect(getAt(migrateStep(document), [...stage, 'label'])).toEqual({
-      en: `Stage ${Number(stage[1]) + 1}`,
-    });
+    expect(getAt(migrateStep(document), [...stage, 'label'])).toBe(
+      `Stage ${Number(stage[1]) + 1}`,
+    );
   });
 
   it('refuses a prompt that is only line breaks and spaces as blank content', () => {
@@ -741,10 +767,13 @@ describe('v8 to v9 localization migration', () => {
     );
     const migrated = migrateReadable(document);
     // Built-in wording with contextual values is new in schema 9, and holds
-    // Network Canvas's wording, which shows them.
+    // Network Canvas's wording, which shows them. So does the starting label
+    // that the migration gives each node type.
     const sites = collectLocalizedStrings(migrated).filter(
-      ({ dynamicValues, contextualValues }) =>
-        dynamicValues !== undefined && contextualValues === undefined,
+      ({ path: at, dynamicValues, contextualValues }) =>
+        dynamicValues !== undefined &&
+        contextualValues === undefined &&
+        !isNodeTypeLabel(at),
     );
     expect(sites.length).toBeGreaterThan(0);
     for (const { value } of sites) {
@@ -798,7 +827,7 @@ describe('v8 to v9 localization migration', () => {
   });
 
   describe('codebook labels', () => {
-    it('gives no edge type or attribute a label, and each node type the default Label, which has no wording to translate', () => {
+    it('gives no edge type or attribute a label, and each node type the starting label in English', () => {
       const migrated = migrateReadable(schema8Protocol());
       const nodeTypes = Object.values(
         getAt(migrated, ['codebook', 'node']) ?? {},
@@ -806,8 +835,9 @@ describe('v8 to v9 localization migration', () => {
       expect(nodeTypes.length).toBeGreaterThan(0);
       for (const definition of codebookTypes(migrated)) {
         if (nodeTypes.includes(definition)) {
-          expect(definition).toHaveProperty('label', 'default');
-          expect(isDefaultNodeLabel(definition)).toBe(true);
+          expect(definition).toMatchObject(
+            defaultNodeLabel(englishNodeLabelWording()),
+          );
         } else {
           expect(definition).not.toHaveProperty('label');
         }
@@ -1234,9 +1264,9 @@ describe('v8 to v9 localization migration', () => {
       const label = [...stage, 'label'];
       setAt(document, label, '');
 
-      expect(getAt(migrateReadable(document), asMigratedPath(label))).toEqual({
-        en: `Stage ${Number(stage.at(-1)) + 1}`,
-      });
+      expect(getAt(migrateReadable(document), asMigratedPath(label))).toBe(
+        `Stage ${Number(stage.at(-1)) + 1}`,
+      );
     });
   });
 

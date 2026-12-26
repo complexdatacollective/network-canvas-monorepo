@@ -3,6 +3,7 @@ import {
   type TypedStartListening,
 } from '@reduxjs/toolkit';
 
+import { codebookView } from '~/utils/codebookView';
 import { clearScrollPositions } from '~/utils/scrollPositions';
 
 import { setActiveProtocol } from '../modules/activeProtocol';
@@ -20,5 +21,6 @@ startAppListening({
   actionCreator: setActiveProtocol,
   effect: () => {
     clearScrollPositions();
+    codebookView.clear();
   },
 });

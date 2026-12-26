@@ -17,9 +17,16 @@ import {
   optionColumnTarget,
 } from '../../utils/dataFileColumns.ts';
 import { deterministicVariableId } from './codebook-ids.ts';
+import { canSearchRosterBy } from './common/data-file-columns.ts';
 import { keepDataFileOptionRules } from './data-file-option-rules.ts';
-import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { removeRules } from './rule-removal.ts';
+
+/**
+ * The property by which a schema 8 sort rule sorts items in the order in which
+ * they already are, rather than by an attribute. Schema 9 has the contextual
+ * attribute "Existing order" instead (`existingOrderSortRules`).
+ */
+export const SCHEMA_8_EXISTING_ORDER = '*';
 
 /**
  * The columns of each data file that a stage creates nodes from, by asset id,
@@ -207,8 +214,8 @@ const listOf = (options: unknown, list: string): unknown[] => {
 /**
  * Every place in a roster stage's card, sort and search settings that names a
  * column of its data file or, once the stage maps its columns, an attribute.
- * In schema 8 each names a heading of the file. The nomination order sort key
- * names neither, so it is not listed.
+ * In schema 8 each names a heading of the file. The sort key for the existing
+ * order names neither, so it is not listed.
  */
 const rosterSettingSites = (stage: Record<string, unknown>): SettingSite[] => {
   const sites: SettingSite[] = [];
@@ -216,7 +223,7 @@ const rosterSettingSites = (stage: Record<string, unknown>): SettingSite[] => {
     for (const item of items) {
       if (!isRecord(item)) continue;
       const value = item[key];
-      if (typeof value === 'string' && value !== NOMINATION_ORDER_SORT_KEY) {
+      if (typeof value === 'string' && value !== SCHEMA_8_EXISTING_ORDER) {
         sites.push({
           value,
           write: (variable) => {
@@ -244,40 +251,26 @@ const rosterSettingSites = (stage: Record<string, unknown>): SettingSite[] => {
   return sites;
 };
 
-/**
- * Removes from a roster stage's card, sort and search settings each item that
- * names a column that `isMapped` refuses: a column whose heading matches an
- * encrypted attribute, or cannot be the name of an attribute, or a column that
- * gives a layout's position (`schema8LayoutColumn`). No attribute stores that
- * column, so the setting could name nothing. Schema 8 turned a CSV file's
- * coordinate columns into the layout's position, so a setting that named one
- * found nothing then either. A search setting left
- * with nothing to search is removed, as the schema 8 migration removes an
- * empty one. The nomination order sort key names no column, so it is kept.
- */
-const dropUnmappedSettings = (
-  stage: Record<string, unknown>,
-  isMapped: (column: string) => boolean,
+/** Keeps the items of the list `list` of a stage's settings that `keep` accepts. */
+const filterList = (
+  options: unknown,
+  list: string,
+  keep: (item: unknown) => boolean,
 ) => {
-  const keeps = (value: unknown) =>
-    typeof value !== 'string' ||
-    value === NOMINATION_ORDER_SORT_KEY ||
-    isMapped(value);
-  const filterList = (
-    options: unknown,
-    list: string,
-    keep: (item: unknown) => boolean,
-  ) => {
-    if (!isRecord(options) || !Array.isArray(options[list])) return;
-    options[list] = options[list].filter(keep);
-  };
-  const keepsItem = (key: string) => (item: unknown) =>
-    !isRecord(item) || keeps(item[key]);
+  if (!isRecord(options) || !Array.isArray(options[list])) return;
+  options[list] = options[list].filter(keep);
+};
 
-  filterList(stage.cardOptions, 'additionalProperties', keepsItem('variable'));
-  filterList(stage.sortOptions, 'sortableProperties', keepsItem('variable'));
-  filterList(stage.sortOptions, 'sortOrder', keepsItem('property'));
-  filterList(stage.searchOptions, 'matchProperties', keeps);
+/**
+ * Keeps the items of a roster stage's search setting that `keep` accepts, and
+ * removes the setting when nothing is left to search, as the schema 8
+ * migration removes an empty one.
+ */
+const keepSearchedItems = (
+  stage: Record<string, unknown>,
+  keep: (item: unknown) => boolean,
+) => {
+  filterList(stage.searchOptions, 'matchProperties', keep);
   if (
     isRecord(stage.searchOptions) &&
     Array.isArray(stage.searchOptions.matchProperties) &&
@@ -285,6 +278,50 @@ const dropUnmappedSettings = (
   ) {
     delete stage.searchOptions;
   }
+};
+
+/**
+ * Removes from a roster stage's search setting each attribute that a search
+ * cannot match, because it is not a Text or Number attribute
+ * (`canSearchRosterBy`).
+ */
+const dropUnsearchableAttributes = (
+  stage: Record<string, unknown>,
+  variables: unknown,
+) =>
+  keepSearchedItems(stage, (item) => {
+    if (typeof item !== 'string' || !isRecord(variables)) return true;
+    const variable = Object.hasOwn(variables, item)
+      ? variables[item]
+      : undefined;
+    return !isRecord(variable) || canSearchRosterBy(variable);
+  });
+
+/**
+ * Removes from a roster stage's card, sort and search settings each item that
+ * names a column that `isMapped` refuses: a column whose heading matches an
+ * encrypted attribute, or cannot be the name of an attribute, or a column that
+ * gives a layout's position (`schema8LayoutColumn`). No attribute stores that
+ * column, so the setting could name nothing. Schema 8 turned a CSV file's
+ * coordinate columns into the layout's position, so a setting that named one
+ * found nothing then either. The sort key for the existing order names no
+ * column, so it is kept.
+ */
+const dropUnmappedSettings = (
+  stage: Record<string, unknown>,
+  isMapped: (column: string) => boolean,
+) => {
+  const keeps = (value: unknown) =>
+    typeof value !== 'string' ||
+    value === SCHEMA_8_EXISTING_ORDER ||
+    isMapped(value);
+  const keepsItem = (key: string) => (item: unknown) =>
+    !isRecord(item) || keeps(item[key]);
+
+  filterList(stage.cardOptions, 'additionalProperties', keepsItem('variable'));
+  filterList(stage.sortOptions, 'sortableProperties', keepsItem('variable'));
+  filterList(stage.sortOptions, 'sortOrder', keepsItem('property'));
+  keepSearchedItems(stage, keeps);
 };
 
 /**
@@ -1146,7 +1183,9 @@ const stageNameOf = (stage: Record<string, unknown>) =>
  * heading, so the setting named nothing. A column that a
  * setting names is mapped even when the file does not have it, so that the
  * setting still names an attribute. A setting item whose column cannot be
- * mapped (`dropUnmappedSettings`) is removed.
+ * mapped (`dropUnmappedSettings`) is removed. An attribute that the roster was
+ * searched by is removed from the search when it is not a Text or Number
+ * attribute (`dropUnsearchableAttributes`).
  *
  * A side panel's filter rules are about attributes, and in schema 8 each read
  * the column whose heading is the attribute's name (`filterRuleColumns`). That
@@ -1268,6 +1307,15 @@ export const mapDataFileColumns = (
     Object.assign(
       variable,
       createdVariable(String(variable.name), inferred ?? TEXT),
+    );
+  }
+
+  // Only now are the types of the attributes created for columns known.
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage) || stage.type !== 'NameGeneratorRoster') continue;
+    dropUnsearchableAttributes(
+      stage,
+      subjectNodeType(codebook, stage)?.definition.variables,
     );
   }
 };

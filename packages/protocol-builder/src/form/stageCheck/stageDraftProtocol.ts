@@ -4,6 +4,11 @@ import {
   assembleProtocolSections,
   withPlaceholderAssetKeyEntries,
 } from '@codaco/protocol-builder-core/sections/protocol-document';
+import {
+  ASSETS_SECTION,
+  SETTINGS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   creationIndex,
@@ -11,11 +16,6 @@ import {
   withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
 
-import {
-  ASSETS_SECTION,
-  SETTINGS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '../../host/protocolSections.ts';
 import {
   stageDocument,
   type StageFormDraft,
@@ -59,12 +59,6 @@ export type StageDraftProtocol = Readonly<{
   protocol: Record<string, unknown>;
   /** Where the open stage is in `protocol.stages`. */
   stageIndex: number;
-  /**
-   * The stored order does not contain the open stage, so it was put in at
-   * `stageIndex` (a stage being created): the stages after it are one place
-   * later in `protocol` than in the stored order.
-   */
-  inserted: boolean;
 }>;
 
 /** What a staged file stands in for in the resources until a save names it. */
@@ -137,8 +131,7 @@ export function stageDraftProtocol({
   const order = stageOrderOf(sections).filter(
     (stageId) => sections[sectionId({ kind: 'stage', stageId })] !== undefined,
   );
-  const inserted = !order.includes(identity.id);
-  if (inserted) {
+  if (!order.includes(identity.id)) {
     const types = order.map((stageId) => ({
       type: stageTypeOf(sections[sectionId({ kind: 'stage', stageId })]),
     }));
@@ -175,7 +168,6 @@ export function stageDraftProtocol({
       changed.map((id) => overlaid[id]),
     ),
     stageIndex: order.indexOf(identity.id),
-    inserted,
   };
 }
 

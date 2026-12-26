@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { mountedAs } from '../../__tests__/formEditorHarness.tsx';
 import { finishSessionStageEditor } from '../FinishSessionStageEditor.ts';
 
@@ -40,7 +40,7 @@ const openStage = (fields: SectionDoc = {}) => ({
     type: 'FinishSession' as const,
     fields: {
       mode: 'confirmation',
-      label: { [FIXTURE_LANGUAGE]: 'Finish' },
+      label: 'Finish',
       content: {
         [FIXTURE_LANGUAGE]: '# All *done*\n\nThank you for taking part.',
       },
@@ -61,7 +61,7 @@ const openStage = (fields: SectionDoc = {}) => ({
 });
 
 describe('the editor for the screen that ends the interview', () => {
-  it('edits the closing and finished text, the outcome and the interviewer guidance, and offers no skip logic', () => {
+  it('edits the closing and finished text, the outcome and the interviewer guidance, and offers no skip logic', async () => {
     renderStageEditor(openStage());
 
     expect(
@@ -70,7 +70,9 @@ describe('the editor for the screen that ends the interview', () => {
     // Both are rich-text editors that can show values, which render the
     // markdown rather than its syntax.
     const closing = screen.getByRole('textbox', { name: /Closing text/ });
-    expect(closing.querySelector('h1')).toHaveTextContent(/^All done$/);
+    await waitFor(() =>
+      expect(closing.querySelector('h1')).toHaveTextContent(/^All done$/),
+    );
     expect(closing.querySelector('em')).toHaveTextContent(/^done$/);
     expect(closing).toHaveTextContent('Thank you for taking part.');
     expect(
@@ -87,7 +89,7 @@ describe('the editor for the screen that ends the interview', () => {
     expect(screen.queryByText(/skip logic/i)).not.toBeInTheDocument();
   });
 
-  it('edits the words a participant sees while finishing', () => {
+  it('edits the words a participant sees while finishing', async () => {
     renderStageEditor(openStage());
 
     expect(
@@ -98,7 +100,8 @@ describe('the editor for the screen that ends the interview', () => {
       [/Confirmation question/, 'Finish this interview?'],
       [/If finishing fails/, 'The interview could not be finished.'],
     ] as const) {
-      expect(screen.getByRole('textbox', { name })).toHaveTextContent(value);
+      const field = screen.getByRole('textbox', { name });
+      await waitFor(() => expect(field).toHaveTextContent(value));
     }
   });
 

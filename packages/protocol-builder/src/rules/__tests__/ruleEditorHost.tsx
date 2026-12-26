@@ -1,12 +1,20 @@
 import { useState, type ReactNode } from 'react';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { RuleSite } from '@codaco/protocol-validation';
 
+import {
+  FilterRuleSetField,
+  QueryRuleSetField,
+} from '../../fields/RuleSetField.tsx';
+import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import StageEditorShell, {
   type StageEditorActions,
 } from '../../form/StageEditorShell.tsx';
+import { useStageValue } from '../../form/stageFormHooks.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import { ResourceClientProvider } from '../../resources/client.tsx';
 import { StageEditSession } from '../../stageEdit.tsx';
@@ -16,6 +24,10 @@ import {
   HARNESS_PRINCIPAL,
   SeedProtocolCache,
 } from '../../testing/seedProtocolCache.tsx';
+import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
+import { DataFileRowAttributesProvider } from '../ruleCodebookSource.ts';
+import { useRuleSetFieldValidation } from '../useRuleSetValidation.ts';
+import { useRuleSetVerdict } from '../useRuleSetVerdict.ts';
 
 /** The stage every rule test edits. */
 export const STAGE_SECTION = sectionId({ kind: 'stage', stageId: 'stage-1' });
@@ -80,5 +92,35 @@ export function RuleEditorHost({
         </SeedProtocolCache>
       </ProtocolBuilder>
     </DialogProvider>
+  );
+}
+
+/**
+ * A rule set as a stage mounts it: the field for `site`, with the validation
+ * that reports what is wrong with its rules.
+ */
+export function ValidatedRuleSetField({
+  name,
+  site = 'skipLogic',
+  dataFileRows,
+}: Readonly<{
+  name: string;
+  site?: RuleSite;
+  /** The attributes that the rows of a data file carry, where they are read. */
+  dataFileRows?: DataFileRowAttributes | undefined;
+}>) {
+  const { storeApi } = useStageEditorForm();
+  const value = useStageValue(name);
+  const verdict = useRuleSetVerdict(site, dataFileRows);
+  const custom = useRuleSetFieldValidation({ storeApi, name, value, verdict });
+  const shared = { name, label: 'Rules', custom };
+  return (
+    <DataFileRowAttributesProvider value={dataFileRows}>
+      {site === 'skipLogic' ? (
+        <Field {...shared} component={QueryRuleSetField} />
+      ) : (
+        <Field {...shared} component={FilterRuleSetField} site={site} />
+      )}
+    </DataFileRowAttributesProvider>
   );
 }

@@ -6,12 +6,12 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { declaredStageReferenceSites } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { attempt } from '../../../state/attempt.ts';
 import { fixtureStageId, fixtureTypeId } from '../../protocolFixture.ts';
-import { testId } from '../../testId.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,

@@ -29,7 +29,7 @@ const preset = (id: string, settings: Record<string, unknown> = {}) => ({
 
 const stageWith = (settings: Record<string, unknown>) => ({
   id: testId('narrative'),
-  label: localized('Narrative'),
+  label: 'Narrative',
   type: 'Narrative' as const,
   subject: { entity: 'node' as const, types: ['person'] },
   background: { concentricCircles: 4 },
@@ -302,7 +302,7 @@ describe('the highlights of a Narrative preset', () => {
     const alterForm = {
       id: testId('alter-form'),
       type: 'AlterForm',
-      label: localized('About each person'),
+      label: 'About each person',
       subject: { entity: 'node', types: ['person'] },
       form: formOf([
         {

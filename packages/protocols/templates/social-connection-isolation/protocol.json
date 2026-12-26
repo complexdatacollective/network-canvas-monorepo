@@ -993,7 +993,53 @@
             ]
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -1007,9 +1053,7 @@
     {
       "id": "565fc637-65db-51ad-a80c-83a7acad8cba",
       "type": "Information",
-      "label": {
-        "en": "Template notes (delete before fielding)"
-      },
+      "label": "Template notes (delete before fielding)",
       "content": {
         "en": "# Template notes\n\n## For researchers\n\n_Delete this screen before you field the study. It lists the validated scales and reports this template draws on._\n\n- [Hughes ME, Waite LJ, Hawkley LC, Cacioppo JT (2004). A Short Scale for Measuring Loneliness in Large Surveys (UCLA-3). *Research on Aging*.](https://pmc.ncbi.nlm.nih.gov/articles/PMC2394670/)\n- [De Jong Gierveld J, Van Tilburg T (2006). A 6-Item Scale for Overall, Emotional, and Social Loneliness. *Research on Aging*.](https://journals.sagepub.com/doi/10.1177/0164027506289723)\n- [Lubben J et al. (2006). Lubben Social Network Scale (LSNS-6).](https://www.bc.edu/content/dam/bc1/schools/sw/lubben/LSNS6.pdf)\n- [US Surgeon General (2023). Our Epidemic of Loneliness and Isolation.](https://www.hhs.gov/surgeongeneral/priorities/connection/index.html)"
       }
@@ -1017,9 +1061,7 @@
     {
       "id": "c4f60092-2ee6-5079-9569-e5faf5e7ec87",
       "type": "Information",
-      "label": {
-        "en": "Welcome"
-      },
+      "label": "Welcome",
       "content": {
         "en": "# About this study\n\n## Welcome\n\nThank you for taking part. In this interview we will talk about the **people you are close to and in contact with**, and about how connected you feel. There are no right or wrong answers — we are simply interested in your own experience."
       }
@@ -1027,9 +1069,7 @@
     {
       "id": "d079a547-616d-5d45-86d7-d5ecd9baa0f4",
       "type": "EgoForm",
-      "label": {
-        "en": "About You"
-      },
+      "label": "About You",
       "form": {
         "content": {
           "en": "# About you and your household\n\nTo begin, we would like to ask a few questions about **you** and your current living situation. Your answers help us understand the context of your social connections.\n\n![](field:0a8d0024-ce5f-5847-bca0-4c3e6ed3a2ee)\n\n![](field:5a0dfc9c-2a96-5d4d-a200-10b1a550d78c)"
@@ -1055,9 +1095,7 @@
     {
       "id": "7c48a912-1080-56e4-a7f1-aa5340f19428",
       "type": "NameGenerator",
-      "label": {
-        "en": "People You Discuss Important Matters With"
-      },
+      "label": "People You Discuss Important Matters With",
       "interviewScript": "Use the standard General Social Survey 'important matters' confidant generator. Allow the respondent to name as many or as few people as they wish; do not prompt for a target number.",
       "subject": {
         "entity": "node",
@@ -1095,9 +1133,7 @@
         "interactionMode": "select"
       },
       "type": "OrdinalBin",
-      "label": {
-        "en": "How Close Are They?"
-      },
+      "label": "How Close Are They?",
       "subject": {
         "entity": "node",
         "types": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"]
@@ -1116,9 +1152,7 @@
     {
       "id": "de0b2776-f090-5204-bb8a-7ed205bd2062",
       "type": "Information",
-      "label": {
-        "en": "A little more about each person"
-      },
+      "label": "A little more about each person",
       "content": {
         "en": "# A little more about each person\n\nFor each person you named, we would like to ask about your **contact** with them and the kinds of **support** they provide."
       }
@@ -1126,9 +1160,7 @@
     {
       "id": "70b1bafd-951c-5c2a-bb45-c7b25e4f2de9",
       "type": "AlterForm",
-      "label": {
-        "en": "About Each Person"
-      },
+      "label": "About Each Person",
       "subject": {
         "entity": "node",
         "types": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"]
@@ -1202,9 +1234,7 @@
     {
       "id": "5fc74b33-bdd9-51c3-9921-7a64ec459d04",
       "type": "OneToManyDyadCensus",
-      "label": {
-        "en": "Who Knows Whom"
-      },
+      "label": "Who Knows Whom",
       "interviewScript": "For each person in turn, the respondent taps everyone else that person knows. This systematically elicits the complete set of alter-alter ties — more reliably than a free-draw sociogram, which tends to under-capture them — giving the density and fragmentation measures that isolation analysis depends on. It is also lower-burden than an all-pairs dyad census.",
       "prompts": [
         {
@@ -1222,9 +1252,7 @@
     {
       "id": "36bb21b9-e6d7-5eca-92ad-a8fe4e093b19",
       "type": "EgoForm",
-      "label": {
-        "en": "Your Feelings About Connection"
-      },
+      "label": "Your Feelings About Connection",
       "form": {
         "content": {
           "en": "# Your feelings about social connection\n\nFinally, we would like to understand how you **feel** about your social connections. There are no right or wrong answers.\n\n![](field:7c666129-db86-533c-9173-fb7560671fa9)\n\n![](field:195ebb04-487c-58e4-a6b5-d72d4bca4ec3)\n\n![](field:d391946b-f0c6-5b7f-9a39-38917cfcfe35)\n\n![](field:48ad402c-46e9-5e55-81f8-d537d419e807)\n\n![](field:3578e9ab-5f3e-517e-b391-849ed23621fd)\n\n![](field:eda179ea-ad0f-5040-ad26-62b6627bfb76)\n\n![](field:0b3d95ec-4f80-5a4e-ae6e-e84cc199dd15)\n\n![](field:6a213ca0-b424-5707-bd93-5da25a038d0d)\n\n![](field:c2c2e7ee-2eac-5def-a608-1a03f7058e42)\n\n![](field:eda49843-928a-559b-b2ec-0dbbca6424f4)\n\n![](field:9e1608ca-a402-5f74-8ce9-d508a5e345c6)\n\n![](field:1e8551c6-e745-5a38-b97c-c0f103d6ce73)\n\n![](field:6cdbf93d-2b60-54b3-9980-0d1d7040d0bf)\n\n![](field:342d515a-b4a0-5fe6-8e1b-e16a943b0d0d)\n\n![](field:02f857c1-1d15-54bd-bc64-7174c6bcb589)"
@@ -1351,9 +1379,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

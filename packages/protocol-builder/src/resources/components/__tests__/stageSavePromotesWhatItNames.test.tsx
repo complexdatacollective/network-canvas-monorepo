@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import {
@@ -13,7 +17,6 @@ import {
   type StageEditTarget,
 } from '../../../stageEdit.tsx';
 import type { StagedCodebook } from '../../../state/stagedCodebook.ts';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   ResourceClientProvider,
   useResourceClient,
@@ -133,7 +136,7 @@ describe.each<[string, StageEditTarget]>([
     await act(async () => {
       outcome = await open.edit?.save(
         {
-          label: { 'en-US': 'Welcome' },
+          label: 'Welcome',
           content: { 'en-US': `Welcome\n\n![](asset:${pageImage})` },
         },
         undefined,

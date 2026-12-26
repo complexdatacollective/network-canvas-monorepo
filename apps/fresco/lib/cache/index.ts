@@ -10,7 +10,6 @@ export const CacheTags = [
   'getParticipants',
   'getProtocols',
   'interviewCount',
-  'protocolCount',
   'participantCount',
   'getApiTokens',
   'getUsers',

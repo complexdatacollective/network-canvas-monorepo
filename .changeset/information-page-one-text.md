@@ -15,8 +15,7 @@ An Information stage's page is now a single translatable string. Its page headin
 audio and video, which were a title and a list of separate items, are written
 together in a single editor in Architect, in the order participants read them.
 The page heading is a heading at the top of the page. An image, audio recording
-or video is added from the editor's toolbar (Insert image, Insert audio, Insert
-video) and appears in the text as a block, which can be dragged to another place.
+or video is added from the editor's **Insert** menu and appears in the text as a block, which can be dragged to another place.
 The settings button of a block opens its settings beside it: a description for
 participants who cannot see or hear it, and, for audio and video, whether it
 starts playing automatically and whether it repeats when it ends. Both are on
@@ -29,13 +28,6 @@ Each language of a protocol has its own localized string for the page, so a
 page can show a different file in each language. The translation table shows each file as a line naming
 it and keeps it in place while you edit the words around it, and the printable
 summary lists each file where it sits in the page, with its settings.
-
-The rich text editor's toolbar is regrouped: undo and redo, the style of the
-line (one list offering Paragraph and each heading, in place of a button for
-each heading), bold and italic, lists, then what inserts something into the
-text (a link, a thematic break, an emoji), what inserts a file, and what
-inserts a placeholder. Where the editor is too narrow for it, it wraps onto
-another line a button at a time, instead of hiding its last buttons.
 
 Upgrading a protocol from schema 8 joins each Information stage's page heading
 and items into a single translatable string, in the order in which they were

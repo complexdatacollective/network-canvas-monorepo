@@ -14,6 +14,7 @@ import {
   createProtocolObjectId,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
+import { adultsOnly } from '@codaco/protocol-validation/testing';
 import type { NcNetwork } from '@codaco/shared-consts';
 import {
   entityAttributesProperty,
@@ -113,7 +114,7 @@ const finishStage: FinishStage = {
   id: FINISH_STAGE_ID,
   type: 'FinishSession',
   mode: 'confirmation',
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# Finish\n\nThank you.' },
   finishedContent: {
     en: '# Interview Finished\n\nThank you for participating!',
@@ -130,7 +131,7 @@ function informationStage(name: string): InformationStage {
   return {
     id: createProtocolObjectId(),
     type: 'Information',
-    label: { en: name },
+    label: name,
     content: { en: `# ${name}` },
   };
 }
@@ -540,6 +541,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -567,6 +569,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: stagesWithFinishRoute,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -574,6 +577,109 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     expect(session?.currentStep).toBe(0);
     expect(session?.progress).toBe(20);
     expect(session?.resumeStageOverrideIndex).toBeUndefined();
+  });
+
+  it('resumes by the route of today’s date, not of the date of the finish', async () => {
+    const born = createProtocolObjectId();
+    const [first] = authoredStages;
+    if (first === undefined) throw new Error('No authored stage');
+    // The last authored stage is for participants who are 18 or older.
+    const stages: CurrentProtocol['stages'] = [
+      first,
+      {
+        id: createProtocolObjectId(),
+        type: 'Information',
+        label: 'Adults only',
+        content: { en: 'Adults only' },
+        ...adultsOnly(born),
+      },
+      ...authoredStages.slice(-1),
+    ];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // The participant turns 18 on the day after the finish.
+      vi.setSystemTime(new Date('2026-12-24T12:00:00'));
+      const created = await createSession({
+        protocolHash: 'h1',
+        protocolName: 'Study',
+        caseId: 'case-1',
+        initialNetwork: {
+          ...initialNetwork,
+          ego: {
+            ...initialNetwork.ego,
+            [entityAttributesProperty]: { [born]: '2008-12-25' },
+          },
+        },
+      });
+      const protocol = {
+        stages,
+        localization: { defaultLocale: 'en', locales: ['en'] },
+        codebook: {
+          ego: { variables: { [born]: { name: 'born', type: 'datetime' } } },
+        },
+      } satisfies Pick<CurrentProtocol, 'stages' | 'codebook' | 'localization'>;
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(0);
+
+      await markSessionFinished(created.id, finish);
+      vi.setSystemTime(new Date('2026-12-26T12:00:00'));
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('resumes by the route of the language chosen in this tab', async () => {
+    const [first] = authoredStages;
+    if (first === undefined) throw new Error('No authored stage');
+    const protocol: Parameters<typeof markSessionUnfinished>[1] = {
+      stages: [
+        first,
+        {
+          ...informationStage('Spanish only'),
+          skipLogic: {
+            action: 'SHOW',
+            filter: {
+              rules: [
+                {
+                  id: createProtocolObjectId(),
+                  type: 'contextual',
+                  options: {
+                    attribute: 'interviewLanguage',
+                    operator: 'EXACTLY',
+                    value: 'es',
+                  },
+                },
+              ],
+            },
+          },
+        },
+        finishStage,
+      ],
+      codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+    };
+    const created = await createSession({
+      protocolHash: 'h1',
+      protocolName: 'Study',
+      caseId: 'case-1',
+      initialNetwork,
+    });
+    const key = `network-canvas:interview-locale-preference:${created.id}`;
+    try {
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(0);
+
+      sessionStorage.setItem(key, 'es');
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(1);
+    } finally {
+      sessionStorage.removeItem(key);
+    }
   });
 
   it('resumes at the route-controlling stage when no authored stage is active', async () => {
@@ -589,6 +695,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: stagesWithNoActiveAuthoredStage,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -610,6 +717,7 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const session = await getSession(created.id);
@@ -686,6 +794,7 @@ describe('sessions repo — finish stage and outcome', () => {
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
 
     const raw = await db.sessions.get(created.id);
@@ -732,6 +841,7 @@ describe('sessions repo — finish stage and outcome', () => {
     await markSessionUnfinished(created.id, {
       stages: authoredStages,
       codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en'] },
     });
     const reopened = await db.sessions.get(created.id);
     expect(reopened?.finishedAt).toBeNull();

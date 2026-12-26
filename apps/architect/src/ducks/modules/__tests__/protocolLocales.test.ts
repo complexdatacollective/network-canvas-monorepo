@@ -1,38 +1,29 @@
-import { combineReducers, configureStore } from '@reduxjs/toolkit';
+import { configureStore } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   withInterfaceText,
   withSuppliedWording,
 } from '@codaco/interview/supplied-wording';
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import type { ProtocolOperation } from '@codaco/protocol-builder-core/operations/types';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   ProtocolObjectIdSchema,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
-import activeProtocol, {
+import { timelineActions } from '~/ducks/middleware/timeline';
+import {
   actionCreators,
-  addProtocolLocales,
-  changeProtocolLocale,
-  removeProtocolLocale,
   setActiveProtocol,
-  setProtocolDefaultLocale,
-  setProtocolLocalizedStrings,
-  setProtocolTranslation,
 } from '~/ducks/modules/activeProtocol';
-import app from '~/ducks/modules/app';
-import { timelineOptions } from '~/ducks/modules/root';
+import { rootReducer } from '~/ducks/modules/root';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 
-/** The protocol timeline as the app builds it, so undo is the real undo. */
 const makeStore = () =>
   configureStore({
-    reducer: combineReducers({
-      app,
-      activeProtocol: createTimeline(activeProtocol, timelineOptions),
-    }),
+    reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ serializableCheck: false }),
   });
@@ -43,6 +34,9 @@ const WELCOME_STAGE_ID = ProtocolObjectIdSchema.parse(
   '1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b',
 );
 
+const PERSON = testTypeId('person');
+const PERSON_LABEL = ['codebook', 'node', PERSON, 'label'];
+
 const englishProtocol = (): CurrentProtocol =>
   withInterfaceText<CurrentProtocol>({
     name: 'English study',
@@ -51,9 +45,7 @@ const englishProtocol = (): CurrentProtocol =>
     assetManifest: {},
     codebook: {
       node: {
-        [testTypeId('person')]: withDefaultNodeLabel<
-          Omit<NodeDefinition, 'label'>
-        >({
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -66,7 +58,7 @@ const englishProtocol = (): CurrentProtocol =>
       {
         id: WELCOME_STAGE_ID,
         type: 'Information',
-        label: { en: 'Welcome' },
+        label: 'Welcome',
         content: { en: '# Hello' },
       },
     ],
@@ -81,7 +73,10 @@ const presentOf = (store: Store) => {
 const pastLength = (store: Store) =>
   store.getState().activeProtocol.past.length;
 
-const stageLabel = (store: Store) => presentOf(store).stages[0]?.label;
+const stageContent = (store: Store) => {
+  const stage = presentOf(store).stages[0];
+  return stage?.type === 'Information' ? stage.content : undefined;
+};
 
 describe('protocol language reducers and undo', () => {
   let store: Store;
@@ -94,14 +89,14 @@ describe('protocol language reducers and undo', () => {
   it('changes the language text is recorded as in one undo step', () => {
     const before = pastLength(store);
 
-    store.dispatch(changeProtocolLocale({ from: 'en', to: 'es' }));
+    editProtocol(store, { type: 'changeLocale', from: 'en', to: 'es' });
 
     expect(pastLength(store)).toBe(before + 1);
     expect(presentOf(store).localization).toEqual({
       defaultLocale: 'es',
       locales: ['es'],
     });
-    expect(stageLabel(store)).toEqual({ es: 'Welcome' });
+    expect(stageContent(store)).toEqual({ es: '# Hello' });
 
     store.dispatch(timelineActions.undo());
 
@@ -123,7 +118,7 @@ describe('protocol language reducers and undo', () => {
     store.dispatch(setActiveProtocol(reworded));
     const before = pastLength(store);
 
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
 
     expect(pastLength(store)).toBe(before + 1);
     expect(presentOf(store).interfaceText?.navigation?.continue).toEqual({
@@ -140,11 +135,11 @@ describe('protocol language reducers and undo', () => {
   });
 
   it('refuses to change a language into one the protocol already has', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     const present = presentOf(store);
     const before = pastLength(store);
 
-    store.dispatch(changeProtocolLocale({ from: 'en', to: 'fr' }));
+    editProtocol(store, { type: 'changeLocale', from: 'en', to: 'fr' });
 
     expect(pastLength(store)).toBe(before);
     expect(presentOf(store)).toBe(present);
@@ -153,15 +148,15 @@ describe('protocol language reducers and undo', () => {
   it('undoes adding, changing the default and removing one step at a time', () => {
     const english = presentOf(store);
 
-    store.dispatch(addProtocolLocales({ locales: ['fr', 'de'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr', 'de'] });
     const added = presentOf(store);
     expect(added.localization.locales).toEqual(['en', 'fr', 'de']);
 
-    store.dispatch(setProtocolDefaultLocale({ locale: 'de' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'de' });
     const defaulted = presentOf(store);
     expect(defaulted.localization.defaultLocale).toBe('de');
 
-    store.dispatch(removeProtocolLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'removeLocale', locale: 'fr' });
     expect(presentOf(store).localization).toEqual({
       defaultLocale: 'de',
       locales: ['en', 'de'],
@@ -176,116 +171,83 @@ describe('protocol language reducers and undo', () => {
   });
 
   it('removes a language from every string in the same step that undeclares it', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     store.dispatch(
       actionCreators.updateProtocol({
         stages: presentOf(store).stages.map((stage) => ({
           ...stage,
-          label: { en: 'Welcome', fr: 'Bienvenue' },
+          content: { en: '# Hello', fr: '# Bonjour' },
         })),
       }),
     );
     const translated = presentOf(store);
     const before = pastLength(store);
 
-    store.dispatch(removeProtocolLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'removeLocale', locale: 'fr' });
 
     expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Welcome' });
+    expect(stageContent(store)).toEqual({ en: '# Hello' });
 
     store.dispatch(timelineActions.undo());
 
     expect(presentOf(store)).toEqual(translated);
   });
+
+  it.each<[string, ProtocolOperation]>([
+    ['a new name', { type: 'setDetails', name: 'Renamed' }],
+    ['a new description', { type: 'setDetails', description: 'About' }],
+    ['a new language', { type: 'addLocales', locales: ['fr', 'de'] }],
+    ['protocol review', { type: 'enableProtocolReview' }],
+  ])(
+    'records %s as one step, and nothing when it is repeated',
+    (_name, operation) => {
+      const original = presentOf(store);
+      const before = pastLength(store);
+
+      editProtocol(store, operation);
+      expect(pastLength(store)).toBe(before + 1);
+      const present = presentOf(store);
+      editProtocol(store, operation);
+      expect(pastLength(store)).toBe(before + 1);
+      expect(presentOf(store)).toBe(present);
+
+      store.dispatch(timelineActions.undo());
+      expect(presentOf(store)).toEqual(original);
+    },
+  );
 
   it('records nothing for a refused operation', () => {
     const before = pastLength(store);
     const present = presentOf(store);
 
-    store.dispatch(removeProtocolLocale({ locale: 'fr' }));
-    store.dispatch(addProtocolLocales({ locales: ['und'] }));
-    store.dispatch(changeProtocolLocale({ from: 'en', to: 'und' }));
-    store.dispatch(changeProtocolLocale({ from: 'fr', to: 'de' }));
-    store.dispatch(addProtocolLocales({ locales: ['not a tag'] }));
-    store.dispatch(setProtocolDefaultLocale({ locale: 'de' }));
-
-    expect(pastLength(store)).toBe(before);
-    expect(presentOf(store)).toBe(present);
-  });
-
-  it('adds a translation in one undo step that redo replays', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
-    const untranslated = presentOf(store);
-    const before = pastLength(store);
-
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'fr',
-        text: 'Bienvenue',
-      }),
-    );
-
-    expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Welcome', fr: 'Bienvenue' });
-    const translated = presentOf(store);
-
-    store.dispatch(timelineActions.undo());
-    expect(presentOf(store)).toEqual(untranslated);
-
-    store.dispatch(timelineActions.redo());
-    expect(presentOf(store)).toEqual(translated);
-  });
-
-  it('records nothing for a refused translation', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
-    const before = pastLength(store);
-    const present = presentOf(store);
-
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'nonexistent'],
-        locale: 'fr',
-        text: 'Bienvenue',
-      }),
-    );
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'de',
-        text: 'Willkommen',
-      }),
-    );
-    store.dispatch(
-      setProtocolTranslation({
-        path: ['stages', 0, 'label'],
-        locale: 'fr',
-        text: '  ',
-      }),
-    );
+    editProtocol(store, { type: 'removeLocale', locale: 'fr' });
+    editProtocol(store, { type: 'addLocales', locales: ['und'] });
+    editProtocol(store, { type: 'changeLocale', from: 'en', to: 'und' });
+    editProtocol(store, { type: 'changeLocale', from: 'fr', to: 'de' });
+    editProtocol(store, { type: 'addLocales', locales: ['not a tag'] });
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'de' });
 
     expect(pastLength(store)).toBe(before);
     expect(presentOf(store)).toBe(present);
   });
 
   it('replaces every translation of a text in one undo step that redo replays', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     const untranslated = presentOf(store);
     const before = pastLength(store);
 
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          {
-            path: ['stages', 0, 'label'],
-            value: { en: 'Hello', fr: 'Bonjour' },
-          },
-        ],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Hello', fr: 'Bonjour' },
+        },
+      ],
+    });
 
     expect(pastLength(store)).toBe(before + 1);
-    expect(stageLabel(store)).toEqual({ en: 'Hello', fr: 'Bonjour' });
+    expect(stageContent(store)).toEqual({ en: 'Hello', fr: 'Bonjour' });
     const translated = presentOf(store);
 
     store.dispatch(timelineActions.undo());
@@ -296,29 +258,31 @@ describe('protocol language reducers and undo', () => {
   });
 
   it('sets several texts in one undo step', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     const untranslated = presentOf(store);
     const before = pastLength(store);
 
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          {
-            path: ['stages', 0, 'label'],
-            value: { en: 'Hello', fr: 'Bonjour' },
-          },
-          {
-            path: ['stages', 0, 'content'],
-            value: { en: '# Hi', fr: '# Salut' },
-          },
-        ],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: PERSON_LABEL,
+          value: { en: 'Someone', fr: 'Quelqu’un' },
+        },
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: '# Hi', fr: '# Salut' },
+        },
+      ],
+    });
 
     expect(pastLength(store)).toBe(before + 1);
     expect(presentOf(store).stages[0]).toMatchObject({
-      label: { en: 'Hello', fr: 'Bonjour' },
       content: { en: '# Hi', fr: '# Salut' },
+    });
+    expect(presentOf(store).codebook.node?.[PERSON]?.label).toEqual({
+      en: 'Someone',
+      fr: 'Quelqu’un',
     });
 
     store.dispatch(timelineActions.undo());
@@ -326,77 +290,69 @@ describe('protocol language reducers and undo', () => {
   });
 
   it('sets none of the texts when one of them is refused', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     const before = pastLength(store);
     const present = presentOf(store);
 
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          {
-            path: ['stages', 0, 'label'],
-            value: { en: 'Hello', fr: 'Bonjour' },
-          },
-          { path: ['stages', 0, 'title'], value: { en: 'Hi', fr: '  ' } },
-        ],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Hello', fr: 'Bonjour' },
+        },
+        { path: PERSON_LABEL, value: { en: 'Hi', fr: '  ' } },
+      ],
+    });
 
     expect(pastLength(store)).toBe(before);
     expect(presentOf(store)).toBe(present);
   });
 
   it('records nothing for a refused set of translations', () => {
-    store.dispatch(addProtocolLocales({ locales: ['fr'] }));
+    editProtocol(store, { type: 'addLocales', locales: ['fr'] });
     const before = pastLength(store);
     const present = presentOf(store);
 
     // Not a participant-facing text.
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          { path: ['stages', 0, 'nonexistent'], value: { en: 'Hello' } },
-        ],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [{ path: ['stages', 0, 'nonexistent'], value: { en: 'Hello' } }],
+    });
     // A language the protocol does not declare.
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          {
-            path: ['stages', 0, 'label'],
-            value: { en: 'Welcome', de: 'Willkommen' },
-          },
-        ],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        {
+          path: ['stages', 0, 'content'],
+          value: { en: 'Welcome', de: 'Willkommen' },
+        },
+      ],
+    });
     // Nothing participants would see.
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [
-          { path: ['stages', 0, 'label'], value: { en: '  ', fr: '' } },
-        ],
-      }),
-    );
-    store.dispatch(
-      setProtocolLocalizedStrings({
-        updates: [{ path: ['stages', 0, 'label'], value: {} }],
-      }),
-    );
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [
+        { path: ['stages', 0, 'content'], value: { en: '  ', fr: '' } },
+      ],
+    });
+    editProtocol(store, {
+      type: 'setLocalizedStrings',
+      updates: [{ path: ['stages', 0, 'content'], value: {} }],
+    });
     // One language with nothing to show beside one that has text: the schema
     // refuses any blank translation, and the interview would read it as an
     // exact translation rather than fall back.
     for (const blank of ['   ', '\u200B']) {
-      store.dispatch(
-        setProtocolLocalizedStrings({
-          updates: [
-            {
-              path: ['stages', 0, 'label'],
-              value: { en: 'Welcome', fr: blank },
-            },
-          ],
-        }),
-      );
+      editProtocol(store, {
+        type: 'setLocalizedStrings',
+        updates: [
+          {
+            path: ['stages', 0, 'content'],
+            value: { en: 'Welcome', fr: blank },
+          },
+        ],
+      });
     }
 
     expect(pastLength(store)).toBe(before);

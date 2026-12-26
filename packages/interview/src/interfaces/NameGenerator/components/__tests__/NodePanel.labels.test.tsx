@@ -28,7 +28,7 @@ import NodePanel from '../NodePanel';
 
 const NOTE_VARIABLE = testVariableId('note');
 
-// No attribute's name contains "name" or "label", so the default Label
+// No attribute's name contains "name" or "label", so the starting Label
 // shows the Node number.
 const variables: Record<string, Variable> = {
   [NOTE_VARIABLE]: { name: 'note', type: 'text', component: 'Text' },

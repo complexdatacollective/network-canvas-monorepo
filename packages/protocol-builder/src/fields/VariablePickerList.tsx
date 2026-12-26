@@ -47,8 +47,26 @@ import {
   VariableKindMark,
   variableKindEnglishName,
   VariablePill,
+  VariablePillDescription,
   type VariablePillProps,
 } from './VariablePill.tsx';
+
+/**
+ * The entity that a group is part of (the Insert attribute menu's "First
+ * node", "Ego"…), whose heading is drawn once, above the first of the
+ * groups that name it in a row. `color` is the colour of its type, drawn as a
+ * dot beside it.
+ */
+type GroupEntity = Readonly<{ id: string; label: string; color?: string }>;
+
+/**
+ * What a group is headed with: its own heading, below its entity's where it is
+ * part of one; or its entity's alone (a node's Label, which is no group of
+ * anything).
+ */
+export type PickerGroupHeadings =
+  | Readonly<{ label: string; entity?: GroupEntity }>
+  | Readonly<{ label?: undefined; entity: GroupEntity }>;
 
 /**
  * A titled group of attributes. The headings come from `attributeGroups.ts`,
@@ -57,25 +75,11 @@ import {
  */
 export type VariablePickerGroup = Readonly<{
   id: string;
-  label: string;
-  /**
-   * Whether `label` is only said by a screen reader, not drawn: the group of
-   * a node's Label, which opens its entity's groups under the entity's own
-   * heading.
-   */
-  labelHidden?: boolean;
   options: readonly VariablePickerOption[];
   /**
-   * The entity that the group is part of (the Insert attribute menu's
-   * "First node", "Participant"…), whose heading is drawn once, above the
-   * first of the groups that name it in a row. `color` is the colour of its
-   * type, drawn as a dot beside it.
-   */
-  entity?: Readonly<{ id: string; label: string; color?: string }>;
-  /**
-   * Whether the options keep the order in which they are given (a Label
-   * before the other dynamic attributes, functions in the order of the
-   * catalogue) rather than being sorted by name.
+   * Whether the options keep the order in which they are given (functions in
+   * the order of the catalogue) rather than being sorted: ordinary attributes
+   * by name, then dynamic ones by name, then contextual ones.
    */
   ordered?: boolean;
   /**
@@ -89,6 +93,17 @@ export type VariablePickerGroup = Readonly<{
     description?: string;
     onAction: () => void;
   }>;
+}> &
+  PickerGroupHeadings;
+
+/** One of the list's own `actions`. */
+export type PickerListAction = Readonly<{
+  id: string;
+  label: string;
+  description?: string;
+  /** Drawn before the label; a plus sign by default. */
+  icon?: ReactNode;
+  onAction: () => void;
 }>;
 
 export type VariablePickerListProps = Readonly<{
@@ -97,25 +112,22 @@ export type VariablePickerListProps = Readonly<{
   /** Attributes listed under headings, in this order, after `options`. */
   'groups'?: readonly VariablePickerGroup[];
   /**
-   * Where an attribute that cannot be chosen is listed.
-   *
-   * `grouped` gathers them after the ones that can be chosen, under "Not
-   * available here", and shows the reason when one is chosen. `inPlace` keeps
-   * each in its own place, dimmed, with its reason always shown beneath it.
-   * Defaults to `inPlace` when there are `groups`, and to `grouped` otherwise.
+   * Rows after the attributes that do something other than choose one, such as leaving a setting without an attribute. Shown while
+   * nothing is searched for. Choosing one calls its `onAction` and closes the
+   * list.
    */
-  'unavailableDisplay'?: 'grouped' | 'inPlace';
+  'actions'?: readonly PickerListAction[];
   /**
    * How a row draws its attribute, where the name and the type are not enough:
    * a dynamic attribute's row shows its values.
    */
   'optionPill'?: (option: VariablePickerOption) => VariablePillProps;
   /**
-   * Whether choosing `option` opens a step of its own (the settings of a
-   * function) rather than choosing it at once: the list then calls
-   * `onSelect` and stays open, for the caller to draw the step.
+   * How a row draws a choice that is not an attribute or a value, such as a
+   * node type, in place of the pill. A row for which it returns `undefined`
+   * draws its pill.
    */
-  'opensStep'?: (option: VariablePickerOption) => boolean;
+  'renderOption'?: (option: VariablePickerOption) => ReactNode;
   /**
    * What the search box says, where the list contains more than attributes;
    * `searchLabel` is its accessible name, in English.
@@ -154,7 +166,7 @@ export type VariablePickerListProps = Readonly<{
   /**
    * The trigger that opens the list in its own popup, as a `Combobox.Trigger`.
    * Absent: the list is drawn in place, open, for a caller that puts it inside
-   * its own popover (the Attribute menu, the field picker).
+   * its own popover (the Attribute menu).
    */
   'trigger'?: ReactNode;
   /** Whether the popup is open. Ignored when the list is drawn in place. */
@@ -164,6 +176,11 @@ export type VariablePickerListProps = Readonly<{
    * and on Escape. A list drawn in place asks to close in the same moments.
    */
   'onOpenChange'?: (open: boolean) => void;
+  /**
+   * Where the keyboard goes as the popup closes, in place of Base UI's own
+   * choice. Ignored when the list is drawn in place.
+   */
+  'finalFocus'?: Combobox.Popup.Props['finalFocus'];
   /**
    * Names the list, and its popup or place; `aria-label` "Attributes" when
    * neither is given.
@@ -191,12 +208,6 @@ const messages = defineMessages({
     description:
       'Placeholder in the search box at the top of the attribute list, where this control only chooses from attributes that already exist.',
   },
-  unavailableHeading: {
-    id: 'protocolBuilder.variablePicker.unavailableHeading',
-    defaultMessage: 'Not available here',
-    description:
-      'Heading in the attribute list, above the attributes that exist but cannot be chosen for this setting. Choosing one of them shows a sentence saying why.',
-  },
   noneAvailable: {
     id: 'protocolBuilder.variablePicker.noneAvailable',
     defaultMessage:
@@ -210,19 +221,6 @@ const messages = defineMessages({
       'None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.',
     description:
       'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list.',
-  },
-  noneAvailableInPlace: {
-    id: 'protocolBuilder.variablePicker.noneAvailableInPlace',
-    defaultMessage: 'None of these attributes can be used here.',
-    description:
-      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control does not allow an attribute to be created. The reason that each attribute cannot be used is shown beneath it.',
-  },
-  noneAvailableCreateInPlace: {
-    id: 'protocolBuilder.variablePicker.noneAvailableCreateInPlace',
-    defaultMessage:
-      'None of these attributes can be used here. Type a name above to create a new attribute.',
-    description:
-      'Shown at the top of the attribute list when the codebook has attributes but none of them can be chosen for this setting, and this control allows a new attribute to be created from the search box above the list. The reason that each attribute cannot be used is shown beneath it.',
   },
   noMatches: {
     id: 'protocolBuilder.variablePicker.noMatches',
@@ -311,6 +309,14 @@ const HIGHLIGHT_FIRST_ON_OPEN = { autoHighlight: 'always' } as unknown as {
   autoHighlight: boolean;
 };
 
+/**
+ * Keeps the last row highlighted while the pointer is between rows, over a
+ * heading, or outside the list. By default Base UI clears the highlight there,
+ * and `autoHighlight` then moves it back to the first row. `Combobox.Root`
+ * hands this on as well, but its types leave it out.
+ */
+const KEEP_HIGHLIGHT_BETWEEN_ROWS = { keepHighlight: true };
+
 const ITEM_CLASSES = cx(
   dropdownItemVariants(),
   'items-start gap-2 py-1.5',
@@ -318,6 +324,19 @@ const ITEM_CLASSES = cx(
   // highlight, but it does not invite a click with a pointer cursor.
   'aria-disabled:cursor-default',
 );
+
+/**
+ * The heading of a top-level section of the list: an entity (Focal node,
+ * Ego), the interview, or a group that belongs to neither.
+ */
+const SECTION_HEADING_CLASSES =
+  'font-heading flex items-center gap-2 px-4 pt-2 pb-1 text-lg font-extrabold';
+
+/**
+ * The heading of a part of a section (Attributes, Functions).
+ */
+const SUBSECTION_HEADING_CLASSES =
+  'px-4 pb-2.5 text-xs font-semibold tracking-wide text-current/70 uppercase';
 
 /**
  * The link inside the invitation to make a first attribute.
@@ -343,11 +362,27 @@ const firstAttributeTags = {
  * What a screen reader is told about the kind of answer an attribute records,
  * or that a row is a layout.
  */
-export const typeDescriptionFor = (type: RuleAttributeType | undefined) => {
+export const typeDescriptionFor = (
+  type: RuleAttributeType | undefined,
+  {
+    dynamic,
+    contextual,
+  }: Pick<VariablePickerOption, 'dynamic' | 'contextual'> = {},
+) => {
   if (type === undefined) return undefined;
   if (type === 'layout') return 'Layout';
-  return `Attribute type: ${variableKindEnglishName(type)}`;
+  const kind = variableKindEnglishName(type);
+  if (dynamic === true) return `Dynamic attribute, type: ${kind}`;
+  if (contextual === true) return `Contextual attribute, type: ${kind}`;
+  return `Attribute type: ${kind}`;
 };
+
+/** Where an attribute of this kind comes among the attributes of an entity. */
+const attributeRank = ({
+  dynamic,
+  contextual,
+}: Pick<VariablePickerOption, 'dynamic' | 'contextual'>): number =>
+  contextual === true ? 2 : dynamic === true ? 1 : 0;
 
 /** The pill of an option, wherever the picker draws one. */
 export const optionPillProps = (
@@ -356,6 +391,8 @@ export const optionPillProps = (
 ): VariablePillProps => ({
   name: option.label,
   ...(option.type === undefined ? {} : { kind: option.type }),
+  ...(option.dynamic === true && { dynamic: true }),
+  ...(option.contextual === true && { contextual: true }),
   ...optionPill?.(option),
   size: 'md',
 });
@@ -369,17 +406,30 @@ export const allPickerOptions = ({
   ...groups.flatMap((group) => group.options),
 ];
 
+/**
+ * Brings a reason into view as it appears: under the last row of a list that
+ * scrolls, it would otherwise open below the visible part. (jsdom has no
+ * `scrollIntoView`.)
+ */
+const scrollToReason = (element: HTMLElement | null) => {
+  if (element !== null && 'scrollIntoView' in element) {
+    element.scrollIntoView({ block: 'nearest' });
+  }
+};
+
 /** The create that is waiting for the codebook, or that it refused. */
 type CreateState =
   | Readonly<{ kind: 'busy'; name: string }>
   | Readonly<{ kind: 'refused'; name: string; message: string }>
   | undefined;
 
-/** One part of the list as drawn: the ungrouped rows, or a group. */
+/**
+ * One part of the list as drawn: the ungrouped rows, which have neither a
+ * heading nor an entity, or a group.
+ */
 type Section = Readonly<{
   id: string;
   label?: string;
-  labelHidden?: boolean;
   rows: readonly VariablePickerOption[];
   entity?: VariablePickerGroup['entity'];
   action?: VariablePickerGroup['action'];
@@ -391,18 +441,21 @@ type Section = Readonly<{
  */
 const actionValue = (groupId: string) => `\u0000action:${groupId}`;
 
+/** The value of the row of one of the list's own `actions`. */
+const listActionValue = (id: string) => `\u0000list-action:${id}`;
+
 /**
  * The searchable list of attributes that every attribute picker shows.
  *
- * Inside `VariablePickerField`'s own popup, and drawn in place inside the
- * popovers of the rich text editor (the Attribute menu and the field picker
- * of a form). The codebooks it searches are long, so the search box narrows
+ * Inside `VariablePickerField`'s own popup, and drawn in place inside a
+ * popover of the rich text editor (the Attribute menu). The codebooks it searches are long, so the search box narrows
  * the list by a fuzzy match ("mrd" finds "married"), and each row shows what
  * kind of answer its attribute records.
  *
- * Attributes that cannot be chosen are still listed with the reason, so a
- * researcher looking for one finds it and learns why instead of wondering
- * where it went. A caller that knows what a new attribute would be for passes
+ * Attributes that cannot be chosen are still listed, dimmed, in their place
+ * among the others, and choosing one shows the reason. So a researcher looking
+ * for one finds it and learns why it cannot be used instead of wondering where
+ * it went. Every list shows them in this way. A caller that knows what a new attribute would be for passes
  * `onCreateOption`, and the list's first row then offers to create the name
  * typed into the search box.
  */
@@ -410,8 +463,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const {
     options = [],
     groups = [],
+    actions = [],
     optionPill,
-    opensStep,
+    renderOption,
     searchPlaceholder,
     searchLabel,
     value,
@@ -426,14 +480,12 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     fillsHeight = false,
     trigger,
     onOpenChange,
+    finalFocus,
     'aria-labelledby': ariaLabelledBy,
     'aria-label': ariaLabel,
   } = props;
   const inline = trigger === undefined;
   const open = inline || props.open === true;
-  const unavailableDisplay =
-    props.unavailableDisplay ?? (groups.length > 0 ? 'inPlace' : 'grouped');
-  const inPlace = unavailableDisplay === 'inPlace';
 
   const intl = useAppIntl();
   const words = useMemo(
@@ -483,8 +535,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     ) => {
       const given = ordered
         ? list
-        : list.toSorted((first, second) =>
-            first.label.localeCompare(second.label, intl.locale),
+        : list.toSorted(
+            (first, second) =>
+              attributeRank(first) - attributeRank(second) ||
+              // Contextual attributes keep the one order that every list has.
+              (first.contextual === true
+                ? 0
+                : first.label.localeCompare(second.label, intl.locale)),
           );
       if (query.trim() === '') return given;
       return given
@@ -517,10 +574,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       { id: '', rows: filtered(options, false, undefined) },
       ...groups.map((group): Section => ({
         id: group.id,
-        label: group.label,
-        ...(group.labelHidden === true && { labelHidden: true }),
-        // A group that belongs to no entity (Contextual attributes,
-        // Interview) is searched by its own heading in the same way.
+        ...(group.label !== undefined && { label: group.label }),
+        // A group that belongs to no entity is searched by its own heading in
+        // the same way.
         rows: filtered(
           group.options,
           group.ordered === true,
@@ -538,18 +594,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   }, [groups, intl.locale, options, query]);
 
   const matching = sections.flatMap((section) => section.rows);
-  // In `grouped` display, the attributes that cannot be chosen are gathered
-  // at the end: those ruled out for a reason about this setting first, then
-  // those ruled out only for their type, each group in name order.
-  const gathered = inPlace
-    ? []
-    : matching
-        .filter((option) => option.unavailableReason !== undefined)
-        .toSorted(
-          (first, second) =>
-            Number(first.unavailableForType === true) -
-            Number(second.unavailableForType === true),
-        );
   const anyAvailable = everyOption.some(
     (option) => option.unavailableReason === undefined,
   );
@@ -674,6 +718,12 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       acted.action.onAction();
       return;
     }
+    const action = actions.find(({ id }) => listActionValue(id) === next);
+    if (action !== undefined) {
+      onOpenChange?.(false);
+      action.onAction();
+      return;
+    }
     const option = everyOption.find((candidate) => candidate.value === next);
     if (option?.unavailableReason !== undefined) {
       // Base UI does nothing at all for a `disabled` item, so an unavailable
@@ -684,18 +734,16 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       return;
     }
     onSelect(next);
-    // A step of its own follows, which the caller draws in the list's place.
-    if (option !== undefined && opensStep?.(option) === true) return;
     onOpenChange?.(false);
   };
 
   const attributeRow = (option: VariablePickerOption) => {
     const isUnavailable = option.unavailableReason !== undefined;
-    const showsReason = isUnavailable && (inPlace || revealed === option.value);
+    const showsReason = isUnavailable && revealed === option.value;
     const rowTypeId = `${scopeId}-${option.value}-type`;
     const rowReasonId = `${scopeId}-${option.value}-reason`;
     const rowDescriptionId = `${scopeId}-${option.value}-description`;
-    const typeDescription = typeDescriptionFor(option.type);
+    const typeDescription = typeDescriptionFor(option.type, option);
     const describedBy =
       [
         option.description === undefined ? undefined : rowDescriptionId,
@@ -724,36 +772,23 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className={cx('min-w-0 flex-1', isUnavailable && 'opacity-50')}>
-            <VariablePill {...optionPillProps(option, optionPill)} />
+            {renderOption?.(option) ?? (
+              <VariablePill {...optionPillProps(option, optionPill)} />
+            )}
           </span>
-          {isUnavailable && !inPlace && option.group !== undefined && (
-            // Under "Not available here" the row has left its group's
-            // heading, so it names the group itself: attributes of different
-            // node types can share a name.
-            <span
-              dir="auto"
-              data-option-group=""
-              className="text-match-parent shrink-0 text-sm text-current/70"
-            >
-              {option.group.label}
-            </span>
-          )}
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
             <Check aria-hidden className="size-5" />
           </Combobox.ItemIndicator>
         </span>
         {option.description !== undefined && (
           // What the attribute is, beside it: read as the row's description.
-          <span
+          <VariablePillDescription
             id={rowDescriptionId}
             aria-hidden
-            className={cx(
-              'ps-1 pb-1 text-xs text-current/70',
-              isUnavailable && 'opacity-50',
-            )}
+            className={cx('pb-1', isUnavailable && 'opacity-50')}
           >
             {option.description}
-          </span>
+          </VariablePillDescription>
         )}
         {typeDescription !== undefined && (
           <span id={rowTypeId} hidden lang="en">
@@ -777,27 +812,17 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             {option.marker}
           </span>
         )}
-        {showsReason &&
-          (inPlace ? (
-            // Always beside its attribute: read as the row's description,
-            // and hidden from its name, which is the attribute's own name.
-            <span
-              id={rowReasonId}
-              aria-hidden
-              className="ps-1 pb-1 text-xs text-current/70"
-            >
-              {option.unavailableReason}
-            </span>
-          ) : (
-            <span
-              id={rowReasonId}
-              aria-hidden
-              className="flex items-start gap-2 ps-1 pb-1 text-sm text-current/80"
-            >
-              <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-              <span className="min-w-0">{option.unavailableReason}</span>
-            </span>
-          ))}
+        {showsReason && (
+          <span
+            ref={scrollToReason}
+            id={rowReasonId}
+            aria-hidden
+            className="flex scroll-mb-3 items-start gap-2 ps-1 pb-1 text-sm text-current/80"
+          >
+            <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0">{option.unavailableReason}</span>
+          </span>
+        )}
       </Combobox.Item>
     );
   };
@@ -905,14 +930,6 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     if (query.trim() === '') {
       if (anyAvailable) return undefined;
       if (everyOption.length > 0) {
-        // In place, each attribute's reason is already shown beneath it.
-        if (inPlace) {
-          return intl.formatMessage(
-            onCreateOption === undefined
-              ? words.noneAvailableInPlace
-              : words.noneAvailableCreateInPlace,
-          );
-        }
         return intl.formatMessage(
           onCreateOption === undefined
             ? words.noneAvailable
@@ -930,13 +947,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     return undefined;
   })();
 
-  /** Rows shown in a section: all of them in place, or only the choosable. */
-  const shownRows = (section: Section) =>
-    inPlace
-      ? section.rows
-      : section.rows.filter((option) => option.unavailableReason === undefined);
-
-  const hasRows = offersCreate || sections.length > 0;
+  const shownActions = query.trim() === '' ? actions : [];
+  const hasRows =
+    offersCreate || sections.length > 0 || shownActions.length > 0;
   // The create hint stands for the create row while there is no name to
   // create: shown once there are attributes to search, which the invitation to
   // create the first one does for an empty list, and the note that none can
@@ -947,31 +960,34 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     everyOption.length > 0 &&
     anyAvailable;
 
-  const actionRow = (section: Section) => {
-    const { action } = section;
-    if (action === undefined) return null;
-    const titleId = `${scopeId}-${section.id}-action`;
-    const detailId = `${scopeId}-${section.id}-action-detail`;
+  const actionRow = (
+    rowValue: string,
+    { label, description, icon }: Omit<PickerListAction, 'id' | 'onAction'>,
+    groupId?: string,
+  ) => {
+    // Without the NUL that starts the value.
+    const titleId = `${scopeId}-${rowValue.slice(1)}-title`;
+    const detailId = `${scopeId}-${rowValue.slice(1)}-detail`;
     return (
       <Combobox.Item
-        key={actionValue(section.id)}
-        value={actionValue(section.id)}
+        key={rowValue}
+        value={rowValue}
         aria-labelledby={titleId}
-        aria-describedby={
-          action.description === undefined ? undefined : detailId
-        }
+        aria-describedby={description === undefined ? undefined : detailId}
         aria-disabled={busy || undefined}
-        data-group-action={section.id}
+        data-group-action={groupId}
         className={ITEM_CLASSES}
       >
-        <Plus aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
+          {icon ?? <Plus aria-hidden className="size-5" />}
+        </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span id={titleId} className="font-semibold break-words">
-            {action.label}
+            {label}
           </span>
-          {action.description !== undefined && (
+          {description !== undefined && (
             <span id={detailId} className="text-sm text-current/70">
-              {action.description}
+              {description}
             </span>
           )}
         </span>
@@ -982,23 +998,20 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   let drawnBefore = offersCreate;
   let entityBefore: string | undefined;
   const sectionElements = sections.map((section) => {
-    const rows = shownRows(section);
-    if (rows.length === 0 && section.action === undefined) return null;
-    const { entity } = section;
+    const { entity, rows } = section;
     // The entity's heading goes above the first of its groups, and a rule
     // goes between entities rather than between the groups of one.
     const opensEntity = entity !== undefined && entity.id !== entityBefore;
     const separated = drawnBefore && (entity === undefined || opensEntity);
     drawnBefore = true;
     entityBefore = entity?.id;
-    if (section.label === undefined) {
-      return <Fragment key="ungrouped">{rows.map(attributeRow)}</Fragment>;
+    if (section.label === undefined && entity === undefined) {
+      return (
+        <Fragment key="ungrouped">
+          {rows.map((option) => attributeRow(option))}
+        </Fragment>
+      );
     }
-    const subheading = section.labelHidden !== true && (
-      <span className="px-4 py-1.5 text-xs font-semibold tracking-wide text-current/70 uppercase">
-        {section.label}
-      </span>
-    );
     return (
       <Combobox.Group
         key={section.id}
@@ -1010,7 +1023,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         )}
       >
         {entity === undefined ? (
-          <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
+          <Combobox.GroupLabel className={SECTION_HEADING_CLASSES}>
             {section.label}
           </Combobox.GroupLabel>
         ) : (
@@ -1022,32 +1035,58 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                 of its text, hidden or not; the drawn boxes stay outside it.
                 Screen-reader text, which stays English. */}
             <Combobox.GroupLabel className="sr-only">
-              {`${entity.label}, ${section.label}`}
+              {section.label === undefined
+                ? entity.label
+                : `${entity.label}, ${section.label}`}
             </Combobox.GroupLabel>
             <div aria-hidden className="flex flex-col">
               {opensEntity && (
                 <span
                   data-entity-heading={entity.id}
-                  className="flex items-center gap-2 px-4 pt-1.5 pb-0.5 text-sm font-semibold"
+                  className={SECTION_HEADING_CLASSES}
                 >
                   {entity.color !== undefined && (
                     <span
-                      className="size-2.5 shrink-0 rounded-full"
+                      className="size-3 shrink-0 rounded-full"
                       style={{ backgroundColor: entity.color }}
                     />
                   )}
                   {entity.label}
                 </span>
               )}
-              {subheading}
+              {section.label !== undefined && (
+                <span
+                  className={cx(
+                    SUBSECTION_HEADING_CLASSES,
+                    opensEntity ? 'pt-2.5' : 'pt-5',
+                  )}
+                >
+                  {section.label}
+                </span>
+              )}
             </div>
           </>
         )}
-        {rows.map(attributeRow)}
-        {actionRow(section)}
+        {rows.map((option) => attributeRow(option))}
+        {section.action !== undefined &&
+          actionRow(actionValue(section.id), section.action, section.id)}
       </Combobox.Group>
     );
   });
+  const actionElements =
+    shownActions.length === 0 ? null : (
+      <div
+        role="presentation"
+        className={cx(
+          'flex flex-col',
+          drawnBefore && 'border-outline mt-2 border-t pt-2',
+        )}
+      >
+        {shownActions.map((action) =>
+          actionRow(listActionValue(action.id), action),
+        )}
+      </div>
+    );
 
   const content = (
     <>
@@ -1119,19 +1158,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           >
             {createRow()}
             {sectionElements}
-            {gathered.length > 0 && (
-              <Combobox.Group
-                className={cx(
-                  'flex flex-col',
-                  drawnBefore && 'border-outline mt-2 border-t pt-2',
-                )}
-              >
-                <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
-                  {intl.formatMessage(words.unavailableHeading)}
-                </Combobox.GroupLabel>
-                {gathered.map(attributeRow)}
-              </Combobox.Group>
-            )}
+            {actionElements}
           </ScrollArea>
         </Combobox.List>
       )}
@@ -1170,6 +1197,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         // Drawn in place (a menu), the first row is highlighted as the list
         // opens, so Enter chooses it at once (design §21.2).
         {...(inline ? HIGHLIGHT_FIRST_ON_OPEN : { autoHighlight: true })}
+        {...KEEP_HIGHLIGHT_BETWEEN_ROWS}
         filter={null}
       >
         {inline ? (
@@ -1206,6 +1234,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
               >
                 <Combobox.Popup
                   {...{ [VARIABLE_PICKER_POPUP_MARKER]: '' }}
+                  finalFocus={finalFocus}
                   aria-labelledby={ariaLabelledBy}
                   aria-label={
                     ariaLabelledBy === undefined

@@ -231,6 +231,29 @@ const printNodes = (
 export const printMessageStructure = (nodes: readonly MessageNode[]): string =>
   printNodes(nodes, false, '');
 
+/**
+ * `nodes` with each node, at any depth, replaced by what `map` gives for it. A
+ * switch that `map` gives keeps its place, and its versions are then mapped in
+ * the same way, so `map` only decides about the node itself.
+ */
+export const flatMapMessageNodes = (
+  nodes: readonly MessageNode[],
+  map: (node: MessageNode) => readonly MessageNode[],
+): MessageNode[] =>
+  nodes.flatMap((node) =>
+    map(node).map((given) =>
+      given.kind === 'switch'
+        ? {
+            ...given,
+            versions: given.versions.map((version) => ({
+              key: version.key,
+              nodes: flatMapMessageNodes(version.nodes, map),
+            })),
+          }
+        : given,
+    ),
+  );
+
 /** A version that a select gives in one message and not in another. */
 export type MissingSelectVersion = Readonly<{
   /** The name that the select chooses its version by. */

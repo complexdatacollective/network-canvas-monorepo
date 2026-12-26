@@ -12,11 +12,17 @@ import {
   type ReactNode,
   useContext,
   useId,
+  useRef,
   useState,
 } from 'react';
 
+import { ContainerButtonSize } from './ContainerButtonSize';
 import { useAnimationsDisabled } from './hooks/useSafeAnimate';
-import Surface, { type SurfaceVariants } from './layout/Surface';
+import useSmoothHeight from './hooks/useSmoothHeight';
+import Surface, {
+  surfaceSpacingVariants,
+  type SurfaceVariants,
+} from './layout/Surface';
 import { popupPresence } from './motion';
 import {
   POPOVER_ARROW_CLASS_NAME,
@@ -33,8 +39,19 @@ const popupAnimations = {
     animate: popupPresence.animate,
     transition: popupPresence.transition,
   },
+  tooltip: {},
   none: {},
 } satisfies Record<string, MotionProps>;
+
+/**
+ * How a tooltip fades in. Base UI keeps a closed popup on the page until the
+ * animations running on it end, and marks it `data-instant` when a neighbour
+ * takes its place. It can end a CSS transition at once but not one of
+ * Motion's, which would go on fading in the tooltip that has closed, beside
+ * the one that has opened.
+ */
+const TOOLTIP_TRANSITION =
+  'origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-out data-closed:hidden data-instant:transition-none data-starting-style:scale-96 data-starting-style:opacity-0';
 
 type BaseUISharedPopoverContainerProps = Omit<
   ComponentPropsWithoutRef<typeof motion.div>,
@@ -47,12 +64,40 @@ type BaseUISharedPopoverContainerProps = Omit<
   spacing?: SurfaceVariants['spacing'];
   shadow?: SurfaceVariants['shadow'];
   /**
-   * `enter` animates in but closes at once, for popups that must not linger
-   * while a newer one opens; `none` does not animate.
+   * `enter` animates in and has no closing animation; `tooltip` fades in with
+   * CSS and closes at once, even part of the way in; `none` does not animate.
    */
   animation?: keyof typeof popupAnimations;
+  /** See `PopoverContent`'s `followsContent`. */
+  followsContent?: boolean;
   children?: ReactNode;
 };
+
+/**
+ * What is in a popup that follows its content: a column that is as high as
+ * what is in it, up to the room for the popup, less the popup's border. It
+ * has the popup's padding, so that the padding is part of that height. The
+ * popup is drawn round it, so the column has its new height at once while the
+ * popup is still on its way there.
+ */
+function FollowedContent({
+  spacing,
+  children,
+}: Readonly<{ spacing: SurfaceVariants['spacing']; children: ReactNode }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useSmoothHeight(ref, { settles: true });
+  return (
+    <div
+      ref={ref}
+      className={cx(
+        surfaceSpacingVariants({ spacing }),
+        'flex max-h-[calc(var(--available-height)-2*var(--floating-border-width))] flex-col',
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 /**
  * What a Base UI popup renders as: an unstyled layer that Base UI positions
@@ -69,6 +114,7 @@ export function BaseUISharedPopoverContainer({
   spacing = 'xs',
   shadow = 'md',
   animation = 'spring',
+  followsContent = false,
   children,
   ...layerProps
 }: BaseUISharedPopoverContainerProps) {
@@ -80,16 +126,25 @@ export function BaseUISharedPopoverContainer({
       {...(animationsDisabled && { initial: false })}
       // Base UI focuses this layer, so it shares the surface's corners for the
       // focus outline to follow them.
-      className="relative rounded"
+      className={cx(
+        'relative rounded',
+        animation === 'tooltip' && !animationsDisabled && TOOLTIP_TRANSITION,
+      )}
     >
       <Surface
         floating
         noContainer
-        spacing={spacing}
+        spacing={followsContent ? 'none' : spacing}
         shadow={shadow}
         className={cx('max-w-(--available-width)', className)}
       >
-        {children}
+        <ContainerButtonSize size="sm">
+          {followsContent ? (
+            <FollowedContent spacing={spacing}>{children}</FollowedContent>
+          ) : (
+            children
+          )}
+        </ContainerButtonSize>
       </Surface>
       {/* After the surface, so the arrow paints over its border. */}
       {arrow}
@@ -274,12 +329,21 @@ type PopoverContentProps = Omit<
      * Tab and Shift+Tab move round the popup's own controls, from the last
      * back to the first and the other way, and never leave it: Escape, or a
      * press outside it, closes it, and `finalFocus` says where focus goes
-     * then. For a popup with no `PopoverTrigger`, placed by `anchor` alone
-     * (at the caret, at a pill in text): Base UI has no trigger to hand focus
-     * on to past its edges, so Tab would otherwise leave focus on the page's
-     * body with the popup still open.
+     * then. For a popup opened from inside an editor's text. One placed by
+     * `anchor` alone (at the caret, at a pill in text) has no
+     * `PopoverTrigger` for Base UI to hand focus on to past its edges, so Tab
+     * would otherwise leave focus on the page's body with the popup still
+     * open.
      */
     keepsFocus?: boolean;
+    /**
+     * The popup grows and shrinks smoothly as what is in it does, and stops at
+     * the height that there is room for: a part of the content that has to
+     * scroll from there (a `ScrollArea`) is given `min-h-0`, because the
+     * content is laid out as a column. For a popup of settings that open and
+     * close while it is up. The popup opens at its own height.
+     */
+    followsContent?: boolean;
   };
 
 // What Tab can stop on: a control or a box that takes focus, enabled, shown,
@@ -341,6 +405,7 @@ function PopoverContent({
   collisionBoundary,
   spacing = 'md',
   keepsFocus = false,
+  followsContent = false,
   onKeyDown,
   ...props
 }: PopoverContentProps) {
@@ -374,6 +439,7 @@ function PopoverContent({
                 <BaseUISharedPopoverContainer
                   className={className}
                   spacing={spacing}
+                  followsContent={followsContent}
                   arrow={
                     showArrow && (
                       <BasePopover.Arrow className={POPOVER_ARROW_CLASS_NAME}>
@@ -409,6 +475,17 @@ function PopoverContent({
  */
 function PopoverTitle(props: ComponentProps<typeof BasePopover.Title>) {
   return <BasePopover.Title {...props} />;
+}
+
+/**
+ * Describes the popup. Place it inside `PopoverContent`; Base UI then points
+ * the popup's `aria-describedby` at it. Use `render` to draw it as a
+ * `Paragraph`.
+ */
+function PopoverDescription(
+  props: ComponentProps<typeof BasePopover.Description>,
+) {
+  return <BasePopover.Description {...props} />;
 }
 
 export function ArrowSvg(props: ComponentProps<'svg'>) {
@@ -455,4 +532,10 @@ export function ArrowSvg(props: ComponentProps<'svg'>) {
   );
 }
 
-export { Popover, PopoverContent, PopoverTitle, PopoverTrigger };
+export {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+};

@@ -104,7 +104,53 @@
             "type": "number"
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "d2904722-c463-5fe3-8f6d-032114d8ed55": {
         "name": "family member",
@@ -221,7 +267,53 @@
             "type": "boolean"
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "ego": {
@@ -391,9 +483,7 @@
     {
       "id": "02e10070-d771-550f-ac02-c84ceae61497",
       "type": "Anonymisation",
-      "label": {
-        "en-US": "Anonymisation"
-      },
+      "label": "Anonymisation",
       "explanationText": {
         "en-US": "# This interview uses enhanced privacy protection\n\nThis interview allows you to encrypt the names of people you mention so they cannot be seen by anyone but you. To use this feature, enter a passphrase below."
       },
@@ -405,9 +495,7 @@
     {
       "id": "cc71786e-3aa7-5663-a7bb-1c3ddca2bd1d",
       "type": "EgoForm",
-      "label": {
-        "en-US": "Ego Form"
-      },
+      "label": "Ego Form",
       "form": {
         "content": {
           "en-US": "# Introduction\n\nThere are a few questions about you before we begin.\n\n![](field:2893e491-8b03-5f25-8d6f-d859e78da8d7)"
@@ -426,9 +514,7 @@
     {
       "id": "6049d89c-eba1-5d05-a2cc-d6a6cc626412",
       "type": "Information",
-      "label": {
-        "en-US": "Information"
-      },
+      "label": "Information",
       "content": {
         "en-US": "# Welcome\n\nWelcome to this interview."
       }
@@ -436,9 +522,7 @@
     {
       "id": "2e075988-39e1-5888-bffa-225e2074f780",
       "type": "NameGenerator",
-      "label": {
-        "en-US": "Name Generator"
-      },
+      "label": "Name Generator",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -472,9 +556,7 @@
     {
       "id": "14518a31-66a4-5dea-8991-3be35d7357c6",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en-US": "Name Generator Quick Add"
-      },
+      "label": "Name Generator Quick Add",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -504,9 +586,7 @@
         "en-US": "There is nothing left to add from this list."
       },
       "type": "NameGeneratorRoster",
-      "label": {
-        "en-US": "Name Generator Roster"
-      },
+      "label": "Name Generator Roster",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -577,9 +657,7 @@
     {
       "id": "7dc12a2e-f513-5491-a06e-6ff32848ba80",
       "type": "Sociogram",
-      "label": {
-        "en-US": "Sociogram"
-      },
+      "label": "Sociogram",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -624,9 +702,7 @@
     {
       "id": "aae728cd-e60d-503d-b263-7fa21099894a",
       "type": "DyadCensus",
-      "label": {
-        "en-US": "Dyad Census"
-      },
+      "label": "Dyad Census",
       "prompts": [
         {
           "id": "d89474db-f2eb-556a-9d0d-30ee4480d2ef",
@@ -641,9 +717,7 @@
     {
       "id": "e66fdd26-af0a-51da-9cc0-742e228341bc",
       "type": "OneToManyDyadCensus",
-      "label": {
-        "en-US": "One to Many Dyad Census"
-      },
+      "label": "One to Many Dyad Census",
       "prompts": [
         {
           "id": "87c3fca2-a16a-5238-9155-8bde2bcb60a9",
@@ -670,9 +744,7 @@
     {
       "id": "bce9a90e-11e4-5461-8b47-d66049e7473c",
       "type": "TieStrengthCensus",
-      "label": {
-        "en-US": "Tie-Strength Census"
-      },
+      "label": "Tie-Strength Census",
       "prompts": [
         {
           "id": "f0cd168a-7a10-58e8-a2ff-9c718dec9955",
@@ -691,9 +763,7 @@
     {
       "id": "5da6e29b-162a-5912-9642-b31831381227",
       "type": "OrdinalBin",
-      "label": {
-        "en-US": "Ordinal Bin"
-      },
+      "label": "Ordinal Bin",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -712,9 +782,7 @@
     {
       "id": "5788a511-a784-588c-8fe3-e5a77101c45d",
       "type": "CategoricalBin",
-      "label": {
-        "en-US": "Categorical Bin"
-      },
+      "label": "Categorical Bin",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -732,9 +800,7 @@
     {
       "id": "b02c394d-b6d5-5b05-bdda-ba12f0e8d0bc",
       "type": "AlterForm",
-      "label": {
-        "en-US": "Alter Form"
-      },
+      "label": "Alter Form",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -764,9 +830,7 @@
     {
       "id": "bf8767e8-c11f-5b26-8ace-c607e055f750",
       "type": "AlterEdgeForm",
-      "label": {
-        "en-US": "Alter Edge Form"
-      },
+      "label": "Alter Edge Form",
       "subject": {
         "entity": "edge",
         "type": "be546dd6-d6dc-5f85-b821-974abd0845e5"
@@ -798,9 +862,7 @@
         "en-US": "Groups"
       },
       "type": "Narrative",
-      "label": {
-        "en-US": "Narrative"
-      },
+      "label": "Narrative",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -1074,9 +1136,7 @@
         }
       },
       "type": "FamilyPedigree",
-      "label": {
-        "en-US": "Family Pedigree"
-      },
+      "label": "Family Pedigree",
       "subject": {
         "entity": "node",
         "types": ["d2904722-c463-5fe3-8f6d-032114d8ed55"]
@@ -1159,9 +1219,7 @@
         }
       },
       "type": "NarrativePedigree",
-      "label": {
-        "en-US": "Narrative Pedigree"
-      },
+      "label": "Narrative Pedigree",
       "sourceStageId": "b4f38b94-4db4-5c1d-8dfd-28562f29ff93",
       "diseases": [
         {
@@ -1178,9 +1236,7 @@
     {
       "id": "530cae12-9925-5a4f-a7a4-d2211a30a775",
       "type": "NetworkComposer",
-      "label": {
-        "en-US": "Network Composer"
-      },
+      "label": "Network Composer",
       "nodes": [
         {
           "id": "460038da-6cca-4ed1-af49-e9507bf1b5dd",
@@ -1205,9 +1261,7 @@
         "en-US": "Outside Selectable Areas"
       },
       "type": "Geospatial",
-      "label": {
-        "en-US": "Geospatial"
-      },
+      "label": "Geospatial",
       "subject": {
         "entity": "node",
         "types": ["f7a9fa56-4b42-57df-865a-ea1fc6569f42"]
@@ -1234,9 +1288,7 @@
     {
       "id": "4c191cc5-7099-5635-8f1e-2cb5912b144f",
       "type": "LanguageChooser",
-      "label": {
-        "en-US": "Language Chooser"
-      },
+      "label": "Language Chooser",
       "title": {
         "en-US": "Choose a language"
       }
@@ -1254,9 +1306,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

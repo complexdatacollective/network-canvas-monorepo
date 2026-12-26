@@ -2,20 +2,27 @@ import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../../../Tooltip';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
-import { ToolbarButton } from '../RichTextEditor';
+import { toolbarMessages } from '../richText/toolbarMessages';
+import RichTextEditorField from '../RichTextEditor';
 import {
   doc,
   type FieldProps,
@@ -25,12 +32,18 @@ import {
 } from './richTextEditorField';
 import {
   doc as sectionsDoc,
+  editorOf,
   json,
   paragraph as sectionsParagraph,
   renderSections,
   text,
   value,
 } from './sectionEditor';
+import {
+  chooseInsertItem,
+  openToolbarMenu,
+  pressMenuItem,
+} from './toolbarMenus';
 
 /** A text of one line, as the sections' editor writes it. */
 const line = (...content: Parameters<typeof sectionsParagraph>) =>
@@ -49,83 +62,120 @@ const everything: Partial<FieldProps> = {
   toolbarOptions: { links: true, thematicBreak: true },
   inlineValues: inlineValuesFor({ name: 'Name' }),
   insertTools: {
-    label: 'Insert an attribute or logic block',
-    render: () => (
-      <>
-        <ToolbarButton look="labelled">Attribute</ToolbarButton>
-        <ToolbarButton look="labelled">Logic block</ToolbarButton>
-      </>
-    ),
+    items: () => [
+      {
+        key: 'attribute',
+        group: 'content',
+        place: 'sentence',
+        icon: null,
+        label: 'Attribute',
+        description: 'Show the value of an attribute.',
+        disabled: false,
+        onSelect: () => undefined,
+      },
+      {
+        key: 'conditionalSection',
+        group: 'content',
+        place: 'ownLine',
+        icon: null,
+        label: 'Conditional section',
+        description: 'Show different content in different cases.',
+        disabled: false,
+        onSelect: () => undefined,
+      },
+    ],
   },
 };
 
+/**
+ * The groups of the Insert menu with `everything`: each item with the start of
+ * its description. What the consumer gives is in the order in which it gives
+ * it, and is not sorted.
+ */
+const EVERY_ITEM = [
+  [/^Attribute\s*Show/, /^Conditional section\s*Show/],
+  [/^Image\s*Show/, /^Audio\s*Add/, /^Video\s*Show/, /^Horizontal line\s*Draw/],
+  [/^Emoji\s*Add/],
+];
+
 describe('the toolbar of a multi-line field', () => {
+  it('is named after its field, and comes before its text', async () => {
+    const field = renderField(everything);
+    const editor = await field.editor();
+
+    const bar = screen.getByRole('toolbar', { name: 'Formatting: Content' });
+    expect(
+      bar.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('has its groups in order, named', async () => {
-    const field = renderField({
-      ...everything,
-      pick: vi.fn(() => Promise.resolve(undefined)),
-    });
+    const field = renderField(everything);
     await field.editor();
 
-    expect(names(toolbar().getAllByRole('group'))).toEqual([
-      'History',
-      'Formatting',
-      'Lists',
-      'Insert a link, break or emoji',
-      'Insert an attribute or logic block',
-      'Insert a file',
-    ]);
+    // The Insert button is alone, and says what it is: no group names it.
+    expect(
+      toolbar()
+        .getAllByRole('group')
+        .map((group) => group.getAttribute('aria-label')),
+    ).toEqual(['Format', 'History']);
   });
 
   it('has its controls in the order of its groups', async () => {
+    const field = renderField(everything);
+    await field.editor();
+
+    // What the consumer adds is in the Insert menu, never beside its button.
+    expect(names(toolbar().getAllByRole('button'))).toEqual([
+      'Text style: Paragraph',
+      'Bold',
+      'Italic',
+      'List',
+      'Add link',
+      'Insert',
+      'Undo',
+      'Redo',
+    ]);
+    // Each group holds what its name says.
+    const group = (name: string) =>
+      names(within(screen.getByRole('group', { name })).getAllByRole('button'));
+    expect(group('Format')).toEqual(['Bold', 'Italic', 'List', 'Add link']);
+    expect(group('History')).toEqual(['Undo', 'Redo']);
+  });
+
+  it('offers everything that can be added in the Insert menu, in groups that a line separates, with a description of each item', async () => {
     const field = renderField({
       ...everything,
       pick: vi.fn(() => Promise.resolve(undefined)),
     });
     await field.editor();
 
-    const buttons = names(toolbar().getAllByRole('button'));
-    const inOrder = [
-      'Undo',
-      'Redo',
-      'Text style: Paragraph',
-      'Bold',
-      'Italic',
-      'Bullet list',
-      'Numbered list',
-      'Add link',
-      'Thematic break',
-      'Insert emoji',
-      'Attribute',
-      'Logic block',
-      'Insert image',
-      'Insert audio',
-      'Insert video',
-    ].map((name) => buttons.indexOf(name));
-    expect(inOrder).not.toContain(-1);
-    expect(inOrder).toEqual(inOrder.toSorted((a, b) => a - b));
-    // Each group holds what its name says.
-    const group = (name: string) =>
-      names(within(screen.getByRole('group', { name })).getAllByRole('button'));
-    expect(group('History')).toEqual(['Undo', 'Redo']);
-    expect(group('Formatting')).toEqual(['Bold', 'Italic']);
-    expect(group('Lists')).toEqual(['Bullet list', 'Numbered list']);
-    expect(group('Insert a link, break or emoji')).toEqual([
-      'Add link',
-      'Thematic break',
-      'Insert emoji',
-    ]);
-    // The consumer's insert tools are one entry of their group, however
-    // many controls they draw, and their group takes the consumer's name.
-    expect(group('Insert an attribute or logic block')).toEqual([
-      'Attribute',
-      'Logic block',
-    ]);
-    expect(group('Insert a file')).toEqual([
-      'Insert image',
-      'Insert audio',
-      'Insert video',
-    ]);
+    const menu = await openToolbarMenu(field.user, 'Insert');
+    const groups: HTMLElement[][] = [[]];
+    for (const element of menu.querySelectorAll<HTMLElement>(
+      '[role="menuitem"], [role="separator"]',
+    )) {
+      if (element.getAttribute('role') === 'separator') groups.push([]);
+      else groups.at(-1)?.push(element);
+    }
+    expect(groups.map((group) => group.length)).toEqual(
+      EVERY_ITEM.map((group) => group.length),
+    );
+    for (const [index, name] of EVERY_ITEM.flat().entries()) {
+      expect(groups.flat()[index]).toHaveAccessibleName(name);
+    }
+  });
+
+  it('offers the kinds of list in the menu of its one list button', async () => {
+    const field = renderField(everything);
+    await field.editor();
+
+    const menu = await openToolbarMenu(field.user, 'List');
+    const [bullet, numbered, ...others] =
+      await within(menu).findAllByRole('menuitemcheckbox');
+    expect(others).toEqual([]);
+    expect(bullet).toHaveAccessibleName(/^Bullet list/);
+    expect(numbered).toHaveAccessibleName(/^Numbered list/);
   });
 
   it('makes no group of a control that stands alone', async () => {
@@ -141,69 +191,101 @@ describe('the toolbar of a multi-line field', () => {
     });
     await field.editor();
 
-    // The list of text styles and the emoji button each stand alone; the
-    // lists and the files are groups.
-    expect(names(toolbar().getAllByRole('group'))).toEqual([
-      'Lists',
-      'Insert a file',
-    ]);
+    expect(toolbar().queryAllByRole('group')).toEqual([]);
     expect(textStyle()).toBeInTheDocument();
-    expect(
-      toolbar().getByRole('button', { name: 'Insert emoji' }),
-    ).toBeInTheDocument();
+    expect(names(toolbar().getAllByRole('button'))).toEqual([
+      'Text style: Paragraph',
+      'List',
+      'Insert',
+    ]);
   });
 
-  it('keeps a lone toggle in its group, which is what makes it a toggle', async () => {
-    const field = renderField({ toolbarOptions: { italic: false } });
+  it('keeps a lone toggle a toggle outside any group', async () => {
+    const field = renderField({
+      toolbarOptions: { italic: false, lists: false },
+    });
     await field.editor();
 
-    const formatting = screen.getByRole('group', { name: 'Formatting' });
-    expect(names(within(formatting).getAllByRole('button'))).toEqual(['Bold']);
-    expect(within(formatting).getByRole('button')).toHaveAttribute(
+    expect(screen.queryByRole('group', { name: 'Format' })).toBeNull();
+    expect(toolbar().getByRole('button', { name: 'Bold' })).toHaveAttribute(
       'aria-pressed',
       'false',
     );
   });
 
   // The rules between groups are drawn, not announced: the groups are what a
-  // screen reader is told, and a rule that started a line would be one too
-  // many (see `EditorToolbar`).
-  it('has no separators, and a rule only before the first control of a group', async () => {
-    const field = renderField({
-      ...everything,
-      pick: vi.fn(() => Promise.resolve(undefined)),
-    });
+  // screen reader is told.
+  it('has no separators, and a hidden rule between the groups at its start', async () => {
+    const field = renderField(everything);
     await field.editor();
 
     expect(toolbar().queryAllByRole('separator')).toHaveLength(0);
-    const firstOfAGroup = [
-      'Undo',
+    const row = screen.getByRole('group', { name: 'Format' }).parentElement;
+    const drawn = Array.from(row?.children ?? [], (child) =>
+      child.getAttribute('aria-hidden') === 'true'
+        ? 'gap'
+        : (child.getAttribute('aria-label') ?? child.textContent),
+    );
+    // The last gap is the space that takes History to the far end.
+    expect(drawn).toEqual([
       'Text style: Paragraph',
-      'Bold',
-      'Bullet list',
-      'Add link',
-      'Attribute',
-      'Insert image',
-    ];
-    for (const button of toolbar().getAllByRole('button')) {
-      const [name] = names([button]);
-      // The first control of a group is one piece with the rule before it;
-      // every other control sits right after the one before it.
-      const lead = button.previousElementSibling;
-      if (firstOfAGroup.includes(name ?? '')) {
-        expect(lead, name ?? '').toHaveAttribute('data-toolbar-divider');
-        expect(lead).toHaveAttribute('aria-hidden', 'true');
-      } else {
-        expect(lead?.hasAttribute('data-toolbar-divider') ?? false).toBe(false);
-      }
-    }
+      'gap',
+      'Format',
+      'gap',
+      'Insert',
+      'gap',
+      'History',
+    ]);
+  });
+
+  it('says why a control is off when the pointer is over it', async () => {
+    const field = renderField(everything);
+    await field.editor();
+    const undo = toolbar().getByRole('button', { name: 'Undo' });
+    // Not `disabled`, with which React reports nothing of the pointer.
+    expect(undo).toHaveAttribute('aria-disabled', 'true');
+    expect(undo).not.toHaveAttribute('disabled');
+
+    await field.user.hover(undo);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      toolbarMessages.nothingToUndo.defaultMessage,
+    );
+  });
+
+  it('closes a tooltip elsewhere on the page when one of its own opens', async () => {
+    const user = userEvent.setup();
+    render(
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger>Outside</TooltipTrigger>
+          <TooltipContent>Tooltip of another control</TooltipContent>
+        </Tooltip>
+        <RichTextEditorField
+          id="content"
+          name="content"
+          aria-label="Content"
+          value={doc(paragraph('Hello'))}
+          onChange={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+    await screen.findByRole('textbox', { name: 'Content' });
+
+    // Opened by focus, which the pointer does not take away.
+    await user.tab();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Tooltip of another control',
+    );
+    await user.hover(toolbar().getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(names(screen.getAllByRole('tooltip'))).toEqual([
+        expect.stringContaining('Undo'),
+      ]);
+    });
   });
 
   it('marks every group name as English, since they are read by a screen reader', async () => {
-    const field = renderField({
-      ...everything,
-      pick: vi.fn(() => Promise.resolve(undefined)),
-    });
+    const field = renderField(everything);
     await field.editor();
 
     for (const group of toolbar().getAllByRole('group')) {
@@ -395,38 +477,41 @@ describe('the text style of a line', () => {
   });
 });
 
+const insertItemNames = async (field: ReturnType<typeof renderField>) => {
+  const menu = await openToolbarMenu(field.user, 'Insert');
+  return names(await within(menu).findAllByRole('menuitem'));
+};
+
 describe('the toolbar without media', () => {
-  it('offers no insert-media button without assetBlocks', async () => {
-    const field = renderField({ ...everything, assetBlocks: undefined });
+  it.each([
+    ['without assetBlocks', { assetBlocks: undefined }],
+    ['when assetBlocks has no pick', { pick: undefined }],
+  ])('offers no media in the Insert menu %s', async (_, props) => {
+    const field = renderField({ ...everything, ...props });
     await field.editor();
 
-    const buttons = names(toolbar().getAllByRole('button'));
-    expect(buttons).not.toContain('Insert image');
-    expect(buttons).not.toContain('Insert audio');
-    expect(buttons).not.toContain('Insert video');
-    // The rest of the Insert group is still there.
-    expect(buttons).toContain('Thematic break');
+    // The rest of the menu is still there.
+    const rest = [
+      /^Attribute/,
+      /^Conditional section/,
+      /^Horizontal line/,
+      /^Emoji/,
+    ];
+    const items = await insertItemNames(field);
+    expect(items).toHaveLength(rest.length);
+    for (const [index, name] of rest.entries()) {
+      expect(items[index]).toMatch(name);
+    }
   });
 
-  it('offers no insert-media button when assetBlocks has no pick', async () => {
-    const field = renderField({ ...everything, pick: undefined });
-    await field.editor();
-
-    const buttons = names(toolbar().getAllByRole('button'));
-    expect(buttons).not.toContain('Insert image');
-    expect(buttons).not.toContain('Insert video');
-  });
-
-  it('has no Insert group when nothing is left to put in it', async () => {
+  it('has no Insert button when nothing is left to put in', async () => {
     const field = renderField({
       assetBlocks: undefined,
       emojiMenu: false,
     });
     await field.editor();
 
-    expect(
-      screen.queryByRole('group', { name: 'Insert a link, break or emoji' }),
-    ).toBeNull();
+    expect(toolbar().queryByRole('button', { name: 'Insert' })).toBeNull();
   });
 });
 
@@ -439,18 +524,25 @@ describe('the toolbar of a single-line field', () => {
     });
     await field.editor();
 
-    // The emoji button stands alone.
-    expect(names(toolbar().getAllByRole('group'))).toEqual([
-      'History',
-      'Formatting',
-    ]);
+    expect(names(toolbar().getAllByRole('group'))).toEqual(['Format']);
     expect(names(toolbar().getAllByRole('button'))).toEqual([
-      'Undo',
-      'Redo',
       'Bold',
       'Italic',
-      'Insert emoji',
+      'Insert',
     ]);
+    const items = await insertItemNames(field);
+    expect(items).toHaveLength(1);
+    expect(screen.getByRole('menuitem', { name: /^Emoji/ })).toBeVisible();
+  });
+
+  it('has its tools after its text', async () => {
+    const field = renderField({ singleLine: true });
+    const editor = await field.editor();
+
+    expect(
+      screen.getByRole('toolbar').compareDocumentPosition(editor) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
   });
 });
 
@@ -510,6 +602,41 @@ describe('the marks a field allows', () => {
   });
 });
 
+describe('typing after a press on Bold or Italic', () => {
+  it.each([
+    ['Bold', 'strong'],
+    ['Italic', 'em'],
+  ])(
+    'goes to the text at once after %s, however late the next frame is drawn',
+    async (name, element) => {
+      const field = renderField({
+        ...everything,
+        value: doc(paragraph('Hello')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Hello'));
+      await field.user.keyboard(withMod('a'));
+
+      // A frame that is not drawn while the person goes on.
+      const frames = vi
+        .spyOn(window, 'requestAnimationFrame')
+        .mockReturnValue(0);
+      try {
+        // The press gives the button the focus, as it does in a browser.
+        const button = toolbar().getByRole('button', { name });
+        act(() => button.focus());
+        fireEvent.click(button);
+        expect(editor).toHaveFocus();
+      } finally {
+        frames.mockRestore();
+      }
+      await waitFor(() =>
+        expect(editor.querySelector(element)).toHaveTextContent('Hello'),
+      );
+    },
+  );
+});
+
 // A class that repaints a control as the pointer goes over it.
 const HOVER_FILL = /(?:^|\s|:)hover:(?:bg|text)-/;
 
@@ -544,7 +671,7 @@ describe('selected controls of the toolbar', () => {
     const editor = await field.editor();
     await field.user.click(within(editor).getByText('Hello'));
 
-    for (const name of [/^Text style: /, 'Insert emoji']) {
+    for (const name of [/^Text style: /, 'Insert']) {
       const control = toolbar().getByRole('button', { name });
       expect(control.className).toMatch(HOVER_FILL);
       await field.user.click(control);
@@ -650,8 +777,7 @@ const nextFrames = () =>
  * line again.
  */
 const putCaretAtStart = (field: HTMLElement, block: HTMLElement) => {
-  const { editor } = field as TiptapEditorHTMLElement;
-  if (editor === undefined) throw new Error('The field has no editor.');
+  const editor = editorOf(field);
   act(() => {
     editor.commands.setTextSelection(editor.view.posAtDOM(block, 0));
   });
@@ -668,9 +794,7 @@ describe('what the toolbar puts in', () => {
     try {
       await field.user.click(within(editor).getByText('Hello'));
 
-      await field.user.click(
-        toolbar().getByRole('button', { name: 'Thematic break' }),
-      );
+      await chooseInsertItem(field.user, /^Horizontal line/);
       await waitFor(() => expect(watch.centred()).toHaveLength(1));
       // The rule itself, not the line after it that the caret moves to.
       expect(watch.centred()[0]).toBe(within(editor).getByRole('separator'));
@@ -686,23 +810,23 @@ describe('what the toolbar puts in', () => {
 
       putCaretAtStart(editor, within(editor).getByText('Hello'));
       expect(textStyle()).toHaveAccessibleName('Text style: Paragraph');
-      await field.user.click(
-        toolbar().getByRole('button', { name: 'Bullet list' }),
-      );
+      await pressMenuItem(field.user, 'List', /^Bullet list/);
       await waitFor(() => expect(watch.centred()).toHaveLength(3));
       // The list made, not the line in it.
       expect(watch.centred()[2]).toBe(within(editor).getByRole('list'));
       expect(watch.centred()[2]).toHaveTextContent('Hello');
 
-      // Turning the list off, and Bold, put nothing in. (Once the button
-      // says the list is on: pressed before, it would make another.)
-      const bullets = toolbar().getByRole('button', { name: 'Bullet list' });
+      // Turning the list off, and Bold, put nothing in.
+      const bullets = within(
+        await openToolbarMenu(field.user, 'List'),
+      ).getByRole('menuitemcheckbox', { name: /^Bullet list/ });
+      // Only once it says the list is on: picked before, it would make another.
       await waitFor(() =>
-        expect(bullets).toHaveAttribute('aria-pressed', 'true'),
+        expect(bullets).toHaveAttribute('aria-checked', 'true'),
       );
       await field.user.click(bullets);
       await waitFor(() =>
-        expect(bullets).toHaveAttribute('aria-pressed', 'false'),
+        expect(within(editor).queryByRole('list')).toBeNull(),
       );
       await field.user.keyboard(withMod('a'));
       await field.user.click(toolbar().getByRole('button', { name: 'Bold' }));
@@ -730,9 +854,7 @@ describe('what the toolbar puts in', () => {
           to: both.state.doc.content.size - 1,
         });
       });
-      await user.click(
-        toolbar().getByRole('button', { name: 'Numbered list' }),
-      );
+      await pressMenuItem(user, 'List', /^Numbered list/);
       await waitFor(() => expect(watch.centred()).toHaveLength(1));
       const list = within(both.view.dom).getByRole('list');
       expect(within(list).getAllByRole('listitem')).toHaveLength(2);
@@ -754,7 +876,7 @@ describe('what the toolbar puts in', () => {
       act(() => {
         after.commands.setTextSelection(after.state.doc.content.size - 1);
       });
-      await user.click(toolbar().getByRole('button', { name: 'Bullet list' }));
+      await pressMenuItem(user, 'List', /^Bullet list/);
       await waitFor(() => expect(watch.centred()).toHaveLength(2));
       const items = within(after.view.dom).getAllByRole('listitem');
       expect(items).toHaveLength(2);
@@ -770,9 +892,7 @@ describe('what the toolbar puts in', () => {
     const watch = watchCentring();
     try {
       await field.user.click(within(editor).getByText('Hi'));
-      await field.user.click(
-        toolbar().getByRole('button', { name: 'Insert emoji' }),
-      );
+      await chooseInsertItem(field.user, /^Emoji/);
       const search = await screen.findByRole('combobox', { name: 'Search' });
       await field.user.type(search, 'hospital');
       await field.user.click(await screen.findByRole('option', { name: /🏥/ }));
@@ -813,7 +933,7 @@ describe('what the toolbar puts in', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(typed.insert().trigger).not.toBe(null);
+      expect(typed.insert().list).not.toBe(null);
       act(() => {
         typed.commands().insertInlineValue('name');
       });

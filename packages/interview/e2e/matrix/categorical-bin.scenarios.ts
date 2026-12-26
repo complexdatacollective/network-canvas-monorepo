@@ -751,7 +751,10 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
     {
       id: 'bucket-sort-order-drawer',
-      covers: ['prompts[].bucketSortOrder', 'prompts[].bucketSortOrder=*'],
+      covers: [
+        'prompts[].bucketSortOrder',
+        'prompts[].bucketSortOrder=existingOrder',
+      ],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -775,14 +778,14 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           initialNodes: { count: 3 },
         });
         // Two prompts on the SAME variable: prompt 1 sorts the drawer by name
-        // ascending; prompt 2 by creation order (magic '*') descending.
+        // ascending; prompt 2 by Existing order, descending.
         stage.addPrompt({
           variable: categoryVar.id,
           bucketSortOrder: [{ property: personName.id, direction: 'asc' }],
         });
         stage.addPrompt({
           variable: categoryVar.id,
-          bucketSortOrder: [{ property: '*', direction: 'desc' }],
+          bucketSortOrder: [{ contextual: 'existingOrder', direction: 'desc' }],
         });
 
         // Creation order: Carol(0), Alice(1), Bob(2).
@@ -810,9 +813,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         await interview.nextButton.click();
 
-        // Prompt 2: '*' + desc => reverse creation order (Carol,Alice,Bob) ->
-        // Bob, Alice, Carol. (Pins observed behaviour; the plan's draft order
-        // "Carol, Bob, Alice" does not match createSorter's _createdIndex.)
+        // Prompt 2: the reverse of the order in which the nodes were added,
+        // which was Carol, Alice, Bob.
         await expect
           .poll(async () => (await ariaLabelsInOrder(drawerNodes)).join(','))
           .toBe('Bob,Alice,Carol');
@@ -1263,6 +1265,9 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             .getByRole('button', { name: 'Place Alice in Family' })
             .click();
           await expect(announcer).toHaveText('Nothing left to place.');
+          // The empty drawer leaves the page once it has left the screen, and
+          // the bins then grow into the room that it had.
+          await expect(page.getByText('Expand drawer')).toHaveCount(0);
 
           const state = await protocol.getNetworkState(interview.interviewId);
           const answerOf = (name: string) =>

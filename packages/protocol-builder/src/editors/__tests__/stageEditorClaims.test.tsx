@@ -1,11 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { translationText } from '../../localization/localizedText.ts';
 import { SECTION_KEYS } from '../../sections/sectionKeys.ts';
 import { stageEditorRegistry } from '../../stageEditorRegistry.ts';
 import {
-  fixtureLocalization,
   loadFixtureStage,
   type FixtureStageId,
 } from '../../testing/protocolFixture.ts';
@@ -186,19 +184,15 @@ const CLAIMS = [
 }>[];
 
 /**
- * What the fixture calls that stage in its default language, which is the
- * language the editor opens on and so what it must show.
+ * What the fixture calls that stage, which is what the editor must show.
  *
  * Thrown rather than compared as-is: a section document holds `unknown`s, and
  * a stage with no name would otherwise be compared against `''` — which an
  * editor that rendered an empty field would satisfy.
  */
 const labelOf = (stageId: FixtureStageId): string => {
-  const label = translationText(
-    loadFixtureStage(stageId).fields.label,
-    fixtureLocalization().defaultLocale,
-  );
-  if (label === '') {
+  const { label } = loadFixtureStage(stageId).fields;
+  if (typeof label !== 'string' || label === '') {
     throw new TypeError(
       `The fixture stage "${stageId}" has no name, so there is nothing for its editor to be checked against.`,
     );
@@ -255,14 +249,20 @@ describe('the interfaces the package’s editors claim', () => {
       // Every section registers as it mounts, so the published list and the
       // elements on the page agree once the editor has finished arriving.
       await waitFor(() => {
-        const onPage = [...document.querySelectorAll('[data-section-key]')].map(
-          (element) => element.getAttribute('data-section-key'),
-        );
-        expect(onPage.length).toBeGreaterThan(0);
-        expect(onPage).toEqual(harness.sectionKeys());
+        // A subsection has a key of its own but is not in the published list.
+        const published = [...document.querySelectorAll('[data-section-key]')]
+          .filter(
+            (element) =>
+              element.parentElement?.closest('[data-section-key]') === null,
+          )
+          .map((element) => element.getAttribute('data-section-key'));
+        expect(published.length).toBeGreaterThan(0);
+        expect(published).toEqual(harness.sectionKeys());
       });
 
-      const keys = harness.sectionKeys();
+      const keys = [...document.querySelectorAll('[data-section-key]')].map(
+        (element) => element.getAttribute('data-section-key'),
+      );
       expect(new Set(keys).size).toBe(keys.length);
       for (const key of keys) expect(SECTION_KEYS).toContain(key);
     },

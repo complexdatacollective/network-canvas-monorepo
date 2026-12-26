@@ -30,7 +30,7 @@ import type { DynamicMessageSite } from '../../fields/dynamicText/messageSite.ts
 import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { controlLabel, isCollectableType } from '../collectableTypes.ts';
@@ -40,8 +40,8 @@ import type { FormFieldDraft } from './formDocumentValue.ts';
 
 /**
  * What a field block's view can do to its own block, registered by the view
- * so that the attribute picker, which stands outside the block, can finish
- * the block it was opened for.
+ * for the form's editor, which puts fields in and turns one field into
+ * another.
  */
 export type FieldBlockHandle = Readonly<{
   update: (
@@ -55,46 +55,27 @@ export type FieldBlockHandle = Readonly<{
       }>
     >,
   ) => void;
-  /**
-   * Removes the block, with the keyboard back in the text unless `focus` is
-   * false.
-   */
-  remove: (options?: Readonly<{ focus?: boolean }>) => void;
   /** Selects the block, as a click on it does. */
   select: () => void;
-  /**
-   * Whether the block has nothing to keep: its question and hint are both
-   * empty and no input control is chosen for it.
-   */
-  isEmpty: () => boolean;
   /** Whether the block has a question or a hint. */
   hasText: () => boolean;
   /**
-   * The input control chosen for the field while it has no attribute, or
-   * `''` while none is chosen.
+   * Shows `message` under the field's input control: a refused write, to the
+   * attribute `variableId` that the field was just given, of the control
+   * chosen for the field before it.
    */
-  control: () => string;
-  /**
-   * Opens the field's shelf on its input control with `message`: a refused
-   * write of the control chosen for the field before its attribute.
-   */
-  showControlRefusal: (message: string) => void;
-  element: () => HTMLElement | null;
-  /**
-   * Opens the field's attribute list in its shelf after the field is put in,
-   * from the toolbar or with Mod-Shift-F.
-   */
-  openPicker: () => void;
+  showControlRefusal: (variableId: string, message: string) => void;
 }>;
 
-/** Which field's attribute list is open, in the field's shelf. */
-export type FieldPickerTarget = Readonly<{
+/** Which field's settings are open, under the field. */
+type OpenFieldSettings = Readonly<{
   fieldId: string;
   /**
-   * The field has an attribute that the codebook no longer has, and another
-   * is chosen for it. Dismissing the list leaves the field as it is.
+   * The settings opened by themselves as the field was put in, from the
+   * toolbar or with Mod-Shift-F: once they close, the keyboard goes to the
+   * field's question.
    */
-  repair?: true;
+  justPutIn: boolean;
 }>;
 
 /** What the attributes a form cannot collect are refused with, by its host. */
@@ -114,11 +95,12 @@ export type FormAttributeRules = Readonly<{
 /**
  * What a stage editor's form editor adds: whose codebook the form collects
  * into, and what the fields' settings read and write. Each field's question
- * and hint are typed in its block, and its settings open beside it.
+ * and hint are typed in its block, and its settings open
+ * under it.
  */
 export type FormDocumentStageEnvironment = Readonly<{
   kind: 'stage';
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   protocolContext: ProtocolBuilderProtocolContext;
   /** The id of the stage being edited. */
   stageId: string;
@@ -151,8 +133,8 @@ export type FormDocumentEditingEnvironment =
 
 /**
  * Everything the views inside the form editor read: the form's fields, the
- * language being edited, the attribute picker, and where the form is
- * written (`editing`).
+ * language being edited, the field whose settings are open, and where the
+ * form is written (`editing`).
  */
 export type FormDocumentEnvironment = Readonly<{
   /** The subject's attributes, with the stage's codebook changes laid over. */
@@ -166,32 +148,34 @@ export type FormDocumentEnvironment = Readonly<{
   content: Readonly<Record<string, string>>;
   editable: boolean;
   registerBlock: (fieldId: string, handle: FieldBlockHandle) => () => void;
-  openPicker: (target: FieldPickerTarget) => void;
+  /** Opens the settings of the field `fieldId`. */
+  openSettings: (fieldId: string) => void;
   /**
-   * Closes the attribute list, with the keyboard back in the text if
-   * `focus`.
+   * Closes the settings that are open, with the keyboard back in the text
+   * if `focusText`.
    */
-  closePicker: (focus: Readonly<{ focus: boolean }>) => void;
-  /** The attribute list that is open, if any. */
-  picking: FieldPickerTarget | undefined;
+  closeSettings: (options: Readonly<{ focusText: boolean }>) => void;
+  /** The settings that are open, if any. */
+  settings: OpenFieldSettings | undefined;
   /** A field is being put in (see `FormDocumentStageEditing.onFieldStarted`). */
   startField: (fieldId: string) => void;
   /**
    * Shows a refused write of the input control chosen for the field
-   * `fieldId` before its attribute, in the list of input controls of the
-   * field's block as it is drawn now.
+   * `fieldId` before its attribute, `variableId`, under the input control of the field's
+   * block as it is drawn now.
    */
-  showControlRefusal: (fieldId: string, message: string) => void;
-  /**
-   * Makes the block `handle` the form's field `fieldId`, which collects
-   * `variable`, with its question and hint in this language where the block
-   * contains them.
-   */
-  takeField: (
-    handle: FieldBlockHandle,
+  showControlRefusal: (
     fieldId: string,
-    variable: string,
+    variableId: string,
+    message: string,
   ) => void;
+  /**
+   * Makes the block of the field `from` the form's field `fieldId`, which
+   * collects `variable`, with its question and hint in this language where
+   * the block contains them. Settings that are open stay open, for that
+   * field.
+   */
+  takeField: (from: string, fieldId: string, variable: string) => void;
   /** What the form's text can show, for drawing the fields' questions. */
   site: DynamicMessageSite;
   editing: FormDocumentEditingEnvironment;
@@ -233,13 +217,13 @@ export function useFormStageEnvironment(): FormDocumentStageEnvironment {
 }
 
 /**
- * The entity under which the field picker of a form about `subject` lists
- * its attributes, as the Insert attribute menu names it (Participant, Node,
+ * The entity under which the settings of a field in a form about `subject`
+ * list its attributes, as the Insert attribute menu names it (Ego, Node,
  * Edge), with the node type's colour where `codebook` is given.
  */
 const subjectHeading = (
   intl: IntlShape,
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   codebook: Readonly<Codebook> | undefined,
 ): NonNullable<VariablePickerGroup['entity']> => {
   if (subject?.entity === 'ego') return entityHeading(intl, 'ego', undefined);
@@ -252,15 +236,6 @@ export const roleMapFor = (
   protocolContext: ProtocolBuilderProtocolContext,
   answeredFor: string | undefined,
 ): VariableRoleMap => buildVariableRoleMap(protocolContext, answeredFor);
-
-/**
- * Where every field picker of a form (a new field's list and the Attribute
- * picker in a field's settings) lists an attribute that cannot be chosen:
- * after those that can, under "Not available here", with its reason shown
- * once it is chosen. One value, so that the two pickers of the same choice
- * cannot differ.
- */
-export const FIELD_PICKER_UNAVAILABLE_DISPLAY = 'grouped' as const;
 
 /**
  * The attributes that a field of the form can collect, as one group of the
@@ -284,7 +259,7 @@ export const fieldAttributeGroup = ({
   control,
 }: Readonly<{
   intl: IntlShape;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The protocol's codebook, for the colour of the node type's heading. */
   codebook: Readonly<Codebook> | undefined;
   variables: Readonly<Variables>;

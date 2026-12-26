@@ -7,6 +7,7 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import type { RowPreviewProps } from '../../../form/rowDialog.tsx';
@@ -18,7 +19,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
@@ -30,9 +30,6 @@ const FAMILY_GENDER = fixtureVariableId(
   { entity: 'node', typeName: 'family member' },
   'genderIdentity',
 );
-
-/** Copy in the fixture protocol's only language, as schema 9 holds it. */
-const en = (text: string) => ({ 'en-US': text });
 
 /**
  * A family's own section for one nested behaviour.
@@ -126,7 +123,7 @@ const narrativeHoldingNonDefault = {
   id: fixtureStageId('narrative-1'),
   type: 'Narrative' as const,
   fields: {
-    label: en('Narrative'),
+    label: 'Narrative',
     subject: { entity: 'node', types: [PERSON] },
     behaviours: { allowRepositioning: true, automaticLayout: false },
     presets: [],

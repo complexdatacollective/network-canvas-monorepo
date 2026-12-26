@@ -299,73 +299,37 @@
     "defaultMessage": "Select All",
     "description": "Button selecting every option in a faceted filter."
   },
-  "frescoUi.feedbackDialog.audienceForum": {
-    "defaultMessage": "Community forum",
-    "description": "Option in the feedback dialog: the feedback is posted publicly on the Network Canvas community forum."
-  },
-  "frescoUi.feedbackDialog.audienceHint": {
-    "defaultMessage": "Post on the <link>community forum</link> to report a problem, suggest an idea, or get help from other researchers. If you’d rather not post publicly, you can send your feedback privately to our team instead. The forum opens in a new tab with a draft of your post. Posting it needs a forum account.",
-    "description": "Hint under the \"Who should see it?\" switch in the feedback dialog, shown whichever option is chosen. It explains the two choices: posting the feedback publicly on the Network Canvas community forum, a discussion website for researchers who use the software, or sending it privately to the Network Canvas team. The last two sentences say what happens when the user posts on the forum: a new browser tab opens on the forum with their post already filled in, and they need an account on the forum to publish it. The words inside <link> link to the forum, opening it in a new tab."
-  },
-  "frescoUi.feedbackDialog.audienceLabel": {
-    "defaultMessage": "Who should see it?",
-    "description": "Label of the switch in the feedback dialog between sending the feedback privately to the Network Canvas team and posting it publicly on the community forum."
-  },
-  "frescoUi.feedbackDialog.audienceTeam": {
-    "defaultMessage": "Our team",
-    "description": "Option in the feedback dialog: the feedback goes privately to the Network Canvas team. \"Our\" is the team that makes the application."
-  },
-  "frescoUi.feedbackDialog.continueOnForum": {
-    "defaultMessage": "Continue on the forum",
-    "description": "Button in the feedback dialog that opens the community forum in a new tab, with the feedback filled in as a new topic for the user to post."
-  },
   "frescoUi.feedbackDialog.description": {
     "defaultMessage": "This project depends on ideas and feedback from our users. If you have a suggestion for how the software could be improved, please share it with us. Thank you for your time!",
-    "description": "Text under the title of the feedback dialog, inviting the user to suggest how the Network Canvas software could be improved. \"This project\" is Network Canvas; \"our users\" are the researchers who use it."
+    "description": "Text under the title of the feedback form, inviting the user to suggest how the Network Canvas software could be improved. \"This project\" is Network Canvas; \"our users\" are the researchers who use it."
   },
   "frescoUi.feedbackDialog.emailHint": {
     "defaultMessage": "If you would like us to contact you about your feedback, please provide your email address. Anonymous feedback is also welcome.",
-    "description": "Hint under the email field in the feedback dialog. \"Us\" is the Network Canvas team. The field may be left empty: without an email address the team cannot tell who sent the feedback."
+    "description": "Hint under the email field in the feedback form. \"Us\" is the Network Canvas team. The field may be left empty: without an email address the team cannot tell who sent the feedback."
   },
   "frescoUi.feedbackDialog.emailLabel": {
     "defaultMessage": "Email",
-    "description": "Label of the field in the feedback dialog, shown when the feedback goes privately to the Network Canvas team, where the user may leave their email address so that the team can contact them. The field may be left empty."
+    "description": "Label of the field in the feedback form where the user may leave their email address so that the Network Canvas team can contact them. The field may be left empty."
   },
   "frescoUi.feedbackDialog.feedbackLabel": {
     "defaultMessage": "Your feedback",
-    "description": "Label of the large text box in the feedback dialog where the user writes feedback for the Network Canvas team. It can hold lists and bold or italic text."
+    "description": "Label of the large text box in the feedback form where the user writes feedback for the Network Canvas team. It can hold lists and bold or italic text."
   },
   "frescoUi.feedbackDialog.feedbackPlaceholder": {
     "defaultMessage": "Describe the problem, idea or question…",
-    "description": "Placeholder text in the empty text box where the user writes their feedback or forum post."
-  },
-  "frescoUi.feedbackDialog.postLabel": {
-    "defaultMessage": "Your post",
-    "description": "Label of the large text box in the feedback dialog, when the user is posting on the community forum, where they write the body of their forum post. It can hold lists and bold or italic text."
-  },
-  "frescoUi.feedbackDialog.postTitleLabel": {
-    "defaultMessage": "Post title",
-    "description": "Label of the field for the title of the new topic, shown when the user is posting on the community forum."
-  },
-  "frescoUi.feedbackDialog.postTitlePlaceholder": {
-    "defaultMessage": "A short summary",
-    "description": "Placeholder text in the empty \"Post title\" field."
-  },
-  "frescoUi.feedbackDialog.postTooLongForForum": {
-    "defaultMessage": "Your post is too long to send to the forum. Shorten it, or send it privately to our team instead.",
-    "description": "Error under the text box in the feedback dialog, shown when the user is posting on the community forum and the title and post together are too long for the forum to open as a draft in a new tab. Text in some languages, such as Arabic or Chinese, reaches this limit sooner. \"Our team\" is the Network Canvas team; the user can switch the dialog to send the feedback to the team privately, which has no such limit."
+    "description": "Placeholder text in the empty text box where the user writes their feedback."
   },
   "frescoUi.feedbackDialog.send": {
     "defaultMessage": "Send to our team",
-    "description": "Button in the feedback dialog that sends the feedback privately to the Network Canvas team."
+    "description": "Button in the feedback form that sends the feedback privately to the Network Canvas team."
   },
   "frescoUi.feedbackDialog.thanks": {
     "defaultMessage": "Thanks for your feedback. It has been sent to our team.",
-    "description": "Notification shown once the feedback has been sent to the Network Canvas team. The feedback dialog closes when it appears."
+    "description": "Notification shown once the feedback has been sent to the Network Canvas team. The feedback form closes when it appears."
   },
   "frescoUi.feedbackDialog.title": {
     "defaultMessage": "Share feedback",
-    "description": "Title of the dialog in which the user writes feedback about the application, sent privately to the Network Canvas team or posted publicly on the community forum."
+    "description": "Title of the popup in which the user writes feedback about the application, which is sent privately to the Network Canvas team."
   },
   "frescoUi.feedbackDialog.trigger": {
     "defaultMessage": "Feedback",
@@ -635,13 +599,45 @@
     "defaultMessage": "Weak",
     "description": "Password strength rating shown beside the meter."
   },
+  "frescoUi.richTextEditor.addLink": {
+    "defaultMessage": "Add link",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text a link."
+  },
   "frescoUi.richTextEditor.applyLinkShort": {
     "defaultMessage": "Apply",
     "description": "Visible label of the link popover button applying the link."
   },
+  "frescoUi.richTextEditor.audio": {
+    "defaultMessage": "Audio",
+    "description": "Item of the rich text editor’s Insert menu, which adds a sound recording."
+  },
+  "frescoUi.richTextEditor.audioDescription": {
+    "defaultMessage": "Add a sound recording, such as the instructions read aloud.",
+    "description": "What “Audio” does, under its name in the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.bold": {
+    "defaultMessage": "Bold",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text bold."
+  },
+  "frescoUi.richTextEditor.bulletList": {
+    "defaultMessage": "Bullet list",
+    "description": "Item of the rich text editor’s menu of lists."
+  },
+  "frescoUi.richTextEditor.editLink": {
+    "defaultMessage": "Edit link",
+    "description": "Name and tooltip of the rich text editor’s link button while the caret is in a link."
+  },
+  "frescoUi.richTextEditor.emoji": {
+    "defaultMessage": "Emoji",
+    "description": "Item of the rich text editor’s Insert menu, which opens a searchable menu of emoji."
+  },
+  "frescoUi.richTextEditor.emojiDescription": {
+    "defaultMessage": "Add an emoji to the text, such as a smiley face in a welcome message.",
+    "description": "What “Emoji” does, under its name in the rich text editor’s Insert menu."
+  },
   "frescoUi.richTextEditor.emojiMenu": {
     "defaultMessage": "Insert emoji",
-    "description": "Accessible name and tooltip of the toolbar button in the rich text editor that opens a searchable menu of emoji to insert into the text. Also names the menu."
+    "description": "Accessible name of the searchable menu of emoji that the Emoji item of the rich text editor’s Insert menu opens."
   },
   "frescoUi.richTextEditor.emojiMenuNoMatches": {
     "defaultMessage": "Nothing matches your search.",
@@ -653,7 +649,39 @@
   },
   "frescoUi.richTextEditor.emptyVersion": {
     "defaultMessage": "Shows nothing",
-    "description": "Muted hint shown inside an empty version of a piece of text, such as the version shown when a participant’s name is not known. An empty version is allowed: in that case nothing is shown in its place. The hint is not part of the text."
+    "description": "Muted hint shown inside an empty case of conditional text, such as the case for a participant’s name that is not known. An empty case is allowed: nothing is shown in its place when it applies. The hint is not part of the text."
+  },
+  "frescoUi.richTextEditor.horizontalLine": {
+    "defaultMessage": "Horizontal line",
+    "description": "Item of the rich text editor’s Insert menu, which adds a line across the page between two paragraphs."
+  },
+  "frescoUi.richTextEditor.horizontalLineDescription": {
+    "defaultMessage": "Draw a line across the page, such as between two topics.",
+    "description": "What “Horizontal line” does, under its name in the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.image": {
+    "defaultMessage": "Image",
+    "description": "Item of the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.imageDescription": {
+    "defaultMessage": "Show a picture, such as a diagram that helps to explain the instructions.",
+    "description": "What “Image” does, under its name in the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.insert": {
+    "defaultMessage": "Insert",
+    "description": "Label and tooltip of the rich text editor toolbar button that opens a menu of what can be added to the text, such as a question, an image or an emoji."
+  },
+  "frescoUi.richTextEditor.insertNotHere": {
+    "defaultMessage": "{place, select, list {This cannot be added to a list.} lines {This cannot be added while more than one line is selected.} other {This cannot be added at the current position in the text.}}",
+    "description": "Shown under the name of an item in the rich text editor’s Insert menu (such as a field, a horizontal line or an image) while the item is off, in place of what the item does. {place} is where the caret is: a list, a selection of more than one line, or anywhere else."
+  },
+  "frescoUi.richTextEditor.italic": {
+    "defaultMessage": "Italic",
+    "description": "Name and tooltip of the rich text editor toolbar button that makes the selected text italic."
+  },
+  "frescoUi.richTextEditor.linkNotHere": {
+    "defaultMessage": "{place, select, question {A question cannot contain a link.} hint {A hint cannot contain a link.} other {A link cannot be added at the current position in the text.}}",
+    "description": "Reason in the tooltip of the link button while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
   },
   "frescoUi.richTextEditor.linkUrlLabel": {
     "defaultMessage": "Link URL",
@@ -663,17 +691,85 @@
     "defaultMessage": "https://example.com",
     "description": "Example URL shown as the placeholder of the link popover input."
   },
+  "frescoUi.richTextEditor.list": {
+    "defaultMessage": "List",
+    "description": "Name and tooltip of the rich text editor toolbar button that opens a menu of the kinds of list: a bullet list or a numbered list."
+  },
+  "frescoUi.richTextEditor.listNotHere": {
+    "defaultMessage": "{place, select, question {A question cannot contain a list.} hint {A hint cannot contain a list.} other {A list cannot be added at the current position in the text.}}",
+    "description": "Reason in the tooltip of the list button while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
+  },
+  "frescoUi.richTextEditor.more": {
+    "defaultMessage": "More",
+    "description": "Name and tooltip of the rich text editor toolbar button that opens a menu of the controls that do not fit in a narrow toolbar."
+  },
+  "frescoUi.richTextEditor.notHere": {
+    "defaultMessage": "This is not available at the current position in the text.",
+    "description": "Reason in the tooltip of a rich text editor toolbar button that cannot be used where the caret is."
+  },
+  "frescoUi.richTextEditor.nothingToRedo": {
+    "defaultMessage": "There is nothing to redo.",
+    "description": "Reason in the tooltip of the Redo button while it is off."
+  },
+  "frescoUi.richTextEditor.nothingToUndo": {
+    "defaultMessage": "There is nothing to undo.",
+    "description": "Reason in the tooltip of the Undo button while it is off."
+  },
+  "frescoUi.richTextEditor.numberedList": {
+    "defaultMessage": "Numbered list",
+    "description": "Item of the rich text editor’s menu of lists."
+  },
+  "frescoUi.richTextEditor.redo": {
+    "defaultMessage": "Redo",
+    "description": "Name and tooltip of the rich text editor’s Redo button."
+  },
   "frescoUi.richTextEditor.removeLinkShort": {
     "defaultMessage": "Remove",
     "description": "Visible label of the link popover button removing the link."
+  },
+  "frescoUi.richTextEditor.textStyle": {
+    "defaultMessage": "Text style",
+    "description": "Tooltip of the rich text editor toolbar control that chooses whether the line is a paragraph or a heading."
   },
   "frescoUi.richTextEditor.textStyleHeading": {
     "defaultMessage": "Heading {level}",
     "description": "Choice in the rich text editor toolbar’s list of text styles, and what the list shows while the line the caret is in is a heading. {level} is the heading’s level, a number from 1 (the largest) to 4."
   },
+  "frescoUi.richTextEditor.textStyleHint": {
+    "defaultMessage": "Hint",
+    "description": "What the rich text editor toolbar’s text style control shows while the caret is in the hint of a form field, whose text style cannot be changed."
+  },
+  "frescoUi.richTextEditor.textStyleNotHere": {
+    "defaultMessage": "{place, select, question {The text style of a question cannot be changed.} hint {The text style of a hint cannot be changed.} other {The text style cannot be changed at the current position in the text.}}",
+    "description": "Reason in the tooltip of the text style control while it is off. {place} is where the caret is: the question of a form field, its hint, or anywhere else."
+  },
   "frescoUi.richTextEditor.textStyleParagraph": {
     "defaultMessage": "Paragraph",
     "description": "Choice in the rich text editor toolbar’s list of text styles, and what the list shows while the line the caret is in is ordinary text rather than a heading."
+  },
+  "frescoUi.richTextEditor.textStyleQuestion": {
+    "defaultMessage": "Question",
+    "description": "What the rich text editor toolbar’s text style control shows while the caret is in the question of a form field, whose text style cannot be changed."
+  },
+  "frescoUi.richTextEditor.undo": {
+    "defaultMessage": "Undo",
+    "description": "Name and tooltip of the rich text editor’s Undo button."
+  },
+  "frescoUi.richTextEditor.versionShowsNothing": {
+    "defaultMessage": "nothing",
+    "description": "Stands for a case of conditional text that has no words, among the words of its other cases, in the element that shows the conditional text in a sentence (“friend / nothing”), in an editor or in a read-only summary of the text, and in its tooltip (“Otherwise: nothing”). Lowercase, as it is read among the words of the text."
+  },
+  "frescoUi.richTextEditor.versionWithWords": {
+    "defaultMessage": "{label}: {words}",
+    "description": "One line of the tooltip of conditional text. label is the case, such as “If Age is at least 18” or “Otherwise”. words is what the participant sees in that case."
+  },
+  "frescoUi.richTextEditor.video": {
+    "defaultMessage": "Video",
+    "description": "Item of the rich text editor’s Insert menu."
+  },
+  "frescoUi.richTextEditor.videoDescription": {
+    "defaultMessage": "Show a video, such as a demonstration of a task.",
+    "description": "What “Video” does, under its name in the rich text editor’s Insert menu."
   },
   "frescoUi.selectAllHeader.deselectAll": {
     "defaultMessage": "Deselect all",

@@ -1,30 +1,16 @@
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 import {
   getSingleStageNodeType,
-  type LocalizedString,
   type Stage,
 } from '@codaco/protocol-validation';
 
-import {
-  stageNumber,
-  stagePlacement,
-} from '../../../fields/stageDestination.ts';
+import { stagePlacement } from '../../../fields/stageDestination.ts';
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
 
-export type SourceStageOption = Readonly<{
+type SourceStageOption = Readonly<{
   value: string;
-  /** The stage's own name, in every language it is written in. */
-  label: LocalizedString;
-  /**
-   * The number the researcher will see against this stage once the stage
-   * being edited exists, counting from one.
-   *
-   * A stage label is required to be non-empty and is not required to be
-   * unique, and the host proposes the same name for every stage of an
-   * interface — so two Family Pedigree stages read identically in a list of
-   * their names alone. Numbered, they cannot; the same fact, and the same
-   * phrasing, as the skip-logic destination control.
-   */
-  position: number;
+  /** The stage's own name, which reads in its own direction. */
+  label: PresentationalText;
 }>;
 
 /**
@@ -55,7 +41,7 @@ export type SourceStageResolution = Readonly<{
    * Absent only for a source that has gone, which is the one case with no name
    * left to read.
    */
-  chosenLabel?: LocalizedString;
+  chosenLabel?: string;
 }>;
 
 /**
@@ -92,20 +78,13 @@ export function resolveSourceStages(
   const stages = context.orderedStages;
   const placement = stagePlacement(stages, thisStageId, position);
 
-  const options = stages.slice(0, placement.index).flatMap((stage, index) =>
-    isPedigree(stage)
-      ? [
-          {
-            value: stage.id,
-            label: stage.label,
-            // Numbered as the destination control numbers stages, so the
-            // two read the same: these all precede the stage being edited,
-            // so a new stage inserted after them does not move them.
-            position: stageNumber(index, placement),
-          },
-        ]
-      : [],
-  );
+  const options = stages
+    .slice(0, placement.index)
+    .flatMap((stage): SourceStageOption[] =>
+      isPedigree(stage)
+        ? [{ value: stage.id, label: { text: stage.label, dir: 'auto' } }]
+        : [],
+    );
 
   if (typeof currentSourceStageId !== 'string' || currentSourceStageId === '') {
     return { options, problem: null };

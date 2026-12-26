@@ -1,7 +1,6 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -15,7 +14,10 @@ import {
 } from '../../../DropdownMenu';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
+import type { CaretPlace } from './caretPlace';
 import { ToolbarButton } from './EditorToolbar';
+import { toolbarMessages } from './toolbarMessages';
+import { TOOLBAR_MENU_PLACE, useMenuOverText } from './useMenuOverText';
 
 const messages = defineMessages({
   textStyleParagraph: {
@@ -29,6 +31,18 @@ const messages = defineMessages({
     defaultMessage: 'Heading {level}',
     description:
       'Choice in the rich text editor toolbar’s list of text styles, and what the list shows while the line the caret is in is a heading. {level} is the heading’s level, a number from 1 (the largest) to 4.',
+  },
+  textStyleQuestion: {
+    id: 'frescoUi.richTextEditor.textStyleQuestion',
+    defaultMessage: 'Question',
+    description:
+      'What the rich text editor toolbar’s text style control shows while the caret is in the question of a form field, whose text style cannot be changed.',
+  },
+  textStyleHint: {
+    id: 'frescoUi.richTextEditor.textStyleHint',
+    defaultMessage: 'Hint',
+    description:
+      'What the rich text editor toolbar’s text style control shows while the caret is in the hint of a form field, whose text style cannot be changed.',
   },
 });
 
@@ -57,6 +71,7 @@ const TEXT_STYLE_SAMPLES: Readonly<Record<TextStyle, string>> = {
 export function TextStyleMenu({
   levels,
   active,
+  place,
   unavailable,
   onPick,
 }: Readonly<{
@@ -68,6 +83,8 @@ export function TextStyleMenu({
    * levels were limited or outside the editor.
    */
   active: HeadingLevel | undefined;
+  /** Where the caret is: a question or a hint is named as what it is. */
+  place: CaretPlace;
   /** Nothing can be chosen: the list is closed, and its control disabled. */
   unavailable: boolean;
   /**
@@ -78,9 +95,7 @@ export function TextStyleMenu({
   onPick: (level: HeadingLevel | undefined) => boolean;
 }>) {
   const intl = useAppIntl();
-  const [open, setOpen] = useState(false);
-  // Whether the list is closing because a style was chosen.
-  const picked = useRef(false);
+  const { pick, finalFocus, ...menu } = useMenuOverText(unavailable);
 
   const labelOf = (style: TextStyle) =>
     style === 'paragraph'
@@ -94,15 +109,16 @@ export function TextStyleMenu({
   // as a larger heading than the field allows, which validation reports: the
   // control says what the line is, not what it could be made.
   const current: TextStyle = active ?? 'paragraph';
+  const isFieldText = place === 'question' || place === 'hint';
+  const shown =
+    place === 'question'
+      ? intl.formatMessage(messages.textStyleQuestion)
+      : place === 'hint'
+        ? intl.formatMessage(messages.textStyleHint)
+        : labelOf(current);
 
   return (
-    <DropdownMenu
-      // Closed with the field, like the other things its toolbar opens: a
-      // list left open over a field that cannot be edited would go on
-      // offering to change it.
-      open={open && !unavailable}
-      onOpenChange={setOpen}
-    >
+    <DropdownMenu {...menu}>
       <DropdownMenuTrigger
         disabled={unavailable}
         render={
@@ -110,8 +126,16 @@ export function TextStyleMenu({
           // where they are.
           <ToolbarButton
             look="labelled"
-            className="w-36 gap-1 px-3 [&>.lucide]:size-4"
+            className="w-36 min-w-0 gap-1 px-3 [&>.lucide]:size-4"
             disabled={unavailable}
+            tip={{
+              name: intl.formatMessage(toolbarMessages.textStyle),
+              ...(unavailable && {
+                reason: intl.formatMessage(toolbarMessages.textStyleNotHere, {
+                  place,
+                }),
+              }),
+            }}
           />
         }
       >
@@ -121,29 +145,17 @@ export function TextStyleMenu({
         {/* The style's name is the interface's words, as every labelled
             control's are (`ToolbarControl`). */}
         <span className="text-match-parent min-w-0 flex-1 truncate">
-          {labelOf(current)}
+          {shown}
         </span>
-        <ChevronDown aria-hidden />
+        {!isFieldText && <ChevronDown aria-hidden />}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        showArrow={false}
-        sideOffset={4}
-        finalFocus={() => {
-          const wasPicked = picked.current;
-          picked.current = false;
-          return !wasPicked;
-        }}
-      >
+      <DropdownMenuContent {...TOOLBAR_MENU_PLACE} finalFocus={finalFocus}>
         <DropdownMenuRadioGroup
           value={current}
           onValueChange={(value: unknown) => {
             const level = levels.find((each) => each === value);
             if (level === undefined && value !== 'paragraph') return;
-            // The caret goes back to the text, and the list closes without
-            // taking it for its button.
-            picked.current = true;
-            if (!onPick(level)) picked.current = false;
+            pick(() => onPick(level));
           }}
         >
           {styles.map((style) => (

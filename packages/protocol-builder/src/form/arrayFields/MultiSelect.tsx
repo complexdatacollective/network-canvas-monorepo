@@ -14,9 +14,15 @@ import ArrayField, {
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
-import { asLocalizedString } from '../../localization/localizedText.ts';
+import VariablePickerField, {
+  type VariablePickerOption,
+} from '../../fields/VariablePickerField.tsx';
+import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
+import type { RuleAttributeType } from '../../rules/operators.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import { DEFAULT_ITEM_LABEL } from './arrayMessages.ts';
 import { cellIssues, requiredCell } from './cellRules.ts';
@@ -37,6 +43,9 @@ const messages = defineMessages({
   },
 });
 
+/** Said by a list with no rows, whose caller has no words of its own for it. */
+export const emptyListMessage = messages.emptyState;
+
 // Row background reads `--rule-bg` so callers
 // can flip it without re-defining the row layout.
 //
@@ -49,8 +58,24 @@ const messages = defineMessages({
 export const MULTI_SELECT_RULE_CLASSES =
   'flex items-center py-5 bg-(--rule-bg) publish-colors text-white rounded z-1 transition-colors duration-300 ease-in-out';
 const MULTI_SELECT_CONTROL_CLASSES = 'flex grow-0 items-center gap-2 px-5';
-const MULTI_SELECT_OPTIONS_CLASSES = 'flex-1 flex items-center px-5';
-const MULTI_SELECT_OPTION_CLASSES = 'flex flex-1 items-start ms-5 first:ms-0';
+// The cells sit side by side while the row has room for each at its basis
+// width, and wrap onto a second line when it does not, so that a narrow row
+// stacks them with the attribute on top instead of squeezing both.
+const MULTI_SELECT_OPTIONS_CLASSES =
+  'flex min-w-0 flex-1 flex-wrap items-start gap-x-5 gap-y-4 px-5';
+const MULTI_SELECT_OPTION_CLASSES = 'flex min-w-0 grow basis-40 items-start';
+// An attribute pill shows an icon beside the name, so its column takes a
+// larger share of the row than a select or a text box beside it.
+const MULTI_SELECT_ATTRIBUTE_CLASSES =
+  'flex min-w-0 grow-2 basis-56 items-start';
+// A select is as wide as its longest choice, which is a short word such as
+// "Descending".
+const MULTI_SELECT_SELECT_CLASSES = 'flex flex-none items-start';
+// A localized cell has a language menu above its control when the protocol has
+// several languages, so its row gives every cell a line of its own.
+const MULTI_SELECT_STACKED_OPTIONS_CLASSES =
+  'flex min-w-0 flex-1 flex-col gap-y-4 px-5';
+const MULTI_SELECT_STACKED_OPTION_CLASSES = 'flex w-full min-w-0 items-start';
 
 // The input and the select are swapped in one `UnconnectedField` call, and a
 // union of the two cannot satisfy both prop shapes (the select requires
@@ -65,9 +90,10 @@ export type PropertyField = {
   fieldName: string;
   /**
    * `localizedInput` is participant-facing text, written in each of the
-   * protocol's languages; `input` is plain text.
+   * protocol's languages; `input` is plain text; `attribute` chooses an
+   * attribute with the attribute picker.
    */
-  control?: 'input' | 'localizedInput' | 'select';
+  control?: 'input' | 'localizedInput' | 'select' | 'attribute';
   /**
    * Visible text and accessible name of this column's control — REQUIRED, for
    * the reason `addButtonLabel` below is. It used to default to
@@ -81,11 +107,43 @@ export type PropertyField = {
 
 export type ItemValue = Record<string, unknown>;
 
+/**
+ * One choice of a select or attribute column. A select shows `disabled`
+ * choices greyed out; the attribute picker dims a choice with an
+ * `unavailableReason`, and shows the reason when it is chosen.
+ */
+export type ColumnOption = Readonly<{
+  value: string;
+  label: string;
+  disabled?: boolean;
+  type?: RuleAttributeType;
+  unavailableReason?: string;
+  /** A second line under the choice in the attribute picker. */
+  description?: string;
+}>;
+
 export type OptionGetter = (
   fieldName: string,
-  rowValues: unknown,
+  rowValues: Readonly<Record<string, unknown>>,
   allValues: unknown,
-) => Array<Record<string, unknown>>;
+) => readonly ColumnOption[];
+
+const selectOption = ({ value, label, disabled }: ColumnOption) =>
+  disabled === true ? { value, label, disabled } : { value, label };
+
+const pickerOption = ({
+  value,
+  label,
+  type,
+  unavailableReason,
+  description,
+}: ColumnOption): VariablePickerOption => ({
+  value,
+  label,
+  ...(type === undefined ? {} : { type }),
+  ...(unavailableReason === undefined ? {} : { unavailableReason }),
+  ...(description === undefined ? {} : { description }),
+});
 
 const readRows = (value: unknown): ItemValue[] =>
   Array.isArray(value)
@@ -229,6 +287,10 @@ function MultiSelectRow({
 }: ArrayFieldItemProps<ItemValue>) {
   const { arrayName, properties, options, allValues } = useMultiSelectContext();
   const { hasEdited, markEdited } = useEditedCells();
+  const localization = useProtocolLocalization();
+  const stacked =
+    (localization?.locales.length ?? 0) > 1 &&
+    properties.some(({ control }) => control === 'localizedInput');
   const interactionDisabled = disabled || readOnly;
   const rowValues = stripManagedProperties(item);
   // Bind field paths to the committed position, not the live (possibly
@@ -250,10 +312,20 @@ function MultiSelectRow({
     onUpdate?.({ ...reset, [property.fieldName]: value });
   };
 
+  // Level with the boxes beside them, below their labels. Stacked boxes are on
+  // several lines, so the controls are then in the middle of the row.
+  const controlClasses = cx(MULTI_SELECT_CONTROL_CLASSES, !stacked && 'mt-9');
+
   return (
-    <div className={`group ${MULTI_SELECT_RULE_CLASSES}`}>
+    <div
+      className={cx(
+        'group',
+        MULTI_SELECT_RULE_CLASSES,
+        !stacked && 'items-start',
+      )}
+    >
       {isSortable && (
-        <div className={MULTI_SELECT_CONTROL_CLASSES}>
+        <div className={controlClasses}>
           <ArrayFieldDragHandle
             dragControls={dragControls}
             index={index}
@@ -266,7 +338,13 @@ function MultiSelectRow({
         </div>
       )}
 
-      <div className={MULTI_SELECT_OPTIONS_CLASSES}>
+      <div
+        className={
+          stacked
+            ? MULTI_SELECT_STACKED_OPTIONS_CLASSES
+            : MULTI_SELECT_OPTIONS_CLASSES
+        }
+      >
         {properties.map(
           (
             {
@@ -288,7 +366,11 @@ function MultiSelectRow({
             if (control === 'localizedInput') {
               return (
                 <div
-                  className={MULTI_SELECT_OPTION_CLASSES}
+                  className={
+                    stacked
+                      ? MULTI_SELECT_STACKED_OPTION_CLASSES
+                      : MULTI_SELECT_OPTION_CLASSES
+                  }
                   key={propertyFieldName}
                 >
                   <UnconnectedField
@@ -310,9 +392,50 @@ function MultiSelectRow({
               );
             }
 
+            if (control === 'attribute') {
+              return (
+                <div
+                  className={
+                    stacked
+                      ? MULTI_SELECT_STACKED_OPTION_CLASSES
+                      : MULTI_SELECT_ATTRIBUTE_CLASSES
+                  }
+                  key={propertyFieldName}
+                >
+                  <UnconnectedField
+                    name={`${rowFieldName}.${propertyFieldName}`}
+                    label={label}
+                    component={VariablePickerField}
+                    options={options(
+                      propertyFieldName,
+                      rowValues,
+                      allValues,
+                    ).map(pickerOption)}
+                    value={
+                      typeof cellValue === 'string' ? cellValue : undefined
+                    }
+                    onChange={(value: unknown) => {
+                      markEdited(propertyFieldName, value, cellValue);
+                      handleChange(propertyIndex, value);
+                    }}
+                    errors={errors}
+                    showErrors={showErrors}
+                    aria-invalid={showErrors}
+                    disabled={interactionDisabled}
+                  />
+                </div>
+              );
+            }
+
             return (
               <div
-                className={MULTI_SELECT_OPTION_CLASSES}
+                className={cx(
+                  stacked && MULTI_SELECT_STACKED_OPTION_CLASSES,
+                  !stacked &&
+                    (control === 'select'
+                      ? MULTI_SELECT_SELECT_CLASSES
+                      : MULTI_SELECT_OPTION_CLASSES),
+                )}
                 key={propertyFieldName}
               >
                 <UnconnectedField
@@ -330,7 +453,7 @@ function MultiSelectRow({
                           propertyFieldName,
                           rowValues,
                           allValues,
-                        ),
+                        ).map(selectOption),
                       }
                     : {})}
                   value={cellValue}
@@ -348,10 +471,12 @@ function MultiSelectRow({
           },
         )}
       </div>
-      <div className={MULTI_SELECT_CONTROL_CLASSES}>
+      <div className={controlClasses}>
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
+          // As tall as the inputs that it is beside.
+          size="md"
           aria-label="Remove item"
           lang="en"
           color="destructive"

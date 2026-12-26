@@ -259,18 +259,65 @@ describe('ArrayField', () => {
     expect(item).not.toHaveAttribute('tabindex');
   });
 
-  /**
-   * A compact list sits among other settings, whose buttons are small and
-   * filled. A dashed outline with no fill made its add button the one button
-   * there that looked like a placeholder rather than an action.
-   */
-  it('gives a compact list a small filled add button', () => {
+  /** Every editable list is added to with the same button. */
+  it('gives a compact list the same add button as any other list', () => {
+    const { unmount } = renderField({ density: 'default' });
+    const usual = screen.getByRole('button', { name: 'Add Item' }).className;
+    unmount();
     renderField({ density: 'compact' });
 
+    expect(screen.getByRole('button', { name: 'Add Item' }).className).toBe(
+      usual,
+    );
+  });
+
+  it('draws the rows of a compact list on the same surface as any other list', () => {
+    const surfaceOf = (density: 'default' | 'compact') => {
+      const { unmount } = renderField({
+        density,
+        value: [{ id: 'a', label: 'Alpha' }],
+      });
+      const row = screen.getByTestId('item-Alpha').closest('li');
+      const background = row?.className.match(/bg-surface\S*/)?.[0];
+      unmount();
+      return background;
+    };
+
+    expect(surfaceOf('default')).toBe('bg-surface-accent');
+    expect(surfaceOf('compact')).toBe('bg-surface-accent');
+  });
+
+  it('draws the rows of a list inside an accent row one level deeper than the row', () => {
+    render(
+      <Surface series="accent">
+        <ArrayField<Item>
+          density="compact"
+          value={[{ id: 'a', label: 'Alpha' }]}
+          onChange={vi.fn()}
+          getId={(item) => item.id}
+          itemComponent={TestItem}
+        />
+      </Surface>,
+      { wrapper: DialogProvider },
+    );
+
+    expect(screen.getByTestId('item-Alpha').closest('li')).toHaveClass(
+      'bg-surface-accent-1',
+    );
+  });
+
+  it('draws plain rows and their add button as text, on no surface of their own', () => {
+    renderField({
+      density: 'compact',
+      plainRows: true,
+      value: [{ id: 'a', label: 'Alpha' }],
+    });
+
+    const row = screen.getByTestId('item-Alpha').closest('li');
+    expect(row?.className).not.toMatch(/bg-surface/);
     const add = screen.getByRole('button', { name: 'Add Item' });
-    expect(add).not.toHaveClass('border-dashed');
-    // Filled, as a default button is, and raised off the surface.
-    expect(add).toHaveClass('bg-(--component-text)', 'elevation-low');
+    expect(add).toHaveClass('text-current');
+    expect(add).not.toHaveClass('bg-(--component-text)');
   });
 
   it('keeps draft additions out of onChange until they are saved', async () => {

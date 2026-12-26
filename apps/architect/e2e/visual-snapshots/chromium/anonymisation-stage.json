@@ -3,8 +3,6 @@
     "en": "# Protecting Your Privacy\n\nEnter your passphrase below, then continue."
   },
   "id": "id-1",
-  "label": {
-    "en": "Anonymise Your Data"
-  },
+  "label": "Anonymise Your Data",
   "type": "Anonymisation"
 }

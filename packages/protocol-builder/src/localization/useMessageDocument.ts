@@ -80,7 +80,8 @@ type Written = Readonly<{
  * again, so that a round trip never rewrites what the researcher is typing.
  *
  * The editor's document can contain structure that the stored text cannot,
- * such as the empty paragraph left by pressing Enter twice to leave a list.
+ * such as an empty paragraph at the end, left by pressing Enter to start a
+ * new line.
  * Opening the stored text again drops it, and the editor applies the
  * document that it is given as soon as it loses focus: the text would lose a
  * line, and the click that caused the blur would land on whatever moved under

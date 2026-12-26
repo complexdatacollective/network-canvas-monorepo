@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { defineAppLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -20,10 +21,9 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { FieldTextInTable } from '../FieldTextInTable.tsx';
 import FormDocumentSection from '../FormDocumentSection.tsx';
-import { blockFor, formEditor } from './formDocumentTesting.ts';
+import { blockFor, formEditor, selectField } from './formDocumentTesting.ts';
 
 const FIXTURE = loadFixtureStage('alter-form-1');
 const DRAFT_FIELD = testId('field/draft');
@@ -81,10 +81,13 @@ describe('the interface’s words in a form written in another language', () => 
     const editor = await formEditor();
     expect(languageOf(editor)).toEqual({ lang: 'ar', dir: 'rtl' });
 
+    // Selected in turn, as a field shows its tab while it is selected.
+    await selectField(harness, editor, DRAFT_FIELD);
     const draft = blockFor(editor, DRAFT_FIELD);
     for (const words of ['Choose an attribute', 'Choose an input control']) {
       expect(languageOf(await within(draft, words))).toEqual(ENGLISH);
     }
+    await selectField(harness, editor, DELETED_FIELD);
     const deleted = blockFor(editor, DELETED_FIELD);
     expect(languageOf(await within(deleted, 'Deleted attribute'))).toEqual(
       ENGLISH,
@@ -121,13 +124,12 @@ const IN_PERSON = fixtureOptionId(PERSON_OWNER, 'contactType', 'in_person');
 const IN_PERSON_LABEL = 'شخصيا، كل يوم.';
 
 /*
- * The label of a version of a logic block is in the interface's words, but
- * the version for an answer is called by the answer's label, which is the
- * protocol's words: those keep the language and direction that the protocol
- * words them in.
+ * The caption of a case of a conditional section is a sentence in the interface's
+ * words. An answer in it is called by its label, which is the protocol's words:
+ * those keep their own direction.
  */
 describe('an answer’s label in a form written in another language', () => {
-  it('is in the protocol’s language in the label of its version', async () => {
+  it('is isolated in the caption of its case, which is in the interface’s language', async () => {
     const harness = renderStageEditor({
       stage: {
         ...FIXTURE,
@@ -174,25 +176,29 @@ describe('an answer’s label in a form written in another language', () => {
     });
     await harness.opened();
     const editor = await formEditor();
-    const branchLabel = (key: string) => {
-      const branch = editor.querySelector(
-        `[data-logic-branch-view][data-key="${key}"]`,
+    const caseLabel = (key: string) => {
+      const sectionCase = editor.querySelector(
+        `[data-section-case-view][data-key="${key}"]`,
       );
-      const label = branch?.querySelector('[contenteditable="false"] > span');
+      const label = sectionCase?.querySelector('[data-logic-caption] > [lang]');
       if (label === null || label === undefined) {
-        throw new Error(`The block has no version "${key}".`);
+        throw new Error(`The section has no case "${key}".`);
       }
       return label;
     };
 
     const answer = await waitFor(() => {
-      const label = branchLabel(optionCaseKey(IN_PERSON));
+      const label = caseLabel(optionCaseKey(IN_PERSON));
       expect(label).toHaveTextContent(IN_PERSON_LABEL);
       return label;
     });
-    expect(languageOf(answer)).toEqual({ lang: 'ar', dir: 'rtl' });
+    expect(languageOf(answer)).toEqual(ENGLISH);
+    // In the direction of its own words, inside the English ones.
+    const label = answer.querySelector('[data-rule-part="value"]');
+    expect(label).toHaveTextContent(IN_PERSON_LABEL);
+    expect(label?.closest('bdi')).toHaveAttribute('dir', 'rtl');
     // The interface's words beside it stay in the interface's language.
-    const other = branchLabel(OTHERWISE_VERSION);
+    const other = caseLabel(OTHERWISE_VERSION);
     expect(other).toHaveTextContent('Any other answer');
     expect(languageOf(other)).toEqual(ENGLISH);
   });

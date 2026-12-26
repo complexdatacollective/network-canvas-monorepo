@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  dynamicValueNameFor,
+  type Functions,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
 import {
@@ -99,7 +101,7 @@ describe('getNetworkNodesForPrompt', () => {
     const nameGenerator = (stage: string) => ({
       id: testId(stage),
       type: 'NameGeneratorQuickAdd' as const,
-      label: { en: stage },
+      label: stage,
       subject: { entity: 'node' as const, types: [PERSON] },
       quickAdd: asEntityAttributeReference(NAME),
       prompts: [{ id: testId(`${stage}-prompt`), text: { en: stage } }],
@@ -171,7 +173,7 @@ describe('getNetworkNodesForType', () => {
   ): CurrentProtocol['stages'][number] => ({
     id: testId('people'),
     type: 'NameGeneratorQuickAdd',
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types },
     quickAdd: asEntityAttributeReference(NAME),
     prompts: [{ id: testId('people-prompt'), text: { en: 'People' } }],
@@ -181,7 +183,7 @@ describe('getNetworkNodesForType', () => {
   ): CurrentProtocol['stages'][number] => ({
     id: testId('composer'),
     type: 'NetworkComposer',
-    label: { en: 'Compose' },
+    label: 'Compose',
     layout: testVariableId('layout'),
     background: { concentricCircles: 1 },
     nodes: types.map((type) => ({
@@ -335,7 +337,7 @@ describe('stage filter rules naming a layout', () => {
         {
           id: testId('placed-form'),
           type: 'AlterForm',
-          label: { en: 'Placed people' },
+          label: 'Placed people',
           subject: { entity: 'node', types: [PERSON] },
           filter: {
             join: 'AND',
@@ -412,6 +414,7 @@ describe('stage filters on a Sociogram showing two node types', () => {
         { type: 'Sociogram' }
       >['filter']
     >['rules'][number],
+    functions?: Functions,
   ) => {
     const protocolState: ProtocolPayload = {
       id: 'protocol',
@@ -450,11 +453,12 @@ describe('stage filters on a Sociogram showing two node types', () => {
         {
           id: testId('map'),
           type: 'Sociogram',
-          label: { en: 'Map' },
+          label: 'Map',
           subject: { entity: 'node', types: [PERSON, PET] },
           layout: LAYOUT,
           background: { concentricCircles: 3 },
           filter: { join: 'AND', rules: [rule] },
+          functions,
           prompts: [{ id: testId('place'), text: { en: 'Place' } }],
         },
       ] satisfies CurrentProtocol['stages'],
@@ -520,6 +524,38 @@ describe('stage filters on a Sociogram showing two node types', () => {
         }),
       ),
     ).toEqual(['alex', 'sam']);
+  });
+
+  it('a function of the stage is worked out for each node', () => {
+    const FIRST_LETTER = testId('function first letter');
+    expect(
+      shown(
+        storeWithFilter(
+          {
+            id: testId('starts-with-s'),
+            type: 'function',
+            options: {
+              function: FIRST_LETTER,
+              operator: 'EXACTLY',
+              value: 'S',
+            },
+          },
+          {
+            [FIRST_LETTER]: {
+              function: 'firstLetters',
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: NAME,
+                }),
+              },
+              count: { number: 1 },
+            },
+          },
+        ),
+      ),
+    ).toEqual(['sam']);
   });
 
   it('an edge rule keeps both ends of a directed edge', () => {

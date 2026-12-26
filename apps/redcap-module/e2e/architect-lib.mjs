@@ -177,7 +177,7 @@ async function confirmSubjectChange(frame) {
 
 export async function selectOrCreateNodeType(frame, name) {
   const picker = frame.getByRole('radiogroup', {
-    name: 'Node type',
+    name: 'Select a node type',
     exact: true,
   });
   await picker.waitFor();
@@ -187,9 +187,8 @@ export async function selectOrCreateNodeType(frame, name) {
     await confirmSubjectChange(frame);
     return;
   }
-  const create = 'Create new node type';
-  await frame.getByRole('button', { name: create }).click();
-  const dialog = frame.getByRole('dialog', { name: create });
+  await frame.getByRole('button', { name: 'Create new', exact: true }).click();
+  const dialog = frame.getByRole('dialog', { name: 'Create new node type' });
   await dialog.getByRole('textbox', { name: 'Node type name' }).fill(name);
   await dialog.getByRole('button', { name: 'Save entity' }).click();
   await confirmSubjectChange(frame);
@@ -205,14 +204,14 @@ async function chooseOrCreateAttribute(frame, fieldLocator, attributeName) {
   const win = frame.locator(SPOTLIGHT);
   await win.waitFor();
   await win
-    .getByRole('searchbox', { name: /^Find (?:or create )?an attribute$/ })
+    .getByRole('combobox', { name: /^Find (?:or create )?an attribute$/ })
     .fill(attributeName);
   const existing = win.getByRole('option', {
     name: attributeName,
     exact: true,
   });
   const create = win.getByRole('option', {
-    name: `Create new attribute called “${attributeName}”.`,
+    name: `Create “${attributeName}”`,
     exact: true,
   });
   await existing.or(create).first().waitFor();

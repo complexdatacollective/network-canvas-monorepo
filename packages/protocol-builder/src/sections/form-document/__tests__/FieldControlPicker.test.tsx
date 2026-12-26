@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import {
@@ -11,19 +12,20 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   blockFor,
   caretInQuestion,
   chooseControl,
-  controlPopup,
-  controlSelectIn,
+  closeFieldSettings,
   controlTriggerOf,
   deleteButtonOf,
   openControlList,
-  openControlPopup,
+  openFieldSettings,
   formEditor,
+  fieldSettings,
+  noFieldSettings,
+  selectField,
   settingsButtonOf,
 } from './formDocumentTesting.ts';
 
@@ -206,29 +208,31 @@ const openForm = async (
   return { harness, editor };
 };
 
-describe('the input control popup of a field with an attribute', () => {
-  it('opens from the control with the select showing the control in use, not the field’s settings', async () => {
+describe('the input control of a field with an attribute', () => {
+  it('opens the list of input controls, with the one in use selected, and not the field’s settings', async () => {
     const { harness, editor } = await openForm();
 
     expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
       'Input control: Text Input',
     );
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
+    const list = await openControlList(harness, editor, RELATIONSHIP_FIELD);
 
-    expect(controlSelectIn(popup)).toHaveTextContent('Text Input');
+    expect(list.getByRole('option', { name: 'Text Input' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await waitFor(() =>
       expect(blockFor(editor, RELATIONSHIP_FIELD)).toHaveAttribute(
         'data-selected',
       ),
     );
-    expect(screen.queryByRole('group', { name: 'Field settings' })).toBeNull();
+    noFieldSettings();
   });
 
   it('lists the controls of the attribute’s type, each described, and draws a preview of each', async () => {
     const { harness, editor } = await openForm();
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
 
-    const list = await openControlList(harness, popup);
+    const list = await openControlList(harness, editor, RELATIONSHIP_FIELD);
 
     const group = list.getByRole('group', { name: 'Text' });
     const options = within(group).getAllByRole('option');
@@ -251,11 +255,10 @@ describe('the input control popup of a field with an attribute', () => {
     ).not.toBeNull();
   });
 
-  it('writes the control chosen once, keeps the popup open, and draws the field with it', async () => {
+  it('writes the control chosen once, closes the list, and draws the field with it', async () => {
     const { harness, editor } = await openForm();
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
 
-    await chooseControl(harness, popup, 'Text Area');
+    await chooseControl(harness, editor, RELATIONSHIP_FIELD, 'Text Area');
 
     expect(controlWrites.calls).toEqual([[RELATIONSHIP, 'TextArea']]);
     await waitFor(() =>
@@ -265,10 +268,6 @@ describe('the input control popup of a field with an attribute', () => {
         ),
       ).not.toBeNull(),
     );
-    expect(
-      screen.getByRole('group', { name: 'Input control' }),
-    ).toBeInTheDocument();
-    expect(controlSelectIn(popup)).toHaveTextContent('Text Area');
     expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
       'Input control: Text Area',
     );
@@ -278,32 +277,63 @@ describe('the input control popup of a field with an attribute', () => {
     );
   });
 
-  it('shows a refused write under the select, which keeps the control in use', async () => {
+  it('shows a refused write under the control, and keeps the control in use', async () => {
     const { harness, editor } = await openForm();
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
     controlWrites.refusal = 'Robin is currently editing this attribute.';
 
-    await chooseControl(harness, popup, 'Text Area');
+    await chooseControl(harness, editor, RELATIONSHIP_FIELD, 'Text Area');
 
     expect(
-      await popup.findByText('Robin is currently editing this attribute.'),
-    ).toBeInTheDocument();
-    expect(controlSelectIn(popup)).toHaveAttribute('aria-invalid', 'true');
-    expect(controlSelectIn(popup)).toHaveTextContent('Text Input');
-    expect(
-      screen.getByRole('group', { name: 'Input control' }),
-    ).toBeInTheDocument();
+      await within(blockFor(editor, RELATIONSHIP_FIELD)).findByRole('alert'),
+    ).toHaveTextContent('Robin is currently editing this attribute.');
+    expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
+      'Input control: Text Input',
+    );
     expect(
       variableIn(harness.editorCodebook(), RELATIONSHIP).component,
     ).not.toBe('TextArea');
+
+    // The next choice takes the refusal away.
+    controlWrites.refusal = undefined;
+    await chooseControl(harness, editor, RELATIONSHIP_FIELD, 'Text Area');
+    await waitFor(() =>
+      expect(
+        within(blockFor(editor, RELATIONSHIP_FIELD)).queryByRole('alert'),
+      ).toBeNull(),
+    );
   });
 
-  it('has nothing under the select for a control without settings', async () => {
+  // A press elsewhere leaves the control: focus does not go back to it, so
+  // it no longer shows its focus ring.
+  it('closes its list for a press elsewhere on the page, which takes focus from the control', async () => {
     const { harness, editor } = await openForm();
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
+    const elsewhere = document.createElement('input');
+    document.body.append(elsewhere);
+    try {
+      await openControlList(harness, editor, RELATIONSHIP_FIELD);
 
-    expect(popup.getAllByRole('combobox')).toEqual([controlSelectIn(popup)]);
-    expect(popup.queryAllByRole('textbox')).toEqual([]);
+      await harness.user.click(elsewhere);
+
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      expect(elsewhere).toHaveFocus();
+      expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).not.toHaveFocus();
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  it('has no settings in the field’s settings when it is a control without any', async () => {
+    const { harness, editor } = await openForm();
+    const settings = await openFieldSettings(
+      harness,
+      editor,
+      RELATIONSHIP_FIELD,
+    );
+
+    expect(
+      settings.queryByRole('heading', { name: 'Control settings' }),
+    ).toBeNull();
+    expect(settings.queryAllByRole('textbox')).toEqual([]);
   });
 
   it('edits the end labels of a scale, writing each one that is complete', async () => {
@@ -314,13 +344,13 @@ describe('the input control popup of a field with an attribute', () => {
         prompt: { 'en-US': 'How close are you?' },
       },
     ]);
-    const popup = await openControlPopup(harness, editor, FEELING_FIELD);
+    const settings = await openFieldSettings(harness, editor, FEELING_FIELD);
 
-    const minimum = await popup.findByRole('textbox', {
+    const minimum = await settings.findByRole('textbox', {
       name: 'Minimum label',
     });
     expect(
-      popup.getByRole('textbox', { name: 'Maximum label' }),
+      settings.getByRole('textbox', { name: 'Maximum label' }),
     ).toBeInTheDocument();
     await harness.user.clear(minimum);
     await harness.user.type(minimum, 'Not close at all');
@@ -334,11 +364,11 @@ describe('the input control popup of a field with an attribute', () => {
 
     // An empty label is refused on screen and not written.
     await harness.user.clear(
-      popup.getByRole('textbox', { name: 'Maximum label' }),
+      settings.getByRole('textbox', { name: 'Maximum label' }),
     );
     await harness.user.tab();
     expect(
-      await popup.findByText('Write what the high end of the scale means.'),
+      await settings.findByText('Write what the high end of the scale means.'),
     ).toBeInTheDocument();
     expect(variableIn(harness.editorCodebook(), FEELING).parameters).toEqual({
       minLabel: { 'en-US': 'Not close at all' },
@@ -354,8 +384,8 @@ describe('the input control popup of a field with an attribute', () => {
         prompt: { 'en-US': 'How close are you?' },
       },
     ]);
-    const popup = await openControlPopup(harness, editor, FEELING_FIELD);
-    await popup.findByRole('textbox', { name: 'Minimum label' });
+    const settings = await openFieldSettings(harness, editor, FEELING_FIELD);
+    await settings.findByRole('textbox', { name: 'Minimum label' });
 
     reviseAttributes(harness, {
       [FEELING]: {
@@ -368,11 +398,11 @@ describe('the input control popup of a field with an attribute', () => {
     });
     await waitFor(() =>
       expect(
-        popup.getByRole('textbox', { name: 'Maximum label' }),
+        settings.getByRole('textbox', { name: 'Maximum label' }),
       ).toHaveTextContent('Closest of all'),
     );
 
-    const minimum = popup.getByRole('textbox', { name: 'Minimum label' });
+    const minimum = settings.getByRole('textbox', { name: 'Minimum label' });
     await harness.user.clear(minimum);
     await harness.user.type(minimum, 'Not close at all');
     await waitFor(() =>
@@ -391,7 +421,7 @@ describe('the input control popup of a field with an attribute', () => {
     });
   });
 
-  it('sets a date picker’s resolution, with the earliest and latest dates left to the validation', async () => {
+  it('sets a date picker’s resolution, and a relative date picker’s window, in the field’s settings', async () => {
     const { harness, editor } = await openForm([
       {
         id: BIRTH_FIELD,
@@ -399,12 +429,11 @@ describe('the input control popup of a field with an attribute', () => {
         prompt: { 'en-US': 'When were they born?' },
       },
     ]);
-    const popup = await openControlPopup(harness, editor, BIRTH_FIELD);
+    const before = await openFieldSettings(harness, editor, BIRTH_FIELD);
 
-    const resolution = await popup.findByRole('combobox', {
+    const resolution = await before.findByRole('combobox', {
       name: 'Date resolution',
     });
-    expect(popup.queryByText('Earliest date')).toBeNull();
     await harness.user.selectOptions(resolution, 'year');
     await waitFor(() =>
       expect(variableIn(harness.editorCodebook(), BIRTH).parameters).toEqual({
@@ -412,12 +441,14 @@ describe('the input control popup of a field with an attribute', () => {
       }),
     );
 
-    await chooseControl(harness, popup, 'Relative Date Picker');
-    expect(await popup.findByText('Anchor date')).toBeInTheDocument();
-    expect(popup.getByText('Days before')).toBeInTheDocument();
-    expect(popup.getByText('Days after')).toBeInTheDocument();
+    // The settings stay open as the field's control is chosen.
+    await chooseControl(harness, editor, BIRTH_FIELD, 'Relative Date Picker');
+    const settings = await fieldSettings();
+    expect(await settings.findByText('Anchor date')).toBeInTheDocument();
+    expect(settings.getByText('Days before')).toBeInTheDocument();
+    expect(settings.getByText('Days after')).toBeInTheDocument();
     expect(
-      popup.queryByRole('combobox', { name: 'Date resolution' }),
+      settings.queryByRole('combobox', { name: 'Date resolution' }),
     ).toBeNull();
   });
 
@@ -435,10 +466,10 @@ describe('the input control popup of a field with an attribute', () => {
         parameters: { type: 'full', min: '1950-01-01', max: '2000-12-31' },
       },
     });
-    const popup = await openControlPopup(harness, editor, BIRTH_FIELD);
+    const settings = await openFieldSettings(harness, editor, BIRTH_FIELD);
 
     await harness.user.selectOptions(
-      await popup.findByRole('combobox', { name: 'Date resolution' }),
+      await settings.findByRole('combobox', { name: 'Date resolution' }),
       'month',
     );
 
@@ -448,12 +479,12 @@ describe('the input control popup of a field with an attribute', () => {
       }),
     );
     expect(
-      await popup.findByText(
+      await settings.findByText(
         /were cleared, because they were set at the previous resolution/,
       ),
     ).toBeInTheDocument();
     await harness.user.selectOptions(
-      popup.getByRole('combobox', { name: 'Date resolution' }),
+      settings.getByRole('combobox', { name: 'Date resolution' }),
       'year',
     );
     await waitFor(() =>
@@ -471,47 +502,43 @@ describe('the input control popup of a field with an attribute', () => {
         prompt: { 'en-US': 'Are they flagged?' },
       },
     ]);
-    const popup = await openControlPopup(harness, editor, FLAGGED_FIELD);
+    /** The answers in the field's settings, which are then closed. */
+    const answersAre = async (expected: readonly string[]) => {
+      const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
+      await waitFor(() =>
+        expect(
+          settings
+            .queryAllByRole('textbox')
+            .map((box) => box.textContent ?? (box as HTMLInputElement).value),
+        ).toEqual(expected),
+      );
+      await closeFieldSettings(harness);
+    };
+    await answersAre(['Flagged', 'Not flagged']);
 
-    const answers = () =>
-      popup
-        .queryAllByRole('textbox')
-        .map((box) => box.textContent ?? (box as HTMLInputElement).value);
-    await waitFor(() => expect(answers()).toEqual(['Flagged', 'Not flagged']));
-
-    await chooseControl(harness, popup, 'Toggle');
-    await waitFor(() => expect(answers()).toEqual([]));
+    await chooseControl(harness, editor, FLAGGED_FIELD, 'Toggle');
+    await answersAre([]);
 
     // Toggle took the answers from the attribute, so the answers drawn again
     // are the attribute's own (none), never those drawn before.
-    await chooseControl(harness, popup, 'Boolean Choice');
-    await waitFor(() => expect(answers()).toEqual(['', '']));
+    await chooseControl(harness, editor, FLAGGED_FIELD, 'Boolean Choice');
+    await answersAre(['', '']);
     expect(
       JSON.stringify(variableIn(harness.editorCodebook(), FLAGGED)),
     ).not.toContain('Flagged');
   });
 
-  it('closes the list on Escape first, then the popup, giving focus back to the control', async () => {
+  it('is chosen from the keyboard, and Escape closes the list and gives focus back to the control', async () => {
     const { harness, editor } = await openForm();
-    await caretInQuestion(harness, editor, RELATIONSHIP_FIELD);
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(blockFor(editor, RELATIONSHIP_FIELD)).toHaveAttribute(
-        'data-selected',
-      ),
-    );
+    await selectField(harness, editor, RELATIONSHIP_FIELD);
 
     await harness.user.tab();
     expect(await settingsButtonOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
     await harness.user.tab();
     expect(await deleteButtonOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
     await harness.user.tab();
-    const trigger = controlTriggerOf(editor, RELATIONSHIP_FIELD);
-    expect(trigger).toHaveFocus();
+    expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveFocus();
 
-    await harness.user.keyboard('{Enter}');
-    const popup = await controlPopup();
-    await waitFor(() => expect(controlSelectIn(popup)).toHaveFocus());
     await harness.user.keyboard('{Enter}');
     const list = within(await screen.findByRole('listbox'));
     await waitFor(() =>
@@ -527,19 +554,14 @@ describe('the input control popup of a field with an attribute', () => {
       ),
     );
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await waitFor(() =>
+      expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
+    );
 
     await harness.user.keyboard('{Enter}');
     await screen.findByRole('listbox');
     await harness.user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    expect(
-      screen.getByRole('group', { name: 'Input control' }),
-    ).toBeInTheDocument();
-
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
-    );
     await waitFor(() =>
       expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
     );
@@ -583,12 +605,8 @@ describe('the input control popup of a field with an attribute', () => {
     const trigger = controlTriggerOf(editor, RELATIONSHIP_FIELD);
 
     expect(trigger).toHaveAccessibleName('Input control: Text Input');
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
-    expect(
-      screen.getByRole('group', { name: 'Input control' }),
-    ).toBeInTheDocument();
-    // The select's label is shown, so it is in the interface language.
-    const list = await openControlList(harness, popup, 'Control de entrada');
+    // The controls are named in the interface language.
+    const list = await openControlList(harness, editor, RELATIONSHIP_FIELD);
     expect(
       list.getByRole('option', { name: 'Área de texto' }),
     ).toBeInTheDocument();
@@ -611,7 +629,7 @@ const AGE_FIELD_ENTRY = {
 };
 
 describe('a field whose attribute has no input control stored', () => {
-  it('is drawn with none and as having a problem, until one is chosen in its popup; then the stage saves', async () => {
+  it('is drawn with none and as having a problem, until one is chosen; then the stage saves', async () => {
     const { harness, editor } = await openForm([
       AGE_FIELD_ENTRY,
       {
@@ -631,9 +649,7 @@ describe('a field whose attribute has no input control stored', () => {
     // Nothing stands in for a control that is not stored.
     expect(block.querySelector('[data-field-control] input')).toBeNull();
 
-    const popup = await openControlPopup(harness, editor, AGE_FIELD);
-    expect(controlSelectIn(popup)).toHaveTextContent('Choose an input control');
-    await chooseControl(harness, popup, 'Number Input');
+    await chooseControl(harness, editor, AGE_FIELD, 'Number Input');
 
     expect(controlWrites.calls).toEqual([[AGE, 'Number']]);
     await waitFor(() =>
@@ -644,12 +660,9 @@ describe('a field whose attribute has no input control stored', () => {
     expect(controlTriggerOf(editor, AGE_FIELD)).toHaveAccessibleName(
       'Input control: Number Input',
     );
-    await harness.user.keyboard('{Escape}');
 
     // The ordinal attribute's field, too, until its control is chosen.
-    const frequency = await openControlPopup(harness, editor, FREQ_FIELD);
-    await chooseControl(harness, frequency, 'Likert Scale');
-    await harness.user.keyboard('{Escape}');
+    await chooseControl(harness, editor, FREQ_FIELD, 'Likert Scale');
 
     expect(await harness.submit()).not.toBeNull();
     expect(variableIn(harness.hostCodebook(), AGE).component).toBe('Number');
@@ -665,7 +678,7 @@ describe('a field whose attribute has no input control stored', () => {
   });
 });
 
-describe('the input control popup of a field without an attribute', () => {
+describe('the input control of a field without an attribute', () => {
   it('lists every control, by type, and keeps the one chosen on the field as one undoable edit', async () => {
     const { harness, editor } = await openForm([
       { id: NEW_FIELD, variable: '', prompt: { 'en-US': 'Where?' } },
@@ -674,8 +687,7 @@ describe('the input control popup of a field without an attribute', () => {
     expect(trigger).toHaveAccessibleName('Choose an input control');
     expect(trigger).toHaveTextContent('Choose an input control');
 
-    const popup = await openControlPopup(harness, editor, NEW_FIELD);
-    const list = await openControlList(harness, popup);
+    const list = await openControlList(harness, editor, NEW_FIELD);
     expect(list.getAllByRole('option')).toHaveLength(12);
     for (const type of [
       'Text',
@@ -706,12 +718,7 @@ describe('the input control popup of a field without an attribute', () => {
       'Number Input',
     );
     expect(controlWrites.calls).toEqual([]);
-    // No settings: they belong to an attribute.
-    expect(popup.getAllByRole('combobox')).toEqual([controlSelectIn(popup)]);
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 
     await caretInQuestion(harness, editor, NEW_FIELD);
     await harness.user.keyboard(withMod('z'));

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   networkComposerStage,
   createProtocolObjectId,
@@ -13,7 +13,7 @@ const KNOWS = testTypeId('knows');
 
 const stage = {
   id: createProtocolObjectId(),
-  label: { en: 'Compose' },
+  label: 'Compose',
   type: 'NetworkComposer',
   layout: testVariableId('layoutPosition'),
   background: { concentricCircles: 4 },

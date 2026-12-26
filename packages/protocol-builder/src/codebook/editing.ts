@@ -5,10 +5,10 @@ import {
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
-  DEFAULT_LABEL,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
   findValidationContradictions,
+  InterviewDefinitionSchema,
   MINIMUM_VARIABLE_OPTIONS,
   NodeDefinitionSchema,
   type ValidationContradiction,
@@ -31,6 +31,7 @@ import {
 } from '../form/arrayFields/optionCompleteness.ts';
 import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import type {
+  AttributeSubject,
   CodebookSubject,
   ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
@@ -116,6 +117,12 @@ const messages = defineMessages({
     defaultMessage: 'The codebook already has a layout called "{name}"',
     description:
       'Refusal shown when a researcher names a node attribute (a codebook variable) what a layout in the codebook is already called. A layout is a named set of positions that a researcher places nodes in on a canvas. name is what they typed.',
+  },
+  variableNameTakenByDynamicAttribute: {
+    id: 'protocolBuilder.codebookEditing.variableNameTakenByDynamicAttribute',
+    defaultMessage: 'A dynamic attribute with the name "{name}" already exists',
+    description:
+      'Refusal shown when a researcher names an attribute (a codebook variable) what a dynamic attribute that is exported with it is already called: one of the same node or edge type or, for an attribute of the participant, one of the participant or of the interview. A dynamic attribute is a value that the codebook defines from other values. name is what they typed.',
   },
   missingVariable: {
     id: 'protocolBuilder.codebookEditing.missingVariable',
@@ -214,21 +221,24 @@ class DuplicateVariableIdError extends Error {
   }
 }
 
+const DUPLICATE_NAME_MESSAGES = {
+  attribute: messages.duplicateVariableName,
+  dynamicAttribute: messages.variableNameTakenByDynamicAttribute,
+  layout: messages.variableNameTakenByLayout,
+} as const;
+
 /**
  * A researcher reaches this by typing a name another attribute of the same
- * entity already has, or, for a node attribute, a name a layout has, so it is
+ * entity already has, or a dynamic attribute that is exported with it, or, for
+ * a node attribute, a name a layout has, so it is
  * encoded and decoded where the editor shows it.
  */
 export class DuplicateVariableNameError extends Error {
-  constructor(name: string, takenBy: 'attribute' | 'layout' = 'attribute') {
-    super(
-      createMessageError(
-        takenBy === 'layout'
-          ? messages.variableNameTakenByLayout
-          : messages.duplicateVariableName,
-        { name },
-      ),
-    );
+  constructor(
+    name: string,
+    takenBy: keyof typeof DUPLICATE_NAME_MESSAGES = 'attribute',
+  ) {
+    super(createMessageError(DUPLICATE_NAME_MESSAGES[takenBy], { name }));
   }
 }
 
@@ -257,15 +267,27 @@ export type UpdateEntityEditInput = Readonly<{
   unsetProperties?: readonly string[];
 }>;
 
+type NamedRecord = Readonly<Record<string, Readonly<{ name: string }>>>;
+
+/**
+ * What the attributes of a type are judged beside, apart from the type's own
+ * section: the layouts, whose names and position columns a node attribute may
+ * not have, and the dynamic attributes of the interview, which are exported
+ * with the participant's attributes.
+ */
+export type CodebookBesideAttributes = Readonly<{
+  layouts?: NamedRecord | undefined;
+  interview?:
+    | Readonly<{ dynamicAttributes?: NamedRecord | undefined }>
+    | undefined;
+}>;
+
 type VariableEditInput = Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   authoritativeDocument: SectionDoc;
   variableId: string;
-  /**
-   * The codebook's layouts. A node attribute may not have a layout's name or
-   * export to one of a layout's position columns.
-   */
-  layouts: CodebookLayouts | undefined;
+  /** The rest of the codebook that the attribute is exported beside. */
+  codebook: CodebookBesideAttributes;
   /**
    * The protocol's languages, so option labels are compared as the interview
    * shows them, falling back where one is untranslated. Without them, labels
@@ -382,20 +404,24 @@ export function sectionIdForCodebookSubject(
       return sectionId({ kind: 'codebookEdge', typeId: subject.type });
     case 'ego':
       return sectionId({ kind: 'codebookEgo' });
+    case 'interview':
+      return sectionId({ kind: 'codebookInterview' });
   }
   throw new Error('unsupported codebook subject');
 }
+
+const SECTION_SCHEMAS = {
+  node: NodeDefinitionSchema,
+  edge: EdgeDefinitionSchema,
+  ego: EgoDefinitionSchema,
+  interview: InterviewDefinitionSchema,
+} as const satisfies Record<CodebookSubject['entity'], unknown>;
 
 const validateEntityDocument = (
   subject: CodebookSubject,
   document: SectionDoc,
 ): void => {
-  const result =
-    subject.entity === 'node'
-      ? NodeDefinitionSchema.safeParse(document)
-      : subject.entity === 'edge'
-        ? EdgeDefinitionSchema.safeParse(document)
-        : EgoDefinitionSchema.safeParse(document);
+  const result = SECTION_SCHEMAS[subject.entity].safeParse(document);
   if (!result.success) {
     // The schema refuses contradicting rules with an English sentence for a
     // report; the researcher is told the same in their own language.
@@ -607,18 +633,6 @@ const variablesFromDocument = (
 };
 
 /**
- * A new node type's document with the default Label (`label: 'default'`)
- * when it has no Label of its own: every node type has a Label from the
- * moment it is created. The default Label reads fixed definitions of its own,
- * so nothing is added to the type's conditions or functions.
- */
-const withDefaultLabelIfMissing = (document: SectionDoc): void => {
-  if (!Object.hasOwn(document, 'label')) {
-    defineOwn(document, 'label', DEFAULT_LABEL);
-  }
-};
-
-/**
  * The properties of an entity type that its definitions' text reads, which
  * a save leaves out once nothing is left in them.
  */
@@ -629,31 +643,25 @@ const TEXT_DEFINITION_PROPERTIES = [
 ] as const;
 
 /**
- * An entity type's document as a save writes it: without the conditions and
- * functions that no text of its Label and dynamic attributes uses any more
- * (`withoutUnusedTextDefinitions`), and without a record of dynamic
- * attributes that is empty. `unsetProperties` names the properties that are
- * then absent, for an update to take out of the stored document.
+ * The document of a codebook owner as a save writes it: without the conditions
+ * and functions that neither its Label nor its dynamic attributes use any more
+ * (`withoutUnusedTextDefinitions`), and without a record of definitions that is
+ * empty.
  */
 export function entityDocumentAsSaved(
   document: CodebookEntityDraft,
   localization: ProtocolLocalization | undefined,
-): Readonly<{ document: SectionDoc; unsetProperties: readonly string[] }> {
+): SectionDoc {
   const kept = cloneDocument(
     withoutUnusedTextDefinitions(document, localization),
   );
-  if (
-    isRecord(kept.dynamicAttributes) &&
-    Object.keys(kept.dynamicAttributes).length === 0
-  ) {
-    delete kept.dynamicAttributes;
+  for (const key of TEXT_DEFINITION_PROPERTIES) {
+    const definitions = kept[key];
+    if (isRecord(definitions) && Object.keys(definitions).length === 0) {
+      delete kept[key];
+    }
   }
-  return {
-    document: kept,
-    unsetProperties: TEXT_DEFINITION_PROPERTIES.filter(
-      (key) => !Object.hasOwn(kept, key),
-    ),
-  };
+  return kept;
 }
 
 /**
@@ -669,13 +677,18 @@ export const entityPropertiesAbsentFrom = (
     (key) => !Object.hasOwn(document, key),
   );
 
-/** The whole section document a new node, edge or ego type is created from. */
+/**
+ * The whole section document that a new node or edge type, or the participant's
+ * or the interview's section, is created from. The interview has no attributes.
+ */
 export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {
   const document = withNormalizedEntityName(cloneDocument(input.draft));
-  if (!Object.hasOwn(document, 'variables')) {
+  if (
+    input.subject.entity !== 'interview' &&
+    !Object.hasOwn(document, 'variables')
+  ) {
     document.variables = Object.create(null);
   }
-  if (input.subject.entity === 'node') withDefaultLabelIfMissing(document);
   validateEntityDocument(input.subject, document);
   return document;
 }
@@ -702,14 +715,31 @@ export function documentWithEntityProperties(
   return next;
 }
 
-type CodebookLayouts = Readonly<Record<string, Readonly<{ name: string }>>>;
-
 /** The layouts a subject's attributes are judged beside: a node type's only. */
 const layoutsFor = (
-  subject: CodebookSubject,
-  layouts: CodebookLayouts | undefined,
+  subject: AttributeSubject,
+  { layouts }: CodebookBesideAttributes,
 ): readonly Readonly<{ name: string }>[] =>
   subject.entity === 'node' ? Object.values(layouts ?? {}) : [];
+
+/**
+ * The dynamic attributes that are exported with the attributes of `subject`
+ * (`exportedAttributes`): its own and, with the participant's, the
+ * interview's. Unvalidated, as `exportColumnVariableOf` reads them.
+ */
+const dynamicAttributesBeside = ({
+  subject,
+  authoritativeDocument,
+  codebook,
+}: VariableEditInput): readonly unknown[] => {
+  const own = authoritativeDocument.dynamicAttributes;
+  return [
+    ...(isRecord(own) ? Object.values(own) : []),
+    ...(subject.entity === 'ego'
+      ? Object.values(codebook.interview?.dynamicAttributes ?? {})
+      : []),
+  ];
+};
 
 const assertVariableNameAvailable = (
   input: VariableEditInput,
@@ -730,11 +760,22 @@ const assertVariableNameAvailable = (
     normalizeForComparison(held.name) === normalizedName;
   if (
     !keepsHeldName &&
-    layoutsFor(input.subject, input.layouts).some(
+    layoutsFor(input.subject, input.codebook).some(
       ({ name }) => normalizeForComparison(name) === normalizedName,
     )
   ) {
     throw new DuplicateVariableNameError(variable.name, 'layout');
+  }
+  if (
+    !keepsHeldName &&
+    dynamicAttributesBeside(input).some(
+      (dynamicAttribute) =>
+        isRecord(dynamicAttribute) &&
+        typeof dynamicAttribute.name === 'string' &&
+        normalizeForComparison(dynamicAttribute.name) === normalizedName,
+    )
+  ) {
+    throw new DuplicateVariableNameError(variable.name, 'dynamicAttribute');
   }
   for (const [variableId, candidate] of Object.entries(variables)) {
     if (
@@ -795,13 +836,13 @@ const exportColumnRefusalsFor = (
   exportColumnRefusals({
     entity: input.subject.entity,
     candidate,
-    layouts: layoutsFor(input.subject, input.layouts),
-    siblings: Object.entries(variables).flatMap(([variableId, held]) => {
-      const sibling = exportColumnVariableOf(held);
-      return variableId === excludedVariableId || sibling === undefined
-        ? []
-        : [sibling];
-    }),
+    layouts: layoutsFor(input.subject, input.codebook),
+    siblings: [
+      ...Object.entries(variables).flatMap(([variableId, held]) =>
+        variableId === excludedVariableId ? [] : [held],
+      ),
+      ...dynamicAttributesBeside(input),
+    ].flatMap((held) => exportColumnVariableOf(held) ?? []),
   });
 
 /**
@@ -847,19 +888,26 @@ const assertNoExportColumnConflict = (
   );
 };
 
+/**
+ * Whether an attribute, a dynamic attribute or a layout of the codebook has
+ * the id: the ids of all of them are unique together.
+ */
 const variableIdExists = (
-  context: ProtocolBuilderProtocolContext,
+  { codebook }: ProtocolBuilderProtocolContext,
   variableId: string,
-): boolean => {
-  for (const definition of Object.values(context.codebook.node ?? {})) {
-    if (Object.hasOwn(definition.variables ?? {}, variableId)) return true;
-  }
-  for (const definition of Object.values(context.codebook.edge ?? {})) {
-    if (Object.hasOwn(definition.variables ?? {}, variableId)) return true;
-  }
-  if (Object.hasOwn(context.codebook.layouts ?? {}, variableId)) return true;
-  return Object.hasOwn(context.codebook.ego?.variables ?? {}, variableId);
-};
+): boolean =>
+  [
+    ...[
+      ...Object.values(codebook.node ?? {}),
+      ...Object.values(codebook.edge ?? {}),
+      ...(codebook.ego === undefined ? [] : [codebook.ego]),
+    ].flatMap(({ variables, dynamicAttributes }) => [
+      variables,
+      dynamicAttributes,
+    ]),
+    codebook.interview?.dynamicAttributes,
+    codebook.layouts,
+  ].some((held) => held !== undefined && Object.hasOwn(held, variableId));
 
 const entityDocumentWithVariables = (
   input: VariableEditInput,

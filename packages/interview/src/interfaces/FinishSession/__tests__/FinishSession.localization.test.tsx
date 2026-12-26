@@ -22,7 +22,7 @@ const finishStage = {
   id: testId('finish'),
   type: 'FinishSession',
   mode: 'confirmation',
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# All *done*\n\nThank you for **taking part**.' },
   finishedContent: { en: '# Finished\n\nThank you.' },
   // The screen's own words are the protocol's, so they follow the protocol's
@@ -338,7 +338,7 @@ describe('FinishSession localized recoverable failures', () => {
       makeView(
         () => Promise.resolve(true),
         () => Promise.resolve(),
-        { ...finishStage, label: {}, content: {}, finishedContent: {} },
+        { ...finishStage, label: '', content: {}, finishedContent: {} },
       )('en'),
     );
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();

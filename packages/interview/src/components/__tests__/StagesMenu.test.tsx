@@ -12,6 +12,8 @@ import type {
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
+import { InterviewQueryClientProvider } from '../../contexts/InterviewQueryClientProvider';
+import { ContractProvider } from '../../contract/context';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import protocol from '../../store/modules/protocol';
 import session from '../../store/modules/session';
@@ -81,11 +83,15 @@ function TriggeredMenu({
 
 function renderMenu({
   stages,
+  codebook = { node: {}, edge: {}, ego: { variables: {} } },
+  onRequestAsset = vi.fn(),
   localization = ENGLISH_ONLY,
   locale = null,
   menu = <OpenMenu onNavigate={vi.fn()} />,
 }: {
   stages: unknown[];
+  codebook?: Record<string, unknown>;
+  onRequestAsset?: (assetId: string) => Promise<string>;
   localization?: LocalizationDeclaration;
   locale?: LocaleTag | null;
   menu?: ReactNode;
@@ -106,7 +112,7 @@ function renderMenu({
         hash: 'hash',
         schemaVersion: 9,
         localization,
-        codebook: { node: {}, edge: {}, ego: { variables: {} } },
+        codebook,
         stages,
       } as never,
     },
@@ -117,18 +123,22 @@ function renderMenu({
   return render(
     <Provider store={store}>
       <TestProtocolLocalization localization={localization} locale={locale}>
-        <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
-          {menu}
-        </CurrentStepProvider>
+        <ContractProvider onFinish={vi.fn()} onRequestAsset={onRequestAsset}>
+          <InterviewQueryClientProvider protocolKey="protocol">
+            <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
+              {menu}
+            </CurrentStepProvider>
+          </InterviewQueryClientProvider>
+        </ContractProvider>
       </TestProtocolLocalization>
     </Provider>,
   );
 }
 
 const THREE_SCREENS = [
-  { id: 'welcome', type: 'Information', label: { en: 'Welcome' }, items: [] },
-  { id: 'people', type: 'Information', label: { en: 'People' }, items: [] },
-  { id: 'thanks', type: 'Information', label: { en: 'Thanks' }, items: [] },
+  { id: 'welcome', type: 'Information', label: 'Welcome', items: [] },
+  { id: 'people', type: 'Information', label: 'People', items: [] },
+  { id: 'thanks', type: 'Information', label: 'Thanks', items: [] },
 ];
 
 describe('StagesMenu navigation', () => {
@@ -214,7 +224,7 @@ describe('StagesMenu unavailable screens', () => {
         {
           id: 'decision',
           type: 'Information',
-          label: { en: 'Decision' },
+          label: 'Decision',
           items: [],
           skipLogic: {
             action: 'SKIP',
@@ -225,13 +235,13 @@ describe('StagesMenu unavailable screens', () => {
         {
           id: 'bypassed',
           type: 'Information',
-          label: { en: 'Bypassed screen' },
+          label: 'Bypassed screen',
           items: [],
         },
         {
           id: 'destination',
           type: 'Information',
-          label: { en: 'Destination' },
+          label: 'Destination',
           items: [],
         },
       ],
@@ -257,7 +267,7 @@ describe('StagesMenu unavailable screens', () => {
     // The picture's badge is the only visible sign.
     expect(hidden.querySelector('svg.lucide-eye-off')).not.toBeNull();
     expect(bypassed.querySelector('svg.lucide-route-off')).not.toBeNull();
-    expect(available.querySelector('svg')).toBeNull();
+    expect(available.querySelector('svg.lucide')).toBeNull();
 
     // The status lines are gone: each reason is in screen-reader-only English.
     for (const reason of [', hidden by answers', ', outside current path']) {
@@ -268,22 +278,102 @@ describe('StagesMenu unavailable screens', () => {
   });
 });
 
+describe('StagesMenu pictures', () => {
+  const pictureOf = async (label: string) => {
+    const option = await screen.findByRole('option', {
+      name: (name) => name.startsWith(label),
+    });
+    const picture = option.querySelector('svg[data-interface]');
+    if (!picture) throw new Error(`${label} has no picture`);
+    return picture;
+  };
+
+  it("draws a stage in the colour of the stage's own node type", async () => {
+    renderMenu({
+      codebook: {
+        node: {
+          person: { name: 'Person', color: 'node-color-seq-3' },
+          place: { name: 'Place', color: 'node-color-seq-5' },
+        },
+        edge: {},
+        ego: { variables: {} },
+      },
+      stages: [
+        {
+          id: 'places',
+          type: 'NameGeneratorQuickAdd',
+          label: 'Places',
+          subject: { entity: 'node', types: ['place'] },
+          prompts: [],
+        },
+      ],
+    });
+
+    const picture = await pictureOf('Places');
+    expect(picture).toHaveAttribute('data-interface', 'NameGeneratorQuickAdd');
+    expect(picture).toHaveAttribute('aria-hidden', 'true');
+    const drawing = picture.querySelector<SVGElement>('[data-theme-interview]');
+    expect(drawing?.style.getPropertyValue('--illustration-node-0')).toBe(
+      'var(--node-5)',
+    );
+  });
+
+  it('requests the background image of the stage that has one, and shows it once it is known', async () => {
+    let resolveAsset: (url: string) => void = () => undefined;
+    const onRequestAsset = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveAsset = resolve;
+        }),
+    );
+    const sociogram = (id: string, background: Record<string, unknown>) => ({
+      id,
+      type: 'Sociogram',
+      label: id,
+      subject: { entity: 'node', types: ['person'] },
+      background,
+      prompts: [],
+    });
+    renderMenu({
+      onRequestAsset,
+      stages: [
+        sociogram('Map', { image: 'map-asset' }),
+        sociogram('Circles', { concentricCircles: 4 }),
+      ],
+    });
+
+    const map = await pictureOf('Map');
+    expect(map.querySelector('image')).toBeNull();
+    await waitFor(() => expect(onRequestAsset).toHaveBeenCalledTimes(1));
+    expect(onRequestAsset).toHaveBeenCalledWith('map-asset');
+
+    resolveAsset('https://assets.test/map.png');
+    await waitFor(() =>
+      expect(map.querySelector('image')).toHaveAttribute(
+        'href',
+        'https://assets.test/map.png',
+      ),
+    );
+    expect((await pictureOf('Circles')).querySelector('image')).toBeNull();
+  });
+});
+
 describe('StagesMenu screen names', () => {
-  it('shows each name in the interview language, falling back to the default, with no language of its own', () => {
+  it('shows each name as the protocol gives it, in every interview language, with no language of its own', () => {
     renderMenu({
       localization: { defaultLocale: 'en', locales: ['en', 'ar'] },
       locale: 'ar',
       stages: [
         {
-          id: 'translated',
+          id: 'braces',
           type: 'Information',
-          label: { en: 'Welcome', ar: 'مرحبا' },
+          label: "Don't skip {this}",
           items: [],
         },
         {
-          id: 'untranslated',
+          id: 'plain',
           type: 'Information',
-          label: { en: 'Thank you' },
+          label: 'Thank you',
           items: [],
         },
       ],
@@ -291,7 +381,9 @@ describe('StagesMenu screen names', () => {
 
     // The interview sets one language for everything it renders, so neither
     // name, nor anything between it and the menu, names a language.
-    expect(screen.getByText('مرحبا').closest('[lang], [dir]')).toBeNull();
+    expect(
+      screen.getByText("Don't skip {this}").closest('[lang], [dir]'),
+    ).toBeNull();
     expect(screen.getByText('Thank you').closest('[lang], [dir]')).toBeNull();
   });
 });

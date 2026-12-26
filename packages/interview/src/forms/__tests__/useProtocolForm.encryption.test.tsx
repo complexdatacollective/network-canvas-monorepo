@@ -240,7 +240,7 @@ async function makeStore(
       {
         id: testId('stage-1'),
         type: 'NameGenerator',
-        label: { en: 'Name the people you know' },
+        label: 'Name the people you know',
         subject: { entity: 'node', types: [NODE_TYPE] },
         form: { title: { en: 'Add a person' }, ...formOf(fieldFor(NOTES_VAR)) },
         prompts: [

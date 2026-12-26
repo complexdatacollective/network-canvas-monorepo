@@ -2,7 +2,6 @@ import type { ResolvedSubject } from '../schemas/9/common/subjects.ts';
 import type {
   Codebook,
   EntityDefinition,
-  FilterRule,
   Variable,
 } from '../schemas/9/schema.ts';
 
@@ -60,20 +59,6 @@ export const variableExists = (
 ): boolean => {
   const variables = getVariablesForSubject(codebook, subject);
   return variableName in variables;
-};
-
-/**
- * Check if a variable has a specific type
- */
-export const variableHasType = (
-  codebook: Codebook,
-  subject: ResolvedSubject,
-  variableName: string,
-  expectedType: string,
-): boolean => {
-  const variables = getVariablesForSubject(codebook, subject);
-  const variable = variables[variableName];
-  return variable?.type === expectedType;
 };
 
 const findDuplicate = (
@@ -138,104 +123,4 @@ export const getVariableNames = (
 ): string[] => {
   if (!variables) return [];
   return Object.values(variables).map((v) => v.name);
-};
-
-/**
- * Check if filter rule entity exists in codebook
- */
-export const filterRuleEntityExists = (
-  rule: FilterRule,
-  codebook: Codebook,
-): boolean => {
-  if (rule.type === 'ego') {
-    return codebook.ego !== undefined;
-  }
-
-  return Object.hasOwn(codebook[rule.type] ?? {}, rule.options.type ?? '');
-};
-
-/**
- * Check if filter rule attribute exists
- */
-export const filterRuleAttributeExists = (
-  rule: FilterRule,
-  codebook: Codebook,
-): boolean => {
-  if (!('attribute' in rule.options) || !rule.options.attribute) return true; // No attribute to check
-
-  if (rule.type === 'ego') {
-    return Object.hasOwn(codebook.ego?.variables ?? {}, rule.options.attribute);
-  }
-
-  // A node rule may name a layout, which a node of any type can hold a
-  // position in.
-  if (
-    rule.type === 'node' &&
-    Object.hasOwn(codebook.layouts ?? {}, rule.options.attribute)
-  ) {
-    return true;
-  }
-
-  const entityTypes = codebook[rule.type] ?? {};
-  const typeId = rule.options.type ?? '';
-  const entity = Object.hasOwn(entityTypes, typeId)
-    ? entityTypes[typeId]
-    : undefined;
-  return Object.hasOwn(entity?.variables ?? {}, rule.options.attribute);
-};
-
-/**
- * The codebook definition of a filter rule's attribute. Undefined if the rule
- * names no attribute or the variable doesn't exist.
- */
-export const getFilterRuleVariable = (
-  rule: FilterRule,
-  codebook: Codebook,
-): Variable | undefined => {
-  if (!('attribute' in rule.options) || !rule.options.attribute)
-    return undefined;
-
-  if (rule.type === 'ego') {
-    return codebook.ego?.variables?.[rule.options.attribute];
-  }
-
-  const entity = codebook[rule.type]?.[rule.options.type || ''];
-  return entity?.variables?.[rule.options.attribute];
-};
-
-/**
- * Get the variable type for a filter rule's attribute
- * Returns undefined if attribute is not specified or variable doesn't exist
- */
-export const getFilterRuleVariableType = (
-  rule: FilterRule,
-  codebook: Codebook,
-): string | undefined => getFilterRuleVariable(rule, codebook)?.type;
-
-/**
- * Create validation error message with context
- */
-export const createValidationMessage = (
-  baseMessage: string,
-  context?: { subject?: ResolvedSubject; variable?: string; entity?: string },
-) => {
-  let message = baseMessage;
-
-  if (context?.subject) {
-    if (context.subject.entity === 'ego') {
-      message += ' (ego entity)';
-    } else {
-      message += ` (${context.subject.entity}[${context.subject.type}])`;
-    }
-  }
-
-  if (context?.variable) {
-    message += ` - attribute: "${context.variable}"`;
-  }
-
-  if (context?.entity) {
-    message += ` - entity: "${context.entity}"`;
-  }
-
-  return message;
 };

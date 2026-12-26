@@ -84,7 +84,7 @@ export const sociogramPromptMessages = defineMessages({
     id: 'protocolBuilder.networkCanvas.promptSortLabel',
     defaultMessage: 'Sort rules',
     description:
-      'Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, the order of nomination or the node type.',
+      'Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, a dynamic attribute, a contextual attribute such as Existing order or Node type, or a function.',
   },
   promptSortAddLabel: {
     id: 'protocolBuilder.networkCanvas.promptSortAddLabel',

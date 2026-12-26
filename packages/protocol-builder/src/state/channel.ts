@@ -101,15 +101,14 @@ function applyEvent(deps: ChannelDeps, event: ProtocolEvent): void {
   const { queryClient, adapter, protocolId } = deps;
   switch (event.type) {
     case 'revision': {
+      if (event.document === undefined) {
+        forgetSection(deps, event.sectionId);
+        return;
+      }
       const key = adapter.rpcKey('GetSection', {
         protocolId,
         sectionId: event.sectionId,
       });
-      if (event.document === undefined) {
-        queryClient.removeQueries({ queryKey: key, exact: true });
-        updateSectionList(deps, event.sectionId, 'removed');
-        return;
-      }
       queryClient.setQueryData<CachedSection>(key, {
         document: event.document,
         revision: event.revision,
@@ -118,9 +117,17 @@ function applyEvent(deps: ChannelDeps, event: ProtocolEvent): void {
       return;
     }
     case 'lock': {
+      const { holder } = event;
       queryClient.setQueryData<LockState>(
         lockQueryKey(protocolId, event.sectionId),
-        event.holder === undefined ? {} : { holder: event.holder },
+        // A reason that the host gave stands until somebody else has the lock.
+        (previous) => ({
+          ...(holder === undefined ? {} : { holder }),
+          ...(previous?.reason === undefined ||
+          previous.holder?.sessionId !== holder?.sessionId
+            ? {}
+            : { reason: previous.reason }),
+        }),
       );
       return;
     }
@@ -175,7 +182,9 @@ export async function readCreatedSection(
  *
  * Read again even when the cache holds the section: what the cache holds is
  * from before the write, and only the host can say which revision the write
- * left the section at. A read that fails leaves the cache to the event.
+ * left the section at. A section that the host no longer has was removed by the
+ * write, and is taken out of the cache. A read that fails in any other way
+ * leaves the cache to the event.
  */
 export async function readWrittenSection(
   deps: ChannelDeps,
@@ -192,10 +201,25 @@ export async function readWrittenSection(
       networkMode: 'always',
       staleTime: 0,
     });
-  } catch {
+  } catch (error: unknown) {
+    if (isRefusalOf('GetSection', error) && error._tag === 'SectionNotFound') {
+      forgetSection(deps, sectionId);
+    }
     return;
   }
   updateSectionList(deps, sectionId, 'present');
+}
+
+/** Takes a section that the protocol no longer has out of the cache. */
+function forgetSection(deps: ChannelDeps, sectionId: ProtocolSectionId): void {
+  deps.queryClient.removeQueries({
+    queryKey: deps.adapter.rpcKey('GetSection', {
+      protocolId: deps.protocolId,
+      sectionId,
+    }),
+    exact: true,
+  });
+  updateSectionList(deps, sectionId, 'removed');
 }
 
 function updateSectionList(

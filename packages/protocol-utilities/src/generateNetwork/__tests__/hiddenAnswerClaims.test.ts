@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -16,6 +14,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { field, whenMissing, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { ValueGenerator } from '../../ValueGenerator.ts';
@@ -134,41 +133,6 @@ const codebook = {
 
 const en = (text: string): LocalizedString => ({ en: text });
 
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
-
-/** A logic block that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  role: 'ego' | 'node',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
-
-/** A logic block that shows `content` only while a value has no answer. */
-const whenMissing = (
-  role: 'ego' | 'node',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: content,
-    versions: [],
-    other: [],
-  },
-});
-
 const form = (content: ContentNodes, asked: string[]) => ({
   content: en(printContentDocument(content)),
   fields: asked.map((variable) => ({
@@ -186,7 +150,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, asked) },
@@ -203,7 +167,7 @@ const nameGenerator = (
 const alterForm = (id: string, content: ContentNodes, asked: string[]): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, asked),
@@ -211,7 +175,7 @@ const alterForm = (id: string, content: ContentNodes, asked: string[]): Stage =>
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -230,7 +194,7 @@ const alterEdgeForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, asked),
@@ -294,7 +258,7 @@ describe('a unique answer that the form hides does not block an answer that it s
   });
 
   it('on an Alter Edge Form, when an earlier Alter Edge Form stored the answer', () => {
-    // Two people make one edge. B is asked only in a block that every edge
+    // Two people make one edge. B is asked only in a section that every edge
     // shows (an ego value that no form asks is always missing), so the edge
     // is not given B when it is created.
     const stages = [
@@ -318,7 +282,7 @@ describe('a unique answer that the form hides does not block an answer that it s
     }
   });
 
-  it('on a name generator form, when an earlier block of the same form drew the answer', () => {
+  it('on a name generator form, when an earlier section of the same form drew the answer', () => {
     // A is asked while Hide A has no answer, and B once Hide A is true,
     // which hides A.
     const stages = [
@@ -702,7 +666,7 @@ describe('the registry claims the unique values of the answers that a form keeps
     // issued them, and the first holds a High that nobody issued them.
     const bin = {
       id: testId('bin'),
-      label: en('Sort'),
+      label: 'Sort',
       type: 'OrdinalBin',
       subject: { entity: 'node', types: [PERSON] },
       prompts: [{ id: testId('bin-prompt'), text: en('Sort'), variable: BAND }],

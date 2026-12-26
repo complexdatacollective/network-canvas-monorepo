@@ -1,4 +1,3 @@
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   appVersionProperty,
   caseProperty,
@@ -9,17 +8,20 @@ import {
   ncCaseProperty,
   ncFinishOutcomeProperty,
   ncProtocolNameProperty,
+  ncProtocolVersionProperty,
   ncSessionProperty,
   protocolName,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
   sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
-import type { SessionWithResequencedIDs } from '../../input';
+import type { ExportCodebook, SessionWithResequencedIDs } from '../../input';
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
+import { columnCodebook } from '../../utils/columnCodebook';
 import { planEgoColumns } from './columns';
 import {
   csvEOL,
@@ -47,7 +49,7 @@ const printableAttribute = (attribute: string) => {
 
 export function* egoListRows(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): Generator<string, void, void> {
@@ -64,16 +66,23 @@ export function* egoListRows(
     [commitHashProperty]: sessionVariables[commitHashProperty],
     [finishOutcomeProperty]: sessionVariables[finishOutcomeProperty],
   };
-  const columns = planEgoColumns(codebook.ego?.variables, network.ego, {
-    exportOptions,
-    protocolName: sessionVariables[protocolName],
-    reportWarning,
-  });
+  const protocolVersion = sessionVariables[protocolVersionProperty];
+  const columns = planEgoColumns(
+    columnCodebook(codebook).ego.variables,
+    network.ego,
+    {
+      exportOptions,
+      protocolName: sessionVariables[protocolName],
+      hasProtocolVersion: protocolVersion !== undefined,
+      reportWarning,
+    },
+  );
 
   yield (
     [
       ...Object.keys(topLevel).map(printableAttribute),
       ...columns.map(({ header }) => header),
+      ...(protocolVersion === undefined ? [] : [ncProtocolVersionProperty]),
     ]
       .map(csvHeaderCell)
       .join(',') + csvEOL
@@ -83,6 +92,7 @@ export function* egoListRows(
     [
       ...Object.values(topLevel),
       ...columns.map(({ cell }) => cell(network.ego)),
+      ...(protocolVersion === undefined ? [] : [protocolVersion]),
     ]
       .map((value) => String(sanitizeCellValue(value) ?? ''))
       .join(',') + csvEOL
@@ -91,7 +101,7 @@ export function* egoListRows(
 
 export function egoListBytes(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): AsyncIterable<Uint8Array> {

@@ -22,7 +22,7 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 /** How `assembleProtocolSections` treats a stage order that does not match the stages. */
-type AssemblyOptions = Readonly<{
+export type AssemblyOptions = Readonly<{
   /**
    * Leave out a stage the order names but the sections do not hold, and a
    * stage the order does not name, rather than refusing the protocol. For a
@@ -32,6 +32,19 @@ type AssemblyOptions = Readonly<{
    */
   tolerateStageOrder?: boolean;
 }>;
+
+/**
+ * Whether the interview's section has nothing in it. A protocol contains
+ * `codebook.interview` only while the interview has definitions, so a write
+ * that leaves its section empty removes it.
+ */
+export const isEmptyInterviewSection = (doc: SectionDoc): boolean =>
+  Object.values(doc).every(
+    (definitions) =>
+      typeof definitions === 'object' &&
+      definitions !== null &&
+      Object.keys(definitions).length === 0,
+  );
 
 /**
  * Assemble the client-safe section model into a protocol-shaped document.
@@ -44,6 +57,7 @@ export function assembleProtocolSections(
   let settings: SectionDoc | undefined;
   let stageOrder: string[] | undefined;
   let ego: SectionDoc | undefined;
+  let interview: SectionDoc | undefined;
   let assets: SectionDoc | undefined;
   const stageDocs = new Map<string, SectionDoc>();
   // Null prototypes preserve schema-valid `__proto__` entity ids.
@@ -71,6 +85,9 @@ export function assembleProtocolSections(
         break;
       case 'codebookEgo':
         ego = doc;
+        break;
+      case 'codebookInterview':
+        interview = doc;
         break;
       case 'codebookLayout':
         layouts[ref.layoutId] = doc;
@@ -109,6 +126,9 @@ export function assembleProtocolSections(
   if (Object.keys(node).length > 0) codebook.node = node;
   if (Object.keys(edge).length > 0) codebook.edge = edge;
   if (ego !== undefined) codebook.ego = ego;
+  if (interview !== undefined && !isEmptyInterviewSection(interview)) {
+    codebook.interview = interview;
+  }
   if (Object.keys(layouts).length > 0) codebook.layouts = layouts;
 
   const protocol: Record<string, unknown> = { ...settings, codebook, stages };

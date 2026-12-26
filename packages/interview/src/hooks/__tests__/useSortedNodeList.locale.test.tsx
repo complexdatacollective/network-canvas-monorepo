@@ -14,6 +14,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../__tests__/testIds';
+import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
 import {
@@ -55,7 +56,7 @@ const wrapperFor =
             locales: [protocolLocale],
           }}
         >
-          {children}
+          <CurrentStepProvider>{children}</CurrentStepProvider>
         </TestProtocolLocalization>
       </InterviewI18nProvider>
     </Provider>

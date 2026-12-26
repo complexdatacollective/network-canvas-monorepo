@@ -37,7 +37,7 @@ const placeOf = (
     ? protocol.stages[index]
     : undefined;
   if (!isRecord(stage)) return undefined;
-  const stageName = nameIn(stage.label, defaultLocale);
+  const stageName = typeof stage.label === 'string' ? stage.label.trim() : '';
   if (
     field === 'panels' &&
     typeof panelIndex === 'number' &&

@@ -5,9 +5,14 @@ import { useMemo } from 'react';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
 
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { useStandingStageNameProposal } from '../naming/useStandingStageNameProposal.ts';
-import { stageDocument } from '../stageDocument.ts';
+import {
+  stageDocument,
+  type StageFormDraft,
+  type StageIdentity,
+} from '../stageDocument.ts';
 import { useStageEdit } from '../stageEdit.tsx';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
@@ -15,6 +20,7 @@ import {
   useStagedCodebookStore,
   type StagedCodebook,
 } from '../state/stagedCodebook.ts';
+import { withoutMissingValues } from './absentValues.ts';
 import { standingSharedWord } from './sharedWordingDraft.ts';
 import { stageAsSaved } from './stageAsSaved.ts';
 import { useStageEditorForm } from './stageEditorContext.ts';
@@ -66,6 +72,19 @@ export type StageDraft = Readonly<{
 }>;
 
 /**
+ * A stage that has no unsaved changes, read as `StageDraft.stage` is, so that
+ * the two differ only in what the researcher changed.
+ */
+export const stageAsOpened = (
+  identity: StageIdentity,
+  fields: StageFormDraft,
+  localization: ProtocolLocalization | undefined,
+): StageFormDraft =>
+  withoutMissingValues(
+    stageAsSaved(identity, fields, { localization, staged: NOTHING_STAGED }),
+  );
+
+/**
  * The open stage editor's draft, as an external store a host follows.
  *
  * A store rather than a value, for the reason the sections are one: the form
@@ -102,10 +121,7 @@ export function useStageDraftStore(): StageDraftStore | undefined {
 
     // The opened document read as a save would write it, as the draft is, so
     // that a save's own changes to it are not counted as the researcher's.
-    const committed = stageAsSaved(identity, committedFields, {
-      localization,
-      staged: NOTHING_STAGED,
-    });
+    const committed = stageAsOpened(identity, committedFields, localization);
 
     const read = (): StageDraft => {
       const words = pendingSharedWording();
@@ -134,8 +150,8 @@ export function useStageDraftStore(): StageDraftStore | undefined {
           reworded ||
           Object.keys(codebook).length > 0 ||
           !isEqualDeep(
-            withoutAbsent(withoutProposal(draft, committed)),
-            withoutAbsent(committed),
+            withoutMissingValues(withoutProposal(draft, committed)),
+            committed,
           ),
         editing,
       };
@@ -168,40 +184,4 @@ export function useStageDraftStore(): StageDraftStore | undefined {
     storeApi,
     withoutProposal,
   ]);
-}
-
-/**
- * What a document is compared as, on both sides.
- *
- * A field that is mounted and empty and a field that is not mounted at all are
- * the same thing to a researcher, and the form says the first as an absent
- * value and the second by not being there — so both sides drop absent values
- * and the empty containers that leaves behind. Clearing a field that had a
- * committed value still reads as unsaved: the key survives on the committed
- * side only.
- *
- * Narrower than `withoutAbsentValues`, which also drops what a cleared control
- * submits (an empty string, `NaN`): that is a rule about what a save may
- * write, and an empty string the researcher typed over a value is still a
- * change to it.
- */
-function withoutAbsent(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutAbsent);
-  if (value === null || typeof value !== 'object') return value;
-
-  const result: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (entry === undefined) continue;
-    const kept = withoutAbsent(entry);
-    if (
-      kept !== null &&
-      typeof kept === 'object' &&
-      !Array.isArray(kept) &&
-      Object.keys(kept).length === 0
-    ) {
-      continue;
-    }
-    result[key] = kept;
-  }
-  return result;
 }

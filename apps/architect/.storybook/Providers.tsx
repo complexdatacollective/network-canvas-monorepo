@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
+import { ButtonSizeByContainer } from '@codaco/fresco-ui/ContainerButtonSize';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { PortalContainerProvider } from '@codaco/fresco-ui/PortalContainer';
 import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
@@ -18,11 +19,13 @@ import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 export default function Providers({ children }: { children: ReactNode }) {
   return (
     <AnimationProvider disableAnimationsForAutomation>
-      <PortalContainerProvider>
-        <TooltipProvider>
-          <DialogProvider>{children}</DialogProvider>
-        </TooltipProvider>
-      </PortalContainerProvider>
+      <ButtonSizeByContainer>
+        <PortalContainerProvider>
+          <TooltipProvider>
+            <DialogProvider>{children}</DialogProvider>
+          </TooltipProvider>
+        </PortalContainerProvider>
+      </ButtonSizeByContainer>
     </AnimationProvider>
   );
 }

@@ -107,6 +107,8 @@ export const GenerateInterviewURLs = ({
       <PopoverTrigger
         render={
           <Button
+            size="sm"
+            wrap
             icon={<FileUp />}
             className={className}
             data-testid="export-incomplete-urls-button"
@@ -119,7 +121,7 @@ export const GenerateInterviewURLs = ({
         aria-label={intl.formatMessage(messages.exportIncompleteInterviewURLs)}
         className="flex max-w-sm flex-col gap-4"
       >
-        <Paragraph>
+        <Paragraph margin="none">
           {intl.formatMessage(messages.generateACSVThatContainsUniqueInterview)}
         </Paragraph>
 

@@ -4,6 +4,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   DynamicValueRole,
@@ -12,7 +17,6 @@ import type {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { DynamicMessageEditor } from './DynamicMessageEditor.tsx';
 import {
   type EditorOwner,
@@ -20,7 +24,7 @@ import {
   type TextDefinitions,
 } from './editorEnvironment.ts';
 import { functionsOf } from './functionCatalog.ts';
-import { functionValueName } from './functionPill.ts';
+import { functionValueName } from './functionDraft.ts';
 import type { DynamicMessageSite } from './messageSite.ts';
 
 const PERSON = testTypeId('person');

@@ -56,7 +56,9 @@ const Panel = ({
     'elevation-high',
     'flex min-h-0 grow basis-0 flex-col overflow-hidden rounded border-b-10',
     'transition-all duration-500 ease-in-out',
-    minimize && 'mb-0 grow-0 basis-0 border-b-0 opacity-0',
+    // The margin takes back the gap that `Panels` puts beside every panel, so
+    // the open ones reach both ends of the column.
+    minimize && '-mt-6 mb-0 grow-0 basis-0 border-b-0 opacity-0',
     // Restore an auto basis while collapsed so the panel sizes to its title bar
     // instead of shrinking to the base `basis-0`; `shrink-0` keeps the title from
     // being compressed (and clipped by `overflow-hidden`) when the rail is short.

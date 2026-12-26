@@ -19,10 +19,9 @@ const TEST_IMAGE_NAME = 'responsive-svg-background.svg';
 
 type AssetManifestEntry = { name: string };
 
-// Narrow one `assetManifest` value with a real runtime guard (mirroring
-// `toStage` in timeline.spec.ts) rather than an `as` cast, so a
-// drifted/malformed entry throws here instead of silently producing a
-// mis-typed object the assertions would then trust.
+// Narrow one `assetManifest` value with a real runtime guard rather than an
+// `as` cast, so a drifted/malformed entry throws here instead of silently
+// producing a mis-typed object the assertions would then trust.
 function toAssetManifestEntry(value: unknown): AssetManifestEntry {
   if (
     typeof value === 'object' &&
@@ -49,6 +48,14 @@ function assetManifestOf(
   return Object.values(manifest).map(toAssetManifestEntry);
 }
 
+/** Chooses an action from the menu of a resource's card. */
+async function chooseAction(page: Page, resource: string, action: string) {
+  await page
+    .getByRole('button', { name: `Actions for ${resource}`, exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: action, exact: true }).click();
+}
+
 test('adds a new resource via the dropzone and lists it', async ({
   architectPage,
   seed,
@@ -65,14 +72,14 @@ test('adds a new resource via the dropzone and lists it', async ({
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  // Assets.tsx's Collection is `role="listbox" aria-label="Resource
-  // library"`; each AssetCard's name renders as an `h4` (AssetCard.tsx).
-  const assetList = architectPage.getByRole('listbox', {
+  // ResourceList.tsx's Collection is `role="grid" aria-label="Resource
+  // library"`; each card's name renders as an `h3` (ResourceCard.tsx).
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -90,22 +97,19 @@ test('refuses to delete a resource that is used by a stage', async ({
   // The fixture's `geo_data` asset (displayed as "Regions") is wired as the
   // Geospatial stage's `mapOptions.dataSourceAssetId`
   // (packages/protocols/e2e/all-interfaces/protocol.json), so it's in use.
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
-    assetList.getByRole('heading', { level: 4, name: 'Regions', exact: true }),
+    assetList.getByRole('heading', { level: 3, name: 'Regions', exact: true }),
   ).toBeVisible();
 
-  // AssetCard.tsx labels the in-use delete button "<name> is in use and
-  // cannot be deleted" (the `isUsed` branch of its `aria-label`); clicking it
-  // routes through AssetBrowser's `handleDelete(id, isUsed=true)` guard
-  // rather than the destructive confirm.
-  await architectPage
-    .getByRole('button', { name: 'Regions is in use and cannot be deleted' })
-    .click();
+  // Delete is offered for a resource in use too: choosing it routes through
+  // ResourceLibrary's `handleDelete(id)` guard rather than the
+  // destructive confirm.
+  await chooseAction(architectPage, 'Regions', 'Delete resource');
 
-  // AssetBrowser.tsx's `isUsed` branch opens an `acknowledge`/info dialog
+  // ResourceLibrary.tsx's `inUse` branch opens an `acknowledge`/info dialog
   // titled "Cannot delete resource" with a single OK action (no cancel) —
   // confirmed against the real component's `openDialog` call, not assumed.
   const guardDialog = architectPage.getByRole('dialog', {
@@ -128,7 +132,7 @@ test('refuses to delete a resource that is used by a stage', async ({
   });
 
   await expect(
-    assetList.getByRole('heading', { level: 4, name: 'Regions', exact: true }),
+    assetList.getByRole('heading', { level: 3, name: 'Regions', exact: true }),
   ).toBeVisible();
   const manifest = assetManifestOf(await readProtocolJson(architectPage));
   expect(manifest.some((asset) => asset.name === 'Regions')).toBe(true);
@@ -147,12 +151,12 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     .locator('input[type="file"]');
   await fileInput.setInputFiles(TEST_IMAGE_PATH);
 
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -165,16 +169,13 @@ test('deletes an unused resource and removes it from the asset manifest', async 
     )
     .toBe(true);
 
-  // Unused, so AssetCard.tsx's delete button is labelled "Delete <name>"
-  // (not the in-use variant) and routes through AssetBrowser's destructive
-  // `confirm(...)` rather than the acknowledge guard.
-  await architectPage
-    .getByRole('button', { name: `Delete ${TEST_IMAGE_NAME}` })
-    .click();
+  // Unused, so Delete routes through ResourceLibrary's destructive `confirm(...)`
+  // rather than the acknowledge guard.
+  await chooseAction(architectPage, TEST_IMAGE_NAME, 'Delete resource');
 
   // `confirm(...)`'s title is "Delete Resource?" with `confirmLabel: 'Delete
   // Resource'` on the `dialog-primary` action — confirmed against
-  // AssetBrowser.tsx's real `handleDelete` call, not assumed.
+  // ResourceLibrary.tsx's real `handleDelete` call, not assumed.
   const confirmDialog = architectPage.getByRole('dialog', {
     name: 'Delete Resource?',
   });
@@ -186,7 +187,7 @@ test('deletes an unused resource and removes it from the asset manifest', async 
 
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: TEST_IMAGE_NAME,
       exact: true,
     }),
@@ -255,11 +256,16 @@ test('a refused import leaves the undo history exactly as it was', async ({
 
   // Nothing has been changed yet, so there is nothing to undo. This is the
   // baseline the refusal must not move. With neither operation available the
-  // shared history toolbar is absent altogether.
-  const historyActions = architectPage.getByRole('toolbar', {
-    name: 'History actions',
+  // navigation toolbar has only the way back.
+  const navigation = architectPage.getByRole('toolbar', {
+    name: 'Navigation',
+    exact: true,
   });
-  await expect(historyActions).toHaveCount(0);
+  await expect(
+    navigation.getByRole('button', { name: 'Return to Stages' }),
+  ).toBeVisible();
+  const undo = navigation.getByRole('button', { name: 'Undo' });
+  await expect(undo).toHaveCount(0);
   const manifestBefore = assetManifestOf(
     await readProtocolJson(architectPage),
   ).map((asset) => asset.name);
@@ -273,9 +279,9 @@ test('a refused import leaves the undo history exactly as it was', async ({
   await errorDialog.getByTestId('dialog-primary').click();
   await expect(errorDialog).toHaveCount(0);
 
-  // A history toolbar appearing here means the refusal recorded a history
+  // Undo appearing here means the refusal recorded a history
   // point, even though it changed nothing the researcher can see.
-  await expect(historyActions).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
   expect(
     assetManifestOf(await readProtocolJson(architectPage)).map(
       (asset) => asset.name,
@@ -409,12 +415,12 @@ test('two resources with the same filename are told apart', async ({
   await fileInputOf(architectPage).setInputFiles(
     roster('name,age\nAda,36\nGrace,45\n'),
   );
-  const assetList = architectPage.getByRole('listbox', {
+  const assetList = architectPage.getByRole('grid', {
     name: 'Resource library',
   });
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people.csv',
       exact: true,
     }),
@@ -428,27 +434,27 @@ test('two resources with the same filename are told apart', async ({
   // heading, and the accessible name of every action on the card.
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people.csv',
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     assetList.getByRole('heading', {
-      level: 4,
+      level: 3,
       name: 'people (2).csv',
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     architectPage.getByRole('button', {
-      name: 'Delete people.csv',
+      name: 'Actions for people.csv',
       exact: true,
     }),
   ).toHaveCount(1);
   await expect(
     architectPage.getByRole('button', {
-      name: 'Delete people (2).csv',
+      name: 'Actions for people (2).csv',
       exact: true,
     }),
   ).toHaveCount(1);

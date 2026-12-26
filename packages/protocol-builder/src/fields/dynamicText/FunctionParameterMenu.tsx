@@ -1,5 +1,11 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from '@codaco/fresco-ui/DropdownMenu';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 import {
   type DynamicValueRole,
@@ -7,26 +13,37 @@ import {
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
+import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
+import EdgeTypeName from '../EdgeTypeName.tsx';
+import NodeTypeName from '../NodeTypeName.tsx';
 import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
 import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
 import type { FunctionParameterSource } from './editorEnvironment.ts';
-import { entityGroups, parseFunctionRow } from './entityGroups.ts';
-import type { FunctionParameterDraft, SlotChoice } from './functionPill.ts';
+import { entityGroups, parseFunctionRow, rowPill } from './entityGroups.ts';
+import {
+  type FunctionParameterDraft,
+  isAlwaysTyped,
+  type LiteralKind,
+  literalOf,
+  typedEntityOf,
+  typedLiterals,
+} from './functionDraft.ts';
+import type { SlotChoice } from './functionPill.ts';
 
 const messages = defineMessages({
-  kindGroup: {
-    id: 'protocolBuilder.functions.parameterKind',
-    defaultMessage: 'Value that you type',
-    description:
-      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number.',
-  },
   nodeTypes: {
     id: 'protocolBuilder.functions.nodeTypes',
     defaultMessage: 'Node types',
     description:
       'Heading of the list of node types in the menu of the parameter of the function Number of nodes, which counts the nodes of one type.',
+  },
+  edgeTypes: {
+    id: 'protocolBuilder.functions.edgeTypes',
+    defaultMessage: 'Edge types',
+    description:
+      'Heading of the list of edge types in the menu of the parameter of the function Number of edges, which counts the edges of one type, or of any type. An edge is a relationship between two nodes.',
   },
   searchPlaceholder: {
     id: 'protocolBuilder.functions.findValue',
@@ -39,6 +56,26 @@ const messages = defineMessages({
     defaultMessage: 'There is no value of the right type to choose here.',
     description:
       'Shown in place of the list of values for a parameter of a function, when nothing in context has the type of value that the parameter takes.',
+  },
+});
+
+/** The choice, for the edge type of Number of edges, of no type in particular. */
+const anyEdgeTypeMessage = defineMessages({
+  anyEdgeType: {
+    id: 'protocolBuilder.functions.anyEdgeType',
+    defaultMessage: 'any type',
+    description:
+      'First choice in the list of edge types for the function Number of edges: edges of every type are counted together. The same words are shown in the name of the function, as in “Number of edges (any type)”, so they start with a small letter.',
+  },
+}).anyEdgeType;
+
+/** The heading, in every list of values, of the kinds of value to type. */
+export const typedGroupMessages = defineMessages({
+  heading: {
+    id: 'protocolBuilder.functions.parameterKind',
+    defaultMessage: 'Value that you enter',
+    description:
+      'Heading in the list of values for a dynamic attribute or for a parameter of a function, above the entries that let the researcher type the value (as text, as a regular expression, as a number or as a date) instead of choosing an attribute or a function.',
   },
 });
 
@@ -60,68 +97,165 @@ export const literalMessages = defineMessages({
     id: 'protocolBuilder.functions.literalNumber',
     defaultMessage: 'Number',
     description:
-      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps: the parameter is a whole number that the researcher types.',
+      'Entry in the list of values for a parameter of a function, such as how many letters the function First letters keeps, or a number that the function Add adds: the parameter is a number that the researcher types.',
   },
-});
+  date: {
+    id: 'protocolBuilder.functions.literalDate',
+    defaultMessage: 'Date',
+    description:
+      'Entry in the list of values for the parameter of the function Years since: the parameter is a date that the researcher types.',
+  },
+}) satisfies Record<LiteralKind, unknown>;
+
+const LITERAL_KINDS: readonly LiteralKind[] = [
+  'text',
+  'pattern',
+  'number',
+  'date',
+];
 
 /** The accessible name of the menu: English. */
 const MENU_LABEL = 'Choose a value';
 /** The accessible name of its search box: English. */
 const SEARCH_LABEL = 'Find a value';
 
-// The rows that are not values: a literal kind, or a node type.
-const LITERAL_ROW = 'literal:';
-const NODE_TYPE_ROW = 'nodeType:';
+// The rows that are not values: a literal kind, or a node type or edge type.
+export const LITERAL_ROW = 'literal:';
+const TYPE_ROWS = {
+  node: 'nodeType:',
+  edge: 'edgeType:',
+} as const satisfies Record<RuleEntityTarget, string>;
 
-/** The literal that a parameter's value is written as now, if any. */
-const currentLiteral = (
-  value: FunctionParameterDraft | undefined,
-): 'text' | 'pattern' | 'number' | undefined => {
-  if (value === undefined || typeof value === 'string') return undefined;
-  if ('text' in value) return 'text';
-  if ('pattern' in value) return 'pattern';
-  if ('number' in value) return 'number';
+/** The row of the type `type` of `entity`, or, without one, of any type. */
+export const typeRow = (
+  entity: RuleEntityTarget,
+  type: string | undefined,
+): string => `${TYPE_ROWS[entity]}${type ?? ''}`;
+
+/** The entity, and the type or none, of the row of a type (`typeRow`). */
+const parseTypeRow = (
+  row: string,
+):
+  | Readonly<{ entity: RuleEntityTarget; type: string | undefined }>
+  | undefined => {
+  for (const entity of ['node', 'edge'] as const) {
+    if (!row.startsWith(TYPE_ROWS[entity])) continue;
+    const type = row.slice(TYPE_ROWS[entity].length);
+    return { entity, type: type === '' ? undefined : type };
+  }
   return undefined;
 };
 
 /**
+ * The rows of the edge types that Number of edges can count: any type first,
+ * then the types by name, as other lists sort theirs.
+ */
+export const edgeTypeRows = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+): readonly Readonly<{
+  value: string;
+  label: string;
+  /** Undefined for any type. */
+  type: string | undefined;
+}>[] => [
+  {
+    value: typeRow('edge', undefined),
+    label: intl.formatMessage(anyEdgeTypeMessage),
+    type: undefined,
+  },
+  ...Object.keys(source.codebook?.edge ?? {})
+    .map((type) => ({
+      value: typeRow('edge', type),
+      label: source.naming.edgeTypeName(type),
+      type,
+    }))
+    .toSorted((first, second) =>
+      first.label.localeCompare(second.label, intl.locale),
+    ),
+];
+
+/** What narrows the values that a parameter can take. */
+export type ParameterLimits = Readonly<{
+  /** The entity that the function is about, for a subject parameter. */
+  role?: DynamicValueRole | undefined;
+  /**
+   * A value that cannot be chosen: one that reads what is being edited
+   * (`readsPill`).
+   */
+  refuses?: ((name: string) => boolean) | undefined;
+}>;
+
+/**
+ * The values and functions that `parameter` can read, in the Attribute menu's
+ * groups (`entityGroups` with `accepts`).
+ */
+export const parameterValueGroups = (
+  intl: IntlShape,
+  source: FunctionParameterSource,
+  parameter: FunctionParameterDefinition,
+  { role, refuses }: ParameterLimits,
+): VariablePickerGroup[] =>
+  parameter.values === undefined
+    ? []
+    : entityGroups(intl, source, {
+        values: true,
+        functions: true,
+        accepts: {
+          type: parameter.values,
+          ...(parameter.effect === 'subject' && role !== undefined && { role }),
+          ...(refuses !== undefined && { refuses }),
+        },
+      });
+
+/**
  * The groups of a parameter's menu: how it is typed (where it can be typed
- * in more than one way, or it has a value now), then the node types (for
- * Number of nodes), then the values and functions of its type, in the
- * Attribute menu's groups (`entityGroups` with `accepts`).
+ * in more than one way, or it has a value now), then the values and functions of
+ * its type (`parameterValueGroups`). For a parameter that is a type of the
+ * codebook, its types instead: the node types for Number of nodes, and for
+ * Number of edges any type, then the edge types.
  */
 export const parameterMenuGroups = (
   intl: IntlShape,
   source: FunctionParameterSource,
   parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
-  role: DynamicValueRole | undefined,
-  refuses?: (name: string) => boolean,
+  limits: ParameterLimits,
 ): VariablePickerGroup[] => {
-  if (parameter.literals.includes('nodeType')) {
-    const types = Object.entries(source.codebook?.node ?? {});
+  const entity = typedEntityOf(parameter);
+  if (entity === 'node') {
     return [
       {
         id: 'node-types',
         label: intl.formatMessage(messages.nodeTypes),
-        options: types.map(([type, definition]) => ({
-          value: `${NODE_TYPE_ROW}${type}`,
-          label: typeof definition.name === 'string' ? definition.name : type,
+        options: Object.keys(source.codebook?.node ?? {}).map((type) => ({
+          value: typeRow(entity, type),
+          label: source.naming.nodeTypeName(type),
         })),
       },
     ];
   }
-  const literals = parameter.literals.flatMap(
-    (literal): ('text' | 'pattern' | 'number')[] =>
-      literal === 'nodeType' ? [] : [literal],
-  );
-  const now = currentLiteral(value);
+  if (entity === 'edge') {
+    return [
+      {
+        id: 'edge-types',
+        label: intl.formatMessage(messages.edgeTypes),
+        ordered: true,
+        options: edgeTypeRows(intl, source).map(({ value: row, label }) => ({
+          value: row,
+          label,
+        })),
+      },
+    ];
+  }
+  const literals = typedLiterals(parameter);
   const kinds =
-    literals.length > 1 || (literals.length > 0 && now === undefined)
+    literals.length > 1 ||
+    (literals.length > 0 && literalOf(value) === undefined)
       ? [
           {
             id: 'literal',
-            label: intl.formatMessage(messages.kindGroup),
+            label: intl.formatMessage(typedGroupMessages.heading),
             ordered: true,
             options: literals.map((literal) => ({
               value: `${LITERAL_ROW}${literal}`,
@@ -130,33 +264,20 @@ export const parameterMenuGroups = (
           },
         ]
       : [];
-  const values =
-    parameter.values === undefined
-      ? []
-      : entityGroups(intl, source, {
-          values: true,
-          functions: true,
-          accepts: {
-            type: parameter.values,
-            ...(parameter.effect === 'subject' &&
-              role !== undefined && { role }),
-            refusesEncrypted: parameter.effect === 'control',
-            ...(refuses !== undefined && { refuses }),
-          },
-        });
-  return [...kinds, ...values];
+  return [...kinds, ...parameterValueGroups(intl, source, parameter, limits)];
 };
 
 /** What a row of a parameter's menu chooses (`parameterMenuGroups`). */
-const choiceOfRow = (row: string): SlotChoice | undefined => {
+export const choiceOfRow = (row: string): SlotChoice | undefined => {
   if (row.startsWith(LITERAL_ROW)) {
-    const literal = row.slice(LITERAL_ROW.length);
-    return literal === 'text' || literal === 'pattern' || literal === 'number'
-      ? { kind: 'literal', literal }
-      : undefined;
+    const literal = LITERAL_KINDS.find(
+      (kind) => kind === row.slice(LITERAL_ROW.length),
+    );
+    return literal === undefined ? undefined : { kind: 'literal', literal };
   }
-  if (row.startsWith(NODE_TYPE_ROW)) {
-    return { kind: 'nodeType', type: row.slice(NODE_TYPE_ROW.length) };
+  const typeInRow = parseTypeRow(row);
+  if (typeInRow !== undefined) {
+    return { kind: 'entityType', type: typeInRow.type };
   }
   const functionRow = parseFunctionRow(row);
   if (functionRow !== undefined) {
@@ -171,12 +292,20 @@ const choiceOfRow = (row: string): SlotChoice | undefined => {
 
 /** The row that marks the parameter's value now, for its check. */
 const currentRow = (
+  parameter: FunctionParameterDefinition,
   value: FunctionParameterDraft | undefined,
 ): string | undefined => {
-  if (value === undefined) return undefined;
-  if (typeof value === 'string') return `${NODE_TYPE_ROW}${value}`;
-  if ('value' in value) return value.value;
-  const literal = currentLiteral(value);
+  const entity = typedEntityOf(parameter);
+  if (entity !== undefined) {
+    const type = typeof value === 'string' && value !== '' ? value : undefined;
+    // Without a type, the choice of an optional parameter is any type.
+    return type === undefined && parameter.optional !== true
+      ? undefined
+      : typeRow(entity, type);
+  }
+  if (value === undefined || typeof value === 'string') return undefined;
+  if ('value' in value) return value.value === '' ? undefined : value.value;
+  const literal = literalOf(value);
   return literal === undefined ? undefined : `${LITERAL_ROW}${literal}`;
 };
 
@@ -184,7 +313,8 @@ const currentRow = (
  * The menu of a function's parameter: from a slot in the pill, or from the
  * parameter's field in the popover. It lists only values of the type that
  * the parameter takes (`parameterMenuGroups`); a function chosen from it is
- * a new use nested in the parameter.
+ * a new use nested in the parameter. For a parameter that is always typed
+ * (Find attribute's search), it is a short menu of the ways to type it.
  */
 export function FunctionParameterMenu({
   anchor,
@@ -202,25 +332,50 @@ export function FunctionParameterMenu({
   kind: FunctionKind;
   parameter: FunctionParameterDefinition;
   value: FunctionParameterDraft | undefined;
-  /** The entity that the function is about, for a subject parameter. */
-  role: DynamicValueRole | undefined;
   source: FunctionParameterSource;
   /** What was typed in the slot to open the menu, which it searches for. */
   initialQuery?: string;
-  /** A value that is not listed: one that reads the pill being edited. */
-  refuses?: (name: string) => boolean;
   onChoose: (choice: SlotChoice) => void;
   onDismiss: () => void;
-}>) {
+}> &
+  ParameterLimits) {
   const intl = useAppIntl();
-  const groups = parameterMenuGroups(
-    intl,
-    source,
-    parameter,
-    value,
+  const current = currentRow(parameter, value);
+  if (isAlwaysTyped(parameter)) {
+    return (
+      <DropdownMenu
+        open
+        onOpenChange={(next) => {
+          if (!next) onDismiss();
+        }}
+      >
+        <DropdownMenuContent
+          anchor={anchor}
+          align="start"
+          aria-label={MENU_LABEL}
+          // The slot takes the keyboard back itself.
+          finalFocus={false}
+          data-function-parameter-menu={`${kind}.${parameter.key}`}
+        >
+          <DropdownMenuRadioGroup value={current}>
+            {typedLiterals(parameter).map((literal) => (
+              <DropdownMenuRadioItem
+                key={literal}
+                value={`${LITERAL_ROW}${literal}`}
+                onClick={() => onChoose({ kind: 'literal', literal })}
+              >
+                {intl.formatMessage(literalMessages[literal])}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+  const groups = parameterMenuGroups(intl, source, parameter, value, {
     role,
     refuses,
-  );
+  });
   return (
     <Popover
       open
@@ -233,7 +388,7 @@ export function FunctionParameterMenu({
         side="bottom"
         align="start"
         collisionAvoidance={DROPDOWN_COLLISIONS}
-        spacing="xs"
+        spacing="none"
         aria-label={MENU_LABEL}
         className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"
         keepsFocus
@@ -245,18 +400,20 @@ export function FunctionParameterMenu({
           aria-label={MENU_LABEL}
           groups={groups}
           {...(initialQuery !== undefined && { initialQuery })}
-          optionPill={(option) => {
-            if (option.value.startsWith(NODE_TYPE_ROW)) {
-              return { name: option.label, kind: 'categorical' };
-            }
-            if (option.value.startsWith(LITERAL_ROW)) {
-              return { name: option.label, kind: 'text' };
-            }
-            return parseFunctionRow(option.value) === undefined
-              ? source.naming.pillFor(option.value)
-              : { name: option.label, kind: 'function' };
+          renderOption={(option) => {
+            const row = parseTypeRow(option.value);
+            if (row === undefined) return undefined;
+            if (row.type === undefined) return option.label;
+            const TypeName =
+              row.entity === 'node' ? NodeTypeName : EdgeTypeName;
+            return <TypeName codebook={source.codebook} typeId={row.type} />;
           }}
-          {...(currentRow(value) !== undefined && { value: currentRow(value) })}
+          optionPill={(option) =>
+            option.value.startsWith(LITERAL_ROW)
+              ? { name: option.label, kind: 'text' }
+              : rowPill(source.naming, option)
+          }
+          {...(current !== undefined && { value: current })}
           emptyMessage={intl.formatMessage(messages.noValues)}
           searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
           searchLabel={SEARCH_LABEL}

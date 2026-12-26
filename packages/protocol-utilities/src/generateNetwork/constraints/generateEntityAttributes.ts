@@ -1446,9 +1446,9 @@ const realisticNamesOf = new WeakMap<EntityConstraints, ReadonlySet<string>>();
 /**
  * The variables of an entity that draw realistic names: the text attributes
  * of a node type that its Label may show (`attributesLabelMayShow`). For the
- * default Label, those that Find attribute (name) and Find attribute (label)
- * can return. A node type without a Label reads as the default Label. An
- * edge and the participant have no Label, so none of theirs draw names.
+ * starting Label, those that Find attribute (name) and Find attribute (label)
+ * can return. An edge, the participant and a node type without a Label have
+ * no Label to show, so none of theirs draw names.
  * Worked out once for each entity type's constraints.
  */
 function realisticNameVariables(

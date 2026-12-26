@@ -1,6 +1,6 @@
 {
   "protocolBuilder.addCustomShape.centredLabel": "This image has no label area, so the label will be placed in the centre of the shape.",
-  "protocolBuilder.cardDisplay.fieldHint": "Choose any additional roster attributes that will help participants recognise an alter.",
+  "protocolBuilder.cardDisplay.fieldHint": "Each card is given a title based on the node type’s label. You may also choose any additional roster attributes to show below it that will help participants recognise an alter.",
   "protocolBuilder.censusPrompts.ordinalBinColorHint": "Interviewer will render each option in your ordinal attribute using a colour gradient.",
   "protocolBuilder.censusPrompts.ordinalBinColorLabel": "Colour",
   "protocolBuilder.censusPrompts.ordinalBinColorTitle": "Colour gradient",
@@ -37,6 +37,9 @@
   "protocolBuilder.networkCanvas.presetsDescription": "Create visualisations that researchers can switch between during the interview.",
   "protocolBuilder.networkCanvas.presetsFieldHint": "Add one or more \"presets\" below, to create different visualisations that you can switch between within the interview.",
   "protocolBuilder.networkCanvas.presetsTitle": "Visualisation presets",
+  "protocolBuilder.newProtocolDialog.useAShortRecognizableNameOf": "Use a short, recognisable name of up to {PROTOCOL_NAME_MAX_LENGTH, number} characters. Include a version number or date when it helps distinguish drafts, but avoid long project notes.",
   "protocolBuilder.pedigree.dependentStagesDescription": "These stages visualise this pedigree's network and map their own attributes onto its node type: {stageNames}. Changing the node type here will leave them pointing at attributes the new type does not have.",
-  "protocolBuilder.stageWording.title": "Customise built-in wording"
+  "protocolBuilder.stageWording.title": "Customise built-in wording",
+  "protocolBuilder.summary.label.initialCenterLatLng": "Initial Centre (lat, lng)",
+  "protocolBuilder.summary.label.selectionColor": "Selection Colour"
 }

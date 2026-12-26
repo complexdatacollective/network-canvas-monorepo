@@ -4,6 +4,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   createOptionId,
   createVariableId,
   dynamicValueNameFor,
@@ -38,6 +44,7 @@ import {
   offeredAttributes,
   unavailableReason,
 } from '../../../testing/attributePicker.ts';
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import {
   MINTED_OPTION_ID,
   stubbedOptionId,
@@ -52,12 +59,7 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../testing/testId.ts';
+import { switchOnValidation } from '../../../testing/validationSection.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { familyPedigreeStageEditor } from '../FamilyPedigreeStageEditor.ts';
 import {
@@ -228,7 +230,7 @@ const WORDS = {
  */
 const summaryRows = async (): Promise<(string | null)[][]> => {
   const table = await screen.findByRole('table', {
-    name: 'Words for each gender identity',
+    name: 'Gender identity option values',
   });
   return within(table)
     .getAllByRole('row')
@@ -246,6 +248,28 @@ const openGenderOptions = async (harness: StageEditorHarness) => {
     await screen.findByRole('button', { name: 'Edit options' }),
   );
   return screen.findByRole('dialog', { name: 'Edit gender identity options' });
+};
+
+/** One option of the list in the attribute editor, counted from one. */
+const optionRow = (editor: HTMLElement, position: number): HTMLElement => {
+  const row = within(editor)
+    .getByRole('button', { name: `Edit option ${position}` })
+    .closest<HTMLElement>('li');
+  if (row === null) throw new Error(`option ${position} is in no list`);
+  return row;
+};
+
+/** Removes one option of the attribute editor's list, and confirms it. */
+const removeOption = async (harness: StageEditorHarness, position: number) => {
+  await harness.user.click(
+    screen.getByRole('button', { name: `Remove option ${position}` }),
+  );
+  await harness.user.click(
+    await screen.findByRole('button', { name: 'Delete option' }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Delete option' })).toBeNull(),
+  );
 };
 
 describe('the family pedigree stage editor', () => {
@@ -302,14 +326,14 @@ describe('the family pedigree stage editor', () => {
     );
     addFreshGenderAttribute(harness);
     await bindSlot(harness, 'Name', FM_NAME);
-    await bindSlot(harness, 'Gender identity', FRESH_GENDER_ID);
+    await bindSlot(harness, 'Gender identity attribute', FRESH_GENDER_ID);
     await bindSlot(harness, 'Sex assigned at birth', SEX_ASSIGNED_AT_BIRTH);
     await bindSlot(harness, 'Participant marker', IS_EGO);
 
     await harness.user.click(
       screen.getByRole('radio', { name: 'family_edge' }),
     );
-    await bindSlot(harness, 'Relationship kind', RELATIONSHIP_KIND);
+    await bindSlot(harness, 'Relationship kind attribute', RELATIONSHIP_KIND);
     await bindSlot(harness, 'Gestational carrier', GESTATIONAL_CARRIER);
     await bindSlot(harness, 'Current partner', CURRENT_PARTNER);
 
@@ -320,7 +344,7 @@ describe('the family pedigree stage editor', () => {
       id: expect.any(String),
       type: 'FamilyPedigree',
       // Named for the person type and the interface until the researcher says otherwise.
-      label: { 'en-US': expect.any(String) },
+      label: expect.any(String),
       subject: { entity: 'node', types: [FAMILY_MEMBER] },
       prompt: { 'en-US': PROMPT_TEXT },
       // None of the words Network Canvas supplies for the stage (the wording
@@ -421,7 +445,6 @@ describe('the family pedigree stage editor', () => {
   it('does not make a relationship type from its picker that cannot join two people of the stage’s type', async () => {
     const harness = openFixture();
     await harness.opened();
-    const PERSON = fixtureTypeId('node', 'person');
     const before = Object.keys(harness.editorCodebook().edge ?? {});
 
     await harness.user.click(
@@ -438,13 +461,15 @@ describe('the family pedigree stage editor', () => {
     await harness.user.click(
       editor.getByRole('button', { name: 'Add connection' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'Between' }),
-      PERSON,
+      'person',
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'and' }),
-      PERSON,
+      'person',
     );
     await harness.user.click(
       editor.getByRole('button', { name: 'Save entity' }),
@@ -508,8 +533,9 @@ describe('the family pedigree stage editor', () => {
 
     expect(await harness.submit()).toBeNull();
     expect(
-      harness.outline().find((section) => section.title === 'Person attributes')
-        ?.state,
+      harness
+        .outline()
+        .find((section) => section.title === 'Person configuration')?.state,
     ).toBe('Has a problem');
   });
 });
@@ -524,25 +550,21 @@ describe('the attribute slots', () => {
     const harness = openFixture();
     await harness.opened();
 
-    const section = (await screen.findByText('Person attributes')).closest(
-      'section',
+    const rules = within(
+      await screen.findByRole('region', { name: 'Name validation' }),
     );
-    if (!(section instanceof HTMLElement)) throw new Error('no section');
-    // The first rules in the section are the name attribute's.
-    const [required] = await within(section).findAllByRole('checkbox', {
-      name: 'Required answer',
-    });
-    if (required === undefined) throw new Error('no Required answer rule');
+    await switchOnValidation(harness.user, rules);
+    const required = rules.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',
+      'Not available for this stage. Participants can leave a name blank. A description of the family member’s relationship to the participant is stored as their name when the participant leaves the stage.',
     );
   });
 
   /**
-   * The settings popover of a person form's field has a Validation section of
-   * its own, and the popover is not modal, so the page under it stays in a
-   * screen reader's list of landmarks. The name attribute's section is named
+   * The settings of a person form's field have a Validation section of
+   * their own, in the page itself, so both sections are in a screen reader's
+   * list of landmarks. The name attribute's section is named
    * after its setting, so that no two regions there have the same name.
    */
   it('names the name attribute’s Validation section apart from a field’s settings', async () => {
@@ -604,7 +626,7 @@ describe('the attribute slots', () => {
 
     await inventAttribute(
       harness.user,
-      attributeField('Gender identity'),
+      attributeField('Gender identity attribute'),
       'gender_new',
     );
 
@@ -625,7 +647,7 @@ describe('the attribute slots', () => {
       within(editor).queryByRole('combobox', { name: 'Attribute type' }),
     ).toBeNull();
     // Each suggested option starts on the words its default takes, and offers
-    // all four kinds.
+    // all four kinds once it is opened.
     for (const [index, words] of [
       [1, 'feminine'],
       [2, 'masculine'],
@@ -634,24 +656,26 @@ describe('the attribute slots', () => {
       [5, 'unknown'],
       [6, 'neutral'],
     ] as const) {
-      expect(
-        within(editor).getByRole('combobox', {
-          name: `Option ${index} kinship words`,
-        }),
-      ).toHaveValue(words);
+      expect(optionRow(editor, index)).toHaveTextContent(WORDS[words]);
     }
+    await harness.user.click(
+      within(editor).getByRole('button', { name: 'Edit option 1' }),
+    );
     expect(
       within(
         within(editor).getByRole('combobox', {
-          name: 'Option 1 kinship words',
+          name: 'Kinship words',
         }),
       )
         .getAllByRole('option')
         .map((choice) => choice.textContent),
     ).toEqual(Object.values(WORDS));
     // Chosen here, before the attribute exists.
+    await harness.user.click(
+      within(editor).getByRole('button', { name: 'Edit option 6' }),
+    );
     await harness.user.selectOptions(
-      within(editor).getByRole('combobox', { name: 'Option 6 kinship words' }),
+      within(editor).getByRole('combobox', { name: 'Kinship words' }),
       'unknown',
     );
     // Not locked: the options can be added to.
@@ -660,7 +684,7 @@ describe('the attribute slots', () => {
     ).toBeEnabled();
     expect(
       within(editor).queryByRole('table', {
-        name: /automatically configured by the interface/i,
+        name: /set by the interface/i,
       }),
     ).toBeNull();
     await harness.user.click(
@@ -862,14 +886,14 @@ describe('the attribute slots', () => {
 
     const offered = await offeredAttributes(
       harness.user,
-      attributeField('Gender identity'),
+      attributeField('Gender identity attribute'),
     );
     expect(offered).toContain(GENDER_IDENTITY);
     expect(offered).not.toContain(SEX_ASSIGNED_AT_BIRTH);
     expect(
       await unavailableReason(
         harness.user,
-        attributeField('Gender identity'),
+        attributeField('Gender identity attribute'),
         SEX_ASSIGNED_AT_BIRTH,
       ),
     ).toBe('Another field on this stage already uses this attribute.');
@@ -885,7 +909,7 @@ describe('the attribute slots', () => {
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
     const offered = offeredIn(picker);
@@ -906,14 +930,16 @@ describe('the attribute slots', () => {
 });
 
 describe('the person attributes section', () => {
-  it('says that a person’s symbol comes from the person type’s shape in the codebook', async () => {
+  it('says that the shape of a person can follow their sex assigned at birth or gender identity', async () => {
     const harness = openFixture();
     await harness.opened();
 
     expect(
-      await screen.findByText(/A person’s symbol comes from the shape/),
+      await screen.findByText(
+        /you can automatically map node shape to either sex assigned at birth/,
+      ),
     ).toHaveTextContent(
-      'changes how people of this type are drawn throughout the interview',
+      'node shape is displayed consistently throughout the interview',
     );
   });
 });
@@ -929,11 +955,13 @@ describe('asking about gender identity', () => {
     expect(await genderIdentitySwitch()).toBeChecked();
     expect(
       screen.getByText(
-        'When off, the question isn’t asked, and words such as mother or brother follow each person’s sex assigned at birth.',
+        "Choose whether to capture the gender identity of each family member. When off, gendered kinship terms such as 'mother' or 'brother' follow each person’s sex assigned at birth.",
       ),
     ).toBeVisible();
     expect(
-      await screen.findByText('Gender identity', { selector: FIELD_LABEL }),
+      await screen.findByText('Gender identity attribute', {
+        selector: FIELD_LABEL,
+      }),
     ).toBeVisible();
   });
 
@@ -945,7 +973,9 @@ describe('asking about gender identity', () => {
 
     expect(await genderIdentitySwitch()).toBeChecked();
     expect(
-      await screen.findByText('Gender identity', { selector: FIELD_LABEL }),
+      await screen.findByText('Gender identity attribute', {
+        selector: FIELD_LABEL,
+      }),
     ).toBeVisible();
   });
 
@@ -965,7 +995,9 @@ describe('asking about gender identity', () => {
 
     expect(await genderIdentitySwitch()).not.toBeChecked();
     expect(
-      screen.queryByText('Gender identity', { selector: FIELD_LABEL }),
+      screen.queryByText('Gender identity attribute', {
+        selector: FIELD_LABEL,
+      }),
     ).toBeNull();
 
     const request = await harness.submit();
@@ -984,18 +1016,26 @@ describe('asking about gender identity', () => {
     const sex = await screen.findByText('Sex assigned at birth', {
       selector: FIELD_LABEL,
     });
-    const gender = await screen.findByText('Gender identity', {
+    const gender = await screen.findByText('Gender identity attribute', {
       selector: FIELD_LABEL,
     });
-    const section = screen.getByRole('region', { name: 'Person attributes' });
+    const section = screen.getByRole('region', {
+      name: 'Person configuration',
+    });
 
     expect(section).toContainElement(gender);
     expect(
       sex.compareDocumentPosition(gender) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(harness.outline().map((entry) => entry.title)).toContain(
-      'Ask about gender identity',
-    );
+    expect(
+      within(section).getByRole('region', {
+        name: 'Ask about gender identity',
+      }),
+    ).toContainElement(gender);
+    // A subsection is not listed: the section around it reports its problems.
+    const listed = harness.outline().map((entry) => entry.title);
+    expect(listed).toContain('Person configuration');
+    expect(listed).not.toContain('Ask about gender identity');
   });
 
   it('saves a stage the schema accepts with no gender identity at all', async () => {
@@ -1013,7 +1053,7 @@ describe('asking about gender identity', () => {
     await harness.user.click(
       screen.getByRole('radio', { name: 'family_edge' }),
     );
-    await bindSlot(harness, 'Relationship kind', RELATIONSHIP_KIND);
+    await bindSlot(harness, 'Relationship kind attribute', RELATIONSHIP_KIND);
     await bindSlot(harness, 'Gestational carrier', GESTATIONAL_CARRIER);
     await bindSlot(harness, 'Current partner', CURRENT_PARTNER);
     await writePrompt(harness);
@@ -1062,17 +1102,22 @@ describe('asking about gender identity', () => {
       await screen.findByRole('radio', { name: 'family member' }),
     );
     await bindSlot(harness, 'Name', FM_NAME);
-    await screen.findByText('Gender identity', { selector: FIELD_LABEL });
+    await screen.findByText('Gender identity attribute', {
+      selector: FIELD_LABEL,
+    });
 
     expect(await harness.submit()).toBeNull();
+    // Once the draft has been checked with the name chosen: until then the
+    // section still lists the problems of the draft before it.
+    await waitFor(() =>
+      expect(
+        harness
+          .outline()
+          .find((section) => section.title === 'Person configuration')?.state,
+      ).toBe('Has a problem'),
+    );
     expect(
-      harness
-        .outline()
-        .find((section) => section.title === 'Ask about gender identity')
-        ?.state,
-    ).toBe('Has a problem');
-    expect(
-      within(attributeField('Gender identity')).getByText(
+      within(attributeField('Gender identity attribute')).getByText(
         'This field is required.',
       ),
     ).toBeVisible();
@@ -1123,11 +1168,13 @@ describe('the gender identity options, which this stage manages', () => {
         },
       ],
     });
-    await screen.findByText('Gender identity', { selector: FIELD_LABEL });
+    await screen.findByText('Gender identity attribute', {
+      selector: FIELD_LABEL,
+    });
 
     await awaitOfferedAttributes(
       harness.user,
-      attributeField('Gender identity'),
+      attributeField('Gender identity attribute'),
       (offered) => {
         expect(offered).toContain(OTHER_GENDER_ID);
         expect(offered).not.toContain(GENDER_IDENTITY);
@@ -1144,7 +1191,7 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.opened();
 
     expect(
-      await within(attributeField('Gender identity')).findByText(
+      await within(attributeField('Gender identity attribute')).findByText(
         /Its options are managed by the "Family Pedigree" stage/,
       ),
     ).toBeVisible();
@@ -1152,8 +1199,7 @@ describe('the gender identity options, which this stage manages', () => {
     expect(
       harness
         .outline()
-        .find((section) => section.title === 'Ask about gender identity')
-        ?.state,
+        .find((section) => section.title === 'Person configuration')?.state,
     ).toBe('Has a problem');
   });
 
@@ -1173,7 +1219,7 @@ describe('the gender identity options, which this stage manages', () => {
     expect(
       dialog.getByRole('button', { name: 'Create new option' }),
     ).toBeEnabled();
-    // Each row opens on the words this stage gives its option.
+    // Each row says the words this stage gives its option.
     for (const [index, words] of [
       [1, 'feminine'],
       [2, 'masculine'],
@@ -1182,10 +1228,15 @@ describe('the gender identity options, which this stage manages', () => {
       [5, 'unknown'],
       [6, 'neutral'],
     ] as const) {
-      expect(
-        dialog.getByRole('combobox', { name: `Option ${index} kinship words` }),
-      ).toHaveValue(words);
+      expect(optionRow(dialogElement, index)).toHaveTextContent(WORDS[words]);
     }
+    // And opens on them, to be changed.
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 5' }),
+    );
+    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
+      'unknown',
+    );
   });
 
   it('saves the words chosen in the dialog to the stage, and the summary follows', async () => {
@@ -1193,8 +1244,11 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.opened();
     const dialog = within(await openGenderOptions(harness));
 
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 3' }),
+    );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 3 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'feminine',
     );
     await harness.user.click(
@@ -1220,22 +1274,20 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.opened();
     const dialog = within(await openGenderOptions(harness));
 
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Remove option 6' }),
-    );
+    await removeOption(harness, 6);
     await harness.user.click(
       dialog.getByRole('button', { name: 'Create new option' }),
     );
-    expect(
-      dialog.getByRole('combobox', { name: 'Option 6 kinship words' }),
-    ).toHaveValue('neutral');
+    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
+      'neutral',
+    );
     await writeInto(
       harness,
-      dialog.getByRole('textbox', { name: 'Option 6 label' }),
+      dialog.getByRole('textbox', { name: 'Label' }),
       'Agender',
     );
     await harness.user.type(
-      dialog.getByRole('textbox', { name: 'Option 6 value' }),
+      dialog.getByRole('textbox', { name: 'Value' }),
       'agender',
     );
     await harness.user.click(
@@ -1303,11 +1355,11 @@ describe('the gender identity options, which this stage manages', () => {
     );
     await writeInto(
       harness,
-      dialog.getByRole('textbox', { name: 'Option 7 label' }),
+      dialog.getByRole('textbox', { name: 'Label' }),
       'Other',
     );
     await harness.user.type(
-      dialog.getByRole('textbox', { name: 'Option 7 value' }),
+      dialog.getByRole('textbox', { name: 'Value' }),
       'ing_x',
     );
     await harness.user.click(
@@ -1319,14 +1371,14 @@ describe('the gender identity options, which this stage manages', () => {
     // Shown on the options themselves, not only in the dialog's summary.
     await waitFor(() =>
       expect(
-        dialog.getByRole('group', { name: /Choice values/ }),
+        dialog.getByRole('list', { name: 'Options' }),
       ).toHaveAccessibleDescription(refusal),
     );
     expect(harness.protocolSections()[FAMILY_MEMBER_SECTION]).toEqual(before);
   });
 
   // The stage's own text may choose its wording by the person's gender
-  // identity, in inline logic. A version written for an option removed here
+  // identity, in conditional text. A version written for an option removed here
   // names an option the attribute no longer has, which the stage's check
   // refuses, so it goes with the option and the stage still saves.
   it('takes the version written for a removed option out of the stage’s text, and the stage saves', async () => {
@@ -1362,9 +1414,7 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.opened();
     const dialog = within(await openGenderOptions(harness));
 
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Remove option 1' }),
-    );
+    await removeOption(harness, 1);
     await harness.user.click(
       dialog.getByRole('button', { name: 'Save attribute' }),
     );
@@ -1454,7 +1504,7 @@ describe('the gender identity options, which this stage manages', () => {
     vi.mocked(createOptionId).mockReturnValueOnce(woman);
     await inventAttribute(
       harness.user,
-      attributeField('Gender identity'),
+      attributeField('Gender identity attribute'),
       'gender_created',
     );
     const editor = within(
@@ -1472,9 +1522,7 @@ describe('the gender identity options, which this stage manages', () => {
     ).toMatchObject({ id: woman, value: 'woman' });
 
     const dialog = within(await openGenderOptions(harness));
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Remove option 1' }),
-    );
+    await removeOption(harness, 1);
     await harness.user.click(
       dialog.getByRole('button', { name: 'Save attribute' }),
     );
@@ -1516,8 +1564,11 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.opened();
     const dialog = within(await openGenderOptions(harness));
 
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 1' }),
+    );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'neutral',
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
@@ -1759,7 +1810,7 @@ describe('the completeness requirement', () => {
     );
 
     const table = await screen.findByRole('table', {
-      name: /automatically configured by the interface and cannot be modified/i,
+      name: /set by the interface that uses this attribute/i,
     });
     expect(
       [...table.querySelectorAll('tbody tr')].map((row) =>
@@ -1871,8 +1922,11 @@ describe('the gender identity words', () => {
     await harness.opened();
     const dialog = within(await openGenderOptions(harness));
 
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 2' }),
+    );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'masculine',
     );
     await harness.user.click(
@@ -1921,7 +1975,7 @@ describe('the gender identity words', () => {
     const harness = openFixture();
     await harness.opened();
     const table = await screen.findByRole('table', {
-      name: 'Words for each gender identity',
+      name: 'Gender identity option values',
     });
 
     expect(
@@ -1937,17 +1991,19 @@ describe('the gender identity words', () => {
     await harness.user.click(
       await screen.findByRole('radio', { name: 'family member' }),
     );
-    await screen.findByText('Gender identity', { selector: FIELD_LABEL });
+    await screen.findByText('Gender identity attribute', {
+      selector: FIELD_LABEL,
+    });
     expect(
-      screen.queryByRole('table', { name: 'Words for each gender identity' }),
+      screen.queryByRole('table', { name: 'Gender identity option values' }),
     ).toBeNull();
 
     addFreshGenderAttribute(harness);
-    await bindSlot(harness, 'Gender identity', FRESH_GENDER_ID);
+    await bindSlot(harness, 'Gender identity attribute', FRESH_GENDER_ID);
 
     expect(
       await screen.findByRole('table', {
-        name: 'Words for each gender identity',
+        name: 'Gender identity option values',
       }),
     ).toBeVisible();
   });
@@ -2025,7 +2081,7 @@ describe('the gender identity words', () => {
     it('prefills the words of the default each option’s value names, and neutral for the rest', async () => {
       const harness = await openUnbound();
 
-      await bindSlot(harness, 'Gender identity', CUSTOM_GENDER_ID);
+      await bindSlot(harness, 'Gender identity attribute', CUSTOM_GENDER_ID);
 
       expect(await summaryRows()).toEqual([
         ['Female', WORDS.feminine],
@@ -2065,10 +2121,13 @@ describe('the gender identity words', () => {
 
     it('replaces the mapping with one for the new options when another attribute is chosen', async () => {
       const harness = await openUnbound();
-      await bindSlot(harness, 'Gender identity', CUSTOM_GENDER_ID);
+      await bindSlot(harness, 'Gender identity attribute', CUSTOM_GENDER_ID);
       const dialog = within(await openGenderOptions(harness));
+      await harness.user.click(
+        dialog.getByRole('button', { name: 'Edit option 2' }),
+      );
       await harness.user.selectOptions(
-        dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
+        dialog.getByRole('combobox', { name: 'Kinship words' }),
         'masculine',
       );
       await harness.user.click(
@@ -2078,7 +2137,11 @@ describe('the gender identity words', () => {
         expect((await summaryRows())[1]).toEqual(['Agender', WORDS.masculine]),
       );
 
-      await bindSlot(harness, 'Gender identity', OTHER_GENDER_VARIABLE_ID);
+      await bindSlot(
+        harness,
+        'Gender identity attribute',
+        OTHER_GENDER_VARIABLE_ID,
+      );
 
       await waitFor(async () =>
         expect(await summaryRows()).toEqual([
@@ -2445,7 +2508,18 @@ describe('the nomination prompts', () => {
     return harness;
   };
 
+  /** Switches the section on, where the stage has no prompts yet. */
+  const switchOnPrompts = async (harness: StageEditorHarness) => {
+    const toggle = await screen.findByRole('switch', {
+      name: 'Nomination prompts',
+    });
+    if (toggle.getAttribute('aria-checked') !== 'true') {
+      await harness.user.click(toggle);
+    }
+  };
+
   const startAPrompt = async (harness: StageEditorHarness) => {
+    await switchOnPrompts(harness);
     await harness.user.click(
       await screen.findByRole('button', {
         name: 'Create new nomination prompt',
@@ -2507,7 +2581,7 @@ describe('the nomination prompts', () => {
     });
     await harness.opened();
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const fieldId = await chooseIn(
       harness,
@@ -2516,6 +2590,7 @@ describe('the nomination prompts', () => {
     );
 
     // While the form asks it, a prompt may not set it.
+    await switchOnPrompts(harness);
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new nomination prompt' }),
     );
@@ -2548,17 +2623,26 @@ describe('the nomination prompts', () => {
     ).toBeInTheDocument();
   });
 
-  it('asks nothing of the whole family until a prompt is created, and saves no key', async () => {
+  it('is switched off until the researcher asks for prompts, and saves no key', async () => {
     const harness = openWithoutPrompts();
     await harness.opened();
 
     expect(
-      await screen.findByText(
-        'No nomination prompts yet. Create one to ask about the whole family.',
-      ),
-    ).toBeInTheDocument();
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
+    ).not.toBeChecked();
+    expect(
+      screen.queryByRole('button', { name: 'Create new nomination prompt' }),
+    ).toBeNull();
     const request = await harness.submit();
     expect(request?.stageDocument).not.toHaveProperty('nominationPrompts');
+  });
+
+  it('is switched on for a stage that has prompts', async () => {
+    await openWithAPrompt();
+
+    expect(
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
+    ).toBeChecked();
   });
 
   it('saves a schema-valid stage for a prompt with a created attribute and a sex limit', async () => {
@@ -2658,14 +2742,14 @@ describe('the nomination prompts', () => {
     expect(nominationPromptsOf(request?.stageDocument)).toEqual([savedPrompt]);
   });
 
-  it('drops the key when the last prompt is removed, and the stage is still valid', async () => {
+  it('drops the key when the section is switched off, and the stage is still valid', async () => {
     const harness = await openWithAPrompt();
 
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete nomination prompt' }),
+      await screen.findByRole('switch', { name: 'Nomination prompts' }),
     );
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Delete nomination prompt' }),
+      await screen.findByRole('button', { name: 'Remove the prompts' }),
     );
     await waitFor(() =>
       expect(
@@ -2810,7 +2894,7 @@ describe('the nomination prompts', () => {
     const harness = await openWithAPrompt();
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
 
@@ -2881,7 +2965,7 @@ describe('the node type, while a narrative pedigree reads this stage', () => {
 
 describe('recording the relationship to the participant', () => {
   const TITLE = 'Record each person’s relationship to the participant';
-  const LABEL = 'Relationship to the participant';
+  const LABEL = 'Select an attribute';
   const RELATIONSHIP_VARIABLE = {
     name: 'fm_relationship',
     type: 'categorical',
@@ -2968,7 +3052,7 @@ describe('recording the relationship to the participant', () => {
     );
 
     const table = await screen.findByRole('table', {
-      name: /automatically configured by the interface and cannot be modified/i,
+      name: /set by the interface that uses this attribute/i,
     });
     const rows = [...table.querySelectorAll('tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map(
@@ -2996,7 +3080,7 @@ describe('recording the relationship to the participant', () => {
     await switchOn(harness);
     await bindSlot(harness, LABEL, RELATIONSHIP);
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Additional person fields' }),
+      await screen.findByRole('switch', { name: 'Additional form fields' }),
     );
     const picker = await newFieldPicker(harness);
     const offered = offeredIn(picker);

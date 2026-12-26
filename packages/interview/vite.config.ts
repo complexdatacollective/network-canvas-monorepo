@@ -48,42 +48,35 @@ const inlineWorkerPlugin = (): Plugin => ({
 // predicate to recognise the package's own files regardless of OS separator.
 const pkgRoot = __dirname.replace(/\\/g, '/');
 
-// `@codaco/interface-images` is a private, source-only workspace package (raw
-// TSX + generated `.webp` screenshots, never published to npm). It is consumed
-// only here — by the stage-navigation menu — so it must be BUNDLED into this
-// package's `dist` rather than externalized as a runtime dependency. Posix-
-// normalized for the same cross-platform reason as `pkgRoot` above.
+// `@codaco/interface-images` is a private, source-only workspace package, never
+// published to npm. It is consumed only here — by the stage-navigation menu —
+// so it must be BUNDLED into this package's `dist` rather than externalized as
+// a runtime dependency. Posix-normalized for the same cross-platform reason as
+// `pkgRoot` above.
 const interfaceImagesRoot = resolve(__dirname, '../interface-images').replace(
   /\\/g,
   '/',
 );
 
-// Emit the bundled interface-images screenshots as separate hashed files rather
-// than base64 data URIs. Vite's lib mode force-inlines every asset — `shouldInline`
-// returns `true` for `build.lib` before it ever consults `assetsInlineLimit`, so
-// no build setting can override it — which would fold the ~4.5 MB of `.webp` into
-// `dist/index.js`. The one per-asset escape that still wins is the `?no-inline`
-// query, so tag the manifest's `new URL('./assets/*.webp', import.meta.url)`
-// references with it (pre-transform, before Vite resolves the asset URLs). Vite
-// strips the query from the emitted reference, so consumers still resolve clean
-// `./assets/<name>-<hash>.webp` URLs and the images load on demand.
-const interfaceImagesNoInlinePlugin = (): Plugin => ({
-  name: 'interview-interface-images-no-inline',
+// Emit the interaction sounds (`src/sounds/assets/*.mp3`, 4–62 KB each) as
+// separate hashed files rather than base64 data URIs, so the interview fetches
+// them only when sounds are turned on, and an installed app can precache each
+// file. Vite's lib mode force-inlines every asset — `shouldInline` returns
+// `true` for `build.lib` before it ever consults `assetsInlineLimit`, so no
+// build setting can override it. The one per-asset escape that still wins is
+// the `?no-inline` query, so tag each `new URL('./assets/*.mp3',
+// import.meta.url)` reference with it (pre-transform, before Vite resolves the
+// asset URLs). Vite strips the query from the emitted reference, so consumers
+// still resolve clean `./assets/<name>-<hash>.mp3` URLs.
+const soundsNoInlinePlugin = (): Plugin => ({
+  name: 'interview-sounds-no-inline',
   enforce: 'pre',
   transform(code, id) {
     const p = id.replace(/\\/g, '/');
-    // The interaction sounds (`src/sounds/assets/*.mp3`, 4–62 KB each) are
-    // emitted the same way, so the interview fetches them only when sounds
-    // are turned on, and an installed app can precache each file.
-    const extension = p.startsWith(`${interfaceImagesRoot}/`)
-      ? 'webp'
-      : p.startsWith(`${pkgRoot}/src/sounds/`)
-        ? 'mp3'
-        : null;
-    if (!extension) return null;
+    if (!p.startsWith(`${pkgRoot}/src/sounds/`)) return null;
     if (!code.includes('import.meta.url')) return null;
     const tagged = code.replace(
-      new RegExp(`(new URL\\(\\s*(['"])[^'"]+?\\.${extension})\\2`, 'g'),
+      /(new URL\(\s*(['"])[^'"]+?\.mp3)\2/g,
       '$1?no-inline$2',
     );
     return tagged === code ? null : { code: tagged, map: null };
@@ -202,7 +195,7 @@ const addJsExtensionsToDeclarationSpecifiers = (content: string) =>
 export default defineConfig({
   plugins: [
     isLibraryBuild && appI18n(),
-    interfaceImagesNoInlinePlugin(),
+    soundsNoInlinePlugin(),
     inlineWorkerPlugin(),
     isLibraryBuild && clientDirective.plugin,
     // Storybook runs the React Compiler as Fresco does (see vitest.config.ts);
@@ -226,7 +219,7 @@ export default defineConfig({
     cssCopyPlugin(),
   ],
   // Emit asset URLs relative to the importing module rather than prefixed with
-  // the default `/` base. The screenshots are referenced via
+  // the default `/` base. The interaction sounds are referenced via
   // `new URL('./assets/…', import.meta.url)`, so a relative base keeps them
   // resolvable from wherever a consumer installs `dist/` (e.g.
   // `node_modules/@codaco/interview/dist/`) instead of the server root.
@@ -250,6 +243,8 @@ export default defineConfig({
       // the payload converter. `supplied-wording` is the wording Network
       // Canvas supplies for a protocol, bound to the interview's catalogues,
       // for the tools that write and list a protocol's text.
+      // `stage-availability` says which stages the interview would pass over
+      // for a network, without loading the interview's React code.
       entry: {
         'index': resolve(__dirname, 'src/index.ts'),
         'contract': resolve(__dirname, 'src/contract/index.ts'),
@@ -266,6 +261,7 @@ export default defineConfig({
           __dirname,
           'src/wording/suppliedWording.ts',
         ),
+        'stage-availability': resolve(__dirname, 'src/selectors/skip-logic.ts'),
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,
@@ -289,8 +285,9 @@ export default defineConfig({
           return false; // a resolved file inside this package → bundle
         }
         // Bundle the private, source-only interface-images package (its bare
-        // specifier and its resolved source/asset files) so this package ships
-        // self-contained — it has no publishable npm version to depend on.
+        // specifier and its resolved source files) so this package ships
+        // self-contained — it has no publishable npm version to depend on. What
+        // that package itself imports stays external.
         if (
           p === '@codaco/interface-images' ||
           p.startsWith('@codaco/interface-images/')
@@ -306,8 +303,8 @@ export default defineConfig({
         return true; // bare specifier / other workspace package / node_modules
       },
       output: {
-        // Emit the interface-images screenshots into `dist/assets/` with a
-        // content hash, keeping them namespaced and cache-friendly.
+        // Emit the interaction sounds into `dist/assets/` with a content hash,
+        // keeping them namespaced and cache-friendly.
         assetFileNames: 'assets/[name]-[hash][extname]',
         // Re-declare the client boundary that bundling erased — see
         // `createClientDirective` above.

@@ -33,7 +33,7 @@ Depending on the specific interface this will refer to either a _node_ type, or 
 
 <AppOnly app="current">
 
-In Architect, node and edge types are created and edited from the type picker itself. **Create new node type** or **Create new edge type** sits under the picker and opens the type editor without leaving the stage, and the new type is selected on the stage once it is saved. **Edit this node type** (or **Edit this edge type**) opens the type the stage already uses, so you can change its name and color (and, for a node type, its shape and icon) in place.
+In Architect, node and edge types are created and edited from the type picker itself. **Create new**, or **Create new edge type** for an edge type, sits under the picker and opens the type editor without leaving the stage, and the new type is selected on the stage once it is saved. **Edit** (or **Edit this edge type**) opens the type the stage already uses, so you can change its name and color (and, for a node type, its shape and icon) in place.
 
 </AppOnly>
 

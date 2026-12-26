@@ -42,8 +42,8 @@ describe('describeExportError', () => {
     expect(message).toContain('session-A');
   });
 
-  it('describes ProtocolNotFoundError with hash and session id', () => {
-    const err = new ProtocolNotFoundError({ hash: 'h1', sessionId: 's1' });
+  it('describes ProtocolNotFoundError with key and session id', () => {
+    const err = new ProtocolNotFoundError({ key: 'h1', sessionId: 's1' });
     expect(describeExportError(err)).toMatch(/protocol h1.*not found.*s1/i);
   });
 

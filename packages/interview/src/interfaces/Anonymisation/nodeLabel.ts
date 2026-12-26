@@ -3,7 +3,9 @@ import {
   type ConnectivityIndex,
   type DynamicValueFormatters,
   evaluateNodeLabel,
+  type InterviewValues,
   type NetworkIndex,
+  type ValueCache,
 } from '@codaco/network-query';
 import type { Codebook, LocaleTag } from '@codaco/protocol-validation';
 import {
@@ -37,12 +39,19 @@ export type NodeLabelContext = Readonly<{
   formatters: DynamicValueFormatters;
   /** What an answer that can never be read shows. */
   unavailable: string;
-  network: NetworkIndex | undefined;
+  networkIndex: NetworkIndex | undefined;
   connectivity: ConnectivityIndex | undefined;
   /** The outcome of decrypting each encrypted answer, as far as it is known. */
   outcomeOf: OutcomeOf;
-  /** Today's date, for a Label that shows it. */
-  now: Date;
+  /** Today's date (`YYYY-MM-DD`), for a Label that reads it. */
+  today: string;
+  /** The interview's ID and the protocol's name, for a Label that reads them. */
+  interviewValues: InterviewValues;
+  /**
+   * The values of dynamic attributes that are already worked out, for a
+   * reader of many Labels of this network on this date.
+   */
+  values?: ValueCache;
 }>;
 
 export type NodeLabelOptions = Readonly<{
@@ -77,7 +86,7 @@ const NO_CODEBOOK: Codebook = {};
  * locked or still decrypting, and `unavailable` where it can never be read.
  * First letters and Initials are taken from the plaintext.
  *
- * Which words the Label's inline logic chooses never waits for decryption:
+ * Which words the Label's conditional text chooses never waits for decryption:
  * an encrypted answer is an answer. Only the answers that the chosen words
  * show are decrypted (`pending`).
  */
@@ -87,10 +96,7 @@ export function readNodeLabel(
   { nodeNumber }: NodeLabelOptions = {},
 ): NodeLabelOutcome {
   const codebook = context.codebook ?? NO_CODEBOOK;
-  const definition =
-    codebook.node === undefined
-      ? undefined
-      : readOwnProperty(codebook.node, node.type);
+  const definition = readOwnProperty(codebook.node, node.type);
   const variables = definition?.variables ?? {};
   const attributes = node[entityAttributesProperty];
   // Read as `readEncryptedAttribute` reads them: a value stored encrypted
@@ -118,10 +124,12 @@ export function readNodeLabel(
       codebook,
       locale: context.locale,
       formatters,
-      network: context.network,
+      networkIndex: context.networkIndex,
       connectivity: context.connectivity,
       readAttribute,
-      now: context.now,
+      today: context.today,
+      interviewValues: context.interviewValues,
+      values: context.values,
       // Each value is bidi-isolated, as in any text the interview shows as
       // one string, so that a Latin name keeps its place in an Arabic Label.
       wordsOf: (parts) => plainSentenceOf(parts, context.locale),
@@ -131,7 +139,7 @@ export function readNodeLabel(
   const reading = evaluate(context.formatters);
   const pending: EncryptedValue[] = [];
   const unreadable: UnreadableReason[] = [];
-  for (const { variableId } of reading.waitingFor) {
+  for (const variableId of reading.waitingFor) {
     const source = stored.get(variableId);
     if (source === undefined) continue;
     if (source.status === 'unreadable') {

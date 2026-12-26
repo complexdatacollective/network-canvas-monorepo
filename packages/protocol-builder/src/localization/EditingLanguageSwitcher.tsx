@@ -38,7 +38,9 @@ export type EditingLanguageSwitcherProps = Readonly<{
  *
  * Every localized field draws one beside its control and they all move
  * together, so the menu doubles as the field's record of which languages its
- * text still has to be translated into. A protocol written in one language has
+ * text still has to be translated into. The button says so itself, on one
+ * line. Where there is no room for the badges, only the number of missing
+ * translations is left beside the language's name. A protocol written in one language has
  * nothing to choose between, and draws nothing.
  */
 export function EditingLanguageSwitcher({
@@ -62,7 +64,7 @@ export function EditingLanguageSwitcher({
   const languages = sortByLanguageName(localization.locales, name, intl.locale);
 
   return (
-    <div className={cx('flex flex-wrap items-center gap-2', className)}>
+    <div className={cx('@container flex min-w-0', className)}>
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={disabled}
@@ -75,15 +77,45 @@ export function EditingLanguageSwitcher({
               // same colour rather than inverting to `--published-bg`, which
               // a surface may not set.
               className="ui-enabled:not-aria-expanded:hover:bg-current/10 ui-enabled:not-aria-expanded:hover:text-current"
-              icon={<Languages aria-hidden="true" />}
+              icon={<Languages aria-hidden="true" className="shrink-0" />}
             />
           }
         >
           <span className="sr-only" lang="en">
             Editing language
           </span>
-          <LanguageName locale={locale} />
-          <ChevronDown aria-hidden="true" />
+          <span className="truncate">
+            <LanguageName locale={locale} />
+          </span>
+          {locale === localization.defaultLocale && (
+            <Badge
+              size="sm"
+              tone="neutral"
+              appearance="outline"
+              // No tint: with one, its text is too faint on an accent surface.
+              className="hidden shrink-0 bg-transparent text-current @min-[22rem]:inline-flex"
+            >
+              {intl.formatMessage(languageMessages.defaultLanguage)}
+            </Badge>
+          )}
+          {missing.size > 0 && (
+            <Badge
+              size="sm"
+              tone="warning"
+              appearance="outline"
+              className="shrink-0 text-current"
+            >
+              <span aria-hidden="true" className="@min-[22rem]:hidden">
+                {intl.formatNumber(missing.size)}
+              </span>
+              <span className="sr-only @min-[22rem]:not-sr-only">
+                {intl.formatMessage(languageMessages.missingCount, {
+                  count: missing.size,
+                })}
+              </span>
+            </Badge>
+          )}
+          <ChevronDown aria-hidden="true" className="shrink-0" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
           <DropdownMenuRadioGroup
@@ -116,18 +148,6 @@ export function EditingLanguageSwitcher({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
-      {locale === localization.defaultLocale && (
-        <Badge size="sm" tone="neutral" appearance="outline">
-          {intl.formatMessage(languageMessages.defaultLanguage)}
-        </Badge>
-      )}
-      {missing.size > 0 && (
-        <Badge size="sm" tone="warning" appearance="outline">
-          {intl.formatMessage(languageMessages.missingCount, {
-            count: missing.size,
-          })}
-        </Badge>
-      )}
     </div>
   );
 }

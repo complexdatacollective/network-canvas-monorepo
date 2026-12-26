@@ -2,10 +2,10 @@ import { Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
-import { fixtureStageId } from '../../protocolFixture.ts';
-import { testId } from '../../testId.ts';
+import { fixtureStageId, fixtureTypeId } from '../../protocolFixture.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
@@ -19,6 +19,10 @@ const INFORMATION = sectionId({
   kind: 'stage',
   stageId: fixtureStageId('information-1'),
 });
+
+/** A type and a variable that nothing in the protocol refers to. */
+const UNUSED_TYPE = testId('unused-type');
+const UNUSED_VARIABLE = testId('unused-variable');
 
 const EDIT = 'edit-1';
 /** The id the retried call repeats: one intent, asked twice. */
@@ -60,7 +64,17 @@ const PORTRAIT = () =>
 function fixtureHost(): InMemoryHost {
   let minted = 0;
   return createInMemoryHost({
-    sections: sectionsFromProtocol(FIXTURE),
+    sections: {
+      ...sectionsFromProtocol(FIXTURE),
+      [sectionId({ kind: 'codebookNode', typeId: UNUSED_TYPE })]: {
+        name: 'unused',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [UNUSED_VARIABLE]: { name: 'unused_variable', type: 'boolean' },
+        },
+      },
+    },
     nextId: () => testId(`minted-${++minted}`),
   });
 }
@@ -100,7 +114,7 @@ const WRITES: readonly KeyedWrite[] = [
         sectionId: INFORMATION,
         document: Redacted.make({
           ...host.store.read(INFORMATION).document,
-          label: { 'en-US': 'Renamed by the retry enumeration' },
+          label: 'Renamed by the retry enumeration',
         }),
         revision: host.store.read(INFORMATION).revision,
       }),
@@ -145,6 +159,49 @@ const WRITES: readonly KeyedWrite[] = [
           content: { 'en-US': `![](asset:${staged})` },
         }),
         promote: { editId: EDIT, resourceIds: [staged] },
+      }),
+  },
+  {
+    procedure: 'Delete',
+    name: 'deleting a stage',
+    run: (host, requestId) =>
+      host.adapter.rpcCall('Delete', {
+        protocolId: host.protocolId,
+        requestId,
+        sectionId: INFORMATION,
+      }),
+  },
+  {
+    procedure: 'RefactorDeleteVariable',
+    name: 'deleting a variable',
+    run: (host, requestId) =>
+      host.adapter.rpcCall('RefactorDeleteVariable', {
+        protocolId: host.protocolId,
+        requestId,
+        subject: { entity: 'node', type: UNUSED_TYPE },
+        variableId: UNUSED_VARIABLE,
+      }),
+  },
+  {
+    procedure: 'RefactorDeleteEntityType',
+    name: 'deleting a type',
+    run: (host, requestId) =>
+      host.adapter.rpcCall('RefactorDeleteEntityType', {
+        protocolId: host.protocolId,
+        requestId,
+        entity: 'node',
+        typeId: UNUSED_TYPE,
+      }),
+  },
+  {
+    procedure: 'RefactorSetEdgeTypeDirection',
+    name: 'giving an edge type a direction',
+    run: (host, requestId) =>
+      host.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: host.protocolId,
+        requestId,
+        edgeTypeId: fixtureTypeId('edge', 'lives_with'),
+        directed: true,
       }),
   },
   {

@@ -4,6 +4,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import type { RichTextInlineValueHandle } from '@codaco/fresco-ui/form/fields/RichTextEditor';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   DynamicValueRole,
@@ -12,7 +17,6 @@ import type {
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   DynamicTextEnvironmentContext,
   type EditorOwner,
@@ -25,10 +29,10 @@ import {
   functionPillDataOf,
   functionValueName,
   pillDataFor,
-  pillLeaving,
   pillUses,
-} from './functionPill.ts';
+} from './functionDraft.ts';
 import { FunctionPopover } from './FunctionPopover.tsx';
+import { pillLeaving } from './functionProblems.ts';
 import { useEditorEnvironment } from './useEditorEnvironment.ts';
 
 const PERSON = testTypeId('person');
@@ -101,6 +105,7 @@ function Environment({
   };
   const handle: RichTextInlineValueHandle = {
     data: () => data,
+    subscribe: () => () => undefined,
     update: write,
     closeHistory: () => undefined,
     // Parameters left incomplete go back to the owner's.
@@ -175,7 +180,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the pill of a function opens in text: the function’s name, what it does, and its parameters, which change the pill as they are chosen, and so are undone with the text. The editor writes them to the stage once they are valid. Find attribute lists the attributes that it would find now. Today’s date has no parameters. “Remove from this wording” takes the pill out of the text.',
+          'What the pill of a function opens in text: the function’s name, what it does, and its parameters, which change the pill as they are chosen, and so are undone with the text. The editor writes them to the stage once they are valid. Find attribute lists the attributes that it would find now. “Remove from this wording” takes the pill out of the text.',
       },
     },
   },
@@ -234,17 +239,23 @@ export const FindAttribute: Story = {
       ),
     );
 
-    // "Use a value" is drawn as a button, with a fill of its own, and starts
-    // where the fields above it start.
-    const useValue = popover.getByRole('button', { name: 'Use a value' });
-    await expect(getComputedStyle(useValue).backgroundColor).not.toBe(
-      'rgba(0, 0, 0, 0)',
-    );
-    await expect(useValue.getBoundingClientRect().left).toBeCloseTo(
+    // The list of ways to type it starts where the label above it starts.
+    const values = popover.getByRole('combobox', { name: /^Text to look for/ });
+    await expect(values.getBoundingClientRect().left).toBeCloseTo(
       popover
         .getByText('Text to look for', { exact: true })
         .getBoundingClientRect().left,
       0,
+    );
+    // Choosing from it leaves the popover open.
+    await userEvent.click(values);
+    await userEvent.click(
+      await body.findByRole('option', { name: /^Regular expression/ }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('functions')).toHaveTextContent(
+        '"search":{"pattern":"first"}',
+      ),
     );
 
     await userEvent.click(
@@ -285,30 +296,5 @@ export const ReopenedAfterRefusedEdit: Story = {
     await expect(
       reopened.queryByText('Enter the text to look for.'),
     ).not.toBeInTheDocument();
-  },
-};
-
-/** Today's date: what it shows, and no parameters. */
-export const TodaysDate: Story = {
-  args: { valueName: 'now' },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await canvas.findByRole('button', { name: 'Today’s date' }),
-    );
-    const popover = within(
-      await body.findByRole('dialog', { name: 'Today’s date' }),
-    );
-    // Once the popover has finished opening.
-    await waitFor(() =>
-      expect(
-        popover.getByText(/^The date on the day of the interview/),
-      ).toBeVisible(),
-    );
-    await expect(
-      popover.getByText('This function has no parameters.'),
-    ).toBeInTheDocument();
-    await expect(popover.queryByRole('textbox')).toBeNull();
   },
 };

@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fixtureStageIds,
   loadFixtureStage,
@@ -9,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   expectStageUntouched,
   fieldAttributeTexts,
@@ -153,7 +154,9 @@ describe('the editor for a form about each person', () => {
     expect(screen.getByRole('radio', { name: 'person' })).not.toBeChecked();
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Form')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Form Configuration')?.state,
       ).toBe('Not available yet'),
     );
   });
@@ -168,7 +171,7 @@ describe('the editor for a form about each person', () => {
   it('follows an attribute renamed elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     await formEditor();
-    expect(await fieldAttributeTexts()).toContainEqual(
+    expect(await fieldAttributeTexts(harness)).toContainEqual(
       expect.stringContaining('relationship_to_ego'),
     );
 
@@ -191,7 +194,7 @@ describe('the editor for a form about each person', () => {
 
     // Shown in the field's pill, above its question.
     await waitFor(async () =>
-      expect(await fieldAttributeTexts()).toContainEqual(
+      expect(await fieldAttributeTexts(harness)).toContainEqual(
         expect.stringContaining('how_they_know_each_other'),
       ),
     );

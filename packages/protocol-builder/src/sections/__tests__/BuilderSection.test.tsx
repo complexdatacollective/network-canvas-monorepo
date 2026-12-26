@@ -6,6 +6,7 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { EntitySubjectPickerField } from '../../fields/EntityTypePickerField.tsx';
 import MultiSelect from '../../form/arrayFields/MultiSelect.tsx';
@@ -17,7 +18,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 
 const SEARCH: SectionCapability = {
@@ -170,7 +170,7 @@ function CardDetails() {
     <>
       <RosterSource />
       <BuilderSection
-        sectionKey="card-display"
+        sectionKey="side-panels"
         title="Card display"
         capability={CARDS}
         resetOn="dataSource"
@@ -524,5 +524,33 @@ describe('the key a section is named by', () => {
     expect(screen.getByTestId('action-filter-network')).toHaveTextContent(
       'Quién cuenta',
     );
+  });
+
+  it('lists only the outer of two nested sections, and gives both their key and header action', async () => {
+    const harness = renderStageEditor({
+      stageId: 'information-1',
+      sections: (
+        <SectionHeaderActionContext
+          value={({ key, title }) => (
+            <span data-testid={`action-${key}`}>{title}</span>
+          )}
+        >
+          <BuilderSection sectionKey="roster-source" title="Roster">
+            <BuilderSection sectionKey="roster-search" title="Search">
+              <Field name="label" label="Stage name" component={InputField} />
+            </BuilderSection>
+          </BuilderSection>
+        </SectionHeaderActionContext>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(harness.sectionKeys()).toEqual(['roster-source']),
+    );
+    expect(
+      document.querySelector(
+        '[data-section-key="roster-source"] [data-section-key="roster-search"]',
+      ),
+    ).toContainElement(screen.getByTestId('action-roster-search'));
   });
 });

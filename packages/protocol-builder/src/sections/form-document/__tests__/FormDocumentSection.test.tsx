@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { familyPedigreeEditor } from '../../../editors/family-pedigree/__tests__/editorFixtures.ts';
@@ -10,7 +11,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import { caretInQuestion, formEditor } from './formDocumentTesting.ts';
 
@@ -101,7 +101,9 @@ describe('the form section', () => {
     await harness.opened();
     const editor = await formEditor();
     expect(editor).toHaveTextContent('There are a few questions about you');
-    expect(screen.getByRole('heading', { name: 'Form' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Form Configuration' }),
+    ).toBeInTheDocument();
 
     const saved = await harness.submit();
     expect(saved?.stageDocument.form).toEqual(fixtureForm('ego-form-1'));
@@ -224,7 +226,7 @@ describe('the form section', () => {
     await harness.opened();
     expect(harness.seeded.fields).not.toHaveProperty('form');
     const toggle = await screen.findByRole('switch', {
-      name: 'Additional person fields',
+      name: 'Additional form fields',
     });
 
     await harness.user.click(toggle);

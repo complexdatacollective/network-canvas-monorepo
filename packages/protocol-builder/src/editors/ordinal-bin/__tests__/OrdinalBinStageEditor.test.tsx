@@ -94,7 +94,7 @@ describe('creating an ordinal bin stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'OrdinalBin',
-      label: { 'en-US': 'Person Ordinal Bin' },
+      label: 'Person Ordinal Bin',
       subject: { entity: 'node', types: [PERSON] },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
@@ -136,22 +136,21 @@ describe('creating an ordinal bin stage', () => {
     expect(
       await screen.findByRole('textbox', { name: 'Attribute name' }),
     ).toHaveValue('closenessBand');
-    for (const [index, [label, value]] of [
+    for (const [label, value] of [
       ['Near', '1'],
       ['Far', '2'],
-    ].entries()) {
-      const position = index + 1;
+    ]) {
       await harness.user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} label` }),
+        screen.getByRole('textbox', { name: 'Label' }),
         label!,
       );
       await writeInto(
         harness,
-        screen.getByRole('textbox', { name: `Option ${position} value` }),
+        screen.getByRole('textbox', { name: 'Value' }),
         value!,
       );
     }

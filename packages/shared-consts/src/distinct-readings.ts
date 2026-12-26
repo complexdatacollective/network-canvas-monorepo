@@ -3,7 +3,7 @@
  * only the first is kept, in the order given; an item that reads as `''`
  * shows nothing and is left out.
  *
- * It decides which versions a pill of inline logic lists, wherever the pill
+ * It decides which versions a pill of conditional text lists, wherever the pill
  * is drawn (in an editor, in the pill's accessible name, in a read-only
  * summary), so two cases that show the same wording (the "not known" case
  * and the "otherwise" case often do) appear in the pill once.

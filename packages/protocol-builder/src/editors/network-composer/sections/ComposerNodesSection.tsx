@@ -9,6 +9,7 @@ import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import {
   attributeAvailabilityMessages,
@@ -42,16 +43,13 @@ import {
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../../localization/localizedText.ts';
+import { localizedFromText } from '../../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,
 } from '../../../localization/ProtocolLocalization.tsx';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../../protocol-context.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -402,7 +400,10 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
   );
 
   return (
-    <>
+    <Section
+      title={intl.formatMessage(messages.nodeEntryButtonTitle)}
+      description={intl.formatMessage(messages.nodeEntryButtonDescription)}
+    >
       <Field<typeof EntitySubjectPickerField>
         name={SUBJECT_FIELD}
         component={EntitySubjectPickerField}
@@ -419,7 +420,7 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
         label={intl.formatMessage(messages.nodeEntryLabelLabel)}
         hint={intl.formatMessage(messages.nodeEntryLabelHint)}
       />
-    </>
+    </Section>
   );
 }
 
@@ -498,7 +499,7 @@ function NodeEntryDetails({
   const protocolContext = useProtocolContext();
   const { identity, readOnly } = useStageEditorForm();
   const setStageValue = useSetStageValue();
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type }),
     [type],
   );

@@ -42,6 +42,9 @@ export type GenerationContext = {
    * (see `generateNetwork`'s `localization`).
    */
   formLocalization: LocalizationDeclaration;
+  /** The interview's ID and the protocol's name, where the caller gives them. */
+  interviewId?: string | undefined;
+  protocolName?: string | undefined;
   /** Values already issued for `unique` variables, keyed by entity scope. */
   uniqueRegistry: UniqueRegistry;
   /**

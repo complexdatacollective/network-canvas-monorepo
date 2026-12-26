@@ -8,20 +8,25 @@ import {
 import type { ReactNode } from 'react';
 import { describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { useFormContentValidation } from '../../../fields/FormDocumentField.tsx';
 import { problemLocaleOf } from '../../../localization/problemLanguage.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
+import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
+  attributeList,
+  attributePillOf,
+  closeFieldSettings,
+  fieldInSettings,
   giveAgeAControl,
   blockFor,
   caretInQuestion,
@@ -29,8 +34,9 @@ import {
   controlTriggerOf,
   editIn,
   formEditor,
-  insertPicker,
-  openControlPopup,
+  noAttributeList,
+  noFieldSettings,
+  selectField,
 } from './formDocumentTesting.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -80,7 +86,7 @@ describe('a form that has no field in one language', () => {
     })),
   };
 
-  it('is refused, naming the language, while another language is edited', async () => {
+  it('names the language while another is edited, and a refused save opens that language', async () => {
     const harness = renderStageEditor({
       ...alterFormWith(form),
       localization: BILINGUAL,
@@ -89,9 +95,17 @@ describe('a form that has no field in one language', () => {
     giveAgeAControl(harness);
     await formEditor();
 
-    expect(await harness.submit()).toBeNull();
     expect(
       await screen.findByText('Add at least one field to the form in español.'),
+    ).toBeInTheDocument();
+
+    expect(await harness.submit()).toBeNull();
+    await waitFor(async () =>
+      expect(await formEditor()).toHaveTextContent('Solo texto.'),
+    );
+    // The form in question is now the one on screen.
+    expect(
+      await screen.findByText('Add at least one field to this form.'),
     ).toBeInTheDocument();
   });
 
@@ -385,8 +399,7 @@ describe('saving the form', () => {
     };
     const before = componentOf(harness.hostCodebook());
 
-    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
-    await chooseControl(harness, popup, 'Text Area');
+    await chooseControl(harness, editor, RELATIONSHIP_FIELD, 'Text Area');
     await waitFor(() =>
       expect(componentOf(harness.editorCodebook())).toBe('TextArea'),
     );
@@ -470,9 +483,7 @@ describe('the actions row of a field block', () => {
     const { editor } = await openTwoFields();
     const block = blockFor(editor, AGE_FIELD);
     const question = block.querySelector<HTMLElement>('[data-field-label]');
-    const row = block.querySelector<HTMLElement>(
-      '[data-field-block] > [contenteditable="false"]',
-    );
+    const row = block.querySelector<HTMLElement>('[data-field-control]');
     if (question === null || row === null) throw new Error('No field parts');
     // Marked as the editor selects it, before the view draws it selected.
     const selected = () =>
@@ -492,20 +503,23 @@ describe('the actions row of a field block', () => {
     expect(selected()).toBe(true);
   });
 
-  it('opens the field’s settings from the attribute’s pill', async () => {
+  it('names its attribute only in its tab, as a label that is not pressed', async () => {
     const { harness, editor } = await openTwoFields();
-    const pill = blockFor(
-      editor,
-      RELATIONSHIP_FIELD,
-    ).querySelector<HTMLElement>('[data-attribute-pill]');
-    if (pill === null) throw new Error('No attribute pill');
-    // Out of the Tab order: the settings button is the keyboard's way.
-    expect(pill).toHaveAttribute('tabindex', '-1');
+    const block = blockFor(editor, RELATIONSHIP_FIELD);
+    expect(block).not.toHaveTextContent('relationship_to_ego');
+
+    await selectField(harness, editor, RELATIONSHIP_FIELD);
+
+    const pill = await attributePillOf(editor, RELATIONSHIP_FIELD);
+    expect(pill).toHaveTextContent('Attribute: relationship_to_ego');
+    expect(pill.querySelector('[lang="en"]')?.textContent).toBe('Attribute: ');
+    expect(pill.closest('button')).toBeNull();
+    expect(within(pill).queryByRole('button')).toBeNull();
     await harness.user.click(pill);
-    await screen.findByRole('group', { name: 'Field settings' });
+    noFieldSettings();
   });
 
-  it('keeps the "Choose an attribute" pill of a field that is not being worked on out of the Tab order', async () => {
+  it('shows no tab on a field that is not being worked on, even one without an attribute', async () => {
     const NEW_FIELD = testId('x');
     const harness = renderStageEditor(
       alterFormWith({
@@ -521,46 +535,16 @@ describe('the actions row of a field block', () => {
     await harness.opened();
     giveAgeAControl(harness);
     const editor = await formEditor();
-    const choose = blockFor(editor, NEW_FIELD).querySelector<HTMLElement>(
-      '[data-choose-attribute]',
-    );
-    if (choose === null) throw new Error('No "Choose an attribute" pill');
-
-    // Tab from the question of another field leaves that field's text: it
-    // does not jump to the pill of the last field in the form.
     await caretInQuestion(harness, editor, RELATIONSHIP_FIELD);
-    await harness.user.tab();
-    expect(document.activeElement).not.toBe(choose);
-    expect(choose).toHaveAttribute('tabindex', '-1');
-  });
 
-  it('never has the field’s settings and its input control popup open together', async () => {
-    const { harness, editor } = await openTwoFields();
-    const settingsOpen = () =>
-      screen.queryByRole('group', { name: 'Field settings' }) !== null;
-    const controlsOpen = () =>
-      screen.queryByRole('group', { name: 'Input control' }) !== null;
-
-    const pill = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
-      '[data-attribute-pill]',
-    );
-    if (pill === null) throw new Error('No attribute pill');
-    await harness.user.click(pill);
-    await waitFor(() => expect(settingsOpen()).toBe(true));
-
-    await openControlPopup(harness, editor, AGE_FIELD);
-    await waitFor(() => expect(settingsOpen()).toBe(false));
-    expect(controlsOpen()).toBe(true);
-
-    // A click alone (no press first), which no popup takes as a press
-    // outside it: only the field closes the list as its settings open.
-    fireEvent.click(pill);
-    await waitFor(() => expect(settingsOpen()).toBe(true));
-    expect(controlsOpen()).toBe(false);
+    const block = blockFor(editor, NEW_FIELD);
+    expect(block).toHaveAttribute('data-indeterminate');
+    expect(block.querySelector('[data-block-tab]')).toBeNull();
+    expect(block).not.toHaveTextContent('Choose an attribute');
   });
 });
 
-describe('what the Field button puts in', () => {
+describe('what the Insert menu’s Form field item puts in', () => {
   const centred = (spy: MockInstance<Element['scrollIntoView']>) =>
     spy.mock.calls.flatMap((call, index) => {
       const [options] = call;
@@ -586,9 +570,9 @@ describe('what the Field button puts in', () => {
     await harness.user.keyboard('{Escape}');
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
-      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-      const picker = await insertPicker();
-      const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+      await chooseFromInsertMenu(harness.user, /^Form field/, editor);
+      const picker = await attributeList();
+      const fieldId = await fieldInSettings();
       await waitFor(() => expect(centred(scrolled)).toHaveLength(1));
       const [element] = centred(scrolled);
       // The new block itself, not the line its question is on.
@@ -598,11 +582,8 @@ describe('what the Field button puts in', () => {
       await harness.user.click(
         await within(picker).findByRole('option', { name: /name/ }),
       );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('group', { name: 'Choose an attribute' }),
-        ).toBeNull(),
-      );
+      await waitFor(() => noAttributeList());
+      await closeFieldSettings(harness);
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });

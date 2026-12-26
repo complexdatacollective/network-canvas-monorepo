@@ -1,8 +1,8 @@
-import { isBlankMessage } from '../../localization/blankText.ts';
 import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
+import { lacksTextShownIn } from '../../localization/textShownInLanguage.ts';
 import type { LocalizedString } from './localized-string.ts';
 
 /** The finish stage text a participant reads. */
@@ -50,14 +50,12 @@ type ProtocolLike = Readonly<{
   }>[];
 }>;
 
-const isWritten = (text: string | undefined): boolean =>
-  text !== undefined && !isBlankMessage(text);
-
 /**
  * Every finish stage missing, in the protocol's default language, text its
  * mode shows: an automatic finish stage has no closing screen, so only its
- * finished text is needed. Text in another language does not count: the interview falls back
- * to the default language, so it is the text every participant can be shown.
+ * finished text is needed. Text in a closely related language of the
+ * protocol counts (`lacksTextShownIn`): the interview shows it to readers of
+ * the default language, as British English readers are shown English.
  */
 export const findFinishStageTextProblems = (
   protocol: ProtocolLike,
@@ -66,8 +64,8 @@ export const findFinishStageTextProblems = (
   const problems: FinishStageTextProblem[] = [];
   protocol.stages.forEach((stage, stageIndex) => {
     if (stage.type !== 'FinishSession') return;
-    const missing = shownTextFields(stage.mode).filter(
-      (field) => !isWritten(stage[field]?.[locale]),
+    const missing = shownTextFields(stage.mode).filter((field) =>
+      lacksTextShownIn(stage[field] ?? {}, locale),
     );
     if (missing.length > 0) {
       problems.push({ stageId: stage.id, stageIndex, locale, missing });

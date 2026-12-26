@@ -3,13 +3,14 @@ import { expect, waitFor, within } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { DYNAMIC_ATTRIBUTE_TYPES } from '@codaco/protocol-validation';
 
 import {
-  dynamicAttributePillName,
   VariableKindMark,
   VariablePill,
   variablePillFrameSpec,
   type VariablePillKind,
+  type VariablePillProps,
   type VariablePillSize,
   variablePillSpec,
 } from './VariablePill.tsx';
@@ -24,11 +25,65 @@ const EVERY_KIND: readonly VariablePillKind[] = [
   'ordinal',
   'scalar',
   'text',
-  'dynamic',
   'function',
+  'label',
 ];
 
 const SIZES: readonly VariablePillSize[] = ['lg', 'md', 'sm', 'inline'];
+
+/** A contextual attribute of each type that Network Canvas supplies. */
+const CONTEXTUAL_EXAMPLES: readonly Readonly<{
+  name: string;
+  kind: VariablePillKind;
+}>[] = [
+  { name: 'Node type', kind: 'categorical' },
+  { name: 'Node number', kind: 'number' },
+  { name: 'Interview ID', kind: 'text' },
+  { name: 'Today’s date', kind: 'datetime' },
+  { name: 'Whether the person is the participant', kind: 'boolean' },
+];
+
+/** A DOM specification as `variablePillSpec` gives one, with its hole. */
+type PillSpec = readonly [
+  string,
+  Readonly<Record<string, string>>,
+  ...unknown[],
+];
+
+/**
+ * Draws a pill's DOM specification as the rich text editor does, putting
+ * `inHole` in its content hole (`0`). A tag can name its namespace, which its
+ * children then have too.
+ */
+const drawSpec = (
+  spec: PillSpec,
+  inHole: readonly (Node | string)[] = [],
+  inNamespace = 'http://www.w3.org/1999/xhtml',
+): Element => {
+  const [tag, attributes, ...children] = spec;
+  const [name = tag, namespace = inNamespace] = tag.split(' ').toReversed();
+  const element = document.createElementNS(namespace, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    element.setAttribute(key, value);
+  }
+  for (const child of children) {
+    if (child === 0) element.append(...inHole);
+    else if (typeof child === 'string') element.append(child);
+    else element.append(drawSpec(child as PillSpec, inHole, namespace));
+  }
+  return element;
+};
+
+/** The pill as the rich text editor draws it. */
+function EditorPill(props: VariablePillProps) {
+  return (
+    <span
+      ref={(place) => {
+        place?.replaceChildren(drawSpec(variablePillSpec(props)));
+      }}
+    />
+  );
+}
 
 const meta = {
   title: 'Protocol Builder/Fields/Variable pill',
@@ -37,7 +92,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One attribute, drawn as its name beside the colour and mark of the kind of value that it holds. The same pill is used everywhere that the builder shows an attribute: the attribute pickers, the corner of a field in a form, rule summaries, Architect’s codebook, and inline in text, where it keeps the baseline of the text and does not change the height of the line. A dynamic attribute shows its values, such as “their / her / his”. `variablePillSpec` draws the same pill for the rich text editor.',
+          'One attribute, drawn as its name beside the colour and mark of the kind of value that it holds. The same pill is used everywhere that the builder shows an attribute: the attribute pickers, the corner of a field in a form, rule summaries, Architect’s codebook, and inline in text, where it keeps the baseline of the text and does not change the height of the line. A dynamic attribute has the colour and mark of its type inside a border that turns slowly. `variablePillSpec` draws the same pill for the rich text editor.',
       },
     },
   },
@@ -52,8 +107,9 @@ type Story = StoryObj<typeof meta>;
 export const OneAttribute: Story = {};
 
 /**
- * The nine kinds of value that the protocol schema defines, plus a dynamic
- * attribute and a placeholder, each in its own colour and with its own mark.
+ * The nine kinds of value that the protocol schema defines, a function and a
+ * node’s Label, each in its own colour and with its own mark, except that a
+ * Label, which is text, has those of Text.
  */
 export const EveryKind: Story = {
   render: () => (
@@ -78,7 +134,7 @@ export const EveryKind: Story = {
       // a missing asset decodes to a zero-width image.
       const background = getComputedStyle(root).backgroundColor;
       await expect(background).not.toBe('rgba(0, 0, 0, 0)');
-      // Each kind has an accent of its own.
+      // Each kind but the Label has an accent of its own.
       backgrounds.add(background);
 
       const icon = root.querySelector('img');
@@ -88,8 +144,8 @@ export const EveryKind: Story = {
       icons.add(icon.currentSrc || icon.src);
     }
 
-    await expect(backgrounds.size).toBe(EVERY_KIND.length);
-    await expect(icons.size).toBe(EVERY_KIND.length);
+    await expect(backgrounds.size).toBe(EVERY_KIND.length - 1);
+    await expect(icons.size).toBe(EVERY_KIND.length - 1);
   },
 };
 
@@ -110,33 +166,137 @@ export const Sizes: Story = {
 };
 
 /**
- * A dynamic attribute shows its values, in the navy of dynamic attributes,
- * ending in an ellipsis when they are long.
+ * A dynamic attribute has the colour and mark of its type. Its border is a
+ * gradient that turns slowly, with a glow around it, at every size and in a
+ * line of text. The gradient stands
+ * still when reduced motion is on, and a dynamic attribute that is missing
+ * from the codebook has neither.
  */
 export const DynamicAttributes: Story = {
   render: () => (
-    <div className="flex flex-col items-start gap-2 p-4">
+    <div className="flex flex-col items-start gap-4 p-4">
+      {(['lg', 'md', 'sm'] as const).map((size) => (
+        <VariablePill
+          key={size}
+          name="Preferred name"
+          kind="text"
+          dynamic
+          size={size}
+        />
+      ))}
+      {DYNAMIC_ATTRIBUTE_TYPES.map((type) => (
+        <VariablePill key={type} name={type} kind={type} dynamic size="md" />
+      ))}
+      <Paragraph>
+        How often do you see{' '}
+        <VariablePill name="Preferred name" kind="text" dynamic size="inline" />{' '}
+        outside of work?
+      </Paragraph>
       <VariablePill
-        name={dynamicAttributePillName(['their', 'her', 'his'])}
-        kind="dynamic"
+        name="Preferred name"
+        kind="text"
+        dynamic
         size="md"
-      />
-      <VariablePill
-        name={dynamicAttributePillName([
-          'partner',
-          'friend',
-          'colleague',
-          'neighbour',
-        ])}
-        kind="dynamic"
-        size="md"
+        missing
       />
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const pills = [...canvasElement.querySelectorAll('data')];
+    await expect(pills).toHaveLength(5 + DYNAMIC_ATTRIBUTE_TYPES.length);
+    for (const pill of pills) {
+      const missing = pill.hasAttribute('data-attribute-missing');
+      for (const pseudo of [null, '::before']) {
+        const { backgroundImage } = getComputedStyle(pill, pseudo);
+        if (missing) await expect(backgroundImage).toBe('none');
+        else await expect(backgroundImage).toContain('conic-gradient');
+      }
+    }
+  },
 };
 
 /**
- * Neither a kind nor an attribute yet: the corner of a field whose attribute
+ * A contextual attribute, whose value Network Canvas supplies, has the color
+ * and mark of its type, and a small frame around a dot after its name. The
+ * frame is drawn at every size, in a line of text, in either direction, for a
+ * name that is cut short, and as the rich text editor draws it.
+ */
+export const ContextualAttributes: Story = {
+  render: () => (
+    <div className="flex flex-col items-start gap-4 p-4">
+      {CONTEXTUAL_EXAMPLES.map(({ name, kind }) => (
+        <div key={name} className="flex flex-wrap items-center gap-4">
+          {(['lg', 'md', 'sm', 'inline'] as const).map((size) => (
+            <VariablePill
+              key={size}
+              name={name}
+              kind={kind}
+              contextual
+              size={size}
+            />
+          ))}
+        </div>
+      ))}
+      <Paragraph>
+        Thank you for taking part in{' '}
+        <VariablePill
+          name="Protocol name"
+          kind="text"
+          contextual
+          size="inline"
+          describeKind
+        />
+        . Your reference is{' '}
+        <EditorPill
+          name="Interview ID"
+          kind="text"
+          contextual
+          size="inline"
+          describeKind
+        />
+        .
+      </Paragraph>
+      <div dir="rtl" className="flex w-full flex-col items-start gap-2">
+        <VariablePill name="رقم العقدة" kind="number" contextual size="md" />
+        <VariablePill name="Node number" kind="number" contextual size="sm" />
+      </div>
+      <div className="w-40">
+        <VariablePill
+          name="Interview language"
+          kind="categorical"
+          contextual
+          size="md"
+        />
+      </div>
+      <VariablePill name="Node number" contextual missing size="md" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const pills = [...canvasElement.querySelectorAll('data')];
+    await expect(pills).toHaveLength(4 * CONTEXTUAL_EXAMPLES.length + 6);
+    for (const pill of pills) {
+      const mark = pill.querySelector('svg');
+      if (mark === null) throw new Error('The pill has no contextual mark.');
+      const name = mark.previousElementSibling;
+      if (name === null) throw new Error('The pill has no name.');
+      const box = mark.getBoundingClientRect();
+      const nameBox = name.getBoundingClientRect();
+      const pillBox = pill.getBoundingClientRect();
+      // After the name, whole, and inside the pill.
+      await expect(box.width).toBeGreaterThan(8);
+      await expect(box.left).toBeGreaterThanOrEqual(pillBox.left);
+      await expect(box.right).toBeLessThanOrEqual(pillBox.right);
+      if (getComputedStyle(pill).direction === 'rtl') {
+        await expect(box.right).toBeLessThanOrEqual(nameBox.left + 0.5);
+      } else {
+        await expect(box.left).toBeGreaterThanOrEqual(nameBox.right - 0.5);
+      }
+    }
+  },
+};
+
+/**
+ * Neither a kind nor an attribute yet: the tab of a field whose attribute
  * has not been chosen.
  */
 export const ChooseAnAttribute: Story = {
@@ -168,6 +328,42 @@ export const NoLongerInTheCodebook: Story = {
     await expect(missing).not.toBe(getComputedStyle(neutral).backgroundColor);
     neutral.remove();
   },
+};
+
+/**
+ * A description under the pill: what a function does, or the researcher's
+ * description of a dynamic attribute. It wraps within the space that it is
+ * given, and a pill in a line of text never shows one.
+ */
+export const Descriptions: Story = {
+  render: () => (
+    <div className="flex w-80 flex-col items-start gap-4 p-4">
+      <VariablePill
+        name="Initials (text)"
+        kind="function"
+        size="md"
+        description="Shows the first letter of each word of the answer to an attribute. Words are separated by spaces."
+      />
+      <VariablePill
+        name="Preferred name"
+        kind="text"
+        dynamic
+        size="md"
+        description="The nickname, or the name where there is no nickname."
+      />
+      <VariablePill name="No description" kind="text" dynamic size="md" />
+      <p>
+        In a line of text:{' '}
+        <VariablePill
+          name="Preferred name"
+          kind="text"
+          dynamic
+          size="inline"
+          description="Not shown here."
+        />
+      </p>
+    </div>
+  ),
 };
 
 /**
@@ -259,15 +455,23 @@ function LinePair({ level }: Readonly<{ level: 'h1' | 'h2' | 'paragraph' }>) {
       About <VariablePill name="name" kind="text" size="inline" describeKind />{' '}
       and{' '}
       <VariablePill
-        name="their / her / his"
-        kind="dynamic"
+        name="preferred_name"
+        kind="text"
+        dynamic
+        size="inline"
+        describeKind
+      />{' '}
+      <VariablePill
+        name="Node number"
+        kind="number"
+        contextual
         size="inline"
         describeKind
       />{' '}
       work
     </>
   );
-  const plain = <>About name and their / her / his work</>;
+  const plain = <>About name and preferred_name Node number work</>;
   if (level === 'paragraph') {
     return (
       <div className="flex flex-col gap-2" data-level={level}>
@@ -337,12 +541,14 @@ export const InlineKeepsTheLineHeight: Story = {
       );
 
       // The pill stays inside the line box rather than overhanging it.
+      for (const each of withPill.querySelectorAll('data')) {
+        const box = each.getBoundingClientRect();
+        const line = withPill.getBoundingClientRect();
+        await expect(box.top).toBeGreaterThanOrEqual(line.top);
+        await expect(box.bottom).toBeLessThanOrEqual(line.bottom);
+      }
       const pill = withPill.querySelector('data');
       if (!pill) throw new Error(`No ${level} pill rendered.`);
-      const pillBox = pill.getBoundingClientRect();
-      const lineBox = withPill.getBoundingClientRect();
-      await expect(pillBox.top).toBeGreaterThanOrEqual(lineBox.top);
-      await expect(pillBox.bottom).toBeLessThanOrEqual(lineBox.bottom);
 
       // Its name rests on the baseline of the words beside it: a zero-height
       // inline block sits on the baseline of the text that contains it, so
@@ -366,31 +572,6 @@ export const InlineKeepsTheLineHeight: Story = {
       nameMarker.remove();
     }
   },
-};
-
-/** A DOM specification as `variablePillSpec` gives one, with its hole. */
-type PillSpec = readonly [
-  string,
-  Readonly<Record<string, string>>,
-  ...unknown[],
-];
-
-/**
- * Draws a pill's DOM specification as the rich text editor does, putting
- * `inHole` in its content hole (`0`).
- */
-const drawSpec = (spec: PillSpec, inHole: readonly (Node | string)[] = []) => {
-  const [tag, attributes, ...children] = spec;
-  const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    element.setAttribute(name, value);
-  }
-  for (const child of children) {
-    if (child === 0) element.append(...inHole);
-    else if (typeof child === 'string') element.append(child);
-    else element.append(drawSpec(child as PillSpec, inHole));
-  }
-  return element;
 };
 
 /**

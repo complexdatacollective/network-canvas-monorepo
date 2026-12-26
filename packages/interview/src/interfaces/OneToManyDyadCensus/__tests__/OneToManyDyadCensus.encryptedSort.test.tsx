@@ -113,7 +113,7 @@ const stageWith = (
 ): StageProps<'OneToManyDyadCensus'>['stage'] => ({
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
-  label: { en: 'One to many' },
+  label: 'One to many',
   prompts: [
     prompt('first', removeAfterConsideration),
     prompt('second', removeAfterConsideration, secondPromptSorted),

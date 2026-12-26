@@ -25,21 +25,23 @@ import {
 } from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import {
-  createMessageError,
   defineMessages,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { MotionButton } from '../../../Button';
-import useDialog from '../../../dialogs/useDialog';
+import {
+  ContainerButtonSize,
+  useButtonSizeByAction,
+} from '../../../ContainerButtonSize';
 import { useAccessibilityAnnouncements } from '../../../dnd/useAccessibilityAnnouncements';
 import { useKeyboardReorder } from '../../../dnd/useKeyboardReorder';
 import { useAnimationsDisabled } from '../../../hooks/useSafeAnimate';
+import useSmoothHeight from '../../../hooks/useSmoothHeight';
 import useTokenRadius from '../../../hooks/useTokenRadius';
-import Surface from '../../../layout/Surface';
+import Surface, { useSurfaceSeries } from '../../../layout/Surface';
 import {
   controlVariants,
   groupSpacingVariants,
@@ -53,11 +55,13 @@ import { cva, cx } from '../../../utils/cva';
 import type { CreateFormFieldProps } from '../../Field/types';
 import { getInputState } from '../../utils/getInputState';
 import { omitWidgetOnlyAria } from '../../utils/omitWidgetOnlyAria';
+import { ArrayFieldRowContent } from './ArrayFieldRowContent';
 import {
   useArrayFieldItems,
   type ArrayFieldOperation,
   type WithItemProperties,
 } from './useArrayFieldItems';
+import { useRemovalConfirmation } from './useRemovalConfirmation';
 
 export type {
   ArrayFieldOperation,
@@ -86,65 +90,7 @@ const messages = defineMessages({
     description:
       'Default empty state of the list field; mention the add button by its default label.',
   },
-  confirmDeleteTitle: {
-    id: 'frescoUi.arrayField.confirmDeleteTitle',
-    defaultMessage: 'Delete this {itemLabel}?',
-    description:
-      'Title of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  confirmDeleteDescription: {
-    id: 'frescoUi.arrayField.confirmDeleteDescription',
-    defaultMessage: 'This {itemLabel} will be removed from the list.',
-    description:
-      'Body of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
-  cannotBeUndone: {
-    id: 'frescoUi.arrayField.cannotBeUndone',
-    defaultMessage: 'This action cannot be undone.',
-    description:
-      'Body of the confirmation raised before one row of a list is deleted, for a list that has not named its rows.',
-  },
-  deleteUnavailable: {
-    id: 'frescoUi.arrayField.deleteUnavailable',
-    defaultMessage:
-      'This list stopped accepting changes while you were confirming, so nothing was removed. Try again once the list can be edited.',
-    description:
-      'Shown inside a delete confirmation when the list it was opened on stopped accepting changes while the reader was still deciding, so nothing was deleted.',
-  },
-  confirmDeleteAction: {
-    id: 'frescoUi.arrayField.confirmDeleteAction',
-    defaultMessage: 'Delete {itemLabel}',
-    description:
-      'Confirm button of the confirmation raised before one row of a list is deleted, for a list that has named its rows. itemLabel is the list’s own noun for one of its rows, already in the reader’s language.',
-  },
 });
-
-/**
- * One sentence of the delete confirmation, formatted where it is rendered
- * rather than where the dialog was raised.
- *
- * A dialog outlives the click that opened it, and `DialogProvider` formats its
- * own copy on every render, so copy frozen into strings at click time would
- * leave the title, body and action in the language the reader has just left
- * while the rest of the dialog follows the new one.
- */
-function DeleteConfirmationMessage({
-  message,
-  itemLabel,
-}: {
-  message: MessageDescriptor;
-  itemLabel: MessageDescriptor;
-}) {
-  const intl = useAppIntl();
-
-  return (
-    <>
-      {intl.formatMessage(message, {
-        itemLabel: intl.formatMessage(itemLabel),
-      })}
-    </>
-  );
-}
 
 // Stable empty array to prevent infinite re-renders when value is undefined
 const EMPTY_ARRAY: never[] = [];
@@ -171,8 +117,10 @@ const arrayFieldOwnVariants = cva({
   // `fit-content` of every row at once — a row of selects and buttons — so
   // the group refused to shrink below ~428px and pushed the roster editor
   // past a 390px viewport (#1388). The list wraps and clips its own rows
-  // (`overflow-hidden text-wrap`), so it has no need of a content floor.
-  base: 'relative w-full min-w-0 flex-col overflow-hidden text-wrap',
+  // (`overflow-clip text-wrap`), so it has no need of a content floor. `clip`
+  // rather than `hidden`, because a list that is still growing round a new row
+  // must not scroll when the row's field takes focus.
+  base: 'relative w-full min-w-0 flex-col overflow-clip text-wrap',
 });
 
 const arrayFieldVariants = cva({
@@ -240,6 +188,26 @@ const getItemAnimationProps = {
 };
 
 /**
+ * The last row of a list, or its empty message, that takes up room: one that
+ * is on its way out no longer does.
+ */
+const lastRow = (list: HTMLElement): HTMLElement | null => {
+  for (
+    let row = list.lastElementChild;
+    row !== null;
+    row = row.previousElementSibling
+  ) {
+    if (
+      row instanceof HTMLElement &&
+      getComputedStyle(row).position !== 'absolute'
+    ) {
+      return row;
+    }
+  }
+  return null;
+};
+
+/**
  * Props passed to the item content renderer component.
  * The component renders the CONTENT inside a Reorder.Item (not the Reorder.Item itself).
  */
@@ -283,6 +251,15 @@ export type ArrayFieldItemProps<T extends Record<string, unknown>> = {
    * then, rather than wiring a live-looking control to a no-op.
    */
   onDelete?: () => void;
+  /**
+   * Remove this item at once, with no confirmation, and send focus to the
+   * list's add button. For an item component that edits in place and lets the
+   * researcher cancel an item that they have just added with `immediateAdd`:
+   * there is nothing yet to confirm the loss of. Everything else is a
+   * deletion, which is `onDelete`. Undefined when the field is disabled or
+   * read-only.
+   */
+  onDiscard?: () => void;
   /**
    * Undefined when the field is disabled or read-only — an ItemComponent
    * that renders its edit affordance from handler presence should omit it
@@ -394,15 +371,23 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
   /**
    * How much room the list takes. `'compact'` is for a short list inside
    * other settings, such as the options of an attribute or a popover: the
-   * list has no frame, each row is a single line on a neutral surface with
-   * little padding and no shadow, and the add button is small and filled,
-   * like the other buttons in the settings around it. Its drag handles are
-   * 24 px wide, because the rows sit too close for the spacing exception
-   * described at `ArrayFieldDragHandle`.
+   * list has no frame, each row is a single line with little padding
+   * and no shadow. The add button is the same as in any other
+   * list. Its drag handles are 24 px wide, because the rows sit too close for
+   * the spacing exception described at `ArrayFieldDragHandle`.
    *
    * @default 'default'
    */
   density?: ArrayFieldDensity;
+
+  /**
+   * Draws the rows as lines of text on the surface that the list is on, and not
+   * as cards on the accent color. The add button is then text as well. A row
+   * that is dragged has a shadow.
+   *
+   * @default false
+   */
+  plainRows?: boolean;
 
   /**
    * Optional function to extract an ID from an item.
@@ -504,8 +489,7 @@ export type ArrayFieldDragHandleProps = {
    * Move the item to `targetIndex`.
    *
    * Return `false` when the move is REFUSED — a list with ordering rules of its
-   * own (Architect's timeline refuses a reorder that would strand a skip
-   * destination) leaves the item where it was, and the handle must then not go
+   * own leaves the item where it was, and the handle must then not go
    * on waiting to reclaim focus. Returning nothing means the move happened,
    * which is what every caller without ordering rules does.
    */
@@ -540,7 +524,7 @@ const dragHandleVariants = cva({
 });
 
 const compactDragHandleClasses =
-  'inline-flex h-8 w-6 shrink-0 items-center justify-center';
+  'inline-flex h-8 w-6 shrink-0 items-center justify-center focus:outline-current';
 
 /**
  * Pointer drag handle with an arrow-key equivalent, for any reorderable list.
@@ -619,6 +603,10 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   isBeingEdited: boolean;
   isNewItem: boolean;
   hasOpened: boolean;
+  /** Whether the row is edited in a dialog that it morphs into. */
+  hasEditor: boolean;
+  /** Whether the row is a line of text (see `plainRows`). */
+  isPlain: boolean;
   onCancel: () => void;
   onChange?: (value: T) => void;
   // Answers the same way `onMoveItem` below does, and for the same reason: a
@@ -626,6 +614,7 @@ type ArrayFieldItemWrapperProps<T extends Record<string, unknown>> = {
   // reaches the item component, and still typechecks.
   onUpdateItem?: (internalId: string, value: Partial<T>) => void | boolean;
   onDeleteItem?: (internalId: string) => void;
+  onDiscardItem?: (internalId: string) => void;
   onEditItem?: (internalId: string) => void;
   // Carries the refusal channel through the wrapper too, for the reason given
   // on `ArrayFieldItemProps.onMove`: a `=> void` hop anywhere along the way
@@ -663,7 +652,10 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     isBeingEdited,
     isNewItem,
     hasOpened,
+    hasEditor,
+    isPlain,
     onDeleteItem,
+    onDiscardItem,
     onEditItem,
     onMoveItem,
     onDragStartItem,
@@ -684,6 +676,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
 ) {
   const dragControls = useDragControls();
   const density = useContext(ArrayFieldDensityContext);
+  const isOnAccent = useSurfaceSeries() === 'accent';
   // A row morphs into the dialog that edits it through its `layoutId`. Motion
   // mixes the two ends' radii and leaves the row with the result, so the row
   // must hold its `rounded-*` value as a number as well, or the morph runs
@@ -722,6 +715,11 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     [onDeleteItem, item._internalId],
   );
 
+  const onDiscard = useMemo(
+    () => (onDiscardItem ? () => onDiscardItem(item._internalId) : undefined),
+    [onDiscardItem, item._internalId],
+  );
+
   const onEdit = useMemo(
     () => (onEditItem ? () => onEditItem(item._internalId) : undefined),
     [onEditItem, item._internalId],
@@ -732,37 +730,11 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
     [onMoveItem, item._internalId],
   );
 
-  return (
-    <Surface
-      as={Reorder.Item}
-      noContainer
-      // A compact row is one step above the surface behind the list, in
-      // that surface's own colours.
-      {...(density === 'compact'
-        ? ({ spacing: 'none', shadow: 'none' } as const)
-        : ({ series: 'accent' } as const))}
-      ref={itemRefs}
-      data-item-id={itemId}
-      style={{ borderRadius: itemRadius }}
-      // Motion 14.6 makes every Reorder.Item a tab stop for its own
-      // grab-and-move keys. Items reorder through their drag handle, so the
-      // item itself stays out of the tab order.
-      tabIndex={undefined}
-      value={item}
-      dragListener={false}
-      dragControls={dragControls}
-      onDragStart={() => onDragStartItem(item._internalId)}
-      onDragEnd={onDragEndItem}
-      className={cx(itemVariants({ density }), resolvedItemClasses)}
-      aria-hidden={isPresent ? undefined : true}
-      inert={!isPresent}
-      custom={hasOpened}
-      layout
-      layoutId={item._internalId}
-      variants={getItemAnimationProps}
-      initial="initial"
-      animate="animate"
-      exit="exit"
+  const content = (
+    <ArrayFieldRowContent
+      isBeingEdited={isBeingEdited}
+      opens={hasOpened}
+      hasEditor={hasEditor}
     >
       <ItemComponent
         item={item}
@@ -776,6 +748,7 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
         onUpdate={onUpdate}
         isNewItem={isNewItem}
         onDelete={onDelete}
+        onDiscard={onDiscard}
         onEdit={onEdit}
         onMove={onMove}
         disabled={disabled}
@@ -786,6 +759,66 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
         itemLabel={itemLabel}
         getAddTrigger={getAddTrigger}
       />
+    </ArrayFieldRowContent>
+  );
+  const rowProps = {
+    'ref': itemRefs,
+    'data-item-id': itemId,
+    'style': { borderRadius: itemRadius },
+    // Motion 14.6 makes every Reorder.Item a tab stop for its own
+    // grab-and-move keys. Items reorder through their drag handle, so the
+    // item itself stays out of the tab order.
+    'tabIndex': undefined,
+    'value': item,
+    'dragListener': false,
+    dragControls,
+    'onDragStart': () => onDragStartItem(item._internalId),
+    'onDragEnd': onDragEndItem,
+    'aria-hidden': isPresent ? undefined : true,
+    'inert': !isPresent,
+    'custom': hasOpened,
+    // A row changes size by its real height (`ArrayFieldRowContent`), so
+    // Motion only moves it: resizing it as well would be a scale, which
+    // stretches its text. One that is edited in a dialog takes the size of
+    // the dialog on the way back from it.
+    'layout': hasEditor ? (true as const) : ('position' as const),
+    'layoutId': item._internalId,
+    'variants': getItemAnimationProps,
+    'initial': 'initial',
+    'animate': 'animate',
+    'exit': 'exit',
+  };
+
+  if (isPlain) {
+    return (
+      <Reorder.Item
+        {...rowProps}
+        // Covers the rows that it is dragged over.
+        whileDrag={{ boxShadow: 'var(--shadow-lg)' }}
+        className={cx(
+          itemVariants({ density }),
+          'bg-(--published-bg)',
+          resolvedItemClasses,
+        )}
+      >
+        {content}
+      </Reorder.Item>
+    );
+  }
+
+  return (
+    <Surface
+      as={Reorder.Item}
+      noContainer
+      // Naming the series starts it again from its first level, which would
+      // draw the row in the colour of an accent row that the list is in.
+      {...(!isOnAccent && ({ series: 'accent' } as const))}
+      {...(density === 'compact' &&
+        ({ spacing: 'none', shadow: 'none' } as const))}
+      {...rowProps}
+      className={cx(itemVariants({ density }), resolvedItemClasses)}
+    >
+      {content}
     </Surface>
   );
 }
@@ -816,6 +849,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   immediateAdd = false,
   itemClasses,
   density = 'default',
+  plainRows = false,
   disabled,
   readOnly,
   className,
@@ -834,7 +868,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   // renders, which `useArrayFieldItems`' external-value sync depends on.
   const itemValue = isItemList<T>(value) ? value : (EMPTY_ARRAY as T[]);
 
-  const { confirm } = useDialog();
+  const confirmRemoval = useRemovalConfirmation();
   const { announce } = useAccessibilityAnnouncements();
   const isInteractionDisabled = (disabled ?? false) || (readOnly ?? false);
   // Read by a delete confirmation when it is ANSWERED; see its `onConfirm`.
@@ -897,6 +931,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   const [deleteTriggerElements] = useState(
     () => new Map<string, HTMLElement>(),
   );
+  const addButtonColor = useButtonSizeByAction() ? 'default' : 'primary';
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const lastEditingRef = useRef<{ internalId: string; isNew: boolean } | null>(
     null,
@@ -1123,6 +1158,25 @@ export default function ArrayField<T extends Record<string, unknown>>({
     [deleteTriggerElements],
   );
 
+  const discardItem = useCallback(
+    (internalId: string) => {
+      const position =
+        items
+          .filter((item) => !item._draft)
+          .findIndex((item) => item._internalId === internalId) + 1;
+      removeItem(internalId);
+      if (position > 0) {
+        const remaining = confirmedItemCount - 1;
+        announce(
+          `Removed item ${position}. ${remaining} ${remaining === 1 ? 'item' : 'items'} remaining.`,
+        );
+      }
+      // The item is going, and the control in it that was pressed with it.
+      addButtonRef.current?.focus();
+    },
+    [announce, confirmedItemCount, items, removeItem],
+  );
+
   // Handle delete with optional confirmation for non-draft items
   const requestDelete = useCallback(
     async (internalId: string) => {
@@ -1146,48 +1200,12 @@ export default function ArrayField<T extends Record<string, unknown>>({
       };
 
       if (confirmDelete) {
-        // A named list says what is going; an unnamed one keeps `confirm`'s
-        // own "Are you sure? This action cannot be undone.", which is all it
-        // can honestly say. Either way the copy goes to the dialog as nodes,
-        // so it is formatted in whatever language is active while the dialog
-        // is up rather than the one that was active when Delete was clicked.
-        await confirm({
-          title: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteTitle}
-              itemLabel={itemLabel}
-            />
-          ) : undefined,
-          description: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteDescription}
-              itemLabel={itemLabel}
-            />
-          ) : (
-            <AppMessage message={messages.cannotBeUndone} />
-          ),
-          confirmLabel: itemLabel ? (
-            <DeleteConfirmationMessage
-              message={messages.confirmDeleteAction}
-              itemLabel={itemLabel}
-            />
-          ) : (
-            <AppMessage message={commonMessages.delete} />
-          ),
-          // A confirmation is a WINDOW, and what the list will accept can
-          // change inside it: a list that has gone read-only or disabled since
-          // the researcher pressed Delete must not lose a row because they
-          // then pressed Delete again. Read live rather than from the value
-          // this callback closed over, which is the state at the moment the
-          // dialog opened. Thrown rather than silently ignored — `confirm`
-          // renders a throw as the dialog's own error and leaves it open — so
-          // a removal that did not happen is never read as one that did.
-          onConfirm: () => {
-            if (interactionDisabledRef.current) {
-              throw new Error(createMessageError(messages.deleteUnavailable));
-            }
-            removeAndAnnounce();
-          },
+        await confirmRemoval({
+          ...(itemLabel !== undefined && { itemLabel }),
+          // Read live rather than from the value this callback closed over,
+          // which is the state at the moment the dialog opened.
+          isUnavailable: () => interactionDisabledRef.current,
+          remove: removeAndAnnounce,
           // On confirm the row — and the Delete control that opened this — is
           // gone, so focus goes to the row that has taken its place, and to
           // the add button when the row removed was the last one, that being
@@ -1215,9 +1233,9 @@ export default function ArrayField<T extends Record<string, unknown>>({
     },
     [
       announce,
-      confirm,
-      confirmedItemCount,
       confirmDelete,
+      confirmedItemCount,
+      confirmRemoval,
       deleteTriggerElements,
       isDraft,
       isInteractionDisabled,
@@ -1263,6 +1281,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
   // for a numeric radius, so its `rounded-*` class's value goes to `style`.
   const groupRef = useRef<HTMLUListElement>(null);
   const groupRadius = useTokenRadius(groupRef);
+  useSmoothHeight(groupRef, { getCarrier: lastRow });
   const isAtCapacity =
     maxItems !== undefined && confirmedItemCount >= Math.max(0, maxItems);
   const effectiveSortable = sortable && !isInteractionDisabled;
@@ -1286,7 +1305,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
     ...safeAriaProps
   } = ariaProps;
 
-  return (
+  const list = (
     <ArrayFieldDensityContext.Provider value={density}>
       <LayoutGroup id={id} inherit={false}>
         {/* `min-w-0`, never a fixed floor. The 24rem `min-w-sm` this carried
@@ -1320,7 +1339,6 @@ export default function ArrayField<T extends Record<string, unknown>>({
             // from a list styled without markers, so the role stays explicit.
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
             role="list"
-            layout
             // `role="list"` allows neither `aria-readonly` nor `aria-required`,
             // and this field has no widget to move them onto. The read-only
             // state shows in the suppressed add, edit and delete affordances;
@@ -1331,7 +1349,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
             <AnimatePresence mode="popLayout">
               {renderableItems.length === 0 && (
                 <motion.li
-                  layout
+                  layout="position"
                   key="no-items"
                   className={cx(
                     'text-sm text-current/70',
@@ -1362,8 +1380,13 @@ export default function ArrayField<T extends Record<string, unknown>>({
                     itemCount={items.length}
                     isSortable={effectiveSortable}
                     hasOpened={hasOpened}
+                    hasEditor={EditorComponent !== undefined}
+                    isPlain={plainRows}
                     onDeleteItem={
                       isInteractionDisabled ? undefined : requestDelete
+                    }
+                    onDiscardItem={
+                      isInteractionDisabled ? undefined : discardItem
                     }
                     onEditItem={
                       isInteractionDisabled ? undefined : startEditing
@@ -1396,11 +1419,12 @@ export default function ArrayField<T extends Record<string, unknown>>({
           {!isAtCapacity && (
             <MotionButton
               ref={addButtonRef}
-              layout
+              layout="position"
               key="add-button"
-              {...(density === 'compact'
-                ? ({ size: 'sm' } as const)
-                : ({ color: 'primary' } as const))}
+              // As text, the primary color is too light to read.
+              {...(plainRows
+                ? ({ variant: 'text' } as const)
+                : { color: addButtonColor })}
               onClick={() => {
                 // The one route by which a row reaches a list that has never
                 // rendered one. Set with the add, so the render it schedules
@@ -1438,5 +1462,11 @@ export default function ArrayField<T extends Record<string, unknown>>({
         </motion.div>
       </LayoutGroup>
     </ArrayFieldDensityContext.Provider>
+  );
+  // A compact list's rows are one small button high wherever it is drawn.
+  return density === 'compact' ? (
+    <ContainerButtonSize size="sm">{list}</ContainerButtonSize>
+  ) : (
+    list
   );
 }

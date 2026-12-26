@@ -1,6 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { formOf } from '@codaco/protocol-validation/testing';
 
 import {
@@ -19,7 +23,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../testing/testId.ts';
 
 shimMarkdownEditorMeasurement();
 
@@ -92,7 +95,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toMatch(
+      expect(stateOf(harness, 'Additional form fields')).toMatch(
         HEADING_PROBLEM,
       ),
     );
@@ -103,7 +106,7 @@ describe('a stage opened with a heading larger than its form allows', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Form')).toMatch(HEADING_PROBLEM),
+      expect(stateOf(harness, 'Form Configuration')).toMatch(HEADING_PROBLEM),
     );
   });
 
@@ -111,25 +114,29 @@ describe('a stage opened with a heading larger than its form allows', () => {
     const harness = openPedigree('## Health');
     await harness.opened();
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toMatch(
+      expect(stateOf(harness, 'Additional form fields')).toMatch(
         HEADING_PROBLEM,
       ),
     );
 
     const editor = await formEditor();
-    await harness.user.click(within(editor).getByText('Health'));
-    await harness.user.click(
-      within(fieldAround(editor)).getByRole('button', {
-        name: /^Text style: /,
-      }),
-    );
+    // The caret is in the heading once the toolbar says so. The editor puts
+    // back its own selection shortly after it takes focus, and in jsdom that
+    // can come before it has read where the press put the caret.
+    const textStyle = await waitFor(async () => {
+      await harness.user.click(within(editor).getByText('Health'));
+      return within(fieldAround(editor)).getByRole('button', {
+        name: 'Text style: Heading 2',
+      });
+    });
+    await harness.user.click(textStyle);
     await harness.user.click(
       await screen.findByRole('menuitemradio', { name: 'Heading 3' }),
     );
 
     expect(within(editor).getByText('Health').tagName).toBe('H3');
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toBe('Finished'),
+      expect(stateOf(harness, 'Additional form fields')).toBe('Finished'),
     );
   });
 });
@@ -140,7 +147,7 @@ describe('a stage opened without a problem', () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(stateOf(harness, 'Additional person fields')).toBe('Finished'),
+      expect(stateOf(harness, 'Additional form fields')).toBe('Finished'),
     );
     expect(harness.problems()).toEqual([]);
   });

@@ -6,8 +6,10 @@ import {
   DATE_PICKER_DEFAULT_MIN,
   DATE_PICKER_LATEST_DATE,
   dateWithinPickerRange,
+  formatYmd,
   RELATIVE_DATE_PICKER_DEFAULT_AFTER,
   RELATIVE_DATE_PICKER_DEFAULT_BEFORE,
+  utcDate,
 } from '@codaco/shared-consts';
 
 import type { VariableEntry } from '../../types.ts';
@@ -19,7 +21,6 @@ import {
   EARLIEST_OFFERED_DATE,
   pickerBoundResolution,
   truncateToResolution,
-  utcDate,
 } from './dateWindow.ts';
 import type { EntityConstraints, VariableConstraints } from './types.ts';
 import { SCALAR_DOMAIN } from './valueSpace.ts';
@@ -189,7 +190,7 @@ function completeToResolution(
   const year = value.slice(0, 4);
   const month = value.length === 4 ? 12 : Number(value.slice(5, 7));
   const day = lastDayOfMonth(Number(year), month);
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  return formatYmd(Number(year), month, day);
 }
 
 /**

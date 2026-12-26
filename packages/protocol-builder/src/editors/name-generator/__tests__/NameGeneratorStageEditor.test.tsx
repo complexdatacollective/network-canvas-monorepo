@@ -9,17 +9,24 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   formOf,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
 
 import {
   chooseIn,
+  closeFieldSettings,
   deleteButtonOf,
   formEditor,
   newFieldPicker,
   offeredIn,
   openFieldSettings,
+  openedSettings,
   reasonIn,
   selectField,
 } from '../../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -37,7 +44,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
 import { nameGeneratorStageEditor } from '../NameGeneratorStageEditor.ts';
 import { addInterviewNetworkPanel, chooseNodeType } from './addSidePanel.ts';
@@ -256,7 +262,7 @@ describe('the name generator editor', () => {
 
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
-      label: { 'en-US': 'Close friends' },
+      label: 'Close friends',
       subject: { entity: 'node', types: [PERSON] },
       form: {
         title: { 'en-US': 'Add a person' },
@@ -421,8 +427,10 @@ describe('the name generator editor', () => {
     expect(await harness.submit()).toBeNull();
     expect(screen.getByText('Give this dialog a title.')).toBeInTheDocument();
     expect(
-      harness.outline().find((section) => section.title === 'Form'),
-    ).toEqual({ title: 'Form', state: 'Has a problem' });
+      harness
+        .outline()
+        .find((section) => section.title === 'Form Configuration'),
+    ).toEqual({ title: 'Form Configuration', state: 'Has a problem' });
   });
 
   /**
@@ -540,7 +548,7 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
       'Create or select an attribute',
       FREE_ATTRIBUTE,
     );
-    await harness.user.click(prompt.getByRole('radio', { name: 'True' }));
+    await harness.user.click(prompt.getByRole('radio', { name: 'true' }));
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -622,7 +630,7 @@ describe('a form field and a prompt stamp reaching for the same attribute', () =
     ).toContain(FREE_ATTRIBUTE);
     // And the prompt saves with it.
     await choosePickerOption(harness, prompt, STAMP_PICKER, FREE_ATTRIBUTE);
-    await harness.user.click(prompt.getByRole('radio', { name: 'True' }));
+    await harness.user.click(prompt.getByRole('radio', { name: 'true' }));
     await harness.user.click(prompt.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryAllByRole('dialog')).toHaveLength(0),
@@ -708,13 +716,10 @@ describe('a stage that already asks and assigns the same attribute', () => {
     await screen.findByRole('textbox', { name: 'Dialog title' });
 
     await openFieldSettings(harness, await formEditor(), FIELD);
-    const settings = await screen.findByRole('group', {
-      name: 'Field settings',
-    });
     expect(
       await offeredAttributes(
         harness.user,
-        attributeField('Attribute', settings),
+        attributeField('Attribute', await openedSettings()),
       ),
     ).toContain(HIGHLIGHTED);
   });
@@ -731,12 +736,7 @@ describe('a stage that already asks and assigns the same attribute', () => {
     expect(await reasonIn(harness, field, HIGHLIGHTED)).toBe(
       'Prompt 1 on this stage assigns a value to this attribute, so it cannot also be collected here.',
     );
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await closeFieldSettings(harness);
 
     const prompt = await openDialog(harness, 'Create new prompt');
     await harness.user.click(

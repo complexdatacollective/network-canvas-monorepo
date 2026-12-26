@@ -1,0 +1,251 @@
+import { Plus, Trash2 } from 'lucide-react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
+import {
+  firstSettingsControlIn,
+  ConditionalSectionSettingsRow,
+  type RichTextConditionalSections,
+  type RichTextConditionalSectionViewProps,
+  useLeavingConditionalSection,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+
+import {
+  useFinishStageStep,
+  useJoinStageStep,
+} from '../../form/StageHistoryProvider.tsx';
+import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
+import {
+  missingNumberCategories,
+  numberCasesIn,
+} from './conditionalSectionModel.ts';
+import {
+  ConditionalSectionCaseSettings,
+  sectionMessages,
+  useConditionalSectionRemoval,
+  useConditionalSectionSettings,
+} from './ConditionalSectionSettings.tsx';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import { LogicCaption } from './LogicCaption.tsx';
+import { type LogicKind, logicMessages } from './logicOptions.ts';
+import {
+  changeLogicKind,
+  LogicFooter,
+  LogicKindChoice,
+  LogicKindRow,
+  LogicWordingOnly,
+  logicWithoutRules,
+} from './LogicSettingsControls.tsx';
+
+const messages = defineMessages({
+  addNumberForms: {
+    id: 'protocolBuilder.logicBlock.addNumberForms',
+    defaultMessage: 'Add a case for each number form of {language}',
+    description:
+      'Button at the foot of a conditional section that has a case for singular or plural numbers, shown when the section lacks cases for some of the number forms of the language being edited, which can happen when the section was copied from another language. It adds the missing cases, empty. language is the name of the language being edited, such as “Arabic”.',
+  },
+});
+
+/**
+ * A conditional section in researcher text. At rest it is its cases, each
+ * under a caption that says when it is shown (`LogicCaption`). While it is
+ * selected, or the caret is in one of its cases, it shows its settings in
+ * place, as conditional text shows its own: above the cases, what they depend
+ * on; in the place of each caption, what selects the case
+ * (`ConditionalSectionCaseSettings`), with the content of the case below it; and under
+ * the cases, the buttons that add a case and delete the section, which asks
+ * first when the section has content.
+ *
+ * A section just put in shows only the choice of what its cases depend on,
+ * until that is chosen. It is taken back, as if it had never been put in, if
+ * the researcher leaves it before that, or leaves it with cases that depend
+ * on rules, none of which has a rule, and nothing written in any: a condition
+ * with no rules cannot be saved. Moving it does not leave it: the editor then
+ * draws it with a new view, which goes on from what `newSections` says.
+ */
+function ConditionalSectionView({
+  meta,
+  cases,
+  content,
+  open,
+  update,
+  remove,
+  takeBack,
+  fieldScope,
+  casesWithContent,
+}: RichTextConditionalSectionViewProps) {
+  const intl = useAppIntl();
+  const environment = useDynamicTextEnvironment();
+  const { newSections, setCasesAtOpening, changesLogic } = environment;
+  const { name: languageName } = useLanguageNaming();
+  const { state, change, formScope } = useConditionalSectionSettings(
+    meta,
+    cases,
+    {
+      update,
+      fieldScope,
+      casesWithContent,
+    },
+  );
+  const removeSection = useConditionalSectionRemoval(remove, casesWithContent);
+  const root = useRef<HTMLDivElement>(null);
+  const phase = useSyncExternalStore(
+    newSections.subscribe,
+    () => newSections.of(meta)?.phase ?? null,
+  );
+  const choosing = phase === 'choosing';
+
+  // Part of putting the section in, for the stage's Undo, not a deletion.
+  const join = useJoinStageStep();
+  const withoutRules = logicWithoutRules(state, environment.conditions.values);
+  useFinishStageStep(choosing || (phase === 'settings' && withoutRules));
+  useLeavingConditionalSection(meta, phase !== null, () => {
+    newSections.end(meta);
+    if (choosing || (withoutRules && casesWithContent().length === 0)) {
+      // The keyboard stays where the researcher moved it.
+      join(() => takeBack({ focus: false }));
+    }
+  });
+
+  // The cases that it has as its settings open.
+  const latestKeys = useRef<readonly string[]>([]);
+  useLayoutEffect(() => {
+    latestKeys.current = cases.map(({ key }) => key);
+  });
+  const isNew = phase !== null;
+  useLayoutEffect(() => {
+    if (open) setCasesAtOpening(new Set(isNew ? [] : latestKeys.current));
+  }, [open, isNew, setCasesAtOpening]);
+
+  // A section just put in takes the keyboard to the choice, and then to the
+  // settings that take its place: once each, so not as the section is moved.
+  const shown = choosing ? 'choice' : open ? 'settings' : null;
+  useEffect(() => {
+    if (phase === null || shown === null || root.current === null) return;
+    if (newSections.of(meta)?.keyboardIn === shown) return;
+    newSections.record(meta, { keyboardIn: shown });
+    const control = firstSettingsControlIn(root.current);
+    control?.focus({ preventScroll: true });
+    control
+      ?.closest('[data-logic-settings]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [newSections, meta, phase, shown]);
+
+  const choose = async (kind: LogicKind) => {
+    if (await changeLogicKind(kind, state, environment.choices, change)) {
+      newSections.record(meta, { phase: 'settings' });
+    }
+  };
+  const apply: Parameters<typeof LogicKindRow>[0]['apply'] = (next, written) =>
+    void change(next, written);
+
+  // Each language is its own text, so a section copied from another language
+  // has that language's number forms.
+  const missingNumbers =
+    state.kind === 'number'
+      ? missingNumberCategories(cases, environment.locale)
+      : [];
+
+  return (
+    <div ref={root} data-conditional-section={state.kind}>
+      {choosing && (
+        <ConditionalSectionSettingsRow
+          place="start"
+          name="Conditional section settings"
+          onEscape={() => {
+            newSections.end(meta);
+            join(() => takeBack());
+          }}
+        >
+          <LogicKindChoice
+            name="conditional-section-kind"
+            subject="content"
+            onChoose={(kind) => void choose(kind)}
+          />
+        </ConditionalSectionSettingsRow>
+      )}
+      {open && !choosing && (
+        <ConditionalSectionSettingsRow
+          place="start"
+          name="Conditional section settings"
+        >
+          <LogicKindRow
+            name="conditional-section"
+            subject="content"
+            state={state}
+            apply={apply}
+            {...(formScope !== undefined && { formScope })}
+          />
+        </ConditionalSectionSettingsRow>
+      )}
+      {/* Its cases stay in the page, as the editor writes in them. */}
+      <div hidden={choosing}>{content}</div>
+      {open && !choosing && (
+        <ConditionalSectionSettingsRow
+          place="end"
+          name="Conditional section actions"
+        >
+          {changesLogic ? (
+            <LogicFooter
+              state={state}
+              apply={apply}
+              className="p-0"
+              {...(missingNumbers.length > 0 && {
+                addCase: (
+                  <Button
+                    color="primary"
+                    wrap
+                    icon={<Plus aria-hidden />}
+                    onClick={() =>
+                      update(
+                        meta,
+                        numberCasesIn(
+                          state.value ?? '',
+                          cases,
+                          environment.locale,
+                        ),
+                      )
+                    }
+                  >
+                    {intl.formatMessage(messages.addNumberForms, {
+                      language: languageName(environment.locale),
+                    })}
+                  </Button>
+                ),
+              })}
+            >
+              <Button
+                color="destructive"
+                wrap
+                icon={<Trash2 aria-hidden />}
+                onClick={() => void removeSection()}
+              >
+                {intl.formatMessage(sectionMessages.remove)}
+              </Button>
+            </LogicFooter>
+          ) : (
+            <LogicWordingOnly />
+          )}
+        </ConditionalSectionSettingsRow>
+      )}
+    </div>
+  );
+}
+
+/** The conditional sections of researcher text, for `RichTextEditorField`. */
+export const useConditionalSections = (): RichTextConditionalSections => {
+  const intl = useAppIntl();
+  return {
+    View: ConditionalSectionView,
+    CaseLabel: LogicCaption,
+    CaseSettings: ConditionalSectionCaseSettings,
+    emptyCaseText: intl.formatMessage(logicMessages.emptyCase),
+  };
+};

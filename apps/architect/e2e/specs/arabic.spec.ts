@@ -1,15 +1,18 @@
 import type { Page } from '@playwright/test';
 
 import { auditArabicPage } from '@codaco/e2e-helpers/arabic-page-audit';
+import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
  * interface, checked by `auditArabicPage`: the page is marked Arabic and laid
  * out right to left, no box runs off the window, and no Latin text is left
- * untranslated or shown without its own direction.
+ * untranslated or shown without its own direction. A message that has no
+ * Arabic yet (`pendingTranslations`) is not a fault.
  *
  * The Storybook direction audit checks each component mirrors; this checks
  * the pages as composed, in the translation Architect ships with. The build
@@ -35,10 +38,6 @@ const STAGE_NAME = 'اسم المرحلة';
 
 const { protocol, assets } = loadAllInterfacesFixture();
 
-/** A stage name in the protocol's one language. */
-const defaultLanguageText = (text: string | Record<string, string>) =>
-  typeof text === 'string' ? text : (Object.values(text)[0] ?? '');
-
 type PageCase = {
   name: string;
   /** Opens the page and waits until everything it shows has loaded. */
@@ -58,9 +57,9 @@ const PAGES: PageCase[] = [
     name: 'protocol',
     open: async (page) => {
       await gotoProtocol(page);
-      await expect(page.getByTestId('timeline-stage-badge')).toHaveCount(
-        protocol.stages.length,
-      );
+      const map = new StagesMap(page);
+      await map.expectStages(protocol.stages.map(({ label }) => label));
+      await map.waitUntilRevealed();
     },
   },
   {
@@ -68,9 +67,8 @@ const PAGES: PageCase[] = [
     open: async (page) => {
       await page.goto('/protocol/codebook');
       for (const type of Object.values(protocol.codebook.node ?? {})) {
-        // Each node type's section is headed by a sentence naming it.
         await expect(
-          page.getByRole('heading', { level: 3, name: type.name }),
+          page.getByRole('heading', { level: 2, name: type.name, exact: true }),
         ).toBeVisible();
       }
     },
@@ -107,7 +105,7 @@ const PAGES: PageCase[] = [
     open: async (page) => {
       await page.goto(`/protocol/stage/${stage.id}`);
       await expect(page.getByRole('textbox', { name: STAGE_NAME })).toHaveValue(
-        defaultLanguageText(stage.label),
+        stage.label,
       );
     },
   })),
@@ -127,7 +125,10 @@ for (const { name, open } of PAGES) {
     await page.evaluate(() => document.fonts.ready);
 
     expect(
-      await page.evaluate(auditArabicPage, { untranslated: UNTRANSLATED }),
+      await page.evaluate(auditArabicPage, {
+        untranslated: UNTRANSLATED,
+        pending: pendingTranslations('ar'),
+      }),
     ).toEqual([]);
     expect(errors).toEqual([]);
   });

@@ -229,7 +229,7 @@ function BadgeRow({ ringed }: { ringed?: boolean }) {
 /**
  * The tokens hold the same values on every page. On the two dark pages the
  * darker members of each group fall below 3:1, so each badge there carries a
- * light ring, as Architect's timeline stations do.
+ * light ring.
  */
 export const OnEverySurface: Story = {
   render: () => (

@@ -155,7 +155,7 @@ const egoStages: Stage[] = [
   {
     id: testId('stage-ego'),
     type: 'EgoForm',
-    label: { en: 'About you' },
+    label: 'About you',
     form: formOf(
       [
         {

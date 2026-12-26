@@ -2,21 +2,21 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 
 /**
  * The words of the form editor: the section that edits a form as one
- * document, its field blocks, the settings of a field and the attribute
- * picker of a new field. English only for now: Architect's new wording is
+ * document, its field blocks, and the settings of a field, in which its
+ * attribute is chosen. English only for now: Architect's new wording is
  * translated once its interface is final.
  */
 export const formDocumentMessages = defineMessages({
   title: {
     id: 'protocolBuilder.formDocument.title',
-    defaultMessage: 'Form',
+    defaultMessage: 'Form Configuration',
     description:
       'Heading of the section of a stage editor where a researcher writes a form: the text that participants read, with a field for each question that they answer.',
   },
   description: {
     id: 'protocolBuilder.formDocument.description',
     defaultMessage:
-      'Write the text that participants read, and add a field for each question that they answer.',
+      'Add fields, text, and even images or video to create your form. Use conditional sections to show content only in some cases.',
     description: 'Description of the form section of a stage editor.',
   },
   nameGeneratorDescription: {
@@ -89,34 +89,33 @@ export const formDocumentMessages = defineMessages({
   },
   fieldButton: {
     id: 'protocolBuilder.formDocument.fieldButton',
-    defaultMessage: 'Field',
+    defaultMessage: 'Form field',
     description:
-      'Button in the toolbar of the form editor that adds a field: one question that the participant answers, saved to an attribute.',
+      'Item of the form editor’s Insert menu that adds a field: one question that the participant answers, saved to an attribute.',
+  },
+  fieldButtonDescription: {
+    id: 'protocolBuilder.formDocument.fieldButtonDescription',
+    defaultMessage: 'Ask a question and save the answer to an attribute.',
+    description:
+      'What “Form field” does, under its name in the form editor’s Insert menu.',
   },
   chooseAttribute: {
     id: 'protocolBuilder.formDocument.chooseAttribute',
     defaultMessage: 'Choose an attribute',
     description:
-      'Shown on a field of a form whose attribute has not been chosen yet. Choosing it opens the list of attributes, which offers only the attributes that the field’s input control can collect, when one has been chosen.',
+      'Shown on a field of a form whose attribute has not been chosen yet, in place of the name of its attribute. The attribute is chosen in the settings of the field.',
   },
-  chooseInputControl: {
-    id: 'protocolBuilder.formDocument.chooseInputControl',
-    defaultMessage: 'Choose an input control',
-    description:
-      'Shown over the empty control of a field of a form that has no attribute and no input control yet. Choosing it opens the list of input controls.',
-  },
-
   attributeLabel: {
     id: 'protocolBuilder.formDocument.attributeLabel',
     defaultMessage: 'Attribute',
     description:
       'Label of the control in the settings of a field that chooses the attribute to which the answers are saved.',
   },
-  optionsLabel: {
-    id: 'protocolBuilder.formDocument.optionsLabel',
-    defaultMessage: 'Options',
+  chooseInputControl: {
+    id: 'protocolBuilder.formDocument.chooseInputControl',
+    defaultMessage: 'Choose an input control',
     description:
-      'Heading of the section in the settings of a field where the options that the participant can choose from are edited.',
+      'Shown over the empty control of a field of a form that has no attribute and no input control yet. Choosing it opens the list of input controls.',
   },
   validationHintsLabel: {
     id: 'protocolBuilder.formDocument.validationHintsLabel',

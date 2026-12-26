@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import { createResourceHost } from '../../../resources/components/__tests__/resourceHost.ts';
 import type { InMemoryHost } from '../../../testing/host/createInMemoryHost.ts';
-import { testTypeId } from '../../../testing/testId.ts';
 import CreateCodebookVariableDialog, {
   type CreateCodebookVariableSession,
 } from '../CreateCodebookVariableDialog.tsx';

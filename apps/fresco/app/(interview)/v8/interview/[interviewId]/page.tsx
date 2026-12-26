@@ -12,6 +12,7 @@ import { getFrescoI18nInitialization, getServerIntl } from '~/i18n/server';
 import { getAdmittedSession } from '~/lib/auth/guards';
 import { getLimitedInterviewId } from '~/lib/limitInterviewsCookie';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageIdOf } from '~/lib/protocol/lineage';
 import { interviewPath, isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting, getDisableAnalytics } from '~/queries/appSettings';
 import {
@@ -83,7 +84,7 @@ async function InterviewContent({
 
     if (
       (await getAppSetting('limitInterviews')) &&
-      (await getLimitedInterviewId(interview.protocol.id)) !== null
+      (await getLimitedInterviewId(lineageIdOf(interview.protocol))) !== null
     ) {
       redirect('/v8/interview/finished');
     }

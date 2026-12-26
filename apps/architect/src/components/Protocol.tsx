@@ -1,22 +1,20 @@
+import { Pattern } from '@codaco/art';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import ProtocolDetailsCard from '@codaco/protocol-builder/details/ProtocolDetailsCard';
+import { useEditorProtocol } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { useRunOnce } from '~/hooks/useRunOnce';
 
-import DefaultLanguageTextAlert from './DefaultLanguageTextAlert';
-import LabelCollisionsAlert from './LabelCollisionsAlert';
-import LanguageChooserAlert from './Localization/LanguageChooserAlert';
-import LocalizationAlert from './Localization/LocalizationAlert';
-import ProtocolInfoCard from './ProtocolInfoCard';
+import ProtocolStages from './ProtocolStages';
 import { routeFocusTargetProps } from './RouteFocus';
-import TestingMapboxTokenAlert from './TestingMapboxTokenAlert';
-import Timeline from './Timeline';
-import UnreachableLayoutsAlert from './UnreachableLayoutsAlert';
-import VariableRoleConflictsAlert from './VariableRoleConflictsAlert';
 
 const Protocol = () => {
+  const isFirstMount = useRunOnce('protocol-summary-entrance');
+  const name = useEditorProtocol((protocol) => protocol.name);
   return (
     <div className="mt-10 flex flex-col items-center">
       {/*
        * This route's visible identity is the editable protocol card and the
-       * stage timeline, neither of which is a heading — so the page carried no
+       * map of the stages, neither of which is a heading — so the page carried no
        * `<h1>` at all, and a keyboard user arriving from a stage editor or a
        * breadcrumb had nothing to land on but the top of the document. Named
        * after this route's own nav item.
@@ -30,24 +28,17 @@ const Protocol = () => {
         {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
         {'Stages'}
       </Heading>
-      {/*
-       * The notes stack in one block-level column, so their margins collapse
-       * to the Alert's own gap between neighbours. The column ends as far
-       * above the card as it starts below the toolbar's visible edge (the
-       * toolbar's own padding supplies the rest above), and renders nothing
-       * when no note shows, leaving the card where it was.
-       */}
-      <div className="mb-15 w-full max-w-3xl empty:hidden">
-        <DefaultLanguageTextAlert />
-        <LabelCollisionsAlert />
-        <TestingMapboxTokenAlert />
-        <VariableRoleConflictsAlert />
-        <UnreachableLayoutsAlert />
-        <LocalizationAlert />
-        <LanguageChooserAlert />
-      </div>
-      <ProtocolInfoCard />
-      <Timeline />
+      <ProtocolDetailsCard
+        background={
+          <Pattern
+            aria-hidden
+            seed={name}
+            className="absolute inset-0 size-full"
+          />
+        }
+        animateEntrance={isFirstMount}
+      />
+      <ProtocolStages />
     </div>
   );
 };

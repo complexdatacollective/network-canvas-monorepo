@@ -2,7 +2,7 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -77,7 +77,7 @@ const quickAddProtocol = (): CurrentProtocol => {
       {
         id: createProtocolObjectId(),
         type: 'NameGeneratorQuickAdd',
-        label: { en: 'Quickly Add Friends' },
+        label: 'Quickly Add Friends',
         subject: { entity: 'node', types: [PERSON_TYPE_ID] },
         quickAdd: asEntityAttributeReference(NAME_VARIABLE_ID),
         prompts: [
@@ -125,7 +125,7 @@ test('a quick-add validation change is an unsaved stage change that Cancel throw
     .section('Quick add configuration')
     .getByRole('region', { name: 'Validation', exact: true });
   const required = rules.getByRole('checkbox', {
-    name: 'Required answer',
+    name: 'Required',
     exact: true,
   });
   await expect(required).toBeChecked();

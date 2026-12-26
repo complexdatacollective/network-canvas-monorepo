@@ -4,7 +4,7 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
@@ -79,13 +79,13 @@ export const reviewProtocol = (): CurrentProtocol =>
       {
         id: WELCOME_STAGE_ID,
         type: 'Information',
-        label: { en: 'Welcome', fr: 'Bienvenue' },
+        label: 'Welcome',
         content: { en: '# Hello\n\nHi', fr: '# Bonjour\n\nSalut' },
       },
       {
         id: NAMES_STAGE_ID,
         type: 'NameGeneratorQuickAdd',
-        label: { en: 'Names', fr: 'Noms' },
+        label: 'Names',
         subject: { entity: 'node', types: [PERSON_TYPE_ID] },
         quickAdd: asEntityAttributeReference(NAME_VARIABLE_ID),
         prompts: [
@@ -102,7 +102,7 @@ export const reviewProtocol = (): CurrentProtocol =>
         type: 'FinishSession',
         mode: 'confirmation',
         outcome: 'completed',
-        label: { en: 'Finish', fr: 'Fin' },
+        label: 'Finish',
         finishLabel: { en: 'Finish', fr: 'Terminer' },
         finishConfirmation: { en: 'Finish now?', fr: 'Terminer ?' },
         finishFailed: { en: 'Could not finish.', fr: 'Échec.' },
@@ -158,7 +158,7 @@ export type MockFinding = {
   title: string;
   explanation: string;
   stageId: string | null;
-  codebookEntity: 'node' | 'edge' | 'ego' | null;
+  codebookEntity: 'node' | 'edge' | 'ego' | 'interview' | null;
   codebookTypeId: string | null;
   fix: { summary: string; changes: string[]; operations: FixOp[] };
 };
