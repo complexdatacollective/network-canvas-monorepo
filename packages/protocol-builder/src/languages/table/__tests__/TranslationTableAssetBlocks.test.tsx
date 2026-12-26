@@ -63,7 +63,7 @@ const renderTable = (shown: CurrentProtocol = protocol) =>
 
 const pageContentCell = (language: string) =>
   screen.getByRole('button', {
-    name: new RegExp(`^Stage 1 .*Configure content ${language}$`),
+    name: new RegExp(`^Stage · Welcome .*Configure content ${language}$`),
   });
 
 describe('TranslationTable: files placed in the text of an Information stage', () => {
@@ -118,7 +118,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     renderTable();
 
     const prompt = screen.getByRole('button', {
-      name: /^Stage 2 .* English$/,
+      name: /^Stage · Names .* English$/,
     });
     expect(
       prompt.closest('td')?.querySelector('[data-asset-block]'),
@@ -130,7 +130,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
 
     await user.click(pageContentCell('English'));
     const editor = await screen.findByRole('textbox', {
-      name: /^Stage 1 .*Configure content English$/,
+      name: /^Stage · Welcome .*Configure content English$/,
     });
     await waitFor(() => expect(editor).toHaveFocus());
     // The file is still a block in the cell being edited, not its alt text.
@@ -162,7 +162,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     const { user } = renderTable();
     const editor = await openCell(
       user,
-      /^Stage 1 .*Configure content English$/,
+      /^Stage · Welcome .*Configure content English$/,
     );
     await user.keyboard('!');
     expect(editor).toHaveTextContent('Some text!');
@@ -219,7 +219,7 @@ describe('TranslationTable: files placed in the text of an Information stage', (
     expect(button).toHaveFocus();
     expect(
       screen.getByRole('textbox', {
-        name: /^Stage 1 .*Configure content English$/,
+        name: /^Stage · Welcome .*Configure content English$/,
       }),
     ).toBe(editor);
     expect(editor).toHaveTextContent('Some text!');

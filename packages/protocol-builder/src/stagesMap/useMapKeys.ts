@@ -17,8 +17,9 @@ import type { PlaceSpot } from './spots.ts';
 
 export type MapKeyActions = Readonly<{
   focus: (key: string) => void;
-  page: (screens: number) => void;
-  showWhole: () => void;
+  /** Absent where the page scrolls, so that the browser has these keys. */
+  page?: (screens: number) => void;
+  showWhole?: () => void;
   openMenu: (key: string) => void;
   /** Absent when the protocol can only be read. */
   remove?: (key: string) => void;
@@ -71,15 +72,16 @@ export const useMapKeys = ({
     altKey,
   }: ReactKeyboardEvent<HTMLElement>) => {
     if (ctrlKey || metaKey || altKey) return undefined;
+    const { page } = actions;
     switch (key) {
       case 'Home':
         return () => actions.focus(ends.first);
       case 'End':
         return () => actions.focus(ends.last);
       case 'PageUp':
-        return () => actions.page(-1);
+        return page && (() => page(-1));
       case 'PageDown':
-        return () => actions.page(1);
+        return page && (() => page(1));
       case '0':
         return actions.showWhole;
       default:

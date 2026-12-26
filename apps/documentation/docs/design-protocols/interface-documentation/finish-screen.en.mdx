@@ -45,7 +45,7 @@ In Interviewer, when you review an interview that has been finished, its stages 
 
 The stage editor has these sections:
 
-- **Stage name** is the name that you see in the timeline and the stages menu. It is not shown to participants as the screen's heading.
+- **Stage name** is the name that you see on the map of the stages in Architect, and in the stages menu during an interview. It is not shown to participants as the screen's heading.
 - **How participants finish** decides whether participants see a closing screen (see [How participants finish](#how-participants-finish)).
 - **Closing screen** contains what participants read before they finish. It is only shown when participants confirm. **Closing text** is a single text field whose first line is the screen's heading. You can format it with Markdown, such as headings, paragraphs, lists and links.
 - **Finished screen** contains what participants read once the interview has finished. **Finished text** works like the closing text: its first line is the heading, and you can format the rest with Markdown.
@@ -90,19 +90,19 @@ Network Canvas doesn't supply closing and finished text in every language. If yo
 - a Finish Screen where participants confirm needs closing text and finished text.
 - a Finish Screen that finishes automatically needs finished text.
 
-While text is missing, the stage list shows a warning with a link to the Finish Screen that needs it. You can still edit, save and preview the protocol.
+While text is missing, the issues button at the bottom of the **Stages** page opens a list that includes a warning, with a link to the Finish Screen that needs the text. You can still edit, save and preview the protocol.
 
 ### More than one Finish Screen
 
 A protocol can end with several Finish Screens, each ending the interview in its own way. For example, you might add a second Finish Screen for participants who are not eligible, with its own closing and finished text and the outcome **Ineligible**. Choose a different outcome for each Finish Screen, so that you can tell in your data where each interview ended.
 
-To add a Finish Screen, choose **Finish Screen** under **Utilities** on the **New Stage** screen.
+To add a Finish Screen, add a stage in the usual way, and choose **Finish Screen** from the list of interfaces. Architect puts it after the other stages.
 
 Finish Screens stay together at the end of the protocol:
 
-- The protocol must end with a Finish Screen. You can't delete the last one that remains. If you try, the timeline explains why and leaves it in place.
-- You can reorder Finish Screens among themselves, but the timeline won't let you move another stage after them, or move a Finish Screen above another kind of stage.
-- **Add new stage** puts other stages before the Finish Screens.
+- The protocol must end with a Finish Screen. You can't delete the last one that remains. If you try, a message explains why.
+- You can change the order of the Finish Screens, but you can't move another kind of stage after them, or move a Finish Screen before another kind of stage.
+- You can only add other kinds of stage before the Finish Screens.
 
 By default, participants reach the first Finish Screen. They reach any later one through skip logic (see [Skip logic that ends the interview](#skip-logic-that-ends-the-interview)). No Finish Screen leads forward to another.
 

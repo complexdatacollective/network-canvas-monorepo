@@ -7,6 +7,7 @@ import type {
   MissingFilter,
 } from '@codaco/protocol-builder/host/editorHost';
 import { isStageType } from '@codaco/protocol-builder/stage-types';
+import { SKIP_LOGIC_PART } from '@codaco/protocol-builder/stagePage/skipLogicPart';
 import {
   ANY_LANGUAGE,
   isTranslationTableOpen,
@@ -68,6 +69,10 @@ export function placeToPath(place: EditorPlace): string {
         : withParams(STAGES_PATH, { [DETAILS_PARAM]: place.part ?? 'all' });
   }
 }
+
+/** The address of the skip logic of a stage. */
+export const skipLogicPath = (stageId: string) =>
+  `${placeToPath({ page: 'stage', stageId })}#${SKIP_LOGIC_PART}`;
 
 const readStagesPage = (params: URLSearchParams): EditorPlace => {
   const details = params.get(DETAILS_PARAM);

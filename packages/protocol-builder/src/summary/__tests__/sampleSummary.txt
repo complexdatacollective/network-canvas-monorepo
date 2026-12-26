@@ -23,187 +23,150 @@ Stages
 <ol>
 <li>
 <a href="#stage-3a352ae0-32e3-11eb-8503-3b4fa95b8bc6">
-1.
 <bdi>
 Welcome
 <li>
 <a href="#stage-426884b0-3594-11eb-8030-7590bae3c8d1">
-2.
 <bdi>
 Information Interface
 <li>
 <a href="#stage-3bc23580-acdf-11eb-a565-f3cb02ccfc34">
-3.
 <bdi>
 Ego Form Introduction
 <li>
 <a href="#stage-400b9810-9dc2-11eb-8192-d9f6b822b280">
-4.
 <bdi>
 Consent Form
 <li>
 <a href="#stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
-5.
 <bdi>
 Ego Form
 <li>
 <a href="#stage-33a5faa0-32e4-11eb-8503-3b4fa95b8bc6">
-6.
 <bdi>
 Generating Nodes
 <li>
 <a href="#stage-f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6">
-7.
 <bdi>
 Quick Add Name Generator
 <li>
 <a href="#stage-73f13080-32e8-11eb-8503-3b4fa95b8bc6">
-8.
 <bdi>
 Name Generation Using a Side Panel
 <li>
 <a href="#stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
-9.
 <bdi>
 Quick Add with Sidepanel
 <li>
 <a href="#stage-501a9420-32e9-11eb-8503-3b4fa95b8bc6">
-10.
 <bdi>
 Name Generator using Forms
 <li>
 <a href="#stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
-11.
 <bdi>
 Clinic or Health Care Provider Name Generator
 <li>
 <a href="#stage-ae3f75f0-32eb-11eb-8503-3b4fa95b8bc6">
-12.
 <bdi>
 Name Generator with Roster Info
 <li>
 <a href="#stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
-13.
 <bdi>
 Small Roster - Classroom
 <li>
 <a href="#stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
-14.
 <bdi>
 University Roster
 <li>
 <a href="#stage-d194abe6-e9c8-5c58-ae16-280832df308b">
-15.
 <bdi>
 University Per-alter Form
 <li>
 <a href="#stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
-16.
 <bdi>
 University Per Alter Form
 <li>
 <a href="#stage-36e08b20-3b06-11eb-9e09-d7e61d6a0624">
-17.
 <bdi>
 Sociogram Information
 <li>
 <a href="#stage-73ac2120-32fc-11eb-8503-3b4fa95b8bc6">
-18.
 <bdi>
 Person Sociogram
 <li>
 <a href="#stage-8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6">
-19.
 <bdi>
 Person Sociogram with Background Image
 <li>
 <a href="#stage-0f0dbd20-32ff-11eb-8982-61526ca14943">
-20.
 <bdi>
 Information about Edge Creation Between Alters
 <li>
 <a href="#stage-692ce010-32ff-11eb-8982-61526ca14943">
-21.
 <bdi>
 Sociogram Edge Creation
 <li>
 <a href="#stage-5a3edf81-3cc5-47b5-8bcd-c5dcb388a718">
-22.
 <bdi>
 Several Node Types on One Stage
 <li>
 <a href="#stage-0ed5f260-226a-4a1d-b4d7-451a3ea2aa84">
-23.
 <bdi>
 People Visiting Clinics
 <li>
 <a href="#stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
-24.
 <bdi>
 People and Clinics Sociogram
 <li>
 <a href="#stage-903709bb-8e63-5216-8d64-20f49dc3d855">
-25.
 <bdi>
 Dyad Census
 <li>
 <a href="#stage-b267f9e0-32ff-11eb-8982-61526ca14943">
-26.
 <bdi>
 Classmates Dyad Census
 <li>
 <a href="#stage-5d1c3b80-3300-11eb-8982-61526ca14943">
-27.
 <bdi>
 Dyad Census Skipped
 <li>
 <a href="#stage-82824a20-3302-11eb-8982-61526ca14943">
-28.
 <bdi>
 Name Interpreter Introduction
 <li>
 <a href="#stage-0f43c470-3303-11eb-8982-61526ca14943">
-29.
 <bdi>
 Sociogram Attribute Nomination
 <li>
 <a href="#stage-3b85fcc0-3302-11eb-8982-61526ca14943">
-30.
 <bdi>
 Contact Frequency
 <li>
 <a href="#stage-44cbe790-330c-11eb-8982-61526ca14943">
-31.
 <bdi>
 Categorical Group Membership
 <li>
 <a href="#stage-cd76d7f0-32fb-11eb-8503-3b4fa95b8bc6">
-32.
 <bdi>
 Skip Logic and Filtering Info
 <li>
 <a href="#stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
-33.
 <bdi>
 Relationship Type
 <li>
 <a href="#stage-8f07cf90-330c-11eb-8982-61526ca14943">
-34.
 <bdi>
 Narrative Introduction
 <li>
 <a href="#stage-7fb3b540-330c-11eb-8982-61526ca14943">
-35.
 <bdi>
 Narrative Interface
 <li>
 <a href="#stage-01f266fd-047a-55f9-8324-292f8a544899">
-36.
 <bdi>
 Finish Interview
 <li>
 <a href="#stage-d3e0747e-bcf7-563e-a7fc-5dbf4f67b959">
-37.
 <bdi>
 Not Taking Part
 <li>
@@ -329,7 +292,7 @@ Video
 <a href="#interface-text">
 Interview wording
 <div id="stage-3a352ae0-32e3-11eb-8503-3b4fa95b8bc6">
-<div data-number="1">
+<div>
 <h1>
 <bdi>
 Welcome
@@ -376,7 +339,7 @@ Small
 <h2>
 Interviewer Script
 <div id="stage-426884b0-3594-11eb-8030-7590bae3c8d1">
-<div data-number="2">
+<div>
 <h1>
 <bdi>
 Information Interface
@@ -429,7 +392,7 @@ Small
 <h2>
 Interviewer Script
 <div id="stage-3bc23580-acdf-11eb-a565-f3cb02ccfc34">
-<div data-number="3">
+<div>
 <h1>
 <bdi>
 Ego Form Introduction
@@ -448,7 +411,7 @@ The next screen uses the Ego Form interface to create an example of a consent fo
 <h2>
 Interviewer Script
 <div id="stage-400b9810-9dc2-11eb-8192-d9f6b822b280">
-<div data-number="4">
+<div>
 <h1>
 <bdi>
 Consent Form
@@ -527,7 +490,7 @@ Boolean Choice
 <h2>
 Interviewer Script
 <div id="stage-e922f680-32ee-11eb-8503-3b4fa95b8bc6">
-<div data-number="5">
+<div>
 <h1>
 <bdi>
 Ego Form
@@ -589,7 +552,6 @@ SKIP
 <td>
 Destination
 <td>
-Stage 37 —
 <bdi>
 Not Taking Part
 <tr>
@@ -855,7 +817,7 @@ Text Area
 <h2>
 Interviewer Script
 <div id="stage-33a5faa0-32e4-11eb-8503-3b4fa95b8bc6">
-<div data-number="6">
+<div>
 <h1>
 <bdi>
 Generating Nodes
@@ -904,7 +866,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-f6cff4b0-32e7-11eb-8503-3b4fa95b8bc6">
-<div data-number="7">
+<div>
 <h1>
 <bdi>
 Quick Add Name Generator
@@ -979,7 +941,7 @@ Type a name, then press Enter
 <h2>
 Interviewer Script
 <div id="stage-73f13080-32e8-11eb-8503-3b4fa95b8bc6">
-<div data-number="8">
+<div>
 <h1>
 <bdi>
 Name Generation Using a Side Panel
@@ -1031,7 +993,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-39e14c40-32e8-11eb-8503-3b4fa95b8bc6">
-<div data-number="9">
+<div>
 <h1>
 <bdi>
 Quick Add with Sidepanel
@@ -1146,7 +1108,7 @@ Type a name, then press Enter
 <h2>
 Interviewer Script
 <div id="stage-501a9420-32e9-11eb-8503-3b4fa95b8bc6">
-<div data-number="10">
+<div>
 <h1>
 <bdi>
 Name Generator using Forms
@@ -1203,7 +1165,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-1aa15990-32ea-11eb-8503-3b4fa95b8bc6">
-<div data-number="11">
+<div>
 <h1>
 <bdi>
 Clinic or Health Care Provider Name Generator
@@ -1341,7 +1303,7 @@ Text Area
 <h2>
 Interviewer Script
 <div id="stage-ae3f75f0-32eb-11eb-8503-3b4fa95b8bc6">
-<div data-number="12">
+<div>
 <h1>
 <bdi>
 Name Generator with Roster Info
@@ -1371,7 +1333,7 @@ The second screen shows a larger roster. Where the roster is above 100 members i
 <h2>
 Interviewer Script
 <div id="stage-01455ba0-32ee-11eb-8503-3b4fa95b8bc6">
-<div data-number="13">
+<div>
 <h1>
 <bdi>
 Small Roster - Classroom
@@ -1461,7 +1423,7 @@ There is nothing left to add from this list.
 <h2>
 Interviewer Script
 <div id="stage-dfde4a90-32ec-11eb-8503-3b4fa95b8bc6">
-<div data-number="14">
+<div>
 <h1>
 <bdi>
 University Roster
@@ -1547,7 +1509,7 @@ There is nothing left to add from this list.
 <h2>
 Interviewer Script
 <div id="stage-d194abe6-e9c8-5c58-ae16-280832df308b">
-<div data-number="15">
+<div>
 <h1>
 <bdi>
 University Per-alter Form
@@ -1564,7 +1526,7 @@ Per Alter Form
 <h2>
 Interviewer Script
 <div id="stage-3ca90480-32f8-11eb-8503-3b4fa95b8bc6">
-<div data-number="16">
+<div>
 <h1>
 <bdi>
 University Per Alter Form
@@ -1658,7 +1620,7 @@ Likert Scale
 <h2>
 Interviewer Script
 <div id="stage-36e08b20-3b06-11eb-9e09-d7e61d6a0624">
-<div data-number="17">
+<div>
 <h1>
 <bdi>
 Sociogram Information
@@ -1702,7 +1664,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-73ac2120-32fc-11eb-8503-3b4fa95b8bc6">
-<div data-number="18">
+<div>
 <h1>
 <bdi>
 Person Sociogram
@@ -1742,7 +1704,7 @@ Position nodes
 <h2>
 Interviewer Script
 <div id="stage-8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6">
-<div data-number="19">
+<div>
 <h1>
 <bdi>
 Person Sociogram with Background Image
@@ -1782,7 +1744,7 @@ Position nodes
 <h2>
 Interviewer Script
 <div id="stage-0f0dbd20-32ff-11eb-8982-61526ca14943">
-<div data-number="20">
+<div>
 <h1>
 <bdi>
 Information about Edge Creation Between Alters
@@ -1831,7 +1793,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-692ce010-32ff-11eb-8982-61526ca14943">
-<div data-number="21">
+<div>
 <h1>
 <bdi>
 Sociogram Edge Creation
@@ -1909,7 +1871,7 @@ conflict
 <h2>
 Interviewer Script
 <div id="stage-5a3edf81-3cc5-47b5-8bcd-c5dcb388a718">
-<div data-number="22">
+<div>
 <h1>
 <bdi>
 Several Node Types on One Stage
@@ -1978,7 +1940,7 @@ that follows places everyone on the screen automatically, so you do not need to 
 <h2>
 Interviewer Script
 <div id="stage-0ed5f260-226a-4a1d-b4d7-451a3ea2aa84">
-<div data-number="23">
+<div>
 <h1>
 <bdi>
 People Visiting Clinics
@@ -2031,7 +1993,7 @@ From the focal node to the listed nodes
 <h2>
 Interviewer Script
 <div id="stage-2d01b855-3f56-48eb-b9d1-90de86106ff6">
-<div data-number="24">
+<div>
 <h1>
 <bdi>
 People and Clinics Sociogram
@@ -2134,7 +2096,7 @@ true
 <h2>
 Interviewer Script
 <div id="stage-903709bb-8e63-5216-8d64-20f49dc3d855">
-<div data-number="25">
+<div>
 <h1>
 <bdi>
 Dyad Census
@@ -2191,7 +2153,7 @@ The second question uses a directed edge type, so the order of the pair matters.
 <h2>
 Interviewer Script
 <div id="stage-b267f9e0-32ff-11eb-8982-61526ca14943">
-<div data-number="26">
+<div>
 <h1>
 <bdi>
 Classmates Dyad Census
@@ -2306,7 +2268,7 @@ Two questions about each pair, one for each direction
 <h2>
 Interviewer Script
 <div id="stage-5d1c3b80-3300-11eb-8982-61526ca14943">
-<div data-number="27">
+<div>
 <h1>
 <bdi>
 Dyad Census Skipped
@@ -2359,7 +2321,7 @@ Return to Stage "19. Classmates Dyad Census"
 <h2>
 Interviewer Script
 <div id="stage-82824a20-3302-11eb-8982-61526ca14943">
-<div data-number="28">
+<div>
 <h1>
 <bdi>
 Name Interpreter Introduction
@@ -2422,7 +2384,7 @@ Starts automatically and repeats
 <h2>
 Interviewer Script
 <div id="stage-0f43c470-3303-11eb-8982-61526ca14943">
-<div data-number="29">
+<div>
 <h1>
 <bdi>
 Sociogram Attribute Nomination
@@ -2529,7 +2491,7 @@ provides_material_support
 <h2>
 Interviewer Script
 <div id="stage-3b85fcc0-3302-11eb-8982-61526ca14943">
-<div data-number="30">
+<div>
 <h1>
 <bdi>
 Contact Frequency
@@ -2576,7 +2538,7 @@ communication_freq
 <h2>
 Interviewer Script
 <div id="stage-44cbe790-330c-11eb-8982-61526ca14943">
-<div data-number="31">
+<div>
 <h1>
 <bdi>
 Categorical Group Membership
@@ -2652,7 +2614,7 @@ Other
 <h2>
 Interviewer Script
 <div id="stage-cd76d7f0-32fb-11eb-8503-3b4fa95b8bc6">
-<div data-number="32">
+<div>
 <h1>
 <bdi>
 Skip Logic and Filtering Info
@@ -2710,7 +2672,7 @@ Small
 <h2>
 Interviewer Script
 <div id="stage-8acc7f90-32fb-11eb-8503-3b4fa95b8bc6">
-<div data-number="33">
+<div>
 <h1>
 <bdi>
 Relationship Type
@@ -2861,7 +2823,7 @@ Other
 <h2>
 Interviewer Script
 <div id="stage-8f07cf90-330c-11eb-8982-61526ca14943">
-<div data-number="34">
+<div>
 <h1>
 <bdi>
 Narrative Introduction
@@ -2885,7 +2847,7 @@ Participants can interact with this screen by drawing, freezing, and erasing lin
 <h2>
 Interviewer Script
 <div id="stage-7fb3b540-330c-11eb-8982-61526ca14943">
-<div data-number="35">
+<div>
 <h1>
 <bdi>
 Narrative Interface
@@ -3026,7 +2988,7 @@ Groups
 <h2>
 Interviewer Script
 <div id="stage-01f266fd-047a-55f9-8324-292f8a544899">
-<div data-number="36">
+<div>
 <h1>
 <bdi>
 Finish Interview
@@ -3077,7 +3039,7 @@ Completed
 <h2>
 Interviewer Script
 <div id="stage-d3e0747e-bcf7-563e-a7fc-5dbf4f67b959">
-<div data-number="37">
+<div>
 <h1>
 <bdi>
 Not Taking Part

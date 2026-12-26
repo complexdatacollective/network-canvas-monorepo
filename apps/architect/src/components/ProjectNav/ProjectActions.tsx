@@ -57,7 +57,7 @@ const chromeMessages = defineMessages({
     id: 'architect.chrome.projectNav.projectActions.returnToStages',
     defaultMessage: 'Return to Stages',
     description:
-      'Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page showing the stage timeline.',
+      'Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page.',
   },
   closeProtocol: {
     id: 'architect.projectNav.projectActions.closeProtocol',

@@ -137,7 +137,7 @@ const openTable = async ({
  * Allows for the isolating characters that surround each part of a cell's name
  * when the page is read from right to left.
  */
-const SPANISH_WELCOME = /Stage 1\b.*\bConfigure content\b.* Spanish$/;
+const SPANISH_WELCOME = /Stage · Welcome\b.*\bConfigure content\b.* Spanish$/;
 
 const typeWelcome = async (
   table: Awaited<ReturnType<typeof openTable>>,
@@ -315,7 +315,7 @@ export const TranslationsChangedDuringSave: Story = {
     await typeWelcome(
       table,
       userEvent,
-      /Stage 1\b.*\bConfigure content\b.* Arabic$/,
+      /Stage · Welcome\b.*\bConfigure content\b.* Arabic$/,
       'شكرا لمشاركتك.',
     );
     onSaving.mock.lastCall?.[0]();

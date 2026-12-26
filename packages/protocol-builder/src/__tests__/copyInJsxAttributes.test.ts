@@ -117,7 +117,7 @@ const copyInLine = (line: string): { name: string; value: string }[] =>
 
 /**
  * `label` props that are not a visible label: a row's drag handle takes its
- * accessible name through `label`, as a progress bar does, and a hidden field
+ * accessible name through `label`, as a progress bar and a canvas do, and a hidden field
  * label (`labelHidden`) is read only by a screen reader. Both are English by rule, so a literal there
  * is correct. Matched on the file and the start of the value, so a line moving
  * does not matter and a visible label in the same file is still caught.
@@ -139,6 +139,7 @@ const ENGLISH_BY_RULE: readonly Readonly<{ file: string; value: string }>[] = [
     value: '${name} translation progress',
   },
   { file: 'review/ReviewPopoverContent.tsx', value: 'Review progress' },
+  { file: 'stagesMap/StagesMap.tsx', value: 'Map of the stages' },
 ];
 
 const findingsIn = (path: string): Finding[] =>

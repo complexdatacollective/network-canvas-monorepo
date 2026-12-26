@@ -70,11 +70,11 @@ describe('describeProtocolProblems', () => {
       ),
     ).toEqual([
       {
-        name: 'Stage 1: Welcome',
+        name: 'Stage “Welcome”',
         problems: ['The setting “mode” has a value that is not allowed.'],
       },
       {
-        name: 'Stage 2',
+        name: 'A stage without a name',
         problems: [
           'Prompt 2 | This wording cannot be blank.',
           'Name | A required value is missing.',
@@ -98,7 +98,7 @@ describe('describeProtocolProblems', () => {
         }),
       ).toEqual([
         {
-          name: 'Stage 2',
+          name: 'A stage without a name',
           problems: [
             expect.stringMatching(
               /^Prompt 1 \| Sorting \| .*This sort rule uses a function that no longer exists\.$/,
@@ -333,7 +333,7 @@ describe('describeProtocolProblems', () => {
           languageName,
           'Architect',
         )[0]?.name,
-      ).toBe('Stage 4');
+      ).toBe('A stage without a name');
     },
   );
 });

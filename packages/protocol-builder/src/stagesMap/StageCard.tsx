@@ -1,3 +1,4 @@
+import { Funnel } from 'lucide-react';
 import { createElement, memo, useId } from 'react';
 
 import { useDragSource } from '@codaco/fresco-ui/dnd/useDragSource';
@@ -5,6 +6,11 @@ import {
   stageTypeColorStyle,
   stageTypeIcon,
 } from '@codaco/fresco-ui/stages/stageTypes';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import StagePicture from '../interfaces/StagePicture.tsx';
@@ -14,6 +20,7 @@ import type { MapStage } from './mapItems.ts';
 import {
   type CardMetrics,
   FAR_LINE_HEIGHT,
+  FILTER_ICON,
   kindClassName,
   nameClassName,
   wrapStyle,
@@ -21,12 +28,36 @@ import {
 import MoreButton from './MoreButton.tsx';
 import type { MapText } from './useMapText.ts';
 
-type Look = 'plain' | 'open' | 'lifted';
+type Look = 'plain' | 'open' | 'lifted' | 'hidden';
+
+const FilterIcon = ({
+  label,
+  hasTooltip,
+}: Readonly<{ label: string; hasTooltip: boolean }>) => {
+  const icon = (
+    <span
+      className={cx(
+        'text-cerulean-blue flex w-fit items-center',
+        hasTooltip && 'pointer-events-auto',
+      )}
+      style={{ height: FILTER_ICON }}
+    >
+      <Funnel aria-hidden className="size-4.5" fill="currentColor" />
+    </span>
+  );
+  if (!hasTooltip) return icon;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={icon} />
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  );
+};
 
 /**
- * A stage as the map shows it, without anything that it can do. It takes no
- * pointer events: it goes away while the stage is moved, and a press that began
- * on an element that has gone would also move the map.
+ * A stage as the map shows it, without anything that it can do. It is only
+ * hidden while the stage is moved: a press can begin on its filter icon, and a
+ * press that began on an element that has gone would also move the map.
  */
 export function StageFace({
   stage,
@@ -46,7 +77,8 @@ export function StageFace({
     <span
       className={cx(
         'bg-surface text-text outline-primary pointer-events-none relative block rounded-[16px] outline-offset-5 [content-visibility:auto] group-focus-visible/main:outline-3 group-data-far/map:outline-offset-8 group-data-far/map:group-focus-visible/main:outline-8 motion-safe:transition-shadow',
-        look === 'plain'
+        look === 'hidden' && 'invisible',
+        look === 'plain' || look === 'hidden'
           ? 'ring-text/15 group-hover/item:ring-text/45 shadow-sm ring-1 group-hover/item:shadow-lg group-hover/item:ring-2 group-data-far/map:group-hover/item:ring-6'
           : 'ring-primary ring-3 group-data-far/map:ring-8',
         look === 'open' && 'shadow-lg',
@@ -83,6 +115,9 @@ export function StageFace({
           >
             {name}
           </span>
+          {stage.hasFilter && (
+            <FilterIcon label={text.hasFilter} hasTooltip={look !== 'lifted'} />
+          )}
         </span>
       </span>
       <span
@@ -171,18 +206,17 @@ function StageCard({
         aria-label={text.labelOf(stage)}
         aria-describedby={description === null ? undefined : descriptionId}
         onClick={() => handlers.open(id)}
-        className="group/main block size-full cursor-pointer text-start outline-none"
+        className="group/main relative block size-full cursor-pointer text-start outline-none"
       >
-        {isMoving ? (
-          <span className="border-text/45 outline-primary block size-full rounded-[16px] border-2 border-dashed outline-offset-5 group-focus-visible/main:outline-3" />
-        ) : (
-          <StageFace
-            stage={stage}
-            metrics={metrics}
-            text={text}
-            look={isMenuOpen ? 'open' : 'plain'}
-          />
+        {isMoving && (
+          <span className="border-text/45 outline-primary absolute inset-0 rounded-[16px] border-2 border-dashed outline-offset-5 group-focus-visible/main:outline-3" />
         )}
+        <StageFace
+          stage={stage}
+          metrics={metrics}
+          text={text}
+          look={isMoving ? 'hidden' : isMenuOpen ? 'open' : 'plain'}
+        />
       </button>
       {description !== null && (
         <span id={descriptionId} hidden>
@@ -201,7 +235,7 @@ function StageCard({
       )}
       {!isMoving && (
         <MoreButton
-          label={`More actions for “${text.nameOf(stage)}”`}
+          ariaLabel={`More actions for “${text.nameOf(stage)}”`}
           isTabStop={isTabStop}
           isShown={isMenuOpen}
           onOpen={() => handlers.openMenu(id)}

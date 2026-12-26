@@ -1,5 +1,4 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { useSelector } from 'react-redux';
 
 import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import type {
@@ -16,8 +15,6 @@ import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthro
 import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
 import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
-import type { RootState } from '~/ducks/store';
-import { getProtocol, getStageIndex } from '~/selectors/protocol';
 import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
@@ -85,30 +82,10 @@ export default function StageEditorChrome({
   );
 }
 
-/**
- * Architect's chrome ABOVE the form: the stage's title, told where the stage
- * sits in the interview.
- *
- * The position is read from the protocol this tab holds rather than passed
- * down from the route: the stage order is protocol content, and a title told
- * something the protocol disagrees with orients the researcher wrongly. A
- * stage the order does not contain yet has no position to state.
- */
-export function StageEditorHeader({
-  stageId,
-}: Readonly<{ stageId: string | null }>) {
-  const protocol = useSelector(getProtocol);
-  const index = useSelector((state: RootState) =>
-    getStageIndex(state, stageId ?? ''),
-  );
-  const position =
-    stageId === null || index === -1 || protocol === null
-      ? undefined
-      : { index: index + 1, total: protocol.stages.length };
-
+/** Architect's chrome ABOVE the form: the stage's title. */
+export function StageEditorHeader() {
   return (
     <StageTitle
-      {...(position === undefined ? {} : { position })}
       walkthrough={<WalkthroughButton />}
       heightVariable={STAGE_HERO_HEIGHT_VARIABLE}
     />

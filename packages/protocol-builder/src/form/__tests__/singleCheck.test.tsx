@@ -434,7 +434,7 @@ describe('a problem the draft causes in another stage', () => {
 
     await waitFor(() =>
       expect(rowsElsewhere()).toEqual([
-        expect.stringMatching(/^Stage \d+: Categorical Bin: /),
+        expect.stringMatching(/^Stage “Categorical Bin”: /),
       ]),
     );
     expect(preview()).toBe('listed');
@@ -448,7 +448,7 @@ describe('a problem the draft causes in another stage', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Stage \d+: Categorical Bin — Prompt 1 /),
+      screen.getByText(/^Stage “Categorical Bin” — Prompt 1 /),
     ).toBeInTheDocument();
     expect({
       stage: stored(harness, pedigree),
@@ -496,9 +496,7 @@ describe('a problem the draft causes in another stage', () => {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      expect.stringMatching(/^Stage \d+: Categorical Bin — Prompt 1 /),
-    ]);
+    ).toEqual([expect.stringMatching(/^Stage “Categorical Bin” — Prompt 1 /)]);
   });
 });
 

@@ -9,7 +9,7 @@ import {
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { StagePreview } from '../pageobjects/preview.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * Regression coverage for issue #1398: confirming **Finish Interview** in the
@@ -85,7 +85,7 @@ async function previewToFinishStage(
 ): Promise<{ preview: Page; nextStep: Locator; finishButton: Locator }> {
   await seed(twoScreenProtocol());
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(STAGE_LABEL);
+  await new StagesMap(architectPage).openStage(STAGE_LABEL);
 
   const preview = await new StagePreview(architectPage).open();
   const nextStep = preview.getByRole('button', { name: 'Next Step' });

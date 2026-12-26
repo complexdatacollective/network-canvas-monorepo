@@ -489,8 +489,7 @@ export type ArrayFieldDragHandleProps = {
    * Move the item to `targetIndex`.
    *
    * Return `false` when the move is REFUSED — a list with ordering rules of its
-   * own (Architect's timeline refuses a reorder that would strand a skip
-   * destination) leaves the item where it was, and the handle must then not go
+   * own leaves the item where it was, and the handle must then not go
    * on waiting to reclaim focus. Returning nothing means the move happened,
    * which is what every caller without ordering rules does.
    */

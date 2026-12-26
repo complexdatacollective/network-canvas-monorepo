@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MotionGlobalConfig } from 'motion/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type CurrentProtocol,
@@ -50,9 +51,21 @@ const NOT_TAKING_PART = 'Not Taking Part';
 const open = async ({
   stored = protocol,
   source = 'draft',
-}: { stored?: CurrentProtocol; source?: SourceId } = {}) => {
+  isSaved = true,
+}: {
+  stored?: CurrentProtocol;
+  source?: SourceId;
+  /** Whether the server accepts a change. */
+  isSaved?: boolean;
+} = {}) => {
   pathname.current = `/dashboard/protocols/study/${source}/stages`;
   const client = createFakeClient({ protocol: stored });
+  if (!isSaved) {
+    vi.spyOn(client.host(source), 'edit').mockResolvedValue({
+      status: 'failed',
+      retryable: true,
+    });
+  }
   const element = (page: 'map' | 'stage', stageId?: string) =>
     page === 'map' ? <StagesPage stageId={stageId} /> : null;
   const { show } = renderInWorkspace(element('map'), {
@@ -115,8 +128,14 @@ const removal = () =>
   });
 const drawn = () => act(() => vi.dynamicImportSettled());
 
+afterEach(() => {
+  MotionGlobalConfig.skipAnimations = false;
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
+  // The stages appear one after another when the map opens.
+  MotionGlobalConfig.skipAnimations = true;
   Object.defineProperties(HTMLElement.prototype, {
     clientWidth: { configurable: true, get: () => 1000 },
     clientHeight: { configurable: true, get: () => 700 },
@@ -181,13 +200,9 @@ describe('the stages of a protocol', () => {
   });
 
   it('open with a click', async () => {
-    await open();
+    const { host } = await open();
     fireEvent.click(card(CONSENT));
-    await waitFor(() =>
-      expect(pushed()).toEqual([
-        `/dashboard/protocols/study/draft/stages/${idOf(CONSENT)}`,
-      ]),
-    );
+    expect(host.places).toEqual([{ page: 'stage', stageId: idOf(CONSENT) }]);
   });
 
   it('open their skip logic with a click on it', async () => {
@@ -426,16 +441,12 @@ describe('moving a stage with the keyboard', () => {
   });
 
   it('puts the stage back and says so when the move is not saved', async () => {
-    const { host } = await open();
+    const { host } = await open({ isSaved: false });
     const order = () =>
       within(map())
         .getAllByRole('listitem')
         .map((item) => within(item).getAllByRole('button')[0]?.ariaLabel);
     const before = order();
-    vi.spyOn(host, 'edit').mockResolvedValue({
-      status: 'failed',
-      retryable: true,
-    });
     act(() => card(LANGUAGE).focus());
     key('d', { ctrlKey: true });
     await screen.findByRole('button', { name: 'Cancel' });
@@ -444,16 +455,18 @@ describe('moving a stage with the keyboard', () => {
     expect(
       await screen.findByText('The change could not be saved. Try again.'),
     ).toBeVisible();
+    expect(host.edit).toHaveBeenCalledOnce();
     expect(order()).toEqual(before);
   });
 });
 
 describe('the keys on the map', () => {
-  it('go to the first and the last stage, and along the path', async () => {
+  it('go to the first and the lowest stage, and along the path', async () => {
     await open();
     act(() => card(CONSENT).focus());
     key('End');
-    expect(card(NOT_TAKING_PART)).toHaveFocus();
+    // The last stage of the list is on a branch, above this one.
+    expect(card(FINISH)).toHaveFocus();
     key('Home');
     expect(card('Template notes \\(delete before deploying\\)')).toHaveFocus();
     key('ArrowDown');
@@ -488,7 +501,7 @@ describe('the keys that need no stage', () => {
 
   it.each([
     ['Home', 'Template notes \\(delete before deploying\\)'],
-    ['End', NOT_TAKING_PART],
+    ['End', FINISH],
   ])('%s goes to the stage at that end', async (name, label) => {
     await open();
     act(() => map().focus());

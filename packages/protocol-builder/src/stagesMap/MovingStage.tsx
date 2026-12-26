@@ -1,4 +1,4 @@
-import { motion, type MotionValue, useTransform } from 'motion/react';
+import { motion, type MotionValue } from 'motion/react';
 import type { ReactNode } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -24,16 +24,13 @@ const messages = defineMessages({
   },
 });
 
-/** The most that a message about a place takes on each side of the place. */
-const HALF_CHIP = 168;
-
 const Chip = ({
   isRefused,
   children,
 }: Readonly<{ isRefused: boolean; children: ReactNode }>) => (
   <span
     className={cx(
-      'font-heading block w-max max-w-[19rem] rounded-sm px-3 py-1.5 text-center text-sm leading-snug font-bold text-balance shadow-md',
+      'font-heading block w-max max-w-[19rem] shrink-0 rounded-sm px-3 py-1.5 text-center text-sm leading-snug font-bold text-balance shadow-md',
       isRefused
         ? 'bg-surface text-text ring-warning ring-2'
         : 'bg-primary text-primary-contrast',
@@ -96,8 +93,9 @@ export function MovePlaces({
             />
           )}
           {by === 'keys' && (
+            // It has no width, so that the message extends equally to both sides.
             <span
-              className="absolute"
+              className="absolute flex w-0 justify-center"
               style={{
                 left: 0,
                 top: 'calc(14px / var(--map-scale, 1))',
@@ -105,11 +103,9 @@ export function MovePlaces({
                 transformOrigin: '0 0',
               }}
             >
-              <span className="block" style={{ transform: 'translateX(-50%)' }}>
-                <Chip isRefused={refused}>
-                  {text.describePlace(option, stageId)}
-                </Chip>
-              </span>
+              <Chip isRefused={refused}>
+                {text.describePlace(option, stageId)}
+              </Chip>
             </span>
           )}
         </span>
@@ -136,13 +132,9 @@ export function MovePlaces({
   });
 }
 
-const between = (value: number, least: number, most: number) =>
-  Math.max(least, Math.min(value, most));
-
-/** The card that follows the pointer, and what happens when it is dropped. */
+/** The card that follows the pointer. The map can be seen through it. */
 export function CarriedStage({
   stage,
-  place,
   metrics,
   text,
   pointerX,
@@ -151,7 +143,6 @@ export function CarriedStage({
   isFar,
 }: Readonly<{
   stage: MapStage;
-  place: MapPlace | null;
   metrics: CardMetrics;
   text: MapText;
   pointerX: MotionValue<number>;
@@ -160,20 +151,6 @@ export function CarriedStage({
   isFar: boolean;
 }>) {
   const { width, height } = metrics.size(stage);
-  const chipX = useTransform(pointerX, (x) =>
-    between(x, HALF_CHIP, window.innerWidth - HALF_CHIP),
-  );
-  // Near the lower end of the window, the message is above the card.
-  const isAbove = (y: number) =>
-    y + (height * scale.get()) / 2 + 90 > window.innerHeight;
-  const chipY = useTransform(pointerY, (y) => {
-    const away = (height * scale.get()) / 2 + 18;
-    return isAbove(y) ? y - away : y + away;
-  });
-  const chipShift = useTransform(pointerY, (y) =>
-    isAbove(y) ? '-100%' : '0%',
-  );
-  const origin = { left: 0, top: 0 };
   return (
     <div
       aria-hidden
@@ -181,8 +158,9 @@ export function CarriedStage({
       className="group/map pointer-events-none fixed inset-0 z-60 overflow-clip"
     >
       <motion.div
-        className="absolute"
-        style={{ ...origin, x: pointerX, y: pointerY, scale, rotate: -2 }}
+        className="absolute top-0 opacity-50"
+        // Measured from the left, as the pointer is.
+        style={{ left: 0, x: pointerX, y: pointerY, scale, rotate: -2 }}
       >
         <div
           className="absolute"
@@ -196,18 +174,6 @@ export function CarriedStage({
           />
         </div>
       </motion.div>
-      {place !== null && (
-        <motion.div
-          className="absolute"
-          style={{ ...origin, x: chipX, y: chipY }}
-        >
-          <motion.div style={{ x: '-50%', y: chipShift }}>
-            <Chip isRefused={isRefused(place)}>
-              {text.describePlace(place, stage.id)}
-            </Chip>
-          </motion.div>
-        </motion.div>
-      )}
     </div>
   );
 }
@@ -216,10 +182,16 @@ export function CarriedStage({
 export function MoveNotice({
   name,
   onCancel,
-}: Readonly<{ name: string; onCancel: () => void }>) {
+  className,
+}: Readonly<{ name: string; onCancel: () => void; className: string }>) {
   const intl = useAppIntl();
   return (
-    <div className="bg-surface text-text elevation-high absolute inset-x-4 top-4 z-30 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-sm py-2 ps-4 pe-2">
+    <div
+      className={cx(
+        'bg-surface text-text elevation-high inset-x-4 z-30 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-sm py-2 ps-4 pe-2',
+        className,
+      )}
+    >
       <span className="font-heading text-sm font-bold text-pretty">
         {intl.formatMessage(messages.moving, { stage: name })}
       </span>

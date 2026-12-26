@@ -25,8 +25,8 @@ type TieStrengthPrompt = {
 };
 
 // Narrow one element of the saved `prompts` array with a real runtime guard
-// (mirroring `toStage` in timeline.spec.ts) rather than an `as` cast: the
-// schema (`tieStrengthCensusPromptSchema`, a `z.strictObject`) rejects any
+// rather than an `as` cast: the schema (`tieStrengthCensusPromptSchema`, a
+// `z.strictObject`) rejects any
 // extra key, and the row dialog assembles what it commits from whatever is
 // mounted inside it (`documentFromSubmission`, then the prompts section's own
 // `withoutAbsentValues` normalise). Asserting this exact key set is a real

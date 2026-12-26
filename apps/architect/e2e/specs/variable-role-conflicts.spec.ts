@@ -24,7 +24,7 @@ import {
   unavailableReason,
 } from '../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // Two categorical options are the schema minimum (categoricalOptionsSchema:
 // `.min(2)`), and every writer below is on the same `node`/`person` subject —
@@ -155,7 +155,7 @@ function conflictProtocol(): CurrentProtocol {
   );
 }
 
-test('surfaces a form+bin variable role conflict in the timeline alert and Stages nav tab', async ({
+test('surfaces a form+bin variable role conflict in the Stages page alert and Stages nav tab', async ({
   architectPage,
   seed,
 }) => {
@@ -202,7 +202,7 @@ test("lists the other class's variable in each writer's picker as not available,
   await seed(conflictProtocol());
   await gotoProtocol(architectPage);
 
-  const timeline = new Timeline(architectPage);
+  const map = new StagesMap(architectPage);
   const editor = new StageEditor(architectPage);
 
   // Both pickers are `@codaco/protocol-builder`'s `VariablePickerField`. It
@@ -217,7 +217,7 @@ test("lists the other class's variable in each writer's picker as not available,
   // binOnlyVar (an UNVALIDATED-only writer elsewhere), while keeping the
   // field's own current value (sharedVar, also itself part of the conflict)
   // and the unrelated cleanVar on offer.
-  await timeline.openStage('Person Details');
+  await map.openStage('Person Details');
   const settings = await openFieldSettings(
     editor.section('Form Configuration'),
     'Shared field prompt',
@@ -259,7 +259,7 @@ test("lists the other class's variable in each writer's picker as not available,
   // unvalidated): it must rule out formOnlyVar (a VALIDATED-only writer
   // elsewhere), while keeping the prompt's own current value (sharedVar) and
   // the unrelated cleanVar on offer.
-  await timeline.openStage('Contact Category');
+  await map.openStage('Contact Category');
   await editor
     .field('prompts')
     .getByRole('button', { name: 'Edit prompt' })

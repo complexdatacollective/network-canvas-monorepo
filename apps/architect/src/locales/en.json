@@ -69,7 +69,7 @@
   },
   "architect.chrome.projectNav.projectActions.returnToStages": {
     "defaultMessage": "Return to Stages",
-    "description": "Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page showing the stage timeline."
+    "description": "Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page."
   },
   "architect.chrome.projectNav.projectNav.untitledProtocol": {
     "defaultMessage": "Untitled protocol",
@@ -297,15 +297,11 @@
   },
   "architect.final.components.StageEditor.StageEditor.newStage": {
     "defaultMessage": "New stage",
-    "description": "Name used for a timeline stage that is being created and has not been given a label yet. Shown in the stage editor navigation bar and as the page heading."
+    "description": "Name used for a stage that is being created and has not been given a label yet. Shown in the stage editor navigation bar and as the page heading."
   },
   "architect.final.components.StorageUnavailableBanner.skippedAssets": {
     "defaultMessage": "These resources could not be read, so your protocol was not downloaded: {assetList}. Add the files again in Resources, then download it.",
     "description": "Body of the dialog shown when a protocol download was stopped because resources (uploaded files) could not be read. assetList is the list of those resources' names. Resources is the name of the screen where files are added."
-  },
-  "architect.final.components.Timeline.Timeline.untitledStage": {
-    "defaultMessage": "Untitled stage",
-    "description": "Name shown for a stage on the timeline that has no title yet."
   },
   "architect.final.utils.downloadActiveProtocol.unresolvedAssets": {
     "defaultMessage": "These resources could not be read, so your protocol was not downloaded: {assetList}. Add the files again in Resources, then download it.",
@@ -749,7 +745,7 @@
   },
   "architect.projectNav.projectNav.config.stages": {
     "defaultMessage": "Stages",
-    "description": "Label of the navigation tab for the page showing the timeline of stages of the protocol."
+    "description": "Label of the navigation tab for the page showing the stages of the protocol."
   },
   "architect.projectNav.projectNav.config.summary": {
     "defaultMessage": "Summary",
@@ -765,7 +761,7 @@
   },
   "architect.projectNav.stageEditorNav.finishedEditing": {
     "defaultMessage": "Finished Editing",
-    "description": "Button in the stage editor toolbar that saves the stage and returns to the timeline. Finished is the past tense: the researcher has finished editing."
+    "description": "Button in the stage editor toolbar that saves the stage and returns to the Stages page. Finished is the past tense: the researcher has finished editing."
   },
   "architect.projectNav.stageEditorNav.fixIssuesBeforePreview": {
     "defaultMessage": "Fix the issues listed in the toolbar before you preview this stage.",
@@ -901,7 +897,7 @@
   },
   "architect.stageEditor.stageEditor.discardChangesAndLeave": {
     "defaultMessage": "Discard Changes and Leave",
-    "description": "Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the timeline."
+    "description": "Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the Stages page."
   },
   "architect.stageEditor.stageEditor.discardUnsavedStageChanges": {
     "defaultMessage": "Discard unsaved stage changes?",
@@ -913,11 +909,11 @@
   },
   "architect.stageEditor.stageEditor.stageNotFound": {
     "defaultMessage": "Stage not found",
-    "description": "Title of the info dialog shown when the researcher opens the address of a timeline stage that no longer exists in the protocol."
+    "description": "Title of the info dialog shown when the researcher opens the address of a stage that no longer exists in the protocol."
   },
   "architect.stageEditor.stageEditor.thatStageNoLongerExistsIt": {
     "defaultMessage": "That stage no longer exists. It may have been deleted. Returning you to the protocol overview.",
-    "description": "Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview (the timeline)."
+    "description": "Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview."
   },
   "architect.stageEditor.stageEditorPage.otherTab": {
     "defaultMessage": "Another tab",
@@ -946,42 +942,6 @@
   "architect.storageUnavailableBanner.yourProtocolCouldnTBeDownloadedPlease": {
     "defaultMessage": "Your protocol couldn't be downloaded. Please try again.",
     "description": "Body of the Download failed dialog, shown when downloading the protocol failed unexpectedly. Asks the researcher to try again."
-  },
-  "architect.timeline.insertButton.addStageHere": {
-    "defaultMessage": "Add stage here",
-    "description": "Visible label of the button between two stages on the timeline that adds a new stage at that point. It appears when the button is hovered or focused."
-  },
-  "architect.timeline.timeline.addNewStage": {
-    "defaultMessage": "Add new stage",
-    "description": "Button at the end of the timeline. Opens the dialog for choosing the interface type of a new stage, which is added after the last stage."
-  },
-  "architect.timeline.timeline.areYouSureYouWantTo": {
-    "defaultMessage": "Are you sure you want to delete this stage from your protocol? You can restore it with Undo while this protocol remains open.",
-    "description": "Body of the dialog that asks the researcher to confirm deleting a stage from the timeline. Undo is the protocol editor's undo command."
-  },
-  "architect.timeline.timeline.cannotDeleteStage": {
-    "defaultMessage": "Cannot delete stage",
-    "description": "Title of the dialog shown when the researcher tries to delete a Family Pedigree stage that a Narrative Pedigree stage still uses."
-  },
-  "architect.timeline.timeline.deleteStage": {
-    "defaultMessage": "Delete stage",
-    "description": "Title of the dialog that asks the researcher to confirm deleting a stage from the timeline."
-  },
-  "architect.timeline.timeline.oK": {
-    "defaultMessage": "OK",
-    "description": "Button that dismisses the warning dialogs on the timeline, such as the ones for a stage that cannot be deleted."
-  },
-  "architect.timeline.timeline.thisFamilyPedigreeStageIsUsed": {
-    "defaultMessage": "{stageCount, plural, one {This Family Pedigree stage is used by the Narrative Pedigree stage {names}. Remove that stage or change its source before deleting this stage.} other {This Family Pedigree stage is used by the Narrative Pedigree stages {names}. Remove those stages or change their source before deleting this stage.}}",
-    "description": "Body of the Cannot delete stage dialog. stageCount is the number of Narrative Pedigree stages that use this Family Pedigree stage as their source; names is the list of those stages."
-  },
-  "architect.timeline.timelineStageRow.hasFilter": {
-    "defaultMessage": "Has filter",
-    "description": "Alternative text and tooltip of a small icon on a timeline stage, shown when the stage has a filter set."
-  },
-  "architect.timeline.timelineStageRow.hasSkipLogic": {
-    "defaultMessage": "Has skip logic",
-    "description": "Alternative text and tooltip of a small icon on a timeline stage, shown when the stage has skip logic set."
   },
   "architect.utility.hooks.useProtocolNavGuard.discardChangesAndLeave": {
     "defaultMessage": "Discard Changes and Leave",

@@ -313,6 +313,7 @@ const toMapItems = (timeline: readonly TimelineItem[]): MapItem[] =>
             { type: entry.type },
             { codebook: sampleProtocol.codebook, stages: [] },
           ),
+          hasFilter: false,
           finish: entry.outcome,
           links: entry.outcome === undefined ? [{ to: 'next' }] : [],
         };
@@ -337,7 +338,7 @@ const Example = ({ timeline, zoom, isPhone, handlers }: ExampleProps) => {
   return (
     <div className="p-10" data-stages={stagesOf(items).length}>
       <MapPiece width={width} height={height} scale={zoom}>
-        <MapLines drawing={drawing} lit={NO_LINES} open={NO_LINES} />
+        <MapLines drawing={drawing} lit={null} open={NO_LINES} delays={null} />
         <MapItems parts={parts} handlers={handlers} />
       </MapPiece>
     </div>

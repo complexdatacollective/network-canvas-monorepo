@@ -46,8 +46,6 @@ export type MemoryEditorHostOptions = Readonly<{
   protocol: CurrentProtocol;
   /** The researcher may edit unless this says otherwise. */
   access?: EditorAccess;
-  /** The app numbers its stages unless this says otherwise. */
-  numbersStages?: boolean;
   /** The files of the protocol's resources, by resource id. */
   resources?: Readonly<Record<string, Blob>>;
   /**
@@ -101,7 +99,6 @@ const importFailure = (
 export function createMemoryEditorHost({
   protocol: initial,
   access = EDITING,
-  numbersStages,
   resources: files = {},
   review = {},
 }: MemoryEditorHostOptions): MemoryEditorHost {
@@ -120,7 +117,6 @@ export function createMemoryEditorHost({
   return createEditorHostOver(host, {
     protocol: initial,
     access,
-    numbersStages,
     review,
   });
 }
@@ -134,10 +130,9 @@ export function createEditorHostOver(
   {
     protocol: madeFrom,
     access = EDITING,
-    numbersStages = true,
     review = {},
     tolerateStageOrder,
-  }: Pick<MemoryEditorHostOptions, 'access' | 'numbersStages' | 'review'> &
+  }: Pick<MemoryEditorHostOptions, 'access' | 'review'> &
     Readonly<{
       /** The protocol that the sections were made from, when there is one. */
       protocol?: CurrentProtocol;
@@ -361,7 +356,6 @@ export function createEditorHostOver(
 
   return {
     appName: 'Example app',
-    numbersStages,
     adapter:
       reasonForReadOnly === null
         ? host.adapter

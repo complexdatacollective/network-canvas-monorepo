@@ -131,7 +131,6 @@ src/
 │   ├── Codebook/     # Variable and entity type editors
 │   ├── Form/         # Form fields and input components
 │   ├── StageEditor/  # Interview stage configuration
-│   ├── Timeline/     # Protocol stage timeline
 │   └── ViewManager/  # Main app views and routing
 ├── ducks/            # Redux slices (reducers, actions, selectors)
 ├── hooks/            # Custom React hooks

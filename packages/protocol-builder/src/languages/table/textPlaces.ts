@@ -10,22 +10,16 @@ import {
 } from '@codaco/protocol-validation';
 
 import { untypedOwnerName } from '../../display/codebookUsage.ts';
-import type { EditorPlace, ProtocolEditorHost } from '../../host/editorHost.ts';
+import type { EditorPlace } from '../../host/editorHost.ts';
 import { interfaceDisplayName } from '../../interfaces/interfaceNames.ts';
 import { nameLocalizedText } from '../../localization/localizedTextNames.ts';
 
 const messages = defineMessages({
-  stagePosition: {
-    id: 'protocolBuilder.languages.textPlaces.stagePosition',
-    defaultMessage: 'Stage {position, number}',
-    description:
-      'Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage 4 · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused. position is the stage’s place in the protocol, counting from 1.',
-  },
   stage: {
     id: 'protocolBuilder.languages.textPlaces.stage',
     defaultMessage: 'Stage',
     description:
-      'As stagePosition, in an app that does not number the stages: begins the heading of a group of rows in the translation table, before the stage’s name, as in “Stage · Welcome · Information”, and names the stage in the message shown when saving the translations is refused.',
+      'Begins the heading of a group of rows in the translation table whose localized strings belong to a stage, before the stage’s name, as in “Stage · Welcome · Information”. It also names the stage in the message shown when saving the translations is refused.',
   },
   codebook: {
     id: 'protocolBuilder.languages.textPlaces.codebook',
@@ -83,11 +77,11 @@ type PlaceName = Readonly<{ text: string; lang: LocaleTag | null }>;
 
 /**
  * How the heading of the place's group of rows in the translation table
- * reads: "Stage 4 · Welcome · Information", "Codebook · Person · node type",
+ * reads: "Stage · Welcome · Information", "Codebook · Person · node type",
  * "Codebook · Ego", "Interview text".
  */
 export type PlaceHeading = Readonly<{
-  /** What the heading begins with, such as "Stage 4" or "Codebook". */
+  /** What the heading begins with, such as "Stage" or "Codebook". */
   place: string;
   /** The name that follows it, which links to the place; null for none. */
   name: PlaceName | null;
@@ -97,7 +91,7 @@ export type PlaceHeading = Readonly<{
 
 export type PlaceDetails = {
   /**
-   * What kind of place it is, such as "Stage 4" or "Node type", as the
+   * What kind of place it is, such as "Stage" or "Node type", as the
    * messages about a refused save name it. The table's headings use
    * `heading` instead.
    */
@@ -117,22 +111,18 @@ export const describePlace = (
   intl: IntlShape,
   protocol: CurrentProtocol,
   place: TranslationPlace,
-  { numbersStages }: Pick<ProtocolEditorHost, 'numbersStages'>,
 ): PlaceDetails => {
   const { codebook } = protocol;
   const unnamed = intl.formatMessage(messages.unnamed);
   switch (place.kind) {
     case 'stage': {
-      const index = protocol.stages.findIndex(({ id }) => id === place.stageId);
-      const stage = protocol.stages[index];
+      const stage = protocol.stages.find(({ id }) => id === place.stageId);
       // A stage's name is one plain string, in no particular language.
       const name =
         stage === undefined || stage.label === ''
           ? { text: unnamed, lang: null }
           : { text: stage.label, lang: null };
-      const kind = numbersStages
-        ? intl.formatMessage(messages.stagePosition, { position: index + 1 })
-        : intl.formatMessage(messages.stage);
+      const kind = intl.formatMessage(messages.stage);
       return {
         kind,
         name,

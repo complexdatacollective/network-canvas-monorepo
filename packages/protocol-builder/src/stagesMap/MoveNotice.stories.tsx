@@ -6,7 +6,11 @@ import { MoveNotice } from './MovingStage.tsx';
 const meta = {
   title: 'Stages map/MoveNotice',
   component: MoveNotice,
-  args: { name: 'Consent Form', onCancel: fn() },
+  args: {
+    name: 'Consent Form',
+    onCancel: fn(),
+    className: 'absolute top-4',
+  },
   decorators: [
     (Story) => (
       <div className="relative h-48">

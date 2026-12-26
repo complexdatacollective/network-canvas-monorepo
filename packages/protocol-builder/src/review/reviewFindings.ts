@@ -23,7 +23,7 @@ import type {
   FeedbackReason,
   FindingFeedback,
 } from '@codaco/protocol-builder-core/review/reviewFeedback';
-import { currentStageReferences } from '@codaco/protocol-builder-core/review/stageReferences';
+import { withoutStageNumbers } from '@codaco/protocol-builder-core/review/stageReferences';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import {
@@ -199,18 +199,15 @@ const undoApplies = (stored: StoredFinding, protocol: CurrentProtocol) =>
 /**
  * Every finding of a review of `protocol`, as the screen shows it, in the
  * service's order (most serious first). Validation is the one costly part and
- * is not done here: `checks` has its answers so far. `numbersStages` is that of
- * the host.
+ * is not done here: `checks` has its answers so far.
  */
 export const describeFindings = (
   protocol: CurrentProtocol,
   review: StoredReview,
   checks: FixChecks,
-  numbersStages: boolean,
 ): ReviewFindingView[] => {
   const { stageIds } = review;
-  const current = (text: string) =>
-    currentStageReferences(text, stageIds, protocol, numbersStages);
+  const current = (text: string) => withoutStageNumbers(text, stageIds);
   const reviewed = protocolAsReviewed(protocol);
   return review.findings.map((stored) => {
     const { finding } = stored;

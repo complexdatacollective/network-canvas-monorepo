@@ -9,7 +9,6 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 
 import { getHasMissingTranslations } from '../issues';
-import { getStageList } from '../protocol';
 
 const stateIn = (localization: CurrentProtocol['localization']) =>
   rootReducer(
@@ -41,15 +40,5 @@ describe('getHasMissingTranslations()', () => {
         stateIn({ defaultLocale: 'en', locales: ['en', 'fr'] }),
       ),
     ).toBe(true);
-  });
-});
-
-describe('getStageList()', () => {
-  it('labels each stage with its name, whatever the protocol’s default language is', () => {
-    expect(
-      getStageList(stateIn({ defaultLocale: 'fr', locales: ['en', 'fr'] })).map(
-        ({ label }) => label,
-      ),
-    ).toEqual(['Welcome']);
   });
 });

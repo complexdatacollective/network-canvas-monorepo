@@ -28,8 +28,8 @@ const snapshot = (
 
 const inAnotherStage: ElsewhereProblem = {
   key: 'bin',
-  place: { kind: 'stage', stageId: 'bin', position: 3, label: undefined },
-  placeName: 'Stage 3',
+  place: { kind: 'stage', stageId: 'bin', index: 2, label: undefined },
+  placeName: 'A stage without a name',
   problem: 'Too many bins.',
 };
 

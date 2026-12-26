@@ -10,14 +10,14 @@ export const targetClassName =
 
 /** Opens the menu of an item, for people who cannot open a context menu. */
 export default function MoreButton({
-  label,
+  ariaLabel,
   isTabStop,
   isShown,
   onOpen,
   className,
   style,
 }: Readonly<{
-  label: string;
+  ariaLabel: string;
   isTabStop: boolean;
   isShown: boolean;
   onOpen: () => void;
@@ -28,7 +28,7 @@ export default function MoreButton({
     <button
       type="button"
       tabIndex={isTabStop ? 0 : -1}
-      aria-label={label}
+      aria-label={ariaLabel}
       aria-haspopup="menu"
       onClick={onOpen}
       style={style}

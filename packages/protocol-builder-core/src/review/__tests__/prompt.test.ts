@@ -465,7 +465,7 @@ describe('the review message', () => {
     );
   });
 
-  it('numbers the stages as the researcher sees them', () => {
+  it('lists the stages by their labels, without numbers', () => {
     const request = REQUEST;
     const message = buildReviewMessage({
       ...request,
@@ -482,25 +482,8 @@ describe('the review message', () => {
       message.indexOf('\n</stage_list>'),
     );
     expect(JSON.parse(list)).toEqual([
-      { position: 1, id: 'a', type: 'Information', label: 'Welcome' },
-      { position: 2, id: 'b', type: 'EgoForm', label: 'Vous' },
+      { id: 'a', type: 'Information', label: 'Welcome' },
+      { id: 'b', type: 'EgoForm', label: 'Vous' },
     ]);
-  });
-
-  it('gives no stage numbers, and asks for none, when the app shows none', () => {
-    const material = {
-      ...REQUEST,
-      protocol: {
-        ...REQUEST.protocol,
-        stages: [{ id: 'a', type: 'Information', label: 'Welcome' }],
-      },
-    };
-    const asked = 'Never refer to a stage by a number or by its position.';
-    const message = buildReviewMessage(material, false);
-    expect(message).toContain(
-      '<stage_list>\n[{"id":"a","type":"Information","label":"Welcome"}]\n</stage_list>',
-    );
-    expect(message).toContain(asked);
-    expect(buildReviewMessage(material)).not.toContain(asked);
   });
 });

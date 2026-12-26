@@ -62,7 +62,7 @@ const STAGE: StageIssues = {
   elsewhere: [
     {
       id: 'elsewhere',
-      place: 'Stage 12: How often do you see each of these people?',
+      place: 'Stage “How often do you see each of these people?”',
       issue: 'A Categorical Bin can show at most 10 bins.',
     },
   ],

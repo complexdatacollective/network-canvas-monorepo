@@ -6,6 +6,7 @@ Add the parts of an editor that shows its content on a canvas:
 
 - `canvas/CanvasViewport`, `canvas/usePanZoom`, `canvas/useCanvasZoomButtons` and `canvas/spatialNavigation` make a canvas that a person can pan and zoom with a mouse, a trackpad, touch or the keyboard. They were part of the Family Pedigree interface of `@codaco/interview`.
 - `ContextMenu` is a menu that opens with a right click or a long press, and takes the items of `DropdownMenu`. `openContextMenuAt` opens it from a button or a key.
+- `utils/scrollParent` finds the element that scrolls to show another element.
 - `stages/StageBadge` shows the icon of a stage type on a disc in the color of that type.
 
 Changes to existing components:

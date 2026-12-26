@@ -63,7 +63,6 @@ it('reorders both printed attribute surfaces after a locale change without chang
         id={AUTHORED_STAGE_ID}
         label="Authored stage"
         type="Information"
-        stageNumber={12345}
         configuration={{}}
       />
       <Variables variables={variables} />
@@ -88,9 +87,6 @@ it('reorders both printed attribute surfaces after a locale change without chang
   expect
     .soft(rows())
     .toEqual([0, 2, 3, 1].map((position) => `variable-attribute-${position}`));
-  expect
-    .soft(container.querySelector('[data-number]'))
-    .toHaveAttribute('data-number', '12,345');
 
   rerender(inLocale('es', page));
 
@@ -98,18 +94,14 @@ it('reorders both printed attribute surfaces after a locale change without chang
   expect(rows()).toEqual(
     [0, 3, 2, 1].map((position) => `variable-attribute-${position}`),
   );
-  expect(container.querySelector('[data-number]')).toHaveAttribute(
-    'data-number',
-    '12.345',
-  );
   expect(
     screen.getByRole('heading', { name: 'Authored stage' }),
   ).toBeInTheDocument();
   expect({ index, variables }).toEqual(original);
 });
 
-it('names the stages without numbers in an app that shows none', () => {
-  const { container } = renderWithEditorHost(
+it('names the stages without numbers', () => {
+  renderWithEditorHost(
     <SummaryContext.Provider
       value={{ protocol, protocolName: 'Authored protocol', index: [] }}
     >
@@ -118,17 +110,15 @@ it('names the stages without numbers in an app that shows none', () => {
         id={AUTHORED_STAGE_ID}
         label="Authored stage"
         type="Information"
-        stageNumber={1}
         configuration={{}}
       />
     </SummaryContext.Provider>,
-    { protocol, numbersStages: false },
+    { protocol },
   );
 
   expect(
     screen.getByRole('link', { name: 'Authored stage' }),
   ).toBeInTheDocument();
-  expect(container.querySelector('[data-number]')).toBeNull();
 });
 
 it('formats a whole linked list using the literal names, including Spanish e before an i sound and duplicate names', () => {
@@ -151,7 +141,6 @@ it('formats a whole linked list using the literal names, including Spanish e bef
         id={AUTHORED_STAGE_ID}
         label="Authored stage"
         type="Information"
-        stageNumber={1}
         configuration={{}}
       />
     </SummaryContext.Provider>

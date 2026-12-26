@@ -8,19 +8,12 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { formatAssetType } from '../../display/assetMetadataMessages.ts';
 import { untypedOwnerName } from '../../display/codebookUsage.ts';
-import { useStageNumbers } from '../../host/EditorHostProvider.tsx';
 import { hasInterviewDynamicAttributes } from '../helpers.ts';
 import DualLink from './DualLink.tsx';
 import EntityBadge from './EntityBadge.tsx';
 import { heldInterfaceText, INTERFACE_TEXT_ANCHOR } from './InterfaceText.tsx';
 import SummaryContext from './SummaryContext.tsx';
 const messages = defineMessages({
-  numberedStage: {
-    id: 'protocolBuilder.presentation.numberedStage',
-    defaultMessage: '{position, number}. {label}',
-    description:
-      'Complete presentation message. Preserve authored values; the translator controls spacing and punctuation.',
-  },
   contents: {
     id: 'protocolBuilder.protocolSummary.contents.contents',
     defaultMessage: 'Contents',
@@ -91,7 +84,6 @@ const Group = ({
 
 const Contents = () => {
   const intl = useAppIntl();
-  const stageNumbers = useStageNumbers();
   const { protocol } = useContext(SummaryContext);
   const nodes = toPairs(protocol.codebook?.node ?? {});
   const edges = toPairs(protocol.codebook?.edge ?? {});
@@ -110,20 +102,13 @@ const Contents = () => {
           <Group label={intl.formatMessage(messages.stages)}>
             <ol>
               {protocol.stages &&
-                map(protocol.stages, ({ label, id }, index) => {
+                map(protocol.stages, ({ label, id }) => {
                   // A stage name may be one long word; it breaks rather
                   // than widening the page.
                   const name = <bdi className="wrap-anywhere">{label}</bdi>;
                   return (
                     <li key={id}>
-                      <DualLink to={`#stage-${id}`}>
-                        {stageNumbers
-                          ? intl.formatMessage(messages.numberedStage, {
-                              position: index + 1,
-                              label: name,
-                            })
-                          : name}
-                      </DualLink>
+                      <DualLink to={`#stage-${id}`}>{name}</DualLink>
                     </li>
                   );
                 })}

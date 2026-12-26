@@ -58,8 +58,9 @@ export type MapDrawing = Readonly<{
 
 /** Distances in pixels. */
 const SPACE = {
-  /** Between two items on a path. */
-  gap: 60,
+  /** Between two items on a path. As much as there is with a label between
+   * them, so that items beside each other line up. */
+  gap: 104,
   /** Between items beside each other on different paths. */
   lane: 56,
   /** From a label to the item after it. */

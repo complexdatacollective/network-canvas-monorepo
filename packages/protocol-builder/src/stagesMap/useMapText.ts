@@ -33,6 +33,12 @@ const messages = defineMessages({
     description:
       'Shown on the map of the stages of a protocol, at the point before a stage where the path divides because the stage has skip logic.',
   },
+  hasFilter: {
+    id: 'protocolBuilder.stagesMap.hasFilter',
+    defaultMessage: 'Has filter',
+    description:
+      'Tooltip of a small icon on a stage on the map of the stages, shown when the stage has a filter, so that it shows only a part of the network.',
+  },
   completed: {
     id: 'protocolBuilder.stagesMap.completed',
     defaultMessage: 'Completed',
@@ -184,9 +190,11 @@ export type MapText = MeasuredText &
   Readonly<{
     nameOfStage: (stageId: string) => string;
     labelOf: (item: MapItem) => string;
-    /** The paths that lead to and from an item, or null when it has one. */
+    /** Whether an item has a filter, and the paths that lead to and from it when
+     * there are several. Null when there is nothing to say. */
     descriptionOf: (item: MapItem) => string | null;
     describePath: (decision: MapDecision, link: MapLink) => string;
+    hasFilter: string;
     /** A place, or the reason why the stage that is moved cannot go there. */
     describePlace: (place: MapPlace, stageId: string) => string;
   }>;
@@ -368,16 +376,20 @@ export const useMapText = (
         if (item.kind === 'decision') {
           return item.links.map((link) => describePath(item, link)).join(' ');
         }
+        const filter =
+          item.kind === 'stage' && item.hasFilter ? 'Has a filter.' : null;
         const links = byId.get(skipDecisionId(item.id))?.links ?? [];
         const rule = links.find(({ when }) => when !== undefined);
-        if (rule?.when === undefined) return null;
+        if (rule?.when === undefined) return filter;
         const isShown = rule === links.at(-1);
         const reading = condition(rule.when, item.id);
-        return isShown
+        const skipLogic = isShown
           ? `Shown only when ${reading}.`
           : `Skipped when ${reading}.`;
+        return filter === null ? skipLogic : `${skipLogic} ${filter}`;
       },
       describePath,
+      hasFilter: intl.formatMessage(messages.hasFilter),
       describePlace,
     };
   }, [protocol, items, intl]);

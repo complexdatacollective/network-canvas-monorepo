@@ -3,7 +3,7 @@ import { type Locator } from '@playwright/test';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // No `@visual` tag: these are measurements read out of the layout, so they
 // belong in the native lane and need no committed PNG baseline.
@@ -59,7 +59,7 @@ for (const viewport of [
     await seed(protocol, { name: 'Toolbar Room', assets });
     await page.setViewportSize(viewport);
     await gotoProtocol(page);
-    await new Timeline(page).openStage(informationStage.label);
+    await new StagesMap(page).openStage(informationStage.label);
 
     // Clearing the required page content makes the stage refuse a save,
     // which puts the issues in the toolbar and opens their panel.
@@ -182,7 +182,7 @@ test('Preview and the navigation toolbar stay in place between the Stages page a
   };
 
   const opening = await watch();
-  await new Timeline(page).openStage(stage.label);
+  await new StagesMap(page).openStage(stage.label);
   await expect(cancel).toBeVisible();
   await expect(close).toHaveCount(0);
   await expect(preview).not.toHaveAttribute('aria-disabled', 'true');

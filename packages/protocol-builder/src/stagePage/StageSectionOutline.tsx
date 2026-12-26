@@ -13,6 +13,7 @@ import type {
   StageSectionStatus,
 } from '../stage-editor-contract.ts';
 import SectionOutlineItem from './SectionOutlineItem.tsx';
+import { useSkipLogicAddress } from './useSkipLogicAddress.ts';
 
 /**
  * What each state of a section is CALLED, read out after the section's own
@@ -93,6 +94,7 @@ export default function StageSectionOutline({
     sections.getSnapshot,
     sections.getServerSnapshot,
   );
+  useSkipLogicAddress(entries);
 
   if (entries.length === 0) return null;
 

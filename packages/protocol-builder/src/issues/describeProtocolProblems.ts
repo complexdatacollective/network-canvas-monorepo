@@ -625,7 +625,6 @@ export function describeProtocolProblems(
   intl: IntlShape,
   languageName: (locale: LocaleTag) => string,
   appName: string,
-  stageNumbers = true,
 ): DescribedPlace[] {
   const source = isEntry(protocol) ? protocol : {};
   const names = namesById(source);
@@ -638,9 +637,9 @@ export function describeProtocolProblems(
   for (const issue of issues) {
     const place = placeAt(issue.path, source);
     const placeKey = JSON.stringify(place);
-    const name = placeName(place, stageNumbers);
+    const name = placeName(place);
     const entry = places.get(placeKey) ?? {
-      order: place.kind === 'stage' ? place.position : Number.MAX_SAFE_INTEGER,
+      order: place.kind === 'stage' ? place.index : Number.MAX_SAFE_INTEGER,
       name: formatMessageError(name, intl) ?? name,
       problems: new Map<string, DescribedProblem>(),
     };

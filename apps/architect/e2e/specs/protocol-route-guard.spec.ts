@@ -8,6 +8,7 @@ import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readAssetKeys, readProtocolJson } from '../helpers/read-store.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // Every /protocol URL an address bar, a bookmark, or a restored session can
 // land on. Before ProtocolRouteGuard each of these rendered a fully editable
@@ -133,7 +134,13 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
     name: /./,
     within: { role: 'navigation', name: /^breadcrumb$/i },
   },
-  { role: 'button', name: /^view stage \d+:/i },
+  // Opens a stage, its skip logic, or a menu that then has only View and
+  // Preview. The buttons that add a stage are left out on purpose.
+  {
+    role: 'button',
+    name: /^(?!add a stage)/i,
+    within: { role: 'region', name: /^map of the stages$/i },
+  },
   { role: 'button', name: /^how to get a mapbox token$/i },
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
@@ -306,17 +313,26 @@ test('a second tab on the same protocol can look through every page, changes not
 
   const main = secondTab.getByRole('navigation', { name: 'Main navigation' });
 
-  // The stage list, and the editor of a stage opened from it.
+  // The map of the stages, and the editor of a stage opened from it.
   await expect(secondTab).toHaveURL(/\/protocol$/);
-  await expect(
-    secondTab.getByRole('button', { name: /^View stage 1:/ }),
-  ).toBeVisible();
-  await expect(
-    secondTab.getByRole('button', { name: /^Edit stage/ }),
-  ).toHaveCount(0);
+  const [firstStage] = protocol.stages;
+  if (!firstStage) throw new Error('fixture has no stages');
+  const map = new StagesMap(secondTab);
+  await map.expectStages(protocol.stages.map(({ label }) => label));
+  await map.waitUntilRevealed();
+  await expect(map.addButtons()).toHaveCount(0);
   expect(await editingControls(secondTab)).toEqual([]);
 
-  await secondTab.getByRole('button', { name: /^View stage 1:/ }).click();
+  // The menu of a stage has nothing that changes the protocol.
+  await map.menuButton(firstStage.label).click();
+  await expect(secondTab.getByRole('menuitem')).toHaveText([
+    'View stage',
+    'Preview from this stage',
+  ]);
+  await secondTab.keyboard.press('Escape');
+  await expect(secondTab.getByRole('menuitem')).toHaveCount(0);
+
+  await map.openStage(firstStage.label);
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toBeVisible();
   expect(await editingControls(secondTab)).toEqual([]);
   await secondTab.getByRole('button', { name: 'Cancel' }).click();
@@ -365,7 +381,12 @@ test('a stage editor open read-only becomes editable in place when the other tab
 
   const secondTab = await openInSecondTab(context, protocolId, '/protocol');
   await expect(readOnlyBanner(secondTab)).toBeVisible();
-  await secondTab.getByRole('button', { name: /^View stage 1:/ }).click();
+  const [firstStage] = protocol.stages;
+  if (!firstStage) throw new Error('fixture has no stages');
+  const map = new StagesMap(secondTab);
+  await map.expectStages(protocol.stages.map(({ label }) => label));
+  await expect(map.addButtons()).toHaveCount(0);
+  await map.openStage(firstStage.label);
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toBeVisible();
   const stageUrl = secondTab.url();
   const stageName = secondTab.getByRole('textbox', { name: 'Stage name' });
@@ -387,16 +408,9 @@ test('a stage editor open read-only becomes editable in place when the other tab
   );
   expect(saved.stages[0]?.label).toBe('Renamed after the reclaim');
 
-  // Back on the stage list, this tab holds the protocol: the same control that
-  // read "View stage" while it could not edit now says "Edit stage".
-  await expect(
-    secondTab.getByRole('button', {
-      name: /^Edit stage 1: Renamed after the reclaim/,
-    }),
-  ).toBeVisible();
-  await expect(
-    secondTab.getByRole('button', { name: /^View stage/ }),
-  ).toHaveCount(0);
+  // Back on the map, this tab holds the protocol, so stages can be added now.
+  await expect(map.card('Renamed after the reclaim')).toBeVisible();
+  await expect(map.addButtons()).toHaveCount(protocol.stages.length);
 });
 
 // Regaining the lock must not turn this tab's snapshot into the truth. Its

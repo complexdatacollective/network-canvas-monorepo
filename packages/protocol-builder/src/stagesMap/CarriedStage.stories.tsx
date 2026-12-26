@@ -5,12 +5,12 @@ import { useEffect } from 'react';
 import {
   isFar,
   protocolOf,
+  SEE_THROUGH_A11Y,
   stageIn,
   useMapParts,
   zoomControl,
 } from '../testing/mapStories.tsx';
 import { CarriedStage } from './MovingStage.tsx';
-import { placesFor } from './places.ts';
 
 const protocol = protocolOf(
   'Consent Form',
@@ -21,18 +21,10 @@ const protocol = protocolOf(
   'Not Taking Part',
 );
 
-/** The stage that comes after each place. */
-const PLACES = {
-  'none': undefined,
-  'another place': 'Ego Form',
-  'its own place': 'Person Sociogram',
-  'a refused place': 'Not Taking Part',
-};
-
-type ExampleProps = Readonly<{ place: keyof typeof PLACES; zoom: number }>;
+type ExampleProps = Readonly<{ zoom: number }>;
 
 /** The card starts in the middle of the window, and follows the pointer. */
-const Example = ({ place: chosen, zoom }: ExampleProps) => {
+const Example = ({ zoom }: ExampleProps) => {
   const parts = useMapParts(protocol);
   const pointerX = useMotionValue(window.innerWidth / 2);
   const pointerY = useMotionValue(window.innerHeight * 0.4);
@@ -48,16 +40,10 @@ const Example = ({ place: chosen, zoom }: ExampleProps) => {
   }, [pointerX, pointerY]);
   if (!parts.hasFonts) return null;
   const stage = stageIn(parts, 'Person Sociogram');
-  const before = PLACES[chosen];
-  const beforeId = before === undefined ? null : stageIn(parts, before).id;
-  const place = placesFor(protocol, stage.id).find(
-    (one) => one.beforeId === beforeId,
-  );
   return (
     <div className="h-dvh">
       <CarriedStage
         stage={stage}
-        place={before === undefined ? null : (place ?? null)}
         metrics={parts.metrics}
         text={parts.text}
         pointerX={pointerX}
@@ -72,21 +58,12 @@ const Example = ({ place: chosen, zoom }: ExampleProps) => {
 const meta = {
   title: 'Stages map/CarriedStage',
   component: Example,
-  args: { place: 'another place', zoom: 1 },
-  argTypes: {
-    place: {
-      control: 'select',
-      options: Object.keys(PLACES),
-      description:
-        'The place that is nearest to the pointer. The message says where the stage goes, or why it cannot go there.',
-    },
-    zoom: zoomControl,
-  },
+  args: { zoom: 1 },
+  argTypes: { zoom: zoomControl },
+  parameters: { a11y: SEE_THROUGH_A11Y },
 } satisfies Meta<typeof Example>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Move the pointer to the lower end of the window to see the message move
- * above the card. */
 export const Default: Story = {};

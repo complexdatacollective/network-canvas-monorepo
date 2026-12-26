@@ -1902,7 +1902,7 @@ describe("Architect's in-process protocol-builder host", () => {
 
   /**
    * The dependants come from the schema's stage-reference tags rather than
-   * from the two the timeline happens to guard, so a reference reached from a
+   * from the two the map happens to guard, so a reference reached from a
    * path this host never enumerated refuses the deletion just the same.
    */
   it('refuses to delete a stage a skip destination points at', async () => {

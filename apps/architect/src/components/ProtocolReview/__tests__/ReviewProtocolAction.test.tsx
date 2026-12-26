@@ -377,8 +377,8 @@ describe('the results', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('button')?.textContent)).toEqual(
       [
-        'The prompt is vagueSerious · Stage 2 · Names',
-        'The welcome title is unclearWorth fixing · Stage 1 · Welcome',
+        'The prompt is vagueSerious · Stage · Names',
+        'The welcome title is unclearWorth fixing · Stage · Welcome',
         'The person type is misusedWorth fixing · Codebook · Person',
         'Nothing answers the research questionSuggestion · Whole protocol',
       ],
@@ -922,7 +922,7 @@ describe('one problem at a time, in the panel', () => {
       await within(dialog).findByText(/This was fixed for you\./),
     ).toBeVisible();
     expect(
-      within(dialog).queryByRole('link', { name: /^Stage 1|^Open stage 1/ }),
+      within(dialog).queryByRole('link', { name: /^Stage · |^Open stage$/ }),
     ).toBeNull();
     expect(
       within(dialog).getByRole('link', { name: 'Open stages' }),

@@ -108,7 +108,6 @@ type CheckOptions = Readonly<{
   staged?: StagedCodebook;
   wording?: readonly InterfaceTextUpdate[];
   fieldVerdicts?: Readonly<Record<string, readonly string[]>>;
-  stageNumbers?: boolean;
   creation?: Readonly<{ position?: number }>;
 }>;
 
@@ -139,7 +138,6 @@ async function check(
     wording: options.wording ?? [],
     staged,
     creation: options.creation,
-    stageNumbers: options.stageNumbers,
     standing: await standingProblems(stored),
     fieldVerdicts: options.fieldVerdicts ?? {},
     localization,
@@ -479,7 +477,7 @@ describe('a problem the draft causes in another part of the protocol', () => {
     expect(verdict.elsewhere[0]?.place).toEqual({
       kind: 'stage',
       stageId: at(stored, stage(CATEGORICAL_BIN, 'id')),
-      position: CATEGORICAL_BIN + 1,
+      index: CATEGORICAL_BIN,
       label: 'Categorical Bin',
     });
     expect(readMessage(verdict.elsewhere[0]?.problem ?? '')).toMatch(
@@ -749,25 +747,12 @@ describe('the editor’s own field rules', () => {
 });
 
 describe('the name of another stage', () => {
-  it('reads as the stage’s place and its name', async () => {
+  it('says that it is a stage and gives its name', async () => {
     const stored = clone();
     withBinOverGender(stored);
     const verdict = await check(stored, FAMILY_PEDIGREE, {
       stored,
       staged: stagedGenderOptions(stored, 11),
-    });
-    expect(readMessage(verdict.elsewhere[0]?.placeName ?? '')).toBe(
-      `Stage ${CATEGORICAL_BIN + 1}: Categorical Bin`,
-    );
-  });
-
-  it('is only its name where the host shows no numbers', async () => {
-    const stored = clone();
-    withBinOverGender(stored);
-    const verdict = await check(stored, FAMILY_PEDIGREE, {
-      stored,
-      staged: stagedGenderOptions(stored, 11),
-      stageNumbers: false,
     });
     expect(readMessage(verdict.elsewhere[0]?.placeName ?? '')).toBe(
       'Stage “Categorical Bin”',
@@ -775,8 +760,8 @@ describe('the name of another stage', () => {
   });
 });
 
-describe('the number of another stage, for a stage being created', () => {
-  it('is its number in the stored order, which does not count the new stage', async () => {
+describe('a problem in another stage, for a stage being created', () => {
+  it('is found in the stage that comes after the new one', async () => {
     const stored = clone();
     withBinOverGender(stored);
     const draft = structuredClone(stored);
@@ -798,7 +783,8 @@ describe('the number of another stage, for a stage being created', () => {
       {
         kind: 'stage',
         stageId: at(stored, stage(CATEGORICAL_BIN, 'id')),
-        position: CATEGORICAL_BIN + 1,
+        // The new stage comes before it in the protocol that is checked.
+        index: CATEGORICAL_BIN + 1,
         label: 'Categorical Bin',
       },
     ]);

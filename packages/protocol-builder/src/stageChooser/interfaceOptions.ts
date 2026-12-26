@@ -295,8 +295,8 @@ export type InterfaceType = {
 
 /**
  * Everything about an interface EXCEPT what it is called. The title is not
- * written here: it is the same researcher-facing name the stage timeline
- * announces, so both read it from `@codaco/protocol-builder`. Held apart, the
+ * written here: it is the same researcher-facing name the map of the
+ * stages announces, so both read it from `@codaco/protocol-builder`. Held apart, the
  * two drifted for six interfaces.
  */
 type InterfaceDefinition = Omit<InterfaceType, 'title' | 'description'> & {

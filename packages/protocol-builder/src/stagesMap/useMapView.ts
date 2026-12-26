@@ -1,11 +1,5 @@
 import { useMotionValueEvent } from 'motion/react';
-import {
-  type RefObject,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
 
 import { usePanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
 
@@ -13,7 +7,9 @@ import type { MapDrawing } from './layout.ts';
 import type { MapItem } from './mapItems.ts';
 import type { MapViewMemory } from './mapViewMemory.ts';
 import {
+  type Box,
   type MapSize,
+  type MapViewport,
   openingView,
   viewAfterChange,
   viewThatShows,
@@ -26,30 +22,6 @@ const FAR_SCALE = 0.65;
 
 /** What is brought into view stays clear of the toolbars at the bottom. */
 const CLEAR = { top: 24, right: 16, bottom: 84, left: 16 };
-
-/** The size of the map on the screen, or null before it is known. */
-export const useMapSize = (
-  viewportRef: RefObject<HTMLElement | null>,
-): MapSize | null => {
-  const [size, setSize] = useState<MapSize | null>(null);
-  useLayoutEffect(() => {
-    const viewport = viewportRef.current;
-    if (viewport === null) return undefined;
-    const measure = () => {
-      const { clientWidth: width, clientHeight: height } = viewport;
-      setSize((known) =>
-        known?.width === width && known.height === height
-          ? known
-          : { width, height },
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(viewport);
-    return () => observer.disconnect();
-  }, [viewportRef]);
-  return size;
-};
 
 const isOnGrab = (target: EventTarget) =>
   target instanceof Element && target.closest('[data-map-grab]') !== null;
@@ -166,10 +138,7 @@ export const useMapView = ({
 
   /** Moves the map only as far as needed to show a part of the drawing. */
   const show = useCallback(
-    (
-      box: Readonly<{ x: number; y: number; width: number; height: number }>,
-      room = 0,
-    ) => {
+    (box: Box, room = 0) => {
       if (size === null) return;
       const margin = {
         ...CLEAR,
@@ -199,5 +168,14 @@ export const useMapView = ({
 
   const isFar = () => scale.get() < FAR_SCALE;
 
-  return { panZoom, limits, showWhole, show, toDrawing, isFar };
+  const view: MapViewport = {
+    scale,
+    show,
+    toDrawing,
+    panBy: panZoom.panBy,
+    bounds: () => viewportRef.current?.getBoundingClientRect() ?? null,
+    isFar,
+  };
+
+  return { panZoom, limits, showWhole, view };
 };

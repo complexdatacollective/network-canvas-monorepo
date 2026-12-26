@@ -83,19 +83,11 @@ function SourcePedigreePicker() {
   );
 
   const selectOptions = useMemo<SourcePedigreeOption[]>(() => {
-    // Numbered as well as named: a stage label is required to be non-empty and
-    // is not required to be unique, so two pedigrees can read identically.
-    const offered = options.map((option) => ({
-      value: option.value,
-      label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
-        position: option.position,
-        stageLabel: option.label,
-      }),
-    }));
-    if (problem === null || typeof sourceStageId !== 'string') return offered;
+    if (problem === null || typeof sourceStageId !== 'string')
+      return [...options];
     const chosenName = chosenLabel ?? '';
     return [
-      ...offered,
+      ...options,
       {
         value: sourceStageId,
         label: intl.formatMessage(

@@ -7,8 +7,8 @@ packages, but it is not published to npm.
 
 It is used by:
 
-- Architect, in the timeline, the stage editor, the list of new stage types and
-  the printable summary
+- Architect, on the map of the stages, in the stage editor, in the list of new
+  stage types and in the printable summary
 - `@codaco/interview`, in the stages menu
 - the documentation site, on the page of each interface
 - networkcanvas.com, on the page about the summer update

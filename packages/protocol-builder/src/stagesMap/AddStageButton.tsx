@@ -10,13 +10,13 @@ import type { InsertSpot } from './spots.ts';
  * is on the line, and when it has the focus. */
 export default function AddStageButton({
   spot,
-  label,
+  ariaLabel,
   isTabStop,
   isShown,
   onAdd,
 }: Readonly<{
   spot: InsertSpot;
-  label: string;
+  ariaLabel: string;
   isTabStop: boolean;
   isShown: boolean;
   onAdd: (position: number) => void;
@@ -38,7 +38,7 @@ export default function AddStageButton({
         color="primary"
         icon={<Plus aria-hidden />}
         tabIndex={isTabStop ? 0 : -1}
-        aria-label={label}
+        aria-label={ariaLabel}
         onClick={() => onAdd(spot.position)}
       />
     </span>

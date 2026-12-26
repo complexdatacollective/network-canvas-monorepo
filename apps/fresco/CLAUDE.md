@@ -903,9 +903,8 @@ Change an editor there, and change here only what is specific to Fresco.
 - **The browser** connects through `lib/protocol-editing`, which implements the
   `ProtocolEditorHost` interface over the route handler in
   `app/api/protocol-editing`. Other people follow a draft by polling.
-- **Stages have no numbers in Fresco**, because later schemas have branches. The
-  host sets `numbersStages: false`. Name a stage by its label, and do not write
-  "stage 4 of 15".
+- **Stages have no numbers**, because later schemas have branches. Name a stage
+  by its label, and do not write "stage 4 of 15".
 - **Only schema 9 can be edited.** Editing a schema 8 version creates a migrated
   draft (`lib/protocol-draft/migrateForEditing.ts`) after the researcher confirms.
 - The pages are in `app/dashboard/protocols/[lineageId]`.

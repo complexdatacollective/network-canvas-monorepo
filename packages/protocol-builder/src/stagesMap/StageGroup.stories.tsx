@@ -33,6 +33,7 @@ const Example = ({ name, stages, zoom, isPhone }: ExampleProps) => {
         type: 'Information',
         label: `Stage ${index + 1}`,
         picture: { colors: {}, background: 'circles' },
+        hasFilter: false,
         links: [{ to: 'next' }],
       })),
     }),

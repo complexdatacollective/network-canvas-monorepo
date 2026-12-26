@@ -151,13 +151,17 @@ globalThis.ResizeObserver ??= ResizeObserverStub;
 globalThis.IntersectionObserver ??= IntersectionObserverStub;
 globalThis.Worker ??= WorkerStub;
 
-// jsdom implements neither scroll API, and a missing shim surfaces as an
+// jsdom implements none of these scroll APIs, and a missing shim surfaces as an
 // unhandled error rather than a readable failure. `scrollTo` is what
 // fresco-ui's default onSubmitInvalid (focusFirstError) reaches for when a
-// submit is blocked; `scrollIntoView` is for everything else that scrolls a
+// submit is blocked; `scrollBy` puts a map of the stages that is wider than the
+// page in the middle; `scrollIntoView` is for everything else that scrolls a
 // selection into view (the attribute picker, the new-stage screens, useWizardState).
 if (!Reflect.has(Element.prototype, 'scrollTo')) {
   Element.prototype.scrollTo = () => undefined;
+}
+if (!Reflect.has(Element.prototype, 'scrollBy')) {
+  Element.prototype.scrollBy = () => undefined;
 }
 if (!Reflect.has(Element.prototype, 'scrollIntoView')) {
   Element.prototype.scrollIntoView = () => undefined;
@@ -188,6 +192,14 @@ if (!Reflect.has(Range.prototype, 'getBoundingClientRect')) {
 }
 if (!Reflect.has(document, 'elementFromPoint')) {
   document.elementFromPoint = () => null;
+}
+
+// jsdom has no fonts to load. The map of the stages is drawn once they are ready.
+if (!Reflect.has(document, 'fonts')) {
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { ready: Promise.resolve() },
+  });
 }
 
 vi.mock('@codaco/fresco-ui/dialogs/useDialog', () => ({

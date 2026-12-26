@@ -7,7 +7,6 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { SkipLogicDestination } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import { useStageNumbers } from '../host/EditorHostProvider.tsx';
 import { useStageIndex } from '../state/hooks.ts';
 import {
   destinationRoute,
@@ -70,7 +69,6 @@ export default function StageDestinationPickerField({
 }: StageDestinationPickerFieldProps) {
   const { identity, readOnly: sessionReadOnly } = useStageEditorForm();
   const intl = useAppIntl();
-  const stageNumbers = useStageNumbers();
   const readOnly = readOnlyProp || sessionReadOnly;
   const problemId = useId();
   // The index rather than the whole protocol: this control needs each stage's
@@ -83,8 +81,8 @@ export default function StageDestinationPickerField({
     [identity.id, position, stages],
   );
   const options = useMemo(
-    () => stageDestinationOptions(stages, placement, value, intl, stageNumbers),
-    [intl, placement, stageNumbers, stages, value],
+    () => stageDestinationOptions(stages, placement, value, intl),
+    [intl, placement, stages, value],
   );
   const problem = stageDestinationProblem(value, stages, placement, intl);
 

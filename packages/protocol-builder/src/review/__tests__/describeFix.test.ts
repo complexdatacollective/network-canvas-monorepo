@@ -496,7 +496,7 @@ describe('resolveFixPlace', () => {
     if (!added.ok) throw new Error('The insert did not apply');
     expect(
       resolveFixPlace(added.result as typeof protocol, [add], problemAt),
-    ).toMatchObject({ kind: 'stage', stageId: 'knows', position: 3 });
+    ).toMatchObject({ kind: 'stage', stageId: 'knows' });
   });
 
   it('sends a fix that edits one stage, even with the codebook, to that stage', () => {
@@ -515,7 +515,7 @@ describe('resolveFixPlace', () => {
           'Name everyone',
         ),
       ),
-    ).toMatchObject({ kind: 'stage', stageId: NAMES_STAGE_ID, position: 2 });
+    ).toMatchObject({ kind: 'stage', stageId: NAMES_STAGE_ID });
   });
 
   it('sends a fix that edits several stages to the Stages screen', () => {
@@ -557,7 +557,7 @@ describe('resolveFixPlace', () => {
 describe('resolveFindingLocation', () => {
   const protocol = makeProtocol();
 
-  it('places a stage finding at its 1-based position, with its label and editor', () => {
+  it('places a stage finding with its label and editor', () => {
     expect(
       resolveFindingLocation(
         protocol,
@@ -566,7 +566,6 @@ describe('resolveFindingLocation', () => {
     ).toEqual({
       kind: 'stage',
       stageId: NAMES_STAGE_ID,
-      position: 2,
       label: 'Names',
       place: { page: 'stage', stageId: NAMES_STAGE_ID },
     });

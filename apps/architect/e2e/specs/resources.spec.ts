@@ -19,10 +19,9 @@ const TEST_IMAGE_NAME = 'responsive-svg-background.svg';
 
 type AssetManifestEntry = { name: string };
 
-// Narrow one `assetManifest` value with a real runtime guard (mirroring
-// `toStage` in timeline.spec.ts) rather than an `as` cast, so a
-// drifted/malformed entry throws here instead of silently producing a
-// mis-typed object the assertions would then trust.
+// Narrow one `assetManifest` value with a real runtime guard rather than an
+// `as` cast, so a drifted/malformed entry throws here instead of silently
+// producing a mis-typed object the assertions would then trust.
 function toAssetManifestEntry(value: unknown): AssetManifestEntry {
   if (
     typeof value === 'object' &&

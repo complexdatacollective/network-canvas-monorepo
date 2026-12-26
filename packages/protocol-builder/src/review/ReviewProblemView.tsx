@@ -417,7 +417,7 @@ const ReviewProblemView = ({
   announce,
 }: ReviewProblemViewProps) => {
   const intl = useAppIntl();
-  const { links, review, numbersStages } = useEditorHost();
+  const { links, review } = useEditorHost();
   const { findings } = useReviewSessionState(session);
   const languageName = useLanguageName();
   const editContexts = useFixEditContexts(current.textEdits);
@@ -510,9 +510,7 @@ const ReviewProblemView = ({
       return;
     }
     if (after === 'stay') return;
-    const link = formatLocationLink(intl, current.fixPlace, {
-      numbersStages,
-    });
+    const link = formatLocationLink(intl, current.fixPlace);
     if (after === 'place' && link) {
       onClose();
       links.navigate(link.place);
@@ -577,12 +575,10 @@ const ReviewProblemView = ({
             : null;
   const stateNoticeLinks =
     status === 'fixed' || status === 'mine' || status === 'done';
-  const location = formatLocation(intl, current.location, { numbersStages });
-  const link = formatLocationLink(intl, current.location, { numbersStages });
+  const location = formatLocation(intl, current.location);
+  const link = formatLocationLink(intl, current.location);
   // Where the researcher would make the fix, which the notices link to.
-  const fixLink = formatLocationLink(intl, current.fixPlace, {
-    numbersStages,
-  });
+  const fixLink = formatLocationLink(intl, current.fixPlace);
   // Once the researcher chose to fix it themselves, saying they did is the
   // thing to do next, not having it fixed for them.
   const fixPrimary =

@@ -5,6 +5,7 @@ import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
@@ -56,9 +57,9 @@ const PAGES: PageCase[] = [
     name: 'protocol',
     open: async (page) => {
       await gotoProtocol(page);
-      await expect(page.getByTestId('timeline-stage-badge')).toHaveCount(
-        protocol.stages.length,
-      );
+      const map = new StagesMap(page);
+      await map.expectStages(protocol.stages.map(({ label }) => label));
+      await map.waitUntilRevealed();
     },
   },
   {

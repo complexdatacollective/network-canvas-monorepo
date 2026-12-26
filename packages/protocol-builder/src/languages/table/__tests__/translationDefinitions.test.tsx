@@ -195,7 +195,6 @@ const renderTableDefinitions = (
       getWords: () => ({
         intl: createAppIntl({ locale: 'en' }),
         languageName: (locale: string) => locale,
-        numbersStages: true,
       }),
     });
   const stage = () => {

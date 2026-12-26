@@ -124,7 +124,7 @@ function refuse(
  * The move `moveStage` would have to make to reach `next`, or `undefined` if
  * no single relocation does.
  *
- * A researcher reorders the timeline by dragging one stage, which is the move
+ * A researcher reorders the stages by dragging one stage, which is the move
  * Architect's only stage-order writer applies. Two orders one relocation apart
  * differ over a contiguous run, so the ends of that run are the only candidate
  * moves and applying one of them settles it.
@@ -483,7 +483,7 @@ export type SectionDeletion =
  * the stage is still named rather than a success that deleted nothing.
  *
  * They come from the schema's own stage-reference tags rather than from the
- * two dependencies the timeline happens to guard, so a stage type that gains a
+ * two dependencies the map of the stages happens to guard, so a stage type that gains a
  * pointer at another stage is covered the moment its schema is tagged.
  */
 export async function deleteStageSection(

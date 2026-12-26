@@ -47,7 +47,7 @@ const messages = defineMessages({
     id: 'architect.projectNav.stageEditorNav.finishedEditing',
     defaultMessage: 'Finished Editing',
     description:
-      'Button in the stage editor toolbar that saves the stage and returns to the timeline. Finished is the past tense: the researcher has finished editing.',
+      'Button in the stage editor toolbar that saves the stage and returns to the Stages page. Finished is the past tense: the researcher has finished editing.',
   },
   previewNeedsFixes: {
     id: 'architect.projectNav.stageEditorNav.fixIssuesBeforePreview',

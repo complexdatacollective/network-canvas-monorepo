@@ -321,7 +321,7 @@ describe('TranslationTable with a large protocol', () => {
       const { user } = renderTable();
       await scrollTo(stageTop(10));
 
-      const name = /^Stage 10 .*Configure content English$/;
+      const name = /^Stage · Section 9 .*Configure content English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       await waitFor(() => expect(editor).toHaveFocus());
@@ -366,7 +366,7 @@ describe('TranslationTable with a large protocol', () => {
       const { user } = renderTable(protocol);
       await scrollTo(stageTop(10));
 
-      const name = /^Stage 10 .*Configure content English$/;
+      const name = /^Stage · Section 9 .*Configure content English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       await waitFor(() => expect(editor).toHaveFocus());
@@ -385,7 +385,7 @@ describe('TranslationTable with a large protocol', () => {
       renderTable();
       await scrollTo(stageTop(10));
 
-      // Stage 10's heading names it by its name.
+      // The heading of the stage, which is its name.
       const link = screen.getByRole('link', { name: 'Section 9' });
       act(() => link.focus());
       expect(link).toHaveFocus();

@@ -1,18 +1,12 @@
 import { useMotionValue } from 'motion/react';
-import {
-  type RefObject,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useState,
-} from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 
-import type { PanZoom } from '@codaco/fresco-ui/canvas/usePanZoom';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import type { MapDrawing } from './layout.ts';
 import { type MapPlace, placesFor } from './places.ts';
-import { type MapSpot, placeAt, placeSpots, type PlaceSpot } from './spots.ts';
+import { placeAt, placeSpots, type PlaceSpot } from './spots.ts';
+import type { MapViewport } from './view.ts';
 
 /** While the pointer is this near to a side of the map, the map moves. */
 const EDGE = 44;
@@ -54,17 +48,13 @@ export const useMapDrag = ({
   protocol,
   drawing,
   canEdit,
-  viewportRef,
-  panZoom,
-  toDrawing,
+  view,
   onDrop,
 }: Readonly<{
   protocol: CurrentProtocol;
   drawing: MapDrawing;
   canEdit: boolean;
-  viewportRef: RefObject<HTMLElement | null>;
-  panZoom: PanZoom;
-  toDrawing: (clientX: number, clientY: number) => MapSpot;
+  view: MapViewport;
   onDrop: (stageId: string, place: MapPlace) => void;
 }>) => {
   const [moving, setMoving] = useState<Moving | null>(null);
@@ -90,7 +80,11 @@ export const useMapDrag = ({
     const own = drawing.nodes.find((node) => node.id === id);
     return own === undefined
       ? null
-      : placeAt(toDrawing(pointerX.get(), pointerY.get()), spotsFor(id), own);
+      : placeAt(
+          view.toDrawing(pointerX.get(), pointerY.get()),
+          spotsFor(id),
+          own,
+        );
   };
 
   const follow = (id: string) => {
@@ -104,12 +98,12 @@ export const useMapDrag = ({
 
   const isDragging = moving?.by === 'pointer';
   const panAtEdges = useEffectEvent(() => {
-    const box = viewportRef.current?.getBoundingClientRect();
-    if (box === undefined || stageId === null) return;
+    const box = view.bounds();
+    if (box === null || stageId === null) return;
     const dx = push(pointerX.get(), box.left, box.right);
     const dy = push(pointerY.get(), box.top, box.bottom);
     if (dx === 0 && dy === 0) return;
-    panZoom.panBy(dx, dy);
+    view.panBy(dx, dy);
     follow(stageId);
   });
   useEffect(() => {

@@ -10,13 +10,12 @@ const Stages = () => {
   return (
     <div>
       {protocol.stages &&
-        map(protocol.stages, ({ type, label, id, ...configuration }, i) => (
+        map(protocol.stages, ({ type, label, id, ...configuration }) => (
           <Stage
             key={id}
             type={type}
             label={label}
             id={id}
-            stageNumber={i + 1}
             configuration={configuration}
           />
         ))}

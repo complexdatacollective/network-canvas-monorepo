@@ -7,11 +7,10 @@ export type ElsewherePlace =
       /** Undefined for a stage of an invalid protocol that has no id. */
       stageId: string | undefined;
       /**
-       * The stage's place in the interview as the protocol stores it, counted
-       * from 1: a stage being created is not counted, because it is not in
-       * the interview until it is saved.
+       * The stage's place in the protocol that was checked, which puts the
+       * problems of several stages in order. It is never shown.
        */
-      position: number;
+      index: number;
       label: string | undefined;
     }>
   | Readonly<{
@@ -91,7 +90,7 @@ export function placeAt(
     return {
       kind: 'stage',
       stageId: stageIdAt(protocol, second),
-      position: second + 1,
+      index: second,
       label: nameIn(stagesOf(protocol)[second], 'label'),
     };
   }
@@ -120,24 +119,17 @@ export function placeAt(
  * Inside the open stage (at `stageIndex` in `protocol`), at the path inside
  * it. At a shared word this save writes (`wording`), at that word, so the
  * field holding it answers for it. Anywhere else, at the part of the protocol
- * it is in, named so the researcher can find it. Another stage is numbered
- * by its place in the stored order, which is the number the researcher finds
- * it by: for a stage being created, which `protocol` contains at
- * `stageIndex` and the stored order does not (`inserted`), the stages after
- * it are counted without it.
+ * it is in, named so the researcher can find it.
  */
 export function anchorOf(
   path: readonly (string | number)[],
   {
     protocol,
     stageIndex,
-    inserted,
     wording,
   }: Readonly<{
     protocol: Protocol;
     stageIndex: number;
-    /** The stored order does not contain the open stage: see `StageDraftProtocol`. */
-    inserted: boolean;
     wording: ReadonlySet<string>;
   }>,
 ): ProblemAnchor {
@@ -153,19 +145,7 @@ export function anchorOf(
   ) {
     return { kind: 'wording', group: second, key: third, rest: inside };
   }
-  const place = placeAt(path, protocol);
-  if (
-    place.kind === 'stage' &&
-    inserted &&
-    typeof second === 'number' &&
-    second > stageIndex
-  ) {
-    return {
-      kind: 'elsewhere',
-      place: { ...place, position: place.position - 1 },
-    };
-  }
-  return { kind: 'elsewhere', place };
+  return { kind: 'elsewhere', place: placeAt(path, protocol) };
 }
 
 /**
@@ -191,22 +171,12 @@ export function problemKey(
 }
 
 /** The encoded name of a part of the protocol, for every host's frame. */
-export function placeName(place: ElsewherePlace, stageNumbers = true): string {
+export function placeName(place: ElsewherePlace): string {
   switch (place.kind) {
     case 'stage':
-      if (!stageNumbers) {
-        return place.label === undefined
-          ? createMessageError(messages.placeStageWithoutName)
-          : createMessageError(messages.placeStageByName, {
-              stageName: place.label,
-            });
-      }
       return place.label === undefined
-        ? createMessageError(messages.placeStageUnnamed, {
-            position: place.position,
-          })
-        : createMessageError(messages.placeStage, {
-            position: place.position,
+        ? createMessageError(messages.placeStageWithoutName)
+        : createMessageError(messages.placeStageByName, {
             stageName: place.label,
           });
     case 'codebook':
@@ -239,23 +209,11 @@ export function placeName(place: ElsewherePlace, stageNumbers = true): string {
 }
 
 const messages = defineMessages({
-  placeStage: {
-    id: 'protocolBuilder.stageCheck.placeStage',
-    defaultMessage: 'Stage {position, number}: {stageName}',
-    description:
-      'Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. position is the stage’s place in the interview, counted from 1; stageName is its name in the language being edited. A stage is one step of an interview.',
-  },
-  placeStageUnnamed: {
-    id: 'protocolBuilder.stageCheck.placeStageUnnamed',
-    defaultMessage: 'Stage {position, number}',
-    description:
-      'As placeStage, for a stage that has no name. position is the stage’s place in the interview, counted from 1.',
-  },
   placeStageByName: {
     id: 'protocolBuilder.stageCheck.placeStageByName',
     defaultMessage: 'Stage “{stageName}”',
     description:
-      'As placeStage, in an app that shows no numbers on its stages. stageName is the stage’s name.',
+      'Names another stage of the interview in a list of problems that the open stage’s unsaved changes cause. stageName is the stage’s name. A stage is one step of an interview.',
   },
   placeStageWithoutName: {
     id: 'protocolBuilder.stageCheck.placeStageWithoutName',

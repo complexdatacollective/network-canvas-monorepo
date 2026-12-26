@@ -57,7 +57,6 @@ const renderStage = (type: string, configuration: Record<string, unknown>) =>
     <Stage
       id="stage"
       label="A stage"
-      stageNumber={1}
       type={type}
       configuration={configuration}
     />,
