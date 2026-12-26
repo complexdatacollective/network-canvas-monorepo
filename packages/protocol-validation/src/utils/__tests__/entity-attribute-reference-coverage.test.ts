@@ -160,11 +160,9 @@ describe('entity-attribute reference coverage', () => {
       (descriptor) => descriptor.existence === 'unchecked',
     );
     // The typed sort rule `property` and the shared sort rule `property`.
-    // Only the typed sort rule of a stage showing several types admits a magic
-    // key, the node type key.
-    expect(unchecked.map((descriptor) => descriptor.ignoreValues)).toEqual([
-      ['@type'],
-      undefined,
+    expect(unchecked.map((descriptor) => descriptor.subject)).toEqual([
+      { sibling: 'type', entity: 'node' },
+      'stageSubject',
     ]);
   });
 

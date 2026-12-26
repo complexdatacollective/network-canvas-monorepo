@@ -29,7 +29,6 @@ import {
   dynamicValueReferencesIn,
   parseDynamicValueName,
 } from '../dynamic-values.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import {
   assignCodebookIds,
   renameCodebookIds,
@@ -318,7 +317,7 @@ const withEveryReference = () => {
       },
       {
         id: testId('sociogram node type sort'),
-        property: NODE_TYPE_SORT_KEY,
+        contextual: 'nodeType',
         order: ['person'],
       },
     ];
@@ -327,7 +326,7 @@ const withEveryReference = () => {
 
   const roster = stageNamed(protocol, 'roster');
   recordAt(roster, ['sortOptions']).sortOrder = [
-    { function: testId('roster order'), direction: 'desc' },
+    { contextual: 'existingOrder', direction: 'desc' },
     { property: 'name', direction: 'asc' },
   ];
   return protocol;
@@ -632,7 +631,7 @@ describe('renaming codebook ids', () => {
     const roster = stageNamed(renamed, 'roster');
     const name = testVariableId('name');
     expect(valueAt(roster, ['sortOptions', 'sortOrder'])).toEqual([
-      { function: testId('roster order'), direction: 'desc' },
+      { contextual: 'existingOrder', direction: 'desc' },
       { property: name, direction: 'asc' },
     ]);
     expect(valueAt(roster, ['searchOptions', 'matchProperties'])).toEqual([

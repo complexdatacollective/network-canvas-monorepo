@@ -10,7 +10,6 @@ import {
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-values.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
@@ -69,6 +68,11 @@ const censusProtocol = ({
             [NICKNAME]: { name: 'Nickname', type: 'text' },
           },
         },
+        place: {
+          ...base.codebook.node.colleague,
+          name: 'Place',
+          variables: {},
+        },
       },
       edge: {
         ...base.codebook.edge,
@@ -111,7 +115,7 @@ const sortRule = (type: string, property: string) => ({
 
 const nodeTypeRule = (order: string[]) => ({
   id: testId(`sort node type ${order.join(' ')}`),
-  property: NODE_TYPE_SORT_KEY,
+  contextual: 'nodeType',
   order,
 });
 
@@ -320,11 +324,11 @@ describe('a census prompt about several node types', () => {
         {
           bucketSortOrder: [
             sortRule('colleague', 'department'),
-            nodeTypeRule(['person', 'person']),
+            nodeTypeRule(['person']),
           ],
           binSortOrder: [
             sortRule('colleague', 'colleagueName'),
-            nodeTypeRule(['person', 'person']),
+            nodeTypeRule(['person']),
           ],
         },
       ],
@@ -339,9 +343,10 @@ describe('a census prompt about several node types', () => {
         message: `A sort rule is about node type "Colleague", which is not one of the ${side} node types of this prompt.`,
       });
       expect(issues).toContainEqual({
-        path: `stages.1.prompts.0.${rulesKey}.1.order.1`,
+        path: `stages.1.prompts.0.${rulesKey}.1.contextual`,
         code: 'custom',
-        message: 'A sort rule lists node type "Person" more than once.',
+        message:
+          'This sort rule is by node type, but the list that it sorts has only one node type. Remove this rule.',
       });
     }
     expect(
@@ -743,8 +748,8 @@ describe('the focal and listed node types of a One-to-Many prompt', () => {
 
   it('sorts the focal nodes by focal node types and the listed nodes by listed node types', () => {
     const issues = oneToMany({
-      focalTypes: ['person'],
-      listedTypes: ['colleague'],
+      focalTypes: ['person', 'place'],
+      listedTypes: ['colleague', 'place'],
       bucketSortOrder: [
         sortRule('colleague', 'department'),
         nodeTypeRule(['person', 'colleague']),

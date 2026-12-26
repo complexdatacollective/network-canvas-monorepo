@@ -155,10 +155,6 @@
     "defaultMessage": "Divide",
     "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It divides one number by another."
   },
-  "protocolValidation.functions.existingOrder.name": {
-    "defaultMessage": "Existing order",
-    "description": "Name of a function that researchers choose in Architect as the value by which a list is sorted. It is the order in which the items of the list already are: the order in which the nodes were added to the interview, or the order of the rows in a data file."
-  },
   "protocolValidation.functions.findAttribute.name": {
     "defaultMessage": "Find attribute",
     "description": "Name of a function that researchers insert into wording in Architect. It shows the answer to the first of a node’s text attributes whose name contains the text that it looks for."
@@ -215,10 +211,6 @@
     "defaultMessage": "value",
     "description": "Placeholder shown in lower case in the empty parameter of the Multiply function, and between the brackets of its name in the list of functions."
   },
-  "protocolValidation.functions.nodeNumber.name": {
-    "defaultMessage": "Node number",
-    "description": "Name of a function that researchers insert into wording in Architect. It shows the position of a node among the nodes of its type, in the order in which they were added."
-  },
   "protocolValidation.functions.numberOfEdges.edgeType.label": {
     "defaultMessage": "Edge type",
     "description": "Label of the parameter of the Number of edges function: the type of the edges that it counts."
@@ -262,10 +254,6 @@
   "protocolValidation.functions.subtract.subtract.placeholder": {
     "defaultMessage": "value to subtract",
     "description": "Placeholder shown in lower case in the empty parameter of the Subtract function, and between the brackets of its name in the list of functions."
-  },
-  "protocolValidation.functions.today.name": {
-    "defaultMessage": "Today’s date",
-    "description": "Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the date of the current day."
   },
   "protocolValidation.functions.withParameters": {
     "defaultMessage": "{function} ({parameters})",

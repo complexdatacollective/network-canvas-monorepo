@@ -7,7 +7,6 @@ import {
 } from './contextual-attributes.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import type { StageSortRule } from './filters/sort.ts';
-import type { FunctionKind } from './functions.ts';
 import type { Stage } from './stages/index.ts';
 
 /**
@@ -23,40 +22,36 @@ export type SortSiteDefinition = Readonly<{
   /** Whether it can be a dynamic attribute of the node type that is sorted. */
   dynamicAttributes: boolean;
   /**
-   * Which functions it can be. Each reads the listed item, by the role `node`,
-   * and otherwise only the participant and the interview, because the result of
-   * any other is the same for every item:
-   * - `any`, every function that does;
-   * - `existingOrder`, only "Existing order".
+   * Whether it can be a function. The function reads the listed item, by the
+   * role `node`, and otherwise only the participant and the interview, because
+   * the result of any other is the same for every item.
    */
-  function: 'any' | 'existingOrder';
+  functions: boolean;
 }>;
 
 /**
  * What the rules at each site can sort by: the one table that the schema and
  * Architect's editor of sort rules both read. A rule about the rows of a data
- * file can use only the values that the file provides. The order of the rows
- * can be set by a mapped attribute or by "Existing order". Dynamic attributes
- * and other functions cannot be used there. Which contextual attributes each
+ * file can use only the values that the file provides, so it cannot use dynamic
+ * attributes or functions. Which contextual attributes each
  * site can use follows from what they are about (`contextualSortRefusal`).
  *
  * It is not part of `RULE_SITES`, whose rules have operators.
  */
 export const SORT_SITES: Readonly<Record<SortSite, SortSiteDefinition>> = {
-  nodes: { dynamicAttributes: true, function: 'any' },
-  dataFile: { dynamicAttributes: false, function: 'existingOrder' },
+  nodes: { dynamicAttributes: true, functions: true },
+  dataFile: { dynamicAttributes: false, functions: false },
 };
 
 /**
- * Whether a rule at `site` can sort by the function `kind`, used so that it
- * reads `roles` (`functionRolesRead`), as `SORT_SITES` says.
+ * Whether a rule at `site` can sort by a function that reads `roles`
+ * (`functionRolesRead`), as `SORT_SITES` says.
  */
 export const sortSiteAllowsFunction = (
   site: SortSite,
-  kind: FunctionKind,
   roles: ReadonlySet<DynamicValueRole>,
 ): boolean =>
-  (SORT_SITES[site].function === 'any' || kind === 'existingOrder') &&
+  SORT_SITES[site].functions &&
   roles.has('node') &&
   [...roles].every((role) => role === 'node' || role === 'ego');
 

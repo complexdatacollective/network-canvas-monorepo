@@ -43,17 +43,8 @@ const functionProblem = (
   if (use === undefined) {
     return 'This sort rule uses a function that no longer exists.';
   }
-  if (
-    !sortSiteAllowsFunction(
-      site,
-      use.function,
-      functionRolesRead(functionId, functions),
-    )
-  ) {
-    return SORT_SITES[site].function === 'existingOrder' &&
-      use.function !== 'existingOrder'
-      ? `The rows of a data file can be sorted by an attribute that a column is mapped to, or by "Existing order", and not by ${describeFunction(use)}.`
-      : `A sort rule can use only a function that reads a value of the node that is sorted, and otherwise only values of the ego or of the interview. This is not true of ${describeFunction(use)} in this sort rule.`;
+  if (!sortSiteAllowsFunction(site, functionRolesRead(functionId, functions))) {
+    return `A sort rule can use only a function that reads a value of the node that is sorted, and otherwise only values of the ego or of the interview. This is not true of ${describeFunction(use)} in this sort rule.`;
   }
   // As in a filter rule: the node can be of any type that has what is read.
   const encrypted = encryptedAnswerReadBy(

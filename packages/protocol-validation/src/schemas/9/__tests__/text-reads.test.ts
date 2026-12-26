@@ -62,9 +62,9 @@ describe('textReads', () => {
       codebookWith(withDefaultNodeLabel({})),
     );
     const nodeNumber = reads.find(
-      ({ parsed, functions }) =>
-        parsed.kind === 'function' &&
-        functions[parsed.id]?.function === 'nodeNumber',
+      ({ parsed }) =>
+        parsed.kind === 'contextualAttribute' &&
+        parsed.attribute === 'nodeNumber',
     );
     expect(nodeNumber?.functions).toEqual(DEFAULT_NODE_LABEL.functions);
     expect(namesOf(reads)).toEqual(
@@ -184,7 +184,7 @@ describe('textReads', () => {
         about: 'node',
         search: { text: 'age' },
       },
-      [ORDER]: { function: 'nodeNumber', about: 'node' },
+      [ORDER]: { function: 'numberOfEdges', about: 'node' },
     };
     const reads = textReads(
       [
@@ -318,7 +318,6 @@ describe('networkReadThrough', () => {
   const place = (about: 'node' | 'edge'): TextReadPlace => ({
     kind: 'stage',
     functions: {
-      [ORDER]: { function: 'nodeNumber', about: 'node' },
       [AGE_OF]: { function: 'numberOfNodes', nodeType: PERSON },
       [INITIALS]: { function: 'numberOfNodes', nodeType: PERSON },
     },
@@ -353,7 +352,7 @@ describe('networkReadThrough', () => {
   });
 
   it('says that Node number reads the order of the nodes', () => {
-    expect(readBy([functionName(ORDER)])).toEqual({
+    expect(readBy(['node_number'])).toEqual({
       edges: false,
       nodeOrder: true,
       countedTypes: [],

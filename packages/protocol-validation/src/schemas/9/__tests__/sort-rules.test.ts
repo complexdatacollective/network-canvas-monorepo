@@ -9,14 +9,11 @@ import {
 } from '../../../__tests__/testIds.ts';
 import {
   attributeName,
-  conditionName,
   dynamicAttributeName,
-  functionName,
   interviewDynamicAttributeName,
 } from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
-import { FUNCTION_KINDS } from '../functions.ts';
 import { sortSiteAllowsFunction, stageSortRulesOf } from '../sort-sites.ts';
 import {
   KNOWS,
@@ -28,14 +25,12 @@ import {
 type Fields = Readonly<Record<string, unknown>>;
 
 const base = createBaseProtocol();
-const [NAME_GENERATOR, SOCIOGRAM] = base.stages;
+const [, SOCIOGRAM] = base.stages;
 
 const node = (variable: string) =>
   attributeName('node', testVariableId(variable));
 
-const ORDER = testId('existing order');
 const OTHER = testId('other function');
-const EXISTING_ORDER = { function: 'existingOrder', about: 'node' };
 
 const PROTOCOL_NAME = dynamicValueNameFor({
   kind: 'contextualAttribute',
@@ -47,7 +42,7 @@ const rule = (fields: Fields) => ({
   direction: 'asc',
   ...fields,
 });
-const byOrder = rule({ function: ORDER });
+const byOrder = rule({ contextual: 'existingOrder' });
 const byOther = rule({ function: OTHER });
 
 const HAS_SECRET = testId('has secret');
@@ -268,18 +263,12 @@ const byProperty = (type: StageType, property: string) =>
 
 describe('a sort rule by Existing order', () => {
   it.each(Object.keys(STAGES) as StageType[])('is accepted on a %s', (type) => {
-    expect(problemsWith(type, [byOrder], { [ORDER]: EXISTING_ORDER })).toEqual(
-      [],
-    );
-    expect(
-      problemsWith(type, [{ ...byOrder, direction: 'desc' }], {
-        [ORDER]: EXISTING_ORDER,
-      }),
-    ).toEqual([]);
+    expect(problemsWith(type, [byOrder])).toEqual([]);
+    expect(problemsWith(type, [{ ...byOrder, direction: 'desc' }])).toEqual([]);
   });
 
   it.each(Object.keys(STAGES) as StageType[])(
-    'names nothing but the function and a direction on a %s',
+    'names nothing but the contextual attribute and a direction on a %s',
     (type) => {
       const { direction: _direction, ...undirected } = byOrder;
       for (const refused of [
@@ -289,11 +278,9 @@ describe('a sort rule by Existing order', () => {
         { ...undirected, order: ['a'] },
         undirected,
       ]) {
-        expect(
-          problemsWith(type, [refused], { [ORDER]: EXISTING_ORDER }).map(
-            ({ path }) => path,
-          ),
-        ).toEqual([`${STAGES[type].path}.0`]);
+        expect(problemsWith(type, [refused]).map(({ path }) => path)).toEqual([
+          `${STAGES[type].path}.0`,
+        ]);
       }
     },
   );
@@ -315,27 +302,10 @@ describe('a sort rule by Existing order', () => {
       ).toContain(message);
     },
   );
-
-  it('is refused about another node than the one that is sorted', () => {
-    for (const type of ['OrdinalBin', 'NameGeneratorRoster'] as const) {
-      expect(
-        problemsWith(type, [byOrder], {
-          [ORDER]: { ...EXISTING_ORDER, about: 'dyadSource' },
-        }),
-      ).toEqual([
-        {
-          path: `${STAGES[type].path}.0.function`,
-          message:
-            'A sort rule can use only a function that reads a value of the node that is sorted, and otherwise only values of the ego or of the interview. This is not true of the "Existing order" function in this sort rule.',
-        },
-      ]);
-    }
-  });
 });
 
 describe('a sort rule by a function', () => {
   it.each([
-    ['Node number', { function: 'nodeNumber', about: 'node' }],
     ['Number of edges', { function: 'numberOfEdges', about: 'node' }],
     [
       'Number of edges, of one type',
@@ -374,7 +344,8 @@ describe('a sort rule by a function', () => {
   });
 
   it.each([
-    ['Today’s date', { function: 'today' }],
+    ['Years since', { function: 'yearsSince', date: { date: '2000-01-01' } }],
+    ['Number of edges', { function: 'numberOfEdges', about: 'dyadSource' }],
     [
       'Number of nodes',
       { function: 'numberOfNodes', nodeType: testTypeId('person') },
@@ -395,7 +366,7 @@ describe('a sort rule by a function', () => {
   });
 
   it('is refused for a function that the stage does not have', () => {
-    for (const type of ['Sociogram', 'NameGeneratorRoster'] as const) {
+    for (const type of NODE_STAGES) {
       expect(problemsWith(type, [byOther])).toEqual([
         {
           path: `${STAGES[type].path}.0.function`,
@@ -516,24 +487,24 @@ describe('a sort rule by a dynamic attribute', () => {
 describe('a sort rule about the rows of a data file', () => {
   it('accepts a mapped attribute and Existing order together', () => {
     expect(
-      problemsWith(
-        'NameGeneratorRoster',
-        [rule({ id: testId('by name'), property: 'name' }), byOrder],
-        { [ORDER]: EXISTING_ORDER },
-      ),
+      problemsWith('NameGeneratorRoster', [
+        rule({ id: testId('by name'), property: 'name' }),
+        byOrder,
+      ]),
     ).toEqual([]);
   });
 
   it.each([
-    ['Node number', { function: 'nodeNumber', about: 'node' }],
     ['Number of edges', { function: 'numberOfEdges', about: 'node' }],
-  ])('refuses every other function, such as %s', (name, use) => {
+    ['Initials', { function: 'initials', from: { value: node('name') } }],
+  ])('refuses every function, such as %s', (_name, use) => {
     expect(
       problemsWith('NameGeneratorRoster', [byOther], { [OTHER]: use }),
     ).toEqual([
       {
-        path: `${STAGES.NameGeneratorRoster.path}.0.function`,
-        message: `The rows of a data file can be sorted by an attribute that a column is mapped to, or by "Existing order", and not by the "${name}" function.`,
+        path: `${STAGES.NameGeneratorRoster.path}.0`,
+        message:
+          'A sort rule of a roster must name either an attribute or "Existing order", and give a direction ("asc" or "desc").',
       },
     ]);
   });
@@ -546,119 +517,6 @@ describe('a sort rule about the rows of a data file', () => {
         path: `${STAGES.NameGeneratorRoster.path}.0.property`,
         message:
           'The rows of a data file cannot be sorted by the dynamic attribute "As text", because the file does not contain its values. Sort by an attribute that a column is mapped to, or by "Existing order".',
-      },
-    ]);
-  });
-});
-
-describe('Existing order outside a sort rule', () => {
-  const functions = { [ORDER]: EXISTING_ORDER };
-  const only = 'The "Existing order" function can only be used in a sort rule.';
-  const declared = {
-    path: `stages.0.functions.${ORDER}.function`,
-    message: only,
-  };
-  const functionRule = {
-    type: 'function',
-    id: testId('function rule'),
-    options: { function: ORDER, operator: 'GREATER_THAN', value: 1 },
-  };
-  const { stage: ordinalBin } = STAGES.OrdinalBin;
-  const problemsOfStage = (stage: Fields) => problemsOf(protocolWith(stage));
-
-  it('is accepted when nothing uses it', () => {
-    expect(problemsOfStage({ ...ordinalBin([]), functions })).toEqual([]);
-    // Also where no string of the stage refers to a node.
-    expect(
-      problemsOfStage({
-        ...NAME_GENERATOR,
-        functions: { [ORDER]: { ...EXISTING_ORDER, about: 'focal' } },
-      }),
-    ).toEqual([]);
-  });
-
-  it('is refused in text, also when a sort rule uses it too', () => {
-    const [prompt] = ordinalBin([byOrder]).prompts;
-    expect(
-      problemsOfStage({
-        ...ordinalBin([]),
-        functions,
-        prompts: [
-          { ...prompt, text: localized(`Place {${functionName(ORDER)}}`) },
-        ],
-      }),
-    ).toContainEqual(declared);
-  });
-
-  it('is refused in a condition', () => {
-    const CONDITION = testId('late');
-    const [prompt] = ordinalBin([]).prompts;
-    expect(
-      problemsOfStage({
-        ...ordinalBin([]),
-        functions,
-        conditions: {
-          [CONDITION]: { about: 'node', rules: [functionRule] },
-        },
-        prompts: [
-          {
-            ...prompt,
-            text: localized(
-              `{${conditionName(CONDITION)}, select, true {Late} other {Early}}`,
-            ),
-          },
-        ],
-      }),
-    ).toContainEqual(declared);
-  });
-
-  it('is refused in a filter and in skip logic', () => {
-    expect(
-      problemsOfStage({
-        ...ordinalBin([]),
-        functions,
-        filter: { rules: [functionRule] },
-      }),
-    ).toEqual([declared]);
-    expect(
-      problemsOfStage({
-        ...ordinalBin([]),
-        functions,
-        skipLogic: { action: 'SKIP', filter: { rules: [functionRule] } },
-      }),
-    ).toContainEqual(declared);
-  });
-
-  it('is refused in the definitions of the codebook', () => {
-    const path = `codebook.node.${testTypeId('person')}.functions.${ORDER}.function`;
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            functions,
-            dynamicAttributes: {
-              [DYNAMIC.number]: {
-                name: 'Position',
-                type: 'number',
-                value: { value: functionName(ORDER) },
-              },
-            },
-          },
-        }),
-      ),
-    ).toEqual([{ path, message: only }]);
-  });
-
-  it('is refused as a parameter of another function, also in a sort rule', () => {
-    const adding = {
-      [ORDER]: EXISTING_ORDER,
-      [OTHER]: sumOf(functionName(ORDER)),
-    };
-    expect(problemsWith('OrdinalBin', [byOther], adding)).toEqual([
-      {
-        path: `stages.0.functions.${OTHER}.values.0.value`,
-        message:
-          'The "Add" function cannot use the result of the "Existing order" function, which can only be used in a sort rule.',
       },
     ]);
   });
@@ -691,17 +549,12 @@ describe('the sort rules of a stage', () => {
     }
   });
 
-  it('can use every function on nodes that reads them, and only Existing order on a data file', () => {
+  it('can use a function that reads the node on nodes, and none on a data file', () => {
     const roles = new Set(['node', 'ego'] as const);
-    expect(
-      FUNCTION_KINDS.filter((kind) =>
-        sortSiteAllowsFunction('nodes', kind, roles),
-      ),
-    ).toEqual([...FUNCTION_KINDS]);
-    expect(
-      FUNCTION_KINDS.filter((kind) =>
-        sortSiteAllowsFunction('dataFile', kind, roles),
-      ),
-    ).toEqual(['existingOrder']);
+    expect(sortSiteAllowsFunction('nodes', roles)).toBe(true);
+    expect(sortSiteAllowsFunction('nodes', new Set(['ego'] as const))).toBe(
+      false,
+    );
+    expect(sortSiteAllowsFunction('dataFile', roles)).toBe(false);
   });
 });

@@ -32,7 +32,7 @@ const WAVE = testId('wave');
 const attribute = (role: 'node' | 'edge' | 'ego', variable: string) =>
   attributeName(role, testVariableId(variable));
 
-const TODAY = testId('today');
+const YEARS = testId('years');
 const WAVE_SUM = testId('wave sum');
 const EGO_SUM = testId('ego sum');
 const NODE_SUM = testId('node sum');
@@ -43,7 +43,7 @@ const NUMBER_OF_EDGES = testId('number of edges');
 
 /** The stage's functions, by the roles whose values they read. */
 const FUNCTIONS: Readonly<Record<string, Rule>> = {
-  [TODAY]: { function: 'today' },
+  [YEARS]: { function: 'yearsSince', date: { date: '2000-01-01' } },
   [WAVE_SUM]: sumOf(interviewDynamicAttributeName(WAVE)),
   [EGO_SUM]: sumOf(attribute('ego', 'egoAge')),
   [NODE_SUM]: sumOf(attribute('node', 'age')),
@@ -77,7 +77,7 @@ const RULES = {
   'participant': rule('ego', { attribute: 'egoAge' }),
   'participant dynamic attribute': rule('ego', { attribute: EGO_DYNAMIC }),
   'interview': rule('interview', { attribute: WAVE }),
-  'function of today': functionRule(TODAY),
+  'function of a fixed date': functionRule(YEARS),
   'function of the interview': functionRule(WAVE_SUM),
   'function of the participant': functionRule(EGO_SUM),
   'function of a node': functionRule(NODE_SUM),
@@ -115,7 +115,7 @@ const ACCEPTED: Readonly<Record<RuleSite, readonly RuleKind[]>> = {
     'participant',
     'participant dynamic attribute',
     'interview',
-    'function of today',
+    'function of a fixed date',
     'function of the interview',
     'function of the participant',
   ],
@@ -129,7 +129,7 @@ const ACCEPTED: Readonly<Record<RuleSite, readonly RuleKind[]>> = {
     'participant',
     'participant dynamic attribute',
     'interview',
-    'function of today',
+    'function of a fixed date',
     'function of the interview',
     'function of the participant',
     'function of a node',

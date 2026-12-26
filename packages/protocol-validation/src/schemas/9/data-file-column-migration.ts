@@ -23,8 +23,8 @@ import { removeRules } from './rule-removal.ts';
 
 /**
  * The property by which a schema 8 sort rule sorts items in the order in which
- * they already are, rather than by an attribute. Schema 9 has the function
- * "Existing order" instead (`existingOrderSortRules`).
+ * they already are, rather than by an attribute. Schema 9 has the contextual
+ * attribute "Existing order" instead (`existingOrderSortRules`).
  */
 export const SCHEMA_8_EXISTING_ORDER = '*';
 

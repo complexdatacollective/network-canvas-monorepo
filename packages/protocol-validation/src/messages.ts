@@ -366,15 +366,6 @@ export const functionMessages = {
       },
     },
   },
-  nodeNumber: {
-    name: defineMessage({
-      id: 'protocolValidation.functions.nodeNumber.name',
-      defaultMessage: 'Node number',
-      description:
-        'Name of a function that researchers insert into wording in Architect. It shows the position of a node among the nodes of its type, in the order in which they were added.',
-    }),
-    parameters: {},
-  },
   numberOfNodes: {
     name: defineMessage({
       id: 'protocolValidation.functions.numberOfNodes.name',
@@ -656,24 +647,6 @@ export const functionMessages = {
         }),
       },
     },
-  },
-  today: {
-    name: defineMessage({
-      id: 'protocolValidation.functions.today.name',
-      defaultMessage: 'Today’s date',
-      description:
-        'Name of a function that researchers insert into wording in Architect, compare in a rule, or use as the value of a dynamic attribute. It gives the date of the current day.',
-    }),
-    parameters: {},
-  },
-  existingOrder: {
-    name: defineMessage({
-      id: 'protocolValidation.functions.existingOrder.name',
-      defaultMessage: 'Existing order',
-      description:
-        'Name of a function that researchers choose in Architect as the value by which a list is sorted. It is the order in which the items of the list already are: the order in which the nodes were added to the interview, or the order of the rows in a data file.',
-    }),
-    parameters: {},
   },
 } satisfies { [K in FunctionKind]: FunctionMessages<K> };
 

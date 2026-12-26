@@ -4,12 +4,9 @@ import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 
 type Fields = Record<string, unknown>;
-
-const EXISTING_ORDER = testId('existing order');
 
 // The base protocol, whose second stage is a Sociogram, showing people and
 // colleagues, each with a boolean attribute (venues are not shown), with the Sociogram's prompts and
@@ -52,9 +49,6 @@ const issuesOf = (prompts: Fields[], knows: Fields = {}) => {
       {
         ...stage,
         subject: { entity: 'node', types: ['person', 'colleague'] },
-        functions: {
-          [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
-        },
         prompts: prompts.map((fields, index) => ({
           id: testId(`prompt ${index}`),
           text: localized(`Prompt ${index}`),
@@ -81,7 +75,7 @@ const sortRule = (type: string, property: string) => ({
 
 const nodeTypeRule = (order: string[], name = 'node type') => ({
   id: testId(`sort ${name}`),
-  property: NODE_TYPE_SORT_KEY,
+  contextual: 'nodeType',
   order,
 });
 
@@ -101,7 +95,7 @@ describe('a Sociogram showing several node types', () => {
             },
             {
               id: testId('sort existing order'),
-              function: EXISTING_ORDER,
+              contextual: 'existingOrder',
               direction: 'desc',
             },
           ],
@@ -219,19 +213,11 @@ describe('a Sociogram showing several node types', () => {
   });
 
   it('rejects a rule by node type that names a node type', () => {
-    for (const rule of [
-      { ...nodeTypeRule(['person']), type: 'person' },
-      sortRule('person', NODE_TYPE_SORT_KEY),
-    ]) {
-      expect(issuesOf([{ sortOrder: [rule] }])).toEqual([
-        {
-          path: 'stages.1.prompts.0.sortOrder.0.type',
-          code: 'custom',
-          message:
-            'A sort rule by node type applies to every node, so it cannot name a node type.',
-        },
-      ]);
-    }
+    expect(
+      issuesOf([
+        { sortOrder: [{ ...nodeTypeRule(['person']), type: 'person' }] },
+      ]).map(({ path }) => path),
+    ).toEqual(['stages.1.prompts.0.sortOrder.0']);
   });
 
   it('rejects a prompt whose created edge type allows no pair among the stage types', () => {

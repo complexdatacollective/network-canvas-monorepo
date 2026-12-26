@@ -42,7 +42,6 @@ import {
 import { isPresenceOperator } from './filters/filter.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { convertFormsToDocuments } from './form-document-migration.ts';
-import { createFunctionId, type FunctionUse } from './functions.ts';
 import { combineInformationContent } from './information-content-migration.ts';
 import {
   moveLayoutVariablesToLayouts,
@@ -852,25 +851,17 @@ const sociogramPromptInteractions = (protocol: unknown) => {
   }
 };
 
-const EXISTING_ORDER: FunctionUse = {
-  function: 'existingOrder',
-  about: 'node',
-};
-
 /**
- * In schema 9 the order in which items already are is the function "Existing
- * order", and a sort rule names a use of it that its stage declares. So each
- * sort rule by the schema 8 key for that order names a use of its own, and
- * keeps its direction. Runs after the columns of data files are mapped, which
- * reads the key, and after a Sociogram is split, so that each part declares only
- * the functions that its own rules use.
+ * In schema 9 the order in which items already are is the contextual attribute
+ * "Existing order". So each sort rule by the schema 8 key for that order sorts by
+ * it, and keeps its direction. Runs after the columns of data files are mapped,
+ * which reads the key.
  */
 const existingOrderSortRules = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
   if (!Array.isArray(stages)) return;
   for (const stage of stages) {
     if (!isRecord(stage)) continue;
-    const functions: Record<string, FunctionUse> = {};
     const convert = (container: unknown, key: string) => {
       if (!isRecord(container)) return;
       const rules = container[key];
@@ -880,9 +871,7 @@ const existingOrderSortRules = (protocol: unknown) => {
           return rule;
         }
         const { property: _property, ...rest } = rule;
-        const id = createFunctionId();
-        functions[id] = { ...EXISTING_ORDER };
-        return { ...rest, function: id };
+        return { ...rest, contextual: 'existingOrder' };
       });
     };
     for (const prompt of Array.isArray(stage.prompts) ? stage.prompts : []) {
@@ -899,19 +888,20 @@ const existingOrderSortRules = (protocol: unknown) => {
     if (stage.type === 'NameGeneratorRoster') {
       convert(stage.sortOptions, 'sortOrder');
     }
-    if (Object.keys(functions).length > 0) stage.functions = functions;
   }
 };
 
 /**
  * A schema 9 sort rule about an attribute names the node type that the
  * attribute belongs to, which is the schema 8 stage's one node type. A rule
- * by a function applies to every node, so it names no type.
+ * by "Existing order" applies to every node, so it names no type.
  */
 const withSortRuleNodeType = (rule: unknown, nodeType: string): unknown => {
   if (!isRecord(rule)) return rule;
   const id = createProtocolObjectId();
-  return 'function' in rule ? { ...rule, id } : { ...rule, id, type: nodeType };
+  return 'contextual' in rule
+    ? { ...rule, id }
+    : { ...rule, id, type: nodeType };
 };
 
 /**
@@ -1692,7 +1682,7 @@ const migrateDocument = (
   moveLayoutVariablesToLayouts(migrated, schema8Names);
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
-  // After `mapDataFileColumns` and `splitSociogramsByLayout`.
+  // After `mapDataFileColumns`.
   existingOrderSortRules(migrated);
   sociogramSortRulesGainNodeType(migrated);
   censusPromptsGainNodeTypes(migrated);

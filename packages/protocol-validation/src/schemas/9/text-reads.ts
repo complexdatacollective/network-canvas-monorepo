@@ -510,7 +510,6 @@ export const networkReadThrough = (
     }
     if (parsed.kind === 'function') {
       const use = readOwnProperty(functions, parsed.id);
-      nodeOrder ||= use?.function === 'nodeNumber';
       if (use?.function === 'numberOfNodes') countedTypes.add(use.nodeType);
       if (use?.function === 'numberOfEdges') {
         edges = true;

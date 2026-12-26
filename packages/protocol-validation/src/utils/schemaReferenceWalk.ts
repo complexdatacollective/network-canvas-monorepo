@@ -565,10 +565,6 @@ const walkString = (
   if (typeof value !== 'string') return [];
   const attributeDescriptor = plan.attribute;
   if (attributeDescriptor) {
-    // A magic key (the `'@type'` sort property) occupies a
-    // reference site without being one. Emitting a hit would put it in every
-    // usage index as a variable id that no codebook can ever contain.
-    if (attributeDescriptor.ignoreValues?.includes(value)) return [];
     if (
       attributeDescriptor.dynamicAttributes === true &&
       ctx.dynamicAttributeOwners.has(value)

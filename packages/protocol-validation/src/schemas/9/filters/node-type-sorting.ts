@@ -7,8 +7,8 @@ type SortingIssue = { path: (string | number)[]; message: string };
  * The problems with a sort order over several node types: a rule about an
  * attribute must be about one of `nodeTypes`, and a rule that sorts by node
  * type may list only `nodeTypes`, each once. A rule by a function, by the node
- * number or by the existing order names no node type. `nodeTypes` are the stage's node
- * types unless `notAmong` says what they are instead: the clause that follows
+ * number or by the existing order names no node type. `nodeTypes` are the
+ * stage's node types unless `notAmong` says what they are instead: the clause that follows
  * "which" in a message about a type outside them.
  */
 export const findNodeTypeSortingProblems = ({
@@ -39,9 +39,8 @@ export const findNodeTypeSortingProblems = ({
             },
           ];
     }
-    if (!('order' in rule)) return [];
+    if (!('contextual' in rule) || rule.contextual !== 'nodeType') return [];
     if (
-      'contextual' in rule &&
       contextualSortRefusal('nodes', rule.contextual, nodeTypes) !== undefined
     ) {
       return [

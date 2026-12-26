@@ -1007,7 +1007,7 @@ describe('dynamic values in stage text', () => {
       ]);
     });
 
-    it('counts a label, a condition or an interview attribute as a use of no attribute', () => {
+    it('counts a label, a condition or a contextual attribute as a use of no attribute', () => {
       const protocol = askingInAlterForm(
         `{${labelOf('node')}} {interviewId} {${conditionName(testId('c'))}, select, true {Yes} other {No}}`,
       );
@@ -1026,7 +1026,7 @@ describe('dynamic values in stage text', () => {
     const allSites = schemaDynamicValueSites();
     // The sites outside stages are the Label of each node type, which shows
     // values about the node that it is on, and every interface text, which
-    // shows the interview attributes and its own contextual values.
+    // shows the attributes of the interview and its own contextual values.
     const sites = allSites.filter((site) => site.startsWith('stages '));
     const interfaceText = allSites.filter((site) =>
       site.startsWith('interfaceText.'),
@@ -1180,8 +1180,8 @@ describe('what a node type’s label can show', () => {
           },
         },
         functions: {
-          [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
-          [PAIR_NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+          [NODE_NUMBER]: { function: 'numberOfEdges', about: 'node' },
+          [PAIR_NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' },
           [INITIALS]: {
             function: 'initials',
             from: {
@@ -1331,7 +1331,7 @@ describe('what a node type’s label can show', () => {
     expect(statusOf({ kind: 'function', id: NODE_NUMBER })).toEqual({
       status: 'available',
       argument: {
-        description: 'the "Node number" function',
+        description: 'the "Number of edges" function',
         cases: [],
         numeric: true,
         optional: false,
@@ -1533,7 +1533,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     expect(statusOf(testId('gone'))).toBe('unknown');
   });
 
-  it('always has today’s date, but not always a result of a calculation', () => {
+  it('always has a number of nodes, but not always a result of a calculation', () => {
     const optionalOf = (use: FunctionUse) => {
       const status = dynamicValueStatus(
         { kind: 'function', id: FIND_NAME },
@@ -1543,13 +1543,15 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         ? status.argument.optional
         : undefined;
     };
-    expect(optionalOf({ function: 'today' })).toBe(false);
+    expect(
+      optionalOf({ function: 'numberOfNodes', nodeType: testTypeId('person') }),
+    ).toBe(false);
     expect(
       optionalOf({ function: 'add', values: [{ number: 1 }, { number: 2 }] }),
     ).toBe(true);
   });
 
-  it('shows a function read on a node of the pair, and every interview attribute', () => {
+  it('shows a function read on a node of the pair, and every contextual attribute of the interview', () => {
     expect(
       dynamicValueStatus({ kind: 'function', id: FIND_NAME }, context),
     ).toMatchObject({
@@ -1632,7 +1634,7 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
           about: 'node',
           search: { text: 'name' },
         },
-        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+        [NUMBER]: { function: 'numberOfEdges', about: 'node' },
       },
       dynamicAttributesFor: () => ({
         [testId('pronoun')]: { name: 'Pronoun', type: 'datetime' },
@@ -1690,13 +1692,13 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
       absentRoles: new Set<DynamicValueRole>(['node']),
       variablesFor: () => ({}),
       functions: {
-        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+        [NUMBER]: { function: 'numberOfEdges', about: 'node' },
         [COUNT]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
         [EDGES]: { function: 'numberOfEdges', about: 'node' },
         [OWN_EDGES]: { function: 'numberOfEdges', about: 'dyadSource' },
       },
     };
-    for (const id of [NUMBER, EDGES]) {
+    for (const id of [EDGES]) {
       expect(
         dynamicValueStatus({ kind: 'function', id }, placing),
       ).toMatchObject({

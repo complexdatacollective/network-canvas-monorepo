@@ -509,7 +509,6 @@ export {
   type FunctionUse,
   FunctionUseSchema,
   isFunctionKind,
-  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from './schemas/9/functions.ts';

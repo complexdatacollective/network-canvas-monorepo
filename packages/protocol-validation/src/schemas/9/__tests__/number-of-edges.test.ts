@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '../../../__tests__/testIds.ts';
 import {
+  attributeName,
   conditionName,
   formOf,
   functionName,
@@ -291,10 +292,10 @@ describe('the comparisons with the other nodes of the type', () => {
 
   it('are operators of Number of edges, and of no other function', () => {
     expect(functionRuleOperators('numberOfEdges')).toEqual([
-      ...functionRuleOperators('nodeNumber'),
+      ...functionRuleOperators('numberOfNodes'),
       ...COMPARISONS,
     ]);
-    expect(functionRuleOperators('nodeNumber')).toContain('GREATER_THAN');
+    expect(functionRuleOperators('numberOfNodes')).toContain('GREATER_THAN');
     expect(functionRuleOperators('findAttribute')).toContain('CONTAINS');
     expect(functionRuleOperators('findAttribute')).not.toContain(
       'GREATER_THAN',
@@ -321,7 +322,14 @@ describe('the comparisons with the other nodes of the type', () => {
       }),
     );
   const REFUSED = [
-    ['nodeNumber', { function: 'nodeNumber', about: 'node' }],
+    [
+      'subtract',
+      {
+        function: 'subtract',
+        from: { value: attributeName('node', testVariableId('age')) },
+        subtract: { number: 1 },
+      },
+    ],
     [
       'add',
       {

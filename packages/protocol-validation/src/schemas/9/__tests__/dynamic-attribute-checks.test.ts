@@ -132,17 +132,21 @@ const READABLE: Readonly<Record<OwnerKind, readonly string[]>> = {
  */
 const protocolReading = (owner: OwnerKind, value: string) => {
   const readable = (kind: OwnerKind) => ({
-    [testId(`${SOURCE} ${kind}`)]: reading(
-      functionName(FUNCTION),
-      'datetime',
-      `Of ${kind}`,
-    ),
+    [testId(`${SOURCE} ${kind}`)]: reading('today', 'datetime', `Of ${kind}`),
   });
   const definition = (kind: OwnerKind): Definition => ({
-    functions: { [FUNCTION]: { function: 'today' } },
+    functions: {
+      [FUNCTION]: { function: 'yearsSince', date: { value: 'today' } },
+    },
     dynamicAttributes: {
       ...readable(kind),
-      ...(kind === owner && { [DYNAMIC]: reading(value, 'datetime') }),
+      ...(kind === owner && {
+        [DYNAMIC]: reading(
+          value,
+          // No function gives a date.
+          value === functionName(FUNCTION) ? 'number' : 'datetime',
+        ),
+      }),
     },
   });
   return protocolWithDefinitions({
@@ -481,9 +485,8 @@ describe('the options of a dynamic attribute', () => {
     },
   });
   const wave = {
-    functions: { [FUNCTION]: { function: 'today' } },
     dynamicAttributes: {
-      [WAVE]: reading(functionName(FUNCTION), 'datetime', 'Wave'),
+      [WAVE]: reading('today', 'datetime', 'Wave'),
     },
   };
   const protocolOf = (owner: OwnerKind, second: string) => {

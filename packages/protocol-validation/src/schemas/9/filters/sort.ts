@@ -23,13 +23,6 @@ const REPLACED_SORT_KEY = '*';
 const REPLACED_SORT_KEY_MESSAGE =
   'A sort rule cannot use "*". To sort by the order in which the nodes were added, or by the order of the rows in a data file, use "Existing order".';
 
-/**
- * The magic sort property meaning "the node's type" rather than any
- * attribute, legal in a sort order over several node types. Codebook
- * variable ids are UUIDs, so it can never name a variable.
- */
-export const NODE_TYPE_SORT_KEY = '@type';
-
 const SortDirectionSchema = z.enum(['asc', 'desc']);
 
 /**
@@ -37,7 +30,7 @@ const SortDirectionSchema = z.enum(['asc', 'desc']);
  * declares, named by its id, as in a filter rule. It names no node type,
  * because it applies to every node, and gives only a direction, because no
  * function returns an option. Which functions can be used is not decided here
- * (`SORT_SITES`).
+ * (`sortSiteAllowsFunction`).
  */
 const FunctionSortRuleSchema = z.strictObject({
   id: protocolObjectId('sortRule'),
@@ -184,14 +177,8 @@ const replacedSortKeys = (rules: readonly AnySortRule[]): SortOrderIssue[] =>
 const duplicateOrderValues = (
   rules: readonly AnySortRule[],
 ): SortOrderIssue[] =>
-  rules.flatMap(({ property, contextual, order }, ruleIndex) => {
-    if (
-      order === undefined ||
-      property === NODE_TYPE_SORT_KEY ||
-      contextual !== undefined
-    ) {
-      return [];
-    }
+  rules.flatMap(({ contextual, order }, ruleIndex) => {
+    if (order === undefined || contextual !== undefined) return [];
     const seen = new Set<string>();
     return order.flatMap((value, index): SortOrderIssue[] => {
       const key = String(value);
@@ -221,14 +208,6 @@ export const SortOrderSchema = z
       [...replacedSortKeys(rules), ...duplicateOrderValues(rules)],
       ctx,
     );
-    rules.forEach((rule, index) => {
-      if (!('property' in rule) || rule.property !== NODE_TYPE_SORT_KEY) return;
-      ctx.addIssue({
-        code: 'custom' as const,
-        path: [index, 'property'],
-        message: ONE_NODE_TYPE_MESSAGE,
-      });
-    });
   });
 
 export type SortOrder = z.infer<typeof SortOrderSchema>;
@@ -237,7 +216,6 @@ const typedSortProperty = entityAttributeReference({
   subject: { sibling: 'type', entity: 'node' },
   existence: 'unchecked',
   dynamicAttributes: true,
-  ignoreValues: [NODE_TYPE_SORT_KEY],
 });
 
 const sortRuleNodeType = entityTypeReference({ entity: 'node' });
@@ -263,11 +241,6 @@ export const NodeTypeSortRuleSchema = z.union(
       order: SortValueOrderSchema,
     }),
     FunctionSortRuleSchema,
-    z.strictObject({
-      id: protocolObjectId('sortRule'),
-      property: z.literal(NODE_TYPE_SORT_KEY),
-      order: z.array(entityTypeReference({ entity: 'node' })),
-    }),
     ContextualSortRuleSchema,
     ContextualNodeTypeSortRuleSchema,
   ],
@@ -290,19 +263,7 @@ export const NodeTypeSortOrderSchema = z
     );
     let nodeTypeRules = 0;
     rules.forEach((rule, index) => {
-      const byNodeType =
-        'contextual' in rule
-          ? rule.contextual === 'nodeType'
-          : 'property' in rule && rule.property === NODE_TYPE_SORT_KEY;
-      if (!byNodeType) return;
-      if ('type' in rule) {
-        ctx.addIssue({
-          code: 'custom' as const,
-          path: [index, 'type'],
-          message:
-            'A sort rule by node type applies to every node, so it cannot name a node type.',
-        });
-      }
+      if (!('contextual' in rule) || rule.contextual !== 'nodeType') return;
       nodeTypeRules += 1;
       if (nodeTypeRules > 1) {
         ctx.addIssue({
@@ -334,7 +295,6 @@ export const RosterSortOrderSchema = z
           }),
           direction: SortDirectionSchema,
         }),
-        FunctionSortRuleSchema,
         ContextualSortRuleSchema,
       ],
       {

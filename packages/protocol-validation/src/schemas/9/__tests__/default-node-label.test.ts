@@ -90,7 +90,7 @@ describe('withDefaultNodeLabel', () => {
         },
       },
       functions: {
-        [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+        [OWN_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
       },
     };
     expect(withDefaultNodeLabel(own)).toEqual({
@@ -103,7 +103,7 @@ describe('withDefaultNodeLabel', () => {
 });
 
 describe('the fixed definitions of the starting label', () => {
-  it('bind each argument of its wording to a condition or a function about the node', () => {
+  it('bind each argument of its wording to a condition, a function or a contextual attribute of the node', () => {
     const { conditions, functions } = DEFAULT_NODE_LABEL;
     const comparedBy = (name: string) => {
       const condition = Object.entries(conditions).find(
@@ -140,10 +140,7 @@ describe('the fixed definitions of the starting label', () => {
       function: find('label'),
     });
     expect(functionNamed(argumentNames.label)).toEqual(find('label'));
-    expect(functionNamed(argumentNames.number)).toEqual({
-      function: 'nodeNumber',
-      about: 'node',
-    });
+    expect(argumentNames.number).toBe('node_number');
   });
 });
 
@@ -186,7 +183,7 @@ describe('defaultNodeLabelWording', () => {
 describe('nodeLabelDefinition', () => {
   it('reads the label with the node type’s conditions and functions', () => {
     const functions = {
-      [OWN_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+      [OWN_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
     } as const;
     expect(
       nodeLabelDefinition({ label: { en: 'Someone' }, functions }),

@@ -252,11 +252,6 @@ const functionReads = (
       }
       break;
     }
-    case 'nodeNumber':
-      if (nodeType !== undefined) {
-        reads.push({ ...read, kind: 'nodeNumber', type: nodeType });
-      }
-      break;
     case 'numberOfNodes':
       reads.push({ ...read, kind: 'nodeCount', type: use.nodeType });
       break;
@@ -270,7 +265,6 @@ const functionReads = (
         });
       }
       break;
-    case 'today':
     case 'yearsSince':
       reads.push({ ...read, kind: 'today' });
       break;
@@ -281,8 +275,6 @@ const functionReads = (
     case 'multiply':
     case 'divide':
     case 'average':
-    // No definition of the codebook can use it (`sortOnly`).
-    case 'existingOrder':
       break;
   }
   return reads;

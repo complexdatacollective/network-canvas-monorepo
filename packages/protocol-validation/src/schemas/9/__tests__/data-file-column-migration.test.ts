@@ -230,10 +230,9 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
         'variable',
       ]),
     ).toBe('email');
-    const [order] = Object.keys(recordAt(migratedRoster, ['functions']));
     expect(valueAt(migratedRoster, ['sortOptions', 'sortOrder'])).toMatchObject(
       [
-        { function: order, direction: 'desc' },
+        { contextual: 'existingOrder', direction: 'desc' },
         { property: 'nickname', direction: 'asc' },
       ],
     );
@@ -309,10 +308,9 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
       expect(
         valueAt(migratedRoster, ['sortOptions', 'sortableProperties']),
       ).toEqual([]);
-      const [order] = Object.keys(recordAt(migratedRoster, ['functions']));
       expect(
         valueAt(migratedRoster, ['sortOptions', 'sortOrder']),
-      ).toMatchObject([{ function: order, direction: 'desc' }]);
+      ).toMatchObject([{ contextual: 'existingOrder', direction: 'desc' }]);
     },
   );
 

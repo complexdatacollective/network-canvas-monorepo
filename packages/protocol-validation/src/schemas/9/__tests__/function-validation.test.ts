@@ -94,7 +94,7 @@ describe('the functions of a node type', () => {
         protocolWithDefinitions({
           person: {
             functions: {
-              [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+              [FUNCTION]: { function: 'numberOfEdges', about: 'dyadSource' },
             },
             dynamicAttributes: reading(functionName(FUNCTION), 'number'),
           },
@@ -103,7 +103,7 @@ describe('the functions of a node type', () => {
     ).toContainEqual({
       path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'about'),
       message:
-        'In a node type’s label and dynamic attributes, the "Node number" function must be about the node that they describe.',
+        'In a node type’s label and dynamic attributes, the "Number of edges" function must be about the node that they describe.',
     });
   });
 
@@ -178,7 +178,7 @@ describe('the functions of a node type', () => {
           person: {
             functions: {
               [FUNCTION]: { function: 'initials', from: { value } },
-              [OTHER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+              [OTHER_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
             },
           },
         }),
@@ -281,7 +281,7 @@ describe('the functions of an edge type and of the participant', () => {
         protocolWithDefinitions({
           knows: {
             functions: {
-              [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+              [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
             },
           },
           ego: {
@@ -299,7 +299,7 @@ describe('the functions of an edge type and of the participant', () => {
       {
         path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
         message:
-          'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+          'The "Number of edges" function is about a node, so an edge type’s dynamic attributes cannot use it.',
       },
       {
         path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
@@ -311,7 +311,7 @@ describe('the functions of an edge type and of the participant', () => {
 
   it('refuses Node number in a dynamic attribute of an edge type and of the participant', () => {
     const numbered = {
-      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [FUNCTION]: { function: 'numberOfEdges', about: 'node' } },
       dynamicAttributes: reading(functionName(FUNCTION), 'number'),
     };
     const problems = problemsOf(
@@ -320,12 +320,12 @@ describe('the functions of an edge type and of the participant', () => {
     expect(problems).toContainEqual({
       path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
       message:
-        'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+        'The "Number of edges" function is about a node, so an edge type’s dynamic attributes cannot use it.',
     });
     expect(problems).toContainEqual({
       path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
       message:
-        'The "Node number" function is about a node, so the ego’s dynamic attributes cannot use it.',
+        'The "Number of edges" function is about a node, so the ego’s dynamic attributes cannot use it.',
     });
   });
 
@@ -359,7 +359,7 @@ describe('the functions of a stage', () => {
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
               functions: {
-                [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+                [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
               },
             }),
           ],
@@ -375,7 +375,7 @@ describe('the functions of a stage', () => {
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
               functions: {
-                [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+                [FUNCTION]: { function: 'numberOfEdges', about: 'dyadSource' },
               },
             }),
           ],
@@ -389,7 +389,7 @@ describe('the functions of a stage', () => {
       {
         path: at('stages', 0, 'functions', FUNCTION, 'about'),
         message:
-          'The "Node number" function is about the first node of the pair, but no wording on this stage refers to that node.',
+          'The "Number of edges" function is about the first node of the pair, but no wording on this stage refers to that node.',
       },
     ]);
   });
@@ -407,7 +407,7 @@ describe('the functions of a stage', () => {
           protocolWithDefinitions({
             stages: [
               nameGenerator('Name of person?', {
-                functions: { [FUNCTION]: { function: 'nodeNumber', about } },
+                functions: { [FUNCTION]: { function: 'numberOfEdges', about } },
               }),
             ],
           }),
@@ -492,7 +492,7 @@ describe('rules that compare a function', () => {
       problemsOf(
         protocolWithDefinitions({
           person: labelChoosingBy(ruleOn(FUNCTION, 'GREATER_THAN', 3), {
-            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
           }),
         }),
       ),
@@ -541,7 +541,7 @@ describe('rules that compare a function', () => {
       problemsOf(
         protocolWithDefinitions({
           person: labelChoosingBy(ruleOn(FUNCTION, 'EXACTLY', 'three'), {
-            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
           }),
         }),
       ),
@@ -549,7 +549,7 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.value`,
         message:
-          'This rule compares the result of the "Node number" function with a number, so the value that it compares with must be a number.',
+          'This rule compares the result of the "Number of edges" function with a number, so the value that it compares with must be a number.',
       },
     ]);
   });
@@ -1021,7 +1021,7 @@ describe('the values that a function’s parameters read', () => {
     expect(
       problemsOf(
         person({
-          [SHARED]: { function: 'nodeNumber', about: 'node' },
+          [SHARED]: { function: 'numberOfEdges', about: 'node' },
           [FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
           [OTHER_FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
         }),

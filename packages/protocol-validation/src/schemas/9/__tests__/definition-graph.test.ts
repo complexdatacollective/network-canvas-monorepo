@@ -352,8 +352,6 @@ describe('definitionReads', () => {
         function: 'yearsSince',
         date: { date: '2000-01-01' },
       },
-      [testId('today')]: { function: 'today' },
-      [testId('number')]: { function: 'nodeNumber', about: 'node' },
       [testId('count')]: { function: 'numberOfNodes', nodeType: PLACE },
       [testId('edges')]: { function: 'numberOfEdges', about: 'node' },
       [testId('knows')]: {
@@ -395,8 +393,6 @@ describe('definitionReads', () => {
     });
     expect(readsOf('years')).toEqual([attribute(BORN), { kind: 'today' }]);
     expect(readsOf('fixed-years')).toEqual([{ kind: 'today' }]);
-    expect(readsOf('today')).toEqual([{ kind: 'today' }]);
-    expect(readsOf('number')).toEqual([{ kind: 'nodeNumber', type: PERSON }]);
     expect(readsOf('count')).toEqual([{ kind: 'nodeCount', type: PLACE }]);
     expect(readsOf('edges')).toEqual([{ kind: 'edges' }]);
     expect(readsOf('knows')).toEqual([{ kind: 'edges', type: KNOWS }]);

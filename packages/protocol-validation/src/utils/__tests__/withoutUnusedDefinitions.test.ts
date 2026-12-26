@@ -382,8 +382,8 @@ describe('withoutUnusedTextDefinitions: functions', () => {
       about: 'node',
       search: { text: 'x' },
     },
-    [RULE_FUNCTION]: { function: 'nodeNumber', about: 'node' },
-    [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    [RULE_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
+    [UNUSED_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
   };
   const conditions = {
     [RULE_CONDITION]: {
@@ -427,8 +427,8 @@ describe('withoutUnusedTextDefinitions: functions', () => {
         },
       },
       [INPUT_FUNCTION]: functions[INPUT_FUNCTION],
-      [COUNTED]: { function: 'nodeNumber', about: 'node' },
-      [BEFORE]: { function: 'nodeNumber', about: 'node' },
+      [COUNTED]: { function: 'numberOfEdges', about: 'node' },
+      [BEFORE]: { function: 'numberOfEdges', about: 'node' },
     };
     const stage = egoForm({ en: showing(LETTERS) }, { functions: counting });
     const { [BEFORE]: _before, ...kept } = counting;
@@ -506,17 +506,17 @@ describe('withoutUnusedTextDefinitions: every place that uses a function', () =>
   ])(
     'keeps a function that only $where sorts by, with the function that it reads',
     ({ settings }) => {
-      const ORDER = testId('function-order');
+      const EDGES = testId('function-edges');
       const SUM = testId('function-sorting-sum');
       const uses = {
-        [ORDER]: { function: 'existingOrder', about: 'node' },
+        [EDGES]: { function: 'numberOfEdges', about: 'node' },
         [SUM]: {
           function: 'add',
           values: [{ number: 1 }, { value: functionName(USED) }],
         },
         ...functions,
       };
-      const sort = [ORDER, SUM].map((id) => ({
+      const sort = [EDGES, SUM].map((id) => ({
         id: testId(`sort by ${id}`),
         function: id,
         direction: 'asc',
@@ -644,7 +644,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
       conditions: { ...node.conditions, [UNREAD]: RULES },
       functions: {
         ...node.functions,
-        [UNREAD_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+        [UNREAD_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
       },
     };
     expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
@@ -659,7 +659,7 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
         en: `{${conditionName(CONDITION)}, select, true {No. {${functionName(FUNCTION)}}} other {Someone}}`,
       },
       conditions: { [CONDITION]: RULES },
-      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [FUNCTION]: { function: 'numberOfEdges', about: 'node' } },
     };
     expect(withoutUnusedTextDefinitions(own, ENGLISH)).toEqual(own);
     const { conditions: _c, functions: _f, ...rest } = own;

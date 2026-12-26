@@ -1,5 +1,3 @@
-import { readOwnProperty } from '@codaco/shared-consts';
-
 import { dynamicValueNamesIn } from '../../localization/dynamicValueMessages.ts';
 import {
   type DefinitionOwner,
@@ -28,7 +26,6 @@ import {
   functionParameterDefinition,
   type Functions,
   type FunctionUse,
-  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from './functions.ts';
@@ -65,12 +62,6 @@ const wrongTypeProblem = (use: FunctionUse, input: FunctionInput): string => {
   const value = VALUE_TYPE_NAMES[input.values];
   return `can only take ${value} as "${parameterLabelOf(use, input)}": an attribute, a dynamic attribute or a contextual attribute that contains ${value}, or the result of a function that gives ${value}`;
 };
-
-/** Why a function that only a sort rule can use (`isSortOnly`) is refused. */
-const sortOnlyProblem = (use: FunctionUse) => ({
-  key: 'function',
-  message: `${functionNamed(use)} can only be used in a sort rule.`,
-});
 
 /**
  * How the uses of functions of one owner are checked: `useProblem` is why the
@@ -172,14 +163,6 @@ const functionProblemsOf = ({
       }
       const parsed = parseDynamicValueName(input.name);
       if (parsed?.kind !== 'function') continue;
-      const read = readOwnProperty(functions, parsed.id);
-      if (read !== undefined && isSortOnly(read)) {
-        refuse(
-          input,
-          `${functionNamed(use)} cannot use the result of ${describeFunction(read)}, which can only be used in a sort rule.`,
-        );
-        continue;
-      }
       if (parameterOf.has(parsed.id)) {
         refuse(
           input,
@@ -217,7 +200,6 @@ const codebookUseProblem = (
   use: FunctionUse,
   { entity }: DefinitionOwner,
 ): Readonly<{ key: string; message: string }> | undefined => {
-  if (isSortOnly(use)) return sortOnlyProblem(use);
   if (!('about' in use)) return undefined;
   if (entity === 'node') {
     return use.about === 'node'
@@ -423,21 +405,13 @@ const stageFunctionProblems = (
   return functionProblemsOf({
     codebook,
     functions,
-    useProblem: (id, use) => {
-      if (isSortOnly(use)) {
-        return inText.has(id) || inRules.has(id)
-          ? sortOnlyProblem(use)
-          : undefined;
-      }
-      return 'about' in use &&
-        usesOf(id).includes('text') &&
-        !roles.has(use.about)
+    useProblem: (id, use) =>
+      'about' in use && usesOf(id).includes('text') && !roles.has(use.about)
         ? {
             key: 'about',
             message: `${functionNamed(use)} is about ${notOnStage(use.about)}.`,
           }
-        : undefined;
-    },
+        : undefined,
     inputProblem: (id, use, input) => {
       for (const usedIn of usesOf(id)) {
         const wrongType = wrongTypeProblem(use, input);

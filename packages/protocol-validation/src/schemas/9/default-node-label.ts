@@ -34,16 +34,16 @@ import {
  *
  * Its wording names what it shows by five arguments of its own (`hasName`,
  * `name`, `hasLabel`, `label`, `number`), so that translators read it as
- * any other message. Each is bound to a fixed definition here
- * (`DEFAULT_NODE_LABEL`): two conditions and three uses of functions with
- * fixed ids, which are copied into the node type's own conditions and
- * functions with it. `defaultNodeLabelText` writes the wording with the
- * names of those definitions, as any text of a node type names its own.
+ * any other message. Each is bound here (`DEFAULT_NODE_LABEL`): "number" to the
+ * contextual attribute Node number, and the others to fixed definitions, which
+ * are two conditions and two uses of Find attribute with fixed ids. The
+ * definitions are copied into the node type's own conditions and functions with
+ * it. `defaultNodeLabelText` writes the wording with the names of these values,
+ * as any text of a node type names them.
  */
 
 const FIND_NAME_FUNCTION = '5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9';
 const FIND_LABEL_FUNCTION = '1fdce1b9-755c-4e44-8766-5fdab4358d52';
-const NODE_NUMBER_FUNCTION = 'c3d1f0a4-6a3e-4b8e-9d52-2f7e8a1b0c6d';
 const NAME_CONDITION = '2f8fb62e-c5d3-4d41-9a63-81824f89a0c6';
 const LABEL_CONDITION = 'b27f13a1-9d95-439c-b264-496862833946';
 const NAME_RULE = 'b0ee20b4-aecc-4ef7-a29b-7d74015764cf';
@@ -76,8 +76,8 @@ export type DefaultNodeLabelDefinitions = Readonly<{
 /**
  * The fixed definitions of the starting Label: the conditions "Find
  * attribute (name) has an answer" and "Find attribute (label) has an
- * answer", the uses of Find attribute that they compare, and Node number;
- * and the name by which a protocol's text names each of the arguments that
+ * answer", and the uses of Find attribute that they compare; and the name by
+ * which a protocol's text names each of the arguments that
  * its wording uses (`argumentNames`).
  */
 export const DEFAULT_NODE_LABEL: DefaultNodeLabelDefinitions &
@@ -117,7 +117,6 @@ export const DEFAULT_NODE_LABEL: DefaultNodeLabelDefinitions &
       about: 'node',
       search: { text: 'label' },
     },
-    [NODE_NUMBER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
   },
   argumentNames: {
     hasName: dynamicValueNameFor({
@@ -130,7 +129,11 @@ export const DEFAULT_NODE_LABEL: DefaultNodeLabelDefinitions &
       conditionId: LABEL_CONDITION,
     }),
     label: dynamicValueNameFor({ kind: 'function', id: FIND_LABEL_FUNCTION }),
-    number: dynamicValueNameFor({ kind: 'function', id: NODE_NUMBER_FUNCTION }),
+    number: dynamicValueNameFor({
+      kind: 'contextualAttribute',
+      attribute: 'nodeNumber',
+      role: 'node',
+    }),
   },
 };
 

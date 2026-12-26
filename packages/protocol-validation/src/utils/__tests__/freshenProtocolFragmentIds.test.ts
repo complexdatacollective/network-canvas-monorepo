@@ -191,7 +191,9 @@ describe('freshenProtocolFragmentIds and every place that names a function', () 
         id: testId('stage/any'),
         type: 'Information',
         label: 'Welcome',
-        functions: { [USED]: { function: 'today' } },
+        functions: {
+          [USED]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
+        },
         content: { en: 'Hello' },
         ...extra,
       };
@@ -224,11 +226,11 @@ describe('freshenProtocolFragmentIds and every place that names a function', () 
         id: testId('stage/any'),
         type: 'Information',
         label: 'Welcome',
-        functions: { [USED]: { function: 'existingOrder', about: 'node' } },
+        functions: { [USED]: { function: 'numberOfEdges', about: 'node' } },
         content: { en: 'Hello' },
         ...settings([
           { id: testId('by name'), property: 'name', direction: 'asc' },
-          { id: testId('by order'), function: USED, direction: 'desc' },
+          { id: testId('by edges'), function: USED, direction: 'desc' },
         ]),
       };
       const { fragment } = freshenProtocolFragmentIds(stage as unknown, [USED]);

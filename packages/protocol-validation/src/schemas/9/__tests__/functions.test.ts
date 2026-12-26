@@ -31,7 +31,6 @@ import {
   type Functions,
   functionUseSchemaOf,
   FunctionsSchema,
-  isSortOnly,
   valueReadsFunction,
   valueTypeFits,
 } from '../functions.ts';
@@ -53,7 +52,6 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
     about: 'node',
     search: { text: 'name' },
   },
-  nodeNumber: { function: 'nodeNumber', about: 'dyadSource' },
   numberOfNodes: { function: 'numberOfNodes', nodeType: testTypeId('person') },
   numberOfEdges: {
     function: 'numberOfEdges',
@@ -83,8 +81,6 @@ const USES: Readonly<Record<FunctionUse['function'], FunctionUse>> = {
   },
   average: { function: 'average', values: [{ number: 1 }, { number: 2 }] },
   yearsSince: { function: 'yearsSince', date: { date: '2024-02-29' } },
-  today: { function: 'today' },
-  existingOrder: { function: 'existingOrder', about: 'node' },
 };
 
 describe('a use of a function', () => {
@@ -92,7 +88,7 @@ describe('a use of a function', () => {
     expect(FunctionUseSchema.parse(USES[kind])).toEqual(USES[kind]);
   });
 
-  it('reads Find attribute and Node number on any node on screen', () => {
+  it('reads Find attribute and Number of edges on any node on screen', () => {
     for (const about of [
       'node',
       'dyadSource',
@@ -102,12 +98,14 @@ describe('a use of a function', () => {
       'edgeTo',
     ]) {
       expect(
-        FunctionUseSchema.safeParse({ function: 'nodeNumber', about }).success,
+        FunctionUseSchema.safeParse({ function: 'numberOfEdges', about })
+          .success,
       ).toBe(true);
     }
     for (const about of ['ego', 'edge', 'someone']) {
       expect(
-        FunctionUseSchema.safeParse({ function: 'nodeNumber', about }).success,
+        FunctionUseSchema.safeParse({ function: 'numberOfEdges', about })
+          .success,
       ).toBe(false);
     }
   });
@@ -261,7 +259,7 @@ describe('a use of a function', () => {
     expect(
       parseIssues(
         FunctionUseSchema.safeParse({
-          function: 'nodeNumber',
+          function: 'numberOfEdges',
           about: 'node',
           search: { text: 'name' },
         }),
@@ -531,12 +529,11 @@ describe('a use of a function', () => {
       },
     ]);
     expect(functionInputs(USES.findAttribute)).toEqual([]);
-    expect(functionInputs(USES.nodeNumber)).toEqual([]);
     expect(functionInputs(USES.numberOfNodes)).toEqual([]);
     expect(functionInputs(USES.numberOfEdges)).toEqual([]);
   });
 
-  it('gives text from a search or an answer, a number from counting or arithmetic, a date for today, and a position from the existing order', () => {
+  it('gives text from a search or an answer, and a number from counting or arithmetic', () => {
     const results = Object.fromEntries(
       Object.entries(FUNCTION_DEFINITIONS).map(([kind, { result }]) => [
         kind,
@@ -545,7 +542,6 @@ describe('a use of a function', () => {
     );
     expect(results).toEqual({
       findAttribute: 'text',
-      nodeNumber: 'number',
       numberOfNodes: 'number',
       numberOfEdges: 'number',
       firstLetters: 'text',
@@ -556,26 +552,37 @@ describe('a use of a function', () => {
       divide: 'number',
       average: 'number',
       yearsSince: 'number',
-      today: 'datetime',
-      existingOrder: 'number',
     });
   });
 
-  it('keeps Existing order, and no other function, for sort rules', () => {
-    expect(FUNCTION_KINDS.filter((kind) => isSortOnly(USES[kind]))).toEqual([
-      'existingOrder',
-    ]);
+  // A built-in value that takes no parameter is a contextual attribute.
+  it('has at least one parameter in every function', () => {
+    for (const kind of FUNCTION_KINDS) {
+      expect(FUNCTION_DEFINITIONS[kind].parameters.length).toBeGreaterThan(0);
+    }
   });
+
+  it.each(['nodeNumber', 'today', 'existingOrder'])(
+    'does not include %s, which is a contextual attribute',
+    (kind) => {
+      for (const use of [
+        { function: kind },
+        { function: kind, about: 'node' },
+      ]) {
+        expect(FunctionUseSchema.safeParse(use).success).toBe(false);
+      }
+    },
+  );
 });
 
 describe('the uses of functions of an owner', () => {
   it('are keyed by a UUID', () => {
     const id = createFunctionId();
-    expect(FunctionsSchema.parse({ [id]: USES.nodeNumber })).toEqual({
-      [id]: USES.nodeNumber,
+    expect(FunctionsSchema.parse({ [id]: USES.numberOfEdges })).toEqual({
+      [id]: USES.numberOfEdges,
     });
     expect(
-      FunctionsSchema.safeParse({ first: USES.nodeNumber }).error?.issues,
+      FunctionsSchema.safeParse({ first: USES.numberOfEdges }).error?.issues,
     ).toEqual([
       expect.objectContaining({
         code: 'invalid_key',
@@ -816,7 +823,7 @@ describe('functionRolesRead', () => {
       },
       count: result(NUMBER),
     },
-    [NUMBER]: { function: 'nodeNumber', about: 'node' },
+    [NUMBER]: { function: 'numberOfEdges', about: 'node' },
     [COUNTED]: { function: 'numberOfNodes', nodeType: testTypeId('person') },
     [EDGES]: { function: 'numberOfEdges', about: 'dyadTarget' },
     [OTHER]: {

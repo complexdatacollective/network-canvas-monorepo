@@ -929,12 +929,7 @@ const labelOnlyUnavailable = (
  * calculates with a missing value has no result.
  */
 const ALWAYS_PRESENT_FUNCTIONS: ReadonlySet<FunctionKind> =
-  new Set<FunctionKind>([
-    'nodeNumber',
-    'numberOfNodes',
-    'numberOfEdges',
-    'today',
-  ]);
+  new Set<FunctionKind>(['numberOfNodes', 'numberOfEdges']);
 
 /**
  * How an attribute or a dynamic attribute (`described`) reads at a site, by its
