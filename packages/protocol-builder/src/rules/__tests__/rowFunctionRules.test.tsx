@@ -126,9 +126,10 @@ const addFunctionRule = async (
   await chooseNodeNumber({ user }, editor);
   // Kept on the stage while the dialog is still open.
   expect(functionsOfStage()).toBeDefined();
-  await user.click(
-    await within(dialog).findByRole('radio', { name: 'All rules must match' }),
-  );
+  // A second rule starts the matching on “All”.
+  expect(
+    await within(dialog).findByRole('button', { name: 'All rules must match' }),
+  ).toHaveAttribute('aria-pressed', 'true');
 };
 
 const closed = () =>

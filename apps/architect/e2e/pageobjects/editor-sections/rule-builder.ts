@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { chooseAttribute } from './variables.js';
 
@@ -31,8 +31,9 @@ import { chooseAttribute } from './variables.js';
 //   `options.attribute` field (`chooseAttribute`), which lists the
 //   attributes that a rule cannot compare, disabled, and takes only one that can
 //   be chosen.
-// - The join control only renders once 2+ rules exist. Its visible radios read
-//   'All rules must match' / 'Any rule can match'; a single-rule set writes no
+// - The switch above the rules only renders once 2+ rules exist, and starts on
+//   'All rules must match'. Its two buttons read 'All rules must match' / 'Any
+//   rule can match', and the chosen one is pressed; a single-rule set writes no
 //   `join` key.
 export type RuleSpec =
   | { kind: 'egoBooleanExactly'; variableName: string; value: boolean }
@@ -211,28 +212,28 @@ export async function finishRule(dialog: Locator): Promise<void> {
   await dialog.waitFor({ state: 'detached' });
 }
 
-// The rule validator rejects a multi-rule filter with no join ("Please select
-// a join type"), and it does so at save() — long after the helper that built
-// the rules returned. Fail where the mistake was made instead.
+// A second rule starts the matching on 'All rules', so a caller that leaves the
+// join out would save rules joined in a way that it never named.
 export function assertJoinMatchesRules(
   rules: readonly RuleSpec[],
   join: 'All rules' | 'Any rule' | undefined,
 ): void {
   if (rules.length > 1 && !join) {
     throw new Error(
-      `${rules.length} rules need a join ('All rules' or 'Any rule') — ` +
-        'without one the rule validator blocks the stage from saving.',
+      `${rules.length} rules need a join ('All rules' or 'Any rule').`,
     );
   }
 }
 
-// 'Rule Matching' radios: 'All rules' → AND, 'Any rule' → OR. Only rendered
-// once the host holds 2+ rules.
+// The switch above the rules: 'All rules' → AND, 'Any rule' → OR. Only rendered
+// once the host has 2+ rules.
 export async function chooseJoin(
   host: Locator,
   join: 'All rules' | 'Any rule',
 ): Promise<void> {
   const label =
     join === 'All rules' ? 'All rules must match' : 'Any rule can match';
-  await host.getByRole('radio', { name: label, exact: true }).click();
+  const choice = host.getByRole('button', { name: label, exact: true });
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed', 'true');
 }

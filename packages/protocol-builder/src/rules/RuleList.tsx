@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import ArrayField, {
+import {
   ArrayFieldDragHandle,
   stripManagedProperties,
   type ArrayFieldEditorProps,
@@ -13,6 +13,7 @@ import type { Codebook } from '@codaco/protocol-validation';
 
 import { rowTemplate } from '../form/rowDialog.tsx';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
+import JoinedList from './JoinedList.tsx';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
 import {
@@ -24,7 +25,7 @@ import { describeRule, duplicateRuleIds } from './ruleDescription.ts';
 import RuleEditorDialog from './RuleEditorDialog.tsx';
 import type { RuleTypeOption } from './ruleMessages.ts';
 import RuleRow from './RuleRow.tsx';
-import { ruleProblems } from './ruleSet.ts';
+import { ruleProblems, type RuleSetJoin } from './ruleSet.ts';
 
 const messages = defineMessages({
   emptyState: {
@@ -272,6 +273,9 @@ export type RuleListProps = Readonly<{
    */
   allowedTargets: readonly RuleTargetType[];
   addButtonLabel: string;
+  /** How the rules combine; `undefined` where that is not chosen. */
+  join: RuleSetJoin | undefined;
+  onJoinChange: (join: RuleSetJoin) => void;
   onChange: (rules: RuleDraft[]) => void;
   hasError?: boolean;
   disabled?: boolean;
@@ -336,7 +340,8 @@ function useDuplicateRuleIds(rules: readonly RuleDraft[]): ReadonlySet<string> {
  *
  * Fresco's `ArrayField` owns row identity, list semantics, reordering with a
  * keyboard equivalent, focus return, deletion, animation and the standard add
- * affordance; this adapter supplies only the rule-specific preview and editor.
+ * affordance, and `JoinedList` draws how the rules combine; this adapter
+ * supplies only the rule-specific preview and editor.
  */
 export default function RuleList({
   rules,
@@ -344,6 +349,8 @@ export default function RuleList({
   ruleTypes,
   allowedTargets,
   addButtonLabel,
+  join,
+  onJoinChange,
   onChange,
   hasError = false,
   disabled = false,
@@ -386,7 +393,9 @@ export default function RuleList({
   return (
     <RuleTypesContext value={ruleTypes}>
       <RuleListBindingContext value={binding}>
-        <ArrayField<RuleDraft>
+        <JoinedList<RuleDraft>
+          join={join}
+          onJoinChange={onJoinChange}
           value={[...rules]}
           onChange={(nextRules) => onChange(nextRules ?? [])}
           getId={getId}
@@ -397,14 +406,13 @@ export default function RuleList({
           emptyStateMessage={intl.formatMessage(messages.emptyState)}
           itemClasses={(item) =>
             cx(
-              'border-2 border-transparent transition-colors duration-300 ease-in-out',
+              'transition-colors duration-300 ease-in-out',
               hasError &&
                 (!namesRules || isBroken(asRule(item))) &&
                 'border-destructive',
             )
           }
           sortable
-          density="compact"
           confirmDelete
           disabled={disabled}
           readOnly={readOnly}

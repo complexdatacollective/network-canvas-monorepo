@@ -227,6 +227,13 @@ const ruleRowSentence = (index = 0): string => {
   return (preview?.textContent ?? '').replace(/\s+/g, ' ').trim();
 };
 
+/** The words between the rules, which no screen reader reads. */
+const joinWords = () =>
+  Array.from(
+    document.querySelectorAll('li[aria-hidden="true"] [data-rule-join]'),
+    ({ textContent }) => textContent,
+  );
+
 describe('the rule set field', () => {
   it('names itself from the field that renders it', () => {
     renderEditor(ruleSections());
@@ -368,9 +375,20 @@ describe('rule list identity', () => {
       ruleSections({ rules: [nodeRule('rule-a'), nodeRule('rule-b')] }),
     );
 
-    await user.click(screen.getByRole('radio', { name: 'Any rule can match' }));
+    // Neither is chosen for rules that were stored without a join, and the
+    // list says neither.
+    expect(joinWords()).toEqual([]);
+    const any = screen.getByRole('button', { name: 'Any rule can match' });
+    for (const choice of [
+      any,
+      screen.getByRole('button', { name: 'All rules must match' }),
+    ]) {
+      expect(choice).toHaveAttribute('aria-pressed', 'false');
+    }
+    await user.click(any);
 
     await waitFor(() => expect(probedRuleSet()?.join).toBe('OR'));
+    expect(any).toHaveAttribute('aria-pressed', 'true');
     expect(probedRuleSet()?.rules?.map((rule) => rule.id)).toEqual([
       'rule-a',
       'rule-b',
@@ -379,10 +397,92 @@ describe('rule list identity', () => {
 
   it('does not offer a combination for a single rule', () => {
     renderEditor(ruleSections({ rules: [nodeRule('rule-a')] }));
-    expect(
-      screen.queryByRole('radio', { name: 'Any rule can match' }),
-    ).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Rule matching' })).toBeNull();
+    expect(joinWords()).toEqual([]);
   });
+
+  /** Adds a rule that a person exists. */
+  const addRule = async (user: ReturnType<typeof userEvent.setup>) => {
+    await openRuleEditor(user);
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: 'Person' }));
+    await user.click(await screen.findByRole('option', { name: /Presence/ }));
+    await user.click(await screen.findByRole('radio', { name: 'exists' }));
+    await saveRule(user);
+  };
+
+  it('starts on “All” when a second rule is added', async () => {
+    const user = userEvent.setup();
+    renderEditor(ruleSections({ rules: [nodeRule('rule-a')] }));
+
+    await addRule(user);
+
+    expect(probedRuleSet()?.rules).toHaveLength(2);
+    expect(probedRuleSet()?.join).toBe('AND');
+    expect(joinWords()).toEqual(['and']);
+  });
+
+  it('keeps the matching of the rules that another is added to', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      ruleSections({
+        join: 'OR',
+        rules: [nodeRule('rule-a'), nodeRule('rule-b')],
+      }),
+    );
+
+    await addRule(user);
+
+    expect(probedRuleSet()?.rules).toHaveLength(3);
+    expect(probedRuleSet()?.join).toBe('OR');
+    expect(joinWords()).toEqual(['or', 'or']);
+  });
+
+  it('chooses nothing for rules that were stored without a join', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      ruleSections({ rules: [nodeRule('rule-a'), nodeRule('rule-b')] }),
+    );
+
+    await addRule(user);
+    expect(probedRuleSet()?.rules).toHaveLength(3);
+    expect(probedRuleSet()?.join).toBeUndefined();
+    expect(joinWords()).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Finished editing' }));
+    expect(
+      await screen.findByText(
+        'Please choose how these rules should be combined.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['AND', 'All of these rules must match', ['and', 'and']],
+    ['OR', 'Any of these rules can match', ['or', 'or']],
+    ['XOR', 'It is not chosen how these rules are matched', []],
+  ])(
+    'draws and names a list joined by %s, whose items are only its rules',
+    async (join, name, words) => {
+      renderEditor(
+        ruleSections({
+          join,
+          rules: [nodeRule('rule-a'), nodeRule('rule-b'), nodeRule('rule-c')],
+        }),
+      );
+
+      const list = screen.getByRole('list', { name });
+      // The message of an empty list is on its way out at first.
+      await waitFor(() =>
+        expect(within(list).getAllByRole('listitem')).toHaveLength(3),
+      );
+      expect(joinWords()).toEqual(words);
+    },
+  );
 });
 
 describe('a rule about whether an attribute has an answer', () => {

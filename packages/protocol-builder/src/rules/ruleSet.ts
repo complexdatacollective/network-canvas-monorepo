@@ -107,7 +107,8 @@ export const joinOptions = (
   }),
 ];
 
-const isRuleSetJoin = (value: unknown): value is RuleSetJoin =>
+/** Whether a stored join is one that the protocol schema accepts. */
+export const isRuleSetJoin = (value: unknown): value is RuleSetJoin =>
   value === 'AND' || value === 'OR';
 
 /**

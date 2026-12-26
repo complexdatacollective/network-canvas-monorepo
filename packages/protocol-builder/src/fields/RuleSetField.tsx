@@ -3,8 +3,6 @@ import { useCallback, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
-import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
-import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import type { RuleSite } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from '../rules/rule.ts';
@@ -16,25 +14,14 @@ import RuleList from '../rules/RuleList.tsx';
 import { ruleTypeOptions } from '../rules/ruleMessages.ts';
 import {
   asRuleSetValue,
-  joinOptions,
+  isRuleSetJoin,
+  type RuleSetJoin,
   type RuleSetValue,
   ruleSetTargets,
 } from '../rules/ruleSet.ts';
 import { useStageFunctionRules } from '../rules/stageFunctionRules.ts';
 
 const messages = defineMessages({
-  joinLabel: {
-    id: 'protocolBuilder.ruleSet.joinLabel',
-    defaultMessage: 'Rule Matching',
-    description:
-      'Label of the control where a researcher says whether every rule in a set has to match or any one of them will do.',
-  },
-  joinHint: {
-    id: 'protocolBuilder.ruleSet.joinHint',
-    defaultMessage: 'When you have multiple rules, how should matching work?',
-    description:
-      'Guidance under the control where a researcher says whether every rule in a set has to match or any one of them will do.',
-  },
   addFilterRule: {
     id: 'protocolBuilder.ruleSet.addFilterRule',
     defaultMessage: 'Add new filter rule',
@@ -74,7 +61,7 @@ export type RuleSetFieldProps = CreateFormFieldProps<
  *
  * The whole rule set — the rules and how they combine — is ONE value of the
  * surrounding form, so the parts inside it are not registered fields. That is
- * why the join control below is an `UnconnectedField`, and why it carries no
+ * why the switch that says how the rules combine (`JoinedList`) has no
  * validation of its own: a missing join is reported by the rule set's own
  * validation, and the same message shown twice is worse than shown once.
  *
@@ -134,20 +121,27 @@ function RuleSetControl({
     (nextRules: RuleDraft[]) => {
       // A single rule combines with nothing, so it carries no join. Keeping a
       // stale one would leave a key in the saved stage that describes a
-      // combination the rule set no longer has.
+      // combination the rule set no longer has. A second rule starts the
+      // matching on "All". Several rules that were stored without a join stay
+      // without one until the researcher chooses, as their error says.
+      const nextJoin = rules.length > 1 ? join : 'AND';
       onChange?.(
         nextRules.length === 0
           ? undefined
           : nextRules.length === 1
             ? { rules: nextRules }
-            : { ...(join !== undefined && { join }), rules: nextRules },
+            : {
+                ...(nextJoin !== undefined && { join: nextJoin }),
+                rules: nextRules,
+              },
       );
     },
-    [join, onChange],
+    [join, onChange, rules.length],
   );
 
   const updateJoin = useCallback(
-    (nextJoin: string) => onChange?.({ join: nextJoin, rules: [...rules] }),
+    (nextJoin: RuleSetJoin) =>
+      onChange?.({ join: nextJoin, rules: [...rules] }),
     [onChange, rules],
   );
 
@@ -166,7 +160,7 @@ function RuleSetControl({
       // to ignore. The field's own "Required" marker is in the description
       // above, which is where it is read.
       aria-invalid={ariaInvalid}
-      className="flex min-w-0 flex-col gap-8"
+      className="min-w-0"
     >
       <FunctionRulesProvider value={functionRules}>
         <RuleList
@@ -175,29 +169,14 @@ function RuleSetControl({
           ruleTypes={ruleTypes}
           allowedTargets={allowedTargets}
           addButtonLabel={addRuleLabel}
+          join={isRuleSetJoin(join) ? join : undefined}
+          onJoinChange={updateJoin}
           onChange={updateRules}
           hasError={ariaInvalid === true}
           disabled={disabled}
           readOnly={readOnly}
         />
       </FunctionRulesProvider>
-
-      {rules.length > 1 && (
-        <UnconnectedField
-          name="join"
-          component={RadioGroupField}
-          label={intl.formatMessage(messages.joinLabel)}
-          hint={intl.formatMessage(messages.joinHint)}
-          orientation="vertical"
-          options={[...joinOptions(intl)]}
-          value={join}
-          disabled={disabled}
-          readOnly={readOnly}
-          onChange={(next) => {
-            if (typeof next === 'string') updateJoin(next);
-          }}
-        />
-      )}
     </fieldset>
   );
 }

@@ -112,8 +112,8 @@ test('skip-logic rule cards carry valid, distinct semantics', async ({
     await expect(item.getByText('and', { exact: true })).toHaveCount(0);
   }
   await expect(
-    section.getByRole('radio', { name: 'Any rule can match', exact: true }),
-  ).toBeChecked();
+    section.getByRole('button', { name: 'Any rule can match', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
 
   for (const sentence of [FLAGGED_RULE, HIGHLIGHTED_RULE]) {
     await expect(

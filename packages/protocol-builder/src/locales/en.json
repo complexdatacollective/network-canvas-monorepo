@@ -12183,13 +12183,13 @@
     "defaultMessage": "Any rule can match",
     "description": "Choice offered to a researcher whose rule set holds more than one rule: the set applies as soon as any one rule in it is satisfied."
   },
-  "protocolBuilder.ruleSet.joinHint": {
-    "defaultMessage": "When you have multiple rules, how should matching work?",
-    "description": "Guidance under the control where a researcher says whether every rule in a set has to match or any one of them will do."
+  "protocolBuilder.ruleSet.joinWordAll": {
+    "defaultMessage": "and",
+    "description": "Small label between each two rules of a list in which every rule must match. It stands alone between two sentences, such as “person where age is greater than 65” and “knows exists”, and is not part of either."
   },
-  "protocolBuilder.ruleSet.joinLabel": {
-    "defaultMessage": "Rule Matching",
-    "description": "Label of the control where a researcher says whether every rule in a set has to match or any one of them will do."
+  "protocolBuilder.ruleSet.joinWordAny": {
+    "defaultMessage": "or",
+    "description": "Small label between each two rules of a list in which it is enough that one rule matches. It stands alone between two sentences, such as “person where age is greater than 65” and “knows exists”, and is not part of either."
   },
   "protocolBuilder.ruleSet.noJoin": {
     "defaultMessage": "Please choose how these rules should be combined.",
