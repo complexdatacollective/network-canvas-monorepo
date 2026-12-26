@@ -4,7 +4,6 @@ import { ChevronDown, Plus } from 'lucide-react';
 import {
   Fragment,
   type RefObject,
-  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -35,9 +34,11 @@ import {
   type RichTextInsertTools,
 } from './insertTools';
 import { ariaShortcut } from './keys';
+import { SuggestionOption } from './SuggestionOption';
 import { toolbarMessages } from './toolbarMessages';
 import {
   INSERT_MENU_TRIGGER,
+  takeSuggestionKey,
   type TypedInsertCommand,
 } from './typedSuggestions';
 import { TOOLBAR_MENU_PLACE, useMenuOverText } from './useMenuOverText';
@@ -237,54 +238,6 @@ export const matchInsertItems = (
   });
 };
 
-/** One item of the Insert menu at the caret. */
-function TypedOption({
-  item,
-  highlighted,
-  onPick,
-  onHighlight,
-}: Readonly<{
-  item: RichTextInsertItem;
-  highlighted: boolean;
-  onPick: () => void;
-  onHighlight: () => void;
-}>) {
-  const option = useRef<HTMLDivElement>(null);
-  // Brought into view in the menu, which scrolls where it is taller than the
-  // room it is given.
-  useEffect(() => {
-    if (highlighted) option.current?.scrollIntoView({ block: 'nearest' });
-  }, [highlighted]);
-  return (
-    <div
-      ref={option}
-      role="option"
-      tabIndex={-1}
-      aria-selected={highlighted}
-      aria-disabled={item.disabled || undefined}
-      data-highlighted={highlighted || undefined}
-      className={cx(
-        'flex cursor-default items-center gap-3 rounded-sm px-3 py-1.5 text-sm select-none',
-        'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
-        'aria-disabled:opacity-50',
-      )}
-      // Before the editor would lose the caret to the click.
-      onMouseDown={(event) => {
-        event.preventDefault();
-        onPick();
-      }}
-      // Highlighted where the pointer is moved, not where the list passes
-      // under a pointer that stays still.
-      onMouseMove={(event) => {
-        if (event.movementX === 0 && event.movementY === 0) return;
-        if (!item.disabled && !highlighted) onHighlight();
-      }}
-    >
-      <InsertItemContent item={item} />
-    </div>
-  );
-}
-
 /**
  * The Insert menu at the caret, opened by typing `INSERT_MENU_TRIGGER`. The
  * keyboard stays in the text, so what is typed next narrows the menu; the
@@ -321,7 +274,7 @@ export function TypedInsertMenu({
   useFollowCaret(list, { editor, position: from }, placeListAtCaret);
 
   const pick = (item: RichTextInsertItem) => {
-    if (item.disabled || editor.isDestroyed) return;
+    if (editor.isDestroyed) return;
     onClose();
     // A field that went read-only under the menu takes nothing.
     if (!editor.isEditable) return;
@@ -330,21 +283,14 @@ export function TypedInsertMenu({
   };
 
   useLayoutEffect(() => {
-    onKeys((event) => {
-      if (highlighted === undefined) return false;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const index = choices.indexOf(highlighted) + step;
-        const next = choices[(index + choices.length) % choices.length];
-        if (next !== undefined) setMoved({ typed, key: next.key });
-        return true;
-      }
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        pick(highlighted);
-        return true;
-      }
-      return false;
-    });
+    onKeys((event) =>
+      takeSuggestionKey(event, {
+        options: choices,
+        highlighted,
+        onHighlight: ({ key }) => setMoved({ typed, key }),
+        onPick: pick,
+      }),
+    );
     return () => onKeys(() => false);
   });
 
@@ -381,12 +327,15 @@ export function TypedInsertMenu({
                     data-insert-group-line=""
                   />
                 )}
-                <TypedOption
-                  item={item}
+                <SuggestionOption
                   highlighted={item === highlighted}
+                  disabled={item.disabled}
                   onPick={() => pick(item)}
                   onHighlight={() => setMoved({ typed, key: item.key })}
-                />
+                  className="gap-3 px-3 py-1.5"
+                >
+                  <InsertItemContent item={item} />
+                </SuggestionOption>
               </Fragment>
             ))}
           </MenuScrollArea>

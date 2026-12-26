@@ -44,11 +44,10 @@ export const conditionalTextMessages = defineMessages({
  * pill follows the colour of the text on that surface, as the attribute
  * pills there do.
  */
-export const conditionalTextPillLookClasses = (className?: string) =>
+export const conditionalTextPillLookClasses = () =>
   cx(
     'mx-0.5 rounded-xs border-[1.5px] box-decoration-clone px-1.5 py-0',
     'border-(--conditional-text-tone,var(--color-info))/50 bg-(--conditional-text-tone,var(--color-info))/10',
-    className,
   );
 
 /**
@@ -59,17 +58,15 @@ export const conditionalTextPillLookClasses = (className?: string) =>
  * pill's margin (no offset, as wide as the margin), so it never covers the
  * characters on either side.
  */
-export const conditionalTextPillClasses = (className?: string) =>
-  conditionalTextPillLookClasses(
-    cx(
-      'cursor-pointer',
-      'ring-(--focus-color,currentColor)',
-      // Under the pointer, at once: no transition.
-      'not-data-selected:not-data-settings-open:hover:ring-2 not-data-selected:not-data-settings-open:hover:ring-(--conditional-text-tone,var(--color-info))/40',
-      'in-data-[focused-part=inline]:data-selected:ring-2 in-data-[focused-part=inline]:data-selected:outline-hidden',
-      'data-settings-open:ring-2 data-settings-open:outline-hidden',
-      className,
-    ),
+export const conditionalTextPillClasses = () =>
+  cx(
+    conditionalTextPillLookClasses(),
+    'cursor-pointer',
+    'ring-(--focus-color,currentColor)',
+    // Under the pointer, at once: no transition.
+    'not-data-selected:not-data-settings-open:hover:ring-2 not-data-selected:not-data-settings-open:hover:ring-(--conditional-text-tone,var(--color-info))/40',
+    'in-data-[focused-part=inline]:data-selected:ring-2 in-data-[focused-part=inline]:data-selected:outline-hidden',
+    'data-settings-open:ring-2 data-settings-open:outline-hidden',
   );
 
 /** The icon of a conditional section in the Insert menu. */
