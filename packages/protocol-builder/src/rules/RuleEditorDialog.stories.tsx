@@ -258,6 +258,7 @@ export const ClosingTheRuleOfACase: Story = {
       name: /^Edit rule:/,
     });
     await waitFor(() => expect(edit).toHaveFocus());
-    await expect(edit).toBeVisible();
+    // The rule is hidden until the dialog has shrunk back to it.
+    await waitFor(() => expect(edit).toBeVisible());
   },
 };
