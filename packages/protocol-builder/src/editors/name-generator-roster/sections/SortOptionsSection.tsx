@@ -166,7 +166,7 @@ const SORT_CAPABILITY: SectionCapability = {
  * asks first.
  *
  * The starting order is ONE rule, by an attribute that a column of the file is
- * mapped to or by the function Existing order, which is the order of the rows
+ * mapped to or by Existing order, which is the order of the rows
  * in the file. A roster is a flat list of people, and a
  * second rule could only ever break ties inside the first, which is not a
  * thing a participant scanning a list can perceive.

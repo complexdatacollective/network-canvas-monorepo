@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
-import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
 import {
   attributeField,
   chooseAttribute,
@@ -167,7 +166,7 @@ describe('the questions a one-to-many dyad census asks', () => {
       harness.user,
       attributeField('Sort by', group),
     );
-    expect(offered).toContain(functionRowValue('existingOrder', 'node'));
+    expect(offered).toContain('existingOrder');
     expect(offered).toContain(JSON.stringify([PERSON, NAME]));
   });
 
@@ -782,7 +781,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       await chooseAttributeById(
         harness.user,
         attributeField('Sort by', group),
-        '@type',
+        'nodeType',
       );
       within(within(group).getByRole('list', { name: 'Order of node types' }))
         .getByRole('button', { name: 'Reorder “person” (1 of 2)' })
@@ -793,7 +792,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       expect(saved?.[key]).toEqual([
         {
           id: expect.any(String),
-          property: '@type',
+          contextual: 'nodeType',
           order: [FAMILY_MEMBER, PERSON],
         },
       ]);
@@ -801,7 +800,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     },
   );
 
-  it('fits each order to the node types that it sorts when the prompt is opened and saved', async () => {
+  it('says that a node type order sorts nothing where the nodes are of one type, and saves once it is deleted', async () => {
     const personRule = {
       id: testId('sort-person'),
       type: PERSON,
@@ -810,7 +809,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     };
     const rule = {
       id: testId('type-order-rule'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(
@@ -821,10 +820,28 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       }),
     );
     await editPrompt(harness);
-    await screen.findByRole('region', { name: FOCAL_ORDER });
+    const focal = await screen.findByRole('region', { name: FOCAL_ORDER });
+    const list = await screen.findByRole('region', { name: LIST_ORDER });
 
     // The focal nodes are all people, so ordering them by node type orders
     // nothing. The listed nodes are of both types.
+    const reason =
+      'All of the nodes that this rule sorts have the same node type.';
+    expect(within(focal).getByText(reason)).toBeInTheDocument();
+    expect(within(list).queryByText(reason)).toBeNull();
+    const [, removeTypeOrder] = within(focal).getAllByRole('button', {
+      name: /^(Delete|Remove)/,
+    });
+    if (removeTypeOrder === undefined) throw new Error('No delete button.');
+    await harness.user.click(removeTypeOrder);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Delete item' }),
+    );
+    await waitFor(() =>
+      expect(
+        within(focal).getAllByRole('combobox', { name: /^Sort by/ }),
+      ).toHaveLength(1),
+    );
     const saved = await saveAndClose(harness);
     expect(saved?.bucketSortOrder).toEqual([personRule]);
     expect(saved?.binSortOrder).toEqual([rule]);
@@ -833,7 +850,7 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
   it('drops a node type order that is left with one type when a type leaves an end', async () => {
     const rule = {
       id: testId('type-order-rule'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(
@@ -858,12 +875,12 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
   });
 
   it('keeps a rule by a function when a type leaves an end, and removes the rule about that type', async () => {
-    const used = testId('existing-order');
+    const used = testId('number-of-edges');
     const functions = {
-      [used]: { function: 'existingOrder', about: 'node' },
+      [used]: { function: 'numberOfEdges', about: 'node' },
     };
     const functionRule = {
-      id: testId('sort-existing-order'),
+      id: testId('sort-number-of-edges'),
       function: used,
       direction: 'desc',
     };

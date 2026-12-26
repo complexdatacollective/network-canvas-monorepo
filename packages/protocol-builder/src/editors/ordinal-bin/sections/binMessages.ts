@@ -143,13 +143,13 @@ export const binMessages = defineMessages({
     defaultMessage:
       'Add one or more rules to set the order of the nodes in the bucket before they are placed. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation.',
+      'Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
   binRulesHint: {
     id: 'protocolBuilder.censusPrompts.binRulesHint',
     defaultMessage:
       'Add one or more rules to set the order of the nodes in a bin. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation.',
+      'Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
 });

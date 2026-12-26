@@ -79,7 +79,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The sort rules of a Sociogram prompt on a stage that shows several node types. One list contains every rule. Each rule sorts by an attribute or a dynamic attribute of one node type, by a function such as Existing order, or by node type. A rule that sorts by node type or by a categorical or ordinal attribute puts the values in order in a reorderable list.',
+          'The sort rules of a Sociogram prompt on a stage that shows several node types. One list contains every rule. Each rule sorts by an attribute or a dynamic attribute of one node type, by a contextual attribute such as Existing order or Node type, or by a function. A rule that sorts by node type or by a categorical or ordinal attribute puts the values in order in a reorderable list.',
       },
     },
   },
@@ -179,7 +179,7 @@ export const NodeTypeRule: Story = {
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {
       await expect(committedText(committed)).toContain(
-        `"property":"@type","order":["${FAMILY_MEMBER}","${PERSON}"]`,
+        `"contextual":"nodeType","order":["${FAMILY_MEMBER}","${PERSON}"]`,
       );
     });
   },
@@ -253,12 +253,10 @@ export const ExistingOrder: Story = {
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {
       await expect(committedText(committed)).toMatch(
-        /"function":"[\da-f-]{36}","direction":"desc"/,
+        /"contextual":"existingOrder","direction":"desc"/,
       );
     });
-    await expect(committedText(committed)).toMatch(
-      /"functions":\{"[\da-f-]{36}":\{"function":"existingOrder","about":"node"\}\}/,
-    );
+    await expect(committedText(committed)).not.toContain('"functions"');
   },
 };
 

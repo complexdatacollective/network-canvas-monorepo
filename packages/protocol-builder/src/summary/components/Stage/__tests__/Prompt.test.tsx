@@ -158,10 +158,8 @@ const protocol: CurrentProtocol = {
 };
 
 /** The functions that the stage's sort rules use. */
-const EXISTING_ORDER = testId('existing order');
 const NAME_LETTERS = testId('name letters');
 const FUNCTIONS = {
-  [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
   [NAME_LETTERS]: {
     function: 'firstLetters',
     from: { value: dynamicAttributeName('node', ALIAS) },
@@ -306,9 +304,9 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     renderInSummary({
       sortOrder: [
         { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
-        { id: 's2', property: '@type', order: [PLACE, PERSON] },
+        { id: 's2', contextual: 'nodeType', order: [PLACE, PERSON] },
         { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
-        { id: 's4', function: EXISTING_ORDER, direction: 'desc' },
+        { id: 's4', contextual: 'existingOrder', direction: 'desc' },
         { id: 's5', function: NAME_LETTERS, direction: 'asc' },
       ],
     });
@@ -319,13 +317,15 @@ describe('Protocol Summary sort rules on a stage with several node types', () =>
     expect(rules[0]).toHaveTextContent(
       'Personclose (attribute type: Boolean) (ascending)',
     );
-    expect(rules[1]).toHaveTextContent(/^Node type \(in this order\)/);
+    expect(rules[1]).toHaveTextContent(
+      /^Node type \(contextual attribute, type: Categorical\) \(in this order\)/,
+    );
     expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
     expect(rules[2]).toHaveTextContent(
       'Placevisited (attribute type: Boolean) (descending)',
     );
     expect(rules[3]).toHaveTextContent(
-      'Existing order (function) (descending)',
+      'Existing order (contextual attribute, type: Number) (descending)',
     );
     // With its parameters, as the stage's text names it.
     expect(rules[4]).toHaveTextContent(
@@ -360,9 +360,9 @@ describe('Protocol Summary sort rules by a function', () => {
   it('prints no list for a rule without a direction', () => {
     renderInSummary({
       stageType: 'Sociogram',
-      sortOrder: [{ id: 's1', function: EXISTING_ORDER }],
+      sortOrder: [{ id: 's1', function: NAME_LETTERS }],
     });
-    expect(screen.queryByText(/Existing order/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/First letters/)).not.toBeInTheDocument();
   });
 });
 
@@ -550,11 +550,11 @@ describe('Protocol Summary One to Many Dyad Census prompt', () => {
     renderCensusPrompt({
       createEdge: KNOWS,
       bucketSortOrder: [
-        { id: 's1', property: '@type', order: [PLACE, PERSON] },
+        { id: 's1', contextual: 'nodeType', order: [PLACE, PERSON] },
       ],
       binSortOrder: [
         { id: 's2', type: PERSON, property: CLOSE, direction: 'asc' },
-        { id: 's3', property: '@type', order: [PERSON, PLACE] },
+        { id: 's3', contextual: 'nodeType', order: [PERSON, PLACE] },
       ],
     });
 

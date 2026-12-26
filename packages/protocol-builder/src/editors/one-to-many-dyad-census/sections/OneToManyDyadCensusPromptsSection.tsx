@@ -19,7 +19,6 @@ import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import Section from '@codaco/fresco-ui/Section';
-import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
 import {
   edgeTypeAllowsAnyPair,
   type FocalRole,
@@ -308,7 +307,7 @@ const messages = defineMessages({
     defaultMessage:
       'Add one or more rules to set the order in which the focal nodes are shown. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation.',
+      'Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
   listOrderTitle: {
     id: 'protocolBuilder.censusPrompts.oneToManyListOrderTitle',
@@ -334,7 +333,7 @@ const messages = defineMessages({
     defaultMessage:
       'Add one or more rules to set the order of the nodes in the list. To use the order in which the nodes were added, choose Existing order.',
     description:
-      'Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation.',
+      'Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation.',
   },
   addSortRule: {
     id: 'protocolBuilder.censusPrompts.oneToManyAddSortRule',
@@ -375,7 +374,7 @@ const typesNamedBy = (rules: unknown): string[] =>
   Array.isArray(rules)
     ? rules.flatMap((rule: unknown) => {
         if (!isRecord(rule)) return [];
-        if (rule.property === NODE_TYPE_SORT_KEY) {
+        if (rule.contextual === 'nodeType') {
           return stringsOf(rule.order) ?? [];
         }
         return typeof rule.type === 'string' ? [rule.type] : [];

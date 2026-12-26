@@ -13,11 +13,13 @@ import {
   UnorderedList,
 } from '@codaco/fresco-ui/typography/UnorderedList';
 import {
+  type ContextualAttribute,
+  contextualAttributeDefinition,
   type CurrentProtocol,
+  isContextualAttribute,
   isStoredFunctionSortRule,
   type LocalizedString,
   dynamicValueNameFor,
-  NODE_TYPE_SORT_KEY,
 } from '@codaco/protocol-validation';
 import {
   getCensusTypePairs,
@@ -31,6 +33,7 @@ import {
   drawnPair,
 } from '../../../editors/dyad-census/sections/drawnCensusPairs.ts';
 import { removeAfterConsiderationMessages } from '../../../editors/one-to-many-dyad-census/sections/removeAfterConsiderationMessages.ts';
+import { contextualAttributeName } from '../../../fields/contextualAttributeNames.ts';
 import { VariablePill } from '../../../fields/VariablePill.tsx';
 import { summaryMessages } from '../../summaryMessages.ts';
 import EntityBadge from '../EntityBadge.tsx';
@@ -65,13 +68,7 @@ const extraMessages = defineMessages({
     id: 'protocolBuilder.summary.prompt.inThisOrder',
     defaultMessage: 'in this order',
     description:
-      'Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after "Node type". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes.',
-  },
-  nodeTypeSortProperty: {
-    id: 'protocolBuilder.summary.prompt.nodeTypeSortProperty',
-    defaultMessage: 'Node type',
-    description:
-      'Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by "in this order" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list.',
+      'Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after the contextual attribute "Node type". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes.',
   },
   attribute: {
     id: 'protocolBuilder.summary.prompt.attribute',
@@ -266,13 +263,17 @@ type FunctionSortRule = {
   direction?: string;
 };
 
+type ContextualSortRule = {
+  contextual: ContextualAttribute;
+  direction?: string;
+  /** The node types of a rule by node type, in the order of the rule. */
+  order?: ReadonlyArray<string | number>;
+};
+
 type PropertySortRule = {
   property: string;
   direction?: string;
-  /**
-   * The option values of the attribute, or the node types of a rule by node
-   * type, in the order that the rule puts them.
-   */
+  /** The option values of the attribute, in the order of the rule. */
   order?: ReadonlyArray<string | number>;
   /**
    * The node type that the rule sorts, on a Sociogram or a One-to-Many Dyad
@@ -281,7 +282,7 @@ type PropertySortRule = {
   type?: unknown;
 };
 
-type SortRule = FunctionSortRule | PropertySortRule;
+type SortRule = FunctionSortRule | ContextualSortRule | PropertySortRule;
 
 const isSortValue = (value: unknown): value is string | number =>
   typeof value === 'string' || typeof value === 'number';
@@ -290,7 +291,8 @@ const isSortRule = (rule: unknown): rule is SortRule =>
   isStoredFunctionSortRule(rule)
     ? typeof rule.direction === 'string'
     : isRecord(rule) &&
-      typeof rule.property === 'string' &&
+      (typeof rule.property === 'string' ||
+        isContextualAttribute(rule.contextual)) &&
       (typeof rule.direction === 'string' ||
         (Array.isArray(rule.order) && rule.order.every(isSortValue)));
 
@@ -343,20 +345,51 @@ const FunctionSortRuleItem = ({ rule }: { rule: FunctionSortRule }) => {
   );
 };
 
+/** A rule by a value that Network Canvas supplies, such as Node type. */
+const ContextualSortRuleItem = ({ rule }: { rule: ContextualSortRule }) => {
+  const intl = useAppIntl();
+  const { contextual, direction, order } = rule;
+  return (
+    <li>
+      {intl.formatMessage(extraMessages.sortOrder, {
+        property: renderProperty(
+          <VariablePill
+            name={contextualAttributeName(intl, contextual)}
+            kind={contextualAttributeDefinition(contextual).type}
+            contextual
+            lang={intl.locale}
+            size="lg"
+            className="max-w-[7cm]"
+            describeKind
+          />,
+        ),
+        direction: renderSmall,
+        directionLabel:
+          order === undefined
+            ? directionLabel(direction, intl)
+            : intl.formatMessage(extraMessages.inThisOrder),
+      })}
+      {order !== undefined && (
+        <OrderedList>
+          {order.map((type, index) => (
+            <li key={`${index}-${type}`}>
+              <EntityBadge entity="node" type={String(type)} tiny link />
+            </li>
+          ))}
+        </OrderedList>
+      )}
+    </li>
+  );
+};
+
 const PropertySortRuleItem = ({ rule }: { rule: PropertySortRule }) => {
   const intl = useAppIntl();
   const {
     protocol: { codebook },
   } = useContext(SummaryContext);
   const { property, direction, order, type } = rule;
-  const byNodeType = property === NODE_TYPE_SORT_KEY;
-  const propertyLabel = byNodeType ? (
-    intl.formatMessage(extraMessages.nodeTypeSortProperty)
-  ) : (
-    <Variable id={property} />
-  );
   const description = intl.formatMessage(extraMessages.sortOrder, {
-    property: renderProperty(propertyLabel),
+    property: renderProperty(<Variable id={property} />),
     direction: renderSmall,
     directionLabel:
       order === undefined
@@ -382,9 +415,7 @@ const PropertySortRuleItem = ({ rule }: { rule: PropertySortRule }) => {
             const option = options.find((entry) => entry.value === value);
             return (
               <li key={`${index}-${value}`}>
-                {byNodeType ? (
-                  <EntityBadge entity="node" type={String(value)} tiny link />
-                ) : option === undefined ? (
+                {option === undefined ? (
                   <SummaryValue value={value} />
                 ) : (
                   <SummaryMarkdown value={option.label} />
@@ -406,6 +437,11 @@ const renderSortOrder = (rules: unknown) =>
         // index keeps their keys apart.
         'function' in rule ? (
           <FunctionSortRuleItem key={`${index}-${rule.function}`} rule={rule} />
+        ) : 'contextual' in rule ? (
+          <ContextualSortRuleItem
+            key={`${index}-${rule.contextual}`}
+            rule={rule}
+          />
         ) : (
           <PropertySortRuleItem
             key={`${index}-${String(rule.type)}-${rule.property}`}

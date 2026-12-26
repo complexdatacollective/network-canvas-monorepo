@@ -226,13 +226,14 @@ const ACCESSIBLE_NAMES = {
 
 /** A choice as the list draws it, with why it cannot be made, if it cannot. */
 const pickerOption = (
-  { key, label, type, dynamic, description }: SortRuleOption,
+  { key, label, type, dynamic, contextual, description }: SortRuleOption,
   unavailableReason: string | undefined,
 ): VariablePickerOption => ({
   value: key,
   label,
   ...(type !== undefined && { type }),
   ...(dynamic === true && { dynamic }),
+  ...(contextual === true && { contextual }),
   ...(description !== undefined && { description }),
   ...(unavailableReason !== undefined && { unavailableReason }),
 });
@@ -241,6 +242,7 @@ const pickerOption = (
 const NO_CHOICE = {
   type: undefined,
   property: undefined,
+  contextual: undefined,
   function: undefined,
   uses: undefined,
   direction: undefined,
@@ -625,8 +627,9 @@ const NO_OPTIONS: readonly SortRuleOption[] = [];
 
 /**
  * One ordered list of sort rules. Each rule names an attribute, a dynamic
- * attribute, a function or the node type in its “Sort by” control. A rule that
- * sorts by the options of a categorical or ordinal attribute, or by node type,
+ * attribute, a contextual attribute or a function in its “Sort by” control. A
+ * rule that sorts by the options of a categorical or ordinal attribute, or by
+ * node type,
  * puts them in order in a reorderable list; any other rule sorts in a
  * direction. The parameters of a function are beneath its rule.
  *

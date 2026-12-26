@@ -8,10 +8,7 @@ import {
 } from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import {
-  functionRowValue,
-  parseFunctionRow,
-} from '../../../../../fields/dynamicText/entityGroups.ts';
+import { parseFunctionRow } from '../../../../../fields/dynamicText/entityGroups.ts';
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
 import {
   attributeField,
@@ -1183,14 +1180,14 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     const prompt = await openPrompt(harness);
 
-    // Functions and nothing else: no node type to draw attributes from, and no
+    // The contextual attributes of a node of any type, functions and nothing
+    // else: no node type to draw attributes from, and no
     // orphan option manufactured out of the rule's own id.
     const field = attributeField('Sort by');
     const offered = await offeredAttributes(harness.user, field);
-    expect(offered[0]).toBe(functionRowValue('existingOrder', 'node'));
     expect(
       offered.filter((value) => parseFunctionRow(value) === undefined),
-    ).toEqual([]);
+    ).toEqual(['existingOrder', 'nodeNumber']);
     expect(await unavailableAttributes(harness.user, field)).toEqual([]);
 
     // And the save is not refused for it. This is what a list of `[]` would
@@ -1240,7 +1237,7 @@ describe('a sociogram that shows several node types', () => {
       },
       {
         id: testId('sort-by-type'),
-        property: '@type',
+        contextual: 'nodeType',
         order: [FAMILY, PERSON],
       },
     ],
@@ -1412,7 +1409,7 @@ describe('a sociogram that shows several node types', () => {
         .flatMap((id) => (id === null ? [] : [id]))
         .map((id) => document.getElementById(id)?.textContent),
     ).toEqual([
-      'Attributes',
+      'All node types, Attributes',
       'person, Attributes',
       'family member, Attributes',
       'Functions',
@@ -1423,7 +1420,10 @@ describe('a sociogram that shows several node types', () => {
     expect(
       (await unavailableAttributes(harness.user, field)).toSorted(),
     ).toEqual(
-      [JSON.stringify([FAMILY, familyVariable('fm_name')]), '@type'].toSorted(),
+      [
+        JSON.stringify([FAMILY, familyVariable('fm_name')]),
+        'nodeType',
+      ].toSorted(),
     );
   });
 
@@ -1444,7 +1444,7 @@ describe('a sociogram that shows several node types', () => {
       SORTED_PROMPT.sortOrder[1],
       {
         id: testId('sort-by-type'),
-        property: '@type',
+        contextual: 'nodeType',
         order: [PERSON, FAMILY],
       },
     ]);

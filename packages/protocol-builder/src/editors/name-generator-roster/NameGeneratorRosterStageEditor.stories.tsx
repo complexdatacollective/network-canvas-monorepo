@@ -84,7 +84,7 @@ export const OrderingTheRoster: Story = {
 
 /**
  * Starting the roster in the order of the rows in its data file, from the last
- * to the first: the function Existing order, which the stage then has.
+ * to the first: the contextual attribute Existing order.
  */
 export const StartingInTheOrderOfTheFile: Story = {
   play: async ({ canvasElement }) => {
@@ -111,7 +111,7 @@ export const StartingInTheOrderOfTheFile: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"function": "existingOrder"');
+    ).toHaveTextContent('"contextual": "existingOrder"');
   },
 };
 

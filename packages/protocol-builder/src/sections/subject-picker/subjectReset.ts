@@ -1,7 +1,6 @@
 import { isEqual } from 'es-toolkit';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
-import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
 
 /**
  * Everything a stage keeps when its subject changes.
@@ -162,7 +161,7 @@ const fitRow = (
   if (isAboutOneOf(row, removed)) return [];
   if (
     !isRecord(row) ||
-    row.property !== NODE_TYPE_SORT_KEY ||
+    row.contextual !== 'nodeType' ||
     !Array.isArray(row.order)
   ) {
     return [row];

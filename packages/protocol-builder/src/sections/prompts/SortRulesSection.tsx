@@ -4,7 +4,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import Section from '@codaco/fresco-ui/Section';
-import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
 
 import { sortRuleMessages } from '../../fields/sortRules.ts';
 import SortRulesField from '../../fields/SortRulesField.tsx';
@@ -73,7 +72,9 @@ export default function SortRulesSection({
     rules,
   });
   const offersNodeTypeRule = control.groups.some(({ options }) =>
-    options.some(({ key }) => key === NODE_TYPE_SORT_KEY),
+    options.some(
+      ({ key, unusable }) => key === 'nodeType' && unusable === undefined,
+    ),
   );
   const hints = [
     hint,

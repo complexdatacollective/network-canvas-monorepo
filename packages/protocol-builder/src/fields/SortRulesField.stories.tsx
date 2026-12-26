@@ -9,11 +9,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder-core/testing/testId';
-import {
-  type Codebook,
-  type Functions,
-  NODE_TYPE_SORT_KEY,
-} from '@codaco/protocol-validation';
+import type { Codebook, Functions } from '@codaco/protocol-validation';
 import {
   attributeName,
   functionName,
@@ -46,7 +42,7 @@ const AGE = testId('sort/age');
 const SECRET_INITIALS = testId('sort/secret initials');
 const YEARS = testId('sort/years since');
 const INITIALS = testId('sort/initials');
-const EXISTING = testId('sort/existing order');
+const DELETED = testId('sort/deleted function');
 const LETTERS = testId('sort/first letters');
 
 /** What the parameters of a function can read, by the names shown. */
@@ -161,7 +157,7 @@ const describeRule = (rule: SortRule, functions: Functions) => {
   }
   const subject =
     typeof rule.type === 'string' ? `${LABELS[rule.type] ?? rule.type}.` : '';
-  const property = String(rule.property);
+  const property = String(rule.contextual ?? rule.property);
   return `${subject}${LABELS[property] ?? property}:${how}`;
 };
 
@@ -306,7 +302,7 @@ const choose = async (picker: HTMLElement, name: string) => {
 
 const BY_TYPE = {
   id: 'by-type',
-  property: NODE_TYPE_SORT_KEY,
+  contextual: 'nodeType',
   order: [PERSON, FAMILY_MEMBER],
 };
 const BY_NAME = {
@@ -342,9 +338,9 @@ export const NoRules: Story = {
 
 /**
  * The “Sort by” list of a rule on a stage that shows two node types, left open.
- * The node type is listed first, then the attributes of each node type,
- * dynamic ones among them, then the functions, with Existing order at the top. The node
- * type is dimmed, because the first rule already sorts by it.
+ * The contextual attributes that nodes of every type have are first, then the
+ * attributes of each node type, dynamic ones after the ordinary ones, then the
+ * functions. The node type is dimmed, because the first rule already sorts by it.
  */
 export const SortByListOpen: Story = {
   args: { initialValue: [BY_TYPE, BY_NAME] },
@@ -358,14 +354,14 @@ export const SortByListOpen: Story = {
         .getAllByRole('option')
         .map((option) => option.dataset.attributeId),
     ).toEqual([
-      NODE_TYPE_SORT_KEY,
-      JSON.stringify([PERSON, AGE]),
+      'nodeType',
+      'existingOrder',
+      'nodeNumber',
       JSON.stringify([PERSON, CONTACT_TYPE]),
       JSON.stringify([PERSON, NAME]),
+      JSON.stringify([PERSON, AGE]),
       JSON.stringify([PERSON, SECRET_INITIALS]),
       JSON.stringify([FAMILY_MEMBER, RELATIONSHIP]),
-      functionRowValue('existingOrder', 'node'),
-      functionRowValue('nodeNumber', 'node'),
       functionRowValue('findAttribute', 'node'),
       functionRowValue('firstLetters', 'node'),
       functionRowValue('initials', 'node'),
@@ -376,10 +372,11 @@ export const SortByListOpen: Story = {
       functionRowValue('average', undefined),
       functionRowValue('yearsSince', undefined),
     ]);
+    await expect(within(list).getByText('All node types')).toBeVisible();
     await expect(
       within(list).getByRole('option', { name: 'Existing order' }),
     ).toHaveAccessibleDescription(
-      'The order in which the nodes were added to the interview.',
+      'The order in which the nodes were added to the interview. Contextual attribute, type: Number',
     );
     await expect(
       within(list).getByRole('option', { name: 'Node type' }),
@@ -387,7 +384,7 @@ export const SortByListOpen: Story = {
   },
 };
 
-/** Existing order has no parameters: the rule needs only a direction. */
+/** Existing order is a contextual attribute: the rule needs only a direction. */
 export const ExistingOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -402,9 +399,7 @@ export const ExistingOrder: Story = {
       canvas.getByRole('combobox', { name: 'Direction' }),
       'desc',
     );
-    await expect(reported(canvasElement)).toBe(
-      '{"function":"existingOrder","about":"node"}:desc',
-    );
+    await expect(reported(canvasElement)).toBe('existingOrder:desc');
   },
 };
 
@@ -477,7 +472,6 @@ export const IncompleteFunction: Story = {
 export const FunctionUsedByAnotherRule: Story = {
   args: {
     initialFunctions: {
-      [EXISTING]: { function: 'existingOrder', about: 'node' },
       [LETTERS]: {
         function: 'firstLetters',
         from: { value: attributeName('node', NAME) },
@@ -487,7 +481,7 @@ export const FunctionUsedByAnotherRule: Story = {
     initialValue: [
       BY_NAME,
       { id: 'by-letters', function: LETTERS, direction: 'asc' },
-      { id: 'by-existing', function: EXISTING, direction: 'asc' },
+      { id: 'by-existing', contextual: 'existingOrder', direction: 'asc' },
     ],
   },
   play: async ({ canvasElement }) => {
@@ -597,7 +591,7 @@ export const NodeTypeRule: Story = {
 
     await waitFor(async () => {
       await expect(reported(canvasElement)).toBe(
-        `${NODE_TYPE_SORT_KEY}:Family member>Person, Person.Name:desc`,
+        `nodeType:Family member>Person, Person.Name:desc`,
       );
     });
   },
@@ -671,11 +665,11 @@ export const RuleNamingDeletedAttribute: Story = {
 
 /**
  * A rule whose function the stage no longer has is shown with the reason, and
- * another function can be chosen in its place.
+ * something else can be chosen in its place.
  */
 export const RuleNamingDeletedFunction: Story = {
   args: {
-    initialValue: [{ id: 'deleted', function: EXISTING, direction: 'asc' }],
+    initialValue: [{ id: 'deleted', function: DELETED, direction: 'asc' }],
   },
   play: async ({ canvasElement }) => {
     const [sortBy] = sortByPickers(canvasElement);
@@ -690,9 +684,7 @@ export const RuleNamingDeletedFunction: Story = {
     await expect(sortBy).not.toHaveAccessibleDescription(
       expect.stringContaining('no longer in the protocol'),
     );
-    await expect(reported(canvasElement)).toBe(
-      '{"function":"existingOrder","about":"node"}:undefined',
-    );
+    await expect(reported(canvasElement)).toBe('existingOrder:undefined');
   },
 };
 

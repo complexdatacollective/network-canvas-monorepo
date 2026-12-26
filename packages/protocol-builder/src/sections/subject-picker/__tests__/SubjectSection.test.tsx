@@ -1152,7 +1152,7 @@ describe('the node types a Sociogram shows', () => {
               },
               {
                 id: testId('sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [FAMILY_MEMBER, PERSON],
               },
             ],
@@ -1191,7 +1191,7 @@ describe('the node types a Sociogram shows', () => {
   it('adding a type leaves a rule that sorts by node type as it is', async () => {
     const byTypeRule = {
       id: testId('sort-by-type'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     };
     const harness = renderStageEditor(

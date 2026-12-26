@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
 import {
-  testId,
   testOptionId,
   testTypeId,
   testVariableId,
@@ -84,17 +83,13 @@ const index: IndexEntry[] = [
   { id: VISITED, name: 'visited', type: 'boolean', stages: [], hits: [] },
 ];
 
-/** What the stage's text and rules can read, with the function that a rule uses. */
-const EXISTING_ORDER = testId('existing order');
+/** What the stage's text and rules can read, for the sort rules. */
 const SITE = {
   context: stageDynamicValueContext({
     codebook: protocol.codebook,
     stage: {
       type: 'Sociogram',
       subject: { entity: 'node', types: [PERSON, PLACE] },
-      functions: {
-        [EXISTING_ORDER]: { function: 'existingOrder', about: 'node' },
-      },
     },
   }),
 };
@@ -152,15 +147,15 @@ const orderedItems = (rule: HTMLElement | undefined) => {
 /**
  * A positioning task on a stage with several node types: the sort rules are
  * printed in order, each attribute rule with its node type, a node type rule
- * with the node types in its order, and a function with its parameters.
+ * with the node types in its order, and a rule by Existing order.
  */
 export const LayoutTask: Story = {
   args: {
     sortOrder: [
       { id: 's1', type: PERSON, property: CLOSE, direction: 'asc' },
-      { id: 's2', property: '@type', order: [PLACE, PERSON] },
+      { id: 's2', contextual: 'nodeType', order: [PLACE, PERSON] },
       { id: 's3', type: PLACE, property: VISITED, direction: 'desc' },
-      { id: 's4', function: EXISTING_ORDER, direction: 'desc' },
+      { id: 's4', contextual: 'existingOrder', direction: 'desc' },
     ],
   },
   play: async ({ canvasElement }) => {
@@ -175,13 +170,15 @@ export const LayoutTask: Story = {
     await expect(rules[0]).toHaveTextContent(
       'Personclose (attribute type: Boolean) (ascending)',
     );
-    await expect(rules[1]).toHaveTextContent('Node type (in this order)');
+    await expect(rules[1]).toHaveTextContent(
+      'Node type (contextual attribute, type: Categorical) (in this order)',
+    );
     await expect(orderedItems(rules[1])).toEqual(['Place', 'Person']);
     await expect(rules[2]).toHaveTextContent(
       'Placevisited (attribute type: Boolean) (descending)',
     );
     await expect(rules[3]).toHaveTextContent(
-      'Existing order (function) (descending)',
+      'Existing order (contextual attribute, type: Number) (descending)',
     );
   },
 };

@@ -131,7 +131,7 @@ export const RemovingATypeThePromptsDescribe: Story = {
             familySort,
             {
               id: testId('subject-story-by-type'),
-              property: '@type',
+              contextual: 'nodeType',
               order: [FAMILY_MEMBER, PERSON],
             },
           ],

@@ -136,7 +136,7 @@ describe('fitting prompts to the node types a stage shows', () => {
   const [A, B, C] = ['type-a', 'type-b', 'type-c'];
   const byType = (order: readonly string[]) => ({
     id: 'rule-type',
-    property: '@type',
+    contextual: 'nodeType',
     order,
   });
   const byAttribute = (type: string) => ({

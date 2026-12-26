@@ -48,8 +48,6 @@ const IS_NAMED = testId('sort rules/is named');
 const USED = testId('sort rules/used function');
 const PROMPT = testId('sort rules/prompt');
 
-const EXISTING_ORDER = { function: 'existingOrder', about: 'node' } as const;
-
 const NAME_RULE = {
   id: testId('sort rules/by name'),
   type: PERSON,
@@ -197,8 +195,8 @@ const saveStage = async (harness: StageEditorHarness) => {
 
 const sortOrderOf = (document: SectionDoc) => promptsOf(document)[0]?.sortOrder;
 
-describe('sorting by a function', () => {
-  it('stores the rule in the prompt and Existing order in the stage', async () => {
+describe('sorting by a contextual attribute', () => {
+  it('stores its name in the rule, and no function in the stage', async () => {
     const harness = openStage([NAME_RULE]);
     const prompt = await openPrompt(harness);
     await addRule(harness, prompt);
@@ -206,8 +204,42 @@ describe('sorting by a function', () => {
     await chooseDirection(harness, 1, 'desc');
 
     const saved = await saveStage(harness);
+    expect(saved).not.toHaveProperty('functions');
+    expect(sortOrderOf(saved)).toEqual([
+      NAME_RULE,
+      {
+        id: expect.any(String),
+        contextual: 'existingOrder',
+        direction: 'desc',
+      },
+    ]);
+  });
+});
+
+describe('sorting by a function', () => {
+  it('stores the rule in the prompt and the function in the stage', async () => {
+    const harness = openStage([NAME_RULE]);
+    const prompt = await openPrompt(harness);
+    await addRule(harness, prompt);
+    await chooseAttribute(harness.user, sortByField(1), /^Find attribute/);
+    await harness.user.type(
+      prompt.getByRole('textbox', { name: /^Text to look for/ }),
+      'nick',
+    );
+    await chooseDirection(harness, 1, 'desc');
+
+    const saved = await saveStage(harness);
     const functions = Object.entries(saved.functions as Functions);
-    expect(functions).toEqual([[expect.any(String), EXISTING_ORDER]]);
+    expect(functions).toEqual([
+      [
+        expect.any(String),
+        {
+          function: 'findAttribute',
+          about: 'node',
+          search: { text: 'nick' },
+        },
+      ],
+    ]);
     expect(sortOrderOf(saved)).toEqual([
       NAME_RULE,
       {

@@ -10,7 +10,6 @@ import {
   encryptedAnswerReadBy,
   functionRolesRead,
   type Functions,
-  NODE_TYPE_SORT_KEY,
   resolveNodeShapeReference,
   type SortSite,
   sortSiteAllowsFunction,
@@ -192,7 +191,7 @@ export function useSortRules({
   }, [every, provided, site]);
 
   const nodeTypeRuleExists = rules.some(
-    (rule) => sortRuleKey(rule, typed, functions) === NODE_TYPE_SORT_KEY,
+    (rule) => sortRuleKey(rule, typed, functions) === 'nodeType',
   );
   const groups = useMemo(
     () =>

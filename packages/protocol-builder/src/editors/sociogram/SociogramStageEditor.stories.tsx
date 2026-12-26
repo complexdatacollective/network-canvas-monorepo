@@ -300,7 +300,7 @@ export const SeveralNodeTypes: Story = {
               },
               {
                 id: testId('several-types-sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [FAMILY_MEMBER, PERSON],
               },
             ],

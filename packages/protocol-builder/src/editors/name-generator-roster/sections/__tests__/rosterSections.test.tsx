@@ -10,7 +10,6 @@ import {
 } from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 
-import { functionRowValue } from '../../../../fields/dynamicText/entityGroups.ts';
 import NameGeneratorPromptsSection from '../../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
 import { changeSubjectTo } from '../../../../sections/subject-picker/__tests__/changeSubject.ts';
 import SubjectSection from '../../../../sections/subject-picker/SubjectSection.tsx';
@@ -1548,7 +1547,7 @@ describe("what a roster's cards show", () => {
 });
 
 describe('how a roster is ordered', () => {
-  it('offers the mapped attributes, and Existing order as the only function', async () => {
+  it('offers the mapped attributes, Existing order and no function', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
@@ -1570,14 +1569,14 @@ describe('how a roster is ordered', () => {
     );
     expect(
       await offeredAttributes(harness.user, attributePickerIn(/Sort rule/)),
-    ).toEqual([AGE, NAME, functionRowValue('existingOrder', 'node')]);
+    ).toEqual(['existingOrder', AGE, NAME]);
   });
 
   /**
-   * The order of the rows in the file, which is what the function gives here. A
+   * The order of the rows in the file, which is what Existing order is here. A
    * roster has one rule, so its choice says nothing of another.
    */
-  it('stores a starting order by Existing order, with the function in the stage', async () => {
+  it('stores a starting order by Existing order, as a contextual attribute', async () => {
     const harness = renderStageEditor({
       stage: rosterWith({
         ...ROSTER_DATA,
@@ -1598,7 +1597,7 @@ describe('how a roster is ordered', () => {
       name: 'Existing order',
     });
     expect(existingOrder).toHaveAccessibleDescription(
-      'The order of the rows in the data file.',
+      'The order of the rows in the data file. Contextual attribute, type: Number',
     );
     await harness.user.click(existingOrder);
     await harness.user.selectOptions(
@@ -1607,15 +1606,12 @@ describe('how a roster is ordered', () => {
     );
 
     const saved = (await harness.submit())?.stageDocument;
-    const functions = Object.entries(Object(saved?.functions));
-    expect(functions).toEqual([
-      [expect.any(String), { function: 'existingOrder', about: 'node' }],
-    ]);
+    expect(saved).not.toHaveProperty('functions');
     expect(saved?.sortOptions).toEqual({
       sortOrder: [
         {
           id: testId('sort-age'),
-          function: functions[0]?.[0],
+          contextual: 'existingOrder',
           direction: 'desc',
         },
       ],

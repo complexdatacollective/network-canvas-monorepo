@@ -29,10 +29,10 @@ const NAME = testVariableId('name');
 const CLOSENESS = testVariableId('closeness');
 const NICKNAME = testId('dynamic/nickname');
 const SECRET = testId('dynamic/secret');
-const EXISTING = testId('function/existing');
+const DEGREE = testId('function/degree');
 const LETTERS = testId('function/letters');
 
-const EXISTING_KEY = functionRowValue('existingOrder', 'node');
+const DEGREE_KEY = functionRowValue('numberOfEdges', 'node');
 
 const subject = (
   id: string,
@@ -73,7 +73,7 @@ const PLACE_CHOICE = subject(PLACE, 'Place', [
 ]);
 
 const FUNCTIONS: Functions = {
-  [EXISTING]: { function: 'existingOrder', about: 'node' },
+  [DEGREE]: { function: 'numberOfEdges', about: 'node' },
   [LETTERS]: {
     function: 'firstLetters',
     from: { value: attributeName('node', NAME) },
@@ -111,34 +111,53 @@ const outline = (groups: ReturnType<typeof groupsOf>) =>
   ]);
 
 describe('the groups of the “Sort by” list', () => {
-  it('are the node type, the attributes of each node type, dynamic ones included, then the functions', () => {
+  it('are what nodes of every type have, the attributes of each node type, dynamic ones included, then the functions', () => {
     const groups = outline(groupsOf({}));
     const functions = groups.at(-1);
     const others = groups.slice(0, -1);
     expect(functions?.slice(0, 2)).toEqual([undefined, 'Functions']);
-    expect(functions?.[2]?.[0]).toBe('Existing order');
+    expect(functions?.[2]).not.toContain('Existing order');
+    expect(functions?.[2]).not.toContain('Node number');
     expect(others).toEqual([
-      [undefined, 'Attributes', ['Node type']],
+      [
+        'All node types',
+        'Attributes',
+        ['Node type', 'Existing order', 'Node number'],
+      ],
       ['Person', 'Attributes', ['Name', 'Closeness', 'Nickname', 'Secret']],
       ['Place', 'Attributes', ['Address']],
     ]);
   });
 
-  it('offer the rows of a data file Existing order alone, described as the order of the rows', () => {
+  it('offer the rows of a data file no value that it does not contain, and describe Existing order as the order of the rows', () => {
     const groups = groupsOf({
       site: 'dataFile',
       typed: false,
       subjects: [PLACE_CHOICE],
     });
     expect(outline(groups)).toEqual([
+      [
+        'All node types',
+        'Attributes',
+        ['Node type', 'Existing order', 'Node number'],
+      ],
       ['Place', 'Attributes', ['Address']],
-      [undefined, 'Functions', ['Existing order']],
     ]);
-    expect(groups[1]?.options[0]?.description).toBe(
+    expect(
+      groups[0]?.options.map(({ label, unusable }) => [
+        label,
+        unusable?.reason,
+      ]),
+    ).toEqual([
+      ['Node type', 'A data file does not contain this value.'],
+      ['Existing order', undefined],
+      ['Node number', 'A data file does not contain this value.'],
+    ]);
+    expect(groups[0]?.options[1]?.description).toBe(
       'The order of the rows in the data file.',
     );
     // The rules of a roster do not name a node type.
-    expect(groups[0]?.options[0]).toMatchObject({
+    expect(groups[1]?.options[0]).toMatchObject({
       key: NAME,
       rule: { property: NAME },
     });
@@ -161,7 +180,11 @@ describe('the groups of the “Sort by” list', () => {
     expect(
       outline([...withFunctions(groups.slice(0, 1), [deleted], enIntl)]),
     ).toEqual([
-      [undefined, 'Attributes', ['Node type']],
+      [
+        'All node types',
+        'Attributes',
+        ['Node type', 'Existing order', 'Node number'],
+      ],
       [undefined, 'Functions', ['Deleted function']],
     ]);
   });
@@ -188,9 +211,7 @@ describe('the groups of the “Sort by” list', () => {
 
 describe('what a rule sorts by', () => {
   it('is the same choice for every use of a function', () => {
-    expect(sortRuleKey({ function: EXISTING }, true, FUNCTIONS)).toBe(
-      EXISTING_KEY,
-    );
+    expect(sortRuleKey({ function: DEGREE }, true, FUNCTIONS)).toBe(DEGREE_KEY);
     // One that is still being completed is in the rule, not in the stage.
     const draft = {
       function: LETTERS,
@@ -201,6 +222,13 @@ describe('what a rule sorts by', () => {
     expect(sortRuleKey(draft, true, {})).toBe(
       functionRowValue('firstLetters', 'node'),
     );
+  });
+
+  it('is the contextual attribute, whatever the rule stores with it', () => {
+    expect(
+      sortRuleKey({ contextual: 'nodeNumber', direction: 'asc' }, true, {}),
+    ).toBe('nodeNumber');
+    expect(sortRuleKey({ contextual: 'gone' }, true, {})).toBeUndefined();
   });
 
   it('is the attribute with its node type, only where rules name one', () => {
@@ -214,7 +242,7 @@ describe('what a rule sorts by', () => {
   it('stays shown, as deleted, once the stage no longer has the function or the codebook the attribute', () => {
     const unoffered = unofferedSortOptions({
       rules: [
-        { function: EXISTING },
+        { contextual: 'existingOrder' },
         { function: testId('function/gone') },
         { type: PERSON, property: 'gone' },
         { type: PERSON, property: NAME },
@@ -287,18 +315,22 @@ describe('the refusal of a list of sort rules', () => {
   it('accepts a complete rule of each shape', () => {
     expect(
       refuses([
-        { function: EXISTING, direction: 'asc' },
+        { function: DEGREE, direction: 'asc' },
+        { contextual: 'existingOrder', direction: 'desc' },
         { type: PERSON, property: NAME, direction: 'desc' },
         { type: PERSON, property: CLOSENESS, order: [2, 1] },
-        { property: '@type', order: [PERSON, PLACE] },
+        { contextual: 'nodeType', order: [PERSON, PLACE] },
       ]),
     ).toBeUndefined();
   });
 
   it.each([
     ['nothing to sort by', { direction: 'asc' }],
-    ['a function without a direction', { function: EXISTING }],
-    ['an attribute without a direction', { type: PERSON, property: NAME }],
+    ['a function without a direction', { function: DEGREE }],
+    [
+      'a contextual attribute without a direction',
+      { contextual: 'nodeNumber' },
+    ],
   ])('refuses %s', (_name, rule) => {
     expect(refuses([rule])).toBe(INCOMPLETE);
   });
@@ -345,7 +377,7 @@ describe('a rule as the protocol stores it', () => {
   it('has only the keys of its own shape', () => {
     const stored = storedSortRule({
       id: 'rule',
-      function: EXISTING,
+      function: DEGREE,
       direction: 'asc',
       type: undefined,
       property: undefined,
@@ -353,5 +385,18 @@ describe('a rule as the protocol stores it', () => {
       uses: undefined,
     });
     expect(Object.keys(stored)).toEqual(['id', 'function', 'direction']);
+    expect(
+      storedSortRule({
+        id: 'rule',
+        contextual: 'nodeType',
+        order: [PERSON, PLACE],
+        direction: undefined,
+        property: undefined,
+      }),
+    ).toStrictEqual({
+      id: 'rule',
+      contextual: 'nodeType',
+      order: [PERSON, PLACE],
+    });
   });
 });

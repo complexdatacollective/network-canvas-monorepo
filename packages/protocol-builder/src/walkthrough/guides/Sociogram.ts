@@ -86,7 +86,7 @@ For a nominate task, **Nomination configuration** lists each node type that the 
 
 Under **Edges**, tick the edge types that the prompt shows. For a connect task, also choose the **Edge type to create**. The prompt always shows the edges that it creates.
 
-To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes** and add sort rules. The rules apply in the order that they are listed. One list covers every node type: the **Sort by** picker lists the attributes and dynamic attributes of each node type, and then the functions. To sort the nodes by the order in which they were added, choose the function **Existing order**. To set the order in which the types are listed, choose **Node type**.
+To set the order of the nodes that have not been placed yet, turn on **Sort unplaced nodes** and add sort rules. The rules apply in the order that they are listed. One list covers every node type: the **Sort by** picker lists the contextual attributes that nodes of every type have, the attributes and dynamic attributes of each node type, and then the functions. To sort the nodes by the order in which they were added, choose **Existing order**. To set the order in which the types are listed, choose **Node type**.
 
 The participant works through the prompts one at a time, in the order you set, on the same canvas. The Next and Back buttons control moving between prompts. Only nodes that are on the canvas can be nominated or connected. If the first prompt does not let the participant position nodes, and neither an earlier stage nor Automatic mode has placed the nodes, a warning is shown in this section.
 
