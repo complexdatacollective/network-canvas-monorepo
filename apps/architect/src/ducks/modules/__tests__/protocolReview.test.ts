@@ -588,7 +588,6 @@ describe('decisions', () => {
       canFix: true,
       location: {
         kind: 'stage',
-        position: 2,
         place: { page: 'stage', stageId: NAMES_STAGE_ID },
       },
       textEdits: [
