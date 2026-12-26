@@ -119,6 +119,13 @@ export type GenerateNetworkParams = {
    * the protocol's default language.
    */
   localization: LocalizationDeclaration;
+  /**
+   * The ID that the interview will be saved with, and the name of its protocol,
+   * for skip logic, filters and forms that compare them. One that is left out
+   * reads as missing.
+   */
+  interviewId?: string;
+  protocolName?: string;
   /** Overrides for generation tuning constants. See {@link GenerationConfig}. */
   config?: Partial<GenerationConfig>;
 };
@@ -143,6 +150,8 @@ export function generateNetwork(
     inProgressStageIndex,
     formLanguage,
     localization,
+    interviewId,
+    protocolName,
     config,
   } = params;
 
@@ -245,6 +254,8 @@ export function generateNetwork(
     respectSkipLogicAndFiltering,
     formLanguage,
     formLocalization: localization,
+    interviewId,
+    protocolName,
     uniqueRegistry: new UniqueRegistry(),
     entityConstraints: {
       ego: buildEntityConstraints(

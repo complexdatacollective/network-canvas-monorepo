@@ -56,6 +56,7 @@ function skipDecisionWithAbsentEgoAttributes(
       network: EMPTY_NETWORK,
       codebook,
       today: undefined,
+      interviewValues: {},
     }),
     functions: stage.functions,
   });

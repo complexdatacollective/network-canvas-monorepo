@@ -160,7 +160,7 @@ const alterForm = (extra: Record<string, unknown> = {}) =>
   });
 
 const rule = (
-  type: 'node' | 'edge' | 'ego' | 'interview' | 'function',
+  type: 'node' | 'edge' | 'ego' | 'interview' | 'function' | 'contextual',
   options: Record<string, unknown>,
 ) => ({
   rules: [{ type, id: testId(`rule/${JSON.stringify(options)}`), options }],
@@ -179,6 +179,8 @@ const run = (
   } = {},
 ) =>
   generateNetwork({
+    interviewId: 'interview-1',
+    protocolName: 'Study',
     codebook,
     stages,
     seed,
@@ -243,6 +245,31 @@ describe('generateNetwork with rules about dynamic attributes', () => {
       );
       expect(new Set(outcomes)).toEqual(new Set([true, false]));
     }
+  });
+
+  it.each([
+    ['interviewId', 'interview-1'],
+    ['protocolName', 'Study'],
+    ['interviewLanguage', 'es'],
+  ])('compares %s in skip logic', (attribute, value) => {
+    const showWhen = (compared: string) => ({
+      action: 'SHOW',
+      filter: rule('contextual', {
+        attribute,
+        operator: 'EXACTLY',
+        value: compared,
+      }),
+    });
+    const { ego } = run(
+      [
+        egoForm('same', [NICKNAME], { skipLogic: showWhen(value) }),
+        egoForm('other', [AGE], { skipLogic: showWhen('other') }),
+      ],
+      1,
+      { formLanguage: 'es' },
+    );
+    expect(ego[entityAttributesProperty]).toHaveProperty(NICKNAME);
+    expect(ego[entityAttributesProperty]).not.toHaveProperty(AGE);
   });
 
   it('works out an interview value from the network as it is at each stage', () => {

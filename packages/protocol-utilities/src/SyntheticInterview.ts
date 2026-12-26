@@ -583,13 +583,13 @@ const withRowIds = <Row extends object>(
   }));
 
 // A sort rule that names no node type sorts the stage's first node type,
-// unless it sorts by a function or by node type.
+// unless it sorts by a function, by a contextual attribute or by node type.
 const typedSortRules = (
   rules: readonly NodeTypeSortRuleInput[],
   nodeType: string,
 ): NodeTypeSortRuleEntry[] =>
   rules.map((rule): NodeTypeSortRuleEntry => {
-    if ('function' in rule) return rule;
+    if ('function' in rule || 'contextual' in rule) return rule;
     if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
       return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
     }
@@ -3410,13 +3410,12 @@ export class SyntheticInterview {
       built.sortOrder = withRowIds(prompt.sortOrder, `${prompt.id}/sortOrder`);
     }
     if ('bucketSortOrder' in prompt && prompt.bucketSortOrder) {
-      built.bucketSortOrder = withRowIds(
-        prompt.bucketSortOrder,
-        `${prompt.id}/bucketSortOrder`,
-      );
+      built.bucketSortOrder = withRowIds<
+        (typeof prompt.bucketSortOrder)[number]
+      >(prompt.bucketSortOrder, `${prompt.id}/bucketSortOrder`);
     }
     if ('binSortOrder' in prompt && prompt.binSortOrder) {
-      built.binSortOrder = withRowIds(
+      built.binSortOrder = withRowIds<(typeof prompt.binSortOrder)[number]>(
         prompt.binSortOrder,
         `${prompt.id}/binSortOrder`,
       );

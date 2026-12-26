@@ -694,10 +694,9 @@ export function handleEgoForm(
  * What a form's logic on `stage` reads before the form's entity is on
  * screen, as the interview gives it (`stageLogicSources`): the stage's
  * conditions and functions, the participant's attributes, the codebook's
- * attributes and dynamic attributes, the interview's language, today's date,
+ * attributes and dynamic attributes, the interview's own values, today's date,
  * and the network (`interview`, else the interview as the draft is now).
- * Synthetic data knows no protocol name or interview id; `formShownFields`
- * gives logic the form's labels.
+ * `formShownFields` gives logic the form's labels.
  *
  * It gives no `values`, because each form writes its answers in place while
  * the forms after it are still to be read from the same sources.
@@ -709,6 +708,7 @@ const formSourcesOf = (
   {
     codebook,
     today,
+    interviewValues,
     networkIndex,
     connectivity,
   }: InterviewReads = interviewReadsOf(ctx, draft),
@@ -716,7 +716,7 @@ const formSourcesOf = (
   stageLogicSources(stage, {
     codebook,
     egoAttributes: draft.egoAttributes,
-    intrinsics: { interviewLanguage: ctx.formLanguage },
+    interviewValues,
     networkIndex,
     connectivity,
     today,

@@ -49,6 +49,11 @@ export function interviewReadsOf(
     },
     codebook: ctx.codebook,
     today: ctx.config.interviewDate,
+    interviewValues: {
+      interviewId: ctx.interviewId,
+      protocolName: ctx.protocolName,
+      interviewLanguage: ctx.formLanguage,
+    },
   });
 }
 

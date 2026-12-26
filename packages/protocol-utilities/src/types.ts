@@ -81,6 +81,12 @@ export type FilterRuleInput =
       options: RuleComparisonInput<FunctionRuleOperator> & {
         function: string;
       };
+    }
+  | {
+      /** A rule about a contextual attribute, by its name in text. */
+      id: string;
+      type: 'contextual';
+      options: RuleComparisonInput & { attribute: string };
     };
 
 export type FilterInput = {
@@ -252,28 +258,38 @@ type FunctionSortRule = {
   direction: 'asc' | 'desc';
 };
 
+// A sort rule by the number that Network Canvas gives each item.
+type ContextualSortRule = {
+  contextual: 'nodeNumber' | 'existingOrder';
+  direction: 'asc' | 'desc';
+};
+
 // A sort rule by an attribute or a dynamic attribute: in a direction, or by an
 // order of its values.
 type PropertySortRule =
   | DirectionSortRule
   | { property: string; order: (string | number)[] };
 
-type SortRule = PropertySortRule | FunctionSortRule;
+type SortRule = PropertySortRule | FunctionSortRule | ContextualSortRule;
 
 // A sort rule on a stage that shows several node types: by an attribute or a
-// dynamic attribute of one node type, by a function, or by an order of node
-// types.
+// dynamic attribute of one node type, by a function, by a contextual attribute,
+// or by an order of node types.
 export type NodeTypeSortRuleEntry =
   | (PropertySortRule & { type: string })
   | FunctionSortRule
+  | ContextualSortRule
+  | { contextual: 'nodeType'; order: string[] }
   | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
 
 // A rule that names no node type sorts the stage's first node type, unless it
-// sorts by a function or by node type (`NODE_TYPE_SORT_KEY`), which apply to
-// every node.
+// sorts by a function, by a contextual attribute or by node type
+// (`NODE_TYPE_SORT_KEY`), which apply to every node.
 export type NodeTypeSortRuleInput =
   | (PropertySortRule & { type?: string })
-  | FunctionSortRule;
+  | FunctionSortRule
+  | ContextualSortRule
+  | { contextual: 'nodeType'; order: string[] };
 
 export type DyadCensusPromptEntry = {
   id: string;
@@ -511,7 +527,7 @@ export type StageEntry = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: (DirectionSortRule | FunctionSortRule)[];
+    sortOrder: (DirectionSortRule | FunctionSortRule | ContextualSortRule)[];
     sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -780,7 +796,7 @@ export type AddStageInput = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: (DirectionSortRule | FunctionSortRule)[];
+    sortOrder?: (DirectionSortRule | FunctionSortRule | ContextualSortRule)[];
     sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
