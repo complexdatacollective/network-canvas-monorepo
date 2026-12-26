@@ -986,10 +986,11 @@ cases.
    "Create or edit content", in the "Configure content" section), type
    "Today is " (with the trailing space), then open the field's "Insert" menu
    and choose "Attribute". Confirm the list opens with an "Ego" part, whose
-   "Attributes" group lists "nickname" and whose "Dynamic attributes" group
-   lists "Create dynamic attribute", and an "Interview" part, whose "Dynamic
-   attributes" group also lists "Create dynamic attribute" and whose
-   "Functions" group lists "Today’s date". Confirm that it has NO part about
+   "Attributes" group lists "nickname" and then "Create dynamic attribute",
+   and an "Interview" part, whose "Attributes" group lists "Interview ID",
+   "Protocol name", "Interview language" and "Today’s date" and then "Create
+   dynamic attribute", and whose "Functions" group lists "Number of nodes"
+   and does not list "Today’s date". Confirm that it has NO part about
    a node (an Information stage shows no node, so offering one would be a
    defect). Choose "Today’s date" and confirm it shows among the words as a
    pill reading "Today’s date", not as braces, a raw code or an empty gap.
