@@ -1221,6 +1221,56 @@ describe('InterviewRoute finish flow', () => {
     );
   });
 
+  it('reviews a finished session from the last stage in the language chosen in this tab', async () => {
+    useSearchMock.mockReturnValue('mode=review');
+    getSessionMock.mockResolvedValue(
+      makeSession({ currentStep: 4, finishedAt: '2026-01-02T00:00:00.000Z' }),
+    );
+    const base = makeProtocol();
+    getProtocolByHashMock.mockResolvedValue({
+      ...base,
+      protocol: {
+        ...base.protocol,
+        stages: [
+          ...base.protocol.stages.slice(0, 3),
+          {
+            id: 'arabic-only',
+            skipLogic: {
+              action: 'SHOW',
+              filter: {
+                rules: [
+                  {
+                    id: 'arabic',
+                    type: 'contextual',
+                    options: {
+                      attribute: 'interviewLanguage',
+                      operator: 'EXACTLY',
+                      value: 'ar',
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    });
+    const key = 'network-canvas:interview-locale-preference:s1';
+    try {
+      const inBrowserLanguage = render(<InterviewRoute sessionId="s1" />);
+      await screen.findByTestId('shell-mounted');
+      expect(lastShellProps().currentStep).toBe(2);
+      inBrowserLanguage.unmount();
+
+      sessionStorage.setItem(key, 'ar');
+      render(<InterviewRoute sessionId="s1" />);
+      await screen.findByTestId('shell-mounted');
+      expect(lastShellProps().currentStep).toBe(3);
+    } finally {
+      sessionStorage.removeItem(key);
+    }
+  });
+
   it('honours explicit review intent when the stored session is unfinished', async () => {
     useSearchMock.mockReturnValue('mode=review');
 

@@ -4,13 +4,11 @@ import {
   getInterviewProgress,
   getLastAvailableAuthoredStageIndex,
   interviewDate,
+  interviewLanguageAtOpening,
   type SessionFinish,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
-import {
-  type CurrentProtocol,
-  resolveProtocolLocale,
-} from '@codaco/protocol-validation';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import type { NcNetwork } from '@codaco/shared-consts';
 import { browserLanguages } from '~/i18n/preference';
 
@@ -534,11 +532,11 @@ export function markSessionUnfinished(
       {
         interviewId: id,
         protocolName: existing.protocolName,
-        interviewLanguage: resolveProtocolLocale(
-          null,
-          browserLanguages(),
-          protocol.localization,
-        ),
+        interviewLanguage: interviewLanguageAtOpening({
+          interviewId: id,
+          localization: protocol.localization,
+          requestedLocales: browserLanguages(),
+        }),
       },
     );
     const currentStep = lastAvailableStage ?? 0;

@@ -631,6 +631,57 @@ describe('sessions repo — status reflects completion, not export (#764)', () =
     }
   });
 
+  it('resumes by the route of the language chosen in this tab', async () => {
+    const [first] = authoredStages;
+    if (first === undefined) throw new Error('No authored stage');
+    const protocol: Parameters<typeof markSessionUnfinished>[1] = {
+      stages: [
+        first,
+        {
+          ...informationStage('Spanish only'),
+          skipLogic: {
+            action: 'SHOW',
+            filter: {
+              rules: [
+                {
+                  id: createProtocolObjectId(),
+                  type: 'contextual',
+                  options: {
+                    attribute: 'interviewLanguage',
+                    operator: 'EXACTLY',
+                    value: 'es',
+                  },
+                },
+              ],
+            },
+          },
+        },
+        finishStage,
+      ],
+      codebook: {},
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+    };
+    const created = await createSession({
+      protocolHash: 'h1',
+      protocolName: 'Study',
+      caseId: 'case-1',
+      initialNetwork,
+    });
+    const key = `network-canvas:interview-locale-preference:${created.id}`;
+    try {
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(0);
+
+      sessionStorage.setItem(key, 'es');
+      await markSessionFinished(created.id, finish);
+      await markSessionUnfinished(created.id, protocol);
+      expect((await getSession(created.id))?.currentStep).toBe(1);
+    } finally {
+      sessionStorage.removeItem(key);
+    }
+  });
+
   it('resumes at the route-controlling stage when no authored stage is active', async () => {
     const created = await createSession({
       protocolHash: 'h1',

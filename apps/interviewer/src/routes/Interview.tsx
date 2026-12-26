@@ -37,13 +37,13 @@ import {
   type SyncHandler,
   getLastAvailableAuthoredStageIndex,
   interviewDate,
+  interviewLanguageAtOpening,
   useContentLocaleIn,
 } from '@codaco/interview';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
   getLocaleMetadata,
   type LocalizationDeclaration,
-  resolveProtocolLocale,
 } from '@codaco/protocol-validation';
 import { Interviewer8Frame } from '~/components/Interviewer8Frame';
 import { offlineMessages } from '~/components/offlineMessages';
@@ -564,11 +564,11 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
         {
           interviewId: session.id,
           protocolName: protocol.protocol.name,
-          interviewLanguage: resolveProtocolLocale(
-            null,
+          interviewLanguage: interviewLanguageAtOpening({
+            interviewId: session.id,
+            localization: protocol.protocol.localization,
             requestedLocales,
-            protocol.protocol.localization,
-          ),
+          }),
         },
       );
       const hasNoAvailableAuthoredStage =
