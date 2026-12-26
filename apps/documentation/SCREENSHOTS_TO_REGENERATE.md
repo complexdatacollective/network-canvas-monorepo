@@ -603,14 +603,15 @@ Outstanding: every other Architect capture that shows the Codebook page.
 
 ## Rule matching in the list of rules (December 2026)
 
-In skip logic and in filters, the choice between **All rules must match** and
-**Any rule can match** is now a switch above the rules. The rules have "and" or
-"or" between them, and the **Rule Matching** heading is gone.
+In skip logic and in filters, a sentence above the rules now contains the choice
+between **all** and **any**, and the **Rule Matching** heading is gone. The rules
+are numbered lines of text beside a line, which is solid for **all** and dotted
+for **any**.
 
 `key-concepts/network-filtering/filtering-panel.png` and
 `key-concepts/skip-logic/must-match.png` were retaken on 26 December 2026 from
 the "Relationship Type" stage of the Sample Protocol, with a second rule about
-`provides_advice` and with **Any rule can match** chosen. Both have a new size.
+`provides_advice` and with **any** chosen. Both have a new size.
 
 `key-concepts/network-filtering/example.png` and
 `key-concepts/skip-logic/example.png` were retaken on the same day from a small

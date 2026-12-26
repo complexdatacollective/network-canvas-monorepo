@@ -69,15 +69,15 @@ For example, suppose that a protocol has the node types Friend and Family member
 
 ## The join operator
 
-Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the skip logic configuration section using the options **All rules must match** and **Any rule can match** respectively. These options are shown when there is more than one rule. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.
+Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the **Skip logic** section by choosing **all** or **any** in the sentence above the rules, such as "Show this stage if **any** of these is true". This sentence is shown when there is more than one rule. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.
 
 If rules are joined by `AND` statements, and all individual rules evaluate to `true`, so will the top level constraint (for example: `true && true === true`). Conversely, if any individual rules evaluate to false, so too will the top level constraint (`true && false === false`). If rules are joined by `OR` statements, any individual rule evaluating truthfully will cause the top level constraint to also evaluate as true (`true || false || false === true`).
 
 ![](/assets/img/key-concepts/skip-logic/must-match.png)
 
-This means that the choice of join operator can have an extremely significant impact on the way that your rules are collectively evaluated. One way of thinking about the difference is that you should use the "All rules must match" option in situations where there is only _one_ scenario where a stage should be shown. You can then add as many rules as you need to ensure that this scenario is as specific as possible.
+This means that the choice of join operator can have an extremely significant impact on the way that your rules are collectively evaluated. One way of thinking about the difference is that you should choose **all** in situations where there is only _one_ scenario where a stage should be shown. You can then add as many rules as you need to ensure that this scenario is as specific as possible.
 
-Alternatively, use the "Any rule can match" option for situations where there are many reasons why a stage should be shown. For example you may show an information screen with an embedded intervention video if a participant has demonstrated any one of a number of risk behaviors.
+Alternatively, choose **any** for situations where there are many reasons why a stage should be shown. For example you may show an information screen with an embedded intervention video if a participant has demonstrated any one of a number of risk behaviors.
 
 ## Skip or show
 
@@ -146,7 +146,7 @@ Consider an interview where you are using a [Categorical Bin Interface](/en/desi
 
 In the following stage you want to use another Categorical Bin, but this time to capture type of relatedness of alters to ego (e.g. 'biological', 'step', 'adoptive', 'through marriage', etc.). Now imagine that a participant did not nominate any alters to whom they are related (i.e. they have only nominated friends, spouse/partners, and/or coworkers). In such an instance, the type of relatedness stage would be irrelevant. Implementing skip logic to skip this stage entirely for such a participant would both increase efficiency and minimize participant burden.
 
-You can implement this with skip logic as follows. Choose **Show this stage**, add one rule about alters for each of the five options for relatives (Relationship _includes_ 'parent', Relationship _includes_ 'sibling', Relationship _includes_ 'child', Relationship _includes_ 'uncle/aunt', and Relationship _includes_ 'grandparent'), and choose **Any rule can match**. Each rule matches an alter whose Relationship is that option, so the stage is shown if the participant named at least one relative.
+You can implement this with skip logic as follows. Choose **Show this stage**, add one rule about alters for each of the five options for relatives (Relationship _includes_ 'parent', Relationship _includes_ 'sibling', Relationship _includes_ 'child', Relationship _includes_ 'uncle/aunt', and Relationship _includes_ 'grandparent'), and choose **any** in the sentence above the rules. Each rule matches an alter whose Relationship is that option, so the stage is shown if the participant named at least one relative.
 
 ![](/assets/img/key-concepts/skip-logic/example.png)
 
@@ -154,7 +154,7 @@ A single rule that Relationship _includes_ all five of these options would not w
 
 You can't get the same outcome by turning this into its inverse, **Skip this stage** with a rule that Relationship _excludes_ 4, 5, 6, 7, and 8. A rule about alters matches as soon as any one alter fits it, so that rule would skip the stage whenever the participant named at least one friend, spouse/partner, or coworker, even if they also named relatives.
 
-Once you create more than one rule in your skip logic for a given stage, you need to determine whether you want all the rules matched or just any of the rules matched. In keeping with the examples above, imagine that you want to create a subsequent stage to capture data about a participant's biological siblings. You want this stage to be shown if a participant previously nominated an alter whose Relationship includes 'sibling' and whose Relatedness includes 'biological'. Here you would use the `AND` operator (**All rules must match**) since you would not want the stage to be shown if the participant has alters in their network whose Relationship is 'sibling' but none of them has the Relatedness 'biological'. With `AND`, all rules about alters must be matched by the same alter, so the stage is shown only if at least one alter has both the Relationship value 'sibling' and the Relatedness value 'biological'.
+Once you create more than one rule in your skip logic for a given stage, you need to determine whether you want all the rules matched or just any of the rules matched. In keeping with the examples above, imagine that you want to create a subsequent stage to capture data about a participant's biological siblings. You want this stage to be shown if a participant previously nominated an alter whose Relationship includes 'sibling' and whose Relatedness includes 'biological'. Here you would use the `AND` operator (**all**) since you would not want the stage to be shown if the participant has alters in their network whose Relationship is 'sibling' but none of them has the Relatedness 'biological'. With `AND`, all rules about alters must be matched by the same alter, so the stage is shown only if at least one alter has both the Relationship value 'sibling' and the Relatedness value 'biological'.
 
 ## Related concepts
 
