@@ -322,6 +322,43 @@ describe('the changes between two versions of a protocol', () => {
     ]);
   });
 
+  it('name an option that a dynamic attribute has gained', () => {
+    const [attributeId, near, far] = [
+      createProtocolObjectId(),
+      createProtocolObjectId(),
+      createProtocolObjectId(),
+    ];
+    const distance = {
+      name: 'distance',
+      type: 'categorical' as const,
+      options: [{ id: near, label: { en: 'Near' }, value: 'near' }],
+      value: { cases: [], otherwise: { option: near } },
+    };
+    const from = fixtureProtocol();
+    from.codebook.interview = {
+      dynamicAttributes: { [attributeId]: distance },
+    };
+    const to = structuredClone(from);
+    to.codebook.interview = {
+      dynamicAttributes: {
+        [attributeId]: {
+          ...distance,
+          options: [
+            ...distance.options,
+            { id: far, label: { en: 'Far' }, value: 'far' },
+          ],
+        },
+      },
+    };
+    expect(compareProtocols({ from, to, intl })).toEqual([
+      expect.objectContaining({
+        kind: 'edited',
+        label: 'distance',
+        detail: ['Option “far” added'],
+      }),
+    ]);
+  });
+
   it('name the function that skip logic compares, in each version', () => {
     const functionId = createProtocolObjectId();
     const skippingWith = (protocol: CurrentProtocol, nodeType: string) =>

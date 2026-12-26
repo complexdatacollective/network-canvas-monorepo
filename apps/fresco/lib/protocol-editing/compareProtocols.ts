@@ -461,10 +461,9 @@ type EntityDefinition =
   | NonNullable<Codebook['edge']>[string]
   | NonNullable<Codebook['ego']>;
 type OwnerDefinition = EntityDefinition | NonNullable<Codebook['interview']>;
-type Attribute = NonNullable<EntityDefinition['variables']>[string];
-type DynamicAttribute = NonNullable<
-  OwnerDefinition['dynamicAttributes']
->[string];
+type Attribute =
+  | NonNullable<EntityDefinition['variables']>[string]
+  | NonNullable<OwnerDefinition['dynamicAttributes']>[string];
 
 const optionsOf = (attribute: Attribute) =>
   'options' in attribute
@@ -496,19 +495,6 @@ const attributeDetail = (
   return isEqual(settingsOf(before), settingsOf(after))
     ? options
     : [...options, intl.formatMessage(messages.settings)];
-};
-
-const dynamicAttributeDetail = (
-  before: DynamicAttribute,
-  after: DynamicAttribute,
-  intl: IntlShape,
-) => {
-  if (before.type !== after.type) {
-    return [intl.formatMessage(messages.attributeType)];
-  }
-  return isEqual(omit(before, ['name']), omit(after, ['name']))
-    ? []
-    : [intl.formatMessage(messages.settings)];
 };
 
 /** The attributes that store answers. The interview has only dynamic ones. */
@@ -563,40 +549,27 @@ const ownerChanges = (
   }
 
   const names = { entity: owner.entity, type: typeName };
-  const attributes = differences(variablesOf(before), variablesOf(after)).map(
-    ({ id, kind: attributeKind, before: old, after: current }) =>
-      change({
-        id: `attribute:${id}`,
-        area: 'codebook',
-        kind: attributeKind,
-        label: current?.name ?? old?.name ?? id,
-        what: intl.formatMessage(messages.attribute, names),
-        ...renamed(old?.name, current?.name),
-        detail: old && current ? attributeDetail(old, current, intl) : [],
-        affectsData: affected.has(id),
-        place: current
-          ? { page: 'codebook', link: { ...owner, attribute: id } }
-          : null,
-      }),
-  );
-  const dynamic = differences(
-    before?.dynamicAttributes,
-    after?.dynamicAttributes,
-  ).map(({ id, kind: attributeKind, before: old, after: current }) =>
-    change({
-      id: `dynamicAttribute:${id}`,
-      area: 'codebook',
-      kind: attributeKind,
-      label: current?.name ?? old?.name ?? id,
-      what: intl.formatMessage(messages.dynamicAttribute, names),
-      ...renamed(old?.name, current?.name),
-      detail: old && current ? dynamicAttributeDetail(old, current, intl) : [],
-      affectsData: affected.has(id),
-      place: current
-        ? { page: 'codebook', link: { ...owner, attribute: id } }
-        : null,
-    }),
-  );
+  const attributeChanges = (
+    prefix: 'attribute' | 'dynamicAttribute',
+    from: Readonly<Record<string, Attribute>> | undefined,
+    to: Readonly<Record<string, Attribute>> | undefined,
+  ) =>
+    differences(from, to).map(
+      ({ id, kind: attributeKind, before: old, after: current }) =>
+        change({
+          id: `${prefix}:${id}`,
+          area: 'codebook',
+          kind: attributeKind,
+          label: current?.name ?? old?.name ?? id,
+          what: intl.formatMessage(messages[prefix], names),
+          ...renamed(old?.name, current?.name),
+          detail: old && current ? attributeDetail(old, current, intl) : [],
+          affectsData: affected.has(id),
+          place: current
+            ? { page: 'codebook', link: { ...owner, attribute: id } }
+            : null,
+        }),
+    );
   const settingsOf = (definition: OwnerDefinition | undefined) =>
     Object.fromEntries(
       Object.entries(definition ?? {}).filter(
@@ -618,8 +591,12 @@ const ownerChanges = (
           }),
         ]
       : []),
-    ...attributes,
-    ...dynamic,
+    ...attributeChanges('attribute', variablesOf(before), variablesOf(after)),
+    ...attributeChanges(
+      'dynamicAttribute',
+      before?.dynamicAttributes,
+      after?.dynamicAttributes,
+    ),
   ];
 };
 
