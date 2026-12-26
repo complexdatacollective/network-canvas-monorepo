@@ -10,10 +10,12 @@ import {
   collectSourceFiles,
   messageTokens,
 } from '@codaco/app-i18n/catalog-guards';
+import { isRecord } from '@codaco/shared-consts';
 
 import {
   isAuthorizedSourceSaveRequest,
   readJsonBody,
+  sendJson,
 } from '../protocol-source-authoring';
 import {
   WORDING_ENDPOINT,
@@ -30,9 +32,6 @@ type SourceMessage = Readonly<{
   start: number;
   end: number;
 }>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** The string that an expression always has: a literal, or literals joined with `+`. */
 const staticString = (node: unknown): string | undefined => {
@@ -256,16 +255,6 @@ const createWordingSource = (repoRoot: string) => {
   };
 
   return { list, save };
-};
-
-const sendJson = (
-  response: ServerResponse,
-  statusCode: number,
-  body: unknown,
-) => {
-  response.statusCode = statusCode;
-  response.setHeader('Content-Type', 'application/json');
-  response.end(JSON.stringify(body));
 };
 
 /**
