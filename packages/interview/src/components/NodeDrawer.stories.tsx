@@ -183,6 +183,7 @@ function NodeDrawerStory({
   const store = useMemo(() => {
     const protocol = {
       id: 'story-protocol',
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook,
       stages: [
         {
@@ -205,7 +206,9 @@ function NodeDrawerStory({
       reducer: {
         protocol: (state: typeof protocol = protocol) => state,
         session: (state: typeof session = session) => state,
-        ui: (state: object = {}) => state,
+        ui: (
+          state: object = { localePreference: null, requestedLocales: [] },
+        ) => state,
       },
     });
   }, [nodes]);

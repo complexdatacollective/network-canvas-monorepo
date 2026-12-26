@@ -32,6 +32,7 @@ const grace = person('grace', 'Grace');
 
 const protocol = {
   id: 'pair-protocol',
+  localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
       [PERSON]: withDefaultNodeLabel({
@@ -70,7 +71,12 @@ const session = {
   },
 };
 
-const ui = { encryptionKeyId: null, showPassphrasePrompter: false };
+const ui = {
+  encryptionKeyId: null,
+  showPassphrasePrompter: false,
+  localePreference: null,
+  requestedLocales: [],
+};
 
 const store = configureStore({
   reducer: {
@@ -203,11 +209,15 @@ export const DirectedWithEdge: Story = {
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
     );
-    const { source } = lineEnds(line);
-    if (!source) throw new Error('The line has no node at its start.');
-    const topmost = topmostInOverlap(source, line);
-    await expect(topmost !== null && source.contains(topmost)).toBe(true);
-    await expect(topmost !== null && line.contains(topmost)).toBe(false);
+    // The nodes may still be moving into place, short of the line, when the
+    // line is already drawn.
+    await waitFor(() => {
+      const { source } = lineEnds(line);
+      if (!source) throw new Error('The line has no node at its start.');
+      const topmost = topmostInOverlap(source, line);
+      expect(topmost !== null && source.contains(topmost)).toBe(true);
+      expect(topmost !== null && line.contains(topmost)).toBe(false);
+    });
     // The arrowhead is the only sign of the direction asked, so once shown it
     // is never faded. Left to right, it points right as drawn.
     const arrowhead = await shownArrowhead(canvasElement);

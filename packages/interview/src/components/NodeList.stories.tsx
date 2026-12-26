@@ -24,6 +24,7 @@ const PLACE_NAME = testVariableId('place-name');
 
 const mockProtocol = {
   id: 'test-protocol',
+  localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
       [PERSON]: withDefaultNodeLabel({
@@ -87,6 +88,8 @@ const mockUiState = {
   encryptionKeyId: null,
   showPassphrasePrompter: false,
   passphrasePrompterDismissed: false,
+  localePreference: null,
+  requestedLocales: [],
 };
 
 const createMockStore = (nodes: NcNode[] = []) => {
