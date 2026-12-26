@@ -2,8 +2,8 @@
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { IdentityMark } from '@codaco/fresco-ui/IdentityMark';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
-import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 
 import { useProtocol } from '../_shell/ProtocolContext';
 import OwnOtherTabNotice from './OwnOtherTabNotice';
@@ -35,7 +35,11 @@ const Editor = () => {
   )?.label;
   return (
     <div className="mt-3 flex items-start gap-2 text-sm leading-5">
-      <PersonMark person={lease.editor} />
+      <IdentityMark
+        id={lease.editor.username}
+        name={lease.editor.username}
+        size="sm"
+      />
       <div className="min-w-0">
         <p dir="auto" className="text-match-parent wrap-anywhere">
           {readOnlyReason}

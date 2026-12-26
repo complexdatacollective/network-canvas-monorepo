@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import type { VersionSummary } from '~/lib/protocol-editing/viewModels';
 
 /** The published version that an upgrade starts from. */
@@ -11,6 +12,9 @@ export type UpgradedVersion = Readonly<
     interviews: Pick<VersionSummary['interviews'], 'total'>;
   }
 >;
+
+// Only screen readers read it, so it is English in every language.
+const contextLabel = 'Information';
 
 const renderStrongChunks = (chunks: ReactNode[]) => <strong>{chunks}</strong>;
 
@@ -21,15 +25,14 @@ export default function UnchangedVersion({
 }: Readonly<{ message: MessageDescriptor; version: UpgradedVersion }>) {
   const intl = useAppIntl();
   return (
-    <div className="bg-success/10 mb-6 flex items-start gap-3 rounded-sm px-5 py-3">
-      <Radio aria-hidden className="text-success mt-0.5 size-5 shrink-0" />
-      <p className="min-w-0 flex-1">
+    <Alert variant="success" icon={Radio} contextLabel={contextLabel}>
+      <AlertDescription>
         {intl.formatMessage(message, {
           version: versionNumber,
           count: interviews.total,
           strong: renderStrongChunks,
         })}
-      </p>
-    </div>
+      </AlertDescription>
+    </Alert>
   );
 }

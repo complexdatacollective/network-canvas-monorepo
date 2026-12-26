@@ -6,8 +6,8 @@ import { useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Pattern } from '@codaco/art';
 import NavDrawer from '@codaco/fresco-ui/navigation/NavDrawer';
+import ProtocolArt from '~/app/dashboard/protocols/_components/ProtocolArt';
 
 import FollowerNote from '../_together/FollowerNote';
 import AllProtocolsLink from './AllProtocolsLink';
@@ -64,12 +64,10 @@ export default function ProtocolMenuDrawer(props: ProtocolMenuProps) {
             onClick={() => setOpen(true)}
             className="focusable phone-landscape:flex-1 phone-landscape:py-1.5 phone-landscape:ps-1.5 flex min-h-12 min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1 ps-3 pe-2 text-start"
           >
-            <span className="phone-landscape:block relative hidden size-8 shrink-0 overflow-clip rounded-xs">
-              <Pattern
-                seed={summary.name}
-                className="absolute inset-0 size-full"
-              />
-            </span>
+            <ProtocolArt
+              name={summary.name}
+              className="phone-landscape:block hidden size-8"
+            />
             <span className="min-w-0 flex-1">
               <span className="font-heading phone-landscape:line-clamp-2 line-clamp-1 text-sm leading-tight font-extrabold wrap-anywhere">
                 <bdi>{summary.name}</bdi>

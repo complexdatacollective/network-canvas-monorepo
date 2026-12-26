@@ -12,10 +12,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@codaco/fresco-ui/DropdownMenu';
+import { IdentityMark } from '@codaco/fresco-ui/IdentityMark';
 import TimeAgo from '@codaco/fresco-ui/TimeAgo';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
-import PersonMark from '~/app/dashboard/protocols/_components/status/PersonMark';
 import StatusBadge from '~/app/dashboard/protocols/_components/status/StatusBadge';
 import VersionChip from '~/app/dashboard/protocols/_components/status/VersionChip';
 import { useDownloadFile } from '~/app/dashboard/protocols/_components/useDownloadFile';
@@ -299,7 +299,7 @@ export function DraftRow({
           <span>{intl.formatMessage(messages.editedAt, { time })}</span>
         ) : (
           <>
-            <PersonMark person={{ username: lastEditedBy }} />
+            <IdentityMark id={lastEditedBy} name={lastEditedBy} size="sm" />
             <span>
               {intl.formatMessage(messages.edited, {
                 username: <bdi>{lastEditedBy}</bdi>,
@@ -427,7 +427,7 @@ export default function VersionRow({
           intl.formatMessage(messages.publishedAt, { date })
         ) : (
           <>
-            <PersonMark person={{ username: publishedBy }} />
+            <IdentityMark id={publishedBy} name={publishedBy} size="sm" />
             <span>
               {intl.formatMessage(messages.published, {
                 username: <bdi>{publishedBy}</bdi>,
