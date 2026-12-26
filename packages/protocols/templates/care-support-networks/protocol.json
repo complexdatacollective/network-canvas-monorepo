@@ -647,25 +647,11 @@
             "component": "LikertScale",
             "options": [
               {
-                "id": "dc78479a-a02a-51a8-83c8-b23c9c0ce20c",
+                "id": "fd02294a-998a-5ae5-badf-6fbfc79446da",
                 "label": {
-                  "en": "Not at all"
+                  "en": "Completely"
                 },
-                "value": 1
-              },
-              {
-                "id": "b4e232f5-ad51-545f-9bd3-744d3d4f210d",
-                "label": {
-                  "en": "A little"
-                },
-                "value": 2
-              },
-              {
-                "id": "bc2007b8-b92a-5104-8701-3b25438cd287",
-                "label": {
-                  "en": "A moderate amount"
-                },
-                "value": 3
+                "value": 5
               },
               {
                 "id": "83512797-24c6-597a-8356-a2015fe72d08",
@@ -675,11 +661,25 @@
                 "value": 4
               },
               {
-                "id": "fd02294a-998a-5ae5-badf-6fbfc79446da",
+                "id": "bc2007b8-b92a-5104-8701-3b25438cd287",
                 "label": {
-                  "en": "Completely"
+                  "en": "A moderate amount"
                 },
-                "value": 5
+                "value": 3
+              },
+              {
+                "id": "b4e232f5-ad51-545f-9bd3-744d3d4f210d",
+                "label": {
+                  "en": "A little"
+                },
+                "value": 2
+              },
+              {
+                "id": "dc78479a-a02a-51a8-83c8-b23c9c0ce20c",
+                "label": {
+                  "en": "Not at all"
+                },
+                "value": 1
               }
             ]
           }
