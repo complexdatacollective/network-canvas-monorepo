@@ -1,39 +1,55 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-
 import {
   MapPiece,
   protocolOf,
   sampleProtocol,
   useMapParts,
+  zoomControl,
 } from '../testing/mapStories.tsx';
-import { skipDecisionId } from './mapItems.ts';
 import MapLines from './MapLines.tsx';
 
+const PROTOCOLS = {
+  'one path': protocolOf(
+    'Consent Form',
+    'Quick Add Name Generator',
+    'Finish Interview',
+  ),
+  'a skip to another end': protocolOf(
+    'Consent Form',
+    'Ego Form',
+    'Quick Add Name Generator',
+    'Finish Interview',
+    'Not Taking Part',
+  ),
+  'paths that join again': protocolOf(
+    'Dyad Census',
+    'Classmates Dyad Census',
+    'Finish Interview',
+  ),
+  'whole protocol': sampleProtocol,
+};
+
 type ExampleProps = Readonly<{
-  protocol: CurrentProtocol;
-  /** The stage whose skip logic has the pointer, which lights its lines. */
-  litBy?: string;
-  /** The zoom of the map. */
-  scale?: number;
+  paths: keyof typeof PROTOCOLS;
+  isLit: boolean;
+  zoom: number;
 }>;
 
 const NO_LINES: ReadonlySet<string> = new Set();
 
 /** The lines, with an outline where each item of the map is. */
-const Example = ({ protocol, litBy, scale }: ExampleProps) => {
-  const { drawing, hasFonts } = useMapParts(protocol);
+const Example = ({ paths, isLit, zoom }: ExampleProps) => {
+  const { drawing, hasFonts } = useMapParts(PROTOCOLS[paths]);
   if (!hasFonts) return null;
   const { nodes, edges, width, height } = drawing;
-  const stage = protocol.stages.find(({ label }) => label === litBy);
-  const key = stage === undefined ? undefined : skipDecisionId(stage.id);
+  const item = nodes.find((node) => node.item.kind === 'decision') ?? nodes[1];
   const lit = edges.filter(
-    ({ from, to }) => key !== undefined && (from === key || to === key),
+    ({ from, to }) => isLit && (from === item?.id || to === item?.id),
   );
   return (
     <div className="p-10">
-      <MapPiece width={width} height={height} scale={scale}>
+      <MapPiece width={width} height={height} scale={zoom}>
         <MapLines
           drawing={drawing}
           lit={new Set(lit.map(({ id }) => id))}
@@ -59,50 +75,19 @@ const Example = ({ protocol, litBy, scale }: ExampleProps) => {
 const meta = {
   title: 'Stages map/MapLines',
   component: Example,
-  args: {
-    protocol: protocolOf(
-      'Consent Form',
-      'Ego Form',
-      'Quick Add Name Generator',
-      'Finish Interview',
-      'Not Taking Part',
-    ),
+  args: { paths: 'a skip to another end', isLit: false, zoom: 1 },
+  argTypes: {
+    paths: { control: 'select', options: Object.keys(PROTOCOLS) },
+    isLit: {
+      control: 'boolean',
+      description:
+        'Whether the first skip logic, or the second stage if there is none, has the focus or the pointer. The lines to it and from it are then highlighted.',
+    },
+    zoom: zoomControl,
   },
 } satisfies Meta<typeof Example>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Stages without skip logic are on one path. */
-export const OnePath: Story = {
-  args: {
-    protocol: protocolOf(
-      'Consent Form',
-      'Quick Add Name Generator',
-      'Finish Interview',
-    ),
-  },
-};
-
-/** The path divides at the skip logic, and one line leads past the stages to
- * another end of the interview. */
-export const SkipToAnotherStage: Story = {};
-
-/** The path past a stage comes together again after it. */
-export const PathsThatJoin: Story = {
-  args: {
-    protocol: protocolOf(
-      'Dyad Census',
-      'Classmates Dyad Census',
-      'Finish Interview',
-    ),
-  },
-};
-
-/** The lines to and from the item that has the focus or the pointer. */
-export const Lit: Story = { args: { litBy: 'Ego Form' } };
-
-/** All lines of a long protocol with five stages that have skip logic. */
-export const WholeProtocol: Story = {
-  args: { protocol: sampleProtocol, scale: 0.3 },
-};
+export const Default: Story = {};

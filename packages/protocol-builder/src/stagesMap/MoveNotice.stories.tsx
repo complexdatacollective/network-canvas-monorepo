@@ -27,9 +27,3 @@ export const Default: Story = {
     await expect(onCancel).toHaveBeenCalledOnce();
   },
 };
-
-export const LongName: Story = {
-  args: {
-    name: 'The people who have helped you with practical matters since you moved to the place where you live now',
-  },
-};

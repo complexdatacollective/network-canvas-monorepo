@@ -37,18 +37,6 @@ export const protocolOf = (...names: readonly string[]): CurrentProtocol => ({
   }),
 });
 
-/** The protocol after one of its stages is given another name. */
-export const renamed = (
-  protocol: CurrentProtocol,
-  name: string,
-  label: string,
-): CurrentProtocol => ({
-  ...protocol,
-  stages: protocol.stages.map((stage) =>
-    stage.label === name ? { ...stage, label } : stage,
-  ),
-});
-
 /** What the map works out for a protocol before it draws anything. */
 export const useMapParts = (protocol: CurrentProtocol, isPhone = false) => {
   const direction = useDirection();
@@ -81,8 +69,32 @@ export const decisionIn = (parts: MapParts, name: string): MapDecision => {
   return decision;
 };
 
-/** A zoom at which the cards show only an icon and a name. */
-export const FAR = 0.5;
+/** Below this zoom, a card shows only its icon and its name. */
+const FAR_ZOOM = 0.65;
+export const isFar = (zoom: number) => zoom < FAR_ZOOM;
+
+export const zoomControl = {
+  control: { type: 'range', min: 0.2, max: 1, step: 0.05 },
+  description:
+    'The zoom of the map. Below 0.65, a card shows only its icon and its name.',
+} as const;
+
+export const phoneControl = {
+  control: 'boolean',
+  description: 'Whether the item has the smaller size of a narrow screen',
+} as const;
+
+/** The stage of the sample protocol that has each kind of skip logic. */
+export const SKIP_LOGIC_STAGES = {
+  skip: 'Ego Form',
+  show: 'Relationship Type',
+} as const;
+
+export const skipLogicControl = {
+  control: 'inline-radio',
+  options: Object.keys(SKIP_LOGIC_STAGES),
+  description: 'Whether the skip logic skips its stage or shows it',
+} as const;
 
 type PieceStyle = CSSProperties & Readonly<{ '--map-scale': number }>;
 
@@ -115,7 +127,7 @@ export const MapPiece = ({
     >
       <div
         className="group/map"
-        data-far={scale < 0.65 ? '' : undefined}
+        data-far={isFar(scale) ? '' : undefined}
         style={style}
       >
         {children}

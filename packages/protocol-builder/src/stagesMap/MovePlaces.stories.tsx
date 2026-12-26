@@ -5,12 +5,12 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 
 import {
-  FAR,
   MapItems,
   MapPiece,
   protocolOf,
   stageIn,
   useMapParts,
+  zoomControl,
 } from '../testing/mapStories.tsx';
 import MapLines from './MapLines.tsx';
 import { MovePlaces } from './MovingStage.tsx';
@@ -28,29 +28,34 @@ const protocol = protocolOf(
 const NO_LINES: ReadonlySet<string> = new Set();
 const handlers = { open: fn(), openMenu: fn(), drag: fn(), endDrag: fn() };
 
+/** The stage that comes after each place. */
+const PLACES = {
+  'none': undefined,
+  'another place': 'Ego Form',
+  'its own place': 'Finish Interview',
+  'a refused place': 'Not Taking Part',
+};
+
 type ExampleProps = Readonly<{
-  /** The stage that is being moved. */
-  stage: string;
-  /** The chosen place is before the stage with this name. */
-  before?: string;
+  place: keyof typeof PLACES;
   by: ComponentProps<typeof MovePlaces>['by'];
+  zoom: number;
   onChoose: ComponentProps<typeof MovePlaces>['onChoose'];
-  /** The zoom of the map. */
-  scale?: number;
 }>;
 
-const Example = ({ stage, before, by, onChoose, scale }: ExampleProps) => {
+const Example = ({ place: chosenPlace, by, zoom, onChoose }: ExampleProps) => {
+  const before = PLACES[chosenPlace];
   const parts = useMapParts(protocol);
   const { drawing, metrics, text, hasFonts } = parts;
   if (!hasFonts) return null;
-  const { id } = stageIn(parts, stage);
+  const { id } = stageIn(parts, 'Person Sociogram');
   const spots = placeSpots(drawing, placesFor(protocol, id));
   const beforeId = before === undefined ? null : stageIn(parts, before).id;
   const chosen = spots.find(({ place }) => place.beforeId === beforeId);
   return (
     <DndStoreProvider>
       <div className="p-10">
-        <MapPiece width={drawing.width} height={drawing.height} scale={scale}>
+        <MapPiece width={drawing.width} height={drawing.height} scale={zoom}>
           <MapLines drawing={drawing} lit={NO_LINES} open={NO_LINES} />
           <MapItems parts={parts} handlers={handlers} movingId={id} />
           <MovePlaces
@@ -71,35 +76,35 @@ const Example = ({ stage, before, by, onChoose, scale }: ExampleProps) => {
 const meta = {
   title: 'Stages map/MovePlaces',
   component: Example,
-  args: { stage: 'Person Sociogram', by: 'keys', onChoose: fn() },
+  args: { place: 'another place', by: 'keys', zoom: 1, onChoose: fn() },
+  argTypes: {
+    place: {
+      control: 'select',
+      options: Object.keys(PLACES),
+      description: 'The place that is chosen for the stage',
+    },
+    by: {
+      control: 'inline-radio',
+      options: ['pointer', 'keys'],
+      description:
+        'What moves the stage. With the keyboard, the message is beside the place. With the pointer, it is beside the card that follows the pointer.',
+    },
+    zoom: zoomControl,
+  },
 } satisfies Meta<typeof Example>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The places on the path that accept the stage. A place can be clicked. */
-export const Places: Story = {
+export const Default: Story = {
   play: async ({ canvasElement, args: { onChoose } }) => {
-    await userEvent.click(
-      await within(canvasElement).findByRole('button', {
-        name: 'Between “Consent Form” and “Ego Form”',
-      }),
-    );
+    const [place] = await within(canvasElement).findAllByRole('button', {
+      name: /^Between /u,
+    });
+    if (place === undefined) throw new Error('There is no place');
+    await userEvent.click(place);
     await expect(onChoose).toHaveBeenCalledOnce();
+    place.blur();
   },
 };
-
-/** While a stage is moved with the keyboard, a message beside the chosen place
- * says where it is. */
-export const ChosenWithKeys: Story = { args: { before: 'Ego Form' } };
-
-/** While a stage is dragged, the message is beside the pointer instead. */
-export const ChosenWithPointer: Story = {
-  args: { before: 'Ego Form', by: 'pointer' },
-};
-
-/** A place where the stage cannot be, with the reason. */
-export const Refused: Story = { args: { before: 'Not Taking Part' } };
-
-/** The places keep their size on the screen when the map is smaller. */
-export const Far: Story = { args: { before: 'Ego Form', scale: FAR } };

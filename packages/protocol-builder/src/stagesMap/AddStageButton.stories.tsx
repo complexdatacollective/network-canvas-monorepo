@@ -8,6 +8,7 @@ import {
   MapPiece,
   protocolOf,
   useMapParts,
+  zoomControl,
 } from '../testing/mapStories.tsx';
 import AddStageButton from './AddStageButton.tsx';
 import MapLines from './MapLines.tsx';
@@ -30,18 +31,17 @@ type ExampleProps = Readonly<{
   /** Whether the pointer is on the lines. */
   isShown: boolean;
   onAdd: (position: number) => void;
-  /** The zoom of the map. */
-  scale?: number;
+  zoom: number;
 }>;
 
-const Example = ({ isShown, onAdd, scale }: ExampleProps) => {
+const Example = ({ isShown, onAdd, zoom }: ExampleProps) => {
   const parts = useMapParts(protocol);
   const { drawing, hasFonts } = parts;
   if (!hasFonts) return null;
   return (
     <DndStoreProvider>
       <div className="p-10">
-        <MapPiece width={drawing.width} height={drawing.height} scale={scale}>
+        <MapPiece width={drawing.width} height={drawing.height} scale={zoom}>
           <MapLines drawing={drawing} lit={NO_LINES} open={NO_LINES} />
           <MapItems parts={parts} handlers={handlers} />
           {insertSpots(drawing, protocol).map((spot) => (
@@ -63,37 +63,34 @@ const Example = ({ isShown, onAdd, scale }: ExampleProps) => {
 const meta = {
   title: 'Stages map/AddStageButton',
   component: Example,
-  args: { isShown: true, onAdd: fn() },
+  args: { isShown: true, zoom: 1, onAdd: fn() },
+  argTypes: {
+    isShown: {
+      control: 'boolean',
+      description:
+        'Whether the pointer is on the line. Without it, a button is visible only while it has the focus.',
+    },
+    zoom: {
+      ...zoomControl,
+      description:
+        'The zoom of the map. The button keeps its size on the screen.',
+    },
+  },
 } satisfies Meta<typeof Example>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The button on the line that has the pointer. Here, every line has it. */
+/** One button for each place on the lines where a stage can be added. */
 export const Default: Story = {
   play: async ({ canvasElement, args: { onAdd } }) => {
     for (const [position, name] of LABELS.entries()) {
-      await userEvent.click(
-        await within(canvasElement).findByRole('button', { name }),
-      );
+      const button = await within(canvasElement).findByRole('button', { name });
+      button.focus();
+      await expect(button).toBeVisible();
+      await userEvent.keyboard('{Enter}');
       await expect(onAdd).toHaveBeenLastCalledWith(position);
+      button.blur();
     }
   },
 };
-
-/** Without the pointer on its line, a button is visible only while it has the
- * focus. */
-export const Focused: Story = {
-  args: { isShown: false },
-  play: async ({ canvasElement }) => {
-    const first = await within(canvasElement).findByRole('button', {
-      name: LABELS[0],
-    });
-    await userEvent.tab();
-    await expect(first).toHaveFocus();
-    await expect(first).toBeVisible();
-  },
-};
-
-/** The button keeps its size on the screen when the map is smaller. */
-export const SmallerMap: Story = { args: { scale: 0.7 } };

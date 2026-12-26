@@ -15,6 +15,16 @@ const meta = {
     onOpen: fn(),
     className: 'text-text hover:bg-text/10 inset-e-1.5 top-1.5',
   },
+  argTypes: {
+    isShown: {
+      control: 'boolean',
+      description:
+        'Whether the button is visible while its item has neither the pointer nor the focus',
+    },
+    isTabStop: { control: 'boolean' },
+    className: { control: false },
+    style: { control: false },
+  },
   decorators: [
     (Story) => (
       <div className="p-10">
@@ -29,22 +39,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Point at the card to see how the button appears while it is hidden. */
 export const Default: Story = {
-  play: async ({ canvasElement, args: { onOpen } }) => {
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: LABEL }),
-    );
+  play: async ({ canvasElement, args: { label, onOpen } }) => {
+    const button = within(canvasElement).getByRole('button', { name: label });
+    await userEvent.click(button);
     await expect(onOpen).toHaveBeenCalledOnce();
-  },
-};
-
-/** It is hidden until its item has the pointer or the focus. */
-export const ShownWithTheFocus: Story = {
-  args: { isShown: false },
-  play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: LABEL });
-    await userEvent.tab();
-    await expect(button).toHaveFocus();
     await expect(button).toBeVisible();
+    button.blur();
   },
 };
