@@ -30,7 +30,9 @@ import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
  * A layout of the codebook is not an attribute, but the layout picker and a
  * rule about a node's position name one with the same pill, in a mark of its
  * own (`'layout'`). A dynamic attribute has the colour and mark of its own
- * type, inside a border and a glow that turn slowly (`dynamic`).
+ * type, inside a border and a glow that turn slowly (`dynamic`). A contextual
+ * attribute has those of its type too, and a small frame around a dot after its
+ * name (`contextual`).
  */
 export type VariablePillKind =
   | RuleAttributeType
@@ -64,6 +66,12 @@ export type VariablePillProps = Readonly<{
    * from other values. `kind` is its type.
    */
   dynamic?: boolean;
+  /**
+   * Whether the attribute is a contextual one: a value that Network Canvas
+   * supplies, about a node, about the interview or for one built-in wording.
+   * `kind` is its type.
+   */
+  contextual?: boolean;
   /**
    * Whether the codebook no longer describes this attribute. A reference that
    * still names one has to be read back (the researcher cannot repair what the
@@ -236,8 +244,9 @@ export const variableKindEnglishName = (kind: VariablePillKind): string =>
 const variablePillKindDescription = ({
   kind,
   dynamic = false,
+  contextual = false,
   missing = false,
-}: Pick<VariablePillProps, 'kind' | 'dynamic' | 'missing'>):
+}: Pick<VariablePillProps, 'kind' | 'dynamic' | 'contextual' | 'missing'>):
   | string
   | undefined => {
   if (missing && kind === 'function') {
@@ -251,6 +260,9 @@ const variablePillKindDescription = ({
   if (dynamic) {
     return `(dynamic attribute, type: ${ENGLISH_KIND_NAMES[kind]})`;
   }
+  if (contextual) {
+    return `(contextual attribute, type: ${ENGLISH_KIND_NAMES[kind]})`;
+  }
   return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;
 };
 
@@ -260,14 +272,12 @@ const variablePillKindDescription = ({
  */
 export const variablePillDescription = ({
   name,
-  kind,
-  dynamic = false,
-  missing = false,
+  ...pill
 }: Pick<
   VariablePillProps,
-  'name' | 'kind' | 'dynamic' | 'missing'
+  'name' | 'kind' | 'dynamic' | 'contextual' | 'missing'
 >): string => {
-  const described = variablePillKindDescription({ kind, dynamic, missing });
+  const described = variablePillKindDescription(pill);
   return described === undefined ? name : `${name} ${described}`;
 };
 
@@ -278,6 +288,8 @@ type VariablePillClassNames = Readonly<{
   mark: string;
   icon: string;
   name: string;
+  /** The mark of a contextual attribute, after the name. */
+  contextualMark: string;
 }>;
 
 /**
@@ -287,6 +299,7 @@ type VariablePillClassNames = Readonly<{
 const variablePillClassNames = ({
   kind,
   dynamic = false,
+  contextual = false,
   missing = false,
   size = 'lg',
   dashed = false,
@@ -294,7 +307,14 @@ const variablePillClassNames = ({
   className,
 }: Pick<
   VariablePillProps,
-  'kind' | 'dynamic' | 'missing' | 'size' | 'dashed' | 'wraps' | 'className'
+  | 'kind'
+  | 'dynamic'
+  | 'contextual'
+  | 'missing'
+  | 'size'
+  | 'dashed'
+  | 'wraps'
+  | 'className'
 >): VariablePillClassNames => {
   const inline = size === 'inline';
   const multiline = wraps && size === 'sm';
@@ -344,9 +364,18 @@ const variablePillClassNames = ({
       'min-w-0 overflow-hidden rounded-[inherit]',
       dashed ? 'text-current/70 italic' : 'text-text bg-surface',
       inline ? 'inline-flex items-baseline' : 'grid h-full items-center',
-      size === 'lg' && 'grid-cols-[3rem_minmax(0,auto)]',
-      size === 'md' && 'grid-cols-[2.25rem_minmax(0,auto)]',
-      size === 'sm' && 'grid-cols-[1.5rem_minmax(0,auto)]',
+      size === 'lg' &&
+        (contextual
+          ? 'grid-cols-[3rem_minmax(0,auto)_auto]'
+          : 'grid-cols-[3rem_minmax(0,auto)]'),
+      size === 'md' &&
+        (contextual
+          ? 'grid-cols-[2.25rem_minmax(0,auto)_auto]'
+          : 'grid-cols-[2.25rem_minmax(0,auto)]'),
+      size === 'sm' &&
+        (contextual
+          ? 'grid-cols-[1.5rem_minmax(0,auto)_auto]'
+          : 'grid-cols-[1.5rem_minmax(0,auto)]'),
     ),
     mark: cx(
       'flex items-center justify-center self-stretch',
@@ -366,11 +395,22 @@ const variablePillClassNames = ({
       // A name that someone wrote reads in its own direction (`dir="auto"`),
       // on the interface's side of the pill (`text-match-parent`).
       'text-match-parent m-0 min-w-0 overflow-hidden break-keep text-ellipsis whitespace-nowrap',
-      size === 'lg' && 'px-6',
-      size === 'md' && 'px-4',
-      size === 'sm' && 'px-2.5',
+      size === 'lg' && (contextual ? 'ps-6 pe-3' : 'px-6'),
+      size === 'md' && (contextual ? 'ps-4 pe-2.5' : 'px-4'),
+      size === 'sm' && (contextual ? 'ps-2.5 pe-1.5' : 'px-2.5'),
       multiline && 'py-0.5 leading-tight wrap-anywhere whitespace-normal',
-      inline && 'px-[0.5em] py-[0.12em]',
+      inline &&
+        (contextual
+          ? 'py-[0.12em] ps-[0.5em] pe-[0.35em]'
+          : 'px-[0.5em] py-[0.12em]'),
+    ),
+    contextualMark: cx(
+      'block shrink-0 fill-none stroke-current opacity-70',
+      size === 'lg' && 'me-5 size-5 stroke-2',
+      size === 'md' && 'me-3.5 size-4 stroke-2',
+      size === 'sm' && 'me-2 size-3.5 stroke-[2.75]',
+      // Centred on the line, whose baseline is that of the name.
+      inline && 'me-[0.4em] size-[1em] self-center stroke-[2.75]',
     ),
   };
 };
@@ -381,22 +421,44 @@ const iconUrlFor = (kind: VariablePillKind | undefined) =>
 /** The mark of a dashed pill: braces, in the text colour. */
 const DASHED_MARK = '{ }';
 
+/** The mark of a contextual attribute: the corners of a frame around a dot. */
+const CONTEXTUAL_MARK = {
+  viewBox: '0 0 24 24',
+  frame:
+    'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3',
+  dot: { cx: '12', cy: '12', r: '3', class: 'fill-current stroke-none' },
+} as const;
+
+/** The mark of a contextual attribute, as a DOM specification. */
+const contextualMarkSpec = (className: string): DomDrawing => [
+  'http://www.w3.org/2000/svg svg',
+  {
+    'aria-hidden': 'true',
+    'viewBox': CONTEXTUAL_MARK.viewBox,
+    'class': className,
+  },
+  ['path', { d: CONTEXTUAL_MARK.frame }],
+  ['circle', CONTEXTUAL_MARK.dot],
+];
+
 /** What the root says about itself to tests and the end-to-end suite. */
 const rootAttributes = ({
   name,
   kind,
   dynamic,
+  contextual,
   missing,
   size,
 }: Pick<
   VariablePillProps,
-  'name' | 'kind' | 'dynamic' | 'missing' | 'size'
+  'name' | 'kind' | 'dynamic' | 'contextual' | 'missing' | 'size'
 >) => ({
   'value': name,
   // The pill's own statement of the kind of value that it stands for: an
   // accent is not something a test can assert on without asserting a colour.
   ...(kind === undefined ? {} : { 'data-attribute-type': kind }),
   ...(dynamic === true ? { 'data-attribute-dynamic': '' } : {}),
+  ...(contextual === true ? { 'data-attribute-contextual': '' } : {}),
   ...(missing === true ? { 'data-attribute-missing': '' } : {}),
   'data-variable-pill-size': size ?? 'lg',
 });
@@ -404,14 +466,19 @@ const rootAttributes = ({
 /** The pill's mark and surface, with `children` in the name's place. */
 function VariablePillBody({
   kind,
+  contextual = false,
   missing,
   size,
   dashed = false,
   children,
-}: Pick<VariablePillProps, 'kind' | 'missing' | 'size' | 'dashed'> &
+}: Pick<
+  VariablePillProps,
+  'kind' | 'contextual' | 'missing' | 'size' | 'dashed'
+> &
   Readonly<{ children: ReactNode }>) {
   const classes = variablePillClassNames({
     kind,
+    contextual,
     missing,
     size,
     dashed,
@@ -426,6 +493,21 @@ function VariablePillBody({
         )}
       </span>
       {children}
+      {contextual && (
+        <svg
+          aria-hidden
+          viewBox={CONTEXTUAL_MARK.viewBox}
+          className={classes.contextualMark}
+        >
+          <path d={CONTEXTUAL_MARK.frame} />
+          <circle
+            cx={CONTEXTUAL_MARK.dot.cx}
+            cy={CONTEXTUAL_MARK.dot.cy}
+            r={CONTEXTUAL_MARK.dot.r}
+            className={CONTEXTUAL_MARK.dot.class}
+          />
+        </svg>
+      )}
     </span>
   );
 }
@@ -507,6 +589,13 @@ type DomElement = readonly [
   ...children: (string | readonly [tag: string, attributes: DomAttributes])[],
 ];
 
+/** A drawing, as an element of the SVG namespace with its shapes. */
+type DomDrawing = readonly [
+  tag: string,
+  attributes: DomAttributes,
+  ...shapes: (readonly [tag: string, attributes: DomAttributes])[],
+];
+
 /**
  * A ProseMirror DOM specification (a tag, its attributes, and its children),
  * as deep as the pill is. Structurally a `DOMOutputSpec`, written out here so
@@ -517,7 +606,11 @@ type VariablePillDomSpec = readonly [
   attributes: DomAttributes,
   ...children: (
     | DomElement
-    | readonly [tag: string, attributes: DomAttributes, ...DomElement[]]
+    | readonly [
+        tag: string,
+        attributes: DomAttributes,
+        ...(DomElement | DomDrawing)[],
+      ]
   )[],
 ];
 
@@ -531,6 +624,7 @@ export const variablePillSpec = (
   const {
     name,
     kind,
+    contextual = false,
     dashed = false,
     describeKind = false,
     lang,
@@ -556,7 +650,13 @@ export const variablePillSpec = (
     },
     name,
   ];
-  const body = ['span', { class: classes.body }, mark, nameElement] as const;
+  const body = [
+    'span',
+    { class: classes.body },
+    mark,
+    nameElement,
+    ...(contextual ? [contextualMarkSpec(classes.contextualMark)] : []),
+  ] as const;
   return [
     'data',
     { class: classes.root, ...rootAttributes(props) },
@@ -596,7 +696,7 @@ type VariablePillFrameSpec = readonly [
 ];
 
 export const variablePillFrameSpec = (
-  props: Omit<VariablePillProps, 'name' | 'dashed'>,
+  props: Omit<VariablePillProps, 'name' | 'dashed' | 'contextual'>,
 ): VariablePillFrameSpec => {
   const { kind } = props;
   const classes = variablePillClassNames(props);

@@ -90,7 +90,7 @@ const iconSourceOf = (container: HTMLElement) => {
  * specification: an element per array, attributes from the second entry,
  * strings as text.
  */
-const domFromSpec = (spec: unknown): Node => {
+const domFromSpec = (spec: unknown, inNamespace?: string): Node => {
   if (typeof spec === 'string') return document.createTextNode(spec);
   if (!Array.isArray(spec)) throw new Error('Not a DOM specification.');
   const [tag, attributes, ...children] = spec as [
@@ -98,11 +98,16 @@ const domFromSpec = (spec: unknown): Node => {
     Record<string, string>,
     ...unknown[],
   ];
-  const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    element.setAttribute(name, value);
+  // A tag can name its namespace, which its children then have too.
+  const [name = tag, namespace = inNamespace] = tag.split(' ').toReversed();
+  const element =
+    namespace === undefined
+      ? document.createElement(name)
+      : document.createElementNS(namespace, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    element.setAttribute(key, value);
   }
-  for (const child of children) element.append(domFromSpec(child));
+  for (const child of children) element.append(domFromSpec(child, namespace));
   return element;
 };
 
@@ -228,6 +233,10 @@ describe('VariablePill', () => {
       'a dynamic attribute',
       { name: 'pronoun', kind: 'categorical', dynamic: true },
     ],
+    [
+      'a contextual attribute',
+      { name: 'Node number', kind: 'number', contextual: true },
+    ],
     ['a Label', { name: 'Label', kind: 'label' }],
     ['a deleted attribute', { name: 'closeness', missing: true }],
   ] as const)(
@@ -268,6 +277,32 @@ describe('VariablePill', () => {
       'pronoun (dynamic attribute, type: Categorical)',
     );
   });
+
+  it.each(['lg', 'md', 'sm', 'inline'] as const)(
+    'marks a contextual attribute after its name at size %s, in React and in the editor',
+    (size) => {
+      const props: VariablePillProps = {
+        name: 'Node number',
+        kind: 'number',
+        contextual: true,
+        size,
+        describeKind: true,
+      };
+      const { container } = render(<VariablePill {...props} />);
+      const built = domFromSpec(variablePillSpec(props));
+      if (!(built instanceof Element)) throw new Error('No element.');
+      for (const pill of [pillOf(container), built]) {
+        const mark = pill.querySelector('svg');
+        expect(mark).toBeInstanceOf(SVGSVGElement);
+        expect(mark?.previousElementSibling).toHaveTextContent('Node number');
+        expect(pill).toHaveAttribute('data-attribute-contextual');
+        expect(spokenText(pill)).toBe(
+          'Node number (contextual attribute, type: Number)',
+        );
+      }
+      expect(shapeOf(built)).toEqual(shapeOf(pillOf(container)));
+    },
+  );
 
   it('says a dynamic attribute, a missing one and a deleted function in plain English', () => {
     const { container, rerender } = render(
