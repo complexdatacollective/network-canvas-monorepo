@@ -107,12 +107,6 @@ const additionalMessages = defineMessages({
     description:
       'Last paragraph of the error dialog for a protocol made for a newer schema. The <ExternalLink> tag wraps the words that link to the documentation on protocol schemas.',
   },
-  oK: {
-    id: 'architect.additional.protocolOpenDialogs.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an error or warning dialog shown when opening a protocol.',
-  },
   ifTheProblemPersistsReachOut: {
     id: 'architect.additional.protocolOpenDialogs.ifTheProblemPersistsReachOut',
     defaultMessage:
@@ -167,14 +161,6 @@ export const showProtocolOpenResultDialog = async ({
             { assetList: { list: result.unresolvedAssetNames } },
           ),
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, {
-              message: additionalMessages.oK,
-            }),
-            value: true,
-          },
-        },
       });
     }
     return;
@@ -289,12 +275,6 @@ export const showProtocolOpenResultDialog = async ({
           </Paragraph>
         </>
       ),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: additionalMessages.oK }),
-          value: true,
-        },
-      },
     });
     return;
   }
@@ -314,12 +294,6 @@ export const showProtocolOpenResultDialog = async ({
           onCopyError={(error) => posthog.captureException(error)}
         />
       ),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: additionalMessages.oK }),
-          value: true,
-        },
-      },
     });
     return;
   }
@@ -354,11 +328,5 @@ export const showProtocolOpenResultDialog = async ({
         <ProtocolFailureDetails detail={result.detail} />
       </>
     ),
-    actions: {
-      primary: {
-        label: createElement(AppMessage, { message: additionalMessages.oK }),
-        value: true,
-      },
-    },
   });
 };

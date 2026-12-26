@@ -11,10 +11,7 @@ import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { buttonVariants } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import {
-  type FileAssetType,
-  getAccepts,
-} from '@codaco/protocol-builder-core/resources/importAsset';
+import { getAccepts } from '@codaco/protocol-builder-core/resources/importAsset';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 
 import { documentationLinks } from '../display/documentationLinks.ts';
@@ -80,12 +77,6 @@ const additionalMessages = defineMessages({
   },
 });
 const messages = defineMessages({
-  oK: {
-    id: 'protocolBuilder.form.autoFileDrop.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses the error dialog shown when a file import fails.',
-  },
   errorIsNotFormattedCorrectly: {
     id: 'protocolBuilder.form.autoFileDrop.errorIsNotFormattedCorrectly',
     defaultMessage: 'Error: {value1} is not formatted correctly',
@@ -178,18 +169,8 @@ const failureDialog = ({ code, fileName, message }: ResourceImportFailure) => {
       };
 };
 
-type ResourceImportProps = Readonly<{
-  /** The one type of file to accept. Every type is accepted without it. */
-  accept?: FileAssetType;
-  /** The ids of the resources, once every chosen file has been added. */
-  onImported?: (resourceIds: readonly string[]) => void;
-}>;
-
 /** Adds files to the protocol as resources, dropped or chosen. */
-export default function ResourceImport({
-  accept,
-  onImported,
-}: ResourceImportProps) {
+export default function ResourceImport() {
   const { resources } = useEditorHost();
   const { openDialog } = useDialog();
   const readOnly = useEditorReadOnly();
@@ -208,7 +189,6 @@ export default function ResourceImport({
   const finalFocus = useCallback(() => dropzoneRef.current, []);
   const handleDrop = useCallback(
     async (files: File[]) => {
-      const ids: string[] = [];
       for (const file of files) {
         const outcome = await resources.importFile({ file });
         if (outcome.status === 'failed') {
@@ -216,26 +196,18 @@ export default function ResourceImport({
             type: 'acknowledge',
             intent: 'destructive',
             ...failureDialog(outcome.failure),
-            actions: {
-              primary: {
-                label: <AppMessage message={messages.oK} />,
-                value: true,
-              },
-            },
             finalFocus,
           });
           return;
         }
-        ids.push(outcome.resourceId);
         warnAboutDuplicateRows(openDialog, {
           fileName: file.name,
           duplicateRows: outcome.duplicateRows,
           finalFocus,
         });
       }
-      onImported?.(ids);
     },
-    [finalFocus, onImported, openDialog, resources],
+    [finalFocus, openDialog, resources],
   );
 
   return (
@@ -244,7 +216,7 @@ export default function ResourceImport({
         <Paragraph id={unavailableId}>{unavailable}</Paragraph>
       )}
       <Dropzone
-        accepts={getAccepts(accept)}
+        accepts={getAccepts()}
         onDrop={handleDrop}
         disabled={readOnly || unavailable !== null}
         disabledReasonId={

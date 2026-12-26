@@ -41,12 +41,6 @@ const messages = defineMessages({
     description:
       'Body of the dialog shown when the protocol could not be sent to Interviewer because some of its resources (images, audio, video or other files added to the protocol) could not be read. assetList is a list of the resource names. Resources is the name of the page where they are managed.',
   },
-  oK: {
-    id: 'architect.sendToInterviewer.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog explaining why the protocol was not sent to Interviewer.',
-  },
 });
 
 type OpenDialog = DialogContextType['openDialog'];
@@ -57,12 +51,6 @@ const showNotSent = (openDialog: OpenDialog, description: ReactNode) =>
     intent: 'destructive',
     title: createElement(AppMessage, { message: messages.notSentTitle }),
     description,
-    actions: {
-      primary: {
-        label: createElement(AppMessage, { message: messages.oK }),
-        value: true,
-      },
-    },
   });
 
 // The file name Interviewer shows while it imports the protocol.
@@ -134,12 +122,6 @@ export const sendProtocolToInterviewer = async (
           description: createElement(DownloadRefusalMessage, {
             problem: error.problem,
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
         return false;
       }

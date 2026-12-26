@@ -196,7 +196,7 @@ it.each(['active', 'library', 'unsaved'] as const)(
       ),
     );
     expect(dialog).not.toHaveTextContent('and Research_3.png');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Aceptar' }));
+    fireEvent.click(within(dialog).getByTestId('dialog-primary'));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );

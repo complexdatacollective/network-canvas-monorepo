@@ -36,12 +36,6 @@ const messages = defineMessages({
     description:
       'Title of the dialog shown when downloading the protocol was stopped because some resources (uploaded files such as images, video or audio) could not be read.',
   },
-  oK: {
-    id: 'architect.storageUnavailableBanner.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses the dialogs shown after a failed attempt to download the protocol from the storage-unavailable banner.',
-  },
   downloadFailed: {
     id: 'architect.storageUnavailableBanner.downloadFailed',
     defaultMessage: 'Download failed',
@@ -99,14 +93,6 @@ const StorageUnavailableBanner = () => {
                     description: createElement(DownloadRefusalMessage, {
                       problem: result.problem,
                     }),
-                    actions: {
-                      primary: {
-                        label: createElement(AppMessage, {
-                          message: messages.oK,
-                        }),
-                        value: true,
-                      },
-                    },
                   });
                   return undefined;
                 }
@@ -122,14 +108,6 @@ const StorageUnavailableBanner = () => {
                       assetList: { list: result.assetNames },
                     }),
                   }),
-                  actions: {
-                    primary: {
-                      label: createElement(AppMessage, {
-                        message: messages.oK,
-                      }),
-                      value: true,
-                    },
-                  },
                 });
                 return undefined;
               })
@@ -143,14 +121,6 @@ const StorageUnavailableBanner = () => {
                   description: createElement(AppMessage, {
                     message: messages.yourProtocolCouldnTBeDownloadedPlease,
                   }),
-                  actions: {
-                    primary: {
-                      label: createElement(AppMessage, {
-                        message: messages.oK,
-                      }),
-                      value: true,
-                    },
-                  },
                 });
               });
           }}

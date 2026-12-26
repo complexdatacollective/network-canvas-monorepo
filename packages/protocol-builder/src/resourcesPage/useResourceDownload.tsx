@@ -21,11 +21,6 @@ const messages = defineMessages({
     description:
       'Body of the error dialog shown when a resource download fails. value1 is the name of the resource; it appears in quotation marks.',
   },
-  oK: {
-    id: 'protocolBuilder.assetBrowser.useExternalDataDownload.oK',
-    defaultMessage: 'OK',
-    description: 'Button that dismisses the download-failed error dialog.',
-  },
 });
 
 /** Downloads the file of a resource, under the name that its card shows. */
@@ -54,12 +49,6 @@ export const useResourceDownload = () => {
             message: messages.couldNotBeDownloaded,
             values: { value1: name },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
       }
     },
