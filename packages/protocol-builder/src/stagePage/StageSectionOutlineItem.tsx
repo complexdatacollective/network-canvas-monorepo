@@ -109,10 +109,7 @@ export default function StageSectionOutlineItem({
     >
       <StatusIcon
         aria-hidden
-        className={cx(
-          'mt-0.5 size-4 shrink-0 self-start',
-          presentation.className,
-        )}
+        className={cx('h-lh w-4 shrink-0 self-start', presentation.className)}
       />
       <span className="min-w-0 wrap-anywhere">{section.title}</span>
       {/*
