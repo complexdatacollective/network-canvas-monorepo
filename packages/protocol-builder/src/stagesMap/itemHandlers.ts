@@ -3,7 +3,8 @@
 export type ItemHandlers = Readonly<{
   open: (itemId: string) => void;
   openMenu: (itemId: string) => void;
-  /** Every movement of a drag, and the one that starts it. */
-  drag: (stageId: string, event: PointerEvent) => void;
-  endDrag: (stageId: string, cancelled: boolean) => void;
+  /** Every movement of a drag, and the one that starts it. A map that cannot be
+   * changed has no drag. */
+  drag?: (stageId: string, event: PointerEvent) => void;
+  endDrag?: (stageId: string, cancelled: boolean) => void;
 }>;

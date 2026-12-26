@@ -161,7 +161,6 @@ export const MapItems = ({
           isTabStop={false}
           isMenuOpen={false}
           isMoving={item.id === movingId}
-          isReadOnly={false}
           handlers={handlers}
         />
       ) : (

@@ -28,7 +28,6 @@ type ExampleProps = Readonly<{
   outcome: FinishStage['outcome'];
   skipLogic: 'none' | keyof typeof SKIP_LOGIC_STAGES;
   state: 'normal' | 'menu open' | 'moving' | 'carried';
-  isReadOnly: boolean;
   zoom: number;
   isPhone: boolean;
   handlers: ComponentProps<typeof StageCard>['handlers'];
@@ -73,7 +72,7 @@ const protocolWith = ({
 };
 
 const Example = (props: ExampleProps) => {
-  const { state, isReadOnly, zoom, isPhone, handlers } = props;
+  const { state, zoom, isPhone, handlers } = props;
   const { protocol, stageId } = protocolWith(props);
   const { drawing, text, metrics, hasFonts } = useMapParts(protocol, isPhone);
   const node = drawing.nodes.find(({ id }) => id === stageId);
@@ -98,7 +97,6 @@ const Example = (props: ExampleProps) => {
               isTabStop
               isMenuOpen={state === 'menu open'}
               isMoving={state === 'moving'}
-              isReadOnly={isReadOnly}
               handlers={handlers}
             />
           )}
@@ -117,7 +115,6 @@ const meta = {
     outcome: 'completed',
     skipLogic: 'none',
     state: 'normal',
-    isReadOnly: false,
     zoom: 1,
     isPhone: false,
     handlers: { open: fn(), openMenu: fn(), drag: fn(), endDrag: fn() },
@@ -153,10 +150,6 @@ const meta = {
       description:
         '“moving” is the place that the stage leaves, and “carried” is the card that follows the pointer.',
     },
-    isReadOnly: {
-      control: 'boolean',
-      description: 'Whether the stage can be opened but not moved',
-    },
     zoom: zoomControl,
     isPhone: phoneControl,
     handlers: { control: false },
@@ -169,7 +162,7 @@ type Story = StoryObj<typeof meta>;
 /** A click opens the stage, a drag moves it, and the button opens its menu. */
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
-    const { handlers, isReadOnly, name, state, zoom } = args;
+    const { handlers, name, state, zoom } = args;
     if (state !== 'normal' || name === '' || isFar(zoom)) return;
     const canvas = within(canvasElement);
     const more = await canvas.findByRole('button', {
@@ -198,8 +191,8 @@ export const Default: Story = {
       clientY: pointer.clientY + 20,
     });
     await fireEvent.pointerUp(card, { ...pointer, buttons: 0 });
-    await expect(handlers.drag).toHaveBeenCalledTimes(isReadOnly ? 0 : 1);
-    await expect(handlers.endDrag).toHaveBeenCalledTimes(isReadOnly ? 0 : 1);
+    await expect(handlers.drag).toHaveBeenCalledOnce();
+    await expect(handlers.endDrag).toHaveBeenCalledOnce();
     more.blur();
   },
 };

@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 
+import { IconButton } from '@codaco/fresco-ui/Button';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import type { InsertSpot } from './spots.ts';
@@ -27,25 +28,20 @@ export default function AddStageButton({
       data-map-key={key}
       data-map-grab=""
       className={cx(
-        'absolute z-4 flex size-7 items-center justify-center group-data-far/map:pointer-events-none group-data-far/map:not-focus-within:opacity-0 focus-within:opacity-100',
+        'absolute z-4 flex -translate-1/2 scale-[max(1,0.65/var(--map-scale,1))] group-data-far/map:pointer-events-none group-data-far/map:not-focus-within:opacity-0 focus-within:opacity-100',
         !isShown && 'pointer-events-none opacity-0',
       )}
-      style={{
-        left: spot.x - 14,
-        top: spot.y - 14,
-        transform: 'scale(max(1, 1 / var(--map-scale, 1)))',
-      }}
+      style={{ left: spot.x, top: spot.y }}
     >
-      <button
-        type="button"
+      <IconButton
         data-map-main=""
+        size="sm"
+        color="primary"
+        icon={<Plus aria-hidden />}
         tabIndex={isTabStop ? 0 : -1}
         aria-label={label}
         onClick={() => onAdd(spot.position)}
-        className="focusable bg-surface text-primary ring-primary flex size-6 cursor-pointer items-center justify-center rounded-full ring-2"
-      >
-        <Plus aria-hidden className="size-4" strokeWidth={3} />
-      </button>
+      />
     </span>
   );
 }
