@@ -105,6 +105,7 @@
     "./stagePage/StageEditorChrome": "./src/stagePage/StageEditorChrome.tsx",
     "./stagePage/StageEditorScroller": "./src/stagePage/StageEditorScroller.tsx",
     "./stagePage/stageFormId": "./src/stagePage/stageFormId.ts",
+    "./stagePage/StageSectionOutlineItem": "./src/stagePage/StageSectionOutlineItem.tsx",
     "./stagePage/StageTitle": "./src/stagePage/StageTitle.tsx",
     "./stagePage/usePublishedBlockHeight": "./src/stagePage/usePublishedBlockHeight.ts",
     "./stagePage/useSingleFlight": "./src/stagePage/useSingleFlight.ts",

@@ -2403,29 +2403,9 @@
     "defaultMessage": "Show all stages",
     "description": "Link on the page shown instead of a stage that cannot be opened. It leads to the page with all stages of the protocol."
   },
-  "fresco.StageOutline.complete": {
-    "defaultMessage": "Finished",
-    "description": "Said by screen readers after the name of a section of the open stage in which nothing is missing."
-  },
-  "fresco.StageOutline.error": {
-    "defaultMessage": "Has a problem",
-    "description": "Said by screen readers after the name of a section of the open stage that has something to correct."
-  },
-  "fresco.StageOutline.incomplete": {
-    "defaultMessage": "Not finished",
-    "description": "Said by screen readers after the name of a section of the open stage in which something is still missing."
-  },
   "fresco.StageOutline.label": {
     "defaultMessage": "Stage sections",
     "description": "Accessible name of the list of the sections of the open stage. Each entry leads to that part of the form."
-  },
-  "fresco.StageOutline.switchedOff": {
-    "defaultMessage": "Switched off",
-    "description": "Said by screen readers after the name of an optional section of the open stage that is not used."
-  },
-  "fresco.StageOutline.unavailable": {
-    "defaultMessage": "Not available yet",
-    "description": "Said by screen readers after the name of a section of the open stage that needs an earlier choice first."
   },
   "fresco.StagesPage.title": {
     "defaultMessage": "Stages",
