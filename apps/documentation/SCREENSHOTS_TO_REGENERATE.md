@@ -612,6 +612,12 @@ In skip logic and in filters, the choice between **All rules must match** and
 the "Relationship Type" stage of the Sample Protocol, with a second rule about
 `provides_advice` and with **Any rule can match** chosen. Both have a new size.
 
-Outstanding: every other Architect capture that shows two or more rules,
-including `key-concepts/network-filtering/example.png` and
-`key-concepts/skip-logic/example.png`.
+`key-concepts/network-filtering/example.png` and
+`key-concepts/skip-logic/example.png` were retaken on the same day from a small
+protocol made for these pictures, because the Sample Protocol does not contain
+the attributes that the two extended examples describe. Its Person node type
+has the attributes `HIV_pos` and `relationship`, and it has the edge type
+`sex`. Both pictures have a new size, and the skip logic picture now shows only
+the **Skip logic** section.
+
+Outstanding: every other Architect capture that shows two or more rules.
