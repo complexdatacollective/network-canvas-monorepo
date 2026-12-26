@@ -241,8 +241,11 @@ test('rules in a node type’s label compare a function and never ask whether th
   await expectNodeRulesWithoutParticipant(rule);
 
   // A function's result, compared.
+  // The protocol has only one node type, so it is filled in and no menu opens.
   await chooseFunction(rule, /^Number of nodes/);
-  await closeParameterMenu(page);
+  await expect(
+    rule.getByRole('button', { name: /^Node type, Number of nodes/ }),
+  ).toHaveText('Person');
 
   // Another function is chosen from a popover. Escape closes the popover, and
   // not the rule or the function that it already compares.
