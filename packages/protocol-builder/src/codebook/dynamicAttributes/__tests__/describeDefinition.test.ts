@@ -284,6 +284,21 @@ describe('the summary of a dynamic attribute', () => {
     },
   );
 
+  it.each([
+    ['today', 'datetime', 'the date of the interview'],
+    [
+      'node_number',
+      'number',
+      'the position of the node among the nodes of its type, in the order in which they were added',
+    ],
+    ['protocolName', 'text', 'Protocol name'],
+  ] as const)(
+    'describes the contextual attribute %s',
+    (value, type, expected) => {
+      expect(summary({ name: 'x', type, value: { value } })).toBe(expected);
+    },
+  );
+
   it('describes a value of each type', () => {
     expect(
       summary({

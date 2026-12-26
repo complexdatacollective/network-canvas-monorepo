@@ -13,7 +13,7 @@ import {
   conditionVersionMetaOf,
   numberCases,
 } from '../../localization/messageDocument.ts';
-import { type LogicState, logicStateOf } from './logicModel.ts';
+import { alwaysKnownIn, type LogicState, logicStateOf } from './logicModel.ts';
 
 /** The settings of the conditional section with `meta` and `cases`. */
 export const conditionalSectionStateOf = (
@@ -58,12 +58,20 @@ export const conditionalSectionOf = (
     case 'answers':
       return {
         meta,
-        cases: answerCases(state.value ?? '', state.answerKeys),
+        cases: answerCases(
+          state.value ?? '',
+          state.answerKeys,
+          state.alwaysKnown,
+        ),
       };
     case 'number':
       return {
         meta,
-        cases: numberCases(state.value ?? '', categoriesOf(locale)),
+        cases: numberCases(
+          state.value ?? '',
+          categoriesOf(locale),
+          state.alwaysKnown,
+        ),
       };
     case 'rules':
     default:
@@ -96,7 +104,14 @@ export const numberCasesIn = (
   cases: readonly Readonly<{ key: string; meta: unknown }>[],
   locale: LocaleTag,
 ): SectionCase[] => {
-  const wanted = numberCases(value, categoriesOf(locale));
+  const wanted = numberCases(
+    value,
+    categoriesOf(locale),
+    alwaysKnownIn(
+      value,
+      cases.map(({ key }) => key),
+    ).alwaysKnown,
+  );
   // The cases of a section that depends on a number have no meta of their own.
   const extra: SectionCase[] = cases
     .filter(({ key }) => !wanted.some((sectionCase) => sectionCase.key === key))

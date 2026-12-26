@@ -191,16 +191,6 @@ export function useEditorEnvironment({
   });
   const allowEgoRules =
     site.conditions?.allowEgoRules === true && context.roles.has('ego');
-  // An “If” can be written where conditions can be, and where there is
-  // something for its rules to be about: an entity, a dynamic attribute of the
-  // interview, or the result of a function, which can always be added where the
-  // functions of the owner can be written.
-  const writesConditions =
-    setConditions !== undefined &&
-    (aboutChoices.length > 0 ||
-      allowEgoRules ||
-      writeDefinitions !== undefined ||
-      Object.keys(codebook?.interview?.dynamicAttributes ?? {}).length > 0);
   const [newSections] = useState(createNewConditionalSections);
   const [casesAtOpening, setCasesAtOpening] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -212,6 +202,21 @@ export function useEditorEnvironment({
     mayShow === undefined
       ? offered
       : offered.filter((choice) => mayShow(choice.name));
+  // An “If” can be written where conditions can be, and where there is
+  // something for its rules to be about: an entity, an attribute of the
+  // interview, or the result of a function, which can always be added where the
+  // functions of the owner can be written.
+  const writesConditions =
+    setConditions !== undefined &&
+    (aboutChoices.length > 0 ||
+      allowEgoRules ||
+      writeDefinitions !== undefined ||
+      choices.some(
+        ({ kind, role, refusal }) =>
+          role === undefined &&
+          refusal === undefined &&
+          (kind === 'dynamicAttribute' || kind === 'contextualAttribute'),
+      ));
   const entities = entitiesInContext(context);
   const functionRules: FunctionRuleSource = {
     naming,
@@ -220,6 +225,7 @@ export function useEditorEnvironment({
     codebook,
     functions,
     ...(refuses !== undefined && { refuses }),
+    ...(localization !== undefined && { languages: localization.locales }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) => {
         writeDefinitions((current) => ({

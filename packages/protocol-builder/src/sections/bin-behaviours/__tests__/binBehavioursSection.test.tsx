@@ -105,11 +105,9 @@ describe.each(CASES)(
       const menu = await screen.findByRole('dialog', {
         name: 'Insert an attribute',
       });
+      expect(within(menu).getByText('This wording')).toBeInTheDocument();
       expect(
-        within(menu).getByText('Contextual attributes'),
-      ).toBeInTheDocument();
-      expect(
-        within(menu).getByRole('option', { name: /^Node type/ }),
+        within(menu).getByRole('option', { name: /^Stage’s node type/ }),
       ).toBeInTheDocument();
     });
 

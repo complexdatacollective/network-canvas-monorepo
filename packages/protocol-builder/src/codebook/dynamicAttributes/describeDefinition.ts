@@ -12,8 +12,8 @@ import {
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
+import { contextualAttributeName } from '../../fields/contextualAttributeNames.ts';
 import { dateText } from '../../fields/dynamicText/functionCatalog.ts';
-import { contextualAttributeName } from '../../fields/dynamicText/valueNaming.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
@@ -89,7 +89,7 @@ export const definitionMessages = defineMessages({
     defaultMessage:
       'the position of the node among the nodes of its type, in the order in which they were added',
     description:
-      'The value of a dynamic attribute in words: the result of the function Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on.',
+      'The value of a dynamic attribute in words: the contextual attribute Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on.',
   },
   yearsSince: {
     id: 'protocolBuilder.dynamicAttribute.yearsPhrase',
@@ -101,7 +101,7 @@ export const definitionMessages = defineMessages({
     id: 'protocolBuilder.dynamicAttribute.todayPhrase',
     defaultMessage: 'the date of the interview',
     description:
-      'The value of a dynamic attribute in words: the result of the function Today’s date.',
+      'The value of a dynamic attribute in words: the contextual attribute Today’s date.',
   },
   firstLetters: {
     id: 'protocolBuilder.dynamicAttribute.firstLettersPhrase',
@@ -265,7 +265,11 @@ class Describer {
       case 'function':
         return this.functionPhrase(parsed.id, within);
       case 'contextualAttribute':
-        return contextualAttributeName(this.#intl, parsed.attribute);
+        // Those with a phrase of their own read better in a sentence than by
+        // name.
+        return parsed.attribute === 'today' || parsed.attribute === 'nodeNumber'
+          ? this.#intl.formatMessage(definitionMessages[parsed.attribute])
+          : contextualAttributeName(this.#intl, parsed.attribute);
       case 'condition':
       case 'label':
       case 'contextual':

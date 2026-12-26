@@ -18,8 +18,6 @@ import {
   type DynamicValueSiteContext,
   FALSE_CASE,
   type FunctionUse,
-  type InterviewContextualAttribute,
-  type NodeContextualAttribute,
   optionIdFromCaseKey,
   ownerDefinitionOf,
   type ParsedDynamicValuePath,
@@ -31,6 +29,10 @@ import { isRecord, readOwnProperty } from '@codaco/shared-consts';
 import { booleanValueText } from '../../codebook/booleanValue.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
 import { codebookLabel } from '../../rules/ruleCodebook.ts';
+import {
+  contextualAttributeLabel,
+  pairedNodeValueName,
+} from '../contextualAttributeNames.ts';
 import {
   variablePillKindOf,
   type VariablePillProps,
@@ -49,59 +51,11 @@ import {
 import { draftOfUse } from './functionDraft.ts';
 
 export const valueNamingMessages = defineMessages({
-  protocolName: {
-    id: 'protocolBuilder.dynamicText.protocolName',
-    defaultMessage: 'Protocol name',
-    description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking.',
-  },
-  interviewLanguage: {
-    id: 'protocolBuilder.dynamicText.interviewLanguage',
-    defaultMessage: 'Interview language',
-    description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in.',
-  },
-  interviewId: {
-    id: 'protocolBuilder.dynamicText.interviewId',
-    defaultMessage: 'Interview ID',
-    description:
-      'Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview.',
-  },
-  today: {
-    id: 'protocolBuilder.dynamicText.today',
-    defaultMessage: 'Today’s date',
-    description:
-      'Name of a value that Network Canvas supplies in text that a participant reads: the date on which the interview takes place.',
-  },
-  nodeType: {
-    id: 'protocolBuilder.dynamicText.nodeType',
-    defaultMessage: 'Node type',
-    description:
-      'Name of a value that Network Canvas supplies in text that a participant reads: the node type of the node that the text refers to, such as Person. Shown on its own for one node, and as “First node: Node type” or “Second node: Node type” for one of two nodes. A node is one entity in the network, which may not be a person.',
-  },
-  nodeNumber: {
-    id: 'protocolBuilder.dynamicText.nodeNumber',
-    defaultMessage: 'Node number',
-    description:
-      'Name of a value that Network Canvas supplies in text that a participant reads: the position of the node that the text refers to among the nodes of its node type, in the order in which they were added (1, 2, 3). Shown on its own for one node, and as “First node: Node number” or “Second node: Node number” for one of two nodes. A node is one entity in the network, which may not be a person.',
-  },
   deletedFunction: {
     id: 'protocolBuilder.dynamicText.deletedFunction',
     defaultMessage: 'Deleted function',
     description:
-      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has.',
-  },
-  firstNodeValue: {
-    id: 'protocolBuilder.dynamicText.dyadSourceValue',
-    defaultMessage: 'First node: {attribute}',
-    description:
-      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): an attribute, the label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
-  },
-  secondNodeValue: {
-    id: 'protocolBuilder.dynamicText.dyadTargetValue',
-    defaultMessage: 'Second node: {attribute}',
-    description:
-      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that Attribute in a text editor’s Insert menu opens): an attribute, the label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Number of nodes. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has.',
   },
   label: {
     id: 'protocolBuilder.dynamicText.label',
@@ -255,48 +209,15 @@ export type ValueNaming = Readonly<{
   edgeTypeName: (type: string) => string;
 }>;
 
-type NamedContextualAttribute =
-  | InterviewContextualAttribute
-  | NodeContextualAttribute;
-
-/** What each contextual attribute that has a name in text is called. */
-const CONTEXTUAL_ATTRIBUTE_NAMES = {
-  nodeType: valueNamingMessages.nodeType,
-  nodeNumber: valueNamingMessages.nodeNumber,
-  protocolName: valueNamingMessages.protocolName,
-  interviewLanguage: valueNamingMessages.interviewLanguage,
-  interviewId: valueNamingMessages.interviewId,
-  today: valueNamingMessages.today,
-} as const satisfies Record<NamedContextualAttribute, unknown>;
-
-export const contextualAttributeName = (
-  intl: IntlShape,
-  attribute: NamedContextualAttribute,
-): string => intl.formatMessage(CONTEXTUAL_ATTRIBUTE_NAMES[attribute]);
-
 export const namingFor = (
   intl: IntlShape,
   sources: NamingSources,
 ): ValueNaming => {
-  // The two nodes of a pair, and the two nodes that an edge connects, have
-  // the same kinds of value, so a value of either says which node it belongs
-  // to; any other value is named by its own name.
   const ofEntity = (
     role: DynamicValueRole,
     value: PresentationalText,
-  ): PresentationalText => {
-    if (role === 'dyadSource' || role === 'edgeFrom') {
-      return intl.formatMessage(valueNamingMessages.firstNodeValue, {
-        attribute: presentationalTextValue(value),
-      });
-    }
-    if (role === 'dyadTarget' || role === 'edgeTo') {
-      return intl.formatMessage(valueNamingMessages.secondNodeValue, {
-        attribute: presentationalTextValue(value),
-      });
-    }
-    return value;
-  };
+  ): PresentationalText =>
+    pairedNodeValueName(intl, role, presentationalTextValue(value)) ?? value;
   // The researcher's name for an attribute or a dynamic attribute, not the
   // interface's words.
   const attributeLabel = (
@@ -425,10 +346,8 @@ export const namingFor = (
     const parsed = parseDynamicValueName(name);
     if (parsed === undefined) return { text: name, dir: 'auto' };
     switch (parsed.kind) {
-      case 'contextualAttribute': {
-        const named = contextualAttributeName(intl, parsed.attribute);
-        return 'role' in parsed ? ofEntity(parsed.role, named) : named;
-      }
+      case 'contextualAttribute':
+        return contextualAttributeLabel(intl, parsed);
       // A contextual value that the wording does not bind is shown under
       // the name that the text uses, which a researcher can still recognise.
       case 'contextual': {
@@ -554,6 +473,7 @@ export const namingFor = (
           kind: variablePillKindOf(
             CONTEXTUAL_ATTRIBUTES[parsed.attribute].type,
           ),
+          contextual: true,
         };
       case 'label':
         return { ...shown, kind: 'label' };
@@ -592,6 +512,7 @@ export const namingFor = (
           : {
               ...shown,
               kind: variablePillKindOf(CONTEXTUAL_VALUES[entry.value].type),
+              contextual: true,
             };
       }
       case undefined:

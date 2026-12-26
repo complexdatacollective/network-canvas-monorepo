@@ -57,6 +57,11 @@ export type VariablePickerOption = Readonly<{
    */
   dynamic?: true;
   /**
+   * Whether it is a contextual attribute, whose value Network Canvas supplies,
+   * which its pill and the words for its type say.
+   */
+  contextual?: true;
+  /**
    * Why this attribute cannot be chosen here, as a whole sentence in the
    * reader's language. Absent means it can be chosen.
    *
@@ -845,7 +850,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             )}
           {heldTypeDescription !== undefined && (
             <span id={typeId} hidden lang="en">
-              {typeDescriptionFor(heldTypeDescription, selected?.dynamic)}
+              {typeDescriptionFor(heldTypeDescription, selected)}
             </span>
           )}
           {isMissing && (

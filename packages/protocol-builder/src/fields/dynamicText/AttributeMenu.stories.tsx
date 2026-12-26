@@ -26,7 +26,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), the node’s label, its attributes, dynamic ones after the others, and the functions that read it; then, under Interview, the interview’s own attributes, its dynamic attributes and the functions that read no entity (Number of nodes). Built-in wording lists its contextual attributes first: the values that Network Canvas supplies where the wording is shown, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
+          'The list of what a text can show, opened from Attribute in the Insert menu or by typing `{`. Values are grouped by whose they are: under each entity in context (the node, then the participant), the node’s label, its attributes (ordinary, then dynamic, then contextual), and the functions that read it; then, under Interview, its dynamic and contextual attributes and the functions that read no entity (Number of nodes). Built-in wording lists the attributes of “This wording” first: the values that Network Canvas supplies only there, such as the stage’s node type; one that the wording must show is marked until it does. A function goes into the text at once; one with parameters takes the keyboard in its first parameter, written in the pill itself. A value that cannot be shown here is dimmed in its place, and choosing it shows the reason.',
       },
     },
   },
@@ -80,7 +80,7 @@ export const FromTheToolbar: Story = {
 
 /**
  * Built-in wording: a name generator's notice for when the participant has
- * named too few people. Its contextual attributes come first, the values
+ * named too few people. The attributes of this wording come first, the values
  * that Network Canvas supplies where the notice is shown; the notice must
  * show the minimum number of nodes, which is marked until it does. Whether
  * a person is the participant, or another contextual attribute with cases,
@@ -118,7 +118,7 @@ export const BuiltInWording: Story = {
     const menu = within(
       await body.findByRole('dialog', { name: 'Insert an attribute' }),
     );
-    await expect(menu.getByText('Contextual attributes')).toBeVisible();
+    await expect(menu.getByText('This wording')).toBeVisible();
     await expect(
       menu.getByRole('group', { name: 'Interview, Attributes' }),
     ).toBeVisible();
@@ -129,7 +129,7 @@ export const BuiltInWording: Story = {
     });
     await expect(minimum).toHaveTextContent('Required in this wording');
     await expect(
-      menu.getByRole('option', { name: /^Node type/ }),
+      menu.getByRole('option', { name: /^Stage’s node type/ }),
     ).toBeVisible();
 
     await userEvent.click(minimum);

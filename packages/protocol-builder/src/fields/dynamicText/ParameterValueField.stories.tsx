@@ -88,7 +88,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A function takes the place of the date that would be typed. */
+/** A contextual attribute takes the place of the date that would be typed. */
 export const ADate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -98,9 +98,7 @@ export const ADate: Story = {
       /^Today’s date/,
     );
     await waitFor(() =>
-      expect(canvas.getByTestId('value')).toHaveTextContent(
-        '"function":"today"',
-      ),
+      expect(canvas.getByTestId('value')).toHaveTextContent('"value":"today"'),
     );
   },
 };

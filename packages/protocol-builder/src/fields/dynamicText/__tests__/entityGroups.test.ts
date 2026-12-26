@@ -8,6 +8,7 @@ import {
 import {
   type Codebook,
   type ContextualBinding,
+  definitionContextualAttributes,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
@@ -115,7 +116,14 @@ describe('the groups of the Insert attribute menu', () => {
         id: 'node-attributes',
         entity: 'Node',
         label: 'Attributes',
-        options: ['Name', 'Age', 'Adult', 'Nickname'],
+        options: [
+          'Name',
+          'Age',
+          'Adult',
+          'Nickname',
+          'Node type',
+          'Node number',
+        ],
         action: undefined,
       },
       {
@@ -123,7 +131,6 @@ describe('the groups of the Insert attribute menu', () => {
         entity: 'Node',
         label: 'Functions',
         options: [
-          'Node number',
           'Find attribute (text to look for)',
           'First letters (text, how many)',
           'Initials (text)',
@@ -149,10 +156,11 @@ describe('the groups of the Insert attribute menu', () => {
         entity: 'Interview',
         label: 'Attributes',
         options: [
+          'Interview date',
           'Interview ID',
           'Protocol name',
           'Interview language',
-          'Interview date',
+          'Today’s date',
         ],
         action: undefined,
       },
@@ -168,7 +176,6 @@ describe('the groups of the Insert attribute menu', () => {
           'Divide (value to divide, divide by)',
           'Average (value, value)',
           'Years since (date)',
-          'Today’s date',
         ],
         action: undefined,
       },
@@ -330,9 +337,13 @@ describe('the groups of the Insert attribute menu', () => {
       'ego-functions',
       'interview-functions',
     ]);
-    expect(groups.at(-1)?.options.map((option) => option.label)).toContain(
-      'Today’s date',
+    const labels = groups.flatMap(({ options }) =>
+      options.map((option) => option.label),
     );
+    expect(labels).toContain('Number of nodes (node type)');
+    // Contextual attributes, which are no functions.
+    expect(labels).not.toContain('Today’s date');
+    expect(labels).not.toContain('Node number');
   });
 
   // The Label is wording and never a parameter, and nothing else of an end
@@ -349,9 +360,15 @@ describe('the groups of the Insert attribute menu', () => {
     expect(
       groups.find((group) => group.id === 'edgeFrom-functions')?.options,
     ).toEqual([
-      expect.objectContaining({ label: 'Node number' }),
       expect.objectContaining({ label: 'Find attribute (text to look for)' }),
     ]);
+    // The type and the number are the only attributes that a node of any type
+    // has.
+    expect(
+      groups
+        .find((group) => group.id === 'edgeFrom-attributes')
+        ?.options.map((option) => option.label),
+    ).toEqual(['First node: Node type', 'First node: Node number']);
     expect(
       entityGroups(enIntl, source, {
         values: true,
@@ -383,7 +400,7 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
     subject: { value: 'nodeType' },
   } as const satisfies ContextualBinding;
 
-  it('lists its contextual attributes first, then what the stage can show', () => {
+  it('lists the values of the wording first, then what the stage can show', () => {
     const context: DynamicValueSiteContext = {
       ...sourceAtContext(['ego']),
       contextual: NOTICE,
@@ -396,9 +413,9 @@ describe('the groups of the Insert attribute menu in built-in wording', () => {
     );
     expect(groups[0]).toEqual({
       id: 'contextual',
-      entity: undefined,
-      label: 'Contextual attributes',
-      options: ['Minimum number of nodes', 'Node type'],
+      entity: 'This wording',
+      label: 'Attributes',
+      options: ['Minimum number of nodes', 'Stage’s node type'],
       action: undefined,
     });
     expect(groups.map((group) => group.id)).toEqual([
@@ -522,7 +539,7 @@ describe('the values that a parameter of a function can read', () => {
       );
     expect(of('text')).toContain('Nickname');
     expect(of('text')).not.toContain('Adult');
-    expect(of('datetime')).toEqual(['Interview date']);
+    expect(of('datetime')).toEqual(['Interview date', 'Today’s date']);
   });
 });
 
@@ -544,14 +561,11 @@ describe('Number of edges', () => {
     codebook: { ...CODEBOOK, edge: EDGE_TYPES },
   });
 
-  it('is listed after Node number for each node, and never for the ego or the interview', () => {
+  it('is listed first for each node, and never for the ego or the interview', () => {
     const groups = Object.fromEntries(
       labelsOf(withEdges(['dyadSource', 'dyadTarget', 'ego'])),
     ) as Record<string, string[]>;
-    expect(groups['dyadSource-functions']?.slice(0, 2)).toEqual([
-      'Node number',
-      NUMBER_OF_EDGES,
-    ]);
+    expect(groups['dyadSource-functions']?.[0]).toBe(NUMBER_OF_EDGES);
     expect(groups['dyadTarget-functions']).toContain(NUMBER_OF_EDGES);
     expect(groups['ego-functions']).not.toContain(NUMBER_OF_EDGES);
     expect(groups['interview-functions']).not.toContain(NUMBER_OF_EDGES);
@@ -580,7 +594,7 @@ describe('Number of edges', () => {
       sortFunctionOptions(enIntl, withEdges(), 'dataFile').map(
         ({ option }) => option.label,
       ),
-    ).toEqual(['Existing order']);
+    ).toEqual([]);
   });
 });
 
@@ -590,10 +604,8 @@ describe('the functions that a sort rule can sort by', () => {
       ({ option, repeatable }) => [option.label, repeatable],
     );
 
-  it('are Existing order first, then those that can read the node, each with whether several rules can use it', () => {
+  it('are those that can read the node, each with whether several rules can use it', () => {
     expect(offeredTo('nodes')).toEqual([
-      ['Existing order', false],
-      ['Node number', false],
       ['Find attribute (text to look for)', true],
       ['First letters (text, how many)', true],
       ['Initials (text)', true],
@@ -606,13 +618,12 @@ describe('the functions that a sort rule can sort by', () => {
     ]);
   });
 
-  it('are Existing order alone for the rows of a data file', () => {
-    expect(offeredTo('dataFile')).toEqual([['Existing order', false]]);
+  it('are none for the rows of a data file', () => {
+    expect(offeredTo('dataFile')).toEqual([]);
   });
 
   it.each([
     ['the Insert menu', { values: true, functions: true }],
-    ['a rule of a filter', { values: false, functions: true }],
     [
       'a parameter or the value of a dynamic attribute',
       { values: true, functions: true, accepts: { type: 'number' } },
@@ -635,5 +646,52 @@ describe('a row that chooses a function', () => {
       parseFunctionRow(functionRowValue('numberOfNodes', undefined)),
     ).toEqual({ kind: 'numberOfNodes', role: undefined });
     expect(parseFunctionRow('node_label')).toBeUndefined();
+  });
+});
+
+describe('a contextual attribute that a place cannot use', () => {
+  const ofPerson = (): FunctionParameterSource => {
+    const context: DynamicValueSiteContext = {
+      ...sourceAtContext(['node']),
+      contextualAttributes: definitionContextualAttributes('node'),
+    };
+    return {
+      naming: namingFor(enIntl, { context }),
+      choices: dynamicValueChoices(context),
+      entities: entitiesInContext(context),
+      codebook: CODEBOOK,
+    };
+  };
+
+  it('is listed with the reason, and what it is, where it is about something in context', () => {
+    const options = entityGroups(enIntl, ofPerson(), {
+      values: true,
+      functions: true,
+    }).flatMap((group) => group.options);
+    const reasons = new Map(
+      options.map(({ label, unavailableReason }) => [label, unavailableReason]),
+    );
+    expect(reasons.get('Node type')).toBe(
+      'It is the same for every node of this node type.',
+    );
+    expect(reasons.get('Interview language')).toBe(
+      'It can change during the interview and is not saved with it, so an export could not work out the value.',
+    );
+    expect(reasons.get('Node number')).toBeUndefined();
+    expect(options.find(({ label }) => label === 'Node type')).toMatchObject({
+      type: 'categorical',
+      contextual: true,
+      description: 'The node type of the node.',
+    });
+  });
+
+  it('is not listed where it is about nothing in context', () => {
+    const labels = entityGroups(enIntl, sourceAt(['ego']), {
+      values: true,
+      functions: true,
+    }).flatMap((group) => group.options.map(({ label }) => label));
+    expect(labels).toContain('Today’s date');
+    expect(labels).not.toContain('Node type');
+    expect(labels).not.toContain('Node number');
   });
 });

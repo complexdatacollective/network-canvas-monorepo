@@ -39,10 +39,8 @@ const EGO_NAME = '63dd79a3-4154-52ad-b515-fb3cc8d24811';
 
 const NAME_GIVEN = testId('story/condition/name-given');
 
-const TODAY = testId('story/function/today');
-
 /** The name that the stage's use of Today's date has in the text. */
-export const TODAY_VALUE = dynamicValueNameFor({ kind: 'function', id: TODAY });
+export const TODAY_VALUE = 'today';
 
 /** The name that the participant's name has in the text. */
 export const EGO_NAME_VALUE = dynamicValueNameFor({
@@ -68,13 +66,12 @@ export const pageText = [
   `{${NAME_GIVEN_NAME}, select, true {${SHOWN_WHEN_MET}} other {Please tell us your name.}}`,
 ].join('\n');
 
-/** The Information stage with the page above, its condition and its function. */
+/** The Information stage with the page above, and its condition. */
 export const seedPageWithLogic = (host: InMemoryHost) => {
   const page = sectionId({ kind: 'stage', stageId: INFORMATION_STAGE });
   host.store.applyAsCollaborator(page, {
     ...host.store.read(page).document,
     content: { 'en-US': pageText },
-    functions: { [TODAY]: { function: 'today' } },
     conditions: {
       [NAME_GIVEN]: {
         rules: [

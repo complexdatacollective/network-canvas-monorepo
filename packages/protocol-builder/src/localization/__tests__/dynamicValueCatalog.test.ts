@@ -113,6 +113,7 @@ describe('dynamicValueChoices', () => {
       'interviewId',
       'protocolName',
       'interviewLanguage',
+      'today',
     ]);
   });
 
@@ -145,6 +146,7 @@ describe('dynamicValueChoices', () => {
       'interviewId',
       'protocolName',
       'interviewLanguage',
+      'today',
     ]);
   });
 
@@ -170,8 +172,12 @@ describe('dynamicValueChoices', () => {
       attributeName('dyadSource', CLOSENESS),
       dynamicAttributeName('dyadSource', ALIAS),
       dynamicAttributeName('dyadSource', SHORT),
+      'dyadSource_type',
+      'dyadSource_number',
     ]);
-    expect(choices.at(-1)).toMatchObject({
+    expect(
+      choices.find(({ variableId }) => variableId === SHORT),
+    ).toMatchObject({
       kind: 'dynamicAttribute',
       variableName: 'Short name',
       variableType: 'number',
@@ -198,6 +204,7 @@ describe('dynamicValueChoices', () => {
       'interviewId',
       'protocolName',
       'interviewLanguage',
+      'today',
     ]);
     expect(
       choices.find(({ name }) => name === interviewDynamicAttributeName(TOTAL)),
@@ -269,9 +276,13 @@ describe('dynamicValueChoices', () => {
       labelOf('dyadSource'),
       attributeName('dyadSource', NODE_NAME),
       attributeName('dyadSource', CLOSENESS),
+      'dyadSource_type',
+      'dyadSource_number',
       labelOf('dyadTarget'),
       attributeName('dyadTarget', NODE_NAME),
       attributeName('dyadTarget', CLOSENESS),
+      'dyadTarget_type',
+      'dyadTarget_number',
     ]);
     const label = dynamicValueChoices(contextFor('DyadCensus', 'prompt')).find(
       (choice) => choice.name === labelOf('dyadSource'),
@@ -279,7 +290,7 @@ describe('dynamicValueChoices', () => {
     expect(label).toMatchObject({ kind: 'label', optional: false });
   });
 
-  it('offers only the label for census roles on a two-type stage', () => {
+  it('offers only the label and the contextual attributes for census roles on a two-type stage', () => {
     const VENUE = testTypeId('venue');
     const codebook = {
       node: {
@@ -302,7 +313,11 @@ describe('dynamicValueChoices', () => {
 
     expect(censusNames([PERSON, VENUE])).toEqual([
       labelOf('dyadSource'),
+      'dyadSource_type',
+      'dyadSource_number',
       labelOf('dyadTarget'),
+      'dyadTarget_type',
+      'dyadTarget_number',
     ]);
     expect(censusNames([PERSON])).toContain(
       attributeName('dyadSource', NODE_NAME),
@@ -400,6 +415,33 @@ describe('dynamicValueChoices', () => {
       [attributeName('ego', VAPES)]: 'switch',
       [attributeName('ego', DRINKS)]: undefined,
     });
+  });
+});
+
+describe('the node type of a node', () => {
+  it('has one answer for each node type that the node can be of, by its id', () => {
+    const VENUE = testTypeId('venue');
+    const context: DynamicValueSiteContext = {
+      ...contextFor('DyadCensus', 'prompt'),
+      nodeTypesOf: () => [PERSON, VENUE],
+    };
+    const choices = dynamicValueChoices(context);
+    expect(
+      choices.find(({ name }) => name === 'dyadSource_type'),
+    ).toMatchObject({
+      kind: 'contextualAttribute',
+      variableType: 'categorical',
+      optional: false,
+      numeric: false,
+      options: [
+        { caseKey: optionCaseKey(PERSON), value: PERSON },
+        { caseKey: optionCaseKey(VENUE), value: VENUE },
+      ],
+    });
+    // Each language has its own string, so text needs no cases by language.
+    expect(
+      choices.find(({ name }) => name === 'interviewLanguage')?.options,
+    ).toEqual([]);
   });
 });
 

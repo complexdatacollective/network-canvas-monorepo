@@ -20,7 +20,6 @@ import {
   functionsOf,
   functionPieces,
   functionUseText,
-  SORT_ONLY_FUNCTIONS,
   initialsOf,
 } from '../functionCatalog.ts';
 import { draftOfUse } from '../functionDraft.ts';
@@ -202,17 +201,14 @@ describe('a use of a function', () => {
 
 describe('the functions', () => {
   it('are each in one group of the menu, by what they are read on', () => {
-    const inMenu = FUNCTION_KINDS.filter(
-      (kind) => !SORT_ONLY_FUNCTIONS.includes(kind),
-    );
+    // These are contextual attributes, and no list offers them as functions.
+    const contextual = ['nodeNumber', 'existingOrder', 'today'];
+    const inMenu = FUNCTION_KINDS.filter((kind) => !contextual.includes(kind));
     expect([...ENTITY_FUNCTIONS, ...CONTEXT_FREE_FUNCTIONS].toSorted()).toEqual(
       inMenu.toSorted(),
     );
-    expect(SORT_ONLY_FUNCTIONS).toEqual(['existingOrder']);
     expect(
-      FUNCTION_KINDS.filter(
-        (kind) => functionReading(kind) === 'none',
-      ).toSorted(),
+      inMenu.filter((kind) => functionReading(kind) === 'none').toSorted(),
     ).toEqual([...CONTEXT_FREE_FUNCTIONS].toSorted());
   });
 

@@ -137,8 +137,8 @@ type LogicAvailabilityInputs = Readonly<{
 
 /**
  * The values whose answers text here can choose by: categorical, ordinal and
- * Boolean attributes and dynamic attributes, and the Boolean and categorical
- * contextual values of built-in wording.
+ * Boolean attributes and dynamic attributes, the node type of a node, and the
+ * Boolean and categorical contextual values of built-in wording.
  */
 export const answerChoices = (
   choices: readonly DynamicValueChoice[],
@@ -147,14 +147,16 @@ export const answerChoices = (
     (choice) =>
       (choice.kind === 'attribute' ||
         choice.kind === 'dynamicAttribute' ||
+        choice.kind === 'contextualAttribute' ||
         choice.kind === 'contextual') &&
+      choice.refusal === undefined &&
       choice.options.length > 0,
   );
 
 /**
  * The numbers text here can choose by: number attributes and dynamic
- * attributes, the uses of functions whose result is a number (such as Number
- * of nodes), and the contextual numbers of built-in wording (such as the
+ * attributes, the node number of a node, the uses of functions whose result is a
+ * number (such as Number of nodes), and the contextual numbers of built-in wording (such as the
  * minimum number of nodes).
  */
 export const numberChoices = (
@@ -165,6 +167,7 @@ export const numberChoices = (
       (choice.kind === 'attribute' ||
         choice.kind === 'dynamicAttribute' ||
         choice.kind === 'function' ||
+        choice.kind === 'contextualAttribute' ||
         choice.kind === 'contextual') &&
       choice.numeric,
   );

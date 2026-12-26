@@ -156,7 +156,7 @@ describe('the numbers that logic can choose by', () => {
     unshowable: undefined,
   });
 
-  it('are number attributes and functions whose result is a number', () => {
+  it('are number attributes, contextual ones included, and functions whose result is a number', () => {
     expect(
       numberChoices([
         choice('attribute', true),
@@ -165,7 +165,7 @@ describe('the numbers that logic can choose by', () => {
         choice('function', false),
         choice('contextualAttribute', true),
       ]).map(({ name }) => name),
-    ).toEqual(['attribute-true', 'function-true']);
+    ).toEqual(['attribute-true', 'function-true', 'contextualAttribute-true']);
   });
 });
 

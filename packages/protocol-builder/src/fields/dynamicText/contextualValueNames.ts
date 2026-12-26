@@ -24,9 +24,9 @@ import { readOwnProperty } from '@codaco/shared-consts';
 const nameMessages = defineMessages({
   nodeType: {
     id: 'protocolBuilder.contextualValues.nodeType',
-    defaultMessage: 'Node type',
+    defaultMessage: 'Stage’s node type',
     description:
-      'Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown.',
+      'Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. It is the node type of the stage, not of one node. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown.',
   },
   minimumNodes: {
     id: 'protocolBuilder.contextualValues.minimumNodes',

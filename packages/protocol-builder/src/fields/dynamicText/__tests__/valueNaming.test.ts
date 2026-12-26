@@ -7,6 +7,7 @@ import {
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
+  optionCaseKey,
   type LabelledDynamicValueRole,
 } from '@codaco/protocol-validation';
 import {
@@ -166,7 +167,7 @@ describe('the names of the uses of functions', () => {
     });
   });
 
-  it('draws Today’s date as a function, and the interview’s other values as text', () => {
+  it('draws the function Today’s date as a function, and Protocol name as text', () => {
     const TODAY = testId('function/today');
     const withToday = namingFor(enIntl, {
       context: { ...context, functions: { [TODAY]: { function: 'today' } } },
@@ -179,6 +180,33 @@ describe('the names of the uses of functions', () => {
       name: 'Protocol name',
       kind: 'text',
     });
+  });
+});
+
+describe('the names of contextual attributes', () => {
+  const PERSON = testId('type/person');
+  const named = namingFor(enIntl, {
+    context,
+    codebook: { node: { [PERSON]: nodeTypeFixture({ name: 'Person' }) } },
+  });
+
+  it('are pills of their type with the mark, which say which node of a pair they are of', () => {
+    expect(named.pillFor('today')).toMatchObject({
+      name: 'Today’s date',
+      kind: 'datetime',
+      contextual: true,
+    });
+    expect(named.pillFor('dyadTarget_number')).toMatchObject({
+      name: 'Second node: Node number',
+      kind: 'number',
+      contextual: true,
+    });
+  });
+
+  it('name each answer of the node type by the name of the type', () => {
+    expect(
+      named.answerLabel('dyadSource_type', optionCaseKey(PERSON)),
+    ).toMatchObject({ text: 'Person' });
   });
 });
 

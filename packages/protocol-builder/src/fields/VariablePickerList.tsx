@@ -78,7 +78,8 @@ export type VariablePickerGroup = Readonly<{
   options: readonly VariablePickerOption[];
   /**
    * Whether the options keep the order in which they are given (functions in
-   * the order of the catalogue) rather than being sorted by name.
+   * the order of the catalogue) rather than being sorted: ordinary attributes
+   * by name, then dynamic ones by name, then contextual ones.
    */
   ordered?: boolean;
   /**
@@ -363,15 +364,25 @@ const firstAttributeTags = {
  */
 export const typeDescriptionFor = (
   type: RuleAttributeType | undefined,
-  dynamic = false,
+  {
+    dynamic,
+    contextual,
+  }: Pick<VariablePickerOption, 'dynamic' | 'contextual'> = {},
 ) => {
   if (type === undefined) return undefined;
   if (type === 'layout') return 'Layout';
   const kind = variableKindEnglishName(type);
-  return dynamic
-    ? `Dynamic attribute, type: ${kind}`
-    : `Attribute type: ${kind}`;
+  if (dynamic === true) return `Dynamic attribute, type: ${kind}`;
+  if (contextual === true) return `Contextual attribute, type: ${kind}`;
+  return `Attribute type: ${kind}`;
 };
+
+/** Where an attribute of this kind comes among the attributes of an entity. */
+const attributeRank = ({
+  dynamic,
+  contextual,
+}: Pick<VariablePickerOption, 'dynamic' | 'contextual'>): number =>
+  contextual === true ? 2 : dynamic === true ? 1 : 0;
 
 /** The pill of an option, wherever the picker draws one. */
 export const optionPillProps = (
@@ -381,6 +392,7 @@ export const optionPillProps = (
   name: option.label,
   ...(option.type === undefined ? {} : { kind: option.type }),
   ...(option.dynamic === true && { dynamic: true }),
+  ...(option.contextual === true && { contextual: true }),
   ...optionPill?.(option),
   size: 'md',
 });
@@ -523,8 +535,13 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     ) => {
       const given = ordered
         ? list
-        : list.toSorted((first, second) =>
-            first.label.localeCompare(second.label, intl.locale),
+        : list.toSorted(
+            (first, second) =>
+              attributeRank(first) - attributeRank(second) ||
+              // Contextual attributes keep the one order that every list has.
+              (first.contextual === true
+                ? 0
+                : first.label.localeCompare(second.label, intl.locale)),
           );
       if (query.trim() === '') return given;
       return given
@@ -558,8 +575,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
       ...groups.map((group): Section => ({
         id: group.id,
         ...(group.label !== undefined && { label: group.label }),
-        // A group that belongs to no entity (Contextual attributes) is
-        // searched by its own heading in the same way.
+        // A group that belongs to no entity is searched by its own heading in
+        // the same way.
         rows: filtered(
           group.options,
           group.ordered === true,
@@ -726,7 +743,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     const rowTypeId = `${scopeId}-${option.value}-type`;
     const rowReasonId = `${scopeId}-${option.value}-reason`;
     const rowDescriptionId = `${scopeId}-${option.value}-description`;
-    const typeDescription = typeDescriptionFor(option.type, option.dynamic);
+    const typeDescription = typeDescriptionFor(option.type, option);
     const describedBy =
       [
         option.description === undefined ? undefined : rowDescriptionId,

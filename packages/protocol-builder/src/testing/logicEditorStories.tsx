@@ -117,7 +117,6 @@ const DEFINITIONS: TextDefinitions = {
 
 const FOUND_NAME = testId('conditional-text/function/name');
 const FOUND_LABEL = testId('conditional-text/function/label');
-const NODE_NUMBER = testId('conditional-text/function/number');
 const HAS_NAME = testId('conditional-text/condition/name');
 const HAS_LABEL = testId('conditional-text/condition/label');
 const answeredRule = (found: string) => ({
@@ -158,11 +157,10 @@ export const FOUND_DEFINITIONS: TextDefinitions = {
       about: 'node',
       search: { text: 'label' },
     },
-    [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' },
   },
 };
 /** The string that goes with `FOUND_DEFINITIONS`. */
-export const FOUND_MESSAGE = `{${conditionName(HAS_NAME)}, select, true {${functionValue(FOUND_NAME)}} other {{${conditionName(HAS_LABEL)}, select, true {${functionValue(FOUND_LABEL)}} other {Node ${functionValue(NODE_NUMBER)}}}}}`;
+export const FOUND_MESSAGE = `{${conditionName(HAS_NAME)}, select, true {${functionValue(FOUND_NAME)}} other {{${conditionName(HAS_LABEL)}, select, true {${functionValue(FOUND_LABEL)}} other {Node {node_number}}}}}`;
 
 /** Words that change with whether the person is an adult. */
 export const byAge = (adult: string, otherwise: string) =>

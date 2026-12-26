@@ -9,10 +9,6 @@ import {
   entityHeading,
   interviewHeading,
 } from '../fields/attributeGroups.ts';
-import {
-  functionRowValue,
-  parseFunctionRow,
-} from '../fields/dynamicText/entityGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
 import type { VariablePillProps } from '../fields/VariablePill.tsx';
@@ -93,10 +89,15 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
     },
     {
       id: 'interview',
-      label: intl.formatMessage(entityGroupMessages.functions),
+      label: intl.formatMessage(entityGroupMessages.attributes),
       entity: interviewHeading(intl),
       options: [
-        { value: functionRowValue('today', undefined), label: 'Today’s date' },
+        {
+          value: 'today',
+          label: 'Today’s date',
+          type: 'datetime',
+          contextual: true,
+        },
       ],
     },
   ];
@@ -104,17 +105,17 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
 
 /**
  * A row's pill: an attribute's in the colour of its type, with the border of a
- * dynamic attribute where it is one, and a function's.
+ * dynamic attribute or the mark of a contextual one where it is one.
  */
 export const attributePill = ({
   value,
   label,
   type,
+  contextual,
 }: VariablePickerOption): VariablePillProps => ({
   name: label,
-  ...(parseFunctionRow(value) !== undefined
-    ? { kind: 'function' }
-    : type !== undefined && { kind: type }),
+  ...(type !== undefined && { kind: type }),
+  ...(contextual === true && { contextual }),
   ...(parseDynamicValueName(value)?.kind === 'dynamicAttribute' && {
     dynamic: true,
   }),

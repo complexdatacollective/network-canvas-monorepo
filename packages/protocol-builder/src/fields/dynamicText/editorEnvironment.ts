@@ -144,6 +144,11 @@ export type FunctionRuleSource = FunctionParameterSource &
      * of a function that a rule compares can read such a value.
      */
     refuses?: (name: string) => boolean;
+    /**
+     * The languages of the protocol, which a rule about the interview language
+     * compares it with. Absent until they are read.
+     */
+    languages?: readonly LocaleTag[];
   }>;
 
 /**

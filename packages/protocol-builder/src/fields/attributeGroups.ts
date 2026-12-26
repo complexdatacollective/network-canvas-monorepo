@@ -40,11 +40,17 @@ export const attributeGroupMessages = defineMessages({
  * the groups themselves.
  */
 export const entityGroupMessages = defineMessages({
-  contextual: {
-    id: 'protocolBuilder.entityGroups.contextual',
-    defaultMessage: 'Contextual attributes',
+  wording: {
+    id: 'protocolBuilder.entityGroups.wording',
+    defaultMessage: 'This wording',
     description:
-      'Heading in the list of what can be inserted into built-in wording, above the values that Network Canvas supplies where that wording is shown, such as the name of the stage’s node type or the minimum number of nodes.',
+      'First heading in the list of what can be inserted into built-in wording, beside headings such as “Node” and “Interview”. It is above the attributes that only this wording can use, whose values Network Canvas supplies where the wording is shown, such as the name of the stage’s node type or the minimum number of nodes. Built-in wording is text that Network Canvas supplies, such as the text of a button.',
+  },
+  allNodeTypes: {
+    id: 'protocolBuilder.entityGroups.allNodeTypes',
+    defaultMessage: 'All node types',
+    description:
+      'First heading in the “Sort by” list of a sort rule, beside headings that name one node type, such as “Person”. It is above the attributes that nodes of every type have, such as Node number.',
   },
   node: {
     id: 'protocolBuilder.entityGroups.node',
@@ -86,19 +92,19 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes and the dynamic attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID, and its dynamic attributes. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview. A dynamic attribute is worked out during the interview from other values.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge, the participant or the interview: first those that are recorded during the interview, then the dynamic attributes, then the contextual attributes. A dynamic attribute is worked out during the interview from other values. A contextual attribute is a value that Network Canvas supplies, such as the interview ID or the node number.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Existing order. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Number of nodes. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Number of edges. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, its dynamic attributes, and functions such as Today’s date.',
+      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID, the protocol name and today’s date, its dynamic attributes, and functions such as Number of nodes.',
   },
 });
 
@@ -139,6 +145,14 @@ export const entityHeading = (
   id: role,
   label: intl.formatMessage(ENTITY_HEADINGS[role]),
   ...(color !== undefined && { color }),
+});
+
+/** The heading of the attributes that only one built-in wording can use. */
+export const wordingHeading = (
+  intl: IntlShape,
+): NonNullable<VariablePickerGroup['entity']> => ({
+  id: 'wording',
+  label: intl.formatMessage(entityGroupMessages.wording),
 });
 
 /**

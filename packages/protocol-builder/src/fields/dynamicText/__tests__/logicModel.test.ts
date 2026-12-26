@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { attributeName } from '@codaco/protocol-validation/testing';
 
+import type { DynamicValueChoice } from '../../../localization/dynamicValueCatalog.ts';
 import { conditionVersionKey } from '../../../localization/messageDocument.ts';
+import { conditionalTextOf } from '../conditionalTextModel.ts';
 import {
   carriedCases,
   contentAfterChange,
   type LogicState,
+  logicStateOf,
+  logicWithValue,
 } from '../logicModel.ts';
 
 const RULES_A = conditionVersionKey('11111111-1111-4111-8111-111111111111');
@@ -145,5 +149,58 @@ describe('contentAfterChange', () => {
       a: 'woman',
       b: 'man',
     });
+  });
+});
+
+describe('logic on the node type of a node', () => {
+  const PERSON = 'type_person';
+  const PLACE = 'type_place';
+  const nodeType = (optional: boolean): DynamicValueChoice => ({
+    name: 'node_type',
+    kind: 'contextualAttribute',
+    role: 'node',
+    variableId: 'nodeType',
+    variableName: '',
+    variableType: 'categorical',
+    optional,
+    numeric: false,
+    unshowable: undefined,
+    options: [PERSON, PLACE].map((caseKey) => ({
+      caseKey,
+      value: caseKey,
+      label: undefined,
+    })),
+  });
+  const before: LogicState = {
+    kind: 'answers',
+    conditionVersions: [],
+    value: undefined,
+    answerKeys: [],
+  };
+
+  it('has a case for each node type, and none for when it is not known, where the node is always there', () => {
+    const state = logicWithValue(before, 'node_type', [nodeType(false)]);
+    expect(state).toEqual({
+      ...before,
+      value: 'node_type',
+      answerKeys: [PERSON, PLACE],
+      alwaysKnown: true,
+    });
+    const { meta, keys } = conditionalTextOf(state, 'en');
+    expect(keys).toEqual([PERSON, PLACE, 'otherwise']);
+    expect(logicStateOf(meta, keys, [])).toEqual(state);
+  });
+
+  it('has a case for when there is no node, where there may be none', () => {
+    const state = logicWithValue(before, 'node_type', [nodeType(true)]);
+    expect(state).not.toHaveProperty('alwaysKnown');
+    const { meta, keys } = conditionalTextOf(state, 'en');
+    expect(keys).toEqual([PERSON, PLACE, 'otherwise', 'missing']);
+    expect(logicStateOf(meta, keys, [])).toEqual(state);
+  });
+
+  it('forgets that one value is always known when another is chosen', () => {
+    const state = logicWithValue(before, 'node_type', [nodeType(false)]);
+    expect(logicWithValue(state, AGE, [])).not.toHaveProperty('alwaysKnown');
   });
 });

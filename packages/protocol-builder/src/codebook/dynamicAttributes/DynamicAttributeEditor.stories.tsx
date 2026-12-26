@@ -50,7 +50,6 @@ const FUNCTION = testId('story/function');
 const FRIENDS = testId('story/friends');
 const RELATIVES = testId('story/relatives');
 const TOTAL = testId('story/total');
-const TODAY = testId('story/today');
 
 const COUNTS: Readonly<Record<string, FunctionUse>> = {
   [FRIENDS]: { function: 'numberOfNodes', nodeType: FRIEND },
@@ -460,7 +459,7 @@ export const DateOfAnEdge: Story = {
                   value: attributeValue('edge', MET),
                 },
               ],
-              otherwise: functionValue(TODAY),
+              otherwise: { value: 'today' },
             },
           },
         },
@@ -480,7 +479,6 @@ export const DateOfAnEdge: Story = {
             ],
           },
         },
-        functions: { [TODAY]: { function: 'today' } },
       },
     },
   },

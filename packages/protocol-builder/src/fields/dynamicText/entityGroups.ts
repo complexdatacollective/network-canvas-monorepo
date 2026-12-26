@@ -8,6 +8,7 @@ import {
   type FunctionKind,
   type FunctionValueType,
   isAttributeDynamicValueRole,
+  isContextualAttribute,
   isFunctionKind,
   isLabelledDynamicValueRole,
   RULE_SITES,
@@ -30,7 +31,12 @@ import {
   entityHeading,
   interviewHeading,
   nodeTypeColor,
+  wordingHeading,
 } from '../attributeGroups.ts';
+import {
+  contextualAttributeDescription,
+  contextualRefusalReason,
+} from '../contextualAttributes.ts';
 import type { VariablePickerOption } from '../VariablePickerField.tsx';
 import type {
   PickerGroupHeadings,
@@ -53,7 +59,6 @@ import {
   functionParameters,
   functionReading,
   functionResult,
-  SORT_ONLY_FUNCTIONS,
 } from './functionCatalog.ts';
 import { entityRank } from './useEditorEnvironment.ts';
 import { type ValueNaming, valueNamingMessages } from './valueNaming.ts';
@@ -191,6 +196,9 @@ const unavailableReasonOf = (
   intl: IntlShape,
   choice: DynamicValueChoice,
 ): string | undefined => {
+  if (choice.refusal !== undefined) {
+    return contextualRefusalReason(intl, choice.refusal, 'definitions');
+  }
   switch (choice.unshowable) {
     case 'needsLabels':
       return intl.formatMessage(messages.needsAnswerLabels);
@@ -207,8 +215,8 @@ const unavailableReasonOf = (
 /**
  * What `choice` is, on the line under its pill: what a function does, a
  * node's Label (named as the one being placed, where the stage places one
- * node at a time), or the description that the choice has: the researcher's, of
- * a dynamic attribute.
+ * node at a time), what a contextual attribute is, or the description that the
+ * choice has: the researcher's, of a dynamic attribute.
  */
 const choiceDescription = (
   intl: IntlShape,
@@ -227,6 +235,12 @@ const choiceDescription = (
   }
   if (choice.kind === 'function' && choice.function !== undefined) {
     return functionDescription(intl, choice.function.function);
+  }
+  if (
+    choice.kind === 'contextualAttribute' &&
+    isContextualAttribute(choice.variableId)
+  ) {
+    return contextualAttributeDescription(intl, choice.variableId);
   }
   return choice.description;
 };
@@ -248,6 +262,8 @@ export const choiceOption = (
     label: presentationalTextValue(naming.valueLabel(choice)),
     ...(type !== undefined && { type }),
     ...(choice.kind === 'dynamicAttribute' && { dynamic: true }),
+    ...((choice.kind === 'contextualAttribute' ||
+      choice.kind === 'contextual') && { contextual: true }),
   };
 };
 
@@ -332,7 +348,8 @@ const canReadValues = (kind: FunctionKind): boolean =>
  * read on the entity `role` or on none: a filter of nodes and edges compares
  * only one that reads the node or the edge (`RULE_SITES`), so never one about the
  * ego, or one that no parameter can make read an entity (Number of nodes,
- * Today's date). What the chosen parameters read is checked with the rule.
+ * where no parameter does). What the chosen parameters read is checked with the
+ * rule.
  */
 const canBeCompared = (
   site: RuleSite | undefined,
@@ -345,9 +362,8 @@ const canBeCompared = (
 
 /**
  * The functions that a sort rule at `site` can sort by, in one group: those
- * that only a sort rule can use (Existing order), those read on the node that is
- * sorted, and those that a parameter can make read it (Add). Never one whose
- * result is the same for every node (Number of nodes, Today's date). What the
+ * read on the node that is sorted, and those that a parameter can make read it
+ * (Add). Never one whose result is the same for every node (Number of nodes). What the
  * chosen parameters read is checked with the rule. One with parameters is
  * `repeatable`: each rule can give it others.
  */
@@ -361,24 +377,22 @@ export const sortFunctionOptions = (
 }>[] => {
   const node = source.entities.find(({ role }) => role === 'node');
   if (node === undefined) return [];
-  return [
-    ...SORT_ONLY_FUNCTIONS,
-    ...entityFunctions(source, node),
-    ...CONTEXT_FREE_FUNCTIONS,
-  ].flatMap((kind) => {
-    const role = functionReading(kind) === 'none' ? undefined : node.role;
-    const reads: ReadonlySet<DynamicValueRole> = new Set(
-      role !== undefined || canReadValues(kind) ? [node.role] : [],
-    );
-    return sortSiteAllowsFunction(site, kind, reads)
-      ? [
-          {
-            option: functionOption(intl, kind, role),
-            repeatable: functionParameters(kind).length > 0,
-          },
-        ]
-      : [];
-  });
+  return [...entityFunctions(source, node), ...CONTEXT_FREE_FUNCTIONS].flatMap(
+    (kind) => {
+      const role = functionReading(kind) === 'none' ? undefined : node.role;
+      const reads: ReadonlySet<DynamicValueRole> = new Set(
+        role !== undefined || canReadValues(kind) ? [node.role] : [],
+      );
+      return sortSiteAllowsFunction(site, kind, reads)
+        ? [
+            {
+              option: functionOption(intl, kind, role),
+              repeatable: functionParameters(kind).length > 0,
+            },
+          ]
+        : [];
+    },
+  );
 };
 
 /**
@@ -457,19 +471,12 @@ const orderedGroup = (
 const hasRows = ({ options, action }: VariablePickerGroup): boolean =>
   options.length > 0 || action !== undefined;
 
-/** The order of the interview's attributes. */
-const INTERVIEW_ORDER: readonly string[] = [
-  'interviewId',
-  'protocolName',
-  'interviewLanguage',
-];
-
 /**
  * The groups of the Insert attribute menu (design §6, §21): for built-in
- * wording, first its contextual attributes, in the order in which its
- * binding names them; then for each entity in context, a node's Label by
- * itself, its attributes, followed by its dynamic attributes by name and the row
- * that creates one, and the functions read on it; then the same for the
+ * wording, first the attributes that only that wording can use, in the order in
+ * which its binding names them; then for each entity in context, a node's Label by
+ * itself, its attributes (then its dynamic attributes by name, its contextual
+ * attributes and the row that creates a dynamic one), and the functions read on it; then the same for the
  * interview, whose functions are about no entity (Number of nodes, Add). An entity that the stage offers
  * in another setting is listed in its place with its Label disabled and the
  * reason. Without `values`, the same groups with the functions alone, for the
@@ -583,6 +590,7 @@ export const entityGroups = (
         [
           ...choicesOf(role, 'attribute'),
           ...choicesOf(role, 'dynamicAttribute'),
+          ...choicesOf(role, 'contextualAttribute'),
         ].map(optionFor),
         {
           label: intl.formatMessage(entityGroupMessages.attributes),
@@ -626,18 +634,17 @@ export const entityGroups = (
     orderedGroup(
       'contextual',
       choicesOf(undefined, 'contextual').map(optionFor),
-      { label: intl.formatMessage(entityGroupMessages.contextual) },
+      {
+        label: intl.formatMessage(entityGroupMessages.attributes),
+        entity: wordingHeading(intl),
+      },
     ),
     ...ofEntities,
     orderedGroup(
       'interview-attributes',
       [
-        ...choicesOf(undefined, 'contextualAttribute').toSorted(
-          (a, b) =>
-            INTERVIEW_ORDER.indexOf(a.variableId) -
-            INTERVIEW_ORDER.indexOf(b.variableId),
-        ),
         ...choicesOf(undefined, 'dynamicAttribute'),
+        ...choicesOf(undefined, 'contextualAttribute'),
       ].map(optionFor),
       {
         label: intl.formatMessage(entityGroupMessages.attributes),

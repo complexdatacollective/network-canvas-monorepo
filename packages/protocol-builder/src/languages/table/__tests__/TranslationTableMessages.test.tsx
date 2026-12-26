@@ -128,7 +128,7 @@ describe('TranslationTable: built-in wording', () => {
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
-    expect(within(menu).getByText('Contextual attributes')).toBeVisible();
+    expect(within(menu).getByText('This wording')).toBeVisible();
     // A Boolean contextual attribute chooses between cases, through
     // Logic: it is listed, but cannot be shown.
     expect(

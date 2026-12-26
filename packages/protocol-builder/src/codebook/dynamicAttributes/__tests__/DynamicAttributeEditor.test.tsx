@@ -751,7 +751,7 @@ describe('the rules of a dynamic attribute', () => {
     // A new rule.
     await user.click(dialog.getByRole('button', { name: /^Add another rule/ }));
     const added = await findRuleEditor();
-    await chooseFunction(user, added, /^Node number/);
+    await chooseFunction(user, added, /^Number of edges/);
     await user.selectOptions(
       await within(added).findByRole('combobox', { name: /Operator/ }),
       'EXISTS',
@@ -759,7 +759,7 @@ describe('the rules of a dynamic attribute', () => {
     await saveRule(user);
     expect(
       await dialog.findByRole('button', {
-        name: 'Edit rule: Node number (function) has an answer',
+        name: 'Edit rule: Number of edges (any type) (function) has an answer',
       }),
     ).toBeVisible();
     const [first, second, ...others] = dialog.getAllByRole('button', {
@@ -769,7 +769,7 @@ describe('the rules of a dynamic attribute', () => {
       'Delete rule: Number of edges (Knows) (function) is the highest among nodes of its type',
     );
     expect(second).toHaveAccessibleName(
-      'Delete rule: Node number (function) has an answer',
+      'Delete rule: Number of edges (any type) (function) has an answer',
     );
     expect(others).toEqual([]);
   });

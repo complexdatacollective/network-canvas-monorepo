@@ -3,6 +3,10 @@ import {
   CONTEXTUAL_ATTRIBUTE_KEYS,
   CONTEXTUAL_ATTRIBUTES,
   CONTEXTUAL_VALUES,
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  type ContextualAttributeRefusal,
+  definitionContextualRefusal,
   type DynamicValueRole,
   type DynamicValueSiteContext,
   dynamicValueNameFor,
@@ -17,6 +21,7 @@ import {
   isInterviewContextualAttribute,
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
+  nodeContextualAttributeNamed,
   optionCaseKey,
   type ParsedDynamicValuePath,
   parseDynamicValueName,
@@ -41,7 +46,8 @@ export type DynamicValueChoice = Readonly<{
    */
   name: string;
   /**
-   * What it is: a value the interview knows, an attribute, a node's Label, a
+   * What it is: a contextual attribute of a node or of the interview, a
+   * contextual value of built-in wording, an attribute, a node's Label, a
    * dynamic attribute of an entity's type or of the interview, a use of a
    * function, or a condition declared beside the text.
    */
@@ -59,14 +65,14 @@ export type DynamicValueChoice = Readonly<{
   function?: FunctionUse;
   /**
    * The role whose value it is: for a function, the role of the entity that
-   * it is read on. Undefined for an interview value, a dynamic attribute of
+   * it is read on. Undefined for a contextual or a dynamic attribute of
    * the interview, a contextual value and a function that is about no entity
    * (Number of nodes).
    */
   role: DynamicValueRole | undefined;
   /**
    * The attribute's id, the dynamic attribute's id, the function's id, the
-   * interview value's key, or the contextual value's id; empty for a label.
+   * contextual attribute's key, or the contextual value's id; empty for a label.
    */
   variableId: string;
   /**
@@ -104,6 +110,11 @@ export type DynamicValueChoice = Readonly<{
    * only chooses the version of the wording that is shown (`chooses`).
    */
   unshowable: 'needsLabels' | 'switch' | 'chooses' | undefined;
+  /**
+   * Why neither text nor a rule here can use it, for a contextual attribute of
+   * something that is in context: lists show it with the reason.
+   */
+  refusal?: ContextualAttributeRefusal;
 }>;
 
 export type DynamicValueOption = Readonly<{
@@ -220,45 +231,83 @@ const contextualChoices = (
   );
 
 /**
+ * The value that `attribute` is of the node of `role`, or, without one, of the
+ * interview. Undefined where it is not about that, or has no name in text.
+ */
+const contextualPathOf = (
+  attribute: ContextualAttribute,
+  role: DynamicValueRole | undefined,
+):
+  | Extract<ParsedDynamicValuePath, { kind: 'contextualAttribute' }>
+  | undefined => {
+  if (role === undefined) {
+    return isInterviewContextualAttribute(attribute)
+      ? { kind: 'contextualAttribute', attribute }
+      : undefined;
+  }
+  const { nameWord } = contextualAttributeDefinition(attribute);
+  const named =
+    nameWord === undefined ? undefined : nodeContextualAttributeNamed(nameWord);
+  return named !== undefined && isLabelledDynamicValueRole(role)
+    ? { kind: 'contextualAttribute', attribute: named, role }
+    : undefined;
+};
+
+/**
  * Everything text at this place can show: the contextual values of built-in
  * wording first, then for each available role its node's label, where it is
- * a node, its attributes in codebook order and its dynamic attributes by
- * name, the roles this place is about first and the participant's own after
- * them, then the interview's dynamic attributes and its own values.
+ * a node, its attributes in codebook order, its dynamic attributes by name and
+ * its contextual attributes, the roles this place is about first and the participant's own after
+ * them, then the interview's dynamic attributes and its contextual attributes.
  */
 export const dynamicValueChoices = (
   context: DynamicValueSiteContext,
 ): DynamicValueChoice[] => {
   const available = (parsed: ParsedDynamicValuePath) =>
     dynamicValueStatus(parsed, context);
-  // Today's date is offered as a function.
-  const ofInterview = CONTEXTUAL_ATTRIBUTE_KEYS.flatMap(
-    (attribute): DynamicValueChoice[] => {
-      if (!isInterviewContextualAttribute(attribute) || attribute === 'today') {
-        return [];
-      }
-      const parsed: ParsedDynamicValuePath = {
-        kind: 'contextualAttribute',
-        attribute,
-      };
+  // The contextual attributes of the node of `role`, or of the interview. One
+  // that the definitions of the codebook cannot read is among them, with why.
+  const contextualAttributesOf = (
+    role: DynamicValueRole | undefined,
+  ): DynamicValueChoice[] =>
+    CONTEXTUAL_ATTRIBUTE_KEYS.flatMap((attribute): DynamicValueChoice[] => {
+      const parsed = contextualPathOf(attribute, role);
+      if (parsed === undefined) return [];
       const status = available(parsed);
-      if (status.status !== 'available') return [];
+      const refusal =
+        status.status === 'available' ||
+        context.contextualAttributes?.has(attribute) !== false
+          ? undefined
+          : definitionContextualRefusal(
+              role === undefined ? 'interview' : 'node',
+              attribute,
+            );
+      if (status.status !== 'available' && refusal === undefined) return [];
       return [
         {
           name: dynamicValueNameFor(parsed),
           kind: 'contextualAttribute',
-          role: undefined,
+          role,
           variableId: attribute,
           variableName: undefined,
           variableType: CONTEXTUAL_ATTRIBUTES[attribute].type,
-          optional: status.argument.optional,
-          numeric: status.argument.numeric,
-          options: [],
+          optional: status.status === 'available' && status.argument.optional,
+          numeric: status.status === 'available' && status.argument.numeric,
+          // The interview language has no cases: each language has its own
+          // string.
+          options:
+            attribute === 'nodeType' && role !== undefined
+              ? (context.nodeTypesOf?.(role) ?? []).map((type) => ({
+                  caseKey: optionCaseKey(type),
+                  value: type,
+                  label: undefined,
+                }))
+              : [],
           unshowable: undefined,
+          ...(refusal !== undefined && { refusal }),
         },
       ];
-    },
-  );
+    });
   const labelOf = (role: DynamicValueRole): DynamicValueChoice[] => {
     if (!isLabelledDynamicValueRole(role)) return [];
     const parsed: ParsedDynamicValuePath = { kind: 'label', role };
@@ -425,12 +474,13 @@ export const dynamicValueChoices = (
     ...labelOf(role),
     ...attributesOf(role),
     ...dynamicAttributesOf(role),
+    ...contextualAttributesOf(role),
   ]);
   return [
     ...contextualChoices(context),
     ...attributes,
     ...interviewDynamicAttributes,
-    ...ofInterview,
+    ...contextualAttributesOf(undefined),
     ...functions,
     ...conditions,
   ];

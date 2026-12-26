@@ -1,4 +1,7 @@
-import { createConditionId } from '@codaco/protocol-validation';
+import {
+  createConditionId,
+  parseDynamicValueName,
+} from '@codaco/protocol-validation';
 
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
@@ -25,7 +28,39 @@ export type LogicState = Readonly<{
   conditionVersions: readonly ConditionVersionMeta[];
   value: string | undefined;
   answerKeys: readonly string[];
+  /**
+   * Whether the value is always known here, so that no case is for when it is
+   * not: the node type and the node number of a node that is always there.
+   */
+  alwaysKnown?: true;
 }>;
+
+/**
+ * Whether the cases `keys` of stored logic on `value` have none for when it is
+ * not known, because it always is.
+ */
+export const alwaysKnownIn = (
+  value: string,
+  keys: readonly string[],
+): Pick<LogicState, 'alwaysKnown'> =>
+  parseDynamicValueName(value)?.kind === 'contextualAttribute' &&
+  !keys.includes(MISSING_VERSION)
+    ? { alwaysKnown: true }
+    : {};
+
+/** Whether the value `name` that is offered (`choices`) is always known. */
+const alwaysKnownOf = (
+  choices: readonly DynamicValueChoice[],
+  name: string | undefined,
+): Pick<LogicState, 'alwaysKnown'> =>
+  choices.some(
+    (choice) =>
+      choice.name === name &&
+      choice.kind === 'contextualAttribute' &&
+      !choice.optional,
+  )
+    ? { alwaysKnown: true }
+    : {};
 
 /**
  * The logic that `meta` records, whose cases have the keys `keys`.
@@ -45,6 +80,7 @@ export const logicStateOf = (
         answerKeys: keys.filter(
           (key) => key !== MISSING_VERSION && key !== OTHERWISE_VERSION,
         ),
+        ...alwaysKnownIn(meta.value, keys),
       };
     case 'number':
       return {
@@ -52,6 +88,7 @@ export const logicStateOf = (
         conditionVersions: [],
         value: meta.value,
         answerKeys: [],
+        ...alwaysKnownIn(meta.value, keys),
       };
     case 'conditions':
     default:
@@ -115,7 +152,17 @@ export const logicWithKind = (
     ? state.value
     : offered[0]?.name;
   const answerKeys = kind === 'answers' ? caseKeysOf(choices, value) : [];
-  return { state: { ...state, kind, value, answerKeys }, written: {} };
+  const { alwaysKnown: _before, ...rest } = state;
+  return {
+    state: {
+      ...rest,
+      kind,
+      value,
+      answerKeys,
+      ...alwaysKnownOf(choices, value),
+    },
+    written: {},
+  };
 };
 
 /** Logic whose cases depend on `kind`, to put in, with its conditions. */
@@ -233,8 +280,12 @@ export const logicWithValue = (
   state: LogicState,
   value: string,
   choices: readonly DynamicValueChoice[],
-): LogicState => ({
-  ...state,
-  value,
-  answerKeys: state.kind === 'answers' ? caseKeysOf(choices, value) : [],
-});
+): LogicState => {
+  const { alwaysKnown: _before, ...rest } = state;
+  return {
+    ...rest,
+    value,
+    answerKeys: state.kind === 'answers' ? caseKeysOf(choices, value) : [],
+    ...alwaysKnownOf(choices, value),
+  };
+};

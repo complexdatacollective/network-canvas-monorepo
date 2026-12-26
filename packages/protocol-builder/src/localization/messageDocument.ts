@@ -253,9 +253,15 @@ export const conditionCases = (
 const hasMissingVersion = (value: string): boolean =>
   parseDynamicValueName(value)?.kind !== 'contextual';
 
-/** The “Not known” case of new logic on `value`, where it has one. */
-const missingCases = (value: string): SectionCase[] =>
-  hasMissingVersion(value) ? [{ key: MISSING_VERSION, meta: null }] : [];
+/**
+ * The “Not known” case of new logic on `value`, where it has one.
+ * `alwaysKnown` says that this place always knows a value that another may not
+ * (`LogicState`).
+ */
+const missingCases = (value: string, alwaysKnown: boolean): SectionCase[] =>
+  !alwaysKnown && hasMissingVersion(value)
+    ? [{ key: MISSING_VERSION, meta: null }]
+    : [];
 
 /**
  * The cases of an `answers` block on `value` giving a case to each of
@@ -264,10 +270,11 @@ const missingCases = (value: string): SectionCase[] =>
 export const answerCases = (
   value: string,
   caseKeys: readonly string[],
+  alwaysKnown = false,
 ): SectionCase[] => [
   ...caseKeys.map((key) => ({ key, meta: null })),
   { key: OTHERWISE_VERSION, meta: null },
-  ...missingCases(value),
+  ...missingCases(value, alwaysKnown),
 ];
 
 /**
@@ -277,12 +284,13 @@ export const answerCases = (
 export const numberCases = (
   value: string,
   categories: readonly PluralCategory[],
+  alwaysKnown = false,
 ): SectionCase[] => [
   ...categories
     .filter((category) => category !== 'other')
     .map((key) => ({ key, meta: null })),
   { key: 'other', meta: null },
-  ...missingCases(value),
+  ...missingCases(value, alwaysKnown),
 ];
 
 /**
@@ -461,7 +469,10 @@ export const conditionalTextMetaOf = (
 export const conditionalTextKeys = (
   meta: ConditionalTextMeta,
   caseKeys: readonly string[] = [],
+  alwaysKnown = false,
 ): string[] => {
+  const missing = (value: string) =>
+    missingCases(value, alwaysKnown).map(({ key }) => key);
   switch (meta.kind) {
     case 'conditions':
       return [
@@ -471,17 +482,13 @@ export const conditionalTextKeys = (
         OTHERWISE_VERSION,
       ];
     case 'answers':
-      return [
-        ...caseKeys,
-        OTHERWISE_VERSION,
-        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
-      ];
+      return [...caseKeys, OTHERWISE_VERSION, ...missing(meta.value)];
     case 'number':
     default:
       return [
         ...caseKeys.filter((key) => key !== 'other'),
         'other',
-        ...(hasMissingVersion(meta.value) ? [MISSING_VERSION] : []),
+        ...missing(meta.value),
       ];
   }
 };

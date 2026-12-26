@@ -159,9 +159,7 @@ type HostOptions = Readonly<{
 
 /**
  * One text, and the conditions of its stage, held as a stage form holds
- * them. The participant's mood and age are the attributes it can show; no
- * rules can be written here, so the first logic offered is a version for
- * each answer.
+ * them. The participant's mood and age are the attributes it can show.
  */
 const renderHost = ({
   message,
@@ -433,7 +431,7 @@ describe('the Attribute menu of built-in wording', () => {
     subject: { value: 'nodeType' },
   } as const satisfies ContextualBinding;
 
-  it('lists the contextual attributes, and marks the one the wording must show until it shows it', async () => {
+  it('lists the values of the wording, and marks the one the wording must show until it shows it', async () => {
     const { user, held } = renderHost({
       message: 'Add more people',
       contextual: NOTICE,
@@ -448,13 +446,13 @@ describe('the Attribute menu of built-in wording', () => {
     const menu = await screen.findByRole('dialog', {
       name: 'Insert an attribute',
     });
-    expect(within(menu).getByText('Contextual attributes')).toBeVisible();
+    expect(within(menu).getByText('This wording')).toBeVisible();
     const minimum = within(menu).getByRole('option', {
       name: /^Minimum number of nodes/,
     });
     expect(minimum).toHaveTextContent('Required in this wording');
     expect(
-      within(menu).getByRole('option', { name: /^Node type/ }),
+      within(menu).getByRole('option', { name: /^Stage’s node type/ }),
     ).not.toHaveTextContent('Required in this wording');
 
     await user.click(minimum);
@@ -882,9 +880,10 @@ describe('a conditional section', () => {
 
     expect(await screen.findByRole('group', SETTINGS)).toBeInTheDocument();
     await waitFor(() =>
-      expect(held.current.message).toContain(`{${MOOD}, select,`),
+      expect(held.current.message).toMatch(
+        /^Intro\s+\{condition_\w+, select, true \{\} other \{\}\}/,
+      ),
     );
-    expect(held.current.message).toContain('Intro');
   });
 });
 
@@ -1286,15 +1285,12 @@ describe('conditional text', () => {
     ).toHaveTextContent('there');
   });
 
-  it('chooses by an answer where no rules can be written, wrapping the line into the first answer', async () => {
+  it('chooses by an answer, wrapping the line into the first answer', async () => {
     const { user, held } = renderHost({ message: 'Hello' });
     const editor = await screen.findByRole('textbox');
     await user.click(editor);
     await chooseFromInsertMenu(user, CONDITIONAL_TEXT_ITEM);
     const settings = await findConditionalTextSettings();
-    expect(
-      within(settings).getByRole('option', { name: /^Rules/ }),
-    ).toBeDisabled();
     await user.click(
       within(settings).getByRole('option', { name: /^An answer/ }),
     );

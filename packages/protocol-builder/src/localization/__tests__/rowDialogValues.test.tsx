@@ -45,19 +45,6 @@ const FIRST_CONTACT_FREQ = dynamicValueNameFor({
 const NUMBER = testId('function/number');
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
 
-const TODAY = testId('function/today');
-const TODAY_NAME = dynamicValueNameFor({ kind: 'function', id: TODAY });
-
-/** The only use of a function that a saved stage declares, as text shows it. */
-const todayIn = (stage: Record<string, unknown> | undefined): string => {
-  const functions = stage?.functions;
-  const uses =
-    typeof functions === 'object' && functions !== null
-      ? Object.entries(functions)
-      : [];
-  expect(uses.map(([, use]) => use)).toEqual([{ function: 'today' }]);
-  return `{${dynamicValueNameFor({ kind: 'function', id: uses[0]?.[0] ?? '' })}}`;
-};
 const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
 
 /** The name of the list that Attribute in the Insert menu opens. */
@@ -164,7 +151,7 @@ describe('values inserted in a row dialog', () => {
     // Put in before the text was clicked: at its end.
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({
-        text: { 'en-US': `Who do you know?${todayIn(saved?.stageDocument)}` },
+        text: { 'en-US': `Who do you know?{today}` },
       }),
     ]);
   });
@@ -371,11 +358,10 @@ describe("a census prompt's preview", () => {
         type,
         fields: {
           ...fields,
-          functions: { [TODAY]: { function: 'today' } },
           prompts: [
             {
               id: testId('dated'),
-              text: { 'en-US': `Who did you see on {${TODAY_NAME}}?` },
+              text: { 'en-US': 'Who did you see on {today}?' },
               createEdge: KNOWS,
               nodeTypes: [PERSON],
             },
@@ -388,10 +374,10 @@ describe("a census prompt's preview", () => {
 
     await waitFor(() =>
       expect(
-        document.querySelector('data[data-attribute-type="function"]'),
+        document.querySelector('data[data-attribute-contextual]'),
       ).toHaveTextContent('Today’s date'),
     );
-    expect(screen.queryByText(/\{function_/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{today\}/)).not.toBeInTheDocument();
   });
 });
 
@@ -457,11 +443,11 @@ describe("a form's text", () => {
     });
     await waitFor(() =>
       expect(
-        question.querySelector('data[data-attribute-type="function"]'),
+        question.querySelector('data[data-attribute-contextual]'),
       ).toHaveTextContent('Today’s date'),
     );
     expect(question).toHaveTextContent("What is this person's relationship");
-    expect(question).not.toHaveTextContent('{function_');
+    expect(question).not.toHaveTextContent('{today}');
 
     const saved = await harness.submit();
     const form = saved?.stageDocument.form as
@@ -469,11 +455,11 @@ describe("a form's text", () => {
       | undefined;
     expect(
       form?.fields.find((field) => field.id === first.id)?.prompt['en-US'],
-    ).toBe(`${todayIn(saved?.stageDocument)}${first.prompt['en-US']}`);
+    ).toBe(`{today}${first.prompt['en-US']}`);
   });
 });
 
-describe('a function inserted in a form’s text', () => {
+describe('a value that is no attribute of the type, inserted in a form’s text', () => {
   /** Opens the Attribute menu at the start of the first field's question. */
   const openMenu = async () => {
     const harness = renderStageEditor({
@@ -516,20 +502,13 @@ describe('a function inserted in a form’s text', () => {
     };
   };
 
-  it('puts in a function without parameters at once, and declares it on the stage', async () => {
+  it('puts in a contextual attribute by its name, and declares nothing on the stage', async () => {
     const { harness, first, menu } = await openMenu();
     await harness.user.click(menu.getByRole('option', { name: /Node number/ }));
 
     const { functions, prompt } = await savedText(harness, first.id);
-    const ids = Object.keys(functions);
-    expect(ids).toHaveLength(1);
-    expect(functions[ids[0]!]).toEqual({
-      function: 'nodeNumber',
-      about: 'node',
-    });
-    expect(prompt).toBe(
-      `{${dynamicValueNameFor({ kind: 'function', id: ids[0]! })}}${first.prompt['en-US']}`,
-    );
+    expect(functions).toEqual({});
+    expect(prompt).toBe(`{node_number}${first.prompt['en-US']}`);
   });
 
   it('puts in a function with parameters at once, with the keyboard in its first parameter', async () => {
@@ -592,7 +571,7 @@ describe('a value inserted in default-language text that is translated', () => {
     expect(saved).not.toBeNull();
     expect(screen.queryByText(/must show/)).not.toBeInTheDocument();
     const text = promptsText(saved?.stageDocument.prompts);
-    expect(text).toContain(todayIn(saved?.stageDocument));
+    expect(text).toContain('{today}');
     expect(text).toContain('Qui connaissez-vous ?');
   });
 });

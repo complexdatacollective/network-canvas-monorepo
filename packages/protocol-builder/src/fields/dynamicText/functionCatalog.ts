@@ -6,7 +6,6 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   FUNCTION_DEFINITIONS,
-  FUNCTION_KINDS,
   type FunctionDefinition,
   type FunctionKind,
   type FunctionParameterDefinition,
@@ -74,12 +73,10 @@ export const functionResult = (kind: FunctionKind): FunctionValueType =>
 
 /**
  * The functions read on an entity, in the order in which an entity's group
- * lists them (mockup 04): Node number, Number of edges, Find attribute, First
- * letters, Initials. "Existing order" is not among them, because only a sort rule can
- * use it (`isSortOnly`).
+ * lists them (mockup 04): Number of edges, Find attribute, First letters,
+ * Initials.
  */
 export const ENTITY_FUNCTIONS: readonly FunctionKind[] = [
-  'nodeNumber',
   'numberOfEdges',
   'findAttribute',
   'firstLetters',
@@ -98,15 +95,7 @@ export const CONTEXT_FREE_FUNCTIONS: readonly FunctionKind[] = [
   'divide',
   'average',
   'yearsSince',
-  'today',
 ];
-
-/** The functions that only a sort rule can use. */
-export const SORT_ONLY_FUNCTIONS: readonly FunctionKind[] =
-  FUNCTION_KINDS.filter((kind) => {
-    const definition: FunctionDefinition = FUNCTION_DEFINITIONS[kind];
-    return definition.sortOnly === true;
-  });
 
 const functionDescriptionMessages = defineMessages({
   nodeNumber: {

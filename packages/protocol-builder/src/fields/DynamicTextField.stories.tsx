@@ -65,7 +65,7 @@ export const InsertingAValue: Story = {
       name: 'Insert an attribute',
     });
     await expect(
-      within(menu).getByRole('group', { name: 'Interview, Functions' }),
+      within(menu).getByRole('group', { name: 'Interview, Attributes' }),
     ).toBeVisible();
     await userEvent.click(
       within(menu).getByRole('option', { name: /^Today’s date/ }),
@@ -73,7 +73,7 @@ export const InsertingAValue: Story = {
 
     await waitFor(async () => {
       await expect(
-        editor.querySelector('[data-inline-value^="function_"]'),
+        editor.querySelector('[data-inline-value="today"]'),
       ).not.toBeNull();
     });
 
@@ -81,7 +81,7 @@ export const InsertingAValue: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent(/\{function_[0-9a-f_]+\}/);
+      ).toHaveTextContent('{today}');
     });
   },
 };
@@ -101,21 +101,19 @@ export const UndoingAValue: Story = {
     );
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-inline-value^="function_"]'),
+        editor.querySelector('[data-inline-value="today"]'),
       ).not.toBeNull(),
     );
     await waitFor(() => expect(editor).toHaveFocus());
 
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
-      expect(
-        editor.querySelector('[data-inline-value^="function_"]'),
-      ).toBeNull(),
+      expect(editor.querySelector('[data-inline-value="today"]')).toBeNull(),
     );
     await userEvent.keyboard(withMod('{Shift>}z{/Shift}'));
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-inline-value^="function_"]'),
+        editor.querySelector('[data-inline-value="today"]'),
       ).not.toBeNull(),
     );
   },

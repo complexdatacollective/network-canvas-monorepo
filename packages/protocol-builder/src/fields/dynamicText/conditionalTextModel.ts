@@ -50,7 +50,10 @@ export const conditionalTextOf = (
         kind: 'answers',
         value: state.value ?? '',
       };
-      return { meta, keys: conditionalTextKeys(meta, state.answerKeys) };
+      return {
+        meta,
+        keys: conditionalTextKeys(meta, state.answerKeys, state.alwaysKnown),
+      };
     }
     case 'number': {
       const meta: ConditionalTextMeta = {
@@ -59,7 +62,11 @@ export const conditionalTextOf = (
       };
       return {
         meta,
-        keys: conditionalTextKeys(meta, [...pluralCategoriesOf(locale)]),
+        keys: conditionalTextKeys(
+          meta,
+          [...pluralCategoriesOf(locale)],
+          state.alwaysKnown,
+        ),
       };
     }
     case 'rules':

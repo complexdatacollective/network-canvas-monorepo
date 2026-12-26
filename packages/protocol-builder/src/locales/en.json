@@ -765,7 +765,7 @@
   },
   "protocolBuilder.censusPrompts.binRulesHint": {
     "defaultMessage": "Add one or more rules to set the order of the nodes in a bin. To use the order in which the nodes were added, choose Existing order.",
-    "description": "Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
+    "description": "Hint under the list of sort rules for the nodes that the participant has placed in a bin. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.bucketOrderAddLabel": {
     "defaultMessage": "Add new bucket sort rule",
@@ -789,7 +789,7 @@
   },
   "protocolBuilder.censusPrompts.bucketRulesHint": {
     "defaultMessage": "Add one or more rules to set the order of the nodes in the bucket before they are placed. To use the order in which the nodes were added, choose Existing order.",
-    "description": "Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
+    "description": "Hint under the list of sort rules for the nodes in the bucket, which contains the nodes that the participant has not placed in a bin yet. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.categoricalBinBinsDescription": {
     "defaultMessage": "Choose the categorical attribute and configure the option values shown as bins.",
@@ -1053,7 +1053,7 @@
   },
   "protocolBuilder.censusPrompts.oneToManyFocalRulesHint": {
     "defaultMessage": "Add one or more rules to set the order in which the focal nodes are shown. To use the order in which the nodes were added, choose Existing order.",
-    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
+    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesHint": {
     "defaultMessage": "{count, plural, one {Nodes of this type are shown one at a time.} other {Nodes of these types are shown one at a time.}}",
@@ -1085,7 +1085,7 @@
   },
   "protocolBuilder.censusPrompts.oneToManyListRulesHint": {
     "defaultMessage": "Add one or more rules to set the order of the nodes in the list. To use the order in which the nodes were added, choose Existing order.",
-    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a function in the “Sort by” list of a rule, and must match its translation."
+    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. Existing order is the name of a contextual attribute in the “Sort by” list of a rule, and must match its translation."
   },
   "protocolBuilder.censusPrompts.oneToManyListedTypesHint": {
     "defaultMessage": "{count, plural, one {The participant selects nodes of this type from a list.} other {The participant selects nodes of these types from a list.}}",
@@ -2439,6 +2439,58 @@
     "defaultMessage": "This is read aloud, in place of the file’s name, to participants who use screen reader technology.",
     "description": "Guidance under the description control of a video placed in the text of a page."
   },
+  "protocolBuilder.contextualAttributes.existingOrderDescription": {
+    "defaultMessage": "The order in which the nodes were added to the interview.",
+    "description": "Says what the contextual attribute Existing order is, under its name in the list of what a sort rule can sort by. The nodes of every type are counted together."
+  },
+  "protocolBuilder.contextualAttributes.interviewIdDescription": {
+    "defaultMessage": "The ID that identifies the interview.",
+    "description": "Says what the contextual attribute Interview ID is, under its name in lists of attributes and functions."
+  },
+  "protocolBuilder.contextualAttributes.interviewLanguageDescription": {
+    "defaultMessage": "The language that the interview is shown in. It can change during the interview.",
+    "description": "Says what the contextual attribute Interview language is, under its name in lists of attributes and functions. The participant can choose another language during the interview."
+  },
+  "protocolBuilder.contextualAttributes.nodeNumberDescription": {
+    "defaultMessage": "The node’s position in the order in which the nodes of its type were added.",
+    "description": "Says what the contextual attribute Node number is, under its name in lists of attributes and functions. The first node that was added is 1, the second is 2, and so on."
+  },
+  "protocolBuilder.contextualAttributes.nodeTypeDescription": {
+    "defaultMessage": "The node type of the node.",
+    "description": "Says what the contextual attribute Node type is, under its name in lists of attributes and functions."
+  },
+  "protocolBuilder.contextualAttributes.notInDataFile": {
+    "defaultMessage": "A data file does not contain this value.",
+    "description": "Shown under a contextual attribute of a node that cannot be chosen, such as Node number, in the list of what the rows of a data file can be filtered or sorted by."
+  },
+  "protocolBuilder.contextualAttributes.notRecorded": {
+    "defaultMessage": "It can change during the interview and is not saved with it, so an export could not work out the value.",
+    "description": "Shown under the contextual attribute Interview language, which cannot be chosen, in a list of attributes for the Label of a node type or for a dynamic attribute. An export is the file that contains the data of finished interviews. It works out the values of Labels and dynamic attributes again."
+  },
+  "protocolBuilder.contextualAttributes.oneTypeInSort": {
+    "defaultMessage": "All of the nodes that this rule sorts have the same node type.",
+    "description": "Shown under the contextual attribute Node type in the “Sort by” list of a sort rule, when it can no longer be used because the stage now shows only one node type."
+  },
+  "protocolBuilder.contextualAttributes.protocolNameDescription": {
+    "defaultMessage": "The name of the protocol.",
+    "description": "Says what the contextual attribute Protocol name is, under its name in lists of attributes and functions."
+  },
+  "protocolBuilder.contextualAttributes.todayDescription": {
+    "defaultMessage": "The date on which the interview takes place.",
+    "description": "Says what the contextual attribute Today’s date is, under its name in lists of attributes and functions."
+  },
+  "protocolBuilder.contextualAttributes.typeIsKnownInDefinitions": {
+    "defaultMessage": "It is the same for every node of this node type.",
+    "description": "Shown under the contextual attribute Node type, which cannot be chosen, in a list of attributes for the Label or for a dynamic attribute of a node type. The Label and the dynamic attributes belong to one node type, so the value would never change."
+  },
+  "protocolBuilder.contextualAttributes.typeIsKnownInRules": {
+    "defaultMessage": "Each rule about a node already chooses the node type that it is about.",
+    "description": "Shown under the contextual attribute Node type, which cannot be chosen, in the list of attributes of a rule in a filter. A rule about a node starts with the choice of a node type, such as Person, so a rule never has to compare it."
+  },
+  "protocolBuilder.contextualRules.chooseAnyNode": {
+    "defaultMessage": "A rule about this attribute applies to the nodes of every type. Choose “All node types” under “Entity” to compare it.",
+    "description": "Shown under the contextual attribute Node number, which cannot be chosen, in the list of attributes of one node type in the rule editor. “All node types” is a choice of the control called “Entity” in the same dialog."
+  },
   "protocolBuilder.contextualValues.aboutOnePerson": {
     "defaultMessage": "Asking about one person",
     "description": "Name of a Boolean contextual attribute: whether a question is about one family member or about several."
@@ -2536,8 +2588,8 @@
     "description": "Name of a contextual attribute: the smallest number that a question accepts as an answer."
   },
   "protocolBuilder.contextualValues.nodeType": {
-    "defaultMessage": "Node type",
-    "description": "Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown."
+    "defaultMessage": "Stage’s node type",
+    "description": "Name of a contextual attribute: the name of the node type that a stage adds or places, such as “Person”. It is the node type of the stage, not of one node. A contextual attribute is a value that Network Canvas supplies where built-in wording is shown."
   },
   "protocolBuilder.contextualValues.numberOfAnswers": {
     "defaultMessage": "Number of unavailable answers",
@@ -3201,7 +3253,7 @@
   },
   "protocolBuilder.dynamicAttribute.nodeNumberPhrase": {
     "defaultMessage": "the position of the node among the nodes of its type, in the order in which they were added",
-    "description": "The value of a dynamic attribute in words: the result of the function Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on."
+    "description": "The value of a dynamic attribute in words: the contextual attribute Node number, which is 1 for the first node of a type that was added to the interview, 2 for the second, and so on."
   },
   "protocolBuilder.dynamicAttribute.notMetCase": {
     "defaultMessage": "{value} unless {rules}",
@@ -3265,7 +3317,7 @@
   },
   "protocolBuilder.dynamicAttribute.todayPhrase": {
     "defaultMessage": "the date of the interview",
-    "description": "The value of a dynamic attribute in words: the result of the function Today’s date."
+    "description": "The value of a dynamic attribute in words: the contextual attribute Today’s date."
   },
   "protocolBuilder.dynamicAttribute.trueWhen": {
     "defaultMessage": "This attribute is true when…",
@@ -3449,7 +3501,7 @@
   },
   "protocolBuilder.dynamicText.deletedFunction": {
     "defaultMessage": "Deleted function",
-    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has."
+    "description": "Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Number of nodes. Also shown in the “Sort by” control of a sort rule, in place of a function that the stage no longer has."
   },
   "protocolBuilder.dynamicText.deletedOption": {
     "defaultMessage": "Deleted option",
@@ -3470,6 +3522,10 @@
   "protocolBuilder.dynamicText.elseIfRow": {
     "defaultMessage": "Else if {rules}",
     "description": "Caption of a later case of conditional text or of a conditional section: the case applies when none of the cases above does and its rules are met. rules is those rules as a phrase, such as “Age is at least 18”."
+  },
+  "protocolBuilder.dynamicText.existingOrder": {
+    "defaultMessage": "Existing order",
+    "description": "Name of a contextual attribute, which is a value that Network Canvas supplies: the position of a node in the order in which all of the nodes were added to the interview, or of a row in its data file. Only a sort rule can use it. Shown in the “Sort by” list of a sort rule."
   },
   "protocolBuilder.dynamicText.ifNotRow": {
     "defaultMessage": "If not {rules}",
@@ -3521,11 +3577,11 @@
   },
   "protocolBuilder.dynamicText.nodeNumber": {
     "defaultMessage": "Node number",
-    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the position of the node that the text refers to among the nodes of its node type, in the order in which they were added (1, 2, 3). Shown on its own for one node, and as “First node: Node number” or “Second node: Node number” for one of two nodes. A node is one entity in the network, which may not be a person."
+    "description": "Name of a contextual attribute, which is a value that Network Canvas supplies: the position of a node among the nodes of its node type, in the order in which they were added (1, 2, 3). Shown in lists of attributes, in text that a participant reads, in rules and in sort rules. In text and rules it is shown on its own for one node, and as “First node: Node number” or “Second node: Node number” for one of two nodes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.nodeType": {
     "defaultMessage": "Node type",
-    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the node type of the node that the text refers to, such as Person. Shown on its own for one node, and as “First node: Node type” or “Second node: Node type” for one of two nodes. A node is one entity in the network, which may not be a person."
+    "description": "Name of a contextual attribute, which is a value that Network Canvas supplies: the node type of a node, such as Person. Shown in lists of attributes, in text that a participant reads, in rules and in sort rules. In text and rules it is shown on its own for one node, and as “First node: Node type” or “Second node: Node type” for one of two nodes. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.protocolName": {
     "defaultMessage": "Protocol name",
@@ -3533,7 +3589,7 @@
   },
   "protocolBuilder.dynamicText.today": {
     "defaultMessage": "Today’s date",
-    "description": "Name of a value that Network Canvas supplies in text that a participant reads: the date on which the interview takes place."
+    "description": "Name of a contextual attribute, which is a value that Network Canvas supplies: the date on which the interview takes place. Shown in lists of attributes, in text that a participant reads and in rules."
   },
   "protocolBuilder.dynamicText.unreadable": {
     "defaultMessage": "This wording cannot be edited here, because the editor does not support the way it is written. It is shown below as it is stored.",
@@ -3639,17 +3695,17 @@
     "defaultMessage": "The new dynamic attribute is added to the ego.",
     "description": "Second line of the row that creates a dynamic attribute, when it is created for the ego (the person being interviewed)."
   },
+  "protocolBuilder.entityGroups.allNodeTypes": {
+    "defaultMessage": "All node types",
+    "description": "First heading in the “Sort by” list of a sort rule, beside headings that name one node type, such as “Person”. It is above the attributes that nodes of every type have, such as Node number."
+  },
   "protocolBuilder.entityGroups.attributes": {
     "defaultMessage": "Attributes",
-    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes and the dynamic attributes of one node, edge or the participant, or, under the heading “Interview”, above the facts about the interview itself, such as the interview ID, and its dynamic attributes. An attribute of a node, edge or the participant is a value that the codebook defines and that is recorded during the interview. A dynamic attribute is worked out during the interview from other values."
+    "description": "Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge, the participant or the interview: first those that are recorded during the interview, then the dynamic attributes, then the contextual attributes. A dynamic attribute is worked out during the interview from other values. A contextual attribute is a value that Network Canvas supplies, such as the interview ID or the node number."
   },
   "protocolBuilder.entityGroups.choosesVersion": {
     "defaultMessage": "Use conditional text to show different words for each case",
     "description": "Shown under an entry in the list of what can be inserted into text that cannot be chosen. The entry is a Boolean dynamic attribute, or, in built-in wording, a contextual attribute that is Boolean or has several cases, such as whether a person is the participant. It cannot be shown as words; conditional text can show different words for each case."
-  },
-  "protocolBuilder.entityGroups.contextual": {
-    "defaultMessage": "Contextual attributes",
-    "description": "Heading in the list of what can be inserted into built-in wording, above the values that Network Canvas supplies where that wording is shown, such as the name of the stage’s node type or the minimum number of nodes."
   },
   "protocolBuilder.entityGroups.createDynamicAttribute": {
     "defaultMessage": "Create dynamic attribute",
@@ -3669,11 +3725,11 @@
   },
   "protocolBuilder.entityGroups.functions": {
     "defaultMessage": "Functions",
-    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Today’s date. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Existing order. A function is a calculation that Network Canvas provides."
+    "description": "Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Number of nodes. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Number of edges. A function is a calculation that Network Canvas provides."
   },
   "protocolBuilder.entityGroups.interview": {
     "defaultMessage": "Interview",
-    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID and the protocol name, its dynamic attributes, and functions such as Today’s date."
+    "description": "Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID, the protocol name and today’s date, its dynamic attributes, and functions such as Number of nodes."
   },
   "protocolBuilder.entityGroups.labelDescription": {
     "defaultMessage": "Text shown on the node",
@@ -3702,6 +3758,10 @@
   "protocolBuilder.entityGroups.secondNode": {
     "defaultMessage": "Second node",
     "description": "Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the second of two nodes: the second node of a pair that a question asks about, or the second of the two nodes that an edge connects."
+  },
+  "protocolBuilder.entityGroups.wording": {
+    "defaultMessage": "This wording",
+    "description": "First heading in the list of what can be inserted into built-in wording, beside headings such as “Node” and “Interview”. It is above the attributes that only this wording can use, whose values Network Canvas supplies where the wording is shown, such as the name of the stage’s node type or the minimum number of nodes. Built-in wording is text that Network Canvas supplies, such as the text of a button."
   },
   "protocolBuilder.entitySelect.edgeChangeBlockedTitle": {
     "defaultMessage": "Cannot change edge type",
@@ -7661,7 +7721,7 @@
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "defaultMessage": "Sort rules",
-    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, a dynamic attribute, a function such as Existing order, or the node type."
+    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, a dynamic attribute, a contextual attribute such as Existing order or Node type, or a function."
   },
   "protocolBuilder.networkCanvas.promptSortTitle": {
     "defaultMessage": "Sort unplaced nodes",
@@ -11535,6 +11595,38 @@
     "defaultMessage": "has selected options not equal to",
     "description": "Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about a network member (an alter), between the attribute name and the value: \"Person where Age is greater than 30\"."
   },
+  "protocolBuilder.ruleDescription.anyNodeLabel": {
+    "defaultMessage": "Node",
+    "description": "What a rule is said to be about when it compares a contextual attribute of a node, which is a value that Network Canvas supplies, such as Node number. The rule is about a node of any node type. Reads as the subject of the rule sentence: “Node where Node number is greater than 3”. A node is one entity in the network, which may not be a person."
+  },
+  "protocolBuilder.ruleDescription.contextualAboutNode": {
+    "defaultMessage": "This rule compares a value of one node, but skip logic is checked before any node is shown. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule of skip logic that compares a contextual attribute of a node, such as Node number. Skip logic decides whether a stage is shown. A stage is one step of an interview."
+  },
+  "protocolBuilder.ruleDescription.contextualNotInContext": {
+    "defaultMessage": "This rule compares a value of a node that these rules are not checked against. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule that compares a contextual attribute of a node, such as Node type, where the text or the filter that the rule belongs to does not refer to that node."
+  },
+  "protocolBuilder.ruleDescription.contextualNotInDataFile": {
+    "defaultMessage": "This rule compares a value that the data file does not contain. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule that filters a side panel that lists the rows of a data file, when it compares a contextual attribute (a value that Network Canvas supplies, such as Node number)."
+  },
+  "protocolBuilder.ruleDescription.contextualNotRecorded": {
+    "defaultMessage": "This rule compares a value that is not saved with the interview, so an export could not work it out. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule in the Label of a node type or in a dynamic attribute, when it compares the contextual attribute Interview language, which can change during the interview. An export is the file that contains the data of finished interviews. It works out the values of Labels and dynamic attributes again."
+  },
+  "protocolBuilder.ruleDescription.contextualSameForAll": {
+    "defaultMessage": "This rule compares a value of the interview, which is the same for every node and edge, so it cannot filter them. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule that filters the nodes and edges of a stage, when it compares a contextual attribute of the interview, such as Today’s date."
+  },
+  "protocolBuilder.ruleDescription.contextualSortOnly": {
+    "defaultMessage": "This rule compares a value that only a sort rule can use. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule that compares the contextual attribute Existing order, which only the rules that sort a list can use."
+  },
+  "protocolBuilder.ruleDescription.contextualTypeIsKnown": {
+    "defaultMessage": "These rules cannot compare the node type, because it is already known. Choose another attribute, or delete the rule.",
+    "description": "Shown as an error for a rule that compares the contextual attribute Node type in a filter, where each rule about a node already names a node type, or in a definition of one node type, where every node has that type."
+  },
   "protocolBuilder.ruleDescription.dateResolutionFull": {
     "defaultMessage": "a full date",
     "description": "Noun phrase naming the precision a date attribute records answers at: a day, a month and a year together. Interpolated into a sentence about a rule that compares against a date, so it reads as the object of \"answered with\"."
@@ -11621,11 +11713,11 @@
   },
   "protocolBuilder.ruleDescription.functionComparison": {
     "defaultMessage": "{function} {comparison}",
-    "description": "Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”."
+    "description": "Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Initials (name)” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”."
   },
   "protocolBuilder.ruleDescription.functionHasAnswer": {
     "defaultMessage": "has an answer",
-    "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Node number."
+    "description": "Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Number of edges."
   },
   "protocolBuilder.ruleDescription.functionHasNoAnswer": {
     "defaultMessage": "has no answer",
@@ -11637,15 +11729,15 @@
   },
   "protocolBuilder.ruleDescription.functionReadsOther": {
     "defaultMessage": "This rule compares the result of a function that reads a value which is not available in this panel. Edit or delete the rule.",
-    "description": "Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used."
+    "description": "Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Number of edges. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used."
   },
   "protocolBuilder.ruleDescription.functionReadsStage": {
     "defaultMessage": "This rule compares the result of a function that reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Edit or delete the rule.",
-    "description": "Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview."
+    "description": "Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Number of edges. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview."
   },
   "protocolBuilder.ruleDescription.interviewLabel": {
     "defaultMessage": "Interview",
-    "description": "What a rule about the interview itself is said to be about: it compares one of the dynamic attributes that belong to the interview rather than to a node, an edge or the participant. Reads as the subject of the rule sentence: \"Interview where Household size is greater than 3\"."
+    "description": "What a rule about the interview itself is said to be about: it compares one of the attributes that belong to the interview rather than to a node, an edge or the participant. Reads as the subject of the rule sentence: \"Interview where Household size is greater than 3\"."
   },
   "protocolBuilder.ruleDescription.presenceExists": {
     "defaultMessage": "exists",
@@ -11673,7 +11765,11 @@
   },
   "protocolBuilder.ruleDescription.problemFunctionNotOffered": {
     "defaultMessage": "This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.",
-    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
+    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Number of edges) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file."
+  },
+  "protocolBuilder.ruleDescription.problemImpossibleNodeType": {
+    "defaultMessage": "This rule compares the node type with a node type that the node cannot have. Edit or delete the rule.",
+    "description": "Shown as an error under the rules of a case of conditional text when the rule checks whether a node is of a certain node type, but the stage never shows a node of that type there. A node type is a kind of network member that the study records, such as a person or a place."
   },
   "protocolBuilder.ruleDescription.problemIncomplete": {
     "defaultMessage": "This rule is not complete. Edit it to fill in every part, or delete it.",
@@ -11709,11 +11805,15 @@
   },
   "protocolBuilder.ruleDescription.problemMissingFunction": {
     "defaultMessage": "This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.",
-    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted."
+    "description": "Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Number of edges) whose parameters have been deleted."
   },
   "protocolBuilder.ruleDescription.problemMissingId": {
     "defaultMessage": "This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.",
     "description": "Shown as an error under a list of rules when the rule carries no internal identifier. Nothing on screen asks for one — opening and saving the rule supplies it — so the sentence names that repair."
+  },
+  "protocolBuilder.ruleDescription.problemMissingLanguage": {
+    "defaultMessage": "This rule compares the interview language with a language that the protocol does not have. Edit or delete the rule.",
+    "description": "Shown as an error under a list of rules when the rule checks the language that the interview is shown in, and names a language that has been removed from the languages of the protocol."
   },
   "protocolBuilder.ruleDescription.problemMissingNodeType": {
     "defaultMessage": "This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.",
@@ -11726,6 +11826,10 @@
   "protocolBuilder.ruleDescription.problemNodeTypeOutOfReach": {
     "defaultMessage": "This rule refers to a node type that these rules are not checked against. Edit or delete the rule.",
     "description": "Shown as an error under the rules of a case when a rule names a node type other than the type of the node that the rules of the case are checked against. A node type is a kind of network member that the study records, such as a person or a place."
+  },
+  "protocolBuilder.ruleDescription.problemUnknownContextualAttribute": {
+    "defaultMessage": "This rule compares a value that Network Canvas does not have. Edit or delete the rule.",
+    "description": "Shown as an error under a list of rules when the rule should compare a contextual attribute (a value that Network Canvas supplies, such as Today’s date) but does not name one."
   },
   "protocolBuilder.ruleDescription.problemUnknownTarget": {
     "defaultMessage": "This rule does not say what it is about. Edit or delete the rule.",
@@ -11803,6 +11907,10 @@
     "defaultMessage": "(a value this editor cannot read)",
     "description": "Stands in for the value a rule compares against when the protocol holds something there that cannot be written out at all. Shown in place of the value inside the rule sentence, so the researcher can see which rule to repair."
   },
+  "protocolBuilder.ruleEditor.anyNodeAttributeEmpty": {
+    "defaultMessage": "There are no contextual attributes that a rule can compare.",
+    "description": "Shown in place of the list of contextual attributes of a node when the rule cannot compare any of them here. A contextual attribute is a value that Network Canvas supplies, such as Node number."
+  },
   "protocolBuilder.ruleEditor.attributeHint": {
     "defaultMessage": "Select an attribute to base this rule on.",
     "description": "Guidance under the control where a researcher chooses which attribute of a node or edge a rule asks about."
@@ -11817,7 +11925,7 @@
   },
   "protocolBuilder.ruleEditor.changeFunction": {
     "defaultMessage": "Change function",
-    "description": "Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number."
+    "description": "Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Number of edges."
   },
   "protocolBuilder.ruleEditor.comparedNodesHint": {
     "defaultMessage": "“Is the highest” and “Is the lowest” compare the node with all the nodes of its type in the interview. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of that type has the same number.",
@@ -11908,16 +12016,16 @@
     "description": "Guidance under the heading of the part of the rule editor where a researcher chooses the function whose result the rule compares."
   },
   "protocolBuilder.ruleEditor.interviewAttributeEmpty": {
-    "defaultMessage": "The interview has no dynamic attributes that a rule can compare.",
-    "description": "Shown in place of the list of dynamic attributes when the codebook no longer has any for the interview."
+    "defaultMessage": "The interview has no attributes that a rule can compare.",
+    "description": "Shown in place of the list of attributes of the interview when a rule can compare none of them."
   },
   "protocolBuilder.ruleEditor.interviewAttributeHint": {
-    "defaultMessage": "Select the dynamic attribute of the interview that this rule will be based on.",
-    "description": "Guidance under the control where a researcher chooses which dynamic attribute of the interview a rule compares."
+    "defaultMessage": "Select the attribute of the interview that this rule will be based on.",
+    "description": "Guidance under the control where a researcher chooses which attribute of the interview a rule compares."
   },
   "protocolBuilder.ruleEditor.interviewAttributeLabel": {
-    "defaultMessage": "Dynamic attribute",
-    "description": "Label of the control where a researcher chooses which dynamic attribute of the interview a rule compares. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values."
+    "defaultMessage": "Interview attribute",
+    "description": "Label of the control where a researcher chooses which attribute of the interview a rule compares: a dynamic attribute, which the codebook defines and which is worked out during the interview, or a contextual attribute, which is a value that Network Canvas supplies, such as Today’s date."
   },
   "protocolBuilder.ruleEditor.noFunctions": {
     "defaultMessage": "There is no function whose result a rule can compare here.",
@@ -11978,6 +12086,10 @@
   "protocolBuilder.ruleEditor.refuseFunctionReadsStage": {
     "defaultMessage": "This function reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Choose another function or other parameters.",
     "description": "Refusal shown on the function control of the rule editor, for a rule of skip logic. Skip logic decides whether a stage is shown, before any one node or edge is on screen."
+  },
+  "protocolBuilder.ruleEditor.refuseImpossibleNodeType": {
+    "defaultMessage": "The node can never have a node type that is chosen here. Choose only the node types that it can have.",
+    "description": "Refusal shown on the value control when a rule compares the node type of a node with a type that the stage never shows there."
   },
   "protocolBuilder.ruleEditor.refuseIncomplete": {
     "defaultMessage": "This rule cannot be saved until this question is answered.",
@@ -12119,9 +12231,17 @@
     "defaultMessage": "Finish and Close",
     "description": "Action that commits the rule being built and closes the rule editor dialog."
   },
+  "protocolBuilder.ruleEditor.targetAnyNode": {
+    "defaultMessage": "All node types - compare a contextual attribute of the nodes of every type.",
+    "description": "Choice offered when a researcher starts a rule that filters nodes: the rule compares a contextual attribute of a node, which is a value that Network Canvas supplies, such as Node number. Such a rule names no node type, so it applies to the nodes of every type."
+  },
   "protocolBuilder.ruleEditor.targetFunction": {
     "defaultMessage": "Function - compare the result of a function.",
     "description": "Choice offered when a researcher starts a rule: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used."
+  },
+  "protocolBuilder.ruleEditor.targetNodeInText": {
+    "defaultMessage": "Node - compare a contextual attribute of a node.",
+    "description": "Choice offered when a researcher starts a rule for a case of conditional text or of a conditional section, where the text refers to a node that can have one of several node types, or to the two nodes that an edge connects: the rule compares a contextual attribute of the node, which is a value that Network Canvas supplies, such as Node type."
   },
   "protocolBuilder.ruleEditor.targetNotOfferedEdgeLabel": {
     "defaultMessage": "Edge (not offered in this rule set)",
@@ -12232,8 +12352,8 @@
     "description": "Choice offered when a researcher starts a rule: the rule compares an attribute recorded for the ego, which is the term of social network analysis for the person being interviewed."
   },
   "protocolBuilder.ruleSet.targetInterview": {
-    "defaultMessage": "Interview - compare one of the dynamic attributes of the interview.",
-    "description": "Choice offered when a researcher starts a rule: the rule compares a dynamic attribute of the interview itself, which belongs to no node, edge or participant. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values."
+    "defaultMessage": "Interview - compare one of the attributes of the interview.",
+    "description": "Choice offered when a researcher starts a rule: the rule compares an attribute of the interview itself, which belongs to no node, edge or participant. It is a dynamic attribute, which the codebook defines and which is worked out during the interview, or a contextual attribute, which is a value that Network Canvas supplies, such as Today’s date."
   },
   "protocolBuilder.ruleSet.targetNode": {
     "defaultMessage": "Node - match a node type or one of its attributes.",
@@ -12821,7 +12941,7 @@
   },
   "protocolBuilder.sortOrder.existingOrderOfRows": {
     "defaultMessage": "The order of the rows in the data file.",
-    "description": "Says what the function Existing order gives, under its name in the “Sort by” list of a roster stage’s starting order. A roster is a list of people imported from a data file."
+    "description": "Says what the contextual attribute Existing order is, under its name in the “Sort by” list of a roster stage’s starting order. A roster is a list of people imported from a data file."
   },
   "protocolBuilder.sortOrder.functionWithoutNode": {
     "defaultMessage": "The result of this function is the same for every node, so it cannot be used to sort. Choose a value of the node for one of its parameters.",
@@ -12837,7 +12957,7 @@
   },
   "protocolBuilder.sortOrder.missingFunction": {
     "defaultMessage": "The function that this rule sorts by is no longer in the protocol. Choose another one or delete the rule.",
-    "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Existing order."
+    "description": "Shown under a sort rule, and above a list of sort rules, when the rule sorts by a function that has been deleted from the stage. A function is a calculation that Network Canvas provides, such as Number of edges."
   },
   "protocolBuilder.sortOrder.missingFunctionType": {
     "defaultMessage": "The function that this rule sorts by uses a node type or an edge type that is no longer in the codebook. Choose another type or delete the rule.",
@@ -12850,10 +12970,6 @@
   "protocolBuilder.sortOrder.noValues": {
     "defaultMessage": "This attribute has no options to put in order.",
     "description": "Shown in place of the reorderable list in a sort rule when the chosen categorical or ordinal attribute has no options in the codebook."
-  },
-  "protocolBuilder.sortOrder.nodeType": {
-    "defaultMessage": "Node type",
-    "description": "A choice in the “Sort by” control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses."
   },
   "protocolBuilder.sortOrder.nodeTypeOrderLabel": {
     "defaultMessage": "Order of node types",
@@ -12873,11 +12989,15 @@
   },
   "protocolBuilder.sortOrder.sortByLabel": {
     "defaultMessage": "Sort by",
-    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute, a dynamic attribute, a function such as Existing order, or the node type."
+    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute, a dynamic attribute, a contextual attribute such as Existing order, or a function."
+  },
+  "protocolBuilder.sortOrder.unusableContextual": {
+    "defaultMessage": "A sort rule uses a value that nothing here can be sorted by. Choose another value or delete the rule.",
+    "description": "Shown above a list of sort rules when the researcher tries to save with a rule that sorts by Node type on a stage that shows one node type, or by a value that a data file does not contain, such as Node number. The rule itself says why."
   },
   "protocolBuilder.sortOrder.usedByAnotherRule": {
     "defaultMessage": "Another sort rule in this list already sorts by this.",
-    "description": "Shown in the “Sort by” list of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, a dynamic attribute, a function such as Existing order, or the node type."
+    "description": "Shown in the “Sort by” list of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, a dynamic attribute, or a contextual attribute such as Existing order."
   },
   "protocolBuilder.sortOrder.valueOrderLabel": {
     "defaultMessage": "Order of values",
@@ -13869,7 +13989,7 @@
   },
   "protocolBuilder.summary.prompt.inThisOrder": {
     "defaultMessage": "in this order",
-    "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after \"Node type\". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes."
+    "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after the contextual attribute \"Node type\". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes."
   },
   "protocolBuilder.summary.prompt.listedTypes": {
     "defaultMessage": "Listed node types",
@@ -13878,10 +13998,6 @@
   "protocolBuilder.summary.prompt.negativeOptionLabel": {
     "defaultMessage": "Negative Option Label",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the text of the answer button that means none of the options apply."
-  },
-  "protocolBuilder.summary.prompt.nodeTypeSortProperty": {
-    "defaultMessage": "Node type",
-    "description": "Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by \"in this order\" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list."
   },
   "protocolBuilder.summary.prompt.otherattribute": {
     "defaultMessage": "Other attribute",
