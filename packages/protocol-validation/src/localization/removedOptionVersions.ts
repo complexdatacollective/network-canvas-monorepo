@@ -143,12 +143,10 @@ export const withoutRemovedOptionVersions = <T>(
   for (const hit of walkSchemaReferences(ProtocolStructureSchema, protocol, {
     readAssetBlocks: false,
   })) {
-    const names = isAttributeHit(hit)
-      ? hit.variableId === variableId
-      : isDynamicAttributeHit(hit) && hit.dynamicAttributeId === variableId;
+    if (!isAttributeHit(hit) && !isDynamicAttributeHit(hit)) continue;
+    const id = isAttributeHit(hit) ? hit.variableId : hit.dynamicAttributeId;
     if (
-      names &&
-      'inMessage' in hit &&
+      id === variableId &&
       hit.inMessage?.optionIds.some((optionId) => removed.has(optionId)) ===
         true
     ) {

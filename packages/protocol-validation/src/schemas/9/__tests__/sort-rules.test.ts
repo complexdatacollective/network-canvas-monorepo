@@ -38,8 +38,8 @@ const OTHER = testId('other function');
 const EXISTING_ORDER = { function: 'existingOrder', about: 'node' };
 
 const PROTOCOL_NAME = dynamicValueNameFor({
-  kind: 'intrinsic',
-  name: 'protocolName',
+  kind: 'contextualAttribute',
+  attribute: 'protocolName',
 });
 
 const rule = (fields: Fields) => ({
@@ -302,7 +302,7 @@ describe('a sort rule by Existing order', () => {
     'takes the place of the property "*" on a %s',
     (type) => {
       const message =
-        'A sort rule cannot use "*". To sort by the order in which the nodes were added, or by the order of the rows in a data file, use the function "Existing order".';
+        'A sort rule cannot use "*". To sort by the order in which the nodes were added, or by the order of the rows in a data file, use "Existing order".';
       expect(
         problemsWith(type, [rule({ property: '*' })]).map(
           (problem) => problem.message,
@@ -419,7 +419,7 @@ describe('a sort rule by a function', () => {
     ]);
   });
 
-  it('cannot read a value that only a string is given', () => {
+  it('can read the protocol’s name', () => {
     expect(
       problemsWith('OrdinalBin', [byOther], {
         [OTHER]: {
@@ -428,11 +428,7 @@ describe('a sort rule by a function', () => {
           count: { value: node('age') },
         },
       }),
-    ).toContainEqual({
-      path: `stages.0.functions.${OTHER}.from.value`,
-      message:
-        'The "First letters" function cannot read an interview attribute, because a sort rule uses the function.',
-    });
+    ).toEqual([]);
   });
 });
 
@@ -537,7 +533,7 @@ describe('a sort rule about the rows of a data file', () => {
     ).toEqual([
       {
         path: `${STAGES.NameGeneratorRoster.path}.0.function`,
-        message: `The rows of a data file can be sorted by an attribute that a column is mapped to, or by the function "Existing order", and not by the "${name}" function.`,
+        message: `The rows of a data file can be sorted by an attribute that a column is mapped to, or by "Existing order", and not by the "${name}" function.`,
       },
     ]);
   });
@@ -549,7 +545,7 @@ describe('a sort rule about the rows of a data file', () => {
       {
         path: `${STAGES.NameGeneratorRoster.path}.0.property`,
         message:
-          'The rows of a data file cannot be sorted by the dynamic attribute "As text", because the file does not contain its values. Sort by an attribute that a column is mapped to, or by the function "Existing order".',
+          'The rows of a data file cannot be sorted by the dynamic attribute "As text", because the file does not contain its values. Sort by an attribute that a column is mapped to, or by "Existing order".',
       },
     ]);
   });

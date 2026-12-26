@@ -136,7 +136,7 @@ const askingInAlterForm = (text: string) =>
   });
 
 const NOTHING =
-  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or an interview attribute';
+  'it does not refer to an attribute, a node’s label, a dynamic attribute, a function, a set of rules or a contextual attribute';
 
 describe('dynamic values in stage text', () => {
   it('accepts the complete protocol, which shows no values', () => {
@@ -1232,22 +1232,50 @@ describe('what a node type’s label can show', () => {
     expect(statusOf({ kind: 'label', role: 'node' }).status).toBe('available');
   });
 
-  it('shows nothing about the participant, and no interview attribute', () => {
+  it('shows nothing about the participant, and no value that an export cannot work out', () => {
     expect(
       statusOf({ kind: 'attribute', role: 'ego', variableId: AGE }),
     ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the values of the interview',
     });
-    expect(statusOf({ kind: 'intrinsic', name: 'protocolName' })).toEqual({
+    expect(
+      statusOf({ kind: 'contextualAttribute', attribute: 'interviewLanguage' }),
+    ).toEqual({
       status: 'unavailable',
       problem:
-        'cannot use the protocol’s name: a label cannot show an interview attribute',
+        'cannot use the interview’s language, because it can change during the interview and is not saved with it',
     });
-    expect(statusOf({ kind: 'intrinsic', name: 'interviewId' }).status).toBe(
-      'unavailable',
-    );
+    expect(
+      statusOf({
+        kind: 'contextualAttribute',
+        attribute: 'nodeType',
+        role: 'node',
+      }),
+    ).toEqual({
+      status: 'unavailable',
+      problem:
+        'cannot use the node type of the node that it is about, because it is the same for every node of a node type',
+    });
+  });
+
+  it('shows the interview’s ID, the protocol’s name, today’s date and the node’s number', () => {
+    for (const key of ['interviewId', 'protocolName', 'today'] as const) {
+      expect(
+        statusOf({ kind: 'contextualAttribute', attribute: key }).status,
+      ).toBe('available');
+    }
+    expect(
+      statusOf({
+        kind: 'contextualAttribute',
+        attribute: 'nodeNumber',
+        role: 'node',
+      }),
+    ).toMatchObject({
+      status: 'available',
+      argument: { numeric: true, optional: false },
+    });
   });
 
   it('shows the node type’s own dynamic attributes by name, and none that it lacks', () => {
@@ -1331,12 +1359,12 @@ describe('what a node type’s label can show', () => {
     expect(statusOf({ kind: 'function', id: PAIR_NUMBER })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that is about another node, but this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'has a function that is about another node, but this wording can show only the values of the node that the label describes and the values of the interview',
     });
     expect(statusOf({ kind: 'function', id: EGO_INITIALS })).toEqual({
       status: 'unavailable',
       problem:
-        'has a function that cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'has a function that cannot use an attribute of the ego, because this wording can show only the values of the node that the label describes and the values of the interview',
     });
     // Through any number of other functions.
     expect(statusOf({ kind: 'function', id: CHAINED }).status).toBe(
@@ -1362,7 +1390,7 @@ describe('what a node type’s label can show', () => {
       const status = statusOf(value);
       expect(status).toEqual({
         status: 'unavailable',
-        problem: `cannot use ${what}, because this wording can show only the values of the node that the label describes and the dynamic attributes of the interview`,
+        problem: `cannot use ${what}, because this wording can show only the values of the node that the label describes and the values of the interview`,
       });
       expect(JSON.stringify(status)).not.toMatch(
         /this stage|of the pair|being asked about/,
@@ -1390,7 +1418,7 @@ describe('what a node type’s label can show', () => {
     ).toEqual({
       status: 'unavailable',
       problem:
-        'has conditional text whose rules are about another node, but this wording can show only the values of the node that the label describes and the dynamic attributes of the interview',
+        'has conditional text whose rules are about another node, but this wording can show only the values of the node that the label describes and the values of the interview',
     });
   });
 });
@@ -1531,17 +1559,24 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
         optional: true,
       },
     });
-    for (const name of [
+    for (const key of [
       'protocolName',
       'interviewLanguage',
       'interviewId',
+      'today',
     ] as const) {
       expect(
-        dynamicValueStatus({ kind: 'intrinsic', name }, context).status,
+        dynamicValueStatus(
+          { kind: 'contextualAttribute', attribute: key },
+          context,
+        ).status,
       ).toBe('available');
     }
     expect(
-      dynamicValueStatus({ kind: 'intrinsic', name: 'interviewId' }, context),
+      dynamicValueStatus(
+        { kind: 'contextualAttribute', attribute: 'interviewId' },
+        context,
+      ),
     ).toMatchObject({
       argument: { description: 'the interview’s ID', optional: true },
     });
@@ -1621,9 +1656,19 @@ describe('what a stage’s text can show of entities’ dynamic attributes and f
     ).toBe('number');
     expect(typeOf({ kind: 'function', id: FIND_NAME })).toBe('text');
     expect(typeOf({ kind: 'function', id: NUMBER })).toBe('number');
-    expect(typeOf({ kind: 'intrinsic', name: 'interviewLanguage' })).toBe(
-      'text',
+    expect(
+      typeOf({ kind: 'contextualAttribute', attribute: 'interviewLanguage' }),
+    ).toBe('categorical');
+    expect(typeOf({ kind: 'contextualAttribute', attribute: 'today' })).toBe(
+      'datetime',
     );
+    expect(
+      typeOf({
+        kind: 'contextualAttribute',
+        attribute: 'nodeNumber',
+        role: 'node',
+      }),
+    ).toBe('number');
     expect(typeOf({ kind: 'condition', conditionId: RULES })).toBe('boolean');
     // A name that refers to nothing here has no type.
     expect(

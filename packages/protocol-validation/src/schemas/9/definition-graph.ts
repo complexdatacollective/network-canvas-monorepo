@@ -60,7 +60,7 @@ export const labelRef = (type: string): DefinitionRef => ({
  * - `nodeNumber`, the position of a node among the nodes of its type;
  * - `nodeCount`, how many nodes of a type there are;
  * - `edges`, which edges of `type`, or of any type, a node has;
- * - `today`, today's date, read by both `today` and `yearsSince`.
+ * - `today`, today's date, which Years since also reads.
  *
  * `path` is where it is read, from the codebook: in the definition itself, or
  * in a condition of its owner. `presenceOnly`: the read is made by an EXISTS or
@@ -95,6 +95,12 @@ const ruleReads = (
   if (target.kind === 'function') {
     const ref = functionRef(owner, target.id);
     return [{ kind: 'definition', ref, path, presenceOnly }];
+  }
+  if (target.kind === 'contextual') {
+    return nameReads(codebook, owner, target.name, path).map((read) => ({
+      ...read,
+      presenceOnly,
+    }));
   }
   // An edge type's own rules compare the edge itself; any other rule about an
   // edge first looks for the edges of a node.
@@ -208,7 +214,13 @@ export const nameReads = (
         ]),
       );
     }
-    case 'intrinsic':
+    case 'contextualAttribute':
+      if (parsed.attribute === 'today') return [{ ...read, kind: 'today' }];
+      return parsed.attribute === 'nodeNumber' &&
+        owner.entity === 'node' &&
+        parsed.role === 'node'
+        ? [{ ...read, kind: 'nodeNumber', type: owner.type }]
+        : [];
     case 'contextual':
     default:
       return [];

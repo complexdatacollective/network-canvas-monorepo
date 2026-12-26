@@ -14,6 +14,11 @@
 export { inlineMarkdownText } from './localization/inlineMarkdownText.ts';
 export { dynamicMessageParts } from './localization/dynamicValueMessages.ts';
 export { resolveLocalizedString } from './localization/resolveLocalizedString.ts';
+export {
+  CONTEXTUAL_ATTRIBUTES,
+  definitionContextualAttributes,
+  isContextualAttribute,
+} from './schemas/9/contextual-attributes.ts';
 export { nodeLabelDefinition } from './schemas/9/default-node-label.ts';
 export { isValueCases } from './schemas/9/dynamic-attributes.ts';
 export {

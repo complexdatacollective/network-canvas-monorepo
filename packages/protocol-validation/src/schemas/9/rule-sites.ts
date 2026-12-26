@@ -1,5 +1,10 @@
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
+import {
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  type ContextualAttributeRefusal,
+} from './contextual-attributes.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import type { FilterRule } from './filters/filter.ts';
 import type { Stage } from './stages/index.ts';
@@ -49,6 +54,11 @@ export type RuleSiteDefinition = Readonly<{
    *   the interview.
    */
   function: 'none' | 'interview' | 'entity' | 'any';
+  /**
+   * What the contextual attributes that a rule can compare are about: `node`, the
+   * node that is filtered, or `interview` (`contextualRuleRefusal`).
+   */
+  contextual: readonly ('node' | 'interview')[];
 }>;
 
 const ENTITY_FILTER: RuleSiteDefinition = {
@@ -57,6 +67,7 @@ const ENTITY_FILTER: RuleSiteDefinition = {
   interview: false,
   dynamicAttributes: true,
   function: 'entity',
+  contextual: ['node'],
 };
 
 /**
@@ -72,6 +83,7 @@ export const RULE_SITES: Readonly<Record<RuleSite, RuleSiteDefinition>> = {
     interview: true,
     dynamicAttributes: true,
     function: 'interview',
+    contextual: ['interview'],
   },
   stageFilter: ENTITY_FILTER,
   presetFilter: ENTITY_FILTER,
@@ -81,6 +93,7 @@ export const RULE_SITES: Readonly<Record<RuleSite, RuleSiteDefinition>> = {
     interview: true,
     dynamicAttributes: true,
     function: 'any',
+    contextual: ['node', 'interview'],
   },
   panelDataFile: {
     edge: false,
@@ -88,6 +101,7 @@ export const RULE_SITES: Readonly<Record<RuleSite, RuleSiteDefinition>> = {
     interview: false,
     dynamicAttributes: false,
     function: 'none',
+    contextual: [],
   },
 };
 
@@ -119,6 +133,24 @@ export const ruleSiteAllowsFunction = (
       throw new Error('Unhandled rule site', { cause: unhandled });
     }
   }
+};
+
+/**
+ * Why a rule at `site` cannot compare `attribute`, or undefined when it can
+ * (`RULE_SITES`). No rule outside a condition compares a node's type, because
+ * each rule about a node already names one.
+ */
+export const contextualRuleRefusal = (
+  site: RuleSite,
+  attribute: ContextualAttribute,
+): ContextualAttributeRefusal | undefined => {
+  const { about, sortOnly } = contextualAttributeDefinition(attribute);
+  if (sortOnly === true) return 'sortOnly';
+  if (site === 'panelDataFile') return 'notInDataFile';
+  if (!RULE_SITES[site].contextual.includes(about)) {
+    return about === 'node' ? 'aboutNode' : 'sameForAll';
+  }
+  return attribute === 'nodeType' ? 'typeIsKnown' : undefined;
 };
 
 /** The rules at one site of a stage, with where they are, from the stage. */

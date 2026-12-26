@@ -323,7 +323,7 @@ export const contextualBinding = <const B extends ContextualBinding>(
   for (const [name, entry] of Object.entries(binding)) {
     if (!isContextualName(name)) {
       throw new Error(
-        `"${name}" cannot name a contextual value: it must be one camelCase word that is not an interview attribute.`,
+        `"${name}" cannot name a contextual value: it must be one camelCase word that is not the name of a contextual attribute of the interview.`,
       );
     }
     const definition = definitionOf(entry.value);

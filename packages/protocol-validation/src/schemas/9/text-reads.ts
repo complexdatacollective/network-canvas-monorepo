@@ -198,8 +198,8 @@ type Pending = Readonly<{
 }>;
 
 /**
- * What one rule of a condition reads: an attribute, or a function or dynamic
- * attribute by its name. A rule about an edge in a condition about a node asks
+ * What one rule of a condition reads: an attribute, or a function, dynamic
+ * attribute or contextual attribute by its name. A rule about an edge in a condition about a node asks
  * about the edges of that node, which are in no role.
  */
 const ruleReads = (
@@ -212,6 +212,9 @@ const ruleReads = (
   const target = ruleTargetOf(codebook, rule);
   const { presenceOnly } = target;
   if (target.kind === 'entity') return { presenceOnly };
+  if (target.kind === 'contextual') {
+    return { pending: { name: target.name, place }, presenceOnly };
+  }
   const { id } = target;
   if (target.kind === 'function') {
     const name = dynamicValueNameFor({ kind: 'function', id });
@@ -423,8 +426,8 @@ const walk = (
         }
         break;
       }
-      case 'intrinsic':
-      // Network Canvas supplies a contextual value: it reads nothing.
+      // Network Canvas supplies both: they read no answer.
+      case 'contextualAttribute':
       case 'contextual':
         break;
     }
@@ -483,7 +486,7 @@ type NetworkReads = Readonly<{
 /**
  * What the values `reads` (`textReads`) read of the network: the edges that
  * the conditions among them ask about, and the edges, node order and counts
- * that the functions among them read. `textReads` lists every condition, function and
+ * that the functions and contextual attributes among them read. `textReads` lists every condition, function and
  * dynamic attribute that is reached, so each is looked at here on its own.
  */
 export const networkReadThrough = (
@@ -501,6 +504,9 @@ export const networkReadThrough = (
         condition !== undefined &&
         condition.about !== 'edge' &&
         condition.rules.some((rule) => rule.type === 'edge');
+    }
+    if (parsed.kind === 'contextualAttribute') {
+      nodeOrder ||= parsed.attribute === 'nodeNumber';
     }
     if (parsed.kind === 'function') {
       const use = readOwnProperty(functions, parsed.id);
@@ -529,7 +535,7 @@ export const networkReadThrough = (
  *   node may be of, not `certain` (`findAttributeCandidates`).
  *
  * A layout that a rule names is listed as an attribute without a `variable`.
- * Number of nodes, Number of edges, Node number and today's date read none. Every check of
+ * Number of nodes, Number of edges and the contextual attributes read none. Every check of
  * which answers text and rules depend on starts here: whether a form's
  * conditional sections read the form's own fields, and whether a rule reads an
  * encrypted answer.

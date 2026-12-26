@@ -33,6 +33,27 @@ export const functionIdsInRules = (rules: unknown): string[] =>
     .filter(isStoredFunctionRule)
     .map((rule) => rule.options.function);
 
+/**
+ * Whether `rule`, as it is stored, compares a contextual attribute and names it.
+ * Read leniently, as `isStoredFunctionRule` reads one.
+ */
+const isStoredContextualRule = (
+  rule: unknown,
+): rule is Record<string, unknown> & {
+  type: 'contextual';
+  options: Record<string, unknown> & { attribute: string };
+} =>
+  isRecord(rule) &&
+  rule.type === 'contextual' &&
+  isRecord(rule.options) &&
+  typeof rule.options.attribute === 'string';
+
+/** The names of the contextual attributes that `rules` compare, read leniently. */
+export const contextualNamesInRules = (rules: unknown): string[] =>
+  (Array.isArray(rules) ? rules : [])
+    .filter(isStoredContextualRule)
+    .map((rule) => rule.options.attribute);
+
 /** The roles a condition's node and edge rules can be asked of. */
 export const CONDITION_ROLES = [
   'node',
@@ -60,12 +81,14 @@ export const isConditionRole = (value: unknown): value is ConditionRole =>
  * - An interview rule compares one of the interview's dynamic attributes.
  * - A function rule compares the result of one of the owner's uses of a
  *   function, which says itself which node it is read on.
+ * - A contextual rule compares a contextual attribute, whose name says which
+ *   node it is read on, or that it is one of the interview.
  *
  * `about` is required once a rule is about a node or an edge, and names
  * which entity on screen that is (the node a form describes, the first or
  * second node of a pair, and so on). A node type's definitions are about the
- * node they are on, `node`. A condition of only ego, interview and function
- * rules needs none.
+ * node they are on, `node`. A condition of only ego, interview, function
+ * and contextual rules needs none.
  */
 export const ConditionSchema = z
   .strictObject({

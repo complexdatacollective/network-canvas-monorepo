@@ -669,14 +669,13 @@ describe('a function that both text and rules can use', () => {
       }),
     );
 
-  // Only text is given these values, so a rule would never have a result.
-  it.each([
-    ['protocolName', 'an interview attribute'],
-    ['personName', 'a contextual attribute'],
-  ])('cannot read %s in a rule', (value, what) => {
+  // Only one piece of wording is given this value, so a rule would never have a
+  // result.
+  it('cannot read a value of built-in wording in a rule', () => {
+    const value = 'personName';
     const problem = {
       path: `stages.0.functions.${LETTERS}.from.value`,
-      message: `The "First letters" function cannot read ${what}, because a rule of skip logic or of a filter uses the function.`,
+      message: `The "First letters" function cannot read a value that only built-in wording can show, because a rule of skip logic or of a filter uses the function.`,
     };
     expect(inSkipLogic(lettersOf(value))).toEqual([problem]);
     // Through another function that the rule compares.
@@ -689,7 +688,8 @@ describe('a function that both text and rules can use', () => {
     ).toEqual([{ ...problem, path: `stages.0.functions.${INNER}.from.value` }]);
   });
 
-  it('can read an interview attribute in text', () => {
+  it('can read the protocol’s name in a rule and in text', () => {
+    expect(inSkipLogic(lettersOf('protocolName'))).toEqual([]);
     expect(
       problemsOf(
         protocolWithStage({

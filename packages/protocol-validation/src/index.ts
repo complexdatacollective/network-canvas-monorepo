@@ -340,8 +340,6 @@ export {
   dynamicValueUnshowableReason,
   FALSE_CASE,
   interfaceTextValueContext,
-  INTRINSIC_DYNAMIC_VALUES,
-  type IntrinsicDynamicValue,
   isAttributeDynamicValueRole,
   isLabelledDynamicValueRole,
   type LabelledDynamicValueRole,
@@ -354,6 +352,21 @@ export {
   rewriteDynamicValueReferences,
   TRUE_CASE,
 } from './schemas/9/dynamic-values.ts';
+// Contextual attributes: what Network Canvas knows about a node or the interview.
+export {
+  CONTEXTUAL_ATTRIBUTE_KEYS,
+  CONTEXTUAL_ATTRIBUTES,
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  type ContextualAttributeDefinition,
+  type ContextualAttributeRefusal,
+  definitionContextualAttributes,
+  definitionContextualRefusal,
+  type InterviewContextualAttribute,
+  isContextualAttribute,
+  isInterviewContextualAttribute,
+  type NodeContextualAttribute,
+} from './schemas/9/contextual-attributes.ts';
 // A node type's Label: the translatable string that labels its nodes.
 export { type Label, LabelSchema } from './schemas/9/codebook/label.ts';
 // Dynamic attributes: attributes that a researcher defines, whose values are
@@ -376,7 +389,6 @@ export {
   type ValueCase,
   type ValueCases,
 } from './schemas/9/dynamic-attributes.ts';
-export { dynamicAttributeTypesFor } from './schemas/9/owner-values.ts';
 // The owners of definitions in a codebook, and what it has of each.
 export {
   type DefinitionOwner,
@@ -416,10 +428,12 @@ export {
 // Whether a rule names a dynamic attribute, and which rules each place that
 // contains them can have.
 export {
+  contextualRuleOperators,
   functionRuleOperators,
   namesDynamicAttribute,
 } from './schemas/9/rule-attributes.ts';
 export {
+  contextualRuleRefusal,
   RULE_SITES,
   type RuleSite,
   ruleSiteAllowsFunction,
@@ -429,6 +443,7 @@ export {
 } from './schemas/9/rule-sites.ts';
 // What the sort rules of each place that contains them can sort by.
 export {
+  contextualSortRefusal,
   isStoredFunctionSortRule,
   SORT_SITES,
   type SortSite,

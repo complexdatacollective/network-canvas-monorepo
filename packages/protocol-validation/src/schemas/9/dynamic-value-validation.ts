@@ -143,6 +143,62 @@ const roleSubjectOf = (
     : undefined;
 };
 
+/** The node types that raw protocol data gives a subject, each a string. */
+const subjectNodeTypesOf = (subject: unknown): string[] => {
+  const resolved = resolveSubjectValue(subject);
+  if (resolved !== undefined) {
+    return resolved.entity === 'node' ? [resolved.type] : [];
+  }
+  return isRecord(subject) && subject.entity === 'node'
+    ? stringsOf(subject.types)
+    : [];
+};
+
+/**
+ * The node types that the node in `role` can be of where text on `stage` shows
+ * it: that of the form that the text is in, those that the census prompts name
+ * (`censusNodeTypes`), those of the stage's subject, or, outside the forms of a
+ * Network Composer, those of its node entries. An edge can join nodes of any
+ * type, so its two ends can be of every node type of the codebook.
+ */
+const nodeTypesInRole = (
+  role: DynamicValueRole,
+  {
+    codebook,
+    stage,
+    form,
+    censusNodeTypes,
+  }: Readonly<{
+    codebook: unknown;
+    stage: unknown;
+    form: { subject: ResolvedSubject } | undefined;
+    censusNodeTypes: readonly string[];
+  }>,
+): readonly string[] => {
+  if (role === 'ego' || role === 'edge') return [];
+  if (role === 'edgeFrom' || role === 'edgeTo') {
+    const types = valueAtPath(codebook, ['node']);
+    return isRecord(types) ? Object.keys(types) : [];
+  }
+  if (role === 'node' && form?.subject.entity === 'node') {
+    return [form.subject.type];
+  }
+  if (censusNodeTypes.length > 0) return censusNodeTypes;
+  if (!isRecord(stage)) return [];
+  const own = subjectNodeTypesOf(stage.subject);
+  if (own.length > 0) return own;
+  const entries: readonly unknown[] = Array.isArray(stage.nodes)
+    ? stage.nodes
+    : [];
+  return [
+    ...new Set(
+      entries.flatMap((entry) =>
+        isRecord(entry) ? subjectNodeTypesOf(entry.subject) : [],
+      ),
+    ),
+  ];
+};
+
 /**
  * The subject a form field's form describes: the subject of the nearest
  * object between the stage and the site that names its own (a Network
@@ -222,6 +278,8 @@ export const dynamicValueContextFor = ({
     ...interviewDynamicAttributesOf(codebook),
     dynamicAttributesFor: (role) =>
       dynamicAttributesOf(codebook, roleSubjectOf(role, stageSubject, form)),
+    nodeTypesOf: (role) =>
+      nodeTypesInRole(role, { codebook, stage, form, censusNodeTypes }),
     entityTypeOf: (role) => {
       const subject = roleSubjectOf(role, stageSubject, form);
       return subject?.entity === 'ego' ? undefined : subject?.type;

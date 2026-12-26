@@ -10,6 +10,12 @@ import type {
   ValuesOption,
 } from './codebook/values-codebook.ts';
 import {
+  CONTEXTUAL_ATTRIBUTES,
+  type ContextualAttribute,
+} from './contextual-attributes.ts';
+import {
+  AllOperators,
+  type FilterOperator,
   type FilterRule,
   type FunctionRuleOperator,
   FunctionRuleOperators,
@@ -43,6 +49,22 @@ export const functionRuleOperators = (
   return FunctionRuleOperators.options.filter((operator) =>
     accepted.has(operator),
   );
+};
+
+/**
+ * The operators with which a rule can compare a contextual attribute: those of
+ * its type. A categorical one is always exactly one value, so a rule cannot count
+ * its options or ask whether there is an answer.
+ */
+export const contextualRuleOperators = (
+  attribute: ContextualAttribute,
+): readonly FilterOperator[] => {
+  const { type } = CONTEXTUAL_ATTRIBUTES[attribute];
+  return type === 'categorical'
+    ? ['EXACTLY', 'NOT', 'INCLUDES', 'EXCLUDES']
+    : AllOperators.options.filter((operator) =>
+        OperatorsByVariableType[type]?.includes(operator),
+      );
 };
 
 /** The attribute, layout or dynamic attribute that a rule compares. */
@@ -117,6 +139,7 @@ export const namesDynamicAttribute = (
  * - `dynamicAttribute`, one of `owner`;
  * - `attribute`, an attribute of `owner`, or a layout. It may not exist, and
  *   `owner` is undefined where the rule names no type;
+ * - `contextual`, a contextual attribute, by its name in text;
  * - `entity`, nothing but whether there is an entity.
  *
  * `presenceOnly`: the rule asks only whether there is an answer or a value, so
@@ -126,6 +149,7 @@ export type RuleTarget = Readonly<{ presenceOnly: boolean }> &
   (
     | Readonly<{ kind: 'entity' }>
     | Readonly<{ kind: 'function'; id: string }>
+    | Readonly<{ kind: 'contextual'; name: string }>
     | Readonly<{ kind: 'dynamicAttribute'; owner: DefinitionOwner; id: string }>
     | Readonly<{
         kind: 'attribute';
@@ -147,6 +171,9 @@ export const ruleTargetOf = (
   const presenceOnly = isPresenceOperator(rule.options.operator);
   if (rule.type === 'function') {
     return { kind: 'function', id: rule.options.function, presenceOnly };
+  }
+  if (rule.type === 'contextual') {
+    return { kind: 'contextual', name: rule.options.attribute, presenceOnly };
   }
   const id = 'attribute' in rule.options ? rule.options.attribute : undefined;
   if (id === undefined) return { kind: 'entity', presenceOnly };

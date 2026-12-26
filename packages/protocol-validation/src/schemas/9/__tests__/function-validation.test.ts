@@ -139,17 +139,17 @@ describe('the functions of a node type', () => {
     [
       'a number attribute',
       nodeValue('age'),
-      'The "Initials" function can only take text as "Text": an attribute or a dynamic attribute that contains text, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
     ],
     [
       'a function whose result is a number',
       functionName(OTHER_FUNCTION),
-      'The "Initials" function can only take text as "Text": an attribute or a dynamic attribute that contains text, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
     ],
     [
       'an attribute of the participant',
       egoValue('egoName'),
-      'The "Initials" function can only read a value of the node that this node type describes, or a dynamic attribute of the interview.',
+      'The "Initials" function can only read a value of the node that this node type describes, or a value of the interview.',
     ],
     [
       'the label',
@@ -945,12 +945,12 @@ describe('the values that a function’s parameters read', () => {
       {
         path: path(FUNCTION, 'from'),
         message:
-          'The "Initials" function can only take text as "Text": an attribute or a dynamic attribute that contains text, or the result of a function that gives text.',
+          'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
       },
       {
         path: path(OTHER_FUNCTION, 'count'),
         message:
-          'The "First letters" function can only take a number as "How many letters": an attribute or a dynamic attribute that contains a number, or the result of a function that gives a number.',
+          'The "First letters" function can only take a number as "How many letters": an attribute, a dynamic attribute or a contextual attribute that contains a number, or the result of a function that gives a number.',
       },
     ]);
   });
@@ -1035,15 +1035,10 @@ describe('the values that a function’s parameters read', () => {
     ]);
   });
 
-  it('takes an interview attribute only on a stage', () => {
+  it('takes the protocol’s name in the codebook and on a stage', () => {
     expect(
       problemsOf(person({ [FUNCTION]: initialsOf({ value: 'protocolName' }) })),
-    ).toEqual([
-      {
-        path: path(FUNCTION, 'from'),
-        message: 'The "Initials" function cannot read an interview attribute.',
-      },
-    ]);
+    ).toEqual([]);
     expect(
       problemsOf(
         protocolWithDefinitions({

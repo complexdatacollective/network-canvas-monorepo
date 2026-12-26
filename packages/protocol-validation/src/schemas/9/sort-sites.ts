@@ -1,5 +1,10 @@
 import { isRecord, valueAtPath } from '@codaco/shared-consts';
 
+import {
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  type ContextualAttributeRefusal,
+} from './contextual-attributes.ts';
 import type { DynamicValueRole } from './dynamic-value-names.ts';
 import type { StageSortRule } from './filters/sort.ts';
 import type { FunctionKind } from './functions.ts';
@@ -32,7 +37,8 @@ export type SortSiteDefinition = Readonly<{
  * Architect's editor of sort rules both read. A rule about the rows of a data
  * file can use only the values that the file provides. The order of the rows
  * can be set by a mapped attribute or by "Existing order". Dynamic attributes
- * and other functions cannot be used there.
+ * and other functions cannot be used there. Which contextual attributes each
+ * site can use follows from what they are about (`contextualSortRefusal`).
  *
  * It is not part of `RULE_SITES`, whose rules have operators.
  */
@@ -53,6 +59,25 @@ export const sortSiteAllowsFunction = (
   (SORT_SITES[site].function === 'any' || kind === 'existingOrder') &&
   roles.has('node') &&
   [...roles].every((role) => role === 'node' || role === 'ego');
+
+/**
+ * Why a rule at `site` cannot sort by `attribute`, or undefined when it can. It
+ * must be able to differ between the listed items: a value of the interview is
+ * the same for all of them, and the node type is unless `nodeTypes` lists
+ * several.
+ */
+export const contextualSortRefusal = (
+  site: SortSite,
+  attribute: ContextualAttribute,
+  nodeTypes: readonly string[],
+): ContextualAttributeRefusal | undefined => {
+  const { about, inDataFile } = contextualAttributeDefinition(attribute);
+  if (about === 'interview') return 'sameForAll';
+  if (site === 'dataFile' && inDataFile !== true) return 'notInDataFile';
+  return attribute === 'nodeType' && nodeTypes.length < 2
+    ? 'typeIsKnown'
+    : undefined;
+};
 
 /**
  * Whether `rule` is a sort rule by a function, read leniently, as an editor

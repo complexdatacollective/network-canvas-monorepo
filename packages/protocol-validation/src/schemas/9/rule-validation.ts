@@ -3,13 +3,20 @@ import { readOwnProperty } from '@codaco/shared-consts';
 import type { DefinitionOwner } from './codebook/owners.ts';
 import type { ValuesCodebook } from './codebook/values-codebook.ts';
 import type { ConditionRole, Conditions } from './conditions.ts';
+import {
+  CONTEXTUAL_ATTRIBUTES,
+  type ContextualAttribute,
+  type ContextualAttributeRefusal,
+} from './contextual-attributes.ts';
 import { ruleAttributeEncrypted } from './definition-graph.ts';
 import {
   type DynamicValueRole,
   dynamicValueNameFor,
+  parseDynamicValueName,
 } from './dynamic-value-names.ts';
 import { stageRoleName, VALUE_TYPE_NAMES } from './dynamic-values.ts';
 import {
+  type ContextualRule,
   FilterOperandKinds,
   type FilterRule,
   type FunctionRule,
@@ -23,12 +30,15 @@ import {
   functionRolesRead,
   type Functions,
 } from './functions.ts';
+import { ownerValueOf } from './owner-values.ts';
 import {
+  contextualRuleOperators,
   functionRuleOperators,
   namesDynamicAttribute,
   resolveRuleAttribute,
 } from './rule-attributes.ts';
 import {
+  contextualRuleRefusal,
   RULE_SITES,
   type RuleSite,
   ruleSiteAllowsFunction,
@@ -116,6 +126,91 @@ const checkFunctionRule = (
   });
 };
 
+/** The contextual attribute that a rule names, or undefined for any other name. */
+const contextualTargetOf = ({ options }: ContextualRule) => {
+  const parsed = parseDynamicValueName(options.attribute);
+  return parsed?.kind === 'contextualAttribute' ? parsed : undefined;
+};
+
+/** What a rule compares each contextual attribute with, in a problem. */
+const comparedWith = (attribute: ContextualAttribute): string => {
+  const { type } = CONTEXTUAL_ATTRIBUTES[attribute];
+  if (type !== 'categorical') return VALUE_TYPE_NAMES[type];
+  return attribute === 'nodeType' ? 'a node type' : 'a language';
+};
+
+/**
+ * The problems with a rule that compares a contextual attribute (see
+ * `ContextualRuleSchema`): it names one, the operator is one that the attribute
+ * has (`contextualRuleOperators`), and the value is one that the operator compares
+ * with. A node's type is compared only with node types that the node can be of.
+ */
+const checkContextualRule = (
+  rule: ContextualRule,
+  rulePath: Path,
+  { codebook, place, addIssue }: RuleContext,
+) => {
+  const optionsPath = [...rulePath, 'options'];
+  const { operator, value } = rule.options;
+  const target = contextualTargetOf(rule);
+  if (target === undefined) {
+    addIssue({
+      message:
+        'This rule does not name a contextual attribute. Choose the value that it compares.',
+      path: [...optionsPath, 'attribute'],
+    });
+    return;
+  }
+  const { attribute } = target;
+  const { description, type } = CONTEXTUAL_ATTRIBUTES[attribute];
+  if (!contextualRuleOperators(attribute).includes(operator)) {
+    addIssue({
+      message: `This rule uses a comparison that is not available for ${description}. Choose another comparison.`,
+      path: [...optionsPath, 'operator'],
+    });
+    return;
+  }
+  const kind = FilterOperandKinds[operator];
+  if (value === undefined || kind === 'none') return;
+  const comparesNumber = type === 'number' || kind === 'number';
+  // One of several values matches "includes" and "excludes".
+  const values: readonly unknown[] =
+    type === 'categorical' &&
+    (operator === 'INCLUDES' || operator === 'EXCLUDES') &&
+    Array.isArray(value) &&
+    value.length > 0
+      ? value
+      : [value];
+  if (
+    values.some(
+      (each) => typeof each !== (comparesNumber ? 'number' : 'string'),
+    )
+  ) {
+    const expected = comparesNumber ? 'a number' : comparedWith(attribute);
+    addIssue({
+      message: `This rule compares ${description} with ${expected}, so the value that it compares with must be ${expected}.`,
+      path: [...optionsPath, 'value'],
+    });
+    return;
+  }
+  if (!('role' in target) || target.attribute !== 'nodeType') return;
+  const possible =
+    (place.kind === 'stage' ? place.typesOf?.(target.role) : undefined) ??
+    Object.keys(codebook.node ?? {});
+  for (const each of values) {
+    const known =
+      typeof each === 'string' && Object.hasOwn(codebook.node ?? {}, each);
+    if (known && possible.includes(each)) continue;
+    addIssue({
+      message: known
+        ? 'This rule compares the node type with one that the node cannot have.'
+        : 'This rule is about a node type that is not in the codebook.',
+      path: [...optionsPath, 'value'],
+    });
+    return;
+  }
+};
+
 /**
  * The problems of one rule against the codebook: the entity type and the
  * attribute that it names exist, a rule on an encrypted answer only checks
@@ -140,6 +235,10 @@ const checkRule = (
 ): void => {
   if (rule.type === 'function') {
     checkFunctionRule(rule, rulePath, context);
+    return;
+  }
+  if (rule.type === 'contextual') {
+    checkContextualRule(rule, rulePath, context);
     return;
   }
   const { codebook, addIssue } = context;
@@ -258,6 +357,56 @@ const functionSiteProblem = (
   return `A filter of the nodes or edges of a stage can use only a function that reads a value of the node or of the edge that is filtered, and not of both. This is not true of ${describeFunction(use)} in this rule. Remove this rule.`;
 };
 
+/** Each reason why a rule at a site cannot compare a contextual attribute. */
+const contextualSiteMessage = (
+  refusal: ContextualAttributeRefusal,
+  site: RuleSite,
+  description: string,
+): string => {
+  const place =
+    site === 'skipLogic'
+      ? 'Skip logic'
+      : site === 'panelNetwork'
+        ? 'The filter of a side panel'
+        : 'A filter of the nodes or edges of a stage';
+  switch (refusal) {
+    case 'notInDataFile':
+      return `A side panel that lists the rows of a data file cannot filter them by ${description}, because the file does not contain it. Remove this rule.`;
+    case 'aboutNode':
+      return `${place} cannot compare ${description}, because it is a value of one node. Remove this rule.`;
+    case 'sameForAll':
+      return `${place} cannot compare ${description}, because it is the same for every node and edge. Use a rule about a node or an edge.`;
+    case 'typeIsKnown':
+      return `${place} cannot compare ${description}, because a rule about a node already names its type. Use a rule about a node instead.`;
+    case 'sortOnly':
+    case 'notRecorded':
+    default:
+      return `${place} cannot compare ${description}. Remove this rule.`;
+  }
+};
+
+/**
+ * Why a rule about a contextual attribute cannot be used at `site`
+ * (`contextualRuleRefusal`), or undefined when it can. The node that is filtered
+ * has the role `node`. A name that is not a contextual attribute's is reported by
+ * `checkContextualRule`.
+ */
+const contextualSiteProblem = (
+  rule: ContextualRule,
+  site: RuleSite,
+): string | undefined => {
+  const target = contextualTargetOf(rule);
+  if (target === undefined) return undefined;
+  const { description } = CONTEXTUAL_ATTRIBUTES[target.attribute];
+  const refusal = contextualRuleRefusal(site, target.attribute);
+  if (refusal !== undefined) {
+    return contextualSiteMessage(refusal, site, description);
+  }
+  return 'role' in target && target.role !== 'node'
+    ? 'This rule must be about the node that is filtered. Remove this rule.'
+    : undefined;
+};
+
 /**
  * Why a rule cannot be used at `site` (`RULE_SITES`), and where in the rule. A
  * rule about an edge in the filter of a side panel that lists the rows of a data
@@ -275,6 +424,12 @@ const siteProblem = (
     return message === undefined
       ? undefined
       : { message, path: ['options', 'function'] };
+  }
+  if (rule.type === 'contextual') {
+    const message = contextualSiteProblem(rule, site);
+    return message === undefined
+      ? undefined
+      : { message, path: ['options', 'attribute'] };
   }
   if (rule.type === 'ego' && !allowed.ego) {
     return {
@@ -432,13 +587,35 @@ const codebookOwnerProblem = (
 };
 
 /**
+ * Why a condition of `owner` cannot compare the contextual attribute that `rule`
+ * names, or undefined when it can: one of a codebook owner reads what the owner's
+ * definitions can (`ownerValueOf`), and one of a stage is about a node that some
+ * text on the stage refers to.
+ */
+const contextualConditionProblem = (
+  rule: ContextualRule,
+  codebook: ValuesCodebook,
+  owner: ConditionsOwner,
+): string | undefined => {
+  const target = contextualTargetOf(rule);
+  if (target === undefined) return undefined;
+  if (owner.kind === 'codebook') {
+    const value = ownerValueOf(codebook, owner.owner, rule.options.attribute);
+    return 'problem' in value ? `This rule ${value.problem}.` : undefined;
+  }
+  return 'role' in target && !owner.roles.has(target.role)
+    ? `This rule is about ${stageRoleName(target.role)}, but no wording on this stage refers to that node.`
+    : undefined;
+};
+
+/**
  * Checks the rules of `conditions`, which are at `path`, against the codebook,
  * the entity that their node and edge rules are asked of, and the owner's
  * `functions`. A node rule is about a node of the subject's type; an edge rule
  * asks about that node's edges, or, where the subject is an edge, about that
  * edge itself. An interview rule compares a dynamic attribute of the interview,
- * and a function rule one of the owner's functions, which says itself which
- * node it is about.
+ * a function rule one of the owner's functions, and a contextual rule a contextual
+ * attribute. The last two say themselves which node they are about.
  *
  * No condition of a codebook owner can check a layout. Deleting a layout looks
  * for the rules that name it in stages only, and schema 8 had no codebook
@@ -524,6 +701,16 @@ export const validateConditions = (
       if (refused !== undefined) {
         addIssue({ message: refused, path: [...rulePath, 'type'] });
         return;
+      }
+      if (rule.type === 'contextual') {
+        const problem = contextualConditionProblem(rule, codebook, owner);
+        if (problem !== undefined) {
+          addIssue({
+            message: problem,
+            path: [...rulePath, 'options', 'attribute'],
+          });
+          return;
+        }
       }
       if (rule.type === 'node') {
         if (condition.about === 'edge' || subject === undefined) {

@@ -1,5 +1,6 @@
 import { boundedCache } from '@codaco/shared-consts';
 
+import { CONTEXTUAL_ATTRIBUTES } from '../schemas/9/contextual-attributes.ts';
 import {
   dynamicValueNameFor,
   FALSE_CASE,
@@ -354,7 +355,7 @@ const countedOf = <C>(
  * an `other` that is one further such switch for "else if");
  * `{<value>, select, missing {…} <case key> {…} other {…}}` for each answer;
  * `{<value>, select, missing {…} other {{<value>, plural, …}}}` for a
- * number. Logic on a contextual value may leave out the `missing` version,
+ * number. Logic on a value that Network Canvas always supplies may leave out the `missing` version,
  * and a number's may be the bare plural `{<value>, plural, …}`.
  */
 const logicOf = <C>(
@@ -363,12 +364,16 @@ const logicOf = <C>(
   { read, nestedConditions }: LogicReading<C>,
 ): Logic<C> | undefined => {
   const parsed = parseDynamicValueName(node.argument);
-  // A contextual value is always supplied, so its logic needs no version for
-  // when it is missing: Network Canvas's catalogs write a number's versions
-  // as a bare plural, and a choice by its cases as a select without one.
-  const contextual = parsed?.kind === 'contextual';
+  // A value of built-in wording is always supplied, and so is a contextual
+  // attribute such as a node's type, so its logic needs no version for when it is
+  // missing: Network Canvas's catalogs write a number's versions as a bare
+  // plural, and a choice by its cases as a select without one.
+  const supplied =
+    parsed?.kind === 'contextual' ||
+    (parsed?.kind === 'contextualAttribute' &&
+      !CONTEXTUAL_ATTRIBUTES[parsed.attribute].optional);
   if (node.type !== 'select') {
-    if (!contextual || node.type !== 'plural') return undefined;
+    if (!supplied || node.type !== 'plural') return undefined;
     const counted = countedOf(node, node.argument, at, read);
     return counted === undefined
       ? undefined
@@ -402,12 +407,9 @@ const logicOf = <C>(
     return { kind: 'conditions', versions: [first], otherwise };
   }
 
-  // Logic by anything else but a contextual value has a `missing` version.
+  // Logic by any other value has a `missing` version.
   const hasMissing = versionOf(node, MISSING_CASE) !== undefined;
-  if (
-    (!hasMissing && !contextual) ||
-    versionOf(node, OTHER_CASE) === undefined
-  ) {
+  if ((!hasMissing && !supplied) || versionOf(node, OTHER_CASE) === undefined) {
     return undefined;
   }
   const missing = hasMissing ? { missing: readVersion(MISSING_CASE) } : {};

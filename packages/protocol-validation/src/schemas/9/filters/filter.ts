@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import { dynamicAttributeReference } from '../dynamic-attribute-reference.ts';
+import {
+  contextualRuleValue,
+  dynamicValueNameReference,
+} from '../dynamic-value-names.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
@@ -263,6 +267,25 @@ export const FunctionRuleSchema = z.strictObject({
 export type FunctionRule = z.infer<typeof FunctionRuleSchema>;
 
 /**
+ * A rule that compares a contextual attribute (`CONTEXTUAL_ATTRIBUTES`), with the
+ * operators of `contextualRuleOperators`. `attribute` is its name in text, which
+ * says of whom it is: `today`, `node_number`, `dyadSource_type`. A rule about a
+ * node's type compares it with the id of a node type, or, for `INCLUDES` and
+ * `EXCLUDES`, with a list of them, of which any one matches.
+ */
+export const ContextualRuleSchema = z.strictObject({
+  type: z.literal('contextual'),
+  id: protocolObjectId('rule'),
+  options: z.strictObject({
+    attribute: dynamicValueNameReference(),
+    operator: AllOperators,
+    value: contextualRuleValue(filterValueSchema.unwrap()).optional(),
+  }),
+});
+
+export type ContextualRule = z.infer<typeof ContextualRuleSchema>;
+
+/**
  * What each operand kind has to BE, as a schema of its own.
  *
  * One entry per member of `FilterOperandKind`, so the constraint a kind
@@ -317,7 +340,8 @@ const operandMessage = (
  * rule about a node, an edge or the participant, whose `attribute` may be the
  * id of an attribute, of a dynamic attribute of that entity or, for a node, of
  * a layout (`resolveRuleAttribute` tells which); a rule about a dynamic
- * attribute of the interview; or a rule about the result of a function. Which
+ * attribute of the interview; a rule about the result of a function; or a rule
+ * about a contextual attribute. Which
  * of them each place that contains rules can use is in `RULE_SITES`.
  *
  * The refinement sits on the union rather than inside either member so that a
@@ -337,6 +361,7 @@ export const filterRuleSchema = z
     typeLevelFilterRuleSchema,
     InterviewRuleSchema,
     FunctionRuleSchema,
+    ContextualRuleSchema,
   ])
   .superRefine((rule, ctx) => {
     const value: unknown = rule.options.value;
@@ -361,7 +386,7 @@ export type FilterRule = z.infer<typeof filterRuleSchema>;
 /** A rule about a node, an edge or the participant. */
 export type EntityFilterRule = Exclude<
   FilterRule,
-  InterviewRule | FunctionRule
+  InterviewRule | FunctionRule | ContextualRule
 >;
 
 /**

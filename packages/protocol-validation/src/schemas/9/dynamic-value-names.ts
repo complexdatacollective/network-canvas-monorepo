@@ -1,31 +1,18 @@
 import { z } from 'zod';
 
-import type { VariableType } from './variables/types.ts';
+import {
+  CONTEXTUAL_ATTRIBUTES,
+  type InterviewContextualAttribute,
+  isInterviewContextualAttribute,
+  nodeContextualAttributeNamed,
+  type NodeContextualAttribute,
+} from './contextual-attributes.ts';
 
 // The names text gives the values it shows, and what each stands for. A leaf
-// module, imported by `dynamic-values.ts` (which re-exports everything here)
+// module but for the table of contextual attributes, imported by
+// `dynamic-values.ts` (which re-exports everything here)
 // and by the readers of text that must not depend on the codebook's schema
 // (`localization/contentDocument.ts`).
-
-/**
- * The interview attributes: facts about the interview, rather than about
- * someone in it, that are fixed while it runs. `protocolName` is the
- * protocol's name; `interviewLanguage` is the language of the interview, as a
- * locale tag that is shown as the language's name; and `interviewId` is the
- * interview's ID.
- *
- * `optional` marks a value a host may not supply, which then shows nothing.
- */
-export const INTRINSIC_DYNAMIC_VALUES = {
-  protocolName: { type: 'text', optional: true },
-  interviewLanguage: { type: 'text', optional: true },
-  interviewId: { type: 'text', optional: true },
-} as const satisfies Record<string, { type: VariableType; optional: boolean }>;
-
-export type IntrinsicDynamicValue = keyof typeof INTRINSIC_DYNAMIC_VALUES;
-
-const isIntrinsic = (path: string): path is IntrinsicDynamicValue =>
-  Object.hasOwn(INTRINSIC_DYNAMIC_VALUES, path);
 
 // A contextual value's name: one camelCase word, as Network Canvas's
 // catalogs name the arguments of their wording (`count`, `isYou`).
@@ -33,13 +20,14 @@ const CONTEXTUAL_NAME = /^[a-z][A-Za-z0-9]*$/;
 
 /**
  * Whether `name` can name a contextual value (see `contextual-values.ts`):
- * one camelCase word that is not the name of an interview attribute. Every
+ * one camelCase word that is not the name of a contextual attribute of the
+ * interview (`today`). Every
  * other kind of name contains an underscore (`ego_<id>`, `node_label`,
- * `condition_<id>`, `function_<id>`, `<role>_dynamic_<id>`,
+ * `node_type`, `condition_<id>`, `function_<id>`, `<role>_dynamic_<id>`,
  * `interview_dynamic_<id>`), so no other name is one.
  */
 export const isContextualName = (name: string): boolean =>
-  CONTEXTUAL_NAME.test(name) && !isIntrinsic(name);
+  CONTEXTUAL_NAME.test(name) && !isInterviewContextualAttribute(name);
 
 /**
  * Whose value it is: the participant (`ego`), the one entity a form or
@@ -153,14 +141,18 @@ export const optionCaseKey = (optionId: string): string => idAsName(optionId);
 
 /**
  * The option id a case key names (the inverse of `optionCaseKey`), or
- * undefined for a key that names no option (`true`, `false`).
+ * undefined for a key that names no option (`true`, `false`). A case of a node's
+ * type is keyed by the type's id in the same way.
  */
 export const optionIdFromCaseKey = (key: string): string | undefined =>
   idFromName(key);
 
 /**
  * What one name in a message stands for:
- * - `intrinsic`, an interview attribute (`protocolName`);
+ * - `contextualAttribute`, a value that Network Canvas knows about the
+ *   interview (`protocolName`) or about a node on screen (`<role>_type`,
+ *   `<role>_number`; see `contextual-attributes.ts`). An edge's two ends have
+ *   these too, because they do not depend on the node's type;
  * - `contextual`, a value that Network Canvas supplies where a piece of
  *   built-in wording is shown, named by the argument name that its catalogs
  *   use (`count`, `isYou`; see `contextual-values.ts`). Whether text at a
@@ -178,7 +170,15 @@ export const optionIdFromCaseKey = (key: string): string | undefined =>
  * - `attribute`, an attribute of someone on screen (`ego_<variable id>`).
  */
 export type ParsedDynamicValuePath =
-  | Readonly<{ kind: 'intrinsic'; name: IntrinsicDynamicValue }>
+  | Readonly<{
+      kind: 'contextualAttribute';
+      attribute: InterviewContextualAttribute;
+    }>
+  | Readonly<{
+      kind: 'contextualAttribute';
+      attribute: NodeContextualAttribute;
+      role: LabelledDynamicValueRole;
+    }>
   | Readonly<{ kind: 'contextual'; name: string }>
   | Readonly<{ kind: 'label'; role: LabelledDynamicValueRole }>
   | Readonly<{ kind: 'condition'; conditionId: string }>
@@ -208,7 +208,7 @@ export const attributeIdNamed = (
     case 'dynamicAttribute':
     case 'interviewDynamicAttribute':
       return parsed.id;
-    case 'intrinsic':
+    case 'contextualAttribute':
     case 'contextual':
     case 'label':
     case 'condition':
@@ -221,7 +221,10 @@ export const attributeIdNamed = (
 /** The name of a value, as `dynamicValueNameFor` describes it. */
 const nameOf = (value: ParsedDynamicValuePath): string => {
   switch (value.kind) {
-    case 'intrinsic':
+    case 'contextualAttribute':
+      return 'role' in value
+        ? `${value.role}_${CONTEXTUAL_ATTRIBUTES[value.attribute].nameWord}`
+        : value.attribute;
     case 'contextual':
       return value.name;
     case 'label':
@@ -270,9 +273,10 @@ const asDynamicValueName = (name: string) => name as DynamicValueName;
  *   `interview_dynamic_<dynamic attribute id>`;
  * - a condition: `condition_<condition id>`;
  * - a use of a function: `function_<function id>`;
- * - the interview attributes: `protocolName`, `interviewLanguage`,
- *   `interviewId`;
- * - a contextual value: its argument name, as `count`.
+ * - a contextual attribute of the interview: its key, as `protocolName`;
+ * - a contextual attribute of a node: `<role>_type` or `<role>_number`, for
+ *   every role that is a node, an edge's two ends included;
+ * - a value of one piece of built-in wording: its argument name, as `count`.
  */
 export const dynamicValueNameFor = (
   value: ParsedDynamicValuePath,
@@ -299,7 +303,9 @@ export const ownDynamicAttributeName = (
 export const parseDynamicValueName = (
   name: string,
 ): ParsedDynamicValuePath | undefined => {
-  if (isIntrinsic(name)) return { kind: 'intrinsic', name };
+  if (isInterviewContextualAttribute(name)) {
+    return { kind: 'contextualAttribute', attribute: name };
+  }
   if (isContextualName(name)) return { kind: 'contextual', name };
   const separator = name.indexOf('_');
   if (separator <= 0) return undefined;
@@ -335,6 +341,12 @@ export const parseDynamicValueName = (
       ? { kind: 'label', role: head }
       : undefined;
   }
+  const attribute = nodeContextualAttributeNamed(rest);
+  if (attribute !== undefined) {
+    return isLabelledDynamicValueRole(head)
+      ? { kind: 'contextualAttribute', attribute, role: head }
+      : undefined;
+  }
   const variableId = idFromName(rest);
   return isAttributeDynamicValueRole(head) && variableId !== undefined
     ? { kind: 'attribute', role: head, variableId }
@@ -352,6 +364,21 @@ const DYNAMIC_VALUE_NAME_REFERENCE = 'dynamicValueName' as const;
  */
 export const dynamicValueNameReference = () =>
   z.string().meta({ [DYNAMIC_VALUE_NAME_REFERENCE]: true });
+
+const CONTEXTUAL_RULE_VALUE = 'contextualRuleValue' as const;
+
+/**
+ * `schema`, marked as the value with which a rule compares a contextual
+ * attribute. That of a rule about a node's type is one or more ids of node types,
+ * so the walkers that find the types that a protocol uses find them (see
+ * `schemaReferenceWalk.ts`).
+ */
+export const contextualRuleValue = <T extends z.ZodType>(schema: T) =>
+  schema.meta({ [CONTEXTUAL_RULE_VALUE]: true });
+
+/** Whether this schema node is a `contextualRuleValue`. */
+export const isContextualRuleValue = (schema: z.ZodType): boolean =>
+  schema.meta()?.[CONTEXTUAL_RULE_VALUE] === true;
 
 /** Whether this schema node is a `dynamicValueNameReference`. */
 export const isDynamicValueNameReference = (schema: z.ZodType): boolean =>

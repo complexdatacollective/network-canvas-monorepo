@@ -23,15 +23,13 @@ import {
  * it, and it is exported.
  *
  * A definition reads only its own entity (for a node, also the edges of that
- * node), the interview's dynamic attributes, and the conditions and functions
- * that its owner declares beside it. It never reads a Label, an interview
- * attribute, or itself, directly or through others (`definition-graph.ts`).
+ * node), the interview's dynamic attributes, the contextual attributes that an
+ * export can work out, and the conditions and functions that its owner declares
+ * beside it. It never reads a Label or itself, directly or through others
+ * (`definition-graph.ts`).
  */
 
-/**
- * The types that a dynamic attribute can have, in the order they are offered.
- * Those that one owner's can have are `dynamicAttributeTypesFor`.
- */
+/** The types that a dynamic attribute can have, in the order they are offered. */
 export const DYNAMIC_ATTRIBUTE_TYPES = [
   'text',
   'number',
@@ -49,8 +47,8 @@ export const isDynamicAttributeType = (
 
 /**
  * A value read by name (see `dynamic-value-names.ts`): an attribute of the
- * owner, a dynamic attribute of the owner or of the interview, or one of the
- * owner's functions.
+ * owner, a dynamic attribute of the owner or of the interview, a contextual
+ * attribute, or one of the owner's functions.
  */
 export type NamedValue = { value: string };
 

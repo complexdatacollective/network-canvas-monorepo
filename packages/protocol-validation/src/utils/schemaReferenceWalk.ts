@@ -13,7 +13,10 @@ import {
   type ResolvedSubject,
 } from '../schemas/9/common/subjects.ts';
 import { isDynamicAttributeReference } from '../schemas/9/dynamic-attribute-reference.ts';
-import { isDynamicValueNameReference } from '../schemas/9/dynamic-value-names.ts';
+import {
+  isContextualRuleValue,
+  isDynamicValueNameReference,
+} from '../schemas/9/dynamic-value-names.ts';
 import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
@@ -100,6 +103,13 @@ export type EntityTypeReferenceHit = {
   path: (string | number)[];
   typeId: string;
   entity: 'node' | 'edge';
+  /**
+   * Set when the type is named by a case of a choice by a node's type inside
+   * text, rather than being the whole of the field at `path`, which is then the
+   * translation: `name` is the name of the node's type there. Text can name
+   * several types, so two hits may share a path.
+   */
+  inMessage?: Readonly<{ name: string }>;
 };
 
 export type LayoutReferenceHit = {
@@ -226,6 +236,7 @@ const hasReference = (schema: z.ZodType): boolean => {
     holdsAssetBlocks(node) ||
     dynamicValueSiteOf(node) !== undefined ||
     isDynamicValueNameReference(node) ||
+    isContextualRuleValue(node) ||
     isDynamicAttributeReference(node) ||
     getStageReferenceSite(node) !== undefined ||
     getProtocolObjectKind(node) !== undefined;
@@ -429,6 +440,7 @@ type WalkPlan =
   | TextPlan
   | StringPlan
   | ObjectPlan
+  | { kind: 'contextualRuleValue' }
   | { kind: 'array'; element: z.ZodType }
   | { kind: 'record'; valueType: z.ZodType }
   | UnionPlan;
@@ -499,6 +511,7 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
       dynamicAttribute,
     };
   }
+  if (isContextualRuleValue(node)) return { kind: 'contextualRuleValue' };
   const assetBlocks = holdsAssetBlocks(node);
   const dynamicValues = dynamicValueSiteOf(node) !== undefined;
   if (assetBlocks || dynamicValues) {
@@ -627,21 +640,50 @@ const dynamicAttributeHit = (
 };
 
 /**
+ * The node types that the value of a rule about a node's type names: one, or a
+ * list of them. The value of a rule about any other contextual attribute names
+ * none.
+ */
+const contextualRuleValueHits = (
+  value: unknown,
+  path: (string | number)[],
+  { parent }: WalkContext,
+): ReferenceHit[] => {
+  const name = parent?.attribute;
+  const parsed =
+    typeof name === 'string' ? parseDynamicValueName(name) : undefined;
+  if (
+    parsed?.kind !== 'contextualAttribute' ||
+    parsed.attribute !== 'nodeType'
+  ) {
+    return [];
+  }
+  const named: [unknown, (string | number)[]][] = Array.isArray(value)
+    ? value.map((typeId: unknown, index) => [typeId, [...path, index]])
+    : [[value, path]];
+  return named.flatMap(([typeId, at]) =>
+    typeof typeId === 'string'
+      ? [{ kind: 'type', path: at, typeId, entity: 'node' }]
+      : [],
+  );
+};
+
+/**
  * The attribute or dynamic attribute that `name` names, a use of it, so that
  * deleting it is blocked like deleting any other in use. An attribute named in
  * the codebook is one of the owner that the codebook path names; any other is a
  * stage's. Existence is checked where the name is written, with the rest of what
  * is read there (`findDynamicValueProblems`, `findFunctionProblems`,
  * `findDynamicAttributeProblems`). `optionIds` are the options that text gives a
- * version for in its selects on it.
+ * version for in its selects on it. Those of a node's type are node types, each of
+ * which is a use of that type.
  */
 const namedValueHits = (
   name: string,
   path: (string | number)[],
   ctx: WalkContext,
   optionIds: readonly string[],
-): (ReferenceHit &
-  Pick<EntityAttributeReferenceHit, 'inMessage' | 'asName'>)[] => {
+): ReferenceHit[] => {
   const parsed = parseDynamicValueName(name);
   const inMessage = { name, optionIds };
   switch (parsed?.kind) {
@@ -661,7 +703,16 @@ const namedValueHits = (
     case 'dynamicAttribute':
     case 'interviewDynamicAttribute':
       return [{ ...dynamicAttributeHit(parsed.id, path, ctx), inMessage }];
-    case 'intrinsic':
+    case 'contextualAttribute':
+      return parsed.attribute === 'nodeType'
+        ? optionIds.map((typeId) => ({
+            kind: 'type',
+            path,
+            typeId,
+            entity: 'node',
+            inMessage: { name },
+          }))
+        : [];
     case 'contextual':
     case 'label':
     case 'condition':
@@ -837,6 +888,9 @@ const walk = (
   const plan = planFor(schema);
   if (plan.kind === 'none') return [];
   if (plan.kind === 'string') return walkString(plan, value, path, ctx);
+  if (plan.kind === 'contextualRuleValue') {
+    return contextualRuleValueHits(value, path, ctx);
+  }
   if (plan.kind === 'text') return walkText(plan, value, path, ctx);
   if (plan.kind === 'object') {
     if (!isRecord(value)) return [];

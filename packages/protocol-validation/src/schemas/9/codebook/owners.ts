@@ -58,13 +58,14 @@ export const definitionOwnersOf = (
 
 /**
  * The owner of what a rule names. Undefined for a rule about a function, whose
- * owner is that of the rule itself, and for a rule about a node or an edge that
+ * owner is that of the rule itself, for one about a contextual attribute, which
+ * nothing in the codebook defines, and for a rule about a node or an edge that
  * names no type.
  */
 export const ruleOwnerOf = (
   rule: Pick<FilterRule, 'type' | 'options'>,
 ): DefinitionOwner | undefined => {
-  if (rule.type === 'function') return undefined;
+  if (rule.type === 'function' || rule.type === 'contextual') return undefined;
   if (rule.type === 'ego' || rule.type === 'interview') {
     return { entity: rule.type };
   }

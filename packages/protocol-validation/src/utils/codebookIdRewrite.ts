@@ -2,6 +2,7 @@ import type { z } from 'zod';
 
 import {
   dynamicValueNameFor,
+  optionCaseKey,
   parseDynamicValueName,
   rewriteDynamicValueReferences,
 } from '../schemas/9/dynamic-values.ts';
@@ -118,7 +119,8 @@ const renamedAttributeName = (
  * variable at its new id: every site `schema` tags as an entity type
  * reference or an entity attribute reference, including each attribute text
  * that shows dynamic values names (`ego_<id>`), whose name in the text is
- * rewritten, and each name that a function or a dynamic attribute reads. A
+ * rewritten, each node type that is a case of text's choice by a node's type,
+ * and each name that a function or a dynamic attribute reads. A
  * dynamic attribute keeps its id. A
  * layout is renamed in the codebook, at every site `schema` tags as a layout
  * reference, and in every node filter rule naming it. `root` is changed in
@@ -183,19 +185,41 @@ export const rewriteCodebookIds = (
   // Every new value is worked out before any is written, so that each
   // reference is resolved against the document as it was.
   const writes: { path: (string | number)[]; value: string }[] = [];
-  // The new name of each attribute a translation names, by the translation's
-  // path: one translation can name several, so each is rewritten once.
-  const messageRenames = new Map<
-    string,
-    { path: (string | number)[]; names: Map<string, string> }
-  >();
+  // The new name of each attribute a translation names, and the new key of each
+  // node type that it has a case for, by the translation's path: one translation
+  // can name several, so each is rewritten once.
+  type MessageRenames = {
+    path: (string | number)[];
+    names: Map<string, string>;
+    typeCaseKeys: Map<string, string>;
+  };
+  const messageRenames = new Map<string, MessageRenames>();
+  const renamesAt = (path: (string | number)[]): MessageRenames => {
+    const key = JSON.stringify(path);
+    const known = messageRenames.get(key);
+    if (known !== undefined) return known;
+    const created: MessageRenames = {
+      path,
+      names: new Map(),
+      typeCaseKeys: new Map(),
+    };
+    messageRenames.set(key, created);
+    return created;
+  };
   for (const hit of walkSchemaReferences(schema, root, {
     readAssetBlocks: false,
   })) {
     if (isTypeHit(hit)) {
       const renamed = typeRenames.get(hit.entity)?.get(hit.typeId);
-      if (renamed !== undefined)
+      if (renamed === undefined) continue;
+      if (hit.inMessage === undefined) {
         writes.push({ path: hit.path, value: renamed });
+      } else {
+        renamesAt(hit.path).typeCaseKeys.set(
+          optionCaseKey(hit.typeId),
+          optionCaseKey(renamed),
+        );
+      }
       continue;
     }
     if (isLayoutHit(hit)) {
@@ -241,21 +265,22 @@ export const rewriteCodebookIds = (
       writes.push({ path: hit.path, value: newName });
       continue;
     }
-    const key = JSON.stringify(hit.path);
-    const entry = messageRenames.get(key) ?? {
-      path: hit.path,
-      names: new Map<string, string>(),
-    };
-    entry.names.set(hit.inMessage.name, newName);
-    messageRenames.set(key, entry);
+    renamesAt(hit.path).names.set(hit.inMessage.name, newName);
   }
-  for (const { path, names } of messageRenames.values()) {
+  for (const { path, names, typeCaseKeys } of messageRenames.values()) {
     const message = valueAt(root, path);
     if (typeof message !== 'string') continue;
     writes.push({
       path,
       value: rewriteDynamicValueReferences(message, {
         name: (name) => names.get(name),
+        caseKey: (name, key) => {
+          const parsed = parseDynamicValueName(name);
+          return parsed?.kind === 'contextualAttribute' &&
+            parsed.attribute === 'nodeType'
+            ? typeCaseKeys.get(key)
+            : undefined;
+        },
       }),
     });
   }

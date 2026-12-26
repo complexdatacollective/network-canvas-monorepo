@@ -59,20 +59,11 @@ const parameterLabelOf = (use: FunctionUse, input: FunctionInput): string =>
 /**
  * Why a parameter refuses a value of another type, as the end of a sentence
  * that starts with the function's name: what it takes, and what can give
- * that. Only a function that a stage's text uses can read an interview
- * attribute.
+ * that.
  */
-const wrongTypeProblem = (
-  use: FunctionUse,
-  input: FunctionInput,
-  interviewAttributes: boolean,
-): string => {
+const wrongTypeProblem = (use: FunctionUse, input: FunctionInput): string => {
   const value = VALUE_TYPE_NAMES[input.values];
-  return `can only take ${value} as "${parameterLabelOf(use, input)}": an attribute or a dynamic attribute that contains ${value}, ${
-    interviewAttributes && input.values === 'text'
-      ? 'an interview attribute, '
-      : ''
-  }or the result of a function that gives ${value}`;
+  return `can only take ${value} as "${parameterLabelOf(use, input)}": an attribute, a dynamic attribute or a contextual attribute that contains ${value}, or the result of a function that gives ${value}`;
 };
 
 /** Why a function that only a sort rule can use (`isSortOnly`) is refused. */
@@ -261,7 +252,7 @@ export const findOwnerFunctionProblems = (
       if ('problem' in value) return value.problem;
       return valueTypeFits(value.type, input.values)
         ? undefined
-        : wrongTypeProblem(use, input, false);
+        : wrongTypeProblem(use, input);
     },
   });
 
@@ -270,8 +261,7 @@ export const findOwnerFunctionProblems = (
  * stage's text and conditions, by the roles that some text on the stage refers
  * to, each of the stage's own types; or in a rule of its skip logic or a filter,
  * by the roles `node` and `edge` of whatever is filtered, which can be of any
- * type, and without the interview attributes and contextual values, which only
- * text is given; or in a sort rule (`sort`), as in a rule, of the node that is
+ * type, and without the values that only a piece of built-in wording is given; or in a sort rule (`sort`), as in a rule, of the node that is
  * sorted.
  */
 type StageUse = 'text' | 'rules' | 'sort';
@@ -340,16 +330,9 @@ const stageInputProblem = (
   const parsed = parseDynamicValueName(input.name);
   if (parsed === undefined) return wrongType;
   if (parsed.kind === 'label') return 'cannot read a label';
-  // Only text is given these values. Nothing supplies them to a rule.
-  if (
-    usedIn !== 'text' &&
-    (parsed.kind === 'contextual' || parsed.kind === 'intrinsic')
-  ) {
-    return `cannot read ${
-      parsed.kind === 'contextual'
-        ? 'a contextual attribute'
-        : 'an interview attribute'
-    }, because ${USED_BY[usedIn]} uses the function`;
+  // Only the wording that binds these values is given them.
+  if (usedIn !== 'text' && parsed.kind === 'contextual') {
+    return `cannot read a value that only built-in wording can show, because ${USED_BY[usedIn]} uses the function`;
   }
   // The wording that shows the function binds the name.
   if (parsed.kind === 'contextual') return undefined;
@@ -457,7 +440,7 @@ const stageFunctionProblems = (
     },
     inputProblem: (id, use, input) => {
       for (const usedIn of usesOf(id)) {
-        const wrongType = wrongTypeProblem(use, input, usedIn === 'text');
+        const wrongType = wrongTypeProblem(use, input);
         const problem = stageInputProblem(input, usedIn, {
           codebook,
           context,
