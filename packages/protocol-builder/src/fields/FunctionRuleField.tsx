@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import InlineValueControl from '@codaco/fresco-ui/form/fields/InlineValueControl';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@codaco/fresco-ui/Popover';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import { readOwnProperty } from '@codaco/shared-consts';
 
@@ -24,6 +29,7 @@ import {
   functionRulePillName,
   type FunctionRuleValue,
 } from './functionRuleValue.ts';
+import { DROPDOWN_COLLISIONS } from './popupCollisions.ts';
 import VariablePickerList from './VariablePickerList.tsx';
 import { VariablePill, VariablePillDescription } from './VariablePill.tsx';
 
@@ -69,7 +75,8 @@ type FunctionRuleFieldProps = CreateFormFieldProps<
  * the Insert attribute menu's, without the values that text shows. The
  * function is then drawn as its pill, with each parameter in a slot inside
  * it, exactly as in the text of an editor (`useFunctionSlots`). A new
- * function's first slot takes the keyboard at once.
+ * function's first slot takes the keyboard at once. Another function is chosen
+ * from the same list in a popover, which leaves the chosen one in its place.
  *
  * The function and its parameters are the field's value
  * (`FunctionRuleValue`), complete or not: `functionParametersValidation`
@@ -90,6 +97,8 @@ export default function FunctionRuleField({
   const [choosing, setChoosing] = useState(false);
   // The function chosen here, whose first slot takes the keyboard.
   const [justChosen, setJustChosen] = useState<string | undefined>(undefined);
+  // Whether it has a slot to take the keyboard as the popover closes.
+  const entersSlot = useRef(false);
   const { refuses } = source;
   const { slots, textOf, controlsFor, menuOpen } = useFunctionSlots({
     source,
@@ -101,7 +110,43 @@ export default function FunctionRuleField({
     readOnly !== true && disabled !== true && source.add !== undefined;
   const use = readOwnProperty(value?.uses, value?.id);
 
-  if (value !== undefined && use !== undefined && !choosing) {
+  const groups = entityGroups(intl, source, {
+    values: false,
+    functions: editable,
+    ...(source.site !== undefined && { site: source.site }),
+  });
+  /** The functions to choose from, in the field or in its popover. */
+  const list = (inPopover: boolean) => (
+    <VariablePickerList
+      aria-label={LIST_LABEL}
+      groups={groups}
+      emptyMessage={intl.formatMessage(messages.noFunctions)}
+      searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
+      searchLabel={SEARCH_LABEL}
+      optionPill={(option) => ({
+        name: presentationalTextValue(option.label),
+        kind: 'function',
+      })}
+      fillsHeight={inPopover}
+      onSelect={(row) => {
+        const parsed = parseFunctionRow(row);
+        if (parsed === undefined) return;
+        const pill = newPill(
+          parsed.kind,
+          parsed.role,
+          Object.keys(source.codebook?.node ?? {}),
+        );
+        entersSlot.current = functionParameters(parsed.kind).length > 0;
+        setJustChosen(pill.id);
+        onChange?.({ id: pill.id, uses: pill.data.uses });
+      }}
+      onOpenChange={(next) => {
+        if (!next) setChoosing(false);
+      }}
+    />
+  );
+
+  if (value !== undefined && use !== undefined) {
     const name = functionRulePillName(value);
     const data = { uses: value.uses };
     const hasSlots = editable && functionParameters(use.function).length > 0;
@@ -112,11 +157,11 @@ export default function FunctionRuleField({
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className="flex min-w-0 flex-col items-start gap-1"
-        // The keyboard is still in the field while it is in a slot's menu,
-        // which is drawn outside the field's element: the form does not check
+        // The keyboard is still in the field while it is in a slot's menu or
+        // the list of functions, which are drawn outside the field's element: the form does not check
         // the field until the keyboard leaves it.
         onBlur={(event) => {
-          if (menuOpen) event.stopPropagation();
+          if (menuOpen || choosing) event.stopPropagation();
         }}
         // Once only: the form disables the field while it is submitted, and
         // the pill is then drawn again.
@@ -147,13 +192,32 @@ export default function FunctionRuleField({
             />
           )}
           {editable && (
-            <Button
-              type="button"
-              variant="text"
-              onClick={() => setChoosing(true)}
+            <Popover
+              open={choosing}
+              onOpenChange={(next) => {
+                if (next) entersSlot.current = false;
+                setChoosing(next);
+              }}
             >
-              {intl.formatMessage(messages.change)}
-            </Button>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="text">
+                  {intl.formatMessage(messages.change)}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                side="bottom"
+                align="start"
+                collisionAvoidance={DROPDOWN_COLLISIONS}
+                spacing="none"
+                aria-label={LIST_LABEL}
+                className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"
+                keepsFocus
+                // The first slot of a new function takes the keyboard itself.
+                finalFocus={() => !entersSlot.current}
+              >
+                {list(true)}
+              </PopoverContent>
+            </Popover>
           )}
         </div>
         <VariablePillDescription>
@@ -167,43 +231,13 @@ export default function FunctionRuleField({
     );
   }
 
-  const groups = entityGroups(intl, source, {
-    values: false,
-    functions: editable,
-    ...(source.site !== undefined && { site: source.site }),
-  });
   return (
     <div
       id={id}
       aria-describedby={ariaDescribedBy}
       className="border-outline rounded-sm border"
     >
-      <VariablePickerList
-        aria-label={LIST_LABEL}
-        groups={groups}
-        emptyMessage={intl.formatMessage(messages.noFunctions)}
-        searchPlaceholder={intl.formatMessage(messages.searchPlaceholder)}
-        searchLabel={SEARCH_LABEL}
-        optionPill={(option) => ({
-          name: presentationalTextValue(option.label),
-          kind: 'function',
-        })}
-        onSelect={(row) => {
-          const parsed = parseFunctionRow(row);
-          if (parsed === undefined) return;
-          const pill = newPill(
-            parsed.kind,
-            parsed.role,
-            Object.keys(source.codebook?.node ?? {}),
-          );
-          setJustChosen(pill.id);
-          setChoosing(false);
-          onChange?.({ id: pill.id, uses: pill.data.uses });
-        }}
-        onOpenChange={(next) => {
-          if (!next && use !== undefined) setChoosing(false);
-        }}
-      />
+      {list(false)}
     </div>
   );
 }

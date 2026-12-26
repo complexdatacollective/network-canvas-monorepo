@@ -636,7 +636,7 @@ describe('a rule that compares the result of a function', () => {
       within(dialog).getByRole('button', { name: 'Change function' }),
     );
     await user.click(
-      await within(dialog).findByRole('option', { name: /^Number of edges/ }),
+      await screen.findByRole('option', { name: /^Number of edges/ }),
     );
     await waitFor(async () =>
       expect(await offeredOperators()).toEqual(
@@ -797,7 +797,7 @@ describe('a rule that compares the result of a function', () => {
       within(dialog).getByRole('button', { name: 'Change function' }),
     );
     await user.click(
-      await within(dialog).findByRole('option', { name: /Node number/ }),
+      await screen.findByRole('option', { name: /Node number/ }),
     );
     await user.selectOptions(
       await screen.findByRole('combobox', { name: /Operator/ }),

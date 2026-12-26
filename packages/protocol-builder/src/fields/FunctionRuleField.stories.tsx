@@ -200,6 +200,14 @@ const expectWordsInside = async (pill: HTMLElement) => {
   }
 };
 
+/** The white part of a pill has as much of the accent below it as above it. */
+const expectEvenEdge = async (pill: HTMLElement) => {
+  const frame = pill.getBoundingClientRect();
+  const body = pill.firstElementChild?.getBoundingClientRect();
+  if (body === undefined) throw new Error('The pill is empty.');
+  await expect(frame.bottom - body.bottom).toBeCloseTo(body.top - frame.top, 1);
+};
+
 /** The words of a pill are on one line: each starts above where any ends. */
 const expectOneLine = async (pill: HTMLElement) => {
   const words = wordsIn(pill);
@@ -310,6 +318,7 @@ export const ChangingParameters: Story = {
       ),
     );
     await expect(canvas.getByTestId('rule-function')).toHaveTextContent(FIND);
+    for (const pill of await pillsIn(canvasElement)) await expectEvenEdge(pill);
   },
 };
 
@@ -322,6 +331,58 @@ export const AFunctionAlreadyChosen: Story = {
       await canvas.findByRole('button', { name: 'Change function' }),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
+  },
+};
+
+/**
+ * Change function opens the list in a popover, beside the function that it
+ * replaces. Escape closes the popover and changes nothing.
+ */
+export const ChangingTheFunction: Story = {
+  args: { initialValue: NUMBER },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const change = await canvas.findByRole('button', {
+      name: 'Change function',
+    });
+    await userEvent.click(change);
+    const search = await body.findByRole('combobox', {
+      name: 'Find a function',
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await expect(canvas.getByText(/^Node number/)).toBeVisible();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(change).toHaveFocus());
+    await waitFor(() => expect(body.queryByRole('option')).toBeNull());
+    await expect(canvas.getByTestId('rule-function')).toHaveTextContent(NUMBER);
+
+    await userEvent.click(change);
+    await userEvent.click(
+      await body.findByRole('option', { name: /Find attribute/ }),
+    );
+    const slot = await canvas.findByRole('textbox', {
+      name: 'Text to look for, Find attribute',
+    });
+    await waitFor(() => expect(body.queryByRole('option')).toBeNull());
+    await expect(slot).toHaveFocus();
+  },
+};
+
+/** The list of functions, open in its popover. */
+export const TheListOfFunctionsOpen: Story = {
+  args: { initialValue: FIND },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Change function' }),
+    );
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByRole('option', {
+        name: /Node number/,
+      }),
+    ).toBeVisible();
   },
 };
 
@@ -381,6 +442,7 @@ export const InANarrowContainer: Story = {
         field.getBoundingClientRect().right,
       );
       await expectWordsInside(pill);
+      await expectEvenEdge(pill);
     }
   },
 };

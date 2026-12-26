@@ -229,7 +229,32 @@ test('rules in a node type’s label compare a function and never ask whether th
   await expectNodeRulesWithoutParticipant(rule);
 
   // A function's result, compared.
-  await chooseFunction(rule, 'Node number');
+  await chooseFunction(rule, /^Number of edges/);
+  // The menu of its edge type opens at once. A menu takes the keyboard a
+  // moment after it is drawn, and Escape before then goes to the rule.
+  const edgeTypes = page.getByRole('dialog', { name: 'Choose a value' });
+  await expect(edgeTypes.getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(edgeTypes).toBeHidden();
+
+  // Another function is chosen from a popover. Escape closes the popover, and
+  // not the rule or the function that it already compares.
+  const change = rule.getByRole('button', { name: 'Change function' });
+  const functions = page.getByRole('listbox', { name: 'Functions' });
+  await change.click();
+  await expect(
+    page.getByRole('combobox', { name: 'Find a function' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(functions).toBeHidden();
+  await expect(change).toBeFocused();
+  await expect(
+    rule.getByRole('button', { name: /^Edge type, Number of edges/ }),
+  ).toBeVisible();
+  await change.click();
+  await functions.getByRole('option', { name: /^Node number/ }).click();
+  await expect(functions).toBeHidden();
+  await expect(change).toBeFocused();
   await finishNumberRule(rule, 'is greater than', 1);
   await expect(
     logic.getByRole('button', {
