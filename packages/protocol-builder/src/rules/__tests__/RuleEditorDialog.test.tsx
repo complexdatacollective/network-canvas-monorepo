@@ -1555,6 +1555,12 @@ describe('a rule the codebook has moved out from under', () => {
         type: 'function',
         options: { function: 'notAllowed', operator: 'EXISTS' },
       },
+      // A contextual attribute that is the same for every node and edge.
+      contextualNotAllowed: {
+        id: testId('rule-1'),
+        type: 'contextual',
+        options: { attribute: 'today', operator: 'EXISTS' },
+      },
       // The only part of a rule no control on screen asks for — and the one
       // the protocol schema requires of every rule in both of its shapes.
       missingId: {
@@ -1578,6 +1584,7 @@ describe('a rule the codebook has moved out from under', () => {
       label: (id) => (id === 'notAllowed' ? 'Number of nodes' : undefined),
       kind: (id) => (id === 'notAllowed' ? 'numberOfNodes' : undefined),
       refusedBy: (id) => (id === 'notAllowed' ? 'entity' : undefined),
+      contextualRefusal: () => 'sameForAll',
     };
 
     it.each(DRAFT_PROBLEM_CODES)('refuses a rule reported as %s', (code) => {

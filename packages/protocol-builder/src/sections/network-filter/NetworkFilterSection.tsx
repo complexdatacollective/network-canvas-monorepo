@@ -247,7 +247,13 @@ function filterHidesAnyEdgeType(
   if (edgeRules.length === 0) return false;
 
   const joinsWithAll = asRuleSetValue(filter)?.join === 'AND';
-  if (!joinsWithAll && rules.some((rule) => rule.type === 'node')) return false;
+  // A rule about a contextual attribute in a filter is about the nodes too.
+  if (
+    !joinsWithAll &&
+    rules.some((rule) => rule.type === 'node' || rule.type === 'contextual')
+  ) {
+    return false;
+  }
 
   return edgeTypes.some((edgeType) =>
     joinsWithAll

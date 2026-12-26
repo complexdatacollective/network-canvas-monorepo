@@ -150,6 +150,21 @@ export const RULE_EXAMPLES = {
     operator: 'LESS_THAN',
     value: 6,
   }),
+  'A contextual attribute of the interview': rule('contextual', {
+    attribute: 'interviewLanguage',
+    operator: 'EXACTLY',
+    value: 'en',
+  }),
+  'The node type of a node': rule('contextual', {
+    attribute: 'node_type',
+    operator: 'EXACTLY',
+    value: PERSON,
+  }),
+  'The node number of a node': rule('contextual', {
+    attribute: 'node_number',
+    operator: 'LESS_THAN',
+    value: 6,
+  }),
   'A function': rule('function', {
     function: FRIENDS,
     operator: 'GREATER_THAN',
@@ -167,6 +182,7 @@ export const exampleReading = (intl: IntlShape): ShortRuleReading => ({
   functions: functionRuleReadingOf({
     codebook,
     functions,
+    languages: ['en'],
     naming: namingFor(intl, {
       codebook,
       context: {

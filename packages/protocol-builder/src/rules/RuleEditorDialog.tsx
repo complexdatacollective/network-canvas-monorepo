@@ -47,6 +47,7 @@ import {
   emptyRuleValue,
   RULE_VALUE_FIELD,
   RuleOperandField,
+  type RuleOperandOption,
 } from '../fields/RuleValueField.tsx';
 import VariablePickerField from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
@@ -60,12 +61,21 @@ import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { quotedNameListValue } from '../naming/quotedNameList.ts';
 import { useLatest } from '../state/useLatest.ts';
+import {
+  ANY_NODE_TARGET,
+  contextualAttributeChosen,
+  contextualRuleChoices,
+  contextualRuleOptions,
+  editorSeedOf,
+  storedRuleOf,
+} from './contextualRules.tsx';
 import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
 import { formAnswerGroups, useFormAnswerScope } from './formAnswerScope.ts';
-import type {
-  RuleAttributeType,
-  RuleOperatorOption,
-  RuleOperatorSubject,
+import {
+  contextualOperandType,
+  type RuleAttributeType,
+  type RuleOperatorOption,
+  type RuleOperatorSubject,
 } from './operators.ts';
 import { incompleteRulePart, type RuleDraft, type RulePart } from './rule.ts';
 import {
@@ -81,7 +91,6 @@ import {
   operandNumberProblems,
   type OperandOptionProblem,
   operandOptionProblems,
-  type RuleChoiceOption,
   DEFAULT_DATE_PARAMETERS,
   type RuleDateParameters,
   type RuleEntityTarget,
@@ -104,10 +113,13 @@ import {
   useRuleProtocol,
 } from './ruleCodebookSource.ts';
 import {
+  CONTEXTUAL_REFUSAL_MESSAGES,
+  contextualRefusalOf,
   describeRule,
   type FunctionLimit,
   functionOperatorText,
   type FunctionRuleReading,
+  missingContextualValues,
   type RuleProblemCode,
 } from './ruleDescription.ts';
 import {
@@ -231,6 +243,19 @@ const messages = defineMessages({
     description:
       'Choice offered when a researcher starts a rule: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
   },
+  targetAnyNode: {
+    id: 'protocolBuilder.ruleEditor.targetAnyNode',
+    defaultMessage:
+      'All node types - compare a contextual attribute of the nodes of every type.',
+    description:
+      'Choice offered when a researcher starts a rule that filters nodes: the rule compares a contextual attribute of a node, which is a value that Network Canvas supplies, such as Node number. Such a rule names no node type, so it applies to the nodes of every type.',
+  },
+  targetNodeInText: {
+    id: 'protocolBuilder.ruleEditor.targetNodeInText',
+    defaultMessage: 'Node - compare a contextual attribute of a node.',
+    description:
+      'Choice offered when a researcher starts a rule for a case of conditional text or of a conditional section, where the text refers to a node that can have one of several node types, or to the two nodes that an edge connects: the rule compares a contextual attribute of the node, which is a value that Network Canvas supplies, such as Node type.',
+  },
   functionSection: {
     id: 'protocolBuilder.ruleEditor.functionSection',
     defaultMessage: 'Function',
@@ -344,23 +369,22 @@ const messages = defineMessages({
   },
   interviewAttributeLabel: {
     id: 'protocolBuilder.ruleEditor.interviewAttributeLabel',
-    defaultMessage: 'Dynamic attribute',
+    defaultMessage: 'Interview attribute',
     description:
-      'Label of the control where a researcher chooses which dynamic attribute of the interview a rule compares. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values.',
+      'Label of the control where a researcher chooses which attribute of the interview a rule compares: a dynamic attribute, which the codebook defines and which is worked out during the interview, or a contextual attribute, which is a value that Network Canvas supplies, such as Today’s date.',
   },
   interviewAttributeHint: {
     id: 'protocolBuilder.ruleEditor.interviewAttributeHint',
     defaultMessage:
-      'Select the dynamic attribute of the interview that this rule will be based on.',
+      'Select the attribute of the interview that this rule will be based on.',
     description:
-      'Guidance under the control where a researcher chooses which dynamic attribute of the interview a rule compares.',
+      'Guidance under the control where a researcher chooses which attribute of the interview a rule compares.',
   },
   interviewAttributeEmpty: {
     id: 'protocolBuilder.ruleEditor.interviewAttributeEmpty',
-    defaultMessage:
-      'The interview has no dynamic attributes that a rule can compare.',
+    defaultMessage: 'The interview has no attributes that a rule can compare.',
     description:
-      'Shown in place of the list of dynamic attributes when the codebook no longer has any for the interview.',
+      'Shown in place of the list of attributes of the interview when a rule can compare none of them.',
   },
   nodeAttributeLabel: {
     id: 'protocolBuilder.ruleEditor.nodeAttributeLabel',
@@ -563,6 +587,20 @@ const messages = defineMessages({
       'This rule is pointed at a type that is no longer in the codebook. Choose another one.',
     description:
       'Refusal shown on the type control when the node or edge type the rule names has been deleted and the rule records no identifier to name.',
+  },
+  anyNodeAttributeEmpty: {
+    id: 'protocolBuilder.ruleEditor.anyNodeAttributeEmpty',
+    defaultMessage:
+      'There are no contextual attributes that a rule can compare.',
+    description:
+      'Shown in place of the list of contextual attributes of a node when the rule cannot compare any of them here. A contextual attribute is a value that Network Canvas supplies, such as Node number.',
+  },
+  refuseImpossibleNodeType: {
+    id: 'protocolBuilder.ruleEditor.refuseImpossibleNodeType',
+    defaultMessage:
+      'The node can never have a node type that is chosen here. Choose only the node types that it can have.',
+    description:
+      'Refusal shown on the value control when a rule compares the node type of a node with a type that the stage never shows there.',
   },
   refuseMissingAttribute: {
     id: 'protocolBuilder.ruleEditor.refuseMissingAttribute',
@@ -832,6 +870,9 @@ const ruleOptionsFromValues = (
  * `value`. `ruleKind` describes the shape rather than the rule, so it is not
  * carried across.
  *
+ * A rule that compares a contextual attribute is stored in its own form
+ * (`storedRuleOf`).
+ *
  * The function that a rule compares is stored by its id: its parameters, which
  * the form contains too, belong to the owner's functions.
  *
@@ -842,7 +883,7 @@ const ruleOptionsFromValues = (
 const ruleDraftFromValues = (values: Record<string, FieldValue>): RuleDraft => {
   const type =
     typeof values[TARGET_FIELD] === 'string' ? values[TARGET_FIELD] : '';
-  return { type, options: ruleOptionsFromValues(values.options) };
+  return storedRuleOf({ type, options: ruleOptionsFromValues(values.options) });
 };
 
 /** One of a draft's option ids, or `undefined` when it is not answered. */
@@ -886,6 +927,15 @@ const staleRuleDates = (
   codebook: Readonly<Codebook>,
   rule: RuleDraft,
 ): OperandDateProblem[] => {
+  if (rule.type === 'contextual') {
+    const attribute = draftString(rule, 'attribute') ?? '';
+    return operandDateProblems(
+      { [attribute]: { name: attribute, type: 'datetime', dynamic: true } },
+      attribute,
+      draftString(rule, 'operator') ?? '',
+      rule.options?.value,
+    );
+  }
   const target = isRuleTargetType(rule.type) ? rule.type : undefined;
   if (target === undefined) return [];
   const variables = ruleVariables(codebook, target, draftString(rule, 'type'));
@@ -1131,9 +1181,33 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
           : FUNCTION_NOT_ALLOWED_MESSAGES[limit],
     };
   },
+  contextualNotAllowed: (rule, _codebook, functions) => {
+    const refusal = contextualRefusalOf(draftString(rule, 'attribute') ?? '', {
+      functions,
+      targets: [],
+    });
+    return {
+      field: ATTRIBUTE_FIELD,
+      message:
+        refusal === undefined
+          ? INCOMPLETE_RULE_MESSAGE
+          : createMessageError(CONTEXTUAL_REFUSAL_MESSAGES[refusal]),
+    };
+  },
   // Of a rule about a function, one of the function's parameters names it, and
   // the parameters are in the function's control.
-  missingEntityType: (rule, _codebook, functions) => {
+  missingEntityType: (rule, codebook, functions) => {
+    // A rule about the node type of a node names the type as its value.
+    if (rule.type === 'contextual') {
+      const [missing] = missingContextualValues(rule, { codebook, functions });
+      return {
+        field: RULE_VALUE_FIELD,
+        message:
+          missing === undefined
+            ? createMessageError(messages.refuseImpossibleNodeType)
+            : missingEntityTypeMessage(String(missing)),
+      };
+    }
     if (rule.type === FUNCTION_TARGET) {
       return {
         field: FUNCTION_FIELD,
@@ -1201,9 +1275,15 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   // because protocols already in the field name options a collaborator has
   // since renamed, and refusing to LOAD one would lock the researcher out of
   // the editor that could fix it (ruling on issue #1548).
-  missingOption: (rule, codebook) => ({
+  missingOption: (rule, codebook, functions) => ({
     field: RULE_VALUE_FIELD,
-    message: staleOptionsMessage(staleRuleOptions(codebook, rule)),
+    message: staleOptionsMessage(
+      rule.type === 'contextual'
+        ? missingContextualValues(rule, { codebook, functions }).map(
+            (value) => ({ kind: 'unknownOption', value: String(value) }),
+          )
+        : staleRuleOptions(codebook, rule),
+    ),
   }),
   unusableOption: (rule, codebook) => ({
     field: RULE_VALUE_FIELD,
@@ -1347,7 +1427,9 @@ export const ruleDraftRefusal = (
 
   const { field, message } = RULE_PROBLEM_PLACEMENTS[problem.code](
     rule,
-    codebook,
+    // A rule about a contextual attribute names no type that the rules are
+    // about, only node types of the protocol.
+    rule.type === 'contextual' ? wholeCodebook : codebook,
     functions,
   );
   return { fieldErrors: { [field]: message } };
@@ -1451,11 +1533,11 @@ type BranchProps = Readonly<{
   operatorOptions: readonly RuleOperatorOption[];
   operatorSubject: RuleOperatorSubject;
   variableType: RuleAttributeType | undefined;
-  variableChoices: readonly RuleChoiceOption[] | undefined;
+  variableChoices: readonly RuleOperandOption[] | undefined;
   dateParameters: RuleDateParameters;
 }>;
 
-/** The words for choosing an attribute of the ego, and of the interview. */
+/** The words for choosing an attribute of the ego, of the interview, and of a node of any type. */
 const OWNER_WORDS = {
   ego: {
     label: messages.egoAttributeLabel,
@@ -1471,11 +1553,18 @@ const OWNER_WORDS = {
     operatorHint: messages.attributeOperatorHint,
     regExpHint: messages.attributeRegExpHint,
   },
+  [ANY_NODE_TARGET]: {
+    label: messages.nodeAttributeLabel,
+    hint: messages.attributeHint,
+    empty: messages.anyNodeAttributeEmpty,
+    operatorHint: messages.attributeOperatorHint,
+    regExpHint: messages.attributeRegExpHint,
+  },
 } as const;
 
 /**
- * The rule's questions about the ego or the interview, of which there is one:
- * which attribute, how it is compared, and with what.
+ * The rule's questions about the ego, the interview or a node of any type, for
+ * which no type is chosen: which attribute, how it is compared, and with what.
  */
 function OwnerRuleFields({
   owner,
@@ -1749,7 +1838,7 @@ function FunctionRuleFields({
 }
 
 function RuleEditorFields({
-  seed,
+  seed: storedSeed,
   ruleTypes,
   allowedTargets,
   description,
@@ -1769,6 +1858,32 @@ function RuleEditorFields({
   const target = isRuleTargetType(values[TARGET_FIELD])
     ? values[TARGET_FIELD]
     : undefined;
+  const isAboutAnyNode = values[TARGET_FIELD] === ANY_NODE_TARGET;
+  // The rules of a condition about one node are about its one type.
+  const aboutOneType =
+    functionRules !== undefined &&
+    functionRules.site === undefined &&
+    allowedTargets.includes('node');
+  const [seed] = useState(() =>
+    editorSeedOf(
+      storedSeed,
+      aboutOneType ? Object.keys(codebook.node ?? {})[0] : undefined,
+    ),
+  );
+  const contextual = useMemo(() => {
+    const reading =
+      functionRules === undefined
+        ? undefined
+        : functionRuleReadingOf(functionRules);
+    return {
+      reading,
+      ...contextualRuleOptions(functionRules, reading, {
+        listsDataFile: dataFileRows !== undefined,
+        aboutOneType,
+        intl,
+      }),
+    };
+  }, [aboutOneType, dataFileRows, functionRules, intl]);
   const entityTypeId = asString(values[ENTITY_TYPE_FIELD]);
   const ruleKind = asString(values[RULE_KIND_FIELD]);
   const attributeId = asString(values[ATTRIBUTE_FIELD]);
@@ -1778,6 +1893,17 @@ function RuleEditorFields({
   // collaborator adds, renames or deletes while this dialog is open changes
   // what the controls below offer without the dialog being reopened.
   const derived = useMemo(() => {
+    const contextualOptions = isAboutAnyNode
+      ? contextual.anyNode
+      : target === 'interview'
+        ? contextual.interview
+        : target === 'node'
+          ? contextual.nodeType
+          : [];
+    const compared = contextualAttributeChosen(
+      isAboutAnyNode ? ANY_NODE_TARGET : target,
+      attributeId,
+    );
     const variables =
       target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
     const variableType = ruleAttributeType(
@@ -1797,6 +1923,7 @@ function RuleEditorFields({
             refuses,
             intl,
           ),
+          ...contextualOptions,
           ...(target === 'node'
             ? ruleLayoutOptions(
                 wholeCodebook,
@@ -1813,25 +1940,41 @@ function RuleEditorFields({
         intl,
       ),
       operatorSubject:
-        variableType === 'layout'
-          ? variableType
-          : ruleOperatorSubject(variables, attributeId),
-      variableType,
-      variableChoices: ruleVariableChoices(
-        variables,
-        attributeId,
-        (label) => localize(label).text,
-      ),
+        compared !== undefined
+          ? { contextual: compared }
+          : variableType === 'layout'
+            ? variableType
+            : ruleOperatorSubject(variables, attributeId),
+      variableType:
+        compared === undefined ? variableType : contextualOperandType(compared),
+      variableChoices:
+        compared === undefined || attributeId === undefined
+          ? ruleVariableChoices(
+              variables,
+              attributeId,
+              (label) => localize(label).text,
+            )
+          : contextualRuleChoices(
+              attributeId,
+              attributeId === seed.options?.attribute
+                ? seed.options.value
+                : undefined,
+              wholeCodebook,
+              contextual.reading,
+            ),
       dateParameters: ruleVariableDateParameters(variables, attributeId),
     };
   }, [
     attributeId,
     codebook,
+    contextual,
     dataFileRows,
     entityTypeId,
     intl,
+    isAboutAnyNode,
     localize,
     refuses,
+    seed,
     stages,
     target,
     wholeCodebook,
@@ -1872,12 +2015,13 @@ function RuleEditorFields({
     startingType,
   );
 
-  // The interview has only dynamic attributes, so a rule can be about it only
-  // where the codebook has one. A stored rule about it is always shown.
+  // A rule can be about the interview only where there is an attribute of it to
+  // compare. A stored rule about it is always shown.
   const offeredTypes = ruleTypes.filter(
     ({ value }) =>
       value !== 'interview' ||
       seed.type === 'interview' ||
+      contextual.interview.length > 0 ||
       ruleVariableOptions(ruleVariables(codebook, 'interview', undefined))
         .length > 0,
   );
@@ -1912,6 +2056,19 @@ function RuleEditorFields({
           component={RadioGroupField}
           options={[
             ...ruleTargetOptions(offeredTypes, seedTarget(seed) ?? '', intl),
+            ...(contextual.anyNode.length > 0 || seed.type === ANY_NODE_TARGET
+              ? [
+                  {
+                    value: ANY_NODE_TARGET,
+                    label: intl.formatMessage(
+                      allowedTargets.includes('node')
+                        ? messages.targetAnyNode
+                        : messages.targetNodeInText,
+                    ),
+                    ...(contextual.anyNode.length === 0 && { disabled: true }),
+                  },
+                ]
+              : []),
             // A rule that compares a function's result, where the owner's
             // functions can be read; a stored one stays readable elsewhere,
             // and is refused there.
@@ -1965,6 +2122,9 @@ function RuleEditorFields({
 
       {(target === 'ego' || target === 'interview') && (
         <OwnerRuleFields {...branchProps} owner={target} />
+      )}
+      {isAboutAnyNode && (
+        <OwnerRuleFields {...branchProps} owner={ANY_NODE_TARGET} />
       )}
       {values[TARGET_FIELD] === FUNCTION_TARGET &&
         functionRules !== undefined && (

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
+import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -8,13 +9,23 @@ import {
   testId,
   testTypeId,
 } from '@codaco/protocol-builder-core/testing/testId';
+import type {
+  DynamicValueRole,
+  DynamicValueSiteContext,
+} from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { CaseRules } from '../fields/dynamicText/CaseRules.tsx';
-import { useDynamicTextEnvironment } from '../fields/dynamicText/editorEnvironment.ts';
+import {
+  type FunctionRuleSource,
+  useDynamicTextEnvironment,
+} from '../fields/dynamicText/editorEnvironment.ts';
 import { writeConditionsTo } from '../fields/dynamicText/LogicSettingsControls.tsx';
+import { entitiesInContext } from '../fields/dynamicText/useEditorEnvironment.ts';
+import { namingFor } from '../fields/dynamicText/valueNaming.ts';
 import { FilterRuleSetField } from '../fields/RuleSetField.tsx';
 import { conditionIn } from '../localization/conditionText.ts';
+import { dynamicValueChoices } from '../localization/dynamicValueCatalog.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
@@ -25,7 +36,6 @@ import {
 } from '../testing/protocolFixture.ts';
 import { TextEnvironment } from '../testing/textEnvironment.tsx';
 import type { RuleDraft } from './rule.ts';
-import { useStageFunctionRules } from './stageFunctionRules.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
@@ -47,6 +57,26 @@ const KNOWS_SOMEBODY: RuleDraft = {
   id: testId('story/rule/knows'),
   type: 'edge',
   options: { type: KNOWS, operator: 'EXISTS' },
+};
+
+const TWO_TYPES: RuleDraft = {
+  id: testId('story/rule/node type'),
+  type: 'contextual',
+  options: {
+    attribute: 'node_type',
+    operator: 'INCLUDES',
+    value: [PERSON, fixtureTypeId('node', 'family member')],
+  },
+};
+
+const FIRST_FIVE: RuleDraft = {
+  id: testId('story/rule/node number'),
+  type: 'contextual',
+  options: {
+    attribute: 'node_number',
+    operator: 'LESS_THAN_OR_EQUAL',
+    value: 5,
+  },
 };
 
 const STAGE = sectionId({
@@ -103,17 +133,40 @@ function RulesOfCase() {
 function Case({
   rule,
   about = 'node',
-}: Readonly<{ rule: RuleDraft; about?: 'node' | 'edge' }>) {
+  types = [PERSON],
+}: Readonly<{
+  rule: RuleDraft;
+  about?: 'node' | 'edge';
+  /** The node types that the person can be of. */
+  types?: readonly string[];
+}>) {
   const { codebook } = useProtocolContext();
-  const functionRules = useStageFunctionRules('stageFilter');
+  const intl = useAppIntl();
+  const context: DynamicValueSiteContext = {
+    roles: new Set<DynamicValueRole>([about]),
+    variablesFor: () => undefined,
+    nodeTypesOf: () => types,
+  };
+  const functionRules: FunctionRuleSource = {
+    naming: namingFor(intl, { context, codebook }),
+    choices: dynamicValueChoices(context),
+    entities: entitiesInContext(context),
+    codebook,
+    functions: {},
+  };
   return (
     <TextEnvironment
       scope={{
         aboutChoices: [about],
         codebook,
-        subject: { entity: about, type: about === 'node' ? PERSON : KNOWS },
+        subject:
+          about === 'edge'
+            ? { entity: 'edge', type: KNOWS }
+            : types.length === 1
+              ? { entity: 'node', type: types[0] ?? PERSON }
+              : { entity: 'node', types },
         allowEgoRules: false,
-        ...(functionRules !== undefined && { functionRules }),
+        functionRules,
       }}
       initialConditions={{ [CONDITION]: { about, rules: [rule] } }}
     >
@@ -260,5 +313,47 @@ export const ClosingTheRuleOfACase: Story = {
     await waitFor(() => expect(edit).toHaveFocus());
     // The rule is hidden until the dialog has shrunk back to it.
     await waitFor(() => expect(edit).toBeVisible());
+  },
+};
+
+/**
+ * A filter rule about a contextual attribute applies to the nodes of every
+ * type, so it asks for no node type.
+ */
+export const ContextualRuleOfAFilter: Story = {
+  args: {
+    sectionTitle: 'Filter network',
+    seedEdit: filteringBy(FIRST_FIVE),
+    children: <Filter />,
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await openRule(canvasElement);
+    await expect(
+      dialog.getByRole('radio', { name: /^All node types/ }),
+    ).toBeChecked();
+    await expect(dialog.getByRole('spinbutton')).toHaveValue(5);
+    await expect(dialog.queryByRole('radio', { name: 'person' })).toBeNull();
+  },
+};
+
+/** A case about a node that can be of either type: each is drawn as a type. */
+export const NodeTypeRuleOfACase: Story = {
+  args: {
+    sectionTitle: 'Conditional text',
+    children: (
+      <Case
+        rule={TWO_TYPES}
+        types={[PERSON, fixtureTypeId('node', 'family member')]}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await openRule(canvasElement);
+    await expect(
+      await dialog.findByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    await expect(
+      dialog.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
   },
 };

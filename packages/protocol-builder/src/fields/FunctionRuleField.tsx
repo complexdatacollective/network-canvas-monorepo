@@ -38,7 +38,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.ruleEditor.changeFunction',
     defaultMessage: 'Change function',
     description:
-      'Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Node number.',
+      'Button beside the function that a rule compares the result of, which opens the list of functions to choose another. A function is a calculation that Network Canvas provides, such as Number of edges.',
   },
   searchPlaceholder: {
     id: 'protocolBuilder.ruleEditor.findFunction',

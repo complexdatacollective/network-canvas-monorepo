@@ -97,6 +97,8 @@ export type RuleVariableOption = Readonly<{
   type?: RuleAttributeType;
   /** Whether it is a dynamic attribute. */
   dynamic?: true;
+  /** Whether it is a contextual attribute. */
+  contextual?: true;
   /**
    * Why a rule cannot be built against this attribute, or absent when it
    * can. The sentence the attribute picker shows for it.
@@ -131,7 +133,6 @@ export type RuleChoiceOption = Readonly<{
   value: string | number;
   label: string;
 }>;
-
 /** One codebook entity type a node or edge rule may be pointed at. */
 export type RuleEntityTypeOption = Readonly<{
   value: string;

@@ -6,23 +6,31 @@ import {
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
+  type ContextualAttributeRefusal,
+  contextualAttributeDefinition,
+  contextualRuleOperators,
   type FilterOperator,
   type FunctionKind,
   type FunctionRuleOperator,
   inlineMarkdownText,
   type LocaleTag,
+  type ParsedDynamicValuePath,
+  parseDynamicValueName,
   type RuleSiteDefinition,
   isPresenceOperator,
   type PresenceOperator,
 } from '@codaco/protocol-validation';
 
 import { booleanValueText } from '../codebook/booleanValue.ts';
+import { contextualAttributeLabel } from '../fields/contextualAttributeNames.ts';
 import type { FunctionUsePart } from '../fields/dynamicText/functionCatalog.ts';
+import { languageAutonym } from '../localization/languageNames.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
 } from '../localization/localizedText.ts';
 import {
+  contextualOperandType,
   isCompilablePattern,
   isFilterOperator,
   isFunctionRuleOperator,
@@ -87,6 +95,11 @@ const englishIntl = createAppIntl({ locale: 'en' });
 export type RuleDescriptionEntity =
   | Readonly<{ kind: 'ego'; label: string; missing: boolean }>
   | Readonly<{ kind: 'interview'; label: string; missing: boolean }>
+  /**
+   * A node of whatever type, for a rule about a contextual attribute of a node,
+   * which names no node type.
+   */
+  | Readonly<{ kind: 'anyNode'; label: string; missing: false }>
   | Readonly<{
       kind: 'node' | 'edge';
       typeId: string | undefined;
@@ -105,6 +118,8 @@ export type RuleDescriptionAttribute = Readonly<{
   type: RuleAttributeType | undefined;
   /** Whether it is a dynamic attribute. */
   dynamic?: true;
+  /** Whether it is a contextual attribute. */
+  contextual?: true;
   missing: boolean;
 }>;
 
@@ -151,6 +166,8 @@ type RuleDescriptionOperandItem = Readonly<{
   /** The option's label in place of its value, or the value as stored. */
   value: string | number;
   authoredLabel: boolean;
+  /** The id of the node type that `value` is the name of. */
+  nodeType?: string;
 }>;
 
 export type RuleDescriptionOperand = Readonly<{
@@ -213,6 +230,7 @@ export const RULE_PROBLEM_CODES = [
   'duplicateId',
   'missingFunction',
   'functionNotAllowed',
+  'contextualNotAllowed',
 ] as const;
 
 export type RuleProblemCode = (typeof RULE_PROBLEM_CODES)[number];
@@ -306,8 +324,16 @@ export type MissingReference = Readonly<{
 }>;
 
 /**
- * How a rule set reads the uses of functions that its function rules
- * compare: the owner's, which only the owner knows.
+ * Why a rule cannot compare a contextual attribute: what the tables of the
+ * protocol schema say of its place, or, for `notInContext`, that the rules are
+ * not about the node that it is a value of.
+ */
+export type ContextualRuleRefusal = ContextualAttributeRefusal | 'notInContext';
+
+/**
+ * How a rule set reads what its rules name by the owner's words: the uses of
+ * functions, which only the owner knows, and the contextual attributes that are
+ * in context where the rules are.
  */
 export type FunctionRuleReading = Readonly<{
   /**
@@ -343,6 +369,19 @@ export type FunctionRuleReading = Readonly<{
    * missing.
    */
   missing?: (id: string) => MissingReference | undefined;
+  /**
+   * Why a rule here cannot compare the contextual attribute that `name` names,
+   * or undefined where it can. Absent, a rule can compare every one.
+   */
+  contextualRefusal?: (name: string) => ContextualRuleRefusal | undefined;
+  /**
+   * The node types that a node can have here, by the name of its contextual
+   * attribute Node type, or undefined where that is not known, and it can have
+   * any.
+   */
+  nodeTypesOf?: (name: string) => readonly string[] | undefined;
+  /** The languages of the protocol, where they are known. */
+  languages?: readonly LocaleTag[] | undefined;
 }>;
 
 export type DescribeRuleInput = Readonly<{
@@ -649,7 +688,7 @@ export const functionRuleMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.functionHasAnswer',
     defaultMessage: 'has an answer',
     description:
-      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Node number.',
+      'Name of the comparison that a rule makes of a function’s result when it matches only if the function gives an answer, as in “Find attribute (name) has an answer”. A function is a calculation that Network Canvas provides, such as Find attribute or Number of edges.',
   },
   hasNoAnswer: {
     id: 'protocolBuilder.ruleDescription.functionHasNoAnswer',
@@ -667,7 +706,7 @@ export const functionRuleMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.functionComparison',
     defaultMessage: '{function} {comparison}',
     description:
-      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Node number” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
+      'Describes a rule that compares the result of a function, as the start of a sentence; the value that it compares with, if any, follows. function is the function with its parameters, such as “Initials (name)” or “Find attribute (name)”; comparison is how it is compared, such as “is greater than” or “has an answer”.',
   },
 });
 
@@ -859,7 +898,294 @@ const describeFunctionRule = (
   });
 };
 
+/** The contextual attribute that a rule names, or undefined for any other name. */
+export const contextualAttributeNamed = (
+  name: unknown,
+):
+  | Extract<ParsedDynamicValuePath, { kind: 'contextualAttribute' }>
+  | undefined => {
+  const parsed =
+    typeof name === 'string' ? parseDynamicValueName(name) : undefined;
+  return parsed?.kind === 'contextualAttribute' ? parsed : undefined;
+};
+
+/**
+ * Why a rule cannot compare the contextual attribute that `name` names, or
+ * undefined where it can. The one place whose rules compare no function, and so
+ * have no reading, is the filter of a side panel that lists a data file.
+ */
+export const contextualRefusalOf = (
+  name: string,
+  { functions, targets }: Pick<DescribeRuleInput, 'functions' | 'targets'>,
+): ContextualRuleRefusal | undefined =>
+  functions === undefined
+    ? targets === undefined
+      ? undefined
+      : 'notInDataFile'
+    : functions.contextualRefusal?.(name);
+
+/** What the values of a rule about a contextual attribute have to be among. */
+type ContextualValues = Readonly<{
+  /** Whether the protocol has such a node type, or such a language. */
+  exists: (value: unknown) => boolean;
+  /** Whether the node can be of that type. */
+  possible: (value: unknown) => boolean;
+}>;
+
+const contextualValuesOf = (
+  name: string,
+  codebook: Readonly<Codebook>,
+  functions: FunctionRuleReading | undefined,
+  languages: readonly LocaleTag[] | undefined,
+): ContextualValues | undefined => {
+  const attribute = contextualAttributeNamed(name)?.attribute;
+  if (attribute === 'nodeType') {
+    const possible = functions?.nodeTypesOf?.(name);
+    return {
+      exists: (value) =>
+        typeof value === 'string' && Object.hasOwn(codebook.node ?? {}, value),
+      possible: (value) =>
+        possible === undefined || possible.some((type) => type === value),
+    };
+  }
+  if (attribute === 'interviewLanguage' && languages !== undefined) {
+    return {
+      exists: (value) => languages.some((language) => language === value),
+      possible: () => true,
+    };
+  }
+  return undefined;
+};
+
+/**
+ * The values that a rule about a contextual attribute compares with and that
+ * the protocol does not have: node types, or languages.
+ */
+export const missingContextualValues = (
+  rule: RuleDraft,
+  {
+    codebook,
+    functions,
+    localization,
+  }: Pick<DescribeRuleInput, 'codebook' | 'functions' | 'localization'>,
+): (string | number)[] => {
+  const { attribute, value } = ruleDraftOptions(rule);
+  const known =
+    typeof attribute !== 'string'
+      ? undefined
+      : contextualValuesOf(
+          attribute,
+          codebook,
+          functions,
+          functions?.languages ?? localization?.locales,
+        );
+  if (known === undefined) return [];
+  return (Array.isArray(value) ? value : [value]).filter(
+    (each): each is string | number =>
+      (typeof each === 'number' || (typeof each === 'string' && each !== '')) &&
+      !known.exists(each),
+  );
+};
+
+/**
+ * A rule that compares a contextual attribute, which its name says all of: it is
+ * in no codebook, and names no node type.
+ */
+const describeContextualRule = (
+  rule: RuleDraft,
+  codebook: Readonly<Codebook>,
+  {
+    targets,
+    duplicateIds,
+    functions,
+    localization,
+    intl,
+  }: Pick<
+    DescribeRuleInput,
+    'targets' | 'duplicateIds' | 'functions' | 'localization'
+  > &
+    Readonly<{ intl: IntlShape }>,
+): RuleDescription => {
+  const problems: RuleProblem[] = [];
+  const report = (code: RuleProblemCode, message: MessageDescriptor) =>
+    problems.push({ code, message: intl.formatMessage(message) });
+  const options = ruleDraftOptions(rule);
+  const name =
+    typeof options.attribute === 'string' && options.attribute !== ''
+      ? options.attribute
+      : undefined;
+  const parsed = contextualAttributeNamed(name);
+  const definition =
+    parsed === undefined
+      ? undefined
+      : contextualAttributeDefinition(parsed.attribute);
+  const operandType =
+    parsed === undefined ? undefined : contextualOperandType(parsed.attribute);
+  const operatorId =
+    typeof options.operator === 'string' && options.operator !== ''
+      ? options.operator
+      : undefined;
+
+  const refusal =
+    name === undefined || parsed === undefined
+      ? undefined
+      : contextualRefusalOf(name, { functions, targets });
+  if (name !== undefined && parsed === undefined) {
+    report('missingAttribute', problemMessages.unknownContextualAttribute);
+  } else if (refusal !== undefined) {
+    report('contextualNotAllowed', CONTEXTUAL_REFUSAL_MESSAGES[refusal]);
+  }
+
+  const operatorValid =
+    parsed !== undefined &&
+    contextualRuleOperators(parsed.attribute).some(
+      (operator) => operator === operatorId,
+    );
+  if (parsed !== undefined && operatorId !== undefined && !operatorValid) {
+    report('invalidOperator', problemMessages.invalidOperator);
+  }
+  const values = Array.isArray(options.value) ? options.value : [options.value];
+  const known =
+    name === undefined
+      ? undefined
+      : contextualValuesOf(
+          name,
+          codebook,
+          functions,
+          functions?.languages ?? localization?.locales,
+        );
+  if (parsed !== undefined && operatorValid && operatorId !== undefined) {
+    const missing = missingContextualValues(rule, {
+      codebook,
+      functions,
+      localization,
+    });
+    if (
+      !isOperandValidForAttributeType(operatorId, operandType, options.value)
+    ) {
+      report('invalidOperand', problemMessages.invalidOperand);
+    } else if (missing.length > 0) {
+      if (parsed.attribute === 'nodeType') {
+        report('missingEntityType', problemMessages.missingNodeType);
+      } else {
+        report('missingOption', problemMessages.missingLanguage);
+      }
+    } else if (
+      known !== undefined &&
+      values.some((value) => known.exists(value) && !known.possible(value))
+    ) {
+      report('missingEntityType', problemMessages.impossibleNodeType);
+    }
+    if (
+      isFilterOperator(operatorId) &&
+      operatorsWithRegExp.has(operatorId) &&
+      typeof options.value === 'string' &&
+      options.value !== '' &&
+      !isCompilablePattern(options.value)
+    ) {
+      report('invalidPattern', problemMessages.invalidPattern);
+    }
+    if (definition?.type === 'datetime' && name !== undefined) {
+      const [dateProblem] = operandDateProblems(
+        { [name]: { name, type: 'datetime', dynamic: true } },
+        name,
+        operatorId,
+        options.value,
+      );
+      if (dateProblem !== undefined) {
+        problems.push({
+          code: 'unusableDate',
+          message: unusableDateMessage(dateProblem, intl),
+        });
+      }
+    }
+  }
+  if (!isCompleteRule(rule)) report('incomplete', problemMessages.incomplete);
+  if (typeof rule.id !== 'string') {
+    report('missingId', problemMessages.missingId);
+  } else if (duplicateIds?.has(rule.id) === true) {
+    report('duplicateId', problemMessages.duplicateId);
+  }
+
+  const attribute: RuleDescriptionAttribute | undefined =
+    name === undefined
+      ? undefined
+      : Object.freeze({
+          id: name,
+          label:
+            parsed === undefined
+              ? name
+              : contextualAttributeLabel(intl, parsed),
+          type: definition?.type,
+          contextual: true,
+          missing: parsed === undefined,
+        });
+  const entity: RuleDescriptionEntity | undefined =
+    definition === undefined
+      ? undefined
+      : definition.about === 'interview'
+        ? {
+            kind: 'interview',
+            label: intl.formatMessage(generalMessages.interviewLabel),
+            missing: false,
+          }
+        : {
+            kind: 'anyNode',
+            label: intl.formatMessage(generalMessages.anyNodeLabel),
+            missing: false,
+          };
+  const readValue = (item: string | number): RuleDescriptionOperandItem => {
+    if (typeof item !== 'string' || known?.exists(item) !== true) {
+      return storedOperand(item);
+    }
+    return parsed?.attribute === 'nodeType'
+      ? {
+          value: codebookLabel(codebook.node?.[item]?.name, item),
+          authoredLabel: false,
+          nodeType: item,
+        }
+      : { value: languageAutonym(item), authoredLabel: false };
+  };
+  const items = isPresenceOperator(operatorId)
+    ? []
+    : operandItems(options.value, readValue, intl);
+  const operand: RuleDescriptionOperand | undefined =
+    items.length === 0
+      ? undefined
+      : Object.freeze({
+          items: Object.freeze(items),
+          listType: operandListType(operatorId, operandType),
+        });
+  const operator: RuleDescriptionOperator = Object.freeze({
+    id: operatorId,
+    text: operatorText(
+      operatorId,
+      { isEgo: false, isPresenceRule: false },
+      intl,
+    ),
+  });
+  return Object.freeze({
+    target: entity?.kind === 'interview' ? 'interview' : undefined,
+    entity,
+    attribute,
+    operator,
+    operand,
+    columns: attribute !== undefined,
+    text: sentence(
+      { entity, attribute, operator, operand, isEgo: false },
+      intl,
+    ),
+    problems: Object.freeze(problems),
+  });
+};
+
 const generalMessages = defineMessages({
+  anyNodeLabel: {
+    id: 'protocolBuilder.ruleDescription.anyNodeLabel',
+    defaultMessage: 'Node',
+    description:
+      'What a rule is said to be about when it compares a contextual attribute of a node, which is a value that Network Canvas supplies, such as Node number. The rule is about a node of any node type. Reads as the subject of the rule sentence: “Node where Node number is greater than 3”. A node is one entity in the network, which may not be a person.',
+  },
   egoLabel: {
     id: 'protocolBuilder.ruleDescription.egoLabel',
     defaultMessage: 'Ego',
@@ -870,7 +1196,7 @@ const generalMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.interviewLabel',
     defaultMessage: 'Interview',
     description:
-      'What a rule about the interview itself is said to be about: it compares one of the dynamic attributes that belong to the interview rather than to a node, an edge or the participant. Reads as the subject of the rule sentence: "Interview where Household size is greater than 3".',
+      'What a rule about the interview itself is said to be about: it compares one of the attributes that belong to the interview rather than to a node, an edge or the participant. Reads as the subject of the rule sentence: "Interview where Household size is greater than 3".',
   },
   unreadableOperand: {
     id: 'protocolBuilder.ruleDescription.unreadableOperand',
@@ -975,6 +1301,15 @@ export function describeRule({
 
   if (rule.type === 'function') {
     return describeFunctionRule(rule, { functions, duplicateIds, intl });
+  }
+  if (rule.type === 'contextual') {
+    return describeContextualRule(rule, wholeCodebook ?? reachableCodebook, {
+      targets,
+      duplicateIds,
+      functions,
+      localization,
+      intl,
+    });
   }
 
   const options = ruleDraftOptions(rule);
@@ -1442,9 +1777,9 @@ function sentence(
   // here. The ego and the interview are the interface's own words.
   const subject =
     attribute === undefined
-      ? parts.entity?.kind === 'ego' || parts.entity?.kind === 'interview'
-        ? entity
-        : isolateValue(intl, entity)
+      ? parts.entity?.kind === 'node' || parts.entity?.kind === 'edge'
+        ? isolateValue(intl, entity)
+        : entity
       : intl.formatMessage(
           ruleSubjectMessage({
             isEgo: parts.isEgo,
@@ -1490,14 +1825,35 @@ const problemMessages = defineMessages({
     defaultMessage:
       'This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.',
     description:
-      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file.',
+      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Number of edges) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file.',
   },
   missingFunction: {
     id: 'protocolBuilder.ruleDescription.problemMissingFunction',
     defaultMessage:
       'This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.',
     description:
-      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted.',
+      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Number of edges) whose parameters have been deleted.',
+  },
+  unknownContextualAttribute: {
+    id: 'protocolBuilder.ruleDescription.problemUnknownContextualAttribute',
+    defaultMessage:
+      'This rule compares a value that Network Canvas does not have. Edit or delete the rule.',
+    description:
+      'Shown as an error under a list of rules when the rule should compare a contextual attribute (a value that Network Canvas supplies, such as Today’s date) but does not name one.',
+  },
+  impossibleNodeType: {
+    id: 'protocolBuilder.ruleDescription.problemImpossibleNodeType',
+    defaultMessage:
+      'This rule compares the node type with a node type that the node cannot have. Edit or delete the rule.',
+    description:
+      'Shown as an error under the rules of a case of conditional text when the rule checks whether a node is of a certain node type, but the stage never shows a node of that type there. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  missingLanguage: {
+    id: 'protocolBuilder.ruleDescription.problemMissingLanguage',
+    defaultMessage:
+      'This rule compares the interview language with a language that the protocol does not have. Edit or delete the rule.',
+    description:
+      'Shown as an error under a list of rules when the rule checks the language that the interview is shown in, and names a language that has been removed from the languages of the protocol.',
   },
   unknownTarget: {
     id: 'protocolBuilder.ruleDescription.problemUnknownTarget',
@@ -1717,7 +2073,7 @@ const FUNCTION_NOT_ALLOWED_MESSAGES = defineMessages({
     defaultMessage:
       'This rule compares the result of a function that reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Edit or delete the rule.',
     description:
-      'Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview.',
+      'Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Number of edges. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview.',
   },
   entity: {
     id: 'protocolBuilder.ruleDescription.functionReadsNoEntity',
@@ -1731,9 +2087,65 @@ const FUNCTION_NOT_ALLOWED_MESSAGES = defineMessages({
     defaultMessage:
       'This rule compares the result of a function that reads a value which is not available in this panel. Edit or delete the rule.',
     description:
-      'Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used.',
+      'Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Number of edges. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used.',
   },
 }) satisfies Record<FunctionLimit, MessageDescriptor>;
+
+/**
+ * Why a rule cannot compare a contextual attribute. The list of rules and the
+ * rule editor say the same, so each names both of the things that can be done.
+ */
+export const CONTEXTUAL_REFUSAL_MESSAGES = defineMessages({
+  aboutNode: {
+    id: 'protocolBuilder.ruleDescription.contextualAboutNode',
+    defaultMessage:
+      'This rule compares a value of one node, but skip logic is checked before any node is shown. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule of skip logic that compares a contextual attribute of a node, such as Node number. Skip logic decides whether a stage is shown. A stage is one step of an interview.',
+  },
+  sameForAll: {
+    id: 'protocolBuilder.ruleDescription.contextualSameForAll',
+    defaultMessage:
+      'This rule compares a value of the interview, which is the same for every node and edge, so it cannot filter them. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule that filters the nodes and edges of a stage, when it compares a contextual attribute of the interview, such as Today’s date.',
+  },
+  typeIsKnown: {
+    id: 'protocolBuilder.ruleDescription.contextualTypeIsKnown',
+    defaultMessage:
+      'These rules cannot compare the node type, because it is already known. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule that compares the contextual attribute Node type in a filter, where each rule about a node already names a node type, or in a definition of one node type, where every node has that type.',
+  },
+  notInDataFile: {
+    id: 'protocolBuilder.ruleDescription.contextualNotInDataFile',
+    defaultMessage:
+      'This rule compares a value that the data file does not contain. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule that filters a side panel that lists the rows of a data file, when it compares a contextual attribute (a value that Network Canvas supplies, such as Node number).',
+  },
+  notRecorded: {
+    id: 'protocolBuilder.ruleDescription.contextualNotRecorded',
+    defaultMessage:
+      'This rule compares a value that is not saved with the interview, so an export could not work it out. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule in the Label of a node type or in a dynamic attribute, when it compares the contextual attribute Interview language, which can change during the interview. An export is the file that contains the data of finished interviews. It works out the values of Labels and dynamic attributes again.',
+  },
+  sortOnly: {
+    id: 'protocolBuilder.ruleDescription.contextualSortOnly',
+    defaultMessage:
+      'This rule compares a value that only a sort rule can use. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule that compares the contextual attribute Existing order, which only the rules that sort a list can use.',
+  },
+  notInContext: {
+    id: 'protocolBuilder.ruleDescription.contextualNotInContext',
+    defaultMessage:
+      'This rule compares a value of a node that these rules are not checked against. Choose another attribute, or delete the rule.',
+    description:
+      'Shown as an error for a rule that compares a contextual attribute of a node, such as Node type, where the text or the filter that the rule belongs to does not refer to that node.',
+  },
+}) satisfies Record<ContextualRuleRefusal, MessageDescriptor>;
 
 /**
  * Why a date operand is reported, as a fact about the rule and nothing more.

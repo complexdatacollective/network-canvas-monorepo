@@ -110,7 +110,11 @@ function Harness({
   const [definitions, setDefinitions] = useState<TextDefinitions>({
     conditions: {},
     functions: {
-      [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      [NUMBER]: {
+        function: 'numberOfEdges',
+        about: 'node',
+        edgeType: FRIEND,
+      },
       [FIND]: {
         function: 'findAttribute',
         about: 'node',
@@ -152,7 +156,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses the function whose result a rule compares, such as Node number or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. The chosen function is a pill with its parameters in slots inside it, as in the rich text editor. A parameter can read a dynamic attribute, but not a label. The value of the field contains the function and its parameters, which the rule editor adds to the owner of the rule when the rule is saved.',
+          'Chooses the function whose result a rule compares, such as Number of edges or Find attribute (name), from the same groups as the Insert attribute menu, without the values that text shows. The chosen function is a pill with its parameters in slots inside it, as in the rich text editor. A parameter can read a dynamic attribute, but not a label. The value of the field contains the function and its parameters, which the rule editor adds to the owner of the rule when the rule is saved.',
       },
     },
   },
@@ -217,29 +221,6 @@ const expectOneLine = async (pill: HTMLElement) => {
 };
 
 /**
- * No function chosen yet: the list of functions. Choosing one replaces the
- * list with its pill.
- */
-export const ChoosingAFunction: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole('option', { name: /Node number/ }),
-    );
-
-    await waitFor(() =>
-      expect(canvas.getByTestId('rule-function').textContent).not.toBe(''),
-    );
-    const chosen = canvas.getByTestId('rule-function').textContent ?? '';
-    await expect(chosen).not.toBe(NUMBER);
-    await expect(canvas.getByTestId('functions').textContent).toContain(chosen);
-    await expect(
-      canvas.getByRole('button', { name: 'Change function' }),
-    ).toBeVisible();
-  },
-};
-
-/**
  * A function with parameters is its pill at once, with each parameter in a
  * slot, the first of which has the keyboard. The use is not complete until
  * every parameter is.
@@ -267,7 +248,8 @@ export const WritingParameters: Story = {
 };
 
 /**
- * Number of edges counts the edges of any type until an edge type is chosen in
+ * No function chosen yet: the list of functions. Choosing one replaces the
+ * list with its pill. Number of edges counts the edges of any type until an edge type is chosen in
  * its slot, so it is complete as soon as it is put in.
  */
 export const ChoosingAnEdgeType: Story = {
@@ -282,6 +264,12 @@ export const ChoosingAnEdgeType: Story = {
         /\{"function":"numberOfEdges","about":"node"\}\}$/,
       ),
     );
+    const chosen = canvas.getByTestId('rule-function').textContent;
+    await expect(chosen).not.toBe('');
+    await expect(chosen).not.toBe(NUMBER);
+    await expect(
+      canvas.getByRole('button', { name: 'Change function', hidden: true }),
+    ).toBeInTheDocument();
     // The menu of the first slot opens as the function is put in.
     const menu = within(
       await body.findByRole('listbox', { name: 'Choose a value' }),
@@ -351,7 +339,7 @@ export const ChangingTheFunction: Story = {
       name: 'Find a function',
     });
     await waitFor(() => expect(search).toHaveFocus());
-    await expect(canvas.getByText(/^Node number/)).toBeVisible();
+    await expect(canvas.getByText(/^Number of edges/)).toBeVisible();
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(change).toHaveFocus());
@@ -380,7 +368,7 @@ export const TheListOfFunctionsOpen: Story = {
     );
     await expect(
       await within(canvasElement.ownerDocument.body).findByRole('option', {
-        name: /Node number/,
+        name: /^Number of edges/,
       }),
     ).toBeVisible();
   },

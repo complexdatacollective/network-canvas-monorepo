@@ -81,14 +81,14 @@ const firstLetters = (from: string) => ({
   count: { number: 1 },
 });
 
-const OF_TODAY = testId('function of today');
+const OF_INTERVIEW = testId('function of the interview');
 const OF_EGO = testId('function of the ego');
 const OF_NODE = testId('function of a node');
 const OF_EDGE = testId('function of an edge');
 const EDGES_OF_NODE = testId('number of edges of a node');
 
 const FUNCTIONS: SectionDoc = {
-  [OF_TODAY]: { function: 'today' },
+  [OF_INTERVIEW]: { function: 'numberOfNodes', nodeType: PERSON },
   [OF_EGO]: firstLetters(attributeName('ego', EGO_NAME)),
   [OF_NODE]: firstLetters(attributeName('node', NAME)),
   [OF_EDGE]: firstLetters(attributeName('edge', NOTES)),
@@ -113,7 +113,7 @@ const RULES = {
   'ego': rule('ego', { attribute: EGO_NAME }),
   'ego dynamic': rule('ego', { attribute: EGO_DYNAMIC }),
   'interview': rule('interview', { attribute: WAVE }),
-  'function of today': rule('function', { function: OF_TODAY }),
+  'function of the interview': rule('function', { function: OF_INTERVIEW }),
   'function of the ego': rule('function', { function: OF_EGO }),
   'function of a node': rule('function', { function: OF_NODE }),
   'function of an edge': rule('function', { function: OF_EDGE }),
@@ -126,6 +126,20 @@ const RULES = {
   'highest of a function without it': {
     ...rule('function', {}),
     options: { function: OF_NODE, operator: 'MOST' },
+  },
+  'today': rule('contextual', { attribute: 'today' }),
+  'interview language': {
+    ...rule('contextual', {}),
+    options: {
+      attribute: 'interviewLanguage',
+      operator: 'INCLUDES',
+      value: ['en-US'],
+    },
+  },
+  'node number': rule('contextual', { attribute: 'node_number' }),
+  'node type': {
+    ...rule('contextual', {}),
+    options: { attribute: 'node_type', operator: 'EXACTLY', value: PERSON },
   },
 } as const satisfies Record<string, RuleDraft>;
 
@@ -287,7 +301,14 @@ const renderSite = (site: RuleSite) => {
   return harness;
 };
 
-const targetOf = (kind: RuleKind): string => RULES[kind].type;
+/** What the Entity control calls what a kind of rule is about. */
+const targetOf = (kind: RuleKind): string => {
+  const { type, options } = RULES[kind];
+  if (type !== 'contextual') return type;
+  return Reflect.get(options ?? {}, 'attribute') === 'node_number'
+    ? 'all node types'
+    : 'interview';
+};
 
 const SITE_NAMES = Object.keys(SITES) as RuleSite[];
 
@@ -357,26 +378,24 @@ describe('the rules of a stage', () => {
     const functions = await offeredFunctions('stageFilter');
     expect(functions).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('nodeNumber'),
         expect.stringContaining('numberOfEdges'),
         expect.stringContaining('firstLetters'),
         expect.stringContaining('add'),
       ]),
     );
     // Nothing that is the same for every node and edge.
-    expect(functions.join(' ')).not.toMatch(/numberOfNodes|today|ego/);
+    expect(functions.join(' ')).not.toMatch(
+      /numberOfNodes|nodeNumber|today|ego/,
+    );
   });
 
   it('offer in skip logic only the functions that read no node or edge', async () => {
     const functions = await offeredFunctions('skipLogic');
     expect(functions).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('numberOfNodes'),
-        expect.stringContaining('today'),
-      ]),
+      expect.arrayContaining([expect.stringContaining('numberOfNodes')]),
     );
     expect(functions.join(' ')).toContain('ego');
-    expect(functions.join(' ')).not.toMatch(/nodeNumber|numberOfEdges/);
+    expect(functions.join(' ')).not.toMatch(/nodeNumber|today|numberOfEdges/);
   });
 
   it('ask only for a node type to count the nodes, with no filter for them', async () => {

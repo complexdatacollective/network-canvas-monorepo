@@ -596,14 +596,14 @@ describe('a rule that compares the result of a function', () => {
     await within(dialog).findByRole('button', { name: 'Change function' });
     return dialog;
   };
-  const chooseNodeNumber = (user: ReturnType<typeof userEvent.setup>) =>
-    openWithFunction(user, /Node number/);
+  const chooseNumberOfEdges = (user: ReturnType<typeof userEvent.setup>) =>
+    openWithFunction(user, /^Number of edges/);
 
   it('is built by choosing the function, then the comparison and the value', async () => {
     const user = userEvent.setup();
-    const dialog = await chooseNodeNumber(user);
+    const dialog = await chooseNumberOfEdges(user);
 
-    // Node number gives a number, so the rule compares a number.
+    // Number of edges gives a number, so the rule compares a number.
     expect(await offeredOperators()).toEqual(
       expect.arrayContaining(['EXISTS', 'GREATER_THAN']),
     );
@@ -615,7 +615,9 @@ describe('a rule that compares the result of a function', () => {
     await user.type(await within(dialog).findByRole('spinbutton'), '2');
     await saveRule(user);
     const [id] = Object.keys(owned);
-    expect(owned).toEqual({ [id!]: { function: 'nodeNumber', about: 'node' } });
+    expect(owned).toEqual({
+      [id!]: { function: 'numberOfEdges', about: 'node' },
+    });
     expect(latest.rules).toEqual([
       expect.objectContaining({
         type: 'function',
@@ -628,7 +630,7 @@ describe('a rule that compares the result of a function', () => {
 
   it('compares the nodes of a type only by a function that can', async () => {
     const user = userEvent.setup();
-    const dialog = await chooseNodeNumber(user);
+    const dialog = await openWithFunction(user, /^Number of nodes/);
     expect(await offeredOperators()).not.toContain('MOST');
     expect(within(dialog).queryByText(/nodes that tie/i)).toBeNull();
 
@@ -735,7 +737,7 @@ describe('a rule that compares the result of a function', () => {
     const user = userEvent.setup();
     const { operator } = await openStored(
       user,
-      { function: 'nodeNumber', about: 'node' },
+      { function: 'numberOfNodes', nodeType: PERSON },
       { operator: 'MOST' },
     );
     await pressFinishAndClose(user);
@@ -774,7 +776,7 @@ describe('a rule that compares the result of a function', () => {
 
   it('adds the chosen function to the owner only when the rule is saved, and nothing when it is cancelled', async () => {
     const user = userEvent.setup();
-    const dialog = await chooseNodeNumber(user);
+    const dialog = await chooseNumberOfEdges(user);
     // Chosen, but kept by the rule editor until the rule is saved.
     expect(owned).toEqual({});
 
@@ -792,12 +794,12 @@ describe('a rule that compares the result of a function', () => {
 
   it('adds only the function that the saved rule compares, however often it is changed', async () => {
     const user = userEvent.setup();
-    const dialog = await chooseNodeNumber(user);
+    const dialog = await openWithFunction(user, /^Number of nodes/);
     await user.click(
       within(dialog).getByRole('button', { name: 'Change function' }),
     );
     await user.click(
-      await screen.findByRole('option', { name: /Node number/ }),
+      await screen.findByRole('option', { name: /^Number of edges/ }),
     );
     await user.selectOptions(
       await screen.findByRole('combobox', { name: /Operator/ }),

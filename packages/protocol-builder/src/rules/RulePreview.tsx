@@ -39,30 +39,48 @@ function RuleEntity({
   entity,
   codebook,
 }: CodebookProp & Readonly<{ entity: RuleDescriptionEntity }>) {
-  // A type's name, which the researcher wrote in the protocol's language, is
-  // a value of the sentence: isolated as the sentence's text isolates one, so
-  // it keeps its own direction and the words round it keep theirs. The
-  // words for the ego and the interview are the interface's own.
-  const { direction } = useAppIntl();
-  if (entity.kind === 'ego' || entity.kind === 'interview') {
+  // The words for the ego, the interview and a node of any type are the
+  // interface's own.
+  if (entity.kind !== 'node' && entity.kind !== 'edge') {
     return (
       <strong data-rule-entity={entity.kind} className="font-bold">
         {entity.label}
       </strong>
     );
   }
-  const typeId = entity.typeId ?? '';
+  return (
+    <RuleEntityType
+      kind={entity.kind}
+      typeId={entity.typeId ?? ''}
+      label={entity.label}
+      codebook={codebook}
+    />
+  );
+}
+
+/** A node type or an edge type in a rule: its glyph beside its name. */
+function RuleEntityType({
+  kind,
+  typeId,
+  label,
+  codebook,
+}: CodebookProp &
+  Readonly<{ kind: 'node' | 'edge'; typeId: string; label: string }>) {
+  // A type's name, which the researcher wrote in the protocol's language, is
+  // a value of the sentence: isolated as the sentence's text isolates one, so
+  // it keeps its own direction and the words round it keep theirs.
+  const { direction } = useAppIntl();
   return (
     // One box on the baseline of its name, so that the glyph is never on a
     // line without it.
     <span
-      data-rule-entity={entity.kind}
+      data-rule-entity={kind}
       className="inline-flex max-w-full items-baseline gap-1.5"
     >
       {/* Centred on the line of text as the pills beside it are. */}
-      <span data-rule-entity-glyph={entity.kind} className="shrink-0">
+      <span data-rule-entity-glyph={kind} className="shrink-0">
         <span className="inline-flex align-middle">
-          {entity.kind === 'edge' ? (
+          {kind === 'edge' ? (
             <EdgeTypeGlyph codebook={codebook} typeId={typeId} />
           ) : (
             <NodeTypeGlyph definition={codebook.node?.[typeId]} size="sm" />
@@ -70,9 +88,7 @@ function RuleEntity({
         </span>
       </span>
       <strong className="min-w-0 leading-tight font-bold wrap-anywhere">
-        <bdi dir={isolateDirection(entity.label, direction)}>
-          {entity.label}
-        </bdi>
+        <bdi dir={isolateDirection(label, direction)}>{label}</bdi>
       </strong>
     </span>
   );
@@ -111,7 +127,7 @@ export function RulePill({
 }
 
 function RuleAttribute({
-  attribute: { label, type, dynamic, missing },
+  attribute: { label, type, dynamic, contextual, missing },
 }: Readonly<{ attribute: RuleDescriptionAttribute }>) {
   return (
     <RulePill
@@ -119,6 +135,7 @@ function RuleAttribute({
       name={label}
       {...(type !== undefined && { kind: type })}
       {...(dynamic === true && { dynamic })}
+      {...(contextual === true && { contextual })}
       missing={missing}
     />
   );
@@ -183,7 +200,8 @@ function RuleFunction({
  * depends on the WORDS, so the list is formatted from the operands as the
  * sentence's text reads them, without their Markdown, which would otherwise
  * hide the initial sound. Each operand is drawn by its token: an option's label
- * as the Markdown that it is, and anything else exactly as it is stored.
+ * as the Markdown that it is, a node type as its glyph and name, and anything
+ * else exactly as it is stored.
  *
  * Each token is isolated from the words around it as the sentence's text
  * isolates it: its direction is the one the text isolates `reading` in, so a
@@ -192,7 +210,8 @@ function RuleFunction({
  */
 function RuleOperand({
   operand,
-}: Readonly<{ operand: RuleDescriptionOperand }>) {
+  codebook,
+}: CodebookProp & Readonly<{ operand: RuleDescriptionOperand }>) {
   const intl = useAppIntl();
   // Named as one part, because it IS one: the operand list reads the same in
   // the editor's own list and in a printable summary, whose surrounding
@@ -204,6 +223,16 @@ function RuleOperand({
         operandReadings(operand),
         (reading, index, dir) => {
           const item = operand.items[index];
+          if (item?.nodeType !== undefined) {
+            return (
+              <RuleEntityType
+                kind="node"
+                typeId={item.nodeType}
+                label={reading}
+                codebook={codebook}
+              />
+            );
+          }
           return item === undefined ? (
             reading
           ) : (
@@ -310,7 +339,9 @@ function useShortRule(
         short.compared
       ),
     ...(short.operand !== undefined && {
-      value: <RuleOperand key="value" operand={short.operand} />,
+      value: (
+        <RuleOperand key="value" operand={short.operand} codebook={codebook} />
+      ),
     }),
   });
 }
@@ -363,7 +394,9 @@ export default function RulePreview({
   );
   const short = useShortRule(description, codebook, aboutEdge);
   const value =
-    operand === undefined ? null : <RuleOperand operand={operand} />;
+    operand === undefined ? null : (
+      <RuleOperand operand={operand} codebook={codebook} />
+    );
 
   if (inColumns) {
     return (

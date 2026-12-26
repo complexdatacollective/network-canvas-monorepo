@@ -96,6 +96,11 @@ export const incompleteRulePart = (
       if (!isAnswered(options.function)) return 'function';
       return missingOperatorOrOperand(options);
     }
+    // A comparison of a contextual attribute, whose name says of what it is.
+    case 'contextual': {
+      if (!isAnswered(options.attribute)) return 'attribute';
+      return missingOperatorOrOperand(options);
+    }
     default:
       return 'target';
   }

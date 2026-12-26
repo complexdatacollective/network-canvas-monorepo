@@ -340,6 +340,12 @@ const RULE_BY_PROBLEM: Readonly<Record<RuleProblemCode, RuleDraft>> =
       type: 'function',
       options: { function: 'notAllowed', operator: 'EXISTS' },
     },
+    // A contextual attribute that is the same for every node and edge.
+    contextualNotAllowed: {
+      id: 'a',
+      type: 'contextual',
+      options: { attribute: 'today', operator: 'EXISTS' },
+    },
     // Every part the editor asks for is answered; the one part it never asks
     // for, and the protocol schema requires, is not there.
     missingId: {
@@ -365,6 +371,7 @@ const FILTER_FUNCTIONS: FunctionRuleReading = {
   label: (id) => (id === 'notAllowed' ? 'Number of nodes' : undefined),
   kind: (id) => (id === 'notAllowed' ? 'numberOfNodes' : undefined),
   refusedBy: (id) => (id === 'notAllowed' ? 'entity' : undefined),
+  contextualRefusal: () => 'sameForAll',
 };
 
 /**

@@ -2,6 +2,9 @@ import { createAppIntl, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   AllOperators,
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  contextualRuleOperators,
   type FilterOperandKind,
   FilterOperandKinds,
   type FilterOperator,
@@ -887,7 +890,37 @@ export type RuleOperatorSubject =
   | RuleAttributeType
   | 'exists'
   | 'encrypted'
-  | Readonly<{ function: FunctionKind }>;
+  | Readonly<{ function: FunctionKind }>
+  | Readonly<{ contextual: ContextualAttribute }>;
+
+/**
+ * The type that the operand of a rule about a contextual attribute is entered
+ * and read as. A categorical one is always exactly one value, such as the node
+ * type of a node, so a rule compares it as the answer to an attribute with one
+ * answer: “includes” asks whether it is any one of the values of the rule.
+ */
+export const contextualOperandType = (
+  attribute: ContextualAttribute,
+): VariableType => {
+  const { type } = contextualAttributeDefinition(attribute);
+  return type === 'categorical' ? 'ordinal' : type;
+};
+
+/**
+ * The operators offered for a contextual attribute: those that the schema
+ * accepts (`contextualRuleOperators`), less those that the protocol has no
+ * operand for, as for an attribute.
+ */
+const offeredContextualOperators = (
+  attribute: ContextualAttribute,
+): ReadonlySet<FunctionRuleOperator> =>
+  new Set(
+    contextualRuleOperators(attribute).filter(
+      (operator) =>
+        operandRequirement(contextualOperandType(attribute), operator) !==
+        undefined,
+    ),
+  );
 
 /**
  * The operators offered for the result of the function `kind`: those that the
@@ -929,9 +962,12 @@ export function operatorsForSubject(
 export function operatorsForSubject(
   subject: RuleOperatorSubject,
 ): ReadonlySet<FunctionRuleOperator> {
-  return typeof subject === 'object'
+  if (typeof subject === 'string') {
+    return OFFERED_OPERATORS.get(subject) ?? NO_OPERATORS;
+  }
+  return 'function' in subject
     ? offeredFunctionOperators(subject.function)
-    : (OFFERED_OPERATORS.get(subject) ?? NO_OPERATORS);
+    : offeredContextualOperators(subject.contextual);
 }
 
 /**

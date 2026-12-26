@@ -186,9 +186,9 @@ const targetMessages = defineMessages({
   interview: {
     id: 'protocolBuilder.ruleSet.targetInterview',
     defaultMessage:
-      'Interview - compare one of the dynamic attributes of the interview.',
+      'Interview - compare one of the attributes of the interview.',
     description:
-      'Choice offered when a researcher starts a rule: the rule compares a dynamic attribute of the interview itself, which belongs to no node, edge or participant. A dynamic attribute is a value that the codebook defines, and that is worked out during the interview from other values.',
+      'Choice offered when a researcher starts a rule: the rule compares an attribute of the interview itself, which belongs to no node, edge or participant. It is a dynamic attribute, which the codebook defines and which is worked out during the interview, or a contextual attribute, which is a value that Network Canvas supplies, such as Today’s date.',
   },
 });
 

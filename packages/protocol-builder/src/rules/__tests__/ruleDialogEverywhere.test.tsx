@@ -102,7 +102,10 @@ function CaseOfPerson({ rules }: Readonly<{ rules: readonly RuleDraft[] }>) {
         codebook,
         subject: { entity: 'node', type: PERSON },
         allowEgoRules: true,
-        ...(functionRules !== undefined && { functionRules }),
+        // The rules of a condition are at none of the sites of a stage.
+        ...(functionRules !== undefined && {
+          functionRules: { ...functionRules, site: undefined },
+        }),
       }}
       initialConditions={{ [CONDITION]: { about: 'node', rules } }}
     >
@@ -250,7 +253,7 @@ describe('the rule editor, wherever it is opened from', () => {
         .map((radio) =>
           radio.closest('label')?.textContent.replace(/ - .*$/, ''),
         );
-      expect(targets).toEqual(['Node', 'Edge', 'Ego', 'Function']);
+      expect(targets).toEqual(['Node', 'Edge', 'Ego', 'Interview', 'Function']);
     },
   );
 

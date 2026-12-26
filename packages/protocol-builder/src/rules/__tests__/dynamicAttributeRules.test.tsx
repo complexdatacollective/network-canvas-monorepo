@@ -328,6 +328,8 @@ const openEditor = async (
   };
 };
 
+const KNOWN: ReadonlySet<string> = new Set([AGE, NOTE, GROUP, ALIAS]);
+
 describe('the rule editor', () => {
   it('lists the dynamic attributes of a node type among its other attributes', async () => {
     const { user, dialog } = await openEditor(nodeRule({ attribute: AGE }));
@@ -338,9 +340,12 @@ describe('the rule editor', () => {
 
     const popup = await openAttributePicker(user, field);
     const rows = within(popup).getAllByRole('option');
-    // In the order of their names, whichever kind each is.
-    expect(rows.slice(0, 3).map((row) => row.dataset.attributeId)).toEqual([
+    // The ordinary attributes, then the dynamic ones, each in the order of their
+    // names, then the contextual ones.
+    const listed = rows.map((row) => row.dataset.attributeId);
+    expect(listed.filter((id) => id !== undefined && KNOWN.has(id))).toEqual([
       AGE,
+      NOTE,
       GROUP,
       ALIAS,
     ]);
@@ -392,7 +397,7 @@ describe('the rule editor', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Interview' }));
     await chooseAttributeById(
       user,
-      await waitFor(() => attributeField('Dynamic attribute', dialog)),
+      await waitFor(() => attributeField('Interview attribute', dialog)),
       HOUSEHOLD,
     );
     await user.selectOptions(

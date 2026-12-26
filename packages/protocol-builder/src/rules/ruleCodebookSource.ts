@@ -3,12 +3,14 @@ import { createContext, useContext } from 'react';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   type Codebook,
+  contextualRuleRefusal,
   dynamicValueNameFor,
   functionRolesRead,
   type Functions,
   networkReadThrough,
   RULE_SITES,
   ruleSiteAllowsFunction,
+  parseDynamicValueName,
   type Stage,
   type TextReadPlace,
   encryptedAnswerReadBy,
@@ -184,13 +186,23 @@ export const missingReferenceOf = (
  * (`encryptedAnswerReadBy`), whose result a rule can only check for an answer.
  * An entity whose type is not known, such as an end of an edge, can be of any
  * type. With the site of the rules, it also knows which uses a rule there
- * cannot compare.
+ * cannot compare. With the site, or else with the values that are in context, it
+ * knows which contextual attributes a rule can compare.
  */
 export const functionRuleReadingOf = (
   source: Pick<FunctionRuleSource, 'functions' | 'naming' | 'site'> &
-    Partial<Pick<FunctionRuleSource, 'codebook' | 'entities'>>,
+    Partial<
+      Pick<
+        FunctionRuleSource,
+        'codebook' | 'entities' | 'choices' | 'languages'
+      >
+    >,
 ): FunctionRuleReading => {
-  const { codebook } = source;
+  const { codebook, choices, languages } = source;
+  const contextualChoice = (name: string) =>
+    choices?.find(
+      (choice) => choice.kind === 'contextualAttribute' && choice.name === name,
+    );
   const functionUseOf = (id: string) => readOwnProperty(source.functions, id);
   const place: TextReadPlace = {
     kind: 'stage',
@@ -230,5 +242,25 @@ export const functionRuleReadingOf = (
       codebook === undefined
         ? undefined
         : missingReferenceOf(id, source.functions, codebook),
+    contextualRefusal: (name) => {
+      const parsed = parseDynamicValueName(name);
+      if (parsed?.kind !== 'contextualAttribute') return undefined;
+      if (source.site !== undefined) {
+        // A rule outside a condition is about the node that is filtered.
+        return 'role' in parsed && parsed.role !== 'node'
+          ? 'notInContext'
+          : contextualRuleRefusal(source.site, parsed.attribute);
+      }
+      if (choices === undefined) return undefined;
+      const choice = contextualChoice(name);
+      return choice === undefined ? 'notInContext' : choice.refusal;
+    },
+    nodeTypesOf: (name) => {
+      const types = contextualChoice(name)?.options ?? [];
+      return types.length === 0
+        ? undefined
+        : types.map(({ value }) => String(value));
+    },
+    ...(languages !== undefined && { languages }),
   };
 };

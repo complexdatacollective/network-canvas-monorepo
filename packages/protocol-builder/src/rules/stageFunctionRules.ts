@@ -8,6 +8,7 @@ import {
   type DynamicValueRole,
   type DynamicValueSiteContext,
   type Functions,
+  type LocaleTag,
   RULE_SITES,
   type RuleSite,
   SORT_SITES,
@@ -26,6 +27,7 @@ import {
   type DynamicValueChoice,
   dynamicValueChoices,
 } from '../localization/dynamicValueCatalog.ts';
+import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { codebookLabel } from './ruleCodebook.ts';
 import {
   functionRuleReadingOf,
@@ -187,6 +189,7 @@ const stageFunctionRules = (
   codebook: Readonly<Codebook>,
   intl: IntlShape,
   direction: 'ltr' | 'rtl',
+  languages: readonly LocaleTag[] | undefined,
 ): FunctionRuleSource | undefined => {
   if (!isSortSite(site) && RULE_SITES[site].function === 'none') {
     return undefined;
@@ -213,6 +216,7 @@ const stageFunctionRules = (
     codebook,
     functions,
     ...(!isSortSite(site) && { site }),
+    ...(languages !== undefined && { languages }),
     ...(writeDefinitions !== undefined && {
       add: (uses: Functions) =>
         writeDefinitions((current) => ({
@@ -235,12 +239,21 @@ export function useStageFunctionRules(
   const codebook = useRuleCodebook();
   const intl = useAppIntl();
   const direction = useAppDirection();
+  const languages = useProtocolLocalization()?.locales;
   return useMemo(
     () =>
       owner === null
         ? undefined
-        : stageFunctionRules(site, nodeTypes, owner, codebook, intl, direction),
-    [site, nodeTypes, owner, codebook, intl, direction],
+        : stageFunctionRules(
+            site,
+            nodeTypes,
+            owner,
+            codebook,
+            intl,
+            direction,
+            languages,
+          ),
+    [site, nodeTypes, owner, codebook, intl, direction, languages],
   );
 }
 

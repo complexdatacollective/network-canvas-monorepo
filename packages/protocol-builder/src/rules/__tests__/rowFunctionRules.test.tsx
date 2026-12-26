@@ -101,12 +101,12 @@ const openRow = async (row: keyof typeof ROWS) => {
   return { harness, dialog: await screen.findByRole('dialog') };
 };
 
-/** Makes the rule in the rule editor compare Node number, and saves it. */
-const chooseNodeNumber = async (
+/** Makes the rule in the rule editor compare Number of edges, and saves it. */
+const chooseNumberOfEdges = async (
   { user }: Pick<StageEditorHarness, 'user'>,
   editor: HTMLElement,
 ) => {
-  await chooseFunction(user, editor, /^Node number/);
+  await chooseFunction(user, editor, /^Number of edges/);
   await user.selectOptions(
     await within(editor).findByRole('combobox', { name: /Operator/ }),
     'EXISTS',
@@ -114,7 +114,7 @@ const chooseNodeNumber = async (
   await saveRule(user);
 };
 
-/** Adds a rule to the row's filter that compares the function Node number. */
+/** Adds a rule to the row's filter that compares the function Number of edges. */
 const addFunctionRule = async (
   { user }: StageEditorHarness,
   dialog: HTMLElement,
@@ -123,7 +123,7 @@ const addFunctionRule = async (
     within(dialog).getByRole('button', { name: 'Add new filter rule' }),
   );
   const editor = await findRuleEditor();
-  await chooseNodeNumber({ user }, editor);
+  await chooseNumberOfEdges({ user }, editor);
   // Kept on the stage while the dialog is still open.
   expect(functionsOfStage()).toBeDefined();
   // A second rule starts the matching on “All”.
@@ -155,7 +155,7 @@ describe.each(['panel', 'preset'] as const)(
       const [id, ...others] = Object.keys(saved?.functions ?? {});
       expect(others).toEqual([]);
       expect(saved?.functions).toEqual({
-        [id!]: { function: 'nodeNumber', about: 'node' },
+        [id!]: { function: 'numberOfEdges', about: 'node' },
       });
       expect(saved?.[ROWS[row].key]).toEqual([
         expect.objectContaining({
@@ -180,11 +180,11 @@ describe.each(['panel', 'preset'] as const)(
         within(dialog).getByRole('button', { name: /^Edit rule:/ }),
       );
       const editor = await findRuleEditor();
-      await chooseNodeNumber(harness, editor);
+      await chooseNumberOfEdges(harness, editor);
       expect(functionsOfStage()).toBeDefined();
       expect(
         await within(dialog).findByRole('button', {
-          name: 'Edit rule: Node number (function) has an answer',
+          name: 'Edit rule: Number of edges (any type) (function) has an answer',
         }),
       ).toBeInTheDocument();
       await waitFor(() =>

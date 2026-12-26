@@ -63,7 +63,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A rule, read back as a sentence: the one drawing of a rule wherever one is shown, such as skip logic, a filter, a case of conditional text, and the printable summary. An attribute or a function is its pill, a node type or an edge type has its glyph, and each value is a token. Where the reader knows which entity a rule is about, the entity can be left out.',
+          'A rule, read back as a sentence: the one drawing of a rule wherever one is shown, such as skip logic, a filter, a case of conditional text, and the printable summary. An attribute or a function is its pill, a contextual attribute has its mark, a node type or an edge type has its glyph, and each value is a token. Where the reader knows which entity a rule is about, the entity can be left out.',
       },
     },
   },
@@ -86,6 +86,11 @@ export const InFull: Story = {
     await expect(severalValues).toHaveTextContent(
       'Person where hobbies includes Music and Team sports, such as football or netball',
     );
+    await expect(
+      example(canvasElement, 'The node type of a node').querySelector(
+        '[data-rule-part="operand"] [data-rule-entity-glyph="node"]',
+      ),
+    ).toBeVisible();
     await expect(
       example(canvasElement, 'An attribute of an edge').querySelector(
         '[data-rule-entity-glyph="edge"] svg',
