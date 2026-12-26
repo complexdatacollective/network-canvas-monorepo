@@ -109,9 +109,12 @@ export default function StageSectionOutlineItem({
     >
       <StatusIcon
         aria-hidden
-        className={cx('size-4 shrink-0', presentation.className)}
+        className={cx(
+          'mt-0.5 size-4 shrink-0 self-start',
+          presentation.className,
+        )}
       />
-      <span className="truncate">{section.title}</span>
+      <span className="min-w-0 wrap-anywhere">{section.title}</span>
       {/*
         The status, and — when the problem is one only the schema can see —
         what it is. A dangling resource reference has no field showing a
