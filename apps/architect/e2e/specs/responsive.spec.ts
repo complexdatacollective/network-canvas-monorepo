@@ -803,6 +803,25 @@ async function readNameControlMetrics(page: Page) {
   });
 }
 
+/**
+ * The path begins on the screen, with the button that adds a stage before the
+ * first one. At phone width the banner that offers to install Architect takes
+ * 195 pixels, so the first card is a few pixels below the screen, as it was in
+ * the timeline before the map. At the other widths the card has to be on the
+ * screen too. That is tight: its top is at y=710 of 720 at desktop width, so a
+ * name with one more line fails here.
+ */
+async function expectStagesOnScreen(
+  page: Page,
+  viewport: (typeof NAME_VIEWPORTS)[number]['name'],
+) {
+  const map = new StagesMap(page);
+  await expect(map.addAtStart()).toBeInViewport();
+  if (viewport !== 'phone') {
+    await expect(map.card('Information 1')).toBeInViewport();
+  }
+}
+
 function expectNameWithinBound(metrics: {
   offsetHeight: number;
   lineHeight: number;
@@ -829,11 +848,7 @@ for (const viewport of NAME_VIEWPORTS) {
     // this. `toBeInViewport` compares against the real viewport; `offsetTop`
     // would not — this app scrolls inside a container, so an
     // offset-parent-relative number can be small while the list is off screen.
-    // This assertion is genuinely tight: a four-line bound instead of three put
-    // the stage at y=726 and failed here.
-    await expect(
-      new StagesMap(architectPage).card('Information 1'),
-    ).toBeInViewport();
+    await expectStagesOnScreen(architectPage, viewport.name);
 
     const metrics = await readNameControlMetrics(architectPage);
 
@@ -877,9 +892,7 @@ for (const viewport of NAME_VIEWPORTS) {
     expect(metrics.scrollHeight).toBeGreaterThan(metrics.offsetHeight);
     expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
     expectNameWithinBound(metrics);
-    await expect(
-      new StagesMap(architectPage).card('Information 1'),
-    ).toBeInViewport();
+    await expectStagesOnScreen(architectPage, viewport.name);
     expectNoHorizontalOverflow(await readScrollMetrics(architectPage));
   });
 

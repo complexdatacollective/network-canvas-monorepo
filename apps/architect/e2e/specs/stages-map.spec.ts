@@ -4,6 +4,7 @@ import {
   readAnnouncements,
   recordAnnouncements,
 } from '@codaco/e2e-helpers/announcements';
+import { withSuppliedWording } from '@codaco/interview/supplied-wording';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
@@ -421,9 +422,14 @@ test('deletes a stage after asking, and restores it through Undo', async ({
   await map.expectStages(remaining);
 
   await new Toolbar(architectPage).undo();
+  // A change stores only the wording that the researcher has changed, so the
+  // wording that Network Canvas supplies is written out on both sides.
   await expect
-    .poll(async () => (await readProtocolJson(architectPage)).stages)
-    .toEqual(before.stages);
+    .poll(
+      async () =>
+        withSuppliedWording(await readProtocolJson(architectPage)).stages,
+    )
+    .toEqual(withSuppliedWording(before).stages);
   await map.expectStages(labels);
 });
 

@@ -148,7 +148,8 @@ test('authors an Information stage in Spanish and previews it in the protocol’
 }) => {
   await seed(emptyProtocol(), { name: 'Research_Name_Á1' });
   await gotoProtocol(page);
-  await page.getByRole('button', { name: 'Añadir nueva etapa' }).click();
+  // The name of this button is only for screen readers, so it is in English.
+  await new StagesMap(page).addAtStart().press('Enter');
   await page.getByRole('button', { name: 'Información', exact: true }).click();
   await expect(
     page.getByRole('textbox', { name: 'Nombre de la etapa' }),
