@@ -17,7 +17,6 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Spinner from '@codaco/fresco-ui/Spinner';
@@ -33,6 +32,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { variableTypeLabel } from '../codebook/variableTypeLabels.ts';
+import ExternalLink from '../display/ExternalLink.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
 import {
@@ -347,14 +347,9 @@ const SUBSECTION_HEADING_CLASSES =
  */
 const firstAttributeTags = {
   docs: (chunks: ReactNode) => (
-    <NativeLink
-      key="docs"
-      href={protocolAuthoringLinks.attributeNaming}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.attributeNaming}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
 };
 

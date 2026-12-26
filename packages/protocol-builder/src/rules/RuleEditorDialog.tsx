@@ -18,7 +18,6 @@ import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import {
   type Codebook,
@@ -28,6 +27,7 @@ import {
 } from '@codaco/protocol-validation';
 import { isRecord } from '@codaco/shared-consts';
 
+import ExternalLink from '../display/ExternalLink.tsx';
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
 import { readsEditedReason } from '../fields/dynamicText/entityGroups.ts';
 import {
@@ -2381,44 +2381,24 @@ export default function RuleEditorDialog({
  */
 const descriptionTags = {
   skipLogic: (chunks: ReactNode) => (
-    <NativeLink
-      key="skipLogic"
-      href={protocolAuthoringLinks.skipLogic}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.skipLogic}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
   networkFiltering: (chunks: ReactNode) => (
-    <NativeLink
-      key="networkFiltering"
-      href={protocolAuthoringLinks.networkFiltering}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.networkFiltering}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
   conditionalText: (chunks: ReactNode) => (
-    <NativeLink
-      key="conditionalText"
-      href={protocolAuthoringLinks.conditionalText}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.conditionalText}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
   dynamicAttributes: (chunks: ReactNode) => (
-    <NativeLink
-      key="dynamicAttributes"
-      href={protocolAuthoringLinks.dynamicAttributes}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.dynamicAttributes}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
 };
 

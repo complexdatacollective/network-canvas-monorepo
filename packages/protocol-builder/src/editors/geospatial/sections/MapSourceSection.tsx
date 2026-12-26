@@ -4,8 +4,8 @@ import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 
+import ExternalLink from '../../../display/ExternalLink.tsx';
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import FeaturePropertyField from '../../../fields/geospatial/FeaturePropertyField.tsx';
 import { geospatialMessages } from '../../../fields/geospatial/geospatialMessages.ts';
@@ -45,14 +45,9 @@ const LAYER_STILL_READING = createMessageError(
  */
 const DOCUMENTATION_LINK = Object.freeze({
   ExternalLink: (chunks: ReactNode) => (
-    <NativeLink
-      key="documentation"
-      href={interfaceDocumentationUrl('geospatial')}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={interfaceDocumentationUrl('geospatial')}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
 });
 

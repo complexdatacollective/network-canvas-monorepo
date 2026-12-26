@@ -4,10 +4,10 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
+import ExternalLink from '../display/ExternalLink.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { CodebookDefinitionSectionProps } from './codebookDefinitionSections.ts';
@@ -66,14 +66,9 @@ const messages = defineMessages({
 /** The link to the documentation article about dynamic attributes. */
 const descriptionTags = {
   docs: (chunks: ReactNode) => (
-    <NativeLink
-      key="docs"
-      href={protocolAuthoringLinks.dynamicAttributes}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <ExternalLink href={protocolAuthoringLinks.dynamicAttributes}>
       {chunks}
-    </NativeLink>
+    </ExternalLink>
   ),
 };
 

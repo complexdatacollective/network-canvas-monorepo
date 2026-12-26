@@ -11,8 +11,8 @@ import ToggleField, {
   type ToggleFieldProps,
 } from '@codaco/fresco-ui/form/fields/ToggleField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 
+import ExternalLink from '../../display/ExternalLink.tsx';
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
 import { IntegerFieldControl } from '../../fields/IntegerField.tsx';
 import { REQUIRED } from '../../form/requiredField.ts';
@@ -142,14 +142,9 @@ const messages = defineMessages({
  * arrow returning JSX is a component defined during render.
  */
 const renderResponsiveSvgLink = (chunks: ReactNode) => (
-  <NativeLink
-    key="responsiveSvgBackgrounds"
-    href={protocolAuthoringLinks.responsiveSvgBackgrounds}
-    target="_blank"
-    rel="noopener noreferrer"
-  >
+  <ExternalLink href={protocolAuthoringLinks.responsiveSvgBackgrounds}>
     {chunks}
-  </NativeLink>
+  </ExternalLink>
 );
 
 /**
