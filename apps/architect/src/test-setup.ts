@@ -190,6 +190,14 @@ if (!Reflect.has(document, 'elementFromPoint')) {
   document.elementFromPoint = () => null;
 }
 
+// jsdom has no fonts to load. The map of the stages is drawn once they are ready.
+if (!Reflect.has(document, 'fonts')) {
+  Object.defineProperty(document, 'fonts', {
+    configurable: true,
+    value: { ready: Promise.resolve() },
+  });
+}
+
 vi.mock('@codaco/fresco-ui/dialogs/useDialog', () => ({
   default: () => dialogMocks,
 }));

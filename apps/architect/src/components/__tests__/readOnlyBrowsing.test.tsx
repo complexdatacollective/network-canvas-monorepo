@@ -65,8 +65,12 @@ const ALLOWED: readonly AllowedControl[] = [
     name: /./,
     within: { role: 'navigation', name: /^breadcrumb$/i },
   },
-  // Stages: opening a stage opens its editor, which is read-only too.
-  { role: 'button', name: /^view stage \d+:/i },
+  // Stages: opens a stage, whose editor is read-only too, or its menu.
+  {
+    role: 'button',
+    name: /^(?!add a stage)/i,
+    within: { role: 'region', name: /^map of the stages$/i },
+  },
   { role: 'button', name: /^how to get a mapbox token$/i },
   // Dismissing the note about missing translations is remembered by the app,
   // not written to the protocol.

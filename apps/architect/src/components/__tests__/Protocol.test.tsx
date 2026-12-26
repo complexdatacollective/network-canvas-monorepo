@@ -14,7 +14,7 @@ import { getProtocol } from '~/selectors/protocol';
 
 import Protocol from '../Protocol';
 
-vi.mock('~/components/Timeline', () => ({
+vi.mock('../ProtocolStages', () => ({
   default: () => null,
 }));
 

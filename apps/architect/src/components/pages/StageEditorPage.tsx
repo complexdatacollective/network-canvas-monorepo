@@ -68,14 +68,14 @@ const messages = defineMessages({
     id: 'architect.stageEditor.stageEditor.stageNotFound',
     defaultMessage: 'Stage not found',
     description:
-      'Title of the info dialog shown when the researcher opens the address of a timeline stage that no longer exists in the protocol.',
+      'Title of the info dialog shown when the researcher opens the address of a stage that no longer exists in the protocol.',
   },
   thatStageNoLongerExistsIt: {
     id: 'architect.stageEditor.stageEditor.thatStageNoLongerExistsIt',
     defaultMessage:
       'That stage no longer exists. It may have been deleted. Returning you to the protocol overview.',
     description:
-      'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview (the timeline).',
+      'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview.',
   },
   oK: {
     id: 'architect.stageEditor.stageEditor.oK',
@@ -92,13 +92,13 @@ const messages = defineMessages({
     id: 'architect.stageEditor.stageEditor.discardChangesAndLeave',
     defaultMessage: 'Discard Changes and Leave',
     description:
-      'Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the timeline.',
+      'Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the Stages page.',
   },
   newStage: {
     id: 'architect.final.components.StageEditor.StageEditor.newStage',
     defaultMessage: 'New stage',
     description:
-      'Name used for a timeline stage that is being created and has not been given a label yet. Shown in the stage editor navigation bar and as the page heading.',
+      'Name used for a stage that is being created and has not been given a label yet. Shown in the stage editor navigation bar and as the page heading.',
   },
 });
 

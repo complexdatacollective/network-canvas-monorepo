@@ -65,8 +65,6 @@
 @layer theme {
   :root {
     --rules-assert: oklch(var(--sea-green));
-    --timeline: oklch(var(--neon-coral));
-    --timeline-contrast: oklch(var(--white));
     --sortable-contrast: oklch(var(--white));
     --action: oklch(var(--sea-green));
     --active: oklch(var(--sea-green));
@@ -78,8 +76,6 @@
 
 @theme inline {
   --color-rules-assert: var(--rules-assert);
-  --color-timeline: var(--timeline);
-  --color-timeline-contrast: var(--timeline-contrast);
   --color-sortable-contrast: var(--sortable-contrast);
   --color-action: var(--action);
   --color-active: var(--active);

@@ -4,8 +4,8 @@ import ProtocolDetailsCard from '@codaco/protocol-builder/details/ProtocolDetail
 import { useEditorProtocol } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { useRunOnce } from '~/hooks/useRunOnce';
 
+import ProtocolStages from './ProtocolStages';
 import { routeFocusTargetProps } from './RouteFocus';
-import Timeline from './Timeline';
 
 const Protocol = () => {
   const isFirstMount = useRunOnce('protocol-summary-entrance');
@@ -14,7 +14,7 @@ const Protocol = () => {
     <div className="mt-10 flex flex-col items-center">
       {/*
        * This route's visible identity is the editable protocol card and the
-       * stage timeline, neither of which is a heading — so the page carried no
+       * map of the stages, neither of which is a heading — so the page carried no
        * `<h1>` at all, and a keyboard user arriving from a stage editor or a
        * breadcrumb had nothing to land on but the top of the document. Named
        * after this route's own nav item.
@@ -38,7 +38,7 @@ const Protocol = () => {
         }
         animateEntrance={isFirstMount}
       />
-      <Timeline />
+      <ProtocolStages />
     </div>
   );
 };

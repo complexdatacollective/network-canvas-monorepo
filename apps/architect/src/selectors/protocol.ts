@@ -1,7 +1,5 @@
-import { createSelector } from '@reduxjs/toolkit';
 import { find, findIndex } from 'es-toolkit/compat';
 
-import { getIllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import { type Asset } from '@codaco/protocol-validation';
 import { canRedo, canUndo } from '~/ducks/middleware/timeline';
 import type { RootState } from '~/ducks/modules/root';
@@ -52,39 +50,6 @@ export const getCodebook = (state: RootState) => {
   const protocol = getProtocol(state);
   return protocol?.codebook || null;
 };
-
-export const getStageList = createSelector([getProtocol], (protocol) => {
-  const stages = protocol ? protocol.stages : [];
-
-  return stages.map((stage) => ({
-    id: stage.id,
-    type: stage.type,
-    label: stage.label,
-    // A narrative stage is filtered preset by preset rather than as a whole.
-    hasFilter:
-      stage.type === 'Narrative'
-        ? stage.presets.some((preset) => !!preset.filter)
-        : 'filter' in stage
-          ? !!stage.filter
-          : false,
-    hasSkipLogic: !!stage.skipLogic,
-    skipLogic: stage.skipLogic
-      ? { destination: stage.skipLogic.destination }
-      : undefined,
-  }));
-});
-
-/** How the illustration of each stage should look, by the stage's id. */
-export const getStageIllustrationSettings = createSelector(
-  [getProtocol],
-  (protocol) =>
-    new Map(
-      protocol?.stages.map((stage) => [
-        stage.id,
-        getIllustrationSettings(stage, protocol),
-      ]),
-    ),
-);
 
 export const getStage = (state: RootState, id: string) => {
   const protocol = getProtocol(state);
