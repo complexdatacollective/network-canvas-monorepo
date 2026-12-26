@@ -199,10 +199,10 @@ function translationCell(
   page: Page,
   row: string,
   language: string,
-  stage = 1,
+  stage = 'Welcome',
 ): Locator {
   return translationTable(page).getByRole('textbox', {
-    name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
+    name: new RegExp(`^Stage · ${stage} · .*\\b${row} ${language}$`),
   });
 }
 
@@ -211,10 +211,10 @@ function closedTranslationCell(
   page: Page,
   row: string,
   language: string,
-  stage = 1,
+  stage = 'Welcome',
 ): Locator {
   return translationTable(page).getByRole('button', {
-    name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
+    name: new RegExp(`^Stage · ${stage} · .*\\b${row} ${language}$`),
   });
 }
 
