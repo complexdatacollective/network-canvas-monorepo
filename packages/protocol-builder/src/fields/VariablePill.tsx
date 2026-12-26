@@ -613,7 +613,16 @@ export const variablePillFrameSpec = (
     },
     [
       'span',
-      { class: cx(classes.body, 'overflow-visible') },
+      {
+        class: cx(
+          classes.body,
+          'overflow-visible',
+          // The pill has only a least height, which the body stretches to
+          // fill. A height of 100% would be that of the name alone, and the
+          // pill's accent would show below it.
+          props.size === 'md' && 'h-auto',
+        ),
+      },
       [
         'span',
         {
