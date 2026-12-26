@@ -16,13 +16,15 @@ import { EditorHostProvider } from '../host/EditorHostProvider.tsx';
 import type { ItemHandlers } from '../stagesMap/itemHandlers.ts';
 import { layOut } from '../stagesMap/layout.ts';
 import {
-  type MapDecision,
+  type MapItem,
   mapItems,
+  type MapSkipLogic,
   type MapStage,
 } from '../stagesMap/mapItems.ts';
 import { useCardMetrics } from '../stagesMap/mapMetrics.ts';
 import SkipDecision, { PathLabel } from '../stagesMap/SkipDecision.tsx';
 import StageCard from '../stagesMap/StageCard.tsx';
+import StageGroup from '../stagesMap/StageGroup.tsx';
 import { useMapText } from '../stagesMap/useMapText.ts';
 
 export const sampleProtocol = CurrentProtocolSchema.parse(sample);
@@ -37,14 +39,23 @@ export const protocolOf = (...names: readonly string[]): CurrentProtocol => ({
   }),
 });
 
-/** What the map works out for a protocol before it draws anything. */
-export const useMapParts = (protocol: CurrentProtocol, isPhone = false) => {
+/** What the map works out for these items before it draws anything. */
+export const useItemParts = (
+  protocol: CurrentProtocol,
+  items: readonly MapItem[],
+  isPhone = false,
+) => {
   const direction = useDirection();
-  const items = useMemo(() => mapItems(protocol), [protocol]);
   const text = useMapText(protocol, items);
   const { metrics, hasFonts } = useCardMetrics(items, text, isPhone, direction);
   const drawing = useMemo(() => layOut(items, metrics), [items, metrics]);
   return { items, text, metrics, hasFonts, drawing };
+};
+
+/** The same for the items that the map draws for a protocol. */
+export const useMapParts = (protocol: CurrentProtocol, isPhone = false) => {
+  const items = useMemo(() => mapItems(protocol), [protocol]);
+  return useItemParts(protocol, items, isPhone);
 };
 
 export type MapParts = ReturnType<typeof useMapParts>;
@@ -58,12 +69,12 @@ export const stageIn = ({ items }: MapParts, name: string): MapStage => {
 };
 
 /** The skip logic of the stage with this name. */
-export const decisionIn = (parts: MapParts, name: string): MapDecision => {
+export const decisionIn = (parts: MapParts, name: string): MapSkipLogic => {
   const { id } = stageIn(parts, name);
   const decision = parts.items.find(
     (item) => item.kind === 'decision' && item.guards === id,
   );
-  if (decision?.kind !== 'decision') {
+  if (decision?.kind !== 'decision' || decision.guards === undefined) {
     throw new Error(`“${name}” has no skip logic`);
   }
   return decision;
@@ -136,7 +147,7 @@ export const MapPiece = ({
   );
 };
 
-/** The stages, the skip logic and the names of the paths of a protocol. */
+/** The stages, the groups, the decision points and the names of the paths. */
 export const MapItems = ({
   parts: { drawing, metrics, text },
   handlers,
@@ -150,7 +161,17 @@ export const MapItems = ({
   <>
     {drawing.nodes.map((node) => {
       const { item } = node;
-      if (item.kind === 'group') return null;
+      if (item.kind === 'group') {
+        return (
+          <StageGroup
+            key={node.id}
+            node={node}
+            group={item}
+            metrics={metrics}
+            text={text}
+          />
+        );
+      }
       return item.kind === 'stage' ? (
         <StageCard
           key={node.id}
@@ -172,7 +193,7 @@ export const MapItems = ({
           text={text}
           isTabStop={false}
           isMenuOpen={false}
-          isMoving={item.guards === movingId}
+          isMoving={item.guards !== undefined && item.guards === movingId}
           handlers={handlers}
         />
       );

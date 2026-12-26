@@ -3,9 +3,8 @@ import { Plus } from 'lucide-react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import { addKey } from './mapElements.ts';
 import type { InsertSpot } from './spots.ts';
-
-export const addKey = (edgeId: string) => `add:${edgeId}`;
 
 /** The button on a line that adds a stage there. It is shown while the pointer
  * is on the line, and when it has the focus. */

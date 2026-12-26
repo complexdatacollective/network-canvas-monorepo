@@ -1,7 +1,7 @@
 import { memo } from 'react';
 
-import { addKey } from './AddStageButton.tsx';
 import { linePath, type MapDrawing } from './layout.ts';
+import { addKey } from './mapElements.ts';
 
 type MapLinesProps = Readonly<{
   drawing: MapDrawing;

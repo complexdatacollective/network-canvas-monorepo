@@ -13375,6 +13375,18 @@
     "defaultMessage": "Ineligible",
     "description": "Shown on the map for a stage that ends the interview: the participant is recorded as not eligible for the study."
   },
+  "protocolBuilder.stagesMap.leadsTo": {
+    "defaultMessage": "“{path}” leads to “{destination}”.",
+    "description": "Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”. destination is the name of the stage, group or decision point that the path leads to."
+  },
+  "protocolBuilder.stagesMap.leadsToEnd": {
+    "defaultMessage": "“{path}” leads to the end of the interview.",
+    "description": "Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”."
+  },
+  "protocolBuilder.stagesMap.leadsToGroupEnd": {
+    "defaultMessage": "“{path}” leads to the end of the group “{group}”.",
+    "description": "Describes a path that leaves a decision point on the map of the stages. path is the name of the path, such as “Under 18”. group is the name of the group of stages that contains the decision point."
+  },
   "protocolBuilder.stagesMap.moving": {
     "defaultMessage": "Moving “{stage}”. Choose a place on the path.",
     "description": "Shown above the map while a stage is moved with the keyboard. stage is the name of the stage."
@@ -13398,6 +13410,10 @@
   "protocolBuilder.stagesMap.otherwiseEnds": {
     "defaultMessage": "Otherwise, skips to the end of the interview.",
     "description": "Describes the path on the map of the stages that is taken when the rules of the skip logic do not apply and there is no stage after it."
+  },
+  "protocolBuilder.stagesMap.otherwiseGroupEnd": {
+    "defaultMessage": "Otherwise, continues to the end of the group “{group}”.",
+    "description": "Describes the path that is taken from a decision point on the map of the stages when no other path applies. group is the name of the group of stages that contains the decision point."
   },
   "protocolBuilder.stagesMap.otherwiseSkips": {
     "defaultMessage": "Otherwise, skips to “{stage}”.",
@@ -13430,6 +13446,10 @@
   "protocolBuilder.stagesMap.skipsWhen": {
     "defaultMessage": "Skips to “{stage}” when {condition}.",
     "description": "Describes a path on the map of the stages. stage is the name of the stage that the path leads to. condition is one or more rules, such as “Age is less than 18”."
+  },
+  "protocolBuilder.stagesMap.stageCount": {
+    "defaultMessage": "{count, plural, one {# stage} other {# stages}}",
+    "description": "Shown on the map of the stages beside the name of a group. count is the number of stages in the group."
   },
   "protocolBuilder.stagesMap.terminated": {
     "defaultMessage": "Ended early",

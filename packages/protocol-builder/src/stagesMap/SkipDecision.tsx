@@ -15,7 +15,7 @@ import {
   type MapNode,
   type MapPoint,
 } from './layout.ts';
-import type { MapDecision } from './mapItems.ts';
+import { isOtherwise, type MapDecision } from './mapItems.ts';
 import {
   type CardMetrics,
   FAR_LINE_HEIGHT,
@@ -58,7 +58,8 @@ type SkipDecisionProps = Readonly<{
   handlers: ItemHandlers;
 }>;
 
-/** The point before a stage with skip logic, where the path divides. */
+/** A decision point, where the path divides. The skip logic of a stage is one
+ * before the stage. */
 function SkipDecision({
   node,
   decision,
@@ -73,7 +74,14 @@ function SkipDecision({
   const descriptionId = useId();
   const { width, height } = node;
   const outline = hexagon(width, height);
-  const name = text.nameOf(decision);
+  const name =
+    decision.guards === undefined ? (
+      <span lang={text.lang} dir="auto" className="text-match-parent block">
+        {decision.label}
+      </span>
+    ) : (
+      text.nameOf(decision)
+    );
   return (
     <div
       data-map-key={id}
@@ -158,7 +166,7 @@ function SkipDecision({
       <span id={descriptionId} hidden>
         {text.descriptionOf(decision)}
       </span>
-      {!isMoving && (
+      {!isMoving && decision.guards !== undefined && (
         <MoreButton
           label={`More actions for the skip logic of “${text.nameOfStage(decision.guards)}”`}
           isTabStop={isTabStop}
@@ -194,7 +202,7 @@ export const PathLabel = memo(function PathLabel({
   const descriptionId = useId();
   const look = () => {
     if (isLit) return 'bg-primary text-primary-contrast ring-primary ring-2';
-    return link.when === undefined
+    return isOtherwise(decision, link)
       ? 'bg-surface text-text ring-text/35 ring-1'
       : 'bg-surface text-text ring-accent ring-2';
   };
@@ -218,7 +226,13 @@ export const PathLabel = memo(function PathLabel({
             )}
             style={{ left: x, top: y, width, height }}
           >
-            {text.pathNameOf(decision, link)}
+            {link.name === undefined ? (
+              text.pathNameOf(decision, link)
+            ) : (
+              <span lang={text.lang} dir="auto" className="text-match-parent">
+                {link.name}
+              </span>
+            )}
           </button>
         }
       />

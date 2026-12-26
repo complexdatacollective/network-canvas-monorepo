@@ -1,4 +1,10 @@
-import type { MapDecision, MapGroup, MapItem, MapLink } from './mapItems.ts';
+import {
+  type MapDecision,
+  type MapGroup,
+  type MapItem,
+  type MapLink,
+  targetOf,
+} from './mapItems.ts';
 
 export type MapPoint = readonly [x: number, y: number];
 
@@ -131,16 +137,6 @@ type Branch = {
 /** `item` must start after the end of `after`, with `room` between them. */
 type Clearance = Readonly<{ item: string; after: string; room: number }>;
 
-/** The id of the item that a link leads to, if there is one. */
-const targetOf = (
-  items: readonly MapItem[],
-  position: number,
-  { to }: MapLink,
-): string | undefined =>
-  to === 'next'
-    ? items[position + 1]?.id
-    : items.find(({ id }) => id === to)?.id;
-
 const middle = (from: Along, till: Along, across: Across): RawPoint => [
   (from + till) / 2,
   across,
@@ -158,12 +154,11 @@ const sequence = (
   }
   const END = `${group?.id ?? 'interview'}:end`;
   const byId = new Map(items.map((item) => [item.id, item]));
-  const positions = new Map(items.map(({ id }, position) => [id, position]));
   const targets = new Map(
     items.map((item, position) => [
       item.id,
       item.links.map((link) => {
-        const id = targetOf(items, position, link);
+        const id = targetOf(items, position, link)?.id;
         return id === undefined && group !== null ? END : id;
       }),
     ]),
@@ -194,6 +189,13 @@ const sequence = (
     }
   }
   layers.set(END, Math.max(...items.map(({ id }) => layer(id))) + 1);
+
+  /** Whether the default path has ended before an item, so that a line to the
+   * item can cross from the other side. */
+  const isPathOver = (id: string) =>
+    [...main].every(
+      (one) => one === END || (onward(one) !== END && layer(one) < layer(id)),
+    );
 
   // One branch for each outcome that has a target. A branch that starts inside
   // another branch opens away from the default path.
@@ -234,7 +236,9 @@ const sequence = (
         ).length;
       const wish: Side = index % 2 === 1 ? 1 : -1;
       const other: Side = wish === 1 ? -1 : 1;
-      const home = owners.get(into ?? decision.id);
+      const home = owners.get(
+        into === undefined || isPathOver(into) ? decision.id : into,
+      );
       const branch: Branch = {
         decision,
         link,
@@ -259,6 +263,18 @@ const sequence = (
     branches.filter(
       (branch) => (branch.end ?? branch.into) === id && branch.side === side,
     );
+
+  /** The items that a line reaches from the other side of the default path. */
+  const crossed = new Set(
+    branches.flatMap(({ into, side }) =>
+      into !== undefined && owners.get(into)?.side !== side ? [into] : [],
+    ),
+  );
+  // Such an item is below the whole default path, so it is placed after it.
+  const placing =
+    crossed.size === 0
+      ? items
+      : items.toSorted((one, two) => layer(one.id) - layer(two.id));
 
   // Sizes. A group contains its own drawing below its heading.
   const inner = new Map<string, Raw>();
@@ -334,7 +350,7 @@ const sequence = (
           SPACE.tail;
   };
   let previous = -SPACE.gap;
-  for (const id of [...items.map((item) => item.id), END]) {
+  for (const id of [...placing.map((item) => item.id), END]) {
     const reached = (incoming.get(id) ?? []).filter(({ item }) =>
       starts.has(item.id),
     );
@@ -346,6 +362,9 @@ const sequence = (
       ...clearances.flatMap(({ item, after, room }) =>
         item === id ? [finish(after) + room] : [],
       ),
+      ...(crossed.has(id)
+        ? [...main].map((one) => (one === END ? 0 : finish(one) + SPACE.gap))
+        : []),
     );
     starts.set(id, along);
     if (id !== END) previous = finish(id);
@@ -421,7 +440,9 @@ const sequence = (
       const ready = waiting.findIndex(({ decision, into }) =>
         [decision.id, into].every((id) => {
           const owner = id === undefined ? undefined : owners.get(id);
-          return owner === undefined || placed.has(owner);
+          return (
+            owner === undefined || owner.side !== side || placed.has(owner)
+          );
         }),
       );
       const [branch] = waiting.splice(Math.max(ready, 0), 1);
@@ -635,7 +656,8 @@ const sequence = (
   // nearer to the path. The later of the two items then moves along the path,
   // and the drawing is made again.
   const more: Clearance[] = [];
-  const order = (id: string) => positions.get(id) ?? items.length;
+  const places = new Map(placing.map(({ id }, place) => [id, place]));
+  const order = (id: string) => places.get(id) ?? items.length;
   const separate = (one: string, two: string, room: number = SPACE.gap) => {
     const [after, item] = order(one) < order(two) ? [one, two] : [two, one];
     const isKnown = [...clearances, ...more].some(
@@ -689,7 +711,7 @@ const sequence = (
     ]),
   ];
   const result: Raw = {
-    nodes: [...nodes],
+    nodes: [],
     edges: [...edges],
     joins: branches
       .filter(({ end }) => end === END)
@@ -702,7 +724,9 @@ const sequence = (
     before: -Math.min(...sides.map(([low]) => low)),
     after: Math.max(...sides.map(([, high]) => high)),
   };
+  // The contents of a group come after it, and before the item that follows it.
   for (const node of nodes) {
+    result.nodes.push(node);
     const raw = inner.get(node.id);
     if (raw !== undefined && node.item.kind === 'group') {
       addContents(result, node, node.item, raw, metrics.headingHeight);
