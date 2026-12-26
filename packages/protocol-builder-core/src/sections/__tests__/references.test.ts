@@ -208,6 +208,67 @@ describe('deleting a node type that a stage is about', () => {
       expect.objectContaining({ nodeTypes: [PLACE] }),
     ]);
   });
+
+  it('takes it out of the rules and sort rules about the contextual attribute Node type', () => {
+    const THIRD = crypto.randomUUID();
+    const nodeTypeRule = (operator: string, value: unknown) => ({
+      id: crypto.randomUUID(),
+      type: 'contextual',
+      options: { attribute: 'node_type', operator, value },
+    });
+    const kept = nodeTypeRule('EXACTLY', PLACE);
+    const listed = nodeTypeRule('INCLUDES', [ORG, PLACE]);
+    const documents = {
+      ...documentsWith({
+        id: STAGE,
+        type: 'Sociogram',
+        label: 'Map',
+        subject: { entity: 'node', types: [ORG, PLACE, THIRD] },
+        layout: crypto.randomUUID(),
+        background: { concentricCircles: 4 },
+        conditions: {
+          [crypto.randomUUID()]: {
+            join: 'OR',
+            rules: [kept, listed, nodeTypeRule('EXACTLY', ORG)],
+          },
+        },
+        prompts: [
+          {
+            id: crypto.randomUUID(),
+            text: { en: 'Place them' },
+            sortOrder: [
+              {
+                id: crypto.randomUUID(),
+                contextual: 'nodeType',
+                order: [ORG, THIRD, PLACE],
+              },
+            ],
+          },
+        ],
+      }),
+      [sectionId({ kind: 'codebookNode', typeId: THIRD })]: nodeType('Third'),
+    };
+
+    const { rewritten, remaining } = deleteOrg(documents);
+
+    expect(remaining).toEqual([]);
+    const stage = rewritten.get(STAGE_SECTION);
+    expect(Object.values(Object(stage?.conditions))).toEqual([
+      {
+        join: 'OR',
+        rules: [
+          kept,
+          { ...listed, options: { ...listed.options, value: [PLACE] } },
+        ],
+      },
+    ]);
+    expect(stage?.prompts).toEqual([
+      expect.objectContaining({
+        sortOrder: [expect.objectContaining({ order: [THIRD, PLACE] })],
+      }),
+    ]);
+  });
+
   const composerEntry = (type: string, name: string) => ({
     id: crypto.randomUUID(),
     subject: { entity: 'node', type },
