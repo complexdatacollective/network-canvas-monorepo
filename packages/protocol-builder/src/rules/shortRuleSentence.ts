@@ -1,12 +1,16 @@
-import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type IntlShape,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 
-import { valueNamingMessages } from '../fields/dynamicText/valueNaming.ts';
 import type { ConditionDraft } from '../localization/conditionText.ts';
-import { isRuleDraft } from './rule.ts';
 import {
   describeRule,
   type DescribeRuleInput,
   operandReadings,
+  type RuleDescription,
+  type RuleDescriptionOperand,
 } from './ruleDescription.ts';
 
 const comparisons = defineMessages({
@@ -14,13 +18,13 @@ const comparisons = defineMessages({
     id: 'protocolBuilder.shortRule.exactly',
     defaultMessage: '{attribute} is {value}',
     description:
-      'One rule, written briefly, such as “employed is Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with.',
+      'One rule, written briefly, such as “employed is true”. attribute is the name of an attribute, or a function in words; value is what it is compared with.',
   },
   NOT: {
     id: 'protocolBuilder.shortRule.not',
     defaultMessage: '{attribute} is not {value}',
     description:
-      'One rule, written briefly, such as “employed is not Yes”. attribute is the name of an attribute, or a function in words; value is what it is compared with.',
+      'One rule, written briefly, such as “employed is not true”. attribute is the name of an attribute, or a function in words; value is what it is compared with.',
   },
   GREATER_THAN: {
     id: 'protocolBuilder.shortRule.greaterThan',
@@ -98,6 +102,49 @@ export type ShortRuleReading = Pick<
     aboutEdge?: boolean;
   }>;
 
+/** A rule in a few words: one message, and what goes in its places. */
+type ShortRule = Readonly<{
+  message: MessageDescriptor;
+  /** What is compared: the name of an attribute, or a function in words. */
+  compared: string;
+  /** What goes in the place of the value, where the message has one. */
+  operand: RuleDescriptionOperand | undefined;
+}>;
+
+/**
+ * How a rule is written in a few words, without the entity that it is about,
+ * where the reader already knows the entity. `shortRuleSentence` writes it and
+ * `RulePreview` draws it, both from this, so that they always say the same.
+ *
+ * Undefined for a rule that is written as the rule list writes it: one that
+ * compares no attribute, or that compares it in another way.
+ */
+export const shortRuleOf = (
+  intl: IntlShape,
+  description: RuleDescription,
+  aboutEdge = false,
+): ShortRule | undefined => {
+  const { target, attribute, operator, operand } = description;
+  const compared =
+    description.function !== undefined
+      ? description.function.missing
+        ? undefined
+        : description.function.label
+      : target === 'edge' && !aboutEdge
+        ? undefined
+        : attribute?.label;
+  if (compared === undefined) return undefined;
+  if (needsNoValue(operator.id)) {
+    return {
+      message: withoutValue[operator.id],
+      compared,
+      operand: undefined,
+    };
+  }
+  if (operand === undefined || !isShort(operator.id)) return undefined;
+  return { message: comparisons[operator.id], compared, operand };
+};
+
 /**
  * One rule in a few words, without the entity that it is about ("Age is
  * greater than 17"), where the reader already knows the entity. The attribute
@@ -110,44 +157,28 @@ export const shortRuleSentence = (
   rule: unknown,
   { aboutEdge = false, ...reading }: ShortRuleReading,
 ): string => {
-  if (!isRuleDraft(rule)) return '';
-  const { target, attribute, operator, operand, text } = describeRule({
-    ...reading,
-    rule,
-    intl,
-  });
-  const functionId = rule.options?.function;
-  const compared =
-    rule.type === 'function' && typeof functionId === 'string'
-      ? reading.functions?.label(functionId)
-      : target === 'edge' && !aboutEdge
-        ? undefined
-        : attribute?.label;
-  if (compared === undefined) return text;
-  if (needsNoValue(operator.id)) {
-    return intl.formatMessage(withoutValue[operator.id], {
-      attribute: compared,
-    });
-  }
-  if (operand === undefined || !isShort(operator.id)) return text;
-  const value = rule.options?.value;
-  return intl.formatMessage(comparisons[operator.id], {
+  const description = describeRule({ ...reading, rule, intl });
+  const short = shortRuleOf(intl, description, aboutEdge);
+  if (short === undefined) return description.text;
+  const { message, compared, operand } = short;
+  return intl.formatMessage(message, {
     attribute: compared,
-    value:
-      typeof value === 'boolean'
-        ? intl.formatMessage(
-            value ? valueNamingMessages.yes : valueNamingMessages.no,
-          )
-        : intl.formatList(operandReadings(operand), {
-            type: operand.listType,
-          }),
+    ...(operand !== undefined && {
+      value: intl.formatList(operandReadings(operand), {
+        type: operand.listType,
+      }),
+    }),
   });
 };
+
+/** The rules of a condition, and what they are read with. */
+export type ConditionReading = Pick<ConditionDraft, 'rules' | 'join'> &
+  Readonly<{ reading: ShortRuleReading }>;
 
 /**
  * The rules of a condition in a few words, each as `shortRuleSentence` writes
  * it, joined as the condition combines them ("Age is greater than 17 and
- * employed is Yes"): what a case that depends on them is called. Empty for a
+ * employed is true"): what a case that depends on them is called. Empty for a
  * condition with no rules.
  */
 export const shortConditionSentence = (

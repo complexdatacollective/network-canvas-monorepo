@@ -69,7 +69,7 @@ export function TextEnvironment({
     },
     functions: functionRules?.functions ?? {},
   };
-  const { naming, labelText, conditionSentence } = useSiteReading({
+  const { naming, labelText, conditionReading } = useSiteReading({
     context,
     codebook,
     subject,
@@ -99,7 +99,7 @@ export function TextEnvironment({
     editable: true,
     changesLogic,
     labelText,
-    conditionSentence,
+    conditionReading,
     newSections: NO_NEW_SECTIONS,
     casesAtOpening: new Set(),
     setCasesAtOpening: () => undefined,

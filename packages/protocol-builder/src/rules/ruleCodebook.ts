@@ -16,7 +16,6 @@ import {
   type Variable,
   type Variables,
   type VariableType,
-  resolveNodeShapeReference,
   type ResolvedNodeShape,
   type Stage,
   ownerDefinitionOf,
@@ -1073,34 +1072,9 @@ export const operandNumberProblems = (
   ];
 };
 
-/**
- * The node or edge types a rule may be pointed at, in codebook order.
- *
- * An edge definition's colour is optional in the schema, so a missing one
- * falls back to the first sequence colour rather than leaving the chip
- * untinted.
- */
-export const ruleEntityTypeOptions = (
-  codebook: Readonly<Codebook>,
+/** Whether `codebook` has the node type or the edge type `typeId`. */
+export const hasEntityType = (
+  codebook: Readonly<Codebook> | undefined,
   target: RuleEntityTarget,
-  shapeSvgs: Readonly<Record<string, string>>,
-): RuleEntityTypeOption[] => {
-  if (target === 'edge') {
-    return Object.entries(codebook.edge ?? {}).map(([value, definition]) => ({
-      value,
-      label: codebookLabel(definition.name, value),
-      color: definition.color ?? DEFAULT_EDGE_COLOR,
-    }));
-  }
-
-  return Object.entries(codebook.node ?? {}).map(([value, definition]) => ({
-    value,
-    label: codebookLabel(definition.name, value),
-    color: definition.color,
-    shape: resolveNodeShapeReference(
-      definition.shape.default,
-      definition.customShapes,
-      shapeSvgs,
-    ),
-  }));
-};
+  typeId: string,
+): boolean => Object.hasOwn(codebook?.[target] ?? {}, typeId);

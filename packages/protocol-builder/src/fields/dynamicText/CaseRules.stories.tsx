@@ -5,7 +5,9 @@ import { conditionIn } from '../../localization/conditionText.ts';
 import type { ConditionScope } from '../../rules/conditionScope.ts';
 import {
   casesByRules,
+  EDIT_SHORT_RULE,
   PERSON_SCOPE,
+  rulesIn,
   SHORT_RULE,
 } from '../../testing/logicStories.ts';
 import { TextEnvironmentStoryHost } from '../../testing/textEnvironment.tsx';
@@ -18,6 +20,8 @@ type HarnessProps = Readonly<{
   rules: number;
   scope?: ConditionScope;
   readOnly?: boolean;
+  /** In rem. */
+  width?: number;
 }>;
 
 /** The rules of the owner's one condition. */
@@ -41,13 +45,14 @@ function Harness({
   rules,
   scope = PERSON_SCOPE,
   readOnly = false,
+  width = 36,
 }: HarnessProps) {
   return (
     <TextEnvironmentStoryHost
       scope={scope}
       initialConditions={casesByRules(1, rules).conditions}
     >
-      <div className="flex max-w-xl p-4">
+      <div className="flex max-w-full p-4" style={{ width: `${width}rem` }}>
         <Rules readOnly={readOnly} />
       </div>
     </TextEnvironmentStoryHost>
@@ -61,7 +66,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The rules of one case, each a sentence in a button that opens the rule. With more than one, each can be removed, and a control says whether all or any must match.',
+          'The rules of one case, each drawn beside the button that edits it. With more than one, each can be deleted, and a control says whether all or any must match.',
       },
     },
   },
@@ -72,7 +77,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Removing a rule that nothing can bring back asks first. */
+/** Deleting a rule that nothing can bring back asks first. */
 export const TwoRules: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -80,21 +85,68 @@ export const TwoRules: Story = {
     await expect(
       await canvas.findByRole('combobox', { name: 'Rule matching' }),
     ).toHaveTextContent('All rules must match');
-    const [first] = canvas.getAllByRole('button', { name: /^Remove rule:/ });
-    if (first === undefined) throw new Error('No rule can be removed');
+    const [first] = canvas.getAllByRole('button', { name: /^Delete rule:/ });
+    if (first === undefined) throw new Error('No rule can be deleted');
     await userEvent.click(first);
     const question = within(
       await body.findByRole('dialog', { name: 'Are you sure?' }),
     );
     await userEvent.click(question.getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
-      expect(canvas.getAllByRole('button', { name: SHORT_RULE })).toHaveLength(
-        1,
-      ),
+      expect(
+        canvas.getAllByRole('button', { name: EDIT_SHORT_RULE }),
+      ).toHaveLength(1),
     );
     await expect(
       canvas.queryByRole('combobox', { name: 'Rule matching' }),
     ).toBeNull();
+  },
+};
+
+/** The only rule of a case can be edited, but not deleted. */
+export const OneRule: Story = {
+  args: { rules: 1 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('button', { name: EDIT_SHORT_RULE }),
+    ).toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: 'Add another rule' }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole('button', { name: /^Delete rule:/ }),
+    ).toBeNull();
+  },
+};
+
+/** In a narrow column, the buttons of each rule stay beside it. */
+export const ThreeRulesWhereNarrow: Story = {
+  args: { rules: 3, width: 24 },
+  play: async ({ canvasElement }) => {
+    const edits = await within(canvasElement).findAllByRole('button', {
+      name: EDIT_SHORT_RULE,
+    });
+    await expect(edits).toHaveLength(3);
+    for (const [index, rule] of rulesIn(canvasElement).entries()) {
+      const drawn = rule.getBoundingClientRect();
+      const edit = edits[index]?.getBoundingClientRect();
+      await expect(edit?.left).toBeGreaterThanOrEqual(drawn.right);
+      await expect(edit?.top).toBeLessThan(drawn.bottom);
+      await expect(edit?.bottom).toBeGreaterThan(drawn.top);
+    }
+  },
+};
+
+/** Rules that can only be read have no buttons, and are drawn the same. */
+export const ReadOnly: Story = {
+  args: { readOnly: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(rulesIn(canvasElement)).toHaveLength(2));
+    for (const rule of rulesIn(canvasElement)) {
+      await expect(rule).toHaveTextContent(SHORT_RULE);
+    }
+    await expect(within(canvasElement).queryByRole('button')).toBeNull();
   },
 };
 

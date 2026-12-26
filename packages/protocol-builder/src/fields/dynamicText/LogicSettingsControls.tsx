@@ -443,7 +443,7 @@ type LogicCaseControlProps = LogicPartProps &
 
 /**
  * What selects one case: for rules, the If or If not choice and the rules,
- * each a sentence in a button that opens the rule dialog; for an answer or a
+ * each drawn beside a button that opens the rule dialog; for an answer or a
  * number, its name. A case that can be removed has a button for that, at the
  * end of the first row: beside the rules where there is room, and in a narrow
  * place beside the If or If not choice alone, with the rules under both, so that

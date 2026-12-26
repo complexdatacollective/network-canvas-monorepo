@@ -515,12 +515,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   /**
@@ -594,12 +588,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule whose attribute a collaborator has deleted', async () => {
@@ -613,8 +601,8 @@ describe('a rule set the researcher cannot save', () => {
 
     harness.receiveCodebookUpdate(personWith(harness, {}));
 
-    // On the row, where the researcher can act on it, and in the outline, so
-    // the section stops claiming to be finished.
+    // As the field's error, and in the outline, so the section stops claiming
+    // to be finished.
     expect(
       await screen.findByText(
         'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
@@ -625,12 +613,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule whose operator the attribute’s new type does not allow', async () => {
@@ -660,12 +642,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule naming an option a collaborator has renamed', async () => {
@@ -728,12 +704,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('opens a stage whose stored rule already names a missing option', async () => {
@@ -770,7 +740,7 @@ describe('a rule set the researcher cannot save', () => {
     const row = await screen.findByRole('button', { name: /^Edit rule:/ });
     expect(row).toHaveAccessibleName(/contactType.*includes.*retired/s);
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -779,12 +749,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   /**
@@ -824,26 +788,22 @@ describe('a rule set the researcher cannot save', () => {
       sections: editorSections,
     });
 
-    // Both rows are there, and both are marked: neither is the wrong one.
+    // Both rows are there, and both are reported: neither is the wrong one.
     expect(
       await screen.findAllByRole('button', { name: /^Edit rule:/ }),
     ).toHaveLength(2);
-    expect(
-      screen.getAllByText(
-        'Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.',
-      ),
-    ).toHaveLength(2);
+    for (const position of [1, 2]) {
+      expect(
+        await screen.findByText(
+          `Rule ${position}: Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.`,
+        ),
+      ).toBeInTheDocument();
+    }
     await waitFor(() =>
       expect(skipLogicOutline(harness)?.state).toBe('Has a problem'),
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        '2 of these rules cannot be used as they stand. Open each marked rule to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   /**
@@ -877,8 +837,8 @@ describe('a rule set the researcher cannot save', () => {
       sections: editorSections,
     });
 
-    // On the row, where the researcher can act on it, and in the outline, so
-    // the section stops claiming to be finished.
+    // As the field's error, and in the outline, so the section stops claiming
+    // to be finished.
     expect(
       await screen.findByText(
         'This rule is not complete. Edit it to fill in every part, or delete it.',
@@ -889,12 +849,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 is not finished. Open it to fill in every part, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('asks for the rules a switched-on skip logic has none of', async () => {

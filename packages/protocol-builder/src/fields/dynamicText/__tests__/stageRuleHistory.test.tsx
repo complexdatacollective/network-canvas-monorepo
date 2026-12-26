@@ -280,7 +280,7 @@ const deleteSecondRule = async (
   await harness.user.click(logic);
   const settings = await findConditionalTextSettings();
   const deleteButtons = () =>
-    within(settings).queryAllByRole('button', { name: /^Remove rule:/ });
+    within(settings).queryAllByRole('button', { name: /^Delete rule:/ });
   const [, second] = deleteButtons();
   if (second === undefined) throw new Error('The logic has one rule.');
   await harness.user.click(second);

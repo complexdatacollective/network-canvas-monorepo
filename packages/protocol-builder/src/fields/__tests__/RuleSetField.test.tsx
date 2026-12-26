@@ -2,7 +2,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -13,7 +12,10 @@ import {
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { RuleEditorHost } from '../../rules/__tests__/ruleEditorHost.tsx';
+import {
+  RuleEditorHost,
+  ValidatedRuleSetField,
+} from '../../rules/__tests__/ruleEditorHost.tsx';
 import {
   findRuleEditor,
   pressFinishAndClose,
@@ -29,7 +31,6 @@ import {
 } from '../../testing/attributePicker.ts';
 import type { InMemoryProtocolStore } from '../../testing/host/protocolStore.ts';
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
-import { QueryRuleSetField } from '../RuleSetField.tsx';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -165,7 +166,7 @@ const probedRuleSet = (): RuleSetValue | null => {
  */
 const ruleSetSection = (
   <BuilderSection sectionKey="skip-logic" title="Skip logic">
-    <Field name={RULE_SET_FIELD} label="Rules" component={QueryRuleSetField} />
+    <ValidatedRuleSetField name={RULE_SET_FIELD} />
     <RuleSetProbe />
   </BuilderSection>
 );
@@ -409,7 +410,7 @@ describe('a rule about whether an attribute has an answer', () => {
 });
 
 describe('rules the codebook can no longer account for', () => {
-  it('reports a deleted attribute on the rule, without throwing', () => {
+  it('reports a deleted attribute, without throwing', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -428,7 +429,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -437,17 +438,17 @@ describe('rules the codebook can no longer account for', () => {
     expect(screen.getByText(FAVOURITE_COLOUR)).toBeInTheDocument();
   });
 
-  it('reports a deleted entity type on the rule, without throwing', () => {
+  it('reports a deleted entity type, without throwing', async () => {
     renderEditor(ruleSections({ rules: [nodeRule('rule-a', GHOST)] }));
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
   });
 
-  it('reports an operator a rule about presence cannot use', () => {
+  it('reports an operator a rule about presence cannot use', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -465,7 +466,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule asks whether an entity type is present, but uses an operator that cannot ask that. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -479,7 +480,7 @@ describe('rules the codebook can no longer account for', () => {
    * refused when the whole stage is saved — by an issue naming a position in
    * an array, long after the row that holds it has scrolled past.
    */
-  it('reports a rule that has no identifier', () => {
+  it('reports a rule that has no identifier', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -490,7 +491,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -530,7 +531,7 @@ describe('two stored rules that share an identifier', () => {
     },
   ];
 
-  it('shows both rules, and marks both', () => {
+  it('shows both rules, and reports both', async () => {
     renderEditor(ruleSections({ join: 'AND', rules: sharingOneId() }));
 
     // Two rows, each reading its own rule — not one row rendered twice.
@@ -539,7 +540,11 @@ describe('two stored rules that share an identifier', () => {
     );
     expect(ruleRowSentence(0)).toBe('Person exists');
     expect(ruleRowSentence(1)).toBe('Person where Age is exactly equal to 30');
-    expect(screen.getAllByText(SHARED_ID_MESSAGE)).toHaveLength(2);
+    for (const position of [1, 2]) {
+      expect(
+        await screen.findByText(`Rule ${position}: ${SHARED_ID_MESSAGE}`),
+      ).toBeInTheDocument();
+    }
   });
 
   it('deletes exactly one of them', async () => {
@@ -557,7 +562,9 @@ describe('two stored rules that share an identifier', () => {
     expect(probedRuleSet()?.rules?.[0]?.options).toMatchObject({
       attribute: AGE,
     });
-    expect(screen.queryByText(SHARED_ID_MESSAGE)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText(/has the same identifier/)).toBeNull(),
+    );
   });
 
   it('keeps two rules whose identifier is not a string apart as well', async () => {
@@ -588,7 +595,9 @@ describe('two stored rules that share an identifier', () => {
     // The schema requires a string, so both are reported as having no
     // identifier at all rather than as sharing one — and neither may key a
     // row, or they would collide exactly as two shared strings do.
-    expect(screen.getAllByText(/^This rule has no identifier/)).toHaveLength(2);
+    expect(
+      await screen.findAllByText(/^Rule [12]: This rule has no identifier/),
+    ).toHaveLength(2);
 
     await user.click(
       screen.getAllByRole('button', { name: /^Delete rule:/ })[0]!,
@@ -622,7 +631,9 @@ describe('two stored rules that share an identifier', () => {
     expect(saved[0]?.id).toBe('rule-a');
     expect(saved[1]?.id).toEqual(expect.any(String));
     expect(saved[1]?.id).not.toBe('rule-a');
-    expect(screen.queryByText(SHARED_ID_MESSAGE)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText(/has the same identifier/)).toBeNull(),
+    );
   });
 });
 
@@ -656,7 +667,7 @@ describe('a stored rule that does not say what it is about', () => {
       renderEditor(ruleSections({ rules: [rule] }));
 
       expect(
-        screen.getByText(
+        await screen.findByText(
           'This rule does not say what it is about. Edit or delete the rule.',
         ),
       ).toBeInTheDocument();

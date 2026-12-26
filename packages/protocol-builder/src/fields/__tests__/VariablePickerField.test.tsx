@@ -985,7 +985,7 @@ describe('an attribute created from a stage row', () => {
     expect(personVariableNames(harness, 'editor')).toContain('nominated_early');
     expect(personVariableNames(harness)).not.toContain('nominated_early');
 
-    await harness.user.click(screen.getByRole('radio', { name: 'True' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'true' }));
     await harness.submit();
 
     expect(personVariableNames(harness)).toContain('nominated_early');
@@ -1024,7 +1024,7 @@ describe('an attribute created from a stage row', () => {
 
     await inventAttribute(harness.user, picker(), 'nominated_early');
     await waitFor(() => expect(popupIsOpen()).toBe(false));
-    await harness.user.click(screen.getByRole('radio', { name: 'True' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'true' }));
 
     expect(await harness.submit()).toBeNull();
     expect(

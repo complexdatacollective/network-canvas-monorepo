@@ -64,6 +64,7 @@ const inSpanish = (rule: unknown) => (
     messages={spanishMessages}
   >
     <RulePreview
+      codebook={testCodebook}
       description={describeRule({ rule, codebook: testCodebook, intl: esIntl })}
     />
   </AppI18nProvider>

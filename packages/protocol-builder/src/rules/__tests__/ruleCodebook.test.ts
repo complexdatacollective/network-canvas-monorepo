@@ -19,7 +19,6 @@ import {
   operandOptionProblems,
   ruleAttributeType,
   ruleEntityTypeExists,
-  ruleEntityTypeOptions,
   ruleOperatorOptions,
   ruleOperatorSubject,
   ruleVariableChoices,
@@ -530,18 +529,9 @@ describe('codebook entries that are legal but sparse', () => {
     edge: { [PLAIN]: { name: '' } },
   });
 
-  it('falls back to the first edge colour when an edge has none', () => {
-    expect(ruleEntityTypeOptions(sparseCodebook, 'edge', {})).toEqual([
-      { value: PLAIN, label: PLAIN, color: 'edge-color-seq-1' },
-    ]);
-  });
-
-  it('names an entity type and an attribute by id when neither has a name', () => {
+  it('names an attribute by its id when it has no name', () => {
     // A blank label would leave the researcher with a rule they cannot read,
     // and a radio with no accessible name at all.
-    expect(ruleEntityTypeOptions(sparseCodebook, 'node', {})[0]?.label).toBe(
-      BLANK,
-    );
     expect(
       ruleVariableOptions(ruleVariables(sparseCodebook, 'node', BLANK)),
     ).toContainEqual({
@@ -666,26 +656,6 @@ describe('reading the codebook for a rule', () => {
       { value: 'sad', label: 'Sad' },
     ]);
     expect(ruleVariableChoices(variables, AGE, inEnglish)).toBeUndefined();
-  });
-
-  it('lists the entity types a rule may be pointed at', () => {
-    expect(ruleEntityTypeOptions(codebook, 'node', {})).toEqual([
-      {
-        value: PERSON,
-        label: 'Person',
-        color: 'node-color-seq-2',
-        shape: 'square',
-      },
-      {
-        value: PLACE,
-        label: 'Place',
-        color: 'node-color-seq-3',
-        shape: 'circle',
-      },
-    ]);
-    expect(ruleEntityTypeOptions(codebook, 'edge', {})).toEqual([
-      { value: FRIEND, label: 'Friend', color: 'edge-color-seq-3' },
-    ]);
   });
 });
 

@@ -194,7 +194,9 @@ describe('an answer’s label in a form written in another language', () => {
     });
     expect(languageOf(answer)).toEqual(ENGLISH);
     // In the direction of its own words, inside the English ones.
-    expect(answer.textContent).toContain(`\u2068${IN_PERSON_LABEL}\u2069`);
+    const label = answer.querySelector('[data-rule-part="value"]');
+    expect(label).toHaveTextContent(IN_PERSON_LABEL);
+    expect(label?.closest('bdi')).toHaveAttribute('dir', 'rtl');
     // The interface's words beside it stay in the interface's language.
     const other = caseLabel(OTHERWISE_VERSION);
     expect(other).toHaveTextContent('Any other answer');

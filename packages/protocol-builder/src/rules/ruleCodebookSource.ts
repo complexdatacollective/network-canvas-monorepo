@@ -21,14 +21,25 @@ import {
   codebookVariable,
   storedDynamicAttribute,
 } from '../fields/dynamicText/valueNaming.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import { useHasProtocolBuilderHost } from '../state/context.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import type {
   FunctionRuleReading,
   MissingReference,
 } from './ruleDescription.ts';
 
-const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
+type GivenRuleCodebook = Readonly<{
+  /** What the rules may be about, which they are built and judged against. */
+  codebook: Readonly<Codebook>;
+  /** The whole codebook, whose types are listed. */
+  wholeCodebook: Readonly<Codebook>;
+}>;
+
+const RuleCodebookContext = createContext<GivenRuleCodebook | undefined>(
   undefined,
 );
 
@@ -38,51 +49,46 @@ const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
  * where there is no protocol read model to ask, and for one whose rules are
  * about fewer types than the protocol has: a node type's label condition is
  * asked of that one node type, so its editor is given a codebook holding
- * only that type among the nodes.
+ * only that type among the nodes, and lists the types of the whole one.
  */
 export const RuleCodebookProvider = RuleCodebookContext.Provider;
 
-type RuleProtocol = Readonly<{
-  codebook: Readonly<Codebook>;
-  /** Absent for a codebook given outside a stage editor. */
-  stages?: readonly Readonly<Stage>[];
-}>;
-
-function useRuleProtocol(): RuleProtocol {
-  const given = useContext(RuleCodebookContext);
-  // Which of the two a rule editor reads is decided by where it is mounted,
-  // and stays so for as long as it is: a provider is above it or it is not.
-  // The protocol's read model throws outside a `ProtocolBuilder`, so it is
-  // asked only where there is no codebook given.
-  if (given !== undefined) return { codebook: given };
-  // oxlint-disable-next-line react-hooks/rules-of-hooks -- see above: the branch never changes between renders of one mounted editor
-  const { codebook, orderedStages } = useProtocolContext();
-  return { codebook, stages: orderedStages };
-}
+type RuleProtocol = GivenRuleCodebook &
+  Readonly<{
+    /** Absent outside a stage editor and a codebook page. */
+    stages?: readonly Readonly<Stage>[];
+    /** Whether the protocol is still being read, and may gain a type. */
+    stillReading: boolean;
+  }>;
 
 /**
- * The codebook a rule editor builds its rules against: the one a
- * `RuleCodebookProvider` above it gives, or else the open protocol's.
+ * What a rule editor builds its rules against: the codebook that a
+ * `RuleCodebookProvider` above it gives, or else the open protocol's, with the
+ * stages of the open protocol, which say which node types have each layout.
  */
+export function useRuleProtocol(): RuleProtocol {
+  const given = useContext(RuleCodebookContext);
+  const hasHost = useHasProtocolBuilderHost();
+  // The protocol's read model throws outside a `ProtocolBuilder`, and is not
+  // needed there where a codebook is given. Whether there is one is decided by
+  // where a rule editor is mounted, and stays so.
+  if (!hasHost && given !== undefined) return { ...given, stillReading: false };
+  // oxlint-disable react-hooks/rules-of-hooks -- see above: the branch never changes between renders of one mounted editor
+  const { codebook, orderedStages } = useProtocolContext();
+  const stillReading = useProtocolReading().status === 'reading';
+  // oxlint-enable react-hooks/rules-of-hooks
+  return {
+    codebook,
+    wholeCodebook: codebook,
+    ...given,
+    stages: orderedStages,
+    stillReading,
+  };
+}
+
+/** The codebook that rules are built against (`useRuleProtocol`). */
 export function useRuleCodebook(): Readonly<Codebook> {
   return useRuleProtocol().codebook;
-}
-
-/**
- * The stages of the open protocol, which say which node types have each
- * layout, or `undefined` beneath a `RuleCodebookProvider`.
- */
-export function useRuleStages(): readonly Readonly<Stage>[] | undefined {
-  return useRuleProtocol().stages;
-}
-
-/**
- * Whether the rule editors beneath build against a codebook given to them
- * rather than the open protocol's, and so choose a rule's type from that
- * codebook alone.
- */
-export function useHasGivenRuleCodebook(): boolean {
-  return useContext(RuleCodebookContext) !== undefined;
 }
 
 const DataFileRowAttributesContext = createContext<
@@ -93,8 +99,8 @@ const DataFileRowAttributesContext = createContext<
  * Tells the rule editors beneath it that their rules read the rows of a data
  * file, and which attributes those rows carry: the filter of a side panel
  * that lists a data file. The attribute lists show the others as not
- * available, giving the reason, and a rule about one is reported on its row
- * and refused by the rule set's validation (`unmappedRuleProblem`).
+ * available, giving the reason, and a rule about one is refused by the
+ * rule set's validation (`unmappedRuleProblem`).
  */
 export const DataFileRowAttributesProvider =
   DataFileRowAttributesContext.Provider;
@@ -209,6 +215,7 @@ export const functionRuleReadingOf = (
               dynamicValueNameFor({ kind: 'function', id }),
             ),
           ),
+    parts: (id) => source.naming.functionParts(id),
     kind: (id) => functionUseOf(id)?.function,
     refusedBy: (id) => {
       const { site } = source;

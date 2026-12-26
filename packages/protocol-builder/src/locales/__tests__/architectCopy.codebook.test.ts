@@ -47,6 +47,15 @@ const removed = JSON.parse(
   readFileSync(join(testDir, 'architectCopy.codebook.removed.json'), 'utf8'),
 ) as string[];
 
+/**
+ * Released strings that a message of another name says now: Architect names a
+ * Boolean value with one pair of messages everywhere (`booleanValue`).
+ */
+const REPLACED = new Set([
+  'protocolBuilder.codebookEntity.shapeAnswerFalse',
+  'protocolBuilder.codebookEntity.shapeAnswerTrue',
+]);
+
 const en = JSON.parse(
   readFileSync(join(localesDir, 'en.json'), 'utf8'),
 ) as Record<string, { defaultMessage: string }>;
@@ -73,6 +82,7 @@ describe('codebook entity copy against released Architect', () => {
 
   it('carries Architect’s English for every id', () => {
     const offenders = Object.entries(fixture).flatMap(([id, entry]) => {
+      if (REPLACED.has(id)) return [];
       const committed = en[id]?.defaultMessage;
       if (committed === undefined) return [`${id} — absent from en.json`];
       return committed === entry.en

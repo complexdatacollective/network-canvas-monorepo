@@ -23,6 +23,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import type { Variables } from '@codaco/protocol-validation';
 
 import { markListed } from '../../codebook/attributeAvailability.ts';
+import { booleanValueOptions } from '../../codebook/booleanValue.ts';
 import {
   buildVariableRoleMap,
   hasValidatedUse,
@@ -136,18 +137,6 @@ const messages = defineMessages({
       'Another row in this list already assigns a value to this attribute.',
     description:
       'Shown under an attribute in the attribute list of one row of the list of attributes that a prompt sets on every node it creates, when another row of the same list already sets this attribute. A prompt is the question a participant reads.',
-  },
-  booleanTrue: {
-    id: 'protocolBuilder.assignAttributes.booleanTrue',
-    defaultMessage: 'True',
-    description:
-      'One of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer. A prompt is the question a participant reads.',
-  },
-  booleanFalse: {
-    id: 'protocolBuilder.assignAttributes.booleanFalse',
-    defaultMessage: 'False',
-    description:
-      'The other of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer.',
   },
   unassignedTitle: {
     id: 'protocolBuilder.assignAttributes.unassignedTitle',
@@ -335,13 +324,7 @@ export default function Attribute({
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const { openDialog } = useDialog();
-  const booleanOptions = useMemo(
-    () => [
-      { label: intl.formatMessage(messages.booleanTrue), value: true },
-      { label: intl.formatMessage(messages.booleanFalse), value: false },
-    ],
-    [intl],
-  );
+  const booleanOptions = useMemo(() => booleanValueOptions(intl), [intl]);
   // Read when the creation COMPLETES, not when the row was drawn: the whole
   // point is that the two are different moments. The handler is read the same
   // way and for the same reason — `ArrayField` withdraws it while the list is

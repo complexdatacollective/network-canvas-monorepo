@@ -181,16 +181,14 @@ export function useEditorEnvironment({
   const refuses = site.conditions?.refuses;
   const codebook = site.conditions?.codebook;
   const functions = functionsOf(definitions.functions);
-  const { naming, labelText, aboutChoices, conditionSentence } = useSiteReading(
-    {
-      context,
-      codebook,
-      subject,
-      conditions: conditionValues,
-      functions,
-      locale,
-    },
-  );
+  const { naming, labelText, aboutChoices, conditionReading } = useSiteReading({
+    context,
+    codebook,
+    subject,
+    conditions: conditionValues,
+    functions,
+    locale,
+  });
   const allowEgoRules =
     site.conditions?.allowEgoRules === true && context.roles.has('ego');
   // An “If” can be written where conditions can be, and where there is
@@ -263,7 +261,7 @@ export function useEditorEnvironment({
     editable,
     changesLogic: editable && !ownerOnlyRead,
     labelText,
-    conditionSentence,
+    conditionReading,
     newSections,
     casesAtOpening,
     setCasesAtOpening,

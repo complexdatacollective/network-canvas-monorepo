@@ -11,11 +11,12 @@ import {
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { DynamicAttributeEntry } from '../dynamicAttributeEntries.ts';
+import { DefinitionSummary } from './DefinitionValue.tsx';
 import { definitionSummary } from './describeDefinition.ts';
 
 /**
  * One dynamic attribute in a list: its pill, in the colour and mark of its
- * type, with what its value is beside it, in one line (`definitionSummary`),
+ * type, with what its value is beside it, in one line (`DefinitionSummary`),
  * which is cut short on screen and read in full by a screen reader. Its
  * description is under both, and the row's buttons (`actions`) after them.
  */
@@ -37,10 +38,11 @@ export function DynamicAttributeRow({
     ownerDefinitionOf(codebook, owner)?.dynamicAttributes,
     attribute.id,
   );
+  const context = { codebook, owner, localization };
   const summary =
     definition === undefined
       ? undefined
-      : definitionSummary(intl, definition, { codebook, owner, localization });
+      : definitionSummary(intl, definition, context);
   return (
     <div className="border-outline flex min-w-0 flex-wrap items-center gap-3 rounded border px-4 py-2">
       <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
@@ -54,9 +56,9 @@ export function DynamicAttributeRow({
               size="md"
             />
           </span>
-          {summary !== undefined && (
+          {definition !== undefined && summary !== undefined && (
             <span title={summary} className="min-w-0 flex-1 truncate text-sm">
-              {summary}
+              <DefinitionSummary definition={definition} context={context} />
             </span>
           )}
         </div>

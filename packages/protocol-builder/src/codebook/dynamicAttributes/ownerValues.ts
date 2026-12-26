@@ -18,8 +18,9 @@ export type EditedAttribute = Readonly<{
 
 const without = <T>(
   record: Readonly<Record<string, T>> | undefined,
-  id: string,
+  id: string | undefined,
 ): Readonly<Record<string, T>> => {
+  if (id === undefined) return record ?? {};
   const { [id]: _omitted, ...rest } = record ?? {};
   return rest;
 };
@@ -27,13 +28,15 @@ const without = <T>(
 /**
  * What the value and the rules of a dynamic attribute can read: the attributes
  * and the other dynamic attributes of its owner, and the interview's dynamic
- * attributes. Those of the interview read no node, edge or participant.
+ * attributes. Those of the interview read no node, edge or participant. Without
+ * an `id`, nothing is left out for being the attribute itself.
  */
 export const ownerValueContext = ({
   codebook,
   owner,
   id,
-}: EditedAttribute): DynamicValueSiteContext => {
+}: Omit<EditedAttribute, 'id'> &
+  Partial<Pick<EditedAttribute, 'id'>>): DynamicValueSiteContext => {
   const definition = ownerDefinitionOf(codebook, owner);
   const role: DynamicValueRole | undefined =
     owner.entity === 'interview' ? undefined : owner.entity;

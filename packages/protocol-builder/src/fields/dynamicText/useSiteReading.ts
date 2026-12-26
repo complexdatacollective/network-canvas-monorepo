@@ -15,7 +15,7 @@ import {
 import { resolveTranslation } from '../../localization/localizedText.ts';
 import { useEditingLanguage } from '../../localization/ProtocolLocalization.tsx';
 import { ruleReadingOf } from '../../rules/conditionScope.ts';
-import { shortConditionSentence } from '../../rules/shortRuleSentence.ts';
+import type { ConditionReading } from '../../rules/shortRuleSentence.ts';
 import { namingFor, type ValueNaming } from './valueNaming.ts';
 
 type SiteReading = Readonly<{
@@ -24,11 +24,8 @@ type SiteReading = Readonly<{
   labelText: (label: unknown) => string;
   /** What the rules of a condition can be asked of here. */
   aboutChoices: readonly ConditionRole[];
-  /**
-   * The rules of the condition `conditionId` as one short phrase, or empty for
-   * one with none.
-   */
-  conditionSentence: (conditionId: string) => string;
+  /** The rules of the condition `conditionId`, and what they are read with. */
+  conditionReading: (conditionId: string) => ConditionReading;
 }>;
 
 /**
@@ -74,17 +71,17 @@ export function useSiteReading({
     naming,
     labelText: (label) => labelTranslation(label).text,
     aboutChoices,
-    conditionSentence: (conditionId) => {
-      const condition = conditionIn(conditions, conditionId);
-      return shortConditionSentence(
-        intl,
-        condition,
-        ruleReadingOf(
+    conditionReading: (conditionId) => {
+      const { rules, join, about } = conditionIn(conditions, conditionId);
+      return {
+        rules,
+        ...(join !== undefined && { join }),
+        reading: ruleReadingOf(
           { codebook, aboutChoices, functionRules: { functions, naming } },
-          condition.about,
+          about,
           { localization, locale },
         ),
-      );
+      };
     },
   };
 }

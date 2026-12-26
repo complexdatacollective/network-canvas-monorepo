@@ -38,7 +38,7 @@ import {
   comparesNodes,
   functionResult,
 } from '../fields/dynamicText/functionCatalog.ts';
-import EntityTypePickerField from '../fields/EntityTypePickerField.tsx';
+import { CodebookTypePickerField } from '../fields/EntityTypePickerField.tsx';
 import FunctionRuleField from '../fields/FunctionRuleField.tsx';
 import {
   functionParametersValidation,
@@ -62,7 +62,6 @@ import { rowId } from '../form/rowDialog.tsx';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { quotedNameListValue } from '../naming/quotedNameList.ts';
-import { useHasProtocolBuilderHost } from '../state/context.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
 import { formAnswerGroups, useFormAnswerScope } from './formAnswerScope.ts';
@@ -75,6 +74,8 @@ import { incompleteRulePart, type RuleDraft, type RulePart } from './rule.ts';
 import {
   assertNoSuchDateProblem,
   assertNoSuchNumberProblem,
+  codebookLabel,
+  hasEntityType,
   isDynamicRuleVariable,
   isRuleTargetType,
   type OperandDateProblem,
@@ -93,7 +94,6 @@ import {
   ruleOperatorSubject,
   ruleAttributeType,
   ruleVariable,
-  ruleEntityTypeOptions,
   ruleVariableChoices,
   ruleVariableDateParameters,
   ruleLayoutOptions,
@@ -104,9 +104,7 @@ import {
   functionRuleReadingOf,
   useDataFileRowAttributes,
   useFunctionRules,
-  useHasGivenRuleCodebook,
-  useRuleCodebook,
-  useRuleStages,
+  useRuleProtocol,
 } from './ruleCodebookSource.ts';
 import {
   describeRule,
@@ -118,6 +116,7 @@ import {
 import {
   dateResolutionMessages,
   ruleEditorRequiredMessage,
+  type RuleTypeOption,
 } from './ruleMessages.ts';
 
 const messages = defineMessages({
@@ -136,9 +135,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.ruleEditor.description',
     defaultMessage:
-      'Rules are used to filter the data in your study. You can use them to show or hide nodes and edges based on their attributes. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic> and <networkFiltering>network filtering</networkFiltering>.',
+      'A rule is a condition that the data of an interview either meets or does not meet. Rules can decide whether a stage is skipped, which nodes and edges a stage shows, which wording or section participants see, and the value of a dynamic attribute. For help with constructing rules, see our documentation articles on <skipLogic>skip logic</skipLogic>, <networkFiltering>network filtering</networkFiltering>, <conditionalText>conditional text and conditional sections</conditionalText>, and <dynamicAttributes>dynamic attributes</dynamicAttributes>.',
     description:
-      'Opening paragraph of the rule editor. Nodes are the members of an interview network and edges the relationships between them. The two tags wrap the link text for documentation articles: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on.',
+      'Opening paragraph of the rule editor, which is the same wherever a rule is written: in skip logic, in a filter, in conditional text, in a conditional section and in a dynamic attribute. Nodes are the members of an interview network and edges the relationships between them. Each tag wraps the link text for a documentation article: skip logic decides whether a stage is shown to a participant, network filtering narrows what a stage works on, conditional text and conditional sections are parts of the text of an interview that are shown only when their rules are met, and a dynamic attribute is a value that is worked out during the interview from other values.',
   },
   ruleTargetSection: {
     id: 'protocolBuilder.ruleEditor.ruleTargetSection',
@@ -173,16 +172,30 @@ const messages = defineMessages({
   nodeTypeHint: {
     id: 'protocolBuilder.ruleEditor.nodeTypeHint',
     defaultMessage:
-      'Choose a node type to base your rule on. Remember you can add multiple rules if you need to cover different types.',
+      'Choose a node type to base your rule on. Each rule is about one node type.',
     description:
       'Guidance under the control where a researcher chooses which kind of node a rule is about. One rule covers one type, so several types need several rules.',
   },
   edgeTypeHint: {
     id: 'protocolBuilder.ruleEditor.edgeTypeHint',
     defaultMessage:
-      'Choose an edge type to base your rule on. Remember you can add multiple rules if you need to cover different types.',
+      'Choose an edge type to base your rule on. Each rule is about one edge type.',
     description:
       'Guidance under the control where a researcher chooses which kind of edge a rule is about. One rule covers one type, so several types need several rules.',
+  },
+  nodeTypeUnavailable: {
+    id: 'protocolBuilder.ruleEditor.nodeTypeUnavailable',
+    defaultMessage:
+      'These rules are checked against a node of the type {type}.',
+    description:
+      'The reason that a node type cannot be chosen for a rule of conditional text, of a conditional section or of a dynamic attribute: the rules are checked against one node, which is always of another type. Shown over the node type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that node, such as Person.',
+  },
+  edgeTypeUnavailable: {
+    id: 'protocolBuilder.ruleEditor.edgeTypeUnavailable',
+    defaultMessage:
+      'These rules are checked against an edge of the type {type}.',
+    description:
+      'The reason that an edge type cannot be chosen for a rule of conditional text or of a dynamic attribute: the rules are checked against one edge (a relationship between two network members), which is always of another type. Shown over the edge type, which is drawn faded, and shown as an error where a stored rule names the type. type is the name that the researcher gave to the type of that edge, such as Friendship.',
   },
   ruleBasisSection: {
     id: 'protocolBuilder.ruleEditor.ruleBasisSection',
@@ -705,14 +718,6 @@ const ruleKindOptions = (
   },
 ];
 
-/** One choice of rule target, as offered by the editor's Entity control. */
-export type RuleTypeOption = Readonly<{
-  label: string;
-  value: RuleTargetType;
-  /** Shown so a stored target is visible, but not offered as a choice. */
-  disabled?: boolean;
-}>;
-
 /**
  * What each target is CALLED, for the one option the host does not supply.
  *
@@ -1072,12 +1077,11 @@ type RuleProblemPlacement = Readonly<{ field: string; message: string }>;
  * it closed onto marked the rule broken a moment later.
  *
  * A total mapping over `RULE_PROBLEM_CODES` rather than a list of the codes
- * this dialog happens to know, for the same reason `RULE_PROBLEM_SUMMARIES` in
- * `ruleSet.ts` is one: a problem added to the description arrives here as a
+ * this dialog happens to know: a problem added to the description arrives here as a
  * typecheck failure rather than as a save nothing refuses.
  *
  * Only the placement is decided here, never whether a problem counts. The
- * words differ from the row's for one reason: the row addresses a researcher
+ * words differ from the field's for one reason: the field addresses a researcher
  * looking at a list ("Edit or delete the rule"), and this addresses one
  * already standing in front of the control that holds it.
  */
@@ -1194,7 +1198,7 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
     message: INVALID_REG_EXP_MESSAGE,
   }),
   // Both option problems name the VALUES they are about, which is the one
-  // thing the row's summary cannot do from a list. Whether an operand is still
+  // thing the error of the list cannot do. Whether an operand is still
   // one of its attribute's options is the editor's question to ask at all: the
   // protocol schema checks the shape of a value and stops there on purpose,
   // because protocols already in the field name options a collaborator has
@@ -1242,6 +1246,47 @@ const RULE_PROBLEM_PLACEMENTS: Readonly<
   duplicateId: () => ({ field: TARGET_FIELD, message: MISSING_ID_MESSAGE }),
 });
 
+type TypeReach = Readonly<{
+  /** What the rules may be about. */
+  codebook: Readonly<Codebook>;
+  /** What lists the types. */
+  wholeCodebook: Readonly<Codebook>;
+  allowedTargets: readonly RuleTargetType[];
+}>;
+
+/**
+ * Why the rules cannot be about a type that the codebook has, or `undefined`
+ * where they can: the rules of a case are checked against one node, or one
+ * edge, which is of another type.
+ */
+const unavailableType = (
+  { codebook, wholeCodebook, allowedTargets }: TypeReach,
+  target: RuleEntityTarget,
+  typeId: string,
+):
+  | Readonly<{ message: MessageDescriptor; values?: { type: string } }>
+  | undefined => {
+  if (!hasEntityType(wholeCodebook, target, typeId)) return undefined;
+  const [reachable] = Object.entries(codebook[target] ?? {});
+  if (!allowedTargets.includes(target) || reachable === undefined) {
+    return {
+      message:
+        target === 'node'
+          ? messages.refuseTargetNode
+          : messages.refuseTargetEdge,
+    };
+  }
+  if (hasEntityType(codebook, target, typeId)) return undefined;
+  const [reachableId, { name }] = reachable;
+  return {
+    message:
+      target === 'node'
+        ? messages.nodeTypeUnavailable
+        : messages.edgeTypeUnavailable,
+    values: { type: codebookLabel(name, reachableId) },
+  };
+};
+
 /**
  * Everything the editor can tell about a draft without leaving it, as the
  * refusal it becomes.
@@ -1264,9 +1309,12 @@ export const ruleDraftRefusal = (
   allowedTargets: readonly RuleTargetType[],
   {
     functions,
+    wholeCodebook = codebook,
   }: Readonly<{
     /** The owner's uses of functions, where function rules are offered. */
     functions?: FunctionRuleReading;
+    /** The codebook with the types that the rules may not be about. */
+    wholeCodebook?: Readonly<Codebook>;
   }> = {},
 ): DialogFormErrors | undefined => {
   // One refusal, however many problems the rule has: the dialog focuses the
@@ -1274,10 +1322,31 @@ export const ruleDraftRefusal = (
   const [problem] = describeRule({
     rule,
     codebook,
+    wholeCodebook,
     targets: allowedTargets,
     ...(functions !== undefined && { functions }),
   }).problems;
   if (problem === undefined) return undefined;
+  if (
+    problem.code === 'missingEntityType' &&
+    (rule.type === 'node' || rule.type === 'edge')
+  ) {
+    const unavailable = unavailableType(
+      { codebook, wholeCodebook, allowedTargets },
+      rule.type,
+      draftString(rule, 'type') ?? '',
+    );
+    if (unavailable !== undefined) {
+      return {
+        fieldErrors: {
+          [ENTITY_TYPE_FIELD]: createMessageError(
+            unavailable.message,
+            unavailable.values,
+          ),
+        },
+      };
+    }
+  }
 
   const { field, message } = RULE_PROBLEM_PLACEMENTS[problem.code](
     rule,
@@ -1296,6 +1365,8 @@ export const ruleDraftRefusal = (
 const useRuleCascade = (
   values: Record<(typeof RULE_CASCADE)[number], FieldValue | undefined>,
   emptyValue: FieldValue,
+  /** The type that a rule about what is chosen now starts on, if any. */
+  startingType: string | undefined,
 ) => {
   const setFieldValue = useFormStore((state) => state.setFieldValue);
   const previous = useRef(values);
@@ -1316,10 +1387,13 @@ const useRuleCascade = (
     if (changed === -1) return;
 
     for (const name of RULE_CASCADE.slice(changed + 1)) {
-      setFieldValue(name, undefined);
+      setFieldValue(
+        name,
+        name === ENTITY_TYPE_FIELD ? startingType : undefined,
+      );
     }
     setFieldValue(RULE_VALUE_FIELD, emptyValue);
-  }, [emptyValue, setFieldValue, values]);
+  }, [emptyValue, setFieldValue, startingType, values]);
 };
 
 /**
@@ -1695,18 +1769,15 @@ function FunctionRuleFields({
 function RuleEditorFields({
   seed,
   ruleTypes,
+  allowedTargets,
   description,
 }: Readonly<{
   seed: RuleDraft;
   ruleTypes: readonly RuleTypeOption[];
+  allowedTargets: readonly RuleTargetType[];
   description: ReactNode;
 }>) {
-  const codebook = useRuleCodebook();
-  const stages = useRuleStages();
-  // A codebook given for these rules holds the only types they may be
-  // about, so the type is chosen from it and not from the protocol's.
-  const givenCodebook = useHasGivenRuleCodebook();
-  const hasProtocolHost = useHasProtocolBuilderHost() && !givenCodebook;
+  const { codebook, wholeCodebook, stages, stillReading } = useRuleProtocol();
   const functionRules = useFunctionRules();
   const refuses = functionRules?.refuses;
   const dataFileRows = useDataFileRowAttributes();
@@ -1746,7 +1817,7 @@ function RuleEditorFields({
           ),
           ...(target === 'node'
             ? ruleLayoutOptions(
-                codebook,
+                wholeCodebook,
                 stages,
                 entityTypeId,
                 attributeId,
@@ -1781,19 +1852,16 @@ function RuleEditorFields({
     refuses,
     stages,
     target,
+    wholeCodebook,
   ]);
 
-  const entityTypeChoices = useMemo(
-    () =>
-      target === 'node' || target === 'edge'
-        ? // Only each type's name is offered here, so no shape image is needed
-          // to draw one.
-          ruleEntityTypeOptions(codebook, target, {}).map(
-            ({ value, label }) => ({ value, label }),
-          )
-        : [],
-    [codebook, target],
-  );
+  // A new rule starts on the only type that it can be about, where there is one.
+  const availableTypes =
+    (target === 'node' || target === 'edge') && allowedTargets.includes(target)
+      ? Object.keys(codebook[target] ?? {})
+      : [];
+  const startingType =
+    availableTypes.length === 1 ? availableTypes[0] : undefined;
 
   // The operator the rule HOLDS is part of the list, because a stored operator
   // the editor no longer offers has to be visible rather than left showing the
@@ -1819,6 +1887,7 @@ function RuleEditorFields({
   useRuleCascade(
     { ...values, [FUNCTION_FIELD]: chosenFunction?.id },
     emptyValue,
+    startingType,
   );
 
   // The interview has only dynamic attributes, so a rule can be about it only
@@ -1877,12 +1946,7 @@ function RuleEditorFields({
           initialValue={seedTarget(seed)}
           required={intl.formatMessage(ruleEditorRequiredMessage)}
         />
-        {(target === 'node' || target === 'edge') && !hasProtocolHost && (
-          // Outside a `ProtocolBuilder` (a node type's label condition, in
-          // the codebook) there is no protocol read model for the type
-          // picker to list, rename or create types through, so the types of
-          // the codebook the rule set was given are a plain choice. Where
-          // there is only one to choose, a new rule starts on it.
+        {(target === 'node' || target === 'edge') && (
           <Field
             key={target}
             name={ENTITY_TYPE_FIELD}
@@ -1894,38 +1958,24 @@ function RuleEditorFields({
             hint={intl.formatMessage(
               target === 'node' ? messages.nodeTypeHint : messages.edgeTypeHint,
             )}
-            component={NativeSelectField}
-            options={entityTypeChoices}
-            initialValue={
-              seedString(seed, 'type') ??
-              (entityTypeChoices.length === 1
-                ? entityTypeChoices[0]?.value
-                : undefined)
-            }
-            required={intl.formatMessage(ruleEditorRequiredMessage)}
-          />
-        )}
-        {(target === 'node' || target === 'edge') && hasProtocolHost && (
-          <Field
-            name={ENTITY_TYPE_FIELD}
-            label={intl.formatMessage(
-              target === 'node'
-                ? messages.nodeTypeLabel
-                : messages.edgeTypeLabel,
-            )}
-            hint={intl.formatMessage(
-              target === 'node' ? messages.nodeTypeHint : messages.edgeTypeHint,
-            )}
-            component={EntityTypePickerField}
+            component={CodebookTypePickerField}
             entityType={target}
-            // A rule is about what the protocol already collects, so there is
-            // nothing here to invent a type for — and this picker sits inside
-            // a dialog inside a dialog, where a third one would be a stack
-            // nobody can see out of. Architect refuses the same picker the
-            // same affordance, in the same editor
-            // (`Query/Rules/RuleEditor.tsx:788`, `allowCreation={false}`).
-            allowCodebookEditing={false}
-            initialValue={seedString(seed, 'type')}
+            codebook={wholeCodebook}
+            stillReading={stillReading}
+            unavailableReason={(typeId: string) => {
+              const unavailable = unavailableType(
+                { codebook, wholeCodebook, allowedTargets },
+                target,
+                typeId,
+              );
+              return unavailable === undefined
+                ? undefined
+                : intl.formatMessage(unavailable.message, unavailable.values);
+            }}
+            initialValue={
+              (seed.type === target ? seedString(seed, 'type') : undefined) ??
+              startingType
+            }
             required={intl.formatMessage(ruleEditorRequiredMessage)}
           />
         )}
@@ -2052,7 +2102,7 @@ export default function RuleEditorDialog({
   // stays live without giving the validator a new identity on every revision
   // that reaches it. Same reason `useRuleSetValidation` does it: a codebook
   // edit committed elsewhere has to reach a dialog that is already open.
-  const currentCodebook = useRuleCodebook();
+  const { codebook: currentCodebook, wholeCodebook } = useRuleProtocol();
 
   /**
    * Everything the editor can tell about a draft without leaving it, run after
@@ -2060,14 +2110,15 @@ export default function RuleEditorDialog({
    * each is about one: a rule the researcher cannot save is never a general
    * fault with the draft, it is a specific thing that is missing or wrong.
    *
-   * The draft is read through the same `describeRule` the rule's own row reads
-   * it through, so the two cannot disagree about whether a rule is broken —
+   * The draft is read through the same `describeRule` the rule set's error
+   * reads it through, so the two cannot disagree about whether a rule is broken —
    * which is what let a rule pointed at a deleted entity type be saved from
-   * here and marked broken by the row a moment later.
+   * here and reported by the list a moment later.
    */
   const functionRules = useFunctionRules();
   const judgeAgainst = useLatest({
     codebook: currentCodebook,
+    wholeCodebook,
     targets: allowedTargets,
     functionRules,
   });
@@ -2095,6 +2146,7 @@ export default function RuleEditorDialog({
         current.codebook,
         current.targets,
         {
+          wholeCodebook: current.wholeCodebook,
           ...(current.functionRules !== undefined && {
             functions: functionRuleReadingOf({
               ...current.functionRules,
@@ -2162,6 +2214,7 @@ export default function RuleEditorDialog({
       <RuleEditorFields
         seed={seed}
         ruleTypes={ruleTypes}
+        allowedTargets={allowedTargets}
         description={intl.formatMessage(messages.description, descriptionTags)}
       />
     </DialogForm>
@@ -2191,6 +2244,26 @@ const descriptionTags = {
     <NativeLink
       key="networkFiltering"
       href={protocolAuthoringLinks.networkFiltering}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+  conditionalText: (chunks: ReactNode) => (
+    <NativeLink
+      key="conditionalText"
+      href={protocolAuthoringLinks.conditionalText}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {chunks}
+    </NativeLink>
+  ),
+  dynamicAttributes: (chunks: ReactNode) => (
+    <NativeLink
+      key="dynamicAttributes"
+      href={protocolAuthoringLinks.dynamicAttributes}
       target="_blank"
       rel="noopener noreferrer"
     >

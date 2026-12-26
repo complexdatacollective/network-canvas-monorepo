@@ -191,7 +191,7 @@ describe('the name-generator sections, read in Spanish', () => {
 
     expect(
       await dialog.findByText(
-        'La regla 1 no se puede usar tal como está. Ábrela para corregirla o elimínala.',
+        /^Esta regla compara las respuestas de un atributo cifrado\./,
       ),
     ).toBeInTheDocument();
   });

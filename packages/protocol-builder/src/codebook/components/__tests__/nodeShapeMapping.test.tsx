@@ -324,8 +324,8 @@ describe('a mapping that follows one answer at a time', () => {
     await user.click(toggle());
     await chooseAttribute(user, attributeField('Attribute'), 'Alive');
 
-    await chooseShape(user, 'True', 'Circle');
-    await chooseShape(user, 'False', 'Diamond');
+    await chooseShape(user, 'true', 'Circle');
+    await chooseShape(user, 'false', 'Diamond');
     await user.click(save());
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());

@@ -14,7 +14,7 @@ import {
   conditionTargets,
 } from '../localization/conditionText.ts';
 import { functionRuleReadingOf } from './ruleCodebookSource.ts';
-import { ruleSetValidationMessage } from './ruleSet.ts';
+import { ruleSetErrors } from './ruleSet.ts';
 import type { ShortRuleReading } from './shortRuleSentence.ts';
 
 const messages = defineMessages({
@@ -93,10 +93,10 @@ export const aboutOf = (
     : aboutChoices[0];
 
 /**
- * Why a condition cannot be saved as it is, or undefined when it can: no
- * rules, or a rule that its codebook or its targets refuse.
+ * Why a condition cannot be saved as it is, and nothing when it can: no rules,
+ * or each problem of the rules that its codebook or its targets refuse.
  */
-export const conditionProblem = (
+export const conditionProblems = (
   condition: ConditionDraft,
   {
     aboutChoices,
@@ -106,10 +106,12 @@ export const conditionProblem = (
     functionRules,
   }: ConditionScope,
   intl: IntlShape,
-): string | undefined => {
-  if (condition.rules.length === 0) return intl.formatMessage(messages.noRules);
+): readonly string[] => {
+  if (condition.rules.length === 0) {
+    return [intl.formatMessage(messages.noRules)];
+  }
   const about = aboutOf(condition.about, aboutChoices);
-  return ruleSetValidationMessage(
+  return ruleSetErrors(
     {
       rules: [...condition.rules],
       ...(condition.join !== undefined && { join: condition.join }),
@@ -118,6 +120,7 @@ export const conditionProblem = (
     conditionTargets(subject, about, allowEgoRules),
     {
       intl,
+      wholeCodebook: codebook,
       ...(functionRules !== undefined && {
         functions: functionRuleReadingOf(functionRules),
       }),

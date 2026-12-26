@@ -6,19 +6,18 @@ import {
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import {
   type Codebook,
-  type ColorReference,
   type FilterOperator,
   type FunctionKind,
   type FunctionRuleOperator,
   inlineMarkdownText,
   type LocaleTag,
-  resolveNodeShapeReference,
-  type ResolvedNodeShape,
   type RuleSiteDefinition,
   isPresenceOperator,
   type PresenceOperator,
 } from '@codaco/protocol-validation';
 
+import { booleanValueText } from '../codebook/booleanValue.ts';
+import type { FunctionUsePart } from '../fields/dynamicText/functionCatalog.ts';
 import {
   type ProtocolLocalization,
   resolveTranslation,
@@ -45,8 +44,6 @@ import {
   assertNoSuchDateProblem,
   assertNoSuchNumberProblem,
   codebookLabel,
-  DEFAULT_EDGE_COLOR,
-  DEFAULT_NODE_COLOR,
   isDynamicRuleVariable,
   isOperandValidForAttributeType,
   isOperatorValidForAttributeType,
@@ -56,6 +53,7 @@ import {
   type OperandNumberProblem,
   operandNumberProblems,
   operandOptionProblems,
+  hasEntityType,
   type RuleTargetType,
   ruleVariable,
   ruleLayout,
@@ -90,18 +88,9 @@ export type RuleDescriptionEntity =
   | Readonly<{ kind: 'ego'; label: string; missing: boolean }>
   | Readonly<{ kind: 'interview'; label: string; missing: boolean }>
   | Readonly<{
-      kind: 'node';
+      kind: 'node' | 'edge';
       typeId: string | undefined;
       label: string;
-      color: ColorReference;
-      shape: ResolvedNodeShape | undefined;
-      missing: boolean;
-    }>
-  | Readonly<{
-      kind: 'edge';
-      typeId: string | undefined;
-      label: string;
-      color: ColorReference;
       missing: boolean;
     }>;
 
@@ -117,6 +106,24 @@ export type RuleDescriptionAttribute = Readonly<{
   /** Whether it is a dynamic attribute. */
   dynamic?: true;
   missing: boolean;
+}>;
+
+/** The function whose result a rule compares. */
+export type RuleDescriptionFunction = Readonly<{
+  /** The function with its parameters, or the words for a function. */
+  label: string;
+  /**
+   * The same words, with each node type and edge type that the parameters
+   * name as a part of its own. Absent where the owner's reading gives none.
+   */
+  parts?: readonly FunctionUsePart[];
+  /** Whether the owner no longer declares the use that the rule names. */
+  missing: boolean;
+  /**
+   * How its result is compared, without the function that `operator.text`
+   * starts with. Empty until a comparison is chosen.
+   */
+  comparison: string;
 }>;
 
 export type RuleDescriptionOperator = Readonly<{
@@ -267,6 +274,8 @@ export type RuleDescription = Readonly<{
   entity: RuleDescriptionEntity | undefined;
   /** Absent for a presence rule, which names no attribute at all. */
   attribute: RuleDescriptionAttribute | undefined;
+  /** Only for a rule that compares the result of a function. */
+  function?: RuleDescriptionFunction;
   operator: RuleDescriptionOperator;
   /** Absent when the operator takes no operand. */
   operand: RuleDescriptionOperand | undefined;
@@ -307,6 +316,12 @@ export type FunctionRuleReading = Readonly<{
    */
   label: (id: string) => string | undefined;
   /**
+   * The same name in parts, with each node type and edge type that the
+   * parameters name as a part of its own, so that a drawing can mark it.
+   * Absent, the name is drawn as it is.
+   */
+  parts?: (id: string) => readonly FunctionUsePart[] | undefined;
+  /**
    * The function that the use is a use of, which decides how its result can be
    * compared, or undefined for a use that the owner does not declare.
    */
@@ -335,6 +350,12 @@ export type DescribeRuleInput = Readonly<{
   rule: unknown;
   codebook: Readonly<Codebook>;
   /**
+   * The whole codebook, where `codebook` has only the types that the rules may
+   * be about: a rule about another type of it is reported for that, rather than
+   * as a rule about a type that was deleted.
+   */
+  wholeCodebook?: Readonly<Codebook> | undefined;
+  /**
    * What the rule set holding this rule may be about, when it is being read
    * inside one.
    *
@@ -362,12 +383,6 @@ export type DescribeRuleInput = Readonly<{
    */
   duplicateIds?: ReadonlySet<string>;
   /**
-   * The SVG text of the codebook's custom shape assets, keyed by asset id, so
-   * a node type drawn in one of its own shapes is drawn in it. Without it such
-   * a type is drawn as a circle.
-   */
-  shapeSvgs?: Readonly<Record<string, string>>;
-  /**
    * The owner's uses of functions, for a rule set whose rules may compare a
    * function's result. Absent, a function rule is not offered.
    */
@@ -380,7 +395,7 @@ export type DescribeRuleInput = Readonly<{
    * host reaches it outside a stage editor — the printable protocol summary
    * has a validated protocol and nothing else. Omitted, the rule reads
    * in English; the builder's own list, field and dialog thread the researcher's
-   * formatter in, so what the row says and what the editor says agree.
+   * formatter in, so what the field says and what the editor says agree.
    */
   intl?: IntlShape;
   /**
@@ -820,13 +835,23 @@ const describeFunctionRule = (
           items: Object.freeze(items),
           listType: 'conjunction' as const,
         });
+  const parts =
+    functionId === undefined ? undefined : functions?.parts?.(functionId);
   return Object.freeze({
     target: undefined,
     entity: undefined,
     attribute: undefined,
+    ...(shown !== undefined && {
+      function: Object.freeze({
+        label: shown,
+        ...(parts !== undefined && { parts }),
+        missing: label === undefined,
+        comparison,
+      }),
+    }),
     operator: Object.freeze({ id: operatorId, text }),
     operand,
-    columns: false,
+    columns: comparison !== '' && operand !== undefined,
     text: [text, operand === undefined ? '' : operandText(operand, intl)]
       .filter((part) => part !== '')
       .join(' '),
@@ -862,7 +887,7 @@ const generalMessages = defineMessages({
  * operand and a sentence that does not mention it.
  */
 const operandLiteral = (item: unknown, intl: IntlShape): string => {
-  if (typeof item === 'boolean') return item ? 'true' : 'false';
+  if (typeof item === 'boolean') return booleanValueText(intl, item);
   const unreadable = () =>
     intl.formatMessage(generalMessages.unreadableOperand);
   try {
@@ -917,10 +942,10 @@ const storedOperand = (item: string | number): RuleDescriptionOperandItem => ({
  */
 export function describeRule({
   rule,
-  codebook,
+  codebook: reachableCodebook,
+  wholeCodebook,
   targets,
   duplicateIds,
-  shapeSvgs = {},
   intl = englishIntl,
   localization,
   locale,
@@ -986,13 +1011,27 @@ export function describeRule({
       : undefined;
   const hasAttributeKey = Object.hasOwn(options, 'attribute');
 
-  const entity = describeEntity(
-    codebook,
-    target,
-    entityTypeId,
-    shapeSvgs,
-    intl,
-  );
+  const outOfReach =
+    (target === 'node' || target === 'edge') &&
+    entityTypeId !== undefined &&
+    !hasEntityType(reachableCodebook, target, entityTypeId) &&
+    hasEntityType(wholeCodebook, target, entityTypeId);
+  if (outOfReach) {
+    problems.push({
+      code: 'missingEntityType',
+      message: say(
+        target === 'node'
+          ? problemMessages.nodeTypeOutOfReach
+          : problemMessages.edgeTypeOutOfReach,
+      ),
+    });
+  }
+  const codebook =
+    outOfReach && wholeCodebook !== undefined
+      ? wholeCodebook
+      : reachableCodebook;
+
+  const entity = describeEntity(codebook, target, entityTypeId, intl);
   if (entity?.missing === true) {
     problems.push({
       code: 'missingEntityType',
@@ -1314,7 +1353,6 @@ function describeEntity(
   codebook: Readonly<Codebook>,
   target: RuleTargetType | undefined,
   entityTypeId: string | undefined,
-  shapeSvgs: Readonly<Record<string, string>>,
   intl: IntlShape,
 ): RuleDescriptionEntity | undefined {
   if (target === undefined) return undefined;
@@ -1336,30 +1374,12 @@ function describeEntity(
     });
   }
 
-  if (target === 'edge') {
-    const definition =
-      entityTypeId === undefined ? undefined : codebook.edge?.[entityTypeId];
-    return Object.freeze({
-      kind: 'edge' as const,
-      typeId: entityTypeId,
-      label: codebookLabel(definition?.name, entityTypeId ?? ''),
-      color: definition?.color ?? DEFAULT_EDGE_COLOR,
-      missing: definition === undefined,
-    });
-  }
-
   const definition =
-    entityTypeId === undefined ? undefined : codebook.node?.[entityTypeId];
+    entityTypeId === undefined ? undefined : codebook[target]?.[entityTypeId];
   return Object.freeze({
-    kind: 'node' as const,
+    kind: target,
     typeId: entityTypeId,
     label: codebookLabel(definition?.name, entityTypeId ?? ''),
-    color: definition?.color ?? DEFAULT_NODE_COLOR,
-    shape: resolveNodeShapeReference(
-      definition?.shape.default,
-      definition?.customShapes,
-      shapeSvgs,
-    ),
     missing: definition === undefined,
   });
 }
@@ -1470,168 +1490,182 @@ const problemMessages = defineMessages({
     defaultMessage:
       'This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file.',
+      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one: the filter of a side panel that lists the people in a data file.',
   },
   missingFunction: {
     id: 'protocolBuilder.ruleDescription.problemMissingFunction',
     defaultMessage:
       'This rule compares the result of a function whose parameters are no longer in the protocol. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted.',
+      'Shown as an error under a list of rules when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) whose parameters have been deleted.',
   },
   unknownTarget: {
     id: 'protocolBuilder.ruleDescription.problemUnknownTarget',
     defaultMessage:
       'This rule does not say what it is about. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule never recorded what it is about: a node, an edge, the ego (the person being interviewed), the interview, or the result of a function.',
+      'Shown as an error under a list of rules when the rule never recorded what it is about: a node, an edge, the ego (the person being interviewed), the interview, or the result of a function.',
   },
   missingNodeType: {
     id: 'protocolBuilder.ruleDescription.problemMissingNodeType',
     defaultMessage:
       'This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the node type the rule names has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records.',
+      'Shown as an error under a list of rules when the node type the rule names has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records.',
   },
   missingEdgeType: {
     id: 'protocolBuilder.ruleDescription.problemMissingEdgeType',
     defaultMessage:
       'This rule refers to an edge type that is no longer in the codebook. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records.',
+      'Shown as an error under a list of rules when the edge type the rule names has been deleted. An edge is a relationship between two network members; the codebook is the protocol’s definition of the types and attributes a study records.',
+  },
+  nodeTypeOutOfReach: {
+    id: 'protocolBuilder.ruleDescription.problemNodeTypeOutOfReach',
+    defaultMessage:
+      'This rule refers to a node type that these rules are not checked against. Edit or delete the rule.',
+    description:
+      'Shown as an error under the rules of a case when a rule names a node type other than the type of the node that the rules of the case are checked against. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  edgeTypeOutOfReach: {
+    id: 'protocolBuilder.ruleDescription.problemEdgeTypeOutOfReach',
+    defaultMessage:
+      'This rule refers to an edge type that these rules are not checked against. Edit or delete the rule.',
+    description:
+      'Shown as an error under the rules of a case when a rule names an edge type other than the type of the edge that the rules of the case are checked against. An edge type is a kind of relationship between two network members, such as a friendship.',
   },
   missingEgo: {
     id: 'protocolBuilder.ruleDescription.problemMissingEgo',
     defaultMessage:
       'This rule refers to the ego, but this protocol no longer defines any ego attributes. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more.',
+      'Shown as an error under a list of rules when the rule is about the interview participant themselves (the ego) and the protocol records nothing about them any more.',
   },
   missingAttribute: {
     id: 'protocolBuilder.ruleDescription.problemMissingAttribute',
     defaultMessage:
       'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the attribute the rule asks about has been deleted. An attribute is one variable a study records about a node, an edge or the ego.',
+      'Shown as an error under a list of rules when the attribute the rule asks about has been deleted. An attribute is one variable a study records about a node, an edge or the ego.',
   },
   encryptedAttribute: {
     id: 'protocolBuilder.ruleDescription.problemEncryptedAttribute',
     defaultMessage:
       'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all.',
+      'Shown as an error under a list of rules when the rule compares the answers to an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all.',
   },
   encryptedDynamicAttribute: {
     id: 'protocolBuilder.ruleDescription.problemEncryptedDynamicAttribute',
     defaultMessage:
       'This rule compares a dynamic attribute that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the dynamic attribute has an answer. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares a dynamic attribute whose value comes from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a dynamic attribute are those that check whether it has an answer.',
+      'Shown as an error under a list of rules when the rule compares a dynamic attribute whose value comes from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. A dynamic attribute is a value that is worked out during the interview from other values. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a dynamic attribute are those that check whether it has an answer.',
   },
   encryptedFunction: {
     id: 'protocolBuilder.ruleDescription.encryptedFunction',
     defaultMessage:
       'This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
+      'Shown as an error under a list of rules when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
   },
   invalidOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperator',
     defaultMessage:
       'This rule uses an operator that is not valid for its attribute type. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the comparison the rule makes is not one the protocol allows for that kind of attribute — usually because someone changed the attribute after the rule was written.',
+      'Shown as an error under a list of rules when the comparison the rule makes is not one the protocol allows for that kind of attribute — usually because someone changed the attribute after the rule was written.',
   },
   invalidPresenceOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidPresenceOperator',
     defaultMessage:
       'This rule asks whether an entity type is present, but uses an operator that cannot ask that. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when a rule about whether any node or edge of a type exists at all uses a comparison that cannot answer that question.',
+      'Shown as an error under a list of rules when a rule about whether any node or edge of a type exists at all uses a comparison that cannot answer that question.',
   },
   invalidOperand: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperand',
     defaultMessage:
       'This rule compares its attribute against a value of the wrong kind for the attribute’s type. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the stored comparison value is of a kind the attribute is never answered with, so the interview could never match it.',
+      'Shown as an error under a list of rules when the stored comparison value is of a kind the attribute is never answered with, so the interview could never match it.',
   },
   invalidPattern: {
     id: 'protocolBuilder.ruleDescription.problemInvalidPattern',
     defaultMessage:
       'This rule compares its attribute against a pattern that is not a valid regular expression, so the interview cannot apply the rule. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule’s comparison value is meant to be a regular expression and will not compile. "The interview" is the session a participant takes.',
+      'Shown as an error under a list of rules when the rule’s comparison value is meant to be a regular expression and will not compile. "The interview" is the session a participant takes.',
   },
   missingOption: {
     id: 'protocolBuilder.ruleDescription.problemMissingOption',
     defaultMessage:
       'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted.',
+      'Shown as an error under a list of rules when the rule names one of a multiple-choice attribute’s options and that option has since been renamed or deleted.',
   },
   unusableOption: {
     id: 'protocolBuilder.ruleDescription.problemUnusableOption',
     defaultMessage:
       'This rule compares its attribute against {describedAs}, which cannot be one of that attribute’s choices. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. "a Boolean value".',
+      'Shown as an error under a list of rules when the stored comparison value is of no kind an authored option could ever be. describedAs is a noun phrase naming that kind, e.g. "a Boolean value".',
   },
   unusableDateWrongResolution: {
     id: 'protocolBuilder.ruleDescription.problemUnusableDateWrongResolution',
     defaultMessage:
       'This rule compares its attribute against “{value}”, but the attribute is now answered with {resolution}. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the attribute records dates at a different precision from the one the rule’s date is written at. value is the stored date, unchanged; resolution is a noun phrase such as "a year".',
+      'Shown as an error under a list of rules when the attribute records dates at a different precision from the one the rule’s date is written at. value is the stored date, unchanged; resolution is a noun phrase such as "a year".',
   },
   unusableDateImpossible: {
     id: 'protocolBuilder.ruleDescription.problemUnusableDateImpossible',
     defaultMessage:
       'This rule compares its attribute against “{value}”, which is not a date on the calendar. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule’s stored date is the right shape but not a real date, e.g. 31 February. value is the stored date, unchanged.',
+      'Shown as an error under a list of rules when the rule’s stored date is the right shape but not a real date, e.g. 31 February. value is the stored date, unchanged.',
   },
   unusableDateOutOfRange: {
     id: 'protocolBuilder.ruleDescription.problemUnusableDateOutOfRange',
     defaultMessage:
       'This rule compares its attribute against “{value}”, which is outside the dates that attribute can record. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule’s stored date falls outside the range the attribute’s own date picker offers. value is the stored date, unchanged.',
+      'Shown as an error under a list of rules when the rule’s stored date falls outside the range the attribute’s own date picker offers. value is the stored date, unchanged.',
   },
   unusableNumberOptionCount: {
     id: 'protocolBuilder.ruleDescription.problemUnusableNumberOptionCount',
     defaultMessage:
       'This rule compares the number of selected options against {value}. This attribute offers {optionCount, plural, one {# option} other {# options}}, so between 0 and {optionCount, number} of them can be selected. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule counts how many options a multiple-choice attribute was answered with and names a count the option list puts out of reach. value is the number the rule names; optionCount is how many options the attribute offers.',
+      'Shown as an error under a list of rules when the rule counts how many options a multiple-choice attribute was answered with and names a count the option list puts out of reach. value is the number the rule names; optionCount is how many options the attribute offers.',
   },
   unusableNumberScale: {
     id: 'protocolBuilder.ruleDescription.problemUnusableNumberScale',
     defaultMessage:
       'This rule compares its attribute against {value}. The attribute is answered on a scale from {min} to {max}. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the attribute records a reading on a fixed scale and the rule names a number off it. value is the number the rule names; min and max are the ends of the scale.',
+      'Shown as an error under a list of rules when the attribute records a reading on a fixed scale and the rule names a number off it. value is the number the rule names; min and max are the ends of the scale.',
   },
   incomplete: {
     id: 'protocolBuilder.ruleDescription.problemIncomplete',
     defaultMessage:
       'This rule is not complete. Edit it to fill in every part, or delete it.',
     description:
-      'Shown on a rule’s row in the rule list when one of the rule’s parts was never answered.',
+      'Shown as an error under a list of rules when one of the rule’s parts was never answered.',
   },
   missingId: {
     id: 'protocolBuilder.ruleDescription.problemMissingId',
     defaultMessage:
       'This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule carries no internal identifier. Nothing on screen asks for one — opening and saving the rule supplies it — so the sentence names that repair.',
+      'Shown as an error under a list of rules when the rule carries no internal identifier. Nothing on screen asks for one — opening and saving the rule supplies it — so the sentence names that repair.',
   },
   duplicateId: {
     id: 'protocolBuilder.ruleDescription.problemDuplicateId',
     defaultMessage:
       'Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.',
     description:
-      'Shown on the rows of both rules in a rule set that share one internal identifier. Opening and saving either rule gives it a fresh one.',
+      'Shown as an error under a list of rules, once for each of the two rules that share one internal identifier. Opening and saving either rule gives it a fresh one.',
   },
 });
 
@@ -1648,28 +1682,28 @@ const TARGET_NOT_OFFERED_MESSAGES = defineMessages({
     defaultMessage:
       'This rule is about the interview, but the rules in this rule set cannot ask about the interview. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time.',
+      'Shown as an error under a list of rules when the rule compares a dynamic attribute of the interview and this kind of rule set is not allowed to: a filter of nodes and edges, for which the value would be the same every time.',
   },
   ego: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEgo',
     defaultMessage:
       'This rule is about the ego, but the rules in this rule set cannot ask about the ego. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to.',
+      'Shown as an error under a list of rules when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to.',
   },
   node: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedNode',
     defaultMessage:
       'This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to.',
+      'Shown as an error under a list of rules when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to.',
   },
   edge: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEdge',
     defaultMessage:
       'This rule is about an edge, but the rules in this rule set cannot ask about edges. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to.',
+      'Shown as an error under a list of rules when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
 
@@ -1683,21 +1717,21 @@ const FUNCTION_NOT_ALLOWED_MESSAGES = defineMessages({
     defaultMessage:
       'This rule compares the result of a function that reads a node or an edge. Skip logic can compare only the result of a function that reads the ego or the interview. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview.',
+      'Shown as an error under the list of skip logic rules. A function is a calculation that Network Canvas provides, such as Node number. Skip logic decides whether a stage is shown, before any one node or edge is on screen, so it can only compare a function whose values come from the ego (the person being interviewed) or from the interview.',
   },
   entity: {
     id: 'protocolBuilder.ruleDescription.functionReadsNoEntity',
     defaultMessage:
       'A filter can compare only the result of a function that reads the node or the edge that is filtered, and not both. This rule compares another function. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the list of rules that filter the nodes and edges of a stage. A function is a calculation that Network Canvas provides, such as Number of nodes. The function has to read a value of the node that is filtered or of the edge that is filtered, and not of both, because any other result would be the same for every node and edge or could not be worked out.',
+      'Shown as an error under the list of rules that filter the nodes and edges of a stage. A function is a calculation that Network Canvas provides, such as Number of nodes. The function has to read a value of the node that is filtered or of the edge that is filtered, and not of both, because any other result would be the same for every node and edge or could not be worked out.',
   },
   any: {
     id: 'protocolBuilder.ruleDescription.functionReadsOther',
     defaultMessage:
       'This rule compares the result of a function that reads a value which is not available in this panel. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used.',
+      'Shown as an error under the list of rules that filter a side panel. A function is a calculation that Network Canvas provides, such as Node number. In a side panel it can read only the listed node, the ego (the person being interviewed) and the interview, so a function that reads an edge, for example, cannot be used.',
   },
 }) satisfies Record<FunctionLimit, MessageDescriptor>;
 

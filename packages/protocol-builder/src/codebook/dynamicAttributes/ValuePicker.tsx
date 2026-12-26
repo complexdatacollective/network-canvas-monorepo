@@ -1,4 +1,4 @@
-import { useContext, useId, useMemo } from 'react';
+import { useId, useMemo } from 'react';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -7,7 +7,6 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import type { FunctionParameterDefinition } from '@codaco/protocol-validation';
 
-import { nodeTypeColor } from '../../fields/attributeGroups.ts';
 import type { FunctionParameterSource } from '../../fields/dynamicText/editorEnvironment.ts';
 import {
   functionRowValue,
@@ -40,11 +39,9 @@ import {
   typedValue,
 } from '../../fields/dynamicText/functionPill.ts';
 import { EdgeTypeGlyph } from '../../fields/EdgeTypeName.tsx';
-import EntityTypePickerField from '../../fields/EntityTypePickerField.tsx';
+import { CodebookTypePickerField } from '../../fields/EntityTypePickerField.tsx';
 import VariablePickerField from '../../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../../fields/VariablePickerList.tsx';
-import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
-import { useHasProtocolBuilderHost } from '../../state/context.ts';
 
 const messages = defineMessages({
   placeholder: {
@@ -112,12 +109,6 @@ const messages = defineMessages({
     defaultMessage: 'The attribute has no value when no case applies.',
     description:
       'Second line of the entry “No value” in the list of values for “Otherwise”, which applies when the rules of none of the cases match.',
-  },
-  nodeTypePlaceholder: {
-    id: 'protocolBuilder.functions.nodeTypePlaceholder',
-    defaultMessage: 'Choose a node type',
-    description:
-      'Shown in the node type control of the function Number of nodes before the researcher has chosen the node type whose nodes it counts.',
   },
 });
 
@@ -269,8 +260,6 @@ export function ValuePicker({
 }: ValuePickerProps) {
   const intl = useAppIntl();
   const id = useId();
-  const hasHost = useHasProtocolBuilderHost();
-  const stageForm = useContext(StageEditorFormContext);
   const { role, refuses } = limits;
   const offersNoValue = noValue !== undefined;
   const groups = useMemo((): VariablePickerGroup[] => {
@@ -360,29 +349,11 @@ export function ValuePicker({
         );
       },
     };
-    // In a stage editor, the node type is chosen as every node type of the
-    // stage editor is; elsewhere, from a list of the codebook's types.
-    return hasHost && stageForm !== null ? (
-      <EntityTypePickerField
+    return (
+      <CodebookTypePickerField
         {...field}
         entityType="node"
-        // A function counts the nodes of a type that the protocol already
-        // has: there is nothing here to make a type for.
-        allowCodebookEditing={false}
-      />
-    ) : (
-      <SelectField
-        {...field}
-        {...invalidTarget}
-        placeholder={intl.formatMessage(messages.nodeTypePlaceholder)}
-        options={Object.keys(nodeTypes).map((type) => {
-          const color = nodeTypeColor(source.codebook, type);
-          return {
-            value: type,
-            label: source.naming.nodeTypeName(type),
-            ...(color !== undefined && { color }),
-          };
-        })}
+        codebook={source.codebook ?? {}}
       />
     );
   }

@@ -3,7 +3,7 @@ import type { RuleSite } from '@codaco/protocol-validation';
 
 import { useProtocolContext } from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
-import { ruleSetTargets, ruleSetValidationMessage } from './ruleSet.ts';
+import { ruleSetErrors, ruleSetTargets } from './ruleSet.ts';
 import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
 
 /**
@@ -15,12 +15,12 @@ import { useStageFunctionRuleReading } from './stageFunctionRules.ts';
 export function useRuleSetVerdict(
   site: RuleSite,
   dataFileRows?: DataFileRowAttributes,
-): (value: unknown) => string | undefined {
+): (value: unknown) => readonly string[] {
   const { codebook } = useProtocolContext();
   const intl = useAppIntl();
   const functions = useStageFunctionRuleReading(site);
   return (value) =>
-    ruleSetValidationMessage(value, codebook, ruleSetTargets(site), {
+    ruleSetErrors(value, codebook, ruleSetTargets(site), {
       intl,
       ...(functions !== undefined && { functions }),
       ...(dataFileRows !== undefined && { dataFileRows }),

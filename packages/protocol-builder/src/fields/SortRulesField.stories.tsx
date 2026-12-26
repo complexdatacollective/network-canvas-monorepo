@@ -247,7 +247,9 @@ function Control({ initialFunctions = {}, ...rules }: ControlProps) {
   );
   return (
     <DialogProvider>
-      <RuleCodebookProvider value={CODEBOOK}>
+      <RuleCodebookProvider
+        value={{ codebook: CODEBOOK, wholeCodebook: CODEBOOK }}
+      >
         <EditorOwnerContext value={owner}>
           <Rules {...rules} />
         </EditorOwnerContext>

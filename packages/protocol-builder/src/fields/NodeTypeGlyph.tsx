@@ -1,4 +1,5 @@
 import Node, { isNodeColorSequence } from '@codaco/fresco-ui/Node';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   type Codebook,
   resolveNodeShapeReference,
@@ -18,16 +19,30 @@ export type NodeTypeAppearance = Readonly<
 
 /**
  * A small node in a node type's own shape and colour, with no label, for a
- * place that writes the type's name beside it. It may be drawn outside a
+ * place that writes the type's name beside it: `md` in a list, `sm` in a line
+ * of text. It may be drawn outside a
  * `ProtocolBuilder` (the translation table, the codebook), where a custom
  * shape falls back to a circle.
  */
 export default function NodeTypeGlyph({
   definition,
-}: Readonly<{ definition: NodeTypeAppearance | undefined }>) {
+  size = 'md',
+}: Readonly<{
+  definition: NodeTypeAppearance | undefined;
+  size?: 'sm' | 'md';
+}>) {
   const color = definition?.color;
   return (
-    <span aria-hidden className="flex shrink-0">
+    <span
+      aria-hidden
+      className={cx(
+        'flex shrink-0',
+        // The same drawing, scaled as a whole so that its corners keep their
+        // proportion.
+        size === 'sm' &&
+          'size-6 items-center justify-center *:shrink-0 *:scale-75',
+      )}
+    >
       <NodeShapeSvgs assets={shapeAssetIds(definition?.customShapes)}>
         {(shapeSvgs) => {
           const shape = resolveNodeShapeReference(

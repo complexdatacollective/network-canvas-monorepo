@@ -22,6 +22,7 @@ import ShapePickerField from '../../fields/ShapePickerField.tsx';
 import VariablePickerField from '../../fields/VariablePickerField.tsx';
 import type { ResolvedTranslation } from '../../localization/localizedText.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
+import { booleanValueOptions } from '../booleanValue.ts';
 import type { CustomShapes } from '../customShapes.ts';
 import {
   eligibleShapeVariables,
@@ -111,18 +112,6 @@ const messages = defineMessages({
     description:
       'Shown in place of the threshold list while no threshold has been set.',
   },
-  shapeAnswerTrue: {
-    id: 'protocolBuilder.codebookEntity.shapeAnswerTrue',
-    defaultMessage: 'True',
-    description:
-      'Stands for the affirmative answer of a yes/no attribute that carries no labels of its own, in the list of answers a shape can be chosen for.',
-  },
-  shapeAnswerFalse: {
-    id: 'protocolBuilder.codebookEntity.shapeAnswerFalse',
-    defaultMessage: 'False',
-    description:
-      'Stands for the negative answer of a yes/no attribute that carries no labels of its own, in the list of answers a shape can be chosen for.',
-  },
 });
 
 type ShapeAnswer = Readonly<{
@@ -134,27 +123,20 @@ type ShapeAnswer = Readonly<{
  * The answers a discrete mapping offers a shape for, with the words each is
  * shown by.
  *
- * A yes/no attribute keeps its own labels where the protocol gives it some —
- * only the `Boolean` control carries them — and otherwise stands for its two
- * answers in this package's words, writing the raw booleans the interview
- * runtime compares against.
+ * A Boolean attribute has its two values, as the raw booleans that the interview
+ * runtime compares against, called what they are called everywhere
+ * (`booleanValueText`).
  */
 const discreteAnswers = (
   variable: ShapeMappingVariable,
   intl: IntlShape,
   localize: (value: unknown) => ResolvedTranslation,
 ): readonly ShapeAnswer[] => {
-  if (variable.type === 'boolean' && variable.options === undefined) {
-    return [
-      {
-        label: { text: intl.formatMessage(messages.shapeAnswerTrue) },
-        value: true,
-      },
-      {
-        label: { text: intl.formatMessage(messages.shapeAnswerFalse) },
-        value: false,
-      },
-    ];
+  if (variable.type === 'boolean') {
+    return booleanValueOptions(intl).map(({ label, value }) => ({
+      label: { text: label },
+      value,
+    }));
   }
   return (variable.options ?? []).map(({ label, value }) => ({
     label: localize(label),

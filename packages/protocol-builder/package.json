@@ -12,11 +12,13 @@
   "type": "module",
   "exports": {
     "./locales": "./src/locales/catalogs.ts",
+    "./codebook/booleanValue": "./src/codebook/booleanValue.ts",
     "./codebook/components/CodebookEntityEditorDialog": "./src/codebook/components/CodebookEntityEditorDialog.tsx",
     "./codebook/components/CodebookVariableInlineEditor": "./src/codebook/components/CodebookVariableInlineEditor.tsx",
     "./codebook/components/CreateCodebookVariableDialog": "./src/codebook/components/CreateCodebookVariableDialog.tsx",
     "./codebook/components/CreateLayoutDialog": "./src/codebook/components/CreateLayoutDialog.tsx",
     "./codebook/codebookOwners": "./src/codebook/codebookOwners.ts",
+    "./codebook/dynamicAttributes/DefinitionValue": "./src/codebook/dynamicAttributes/DefinitionValue.tsx",
     "./codebook/dynamicAttributes/describeDefinition": "./src/codebook/dynamicAttributes/describeDefinition.ts",
     "./codebook/dynamicAttributes/StoredAttributeEditor": "./src/codebook/dynamicAttributes/StoredAttributeEditor.tsx",
     "./codebook/dynamicAttributeEntries": "./src/codebook/dynamicAttributeEntries.ts",

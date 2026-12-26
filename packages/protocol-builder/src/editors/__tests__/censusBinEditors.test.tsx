@@ -344,7 +344,7 @@ const NAME_GENERATOR_PROMPT_CONTROLS: Readonly<
   text: [{ role: 'textbox', name: 'Prompt text' }],
   additionalAttributes: [
     { role: 'attribute', name: 'Create or select an attribute' },
-    { role: 'radio', name: 'True', checked: true },
+    { role: 'radio', name: 'true', checked: true },
   ],
 };
 
@@ -363,7 +363,7 @@ const REWRITE_A_STAMP: Rewrite = {
     },
   ],
   write: async (harness) => {
-    await harness.user.click(screen.getByRole('radio', { name: 'False' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'false' }));
   },
 };
 
