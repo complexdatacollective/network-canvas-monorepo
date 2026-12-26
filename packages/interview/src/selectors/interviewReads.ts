@@ -3,14 +3,19 @@ import { createSelector } from '@reduxjs/toolkit';
 import {
   createInterviewReads,
   type InterviewReads,
+  type InterviewValues,
 } from '@codaco/network-query';
+import { resolveProtocolLocale } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNetwork,
 } from '@codaco/shared-consts';
 
-import { getCodebook } from '../store/modules/protocol';
+import {
+  getCodebook,
+  getProtocolLocalization,
+} from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import { interviewDate } from '../utils/interviewDate';
 
@@ -45,15 +50,45 @@ const getRouteDate = (state: RootState): string =>
     : state.ui.today;
 
 /**
+ * The language that the interview shows, chosen as `ProtocolLocalizationProvider`
+ * chooses it. It changes as soon as the participant chooses another, so rules
+ * and the route are then read again.
+ */
+const getInterviewLanguage: (state: RootState) => string = createSelector(
+  [
+    (state: RootState) => state.ui.localePreference,
+    (state: RootState) => state.ui.requestedLocales,
+    getProtocolLocalization,
+  ],
+  (preference, requested, localization) =>
+    resolveProtocolLocale(preference, requested, localization),
+);
+
+/** The interview's ID, the protocol's name and the language of the interview. */
+export const getInterviewValues: (state: RootState) => InterviewValues =
+  createSelector(
+    [
+      (state: RootState): string | undefined => state.session.id,
+      (state: RootState): string | undefined => state.protocol.name,
+      getInterviewLanguage,
+    ],
+    (interviewId, protocolName, interviewLanguage) => ({
+      interviewId,
+      protocolName,
+      interviewLanguage,
+    }),
+  );
+
+/**
  * What every rule on a stage reads of the interview: one object for each state
- * of the network, the codebook and the date, so that a value that many rules
- * read is worked out once.
+ * of the network, the codebook, the interview's own values and the date, so that
+ * a value that many rules read is worked out once.
  */
 export const getInterviewReads: (state: RootState) => InterviewReads =
   createSelector(
-    [getWholeNetwork, getCodebook, getInterviewDate],
-    (network, codebook, today) =>
-      createInterviewReads({ network, codebook, today }),
+    [getWholeNetwork, getCodebook, getInterviewDate, getInterviewValues],
+    (network, codebook, today, interviewValues) =>
+      createInterviewReads({ network, codebook, today, interviewValues }),
   );
 
 /**
@@ -69,5 +104,6 @@ export const getRouteReads: (state: RootState) => InterviewReads =
           network: reads.network,
           codebook: reads.codebook,
           today,
+          interviewValues: reads.interviewValues,
         }),
   );

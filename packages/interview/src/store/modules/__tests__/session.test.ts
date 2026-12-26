@@ -126,6 +126,7 @@ function createTestStore(options: {
     variables: Record<string, { name: string }> = {},
   ) {
     return {
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
           [typeId]: {
@@ -358,6 +359,7 @@ function createTestStoreWithEgo(options: {
     egoVars: Record<string, { name: string }> = {},
   ) {
     return {
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         ego: {
           variables: egoVars,
@@ -430,6 +432,7 @@ function createTestStoreWithEdge(options: {
     variables: Record<string, { name: string }> = {},
   ) {
     return {
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         edge: {
           [typeId]: {
@@ -487,6 +490,7 @@ function createMutationStore() {
     promptIndex: 0,
   };
   const protocolState = {
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       node: {
         [PERSON]: {
@@ -1143,6 +1147,7 @@ function createTestStoreWithPrompts(options: {
   };
 
   const protocolState = {
+    localization: { defaultLocale: 'en', locales: ['en'] },
     codebook: {
       node: {
         [PERSON]: {

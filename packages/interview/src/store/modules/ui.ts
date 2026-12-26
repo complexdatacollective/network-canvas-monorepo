@@ -35,6 +35,12 @@ type UIState = {
    */
   localePreference: LocaleTag | null;
   /**
+   * The browser's languages, most preferred first, as the host gives them. With
+   * `localePreference` they decide the language of the interview, which rules can
+   * compare (`getInterviewLanguage`).
+   */
+  requestedLocales: readonly string[];
+  /**
    * The device's date (`YYYY-MM-DD`), as it was when the interview opened or
    * at the latest navigation: what the route is read by. Kept here rather than
    * read by a selector, which would keep yesterday's result until something
@@ -59,6 +65,7 @@ const initialState = (): UIState => {
     showPassphrasePrompter: false,
     passphrasePrompterDismissed: false,
     localePreference: null,
+    requestedLocales: [],
   };
 };
 
@@ -104,6 +111,10 @@ const uiSlice = createSlice({
       ...state,
       localePreference: action.payload ?? state.localePreference,
     }),
+    requestedLocalesStated: (
+      state,
+      action: PayloadAction<readonly string[]>,
+    ) => ({ ...state, requestedLocales: action.payload }),
     // The participant is about to reach a stage, so the date is read again.
     dateRead: {
       prepare: () => ({ payload: interviewDate() }),
@@ -142,6 +153,7 @@ export const {
   remindPassphrase,
   setLocalePreference,
   localePreferenceRestored,
+  requestedLocalesStated,
   dateRead,
 } = uiSlice.actions;
 

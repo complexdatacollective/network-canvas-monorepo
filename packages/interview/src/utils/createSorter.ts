@@ -2,6 +2,8 @@ import { get } from 'es-toolkit/compat';
 
 import {
   type CodebookDynamicAttributes,
+  CONTEXTUAL_ATTRIBUTES,
+  type ContextualAttribute,
   type EntityDefinition,
   FUNCTION_DEFINITIONS,
   type Functions,
@@ -32,7 +34,17 @@ type PropertySortRule = {
 // one that the stage declares.
 type FunctionSortRule = { function: string; direction: Direction };
 
-export type LegacyOrProtocolSortRule = PropertySortRule | FunctionSortRule;
+// A protocol rule that sorts by the number that Network Canvas gives each node:
+// its Node number or its Existing order.
+type ContextualSortRule = {
+  contextual: ContextualAttribute;
+  direction: Direction;
+};
+
+export type LegacyOrProtocolSortRule =
+  | PropertySortRule
+  | FunctionSortRule
+  | ContextualSortRule;
 
 /**
  * Creating a collator that is reused by string comparison is significantly faster
@@ -437,8 +449,8 @@ export type SortDefinitions = Readonly<{
  * variable type to the new type by looking up the variable definition in the
  * codebook.
  *
- * A rule by a dynamic attribute or a function becomes a rule by an attribute
- * with its id, of the type of its value. The nodes store no such attribute, so
+ * A rule by a dynamic attribute, a function or a contextual attribute becomes a
+ * rule by an attribute with its id, of the type of its value. The nodes store no such attribute, so
  * the rule says what gives its value (`workedOut`), and `sortNodes` puts the
  * value there before it sorts.
  */
@@ -456,6 +468,16 @@ export const processProtocolSortRule =
         direction,
         type: mapNCType(use && FUNCTION_DEFINITIONS[use.function].result),
         workedOut: { kind: 'function', id },
+      };
+    }
+
+    if ('contextual' in sortRule) {
+      const { contextual: id, direction } = sortRule;
+      return {
+        property: [entityAttributesProperty, id],
+        direction,
+        type: mapNCType(CONTEXTUAL_ATTRIBUTES[id].type),
+        workedOut: { kind: 'contextual', id },
       };
     }
 
@@ -530,8 +552,11 @@ export type ProcessedSortRule = {
   // nodes of any other type, whatever the direction.
   nodeType?: string;
   // Set where the nodes do not store the value that the rule compares, because
-  // it is that of a dynamic attribute or a function: which one gives it.
-  workedOut?: Readonly<{ kind: 'dynamicAttribute' | 'function'; id: string }>;
+  // it is that of a dynamic attribute, a function or a contextual attribute:
+  // which one gives it.
+  workedOut?:
+    | Readonly<{ kind: 'dynamicAttribute' | 'function'; id: string }>
+    | Readonly<{ kind: 'contextual'; id: ContextualAttribute }>;
 };
 
 export default createSorter;

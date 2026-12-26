@@ -310,6 +310,7 @@ describe('NodePanel title with a dynamic value', () => {
     const store = configureStore({
       reducer: {
         protocol: () => ({
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: {
             ego: { variables: { [NAME_VAR]: { name: 'name', type: 'text' } } },
           },
@@ -319,7 +320,12 @@ describe('NodePanel title with a dynamic value', () => {
             ego: { [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
           },
         }),
-        ui: () => ({ today: '2026-12-24', stageDate: '2026-12-24' }),
+        ui: () => ({
+          today: '2026-12-24',
+          stageDate: '2026-12-24',
+          localePreference: null,
+          requestedLocales: [],
+        }),
       },
     });
     const stage = { id: 'stage', type: 'NameGenerator' } as unknown as Stage;

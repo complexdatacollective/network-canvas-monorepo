@@ -80,7 +80,7 @@ describe('buildRosterSortConfig', () => {
         sortOrder: [
           { property: lastNameVariableId, direction: 'asc' },
           { function: existingOrder, direction: 'desc' },
-          { function: existingOrder, direction: 'asc' },
+          { contextual: 'existingOrder', direction: 'asc' },
         ],
       },
       nodeVariables,

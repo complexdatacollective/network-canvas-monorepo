@@ -25,7 +25,10 @@ import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useTextFormatting } from '../../localization/ProtocolLocalizationProvider';
 import { getConnectivityIndex } from '../../nodeLabels/connectivity';
 import { networkSignature } from '../../nodeLabels/labelSignature';
-import { getInterviewDate } from '../../selectors/interviewReads';
+import {
+  getInterviewDate,
+  getInterviewValues,
+} from '../../selectors/interviewReads';
 import { getNetworkIndex } from '../../selectors/networkIndex';
 import { getCodebook } from '../../store/modules/protocol';
 import type { RootState } from '../../store/store';
@@ -50,8 +53,8 @@ type LabelBase = Omit<
 >;
 
 /**
- * What every Label is read with: the codebook, language and formats, and
- * today's date as the stage's text and rules read it (`getInterviewDate`). The
+ * What every Label is read with: the codebook, language and formats, the
+ * interview's own values, and today's date as the stage's text and rules read it (`getInterviewDate`). The
  * values already worked out are not part of it, because they belong to one
  * network, and each reader reads its own.
  */
@@ -62,9 +65,17 @@ function useLabelBase(): LabelBase {
     runtimeMessages.answerUnavailable,
   );
   const today = useSelector(getInterviewDate);
+  const interviewValues = useSelector(getInterviewValues);
   return useMemo(
-    () => ({ codebook, locale, formatters, unavailable, today }),
-    [codebook, locale, formatters, unavailable, today],
+    () => ({
+      codebook,
+      locale,
+      formatters,
+      unavailable,
+      today,
+      interviewValues,
+    }),
+    [codebook, locale, formatters, unavailable, today, interviewValues],
   );
 }
 
@@ -163,6 +174,7 @@ export function useNodeLabel(
         node,
         codebook: base.codebook,
         today: base.today,
+        interviewValues: base.interviewValues,
         networkIndex,
         connectivity,
         nodeNumber,
@@ -287,6 +299,7 @@ function useLabelReader(): ReadLabel {
         node,
         codebook: base.codebook,
         today: base.today,
+        interviewValues: base.interviewValues,
         networkIndex,
         connectivity,
         nodeNumber,

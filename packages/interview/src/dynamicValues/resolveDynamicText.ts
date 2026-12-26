@@ -5,6 +5,7 @@ import {
   type DynamicTextPart,
   type DynamicValueFormatters as TextFormatters,
   encryptionOf,
+  type InterviewValues,
   type LogicSources,
   resolveTextParts,
 } from '@codaco/network-query';
@@ -15,7 +16,6 @@ import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
   inlineMarkdownText,
-  type IntrinsicDynamicValue,
   type LocaleTag,
   markdownTree,
 } from '@codaco/protocol-validation';
@@ -48,7 +48,7 @@ export type { DynamicTextPart } from '@codaco/network-query';
  */
 export type DynamicValueSources = LogicSources &
   Readonly<{
-    intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+    interviewValues: InterviewValues;
     readStoredAttribute?: (
       sources: DynamicValueSources,
       role: DynamicValueRole,

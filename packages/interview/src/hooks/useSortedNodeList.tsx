@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import {
+  contextualAttributeReading,
   dynamicAttributeReading,
   functionReading,
   type RuleReads,
@@ -62,8 +63,8 @@ const ruleCompares = ({ nodeType }: ProcessedSortRule, node: NcNode) =>
   nodeType === undefined || node.type === nodeType;
 
 /**
- * `reads`, where any of `rules` sorts by a dynamic attribute or a function,
- * whose value is worked out from it. Undefined where none does, so that such a
+ * `reads`, where any of `rules` sorts by a dynamic attribute, a function or a
+ * contextual attribute, whose value is worked out from it. Undefined where none does, so that such a
  * list is not sorted again each time that anything in the interview changes.
  */
 export const readsForSorting = (
@@ -72,21 +73,34 @@ export const readsForSorting = (
 ): RuleReads | undefined =>
   rules.some(({ workedOut }) => workedOut !== undefined) ? reads : undefined;
 
+const readingOf = (
+  node: NcNode,
+  workedOut: NonNullable<ProcessedSortRule['workedOut']>,
+  reads: RuleReads,
+) => {
+  const subject = { entity: 'node', of: node } as const;
+  switch (workedOut.kind) {
+    case 'function':
+      return functionReading(workedOut.id, subject, reads);
+    case 'contextual':
+      return contextualAttributeReading(workedOut.id, subject, reads.interview);
+    case 'dynamicAttribute':
+    default:
+      return dynamicAttributeReading(subject, workedOut.id, reads.interview);
+  }
+};
+
 /**
- * The value on `node` of the dynamic attribute or function that a rule sorts
- * by. Undefined where it has none, and where it comes from an encrypted
- * answer, by which no valid protocol sorts.
+ * The value on `node` of the dynamic attribute, function or contextual attribute
+ * that a rule sorts by. Undefined where it has none, and where it comes from an
+ * encrypted answer, by which no valid protocol sorts.
  */
 const workedOutValue = (
   node: NcNode,
-  { kind, id }: NonNullable<ProcessedSortRule['workedOut']>,
+  workedOut: NonNullable<ProcessedSortRule['workedOut']>,
   reads: RuleReads,
 ): unknown => {
-  const subject = { entity: 'node', of: node } as const;
-  const reading =
-    kind === 'function'
-      ? functionReading(id, subject, reads)
-      : dynamicAttributeReading(subject, id, reads.interview);
+  const reading = readingOf(node, workedOut, reads);
   return reading.missing || reading.encrypted !== undefined
     ? undefined
     : reading.value;
@@ -162,8 +176,8 @@ export function comparedEncryptedValues(
  * are returned as stored; their plaintext is only read for the comparison.
  * Text is ordered for `locale`, as `createSorter` orders it.
  *
- * A rule by a dynamic attribute or a function compares the value that `reads`
- * gives, worked out once for each node.
+ * A rule by a dynamic attribute, a function or a contextual attribute compares
+ * the value that `reads` gives, worked out once for each node.
  */
 export function sortNodes<T extends NcNode>(
   nodes: T[],

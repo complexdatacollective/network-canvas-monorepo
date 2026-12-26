@@ -22,6 +22,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { ThemedRegion } from '@codaco/fresco-ui/ThemedRegion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { resolveProtocolLocale } from '@codaco/protocol-validation';
 
 import { AnalyticsProvider } from './analytics/AnalyticsProvider';
 import {
@@ -87,6 +88,7 @@ import {
 import {
   getLocalePreference,
   localePreferenceRestored,
+  requestedLocalesStated,
   setLocalePreference,
 } from './store/modules/ui';
 import { store, useAppDispatch, type RootState } from './store/store';
@@ -553,6 +555,12 @@ function InterviewLocalization({
     );
   }, [dispatch, interviewId, localization.locales]);
 
+  // Rules compare the language of the interview, which these decide with the
+  // participant's choice, so the store has them before the browser paints.
+  useLayoutEffect(() => {
+    dispatch(requestedLocalesStated(requestedLocales));
+  }, [dispatch, requestedLocales]);
+
   const reportLocalePreference = useEffectEvent((locale: string) => {
     onLocalePreferenceChange?.(locale);
   });
@@ -879,6 +887,21 @@ const Shell = ({
     };
   }, [reduxStore, flags?.isE2E]);
 
+  // What the route of the saved interview reads of the interview itself, before
+  // the participant can have chosen another language.
+  const routeValues = useMemo(
+    () => ({
+      interviewId: payload.session.id,
+      protocolName: payload.protocol.name,
+      interviewLanguage: resolveProtocolLocale(
+        statedLocale ?? null,
+        requestedLocales,
+        payload.protocol.localization,
+      ),
+    }),
+    [payload.session.id, payload.protocol, statedLocale, requestedLocales],
+  );
+
   // A finished interview reopened to be changed would finish again at once
   // on an automatic finish stage, which also cannot be left backwards, so it
   // enters at the last stage before the interview ended instead. With no such
@@ -902,6 +925,7 @@ const Shell = ({
         // The interview keeps its finish while it is changed, and the export
         // uses it.
         interviewDate(payload.session.finishTime),
+        routeValues,
       ) ?? null
     );
   }, [
@@ -910,6 +934,7 @@ const Shell = ({
     payload.protocol,
     payload.session.finishTime,
     payload.session.network,
+    routeValues,
   ]);
   const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
 
@@ -971,6 +996,7 @@ const Shell = ({
       payload.protocol,
       payload.session.network,
       interviewDate(payload.session.finishTime),
+      routeValues,
     );
     const hasAuthoredStage = reviewEnd > 0;
 
@@ -989,6 +1015,7 @@ const Shell = ({
     payload.session.finishTime,
     payload.session.network,
     reviewMode,
+    routeValues,
   ]);
 
   return (

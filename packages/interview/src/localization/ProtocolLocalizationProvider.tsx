@@ -287,7 +287,7 @@ export type ResolvedProtocolText = ResolvedLocalizedString &
  * Text that shows dynamic values reads the version its values choose, with
  * the values written in the interview language (see `resolveDynamicText`):
  * inside a stage, the stage's values; elsewhere in an interview, the
- * interview attributes. Built-in wording also reads the contextual values
+ * interview's own values. Built-in wording also reads the contextual values
  * that the place showing it gives in `contextual`, by the names its binding
  * gives them (a number of nodes, the stage's node type, a person's name). The
  * result is never stored: it is resolved afresh against the live interview
@@ -332,7 +332,7 @@ const contextualSources = (
   contextual: ContextualValues,
 ): DynamicValueSources => ({
   attributes: {},
-  intrinsics: {},
+  interviewValues: {},
   contextual,
 });
 

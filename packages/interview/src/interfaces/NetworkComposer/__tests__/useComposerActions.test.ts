@@ -121,6 +121,7 @@ function makeStore(
         id: 'p',
         hash: 'h',
         schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: storeCodebook,
         stages,
       } as never,

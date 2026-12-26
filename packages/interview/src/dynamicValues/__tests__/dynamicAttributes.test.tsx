@@ -177,7 +177,7 @@ const sourcesWith = ({
   role = 'node',
   label,
 }: OnScreen): DynamicValueSources => ({
-  intrinsics: {},
+  interviewValues: {},
   today: '2026-12-24',
   attributes: {
     ego: attributes,

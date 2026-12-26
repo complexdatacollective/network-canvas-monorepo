@@ -203,6 +203,55 @@ const sorted = (
   );
 };
 
+describe('useNodeTypeSortedList by a contextual attribute', () => {
+  const by = (
+    contextual: 'nodeNumber' | 'existingOrder',
+    direction: 'asc' | 'desc',
+  ): NodeTypeSortRule => ({
+    id: testId(`sort by ${contextual}`),
+    contextual,
+    direction,
+  });
+
+  it('puts the node types in the order that the rule gives', () => {
+    expect(
+      sorted([
+        {
+          id: testId('sort by contextual node type'),
+          contextual: 'nodeType',
+          order: [PERSON, PLACE],
+        },
+        rule(PERSON, NAME),
+        rule(PLACE, TITLE),
+      ]),
+    ).toEqual(['amir', 'zoe', 'cafe', 'park']);
+  });
+
+  it('compares the nodes of every type by Existing order and by Node number', () => {
+    const shown = nodes.toReversed();
+    expect(sorted([by('existingOrder', 'asc')], shown, nodes)).toEqual([
+      'park',
+      'zoe',
+      'cafe',
+      'amir',
+    ]);
+    expect(sorted([by('existingOrder', 'desc')], shown, nodes)).toEqual([
+      'amir',
+      'cafe',
+      'zoe',
+      'park',
+    ]);
+    // Each node is numbered within its own type.
+    expect(
+      sorted(
+        [by('nodeNumber', 'desc'), by('existingOrder', 'asc')],
+        shown,
+        nodes,
+      ),
+    ).toEqual(['cafe', 'amir', 'park', 'zoe']);
+  });
+});
+
 describe('useNodeTypeSortedList', () => {
   it('applies the rules in list order, each breaking the ties the earlier ones leave', () => {
     // Both types arrive out of order, so each rule has to act.

@@ -12,6 +12,7 @@ import {
   censusShownNodeTypes,
   createNetworkIndex,
   createValueCache,
+  type InterviewValues,
   EMPTY_CONNECTIVITY,
   isStoredEncrypted,
   type LogicEntities,
@@ -22,7 +23,6 @@ import {
 } from '@codaco/network-query';
 import {
   dynamicValueLabelOnlyRolesAt,
-  type IntrinsicDynamicValue,
   type Stage,
 } from '@codaco/protocol-validation';
 import {
@@ -42,7 +42,10 @@ import {
 } from '../interfaces/Anonymisation/decryptionScope';
 import { useDecryptionScope } from '../interfaces/Anonymisation/useDecryptionScope';
 import { getConnectivityIndex } from '../nodeLabels/connectivity';
-import { getInterviewDate } from '../selectors/interviewReads';
+import {
+  getInterviewDate,
+  getInterviewValues,
+} from '../selectors/interviewReads';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
@@ -156,23 +159,16 @@ const withStoredAttributes = (
 
 const NO_NODES: readonly NcNode[] = [];
 
-type InterviewIntrinsics = Readonly<Record<IntrinsicDynamicValue, unknown>>;
-
 /**
- * The interview attributes: the protocol's name, the interview language and
- * the interview's id.
+ * The interview's ID, the protocol's name and the language of the interview
+ * (`getInterviewValues`), the last as the text around it is shown.
  */
-function useInterviewIntrinsics(): InterviewIntrinsics {
-  const protocolName = useSelector(
-    (state: RootState): string | undefined => state.protocol.name,
-  );
-  const interviewId = useSelector(
-    (state: RootState): string | undefined => state.session.id,
-  );
+function useInterviewValues(): InterviewValues {
+  const values = useSelector(getInterviewValues);
   const interviewLanguage = useFieldValueFormat().locale;
   return useMemo(
-    () => ({ protocolName, interviewLanguage, interviewId }),
-    [protocolName, interviewLanguage, interviewId],
+    () => ({ ...values, interviewLanguage }),
+    [values, interviewLanguage],
   );
 }
 
@@ -227,7 +223,7 @@ export function StageDynamicValues({
 export function useStageDynamicValueSources(
   stage: Stage | undefined,
 ): DynamicValueSources {
-  const intrinsics = useInterviewIntrinsics();
+  const interviewValues = useInterviewValues();
   const codebook = useSelector(getCodebook);
   const today = useSelector(getInterviewDate);
   const egoAttributes = useSelector(
@@ -274,7 +270,7 @@ export function useStageDynamicValueSources(
       // Text outside a stage reads no entity.
       return {
         attributes: NO_ATTRIBUTES,
-        intrinsics,
+        interviewValues,
         codebook,
         networkIndex,
         today,
@@ -286,7 +282,7 @@ export function useStageDynamicValueSources(
       ...stageLogicSources(stage, {
         codebook,
         egoAttributes,
-        intrinsics,
+        interviewValues,
         networkIndex,
         connectivity,
         today,
@@ -298,7 +294,7 @@ export function useStageDynamicValueSources(
     codebook,
     stage,
     egoAttributes,
-    intrinsics,
+    interviewValues,
     connectivity,
     networkIndex,
     today,

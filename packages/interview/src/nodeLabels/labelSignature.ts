@@ -1,5 +1,6 @@
 import {
   type ConnectivityIndex,
+  type InterviewValues,
   labelConditionsMet,
   type LabelPlan,
   labelPlan,
@@ -29,6 +30,7 @@ export const networkSignature = ({
   node,
   codebook,
   today,
+  interviewValues,
   networkIndex,
   connectivity,
   nodeNumber,
@@ -37,6 +39,8 @@ export const networkSignature = ({
   codebook: Codebook | undefined;
   /** Today's date, which a condition can read through a function. */
   today: string;
+  /** The interview's ID and the protocol's name, which a condition can read. */
+  interviewValues: InterviewValues;
   networkIndex: NetworkIndex | undefined;
   connectivity: ConnectivityIndex | undefined;
   nodeNumber: number | undefined;
@@ -63,6 +67,7 @@ export const networkSignature = ({
       node,
       codebook,
       today,
+      interviewValues,
       networkIndex,
       connectivity,
       nodeNumber,

@@ -221,6 +221,30 @@ const answerFactor = (store: Store, factor: number) =>
       .unwrap();
   });
 
+describe('useSortedNodeList by a contextual attribute', () => {
+  it.each(['nodeNumber', 'existingOrder'] as const)(
+    'sorts by %s, counted in the whole network',
+    (contextual) => {
+      const byContextual = (direction: 'asc' | 'desc'): SortRule => ({
+        id: testId(`sort by ${contextual}`),
+        contextual,
+        direction,
+      });
+      const shown = [amir, unknown, al];
+      expect(sorted([byContextual('asc')], shown)).toEqual([
+        'unknown',
+        'al',
+        'amir',
+      ]);
+      expect(sorted([byContextual('desc')], shown)).toEqual([
+        'amir',
+        'al',
+        'unknown',
+      ]);
+    },
+  );
+});
+
 describe('useSortedNodeList by a dynamic attribute', () => {
   it.each([
     ['text', FULL_NAME, ['al', 'amir', 'zoe'], ['zoe', 'amir', 'al']],

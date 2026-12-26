@@ -126,6 +126,7 @@ const READS = {
     network,
     codebook: undefined,
     today: undefined,
+    interviewValues: {},
   }),
   functions: undefined,
 };

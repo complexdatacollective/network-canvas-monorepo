@@ -18,6 +18,7 @@ describe('./stage-availability', () => {
         { stages: [{ id: 'first' }], codebook: {} },
         { ego: { _uid: 'ego', attributes: {} }, nodes: [], edges: [] },
         interviewDate(),
+        {},
       ),
     ).toBe(0);
   });

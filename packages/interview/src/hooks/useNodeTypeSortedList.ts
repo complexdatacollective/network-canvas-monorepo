@@ -37,7 +37,7 @@ import { useStageSelector } from './useStageSelector';
  * type, while the sorter reads `type` as the kind of comparison it makes, so
  * the node type becomes the rule's `nodeType` and the attribute is resolved
  * against that type's own attributes and dynamic attributes. A rule by a
- * function names no node type, and compares every node.
+ * function or a contextual attribute names no node type, and compares every node.
  */
 const processNodeTypeSortRule = (
   rule: NodeTypeSortRule,
@@ -60,6 +60,9 @@ const processNodeTypeSortRule = (
   if ('function' in rule) {
     return processProtocolSortRule(undefined, { functions })(rule);
   }
+  if ('contextual' in rule && rule.contextual !== 'nodeType') {
+    return processProtocolSortRule(undefined)(rule);
+  }
   return { property: 'type', type: 'order', hierarchy: rule.order };
 };
 
@@ -69,7 +72,7 @@ const processNodeTypeSortRule = (
  *
  * A rule about an attribute or a dynamic attribute separates only the nodes of
  * its node type, and puts them before the nodes of every other type. A rule by
- * a function separates the nodes of every type. Nodes the rules do not
+ * a function or a contextual attribute separates the nodes of every type. Nodes the rules do not
  * separate are grouped by type in the order of the stage's `subjectTypes`,
  * and otherwise keep the order they came in.
  */

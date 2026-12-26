@@ -111,7 +111,7 @@ export async function parseExternalNetworkAsset({
  * branch). A rule on the rows of a data file can test only what the file
  * provides, and protocol validation refuses any other: so the filter is given
  * the rows alone, with an empty participant that only completes the network
- * it takes, and no codebook, date or functions.
+ * it takes, and no codebook, date, values of the interview or functions.
  */
 export function filterExternalPanelNodes(
   nodes: NcNode[],
@@ -128,6 +128,7 @@ export function filterExternalPanelNodes(
       network: rows,
       codebook: undefined,
       today: undefined,
+      interviewValues: {},
     }),
     functions: undefined,
   })(rows).nodes;

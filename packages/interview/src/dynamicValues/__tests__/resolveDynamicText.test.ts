@@ -48,11 +48,7 @@ const N = {
 };
 
 const sources = (ego: Record<string, unknown>): DynamicValueSources => ({
-  intrinsics: {
-    protocolName: undefined,
-    interviewLanguage: undefined,
-    interviewId: undefined,
-  },
+  interviewValues: {},
   attributes: { ego },
   codebook: { ego: { variables: VARIABLES } },
 });

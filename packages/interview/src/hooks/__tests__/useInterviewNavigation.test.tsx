@@ -103,6 +103,7 @@ function makeStore(
         id: 'p',
         hash: 'h',
         schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {},
           edge: {},
@@ -195,6 +196,7 @@ function renderNavigation(
         id: 'p',
         hash: 'h',
         schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {},
           edge: {},

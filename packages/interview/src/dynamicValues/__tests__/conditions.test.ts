@@ -110,7 +110,7 @@ describe('stage text that chooses its wording by a condition', () => {
       message,
       'en',
       {
-        intrinsics: {},
+        interviewValues: {},
         attributes: {},
         conditions: CONDITIONS,
         functions: FUNCTIONS,

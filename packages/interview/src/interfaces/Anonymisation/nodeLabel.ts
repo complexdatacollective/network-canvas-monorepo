@@ -3,6 +3,7 @@ import {
   type ConnectivityIndex,
   type DynamicValueFormatters,
   evaluateNodeLabel,
+  type InterviewValues,
   type NetworkIndex,
   type ValueCache,
 } from '@codaco/network-query';
@@ -44,6 +45,8 @@ export type NodeLabelContext = Readonly<{
   outcomeOf: OutcomeOf;
   /** Today's date (`YYYY-MM-DD`), for a Label that reads it. */
   today: string;
+  /** The interview's ID and the protocol's name, for a Label that reads them. */
+  interviewValues: InterviewValues;
   /**
    * The values of dynamic attributes that are already worked out, for a
    * reader of many Labels of this network on this date.
@@ -125,6 +128,7 @@ export function readNodeLabel(
       connectivity: context.connectivity,
       readAttribute,
       today: context.today,
+      interviewValues: context.interviewValues,
       values: context.values,
       // Each value is bidi-isolated, as in any text the interview shows as
       // one string, so that a Latin name keeps its place in an Arabic Label.

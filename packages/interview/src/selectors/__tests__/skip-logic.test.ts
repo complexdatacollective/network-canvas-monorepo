@@ -56,13 +56,14 @@ const availabilityOf = (
   on: NcNetwork,
   codebook: RoutableProtocol['codebook'] = {},
   today = '2026-12-24',
-) => buildStageAvailabilityMap({ stages, codebook }, on, today);
+) => buildStageAvailabilityMap({ stages, codebook }, on, today, {});
 
 const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
   getLastAvailableAuthoredStageIndex(
     { stages, codebook: {} },
     on,
     '2026-12-24',
+    {},
   );
 
 // A census asks its prompts about this edge type. A Dyad or Tie Strength

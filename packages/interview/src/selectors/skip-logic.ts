@@ -4,6 +4,7 @@ import {
   createInterviewReads,
   filteredNetwork,
   type InterviewReads,
+  type InterviewValues,
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
   type RuleReads,
@@ -330,16 +331,24 @@ const stageAvailability = (
 /**
  * Which stages the interview would show for a saved network, by stage index:
  * the route that skip logic, and stages with nothing to ask, leave. `today` is
- * the date that the interview reads as today's (`interviewDate`).
+ * the date that the interview reads as today's (`interviewDate`), and
+ * `interviewValues` is its ID, the protocol's name and its language, which the
+ * host gives because none of them is in the network.
  */
 export const buildStageAvailabilityMap = (
   protocol: RoutableProtocol,
   network: NcNetwork,
   today: string,
+  interviewValues: InterviewValues,
 ): Record<number, StageAvailability> =>
   stageAvailability(
     protocol,
-    createInterviewReads({ network, codebook: protocol.codebook, today }),
+    createInterviewReads({
+      network,
+      codebook: protocol.codebook,
+      today,
+      interviewValues,
+    }),
   );
 
 /**
@@ -352,9 +361,15 @@ export const getLastAvailableAuthoredStageIndex = (
   protocol: RoutableProtocol,
   network: NcNetwork,
   today: string,
+  interviewValues: InterviewValues,
 ): number | undefined => {
   const { stages } = protocol;
-  const availability = buildStageAvailabilityMap(protocol, network, today);
+  const availability = buildStageAvailabilityMap(
+    protocol,
+    network,
+    today,
+    interviewValues,
+  );
 
   for (let index = stages.length - 1; index >= 0; index -= 1) {
     if (stages[index]?.type === 'FinishSession') continue;
