@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IllustrationSettings } from '@codaco/interface-images/illustrationSettings';
@@ -7,6 +14,11 @@ import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { createValue } from '../../host/createValue.ts';
 import type { ProtocolEditorHost } from '../../host/editorHost.ts';
 import { EditorHostProvider } from '../../host/EditorHostProvider.tsx';
+import {
+  ResourceClientProvider,
+  useResourceClient,
+} from '../../resources/client.tsx';
+import { ProtocolBuilderProvider } from '../../state/context.ts';
 import { createMemoryEditorHost } from '../../testing/memoryEditorHost.tsx';
 import StagePicture from '../StagePicture.tsx';
 
@@ -175,6 +187,50 @@ describe('StagePicture', () => {
     act(() => missing.set(new Set()));
 
     await waitFor(() => expect(drawnImages()).toEqual([dataUrl('map')]));
+  });
+
+  it('draws an image that the open edit has imported and not yet saved', async () => {
+    const host = createMemoryEditorHost({ protocol });
+    const { protocolId } = host.protocol.getSnapshot();
+    const ImportedPicture = () => {
+      const client = useResourceClient();
+      const [assetId, setAssetId] = useState('none');
+      const importImage = async () => {
+        const result = await client.stageUpload({
+          kind: 'image',
+          name: 'New map',
+          source: 'new-map.png',
+          contentType: 'image/png',
+          bytes: Uint8Array.from(new TextEncoder().encode('new map')),
+          requestId: 'import',
+        });
+        if (result.status === 'ok') setAssetId(result.data.id);
+      };
+      return (
+        <>
+          <button type="button" onClick={() => void importImage()}>
+            Import
+          </button>
+          <StagePicture type="Sociogram" settings={settings({ assetId })} />
+        </>
+      );
+    };
+    render(
+      <EditorHostProvider host={host}>
+        <ProtocolBuilderProvider value={{ adapter: host.adapter, protocolId }}>
+          <ResourceClientProvider>
+            <ImportedPicture />
+          </ResourceClientProvider>
+        </ProtocolBuilderProvider>
+      </EditorHostProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    await waitFor(() => expect(drawnImages()).toEqual([dataUrl('new map')]));
+    expect(
+      Object.keys(host.protocol.getSnapshot().protocol.assetManifest ?? {}),
+    ).toEqual(['map', 'other']);
   });
 
   it('does not show one image while another is read', async () => {
