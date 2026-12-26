@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import {
   act,
@@ -31,9 +32,11 @@ const renderStages = (protocol: CurrentProtocol = developmentProtocol) => {
   render(
     <Provider store={store}>
       <ArchitectEditorHostProvider>
-        <DialogProvider>
-          <ProtocolStages />
-        </DialogProvider>
+        <Toast.Provider>
+          <DialogProvider>
+            <ProtocolStages />
+          </DialogProvider>
+        </Toast.Provider>
       </ArchitectEditorHostProvider>
     </Provider>,
   );
