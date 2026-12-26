@@ -5,6 +5,7 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -24,7 +25,6 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const RELATIONSHIP = fixtureVariableId(
   { entity: 'node', typeName: 'person' },

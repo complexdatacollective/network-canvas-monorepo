@@ -78,15 +78,10 @@ vi.mock('~/hooks/useProtocolLibrary', () => ({
     isLoaded: true,
   }),
 }));
-vi.mock('~/utils/bundleProtocol', async (importOriginal) => {
-  // The real error class, because LibraryPanel narrows on `instanceof` — a
-  // look-alike defined here would take the generic failure branch and the
-  // dialog under test would never open.
+vi.mock('~/utils/downloadNetcanvas', async () => {
   const { DownloadRefusedError, UnresolvedAssetsError } =
-    await importOriginal<typeof import('~/utils/bundleProtocol')>();
+    await import('@codaco/protocol-builder-core/download/bundleProtocol');
   return {
-    DownloadRefusedError,
-    UnresolvedAssetsError,
     downloadProtocolAsNetcanvas: async () => {
       fixture.downloaded();
       if (fixture.refusal === 'finish-stage-text') {

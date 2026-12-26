@@ -14,19 +14,19 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import type { PreviewStart } from '@codaco/protocol-builder/preview/previewStart';
 import type {
   StageElsewhereStore,
   StageHistoryStore,
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
+import { useStageUndoRedo } from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useIssuesToolbarControl } from '~/components/Issues';
-import type { PreviewStart } from '~/components/PreviewHost/previewStart';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
-import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
-import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
-import { useStageUndoRedo } from '~/components/StageEditor/useStageUndoRedo';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { useStageDraft } from '~/protocolBuilder/editorDrafts';
 import { getProtocolName } from '~/selectors/protocol';
 
 import { useActionToolbar } from './ActionToolbar';
@@ -230,7 +230,7 @@ export const StageEditorToolbar = ({
   })();
   const [location] = useLocation();
   const isSubmitting = useFormStore((state) => state.isSubmitting);
-  const hasUnsavedChanges = useStageDraft((beacon) => beacon.dirty);
+  const hasUnsavedChanges = useStageDraft((draft) => draft.dirty);
   // A new stage is always something to save — saving it is what adds it —
   // even while it holds nothing the researcher would lose by cancelling.
   const isNewStage = useStageEditorForm().creation !== undefined;

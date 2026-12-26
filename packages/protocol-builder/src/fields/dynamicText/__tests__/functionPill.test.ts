@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   type FunctionParameterDefinition,
   type FunctionUse,
 } from '@codaco/protocol-validation';
 
 import { enIntl, esIntl } from '../../../testing/i18n.ts';
-import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import {
   type FunctionPillData,
   functionIdOf,

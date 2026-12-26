@@ -1,7 +1,3 @@
-import { commonMessages } from '@codaco/app-i18n/common';
-import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button } from '@codaco/fresco-ui/Button';
-import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import {
   ownerDefinitionOf,
   parseDynamicValueName,
@@ -16,7 +12,6 @@ import {
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { focusTextOf } from '../focusTextOf.ts';
-import { DynamicAttributeRow } from './DynamicAttributeRow.tsx';
 import { StoredAttributeEditor } from './StoredAttributeEditor.tsx';
 
 /** The owner and id of the dynamic attribute that text names, if it is one. */
@@ -49,47 +44,27 @@ export function AttributePillDialog({
   onOpenChange,
   valueName,
 }: ValueEditorProps) {
-  const intl = useAppIntl();
   const { codebook } = useProtocolContext();
   const { entities, editable } = useDynamicTextEnvironment();
   const named = attributeNamed(valueName, entities);
-  const attribute =
-    named &&
+  // An attribute that no longer exists is said by the text itself.
+  if (
+    named === undefined ||
     readOwnProperty(
       ownerDefinitionOf(codebook, named.owner)?.dynamicAttributes,
       named.id,
-    );
-  // An attribute that no longer exists is said by the text itself.
-  if (named === undefined || attribute === undefined) return null;
-  const close = () => onOpenChange(false);
-  if (editable) {
-    return (
-      <StoredAttributeEditor
-        open={open}
-        onClose={close}
-        owner={named.owner}
-        attributeId={named.id}
-        finalFocus={focusTextOf(anchor)}
-      />
-    );
+    ) === undefined
+  ) {
+    return null;
   }
   return (
-    <Dialog
+    <StoredAttributeEditor
       open={open}
-      closeDialog={close}
-      title={attribute.name}
+      onClose={() => onOpenChange(false)}
+      owner={named.owner}
+      attributeId={named.id}
+      readOnly={!editable}
       finalFocus={focusTextOf(anchor)}
-      footer={
-        <Button onClick={close}>
-          {intl.formatMessage(commonMessages.close)}
-        </Button>
-      }
-    >
-      <DynamicAttributeRow
-        attribute={{ ...attribute, id: named.id }}
-        owner={named.owner}
-        codebook={codebook}
-      />
-    </Dialog>
+    />
   );
 }

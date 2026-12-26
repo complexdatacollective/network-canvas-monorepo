@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   DEFAULT_NODE_LABEL,
   defaultNodeLabel,
   englishNodeLabelWording,
@@ -17,12 +23,6 @@ import type {
   ProtocolBuilderProtocolContext,
 } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../testing/testId.ts';
 import { newEntityDraft } from '../components/CodebookEntityEditorDialog.tsx';
 import {
   DuplicateVariableNameError,

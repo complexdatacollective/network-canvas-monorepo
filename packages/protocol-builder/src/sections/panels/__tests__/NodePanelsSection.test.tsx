@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -17,7 +21,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import NodePanelsSection from '../NodePanelsSection.tsx';
 
 const PLACE = testTypeId('place');

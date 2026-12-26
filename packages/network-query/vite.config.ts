@@ -3,12 +3,19 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { defineConfig } from 'vite';
+import { defaultClientConditions, defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // No `browser` condition: servers import this bundle, and the browser build
+  // of the Markdown parser's character-reference decoder reads `document`.
+  resolve: {
+    conditions: defaultClientConditions.filter(
+      (condition) => condition !== 'browser',
+    ),
+  },
   build: {
     lib: {
       entry: {

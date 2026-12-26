@@ -8,7 +8,8 @@ import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import ProtocolValidationFailedDetails, {
   protocolValidationFailedContentClass,
   protocolValidationFailedTitle,
-} from '~/components/ProtocolValidationFailedDetails';
+} from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+import { posthog } from '~/analytics';
 import { returnToStartScreenMessage } from '~/components/returnToStartScreenMessage';
 import {
   collapseProtocolHistory,
@@ -120,6 +121,8 @@ const ProtocolValidationDialogReporter = () => {
         failure={currentEvent.failure}
         technicalDetails={currentEvent.technicalDetails}
         context="editing"
+        appName="Architect"
+        onCopyError={(error) => posthog.captureException(error)}
       />
     </Dialog>
   );

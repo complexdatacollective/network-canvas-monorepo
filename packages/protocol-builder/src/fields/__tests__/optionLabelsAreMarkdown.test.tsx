@@ -9,6 +9,11 @@ import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTy
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   escapeMessageText,
   type LocalizedString,
 } from '@codaco/protocol-validation';
@@ -29,11 +34,6 @@ import {
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../testing/testId.ts';
 import { richTextOf } from '../../testing/text.ts';
 import BooleanAnswersField from '../BooleanAnswersField.tsx';
 

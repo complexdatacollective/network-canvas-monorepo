@@ -557,6 +557,10 @@ The validator does **not** cross-check asset references, and a malformed `assetM
     `packages/protocols/templates/<id>/assets/` (loaded into the library by `apps/architect/src/templates/template-assets.ts`),
     referenced by `dataSourceAssetId`. Each feature must expose the property named in
     `targetFeatureProperty` (e.g. `name`).
+- After you add, rename or remove a bundled file, or change the template's entry in
+  `manifest.json`, run `node packages/protocols/scripts/generate-catalogue.mjs` from the
+  repository root. It writes `packages/protocols/catalogue.generated.ts`, from which the apps read
+  the list of templates and their files.
 
 ## 7. Researcher-facing notes — keep them in the protocol
 

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type LocalizedString,
   type Stage,
@@ -11,7 +16,6 @@ import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { translationText } from '../../localization/localizedText.ts';
 import { enIntl } from '../../testing/i18n.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { operatorsForSubject, ruleVariableTypes } from '../operators.ts';
 import type { OperandOptionProblem } from '../ruleCodebook.ts';
 import {

@@ -273,6 +273,61 @@ export const DialogWithinADialog: Story = {
   },
 };
 
+/**
+ * A page as tall as the window with a dialog over it. Opening a list in the
+ * dialog must not scroll that page.
+ *
+ * The dialog's portal node comes after the page in `<body>`. When it was in the
+ * document flow, a list was first placed relative to the bottom of the page.
+ * That made the document taller than the window, and focusing the list's search
+ * box scrolled the document to it.
+ */
+export const ListInADialogLeavesThePageStill: Story = {
+  render: () => (
+    <div className="h-dvh">
+      <Paragraph>The page behind the dialog.</Paragraph>
+      <Dialog open title="Create links" closeDialog={fn()}>
+        <ComboboxField
+          name="participants"
+          aria-label="Participants"
+          placeholder="Choose participants"
+          options={[
+            { value: 'p1', label: 'Alice Johnson' },
+            { value: 'p2', label: 'Bob Smith' },
+          ]}
+        />
+      </Dialog>
+    </div>
+  ),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Create links' });
+    const page = document.documentElement;
+    let furthest = 0;
+    const record = () => {
+      furthest = Math.max(furthest, page.scrollTop);
+    };
+    // The page used to scroll back by itself, so a check at the end alone
+    // would miss the movement.
+    document.addEventListener('scroll', record);
+    try {
+      await userEvent.click(
+        within(dialog).getByRole('combobox', { name: 'Participants' }),
+      );
+      const search = await screen.findByPlaceholderText('Search...');
+      await waitFor(async () => {
+        await expect(search).toHaveFocus();
+      });
+      record();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    } finally {
+      document.removeEventListener('scroll', record);
+    }
+    await expect(furthest).toBe(0);
+  },
+};
+
 function PopupsInsideADialogExample() {
   const [open, setOpen] = useState(true);
   const [language, setLanguage] = useState<string | number | undefined>();

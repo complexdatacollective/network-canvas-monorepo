@@ -3,6 +3,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   startingCases,
@@ -14,7 +15,6 @@ import { useProtocolContext } from '../../state/protocolContext.ts';
 import { chooseOption } from '../../testing/chooseOptionStories.ts';
 import { FRIEND_OWNER } from '../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../testing/DynamicAttributeStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import {
   BooleanRulesField,
   ByRulesField,

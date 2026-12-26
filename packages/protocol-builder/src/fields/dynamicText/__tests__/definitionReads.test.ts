@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   dynamicValueNameFor,
   labelRef,
@@ -12,7 +16,6 @@ import {
   nodeTypeFixture,
 } from '@codaco/protocol-validation/testing';
 
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import { mayReadValue, readsDynamicAttribute } from '../definitionReads.ts';
 
 const PERSON = testTypeId('person');

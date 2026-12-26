@@ -408,7 +408,7 @@ const interview: InterviewExportInput = {
   // 9 pm on 1 January in Chicago, 4 pm on 2 January in Auckland.
   finishTime: new Date('2025-01-02T03:00:00Z'),
   finishOutcome: 'completed',
-  protocolHash: 'protocol-1',
+  protocolKey: 'protocol-1',
   network: {
     nodes: [
       node('ada', FRIEND, {

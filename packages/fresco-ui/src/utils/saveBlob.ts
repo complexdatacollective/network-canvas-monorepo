@@ -142,7 +142,8 @@ export async function saveBlob(
       const pickerNeverShown =
         performance.now() - pickerOpenedAt < PICKER_NEVER_SHOWN_MS;
       if (isAbortError(cause) && !pickerNeverShown) return { saved: false };
-      return downloadViaObjectUrl(blob, suggestedName);
+      downloadBlob(blob, suggestedName);
+      return { saved: true };
     }
     try {
       const writable = await handle.createWritable();
@@ -150,7 +151,8 @@ export async function saveBlob(
       await writable.close();
       return { saved: true };
     } catch {
-      return downloadViaObjectUrl(blob, suggestedName);
+      downloadBlob(blob, suggestedName);
+      return { saved: true };
     }
   }
 
@@ -164,10 +166,15 @@ export async function saveBlob(
     }
   }
 
-  return downloadViaObjectUrl(blob, suggestedName);
+  downloadBlob(blob, suggestedName);
+  return { saved: true };
 }
 
-function downloadViaObjectUrl(blob: Blob, suggestedName: string): SaveResult {
+/**
+ * Downloads the blob to the browser's download folder. Unlike `saveBlob`, it
+ * opens no dialog, so it can be called after an `await`.
+ */
+export function downloadBlob(blob: Blob, suggestedName: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -176,7 +183,6 @@ function downloadViaObjectUrl(blob: Blob, suggestedName: string): SaveResult {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return { saved: true };
 }
 
 // Structural check rather than `instanceof Error`: DOMException predates the

@@ -10,6 +10,7 @@ import type {
   StageIdentity,
 } from '../stageDocument.ts';
 import type { SectionOutlineStore } from './outlineStore.ts';
+import { readOnlyRefusal } from './readOnlyRefusal.ts';
 
 /**
  * The zustand store api behind a Fresco form (`subscribe`, `getState`).
@@ -156,6 +157,12 @@ export type StageEditorFormContextValue = Readonly<{
   creation: StageCreation | undefined;
   /** Someone else holds this section's lock. */
   readOnly: boolean;
+  /**
+   * What to say of a change that was not made because the stage is read-only,
+   * with the reason: for a control that finds out for itself that it may no
+   * longer write, and reports it (`reportRefusedWrite`).
+   */
+  writeRefusal: string;
   outline: SectionOutlineStore;
   /**
    * Asks the editor's check of the draft to run again although the form has
@@ -177,4 +184,14 @@ export function useStageEditorForm(): StageEditorFormContextValue {
     throw new Error('useStageEditorForm must be used inside a stage editor');
   }
   return context;
+}
+
+const NOT_EDITABLE = readOnlyRefusal({ kind: 'unavailable' }, undefined);
+
+/**
+ * Why an open dialog cannot save, after its list stopped accepting changes:
+ * another person can take over the protocol while the dialog is open.
+ */
+export function useWriteRefusal(): string {
+  return useContext(StageEditorFormContext)?.writeRefusal ?? NOT_EDITABLE;
 }

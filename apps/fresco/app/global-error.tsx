@@ -121,7 +121,7 @@ ${error.stack}`;
           })}
         </Paragraph>
         <div className="mt-4 flex flex-col gap-2">
-          <Button onClick={copyDebugInfoToClipboard} variant="text">
+          <Button size="sm" onClick={copyDebugInfoToClipboard} variant="text">
             {copied
               ? intl.formatMessage(messages.copyCopied)
               : intl.formatMessage(messages.copyCopyDebugInformation)}

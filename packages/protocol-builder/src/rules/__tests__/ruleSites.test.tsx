@@ -5,6 +5,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   CurrentProtocolSchema,
   type RuleSite,
@@ -23,7 +24,6 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import type { DataFileRowAttributes } from '../dataFileRuleAttributes.ts';
 import type { RuleDraft } from '../rule.ts';
 import { useRuleCodebook } from '../ruleCodebookSource.ts';

@@ -3,6 +3,7 @@ import { Toast } from '@base-ui/react/toast';
 import '@codaco/tailwind-config/fonts/inclusive-sans.css';
 import '@codaco/tailwind-config/fonts/nunito.css';
 import '@codaco/tailwind-config/fonts/readex-pro.css';
+import '@codaco/protocol-builder/summary/protocol-summary.css';
 import './analytics';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';

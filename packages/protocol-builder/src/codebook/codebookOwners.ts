@@ -66,6 +66,15 @@ export const ownerWithDynamicAttribute = (
     definitions,
   );
 
+/** The definition of an owner without its dynamic attribute `id`. */
+export const ownerWithoutDynamicAttribute = (
+  owner: Readonly<Record<string, unknown>>,
+  id: string,
+): Record<string, unknown> => {
+  const { [id]: _removed, ...rest } = recordOf(owner.dynamicAttributes);
+  return { ...owner, dynamicAttributes: rest };
+};
+
 /** Whether two subjects are the same owner in the codebook. */
 export const isSameOwner = (
   first: CodebookSubject,

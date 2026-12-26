@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   defaultNodeLabel,
   dynamicValueNameFor,
   englishNodeLabelWording,
@@ -17,7 +21,6 @@ import {
 } from '../../localization/dynamicAttributeProblems.ts';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { readMessage } from '../../testing/i18n.ts';
-import { testId, testTypeId } from '../../testing/testId.ts';
 
 const NICKNAME = testId('dynamic attribute/nickname');
 const GREETING = testId('dynamic attribute/greeting');

@@ -1,24 +1,20 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'wouter';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-import Codebook from '~/components/Codebook/Codebook';
-import { readCodebookLink } from '~/components/Codebook/codebookLinks';
-import { routeFocusTargetProps } from '~/components/RouteFocus';
+import SharedCodebookPage from '@codaco/protocol-builder/codebookPage/CodebookPage';
+import { CodebookViewContext } from '@codaco/protocol-builder/codebookPage/codebookView';
+import { readCodebookLink } from '@codaco/protocol-builder/display/codebookLinks';
+import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
+import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
+import { codebookView } from '~/utils/codebookView';
+import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
-const messages = defineMessages({
-  codebook: {
-    id: 'architect.pages.codebookPage.codebook',
-    defaultMessage: 'Codebook',
-    description:
-      'Heading of the Codebook page of Architect, read by the researcher. The page lists the ego, the node types and edge types of the protocol with their attributes, and the layouts (named sets of node positions) of the protocol.',
-  },
+const BARS = hostBarsStyle({
+  top: `var(${NAV_HEIGHT_VARIABLE})`,
+  bottom: `var(${ACTION_TOOLBAR_REACH_VARIABLE}, 6rem)`,
 });
 
 const CodebookPage = () => {
-  const intl = useAppIntl();
   const [searchParams, setSearchParams] = useSearchParams();
   const link = useMemo(() => readCodebookLink(searchParams), [searchParams]);
 
@@ -29,12 +25,15 @@ const CodebookPage = () => {
   return (
     // The table is as wide as the navigation bar, which other pages are not:
     // it needs the room for its columns.
-    <div className="phone-landscape:px-7 px-5">
+    <div className="phone-landscape:px-7 px-5" style={BARS}>
       <div className="mx-auto w-full max-w-332">
-        <Heading level="h1" {...routeFocusTargetProps}>
-          {intl.formatMessage(messages.codebook)}
-        </Heading>
-        <Codebook link={link} onLinkClosed={handleCloseLink} />
+        <CodebookViewContext value={codebookView}>
+          <SharedCodebookPage
+            link={link}
+            onLinkClosed={handleCloseLink}
+            undoScope="whileOpen"
+          />
+        </CodebookViewContext>
       </div>
     </div>
   );

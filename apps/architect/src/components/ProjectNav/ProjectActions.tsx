@@ -28,12 +28,13 @@ import {
   ToolbarMenu,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
+import ProtocolFailureDetails from '@codaco/protocol-builder/protocolFile/ProtocolFailureDetails';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useProtocolIssuesToolbarControl } from '~/components/Issues';
-import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import { useProtocolUndoRedo } from '~/hooks/useProtocolUndoRedo';
-import { useSingleFlight } from '~/hooks/useSingleFlight';
 import { getProtocol } from '~/selectors/protocol';
 import type { ProtocolSourceRef } from '~/templates';
 import {
@@ -48,7 +49,6 @@ import { getStoredProtocol } from '~/utils/protocolLibrary';
 import { reportError } from '~/utils/reportError';
 import { sendProtocolToInterviewer } from '~/utils/sendToInterviewer';
 
-import { ProtocolFailureDetails } from '../protocolOpenDialogs';
 import { useActionToolbar } from './ActionToolbar';
 import { HistoryToolbarControls } from './historyToolbarItems';
 import { usePreviewToolbarGroup } from './PreviewToolbarGroup';
@@ -496,11 +496,9 @@ const ProjectActions = ({
   const hasStages = (protocol?.stages.length ?? 0) > 0;
   const resolvePreview = useCallback(
     () =>
-      Promise.resolve(
-        protocol && protocol.stages.length > 0
-          ? { protocol, startStage: 0 }
-          : undefined,
-      ),
+      protocol && protocol.stages.length > 0
+        ? { protocol, startStage: 0 }
+        : undefined,
     [protocol],
   );
   const { preview, isOpening: isOpeningPreview } =

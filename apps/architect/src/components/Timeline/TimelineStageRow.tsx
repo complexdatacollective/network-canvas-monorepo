@@ -21,7 +21,7 @@ import {
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import type { IllustrationSettings } from '@codaco/interface-images/illustrationSettings';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
-import StagePicture from '~/components/StagePicture';
+import StagePicture from '@codaco/protocol-builder/interfaces/StagePicture';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import filterIcon from '~/images/timeline/filter-icon.svg';
 import skipLogicIcon from '~/images/timeline/skip-logic-icon.svg';

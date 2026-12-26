@@ -35,6 +35,10 @@
     "defaultMessage": "Loading…",
     "description": "Generic indicator shown while content is being fetched."
   },
+  "common.ok": {
+    "defaultMessage": "OK",
+    "description": "Button that closes a dialog which only tells the user something and offers no choice."
+  },
   "common.retry": {
     "defaultMessage": "Try again",
     "description": "Generic action that retries a failed operation."

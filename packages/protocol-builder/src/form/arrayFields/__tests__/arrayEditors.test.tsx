@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import BuilderSection from '../../../sections/BuilderSection.tsx';
@@ -20,7 +21,6 @@ import {
   stubbedOptionId,
 } from '../../../testing/mintedId.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { createStageDraftProbe } from '../../__tests__/stageDraftProbe.tsx';
 import { rowsOf } from '../../rowDialog.tsx';
 import MultiSelect, {

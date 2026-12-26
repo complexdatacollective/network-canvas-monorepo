@@ -1,3 +1,4 @@
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
 import {
   type CurrentProtocol,
   validateProtocol,
@@ -6,7 +7,6 @@ import { APP_SCHEMA_VERSION } from '~/config';
 
 import type { StoredProtocolRow } from './assetDB';
 import { markStoredProtocolValidated } from './protocolLibrary';
-import type { ProtocolValidationFailure } from './protocolValidationFailure';
 
 /**
  * Why a stored row was refused, already shaped as the app's protocol-open

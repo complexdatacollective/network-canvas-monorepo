@@ -8,6 +8,10 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -24,7 +28,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import NameGeneratorPromptsSection from '../NameGeneratorPromptsSection.tsx';
 
 const CONTACTED = testVariableId('contacted');

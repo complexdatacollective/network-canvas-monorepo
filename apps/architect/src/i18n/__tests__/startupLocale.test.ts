@@ -47,7 +47,7 @@ it('uses the persisted researcher locale for startup messages before React mount
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB']);
   const { getArchitectIntl, loadStartupLocale } = await import('../imperative');
   const { describeMigrationFailure } =
-    await import('~/utils/describeMigrationFailure');
+    await import('@codaco/protocol-builder/protocolFile/describeMigrationFailure');
   const protocol: CurrentProtocol = {
     name: 'Research_Name',
     schemaVersion: 9,
@@ -67,7 +67,6 @@ it('uses the persisted researcher locale for startup messages before React mount
   const refusal = describeMigrationFailure(
     new Error('Unrecognized migration diagnostic'),
     protocol,
-    getArchitectIntl(),
   );
   expect(
     formatMessageError(refusal.message, getArchitectIntl()) ?? refusal.message,

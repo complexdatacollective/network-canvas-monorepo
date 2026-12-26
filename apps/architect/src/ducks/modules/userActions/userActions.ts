@@ -2,7 +2,19 @@ import { type Dispatch } from '@reduxjs/toolkit';
 import { navigate } from 'wouter/use-browser-location';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import {
+  assertCompressedSizeWithinLimit,
+  loadGuardedNetcanvas,
+  NetcanvasTooLargeError,
+} from '@codaco/protocol-builder-core/protocolFile/sizeGuard';
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+import { describeMigrationFailure } from '@codaco/protocol-builder/protocolFile/describeMigrationFailure';
+import type { LocalizedText } from '@codaco/protocol-builder/protocolFile/importFailureText';
 import {
   collectMigrationResources,
   type CurrentProtocol,
@@ -34,29 +46,16 @@ import {
   armInMemoryUnloadGuard,
   disarmInMemoryUnloadGuard,
 } from '~/utils/beforeUnloadGuard';
-import {
-  downloadProtocolAsNetcanvas,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
 import { beginExport, setImportInProgress } from '~/utils/criticalOperation';
-import { describeMigrationFailure } from '~/utils/describeMigrationFailure';
+import { downloadProtocolAsNetcanvas } from '~/utils/downloadNetcanvas';
+import {
+  describeImportFailure,
+  getImportFailureKind,
+} from '~/utils/importFailure';
 import {
   getLegacyProtocol,
   readLegacyProtocolSnapshot,
 } from '~/utils/legacyProtocolLibrary';
-import {
-  assertCompressedSizeWithinLimit,
-  loadGuardedNetcanvas,
-  NetcanvasTooLargeError,
-} from '~/utils/netcanvasSizeGuard';
-import {
-  type LocalizedText,
-  describeImportFailure,
-  getImportFailureKind,
-  PROTOCOL_OPEN_FAILURE_MESSAGE,
-  TEMPLATE_OPEN_FAILURE_MESSAGE,
-} from '~/utils/protocolImportErrors';
 import {
   deleteStoredProtocol,
   getLegacyProtocolChoice,
@@ -64,7 +63,6 @@ import {
   putStoredProtocol,
   writeUpgradedLegacyCopy,
 } from '~/utils/protocolLibrary';
-import type { ProtocolValidationFailure } from '~/utils/protocolValidationFailure';
 import { reportError } from '~/utils/reportError';
 import { isStorageUnavailableError } from '~/utils/storageErrors';
 import { admitStoredProtocol } from '~/utils/storedProtocolAdmission';
@@ -195,7 +193,6 @@ const describeThrownMigration = (
   const { title, message, detail } = describeMigrationFailure(
     ensureError(caught),
     protocol,
-    getArchitectIntl(),
   );
   return { status: 'error', title, message, detail };
 };
@@ -392,11 +389,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
             status: 'error',
             title: getArchitectIntl().formatMessage(extraMessages.failed),
             localizedTitle: { message: extraMessages.failed },
-            ...describeImportFailure(
-              error,
-              PROTOCOL_OPEN_FAILURE_MESSAGE,
-              getArchitectIntl(),
-            ),
+            ...describeImportFailure(error, 'protocol', getArchitectIntl()),
           };
         }
         throw error;
@@ -431,11 +424,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
             status: 'error',
             title: getArchitectIntl().formatMessage(extraMessages.failed),
             localizedTitle: { message: extraMessages.failed },
-            ...describeImportFailure(
-              error,
-              PROTOCOL_OPEN_FAILURE_MESSAGE,
-              getArchitectIntl(),
-            ),
+            ...describeImportFailure(error, 'protocol', getArchitectIntl()),
           };
         }
         throw error;
@@ -501,7 +490,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       // the raw text is offered only behind the technical-details disclosure.
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -703,17 +692,17 @@ type InMemoryProtocolInput = {
 // creates a fresh library entry (new id), so the same protocol can be opened
 // repeatedly without overwriting earlier copies.
 //
-// `source` tags analytics and `fallbackMessage` is what the researcher reads
+// `source` tags analytics and `subject` is what the researcher reads
 // when the failure has no more specific description.
 const openInMemoryProtocol = async (
   { protocol, name, assets, sourceRef }: InMemoryProtocolInput,
   {
     source,
-    fallbackMessage,
+    subject,
     replaceHistory,
   }: {
     source: ImportSource;
-    fallbackMessage: string;
+    subject: 'protocol' | 'template';
     replaceHistory?: boolean;
   },
   dispatch: Dispatch,
@@ -756,7 +745,7 @@ const openInMemoryProtocol = async (
     // must never talk about a damaged file.
     const { message, detail, localizedMessage } = describeImportFailure(
       error,
-      fallbackMessage,
+      subject,
       getArchitectIntl(),
     );
     return {
@@ -781,7 +770,7 @@ export const openBundledTemplate = createAppAsyncThunk(
   ): Promise<ProtocolOpenResult> =>
     openInMemoryProtocol(
       input,
-      { source: 'bundled', fallbackMessage: TEMPLATE_OPEN_FAILURE_MESSAGE },
+      { source: 'bundled', subject: 'template' },
       dispatch,
     ),
 );
@@ -838,7 +827,7 @@ export const openSketchProtocol = createAppAsyncThunk(
       { protocol, name, assets },
       {
         source: 'sketch',
-        fallbackMessage: PROTOCOL_OPEN_FAILURE_MESSAGE,
+        subject: 'protocol',
         replaceHistory: true,
       },
       dispatch,
@@ -947,7 +936,7 @@ export const openLibraryProtocol = createAppAsyncThunk(
       reportError(error, { operation: 'stored-protocol-read' });
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -973,7 +962,7 @@ export const openLibraryProtocol = createAppAsyncThunk(
       reportError(error, { operation: 'stored-protocol-admission' });
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {
@@ -1047,7 +1036,7 @@ export const planLegacyProtocolOpen = async (
     reportError(error, { operation: 'legacy-protocol-open' });
     const { message, detail, localizedMessage } = describeImportFailure(
       error,
-      PROTOCOL_OPEN_FAILURE_MESSAGE,
+      'protocol',
       getArchitectIntl(),
     );
     return {
@@ -1149,7 +1138,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       trackImportFailure('legacy-library', error);
       const { message, detail, localizedMessage } = describeImportFailure(
         error,
-        PROTOCOL_OPEN_FAILURE_MESSAGE,
+        'protocol',
         getArchitectIntl(),
       );
       return {

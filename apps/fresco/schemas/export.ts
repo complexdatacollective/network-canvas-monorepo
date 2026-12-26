@@ -7,9 +7,23 @@ import { ExportOptionsSchema } from '@codaco/network-exporters/options';
 // rejected as a validation error rather than silently clamped.
 const MAX_EXPORT_CONCURRENCY = 8;
 
+/**
+ * The options of the exporter, with those that only Fresco has.
+ *
+ * - `includeProtocolFiles`: adds the `.netcanvas` file of each version of a
+ *   protocol that the exported interviews used.
+ * - `excludeTestInterviews`: leaves out the interviews that Fresco generated.
+ */
+export const FrescoExportOptionsSchema = z.extend(ExportOptionsSchema, {
+  includeProtocolFiles: z.optional(z.boolean()),
+  excludeTestInterviews: z.optional(z.boolean()),
+});
+
+export type FrescoExportOptions = z.infer<typeof FrescoExportOptionsSchema>;
+
 export const exportInterviewsSchema = z.object({
   interviewIds: z.array(z.string()).check(z.minLength(1)),
-  exportOptions: ExportOptionsSchema.check(
+  exportOptions: FrescoExportOptionsSchema.check(
     z.refine(
       (options) =>
         options.concurrency === undefined ||

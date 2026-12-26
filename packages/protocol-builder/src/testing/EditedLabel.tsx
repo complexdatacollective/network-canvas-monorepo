@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   heldTranslations,
   type LocalizedString,
 } from '@codaco/protocol-validation';
@@ -8,7 +12,6 @@ import { attributeName } from '@codaco/protocol-validation/testing';
 
 import { recordOf } from '../codebook/codebookOwners.ts';
 import { CodebookTextField } from '../fields/dynamicText/CodebookTextField.tsx';
-import { testId, testVariableId } from './testId.ts';
 
 export const NAME = testVariableId('name');
 const NICKNAME = testId('dynamic attribute/nickname');

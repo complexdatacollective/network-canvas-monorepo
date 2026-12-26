@@ -198,7 +198,7 @@ export const Editing: Story = {
       flat children of one `<form>`, so a `gap-*` on the form would push them
       apart as well and this is what refuses it. What sits ABOVE the first
       section is the host's stage title, which this shell does not draw and
-      does not space; Architect's own `StageTitle` story measures that.
+      does not space; the `StageTitle` story measures that.
     */
     const first = canvas.getByRole('region', { name: 'Page content' });
     const second = canvas.getByRole('region', { name: 'Interviewer guidance' });

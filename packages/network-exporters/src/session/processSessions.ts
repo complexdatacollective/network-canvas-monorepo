@@ -15,8 +15,8 @@ import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import { exportedInterviewDate } from '../utils/exportedInterviewDate';
 import { addDynamicAttributeValues } from './addDynamicAttributeValues';
-import { collectProtocolHashes } from './collectProtocolHashes';
-import groupByProtocolProperty from './groupByProtocolProperty';
+import { collectProtocolKeys } from './collectProtocolKeys';
+import groupByProtocolKey from './groupByProtocolKey';
 import { insertEgoIntoSessionNetwork } from './insertEgoIntoSessionNetworks';
 import { partitionByProtocolAvailability } from './partitionByProtocolAvailability';
 import { perSession } from './perSession';
@@ -41,9 +41,9 @@ export const processSessions = (
   Effect.gen(function* () {
     const protocolRepo = yield* ProtocolRepository;
 
-    const hashes = collectProtocolHashes(sessions);
+    const keys = collectProtocolKeys(sessions);
     const protocols = yield* protocolRepo
-      .getProtocols(hashes)
+      .getProtocols(keys)
       .pipe(Effect.withSpan('format.fetchProtocols'));
 
     const { resolvable, missing } = partitionByProtocolAvailability(
@@ -56,10 +56,10 @@ export const processSessions = (
       'format',
       (s: InterviewExportInput) =>
         Effect.try(() => {
-          const protocol = protocols[s.protocolHash];
+          const protocol = protocols[s.protocolKey];
           if (!protocol) {
             throw new Error(
-              `unreachable: protocol ${s.protocolHash} dropped earlier`,
+              `unreachable: protocol ${s.protocolKey} dropped earlier`,
             );
           }
           const session = formatExportableSession(
@@ -115,7 +115,7 @@ export const processSessions = (
       });
     }
 
-    const grouped = groupByProtocolProperty(resequenced);
+    const grouped = groupByProtocolKey(resequenced);
 
     return { grouped, protocols, failures } satisfies ProcessSessionsResult;
   });

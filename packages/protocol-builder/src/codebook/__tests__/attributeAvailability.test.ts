@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import type { Variables } from '@codaco/protocol-validation';
 
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
 import { enIntl } from '../../testing/i18n.ts';
-import { testVariableId } from '../../testing/testId.ts';
 import {
   attributeChoices,
   availableOnly,

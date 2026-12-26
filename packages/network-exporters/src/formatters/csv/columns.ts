@@ -5,6 +5,7 @@ import {
   type LayoutColumnAxis,
   type NcEgo,
   type NcEntity,
+  ncProtocolVersionProperty,
   neutralizeCsvFormula,
   reservedExportColumns,
   toCanonicalText,
@@ -38,6 +39,8 @@ type CsvColumn = {
 type CsvColumnContext = Readonly<{
   exportOptions: ExportOptions;
   protocolName: string;
+  /** Whether the file has the column with the version of the protocol. */
+  hasProtocolVersion?: boolean;
   reportWarning: (warning: ExportWarning) => void;
 }>;
 
@@ -163,7 +166,12 @@ type Claim = {
 const planCsvColumns = (
   entity: ExportColumnEntity,
   type: CsvEntityType,
-  { exportOptions, protocolName, reportWarning }: CsvColumnContext,
+  {
+    exportOptions,
+    protocolName,
+    hasProtocolVersion = false,
+    reportWarning,
+  }: CsvColumnContext,
 ): CsvColumn[] => {
   const claims: Claim[] = [];
   for (const [variableId, variable] of Object.entries(type.variables ?? {})) {
@@ -231,7 +239,13 @@ const planCsvColumns = (
     });
   }
 
-  const taken = new Set(reservedExportColumns.csv[entity].map(headerKey));
+  const taken = new Set(
+    reservedExportColumns.csv[entity]
+      .filter(
+        (column) => hasProtocolVersion || column !== ncProtocolVersionProperty,
+      )
+      .map(headerKey),
+  );
   const headers = new Map<Claim, string>();
   for (const claim of claims) {
     const key = headerKey(claim.column);

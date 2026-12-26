@@ -1,7 +1,7 @@
 import { isEqual } from 'es-toolkit';
-import { enableMapSet } from 'immer';
+import { type Draft, enableMapSet } from 'immer';
 import { immer } from 'zustand/middleware/immer';
-import { createStore, type Mutate, type StoreApi } from 'zustand/vanilla';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import type { IntlShape } from '@codaco/app-i18n/messages';
@@ -679,10 +679,17 @@ export type FormStore = FormStoreState &
     pathOperations?: FieldPathOperations;
   };
 
-export type FormStoreApi = Mutate<
-  StoreApi<FormStore>,
-  [['zustand/immer', never]]
->;
+/**
+ * Written out instead of `Mutate<…, [['zustand/immer', never]]>`: that name
+ * comes from a module augmentation that the published declarations do not
+ * import, so the type would be `never` for a consumer of the package.
+ */
+export type FormStoreApi = Omit<StoreApi<FormStore>, 'setState'> & {
+  setState: (
+    next: FormStore | Partial<FormStore> | ((state: Draft<FormStore>) => void),
+    replace?: false,
+  ) => void;
+};
 
 /**
  * The document's own reading of a path. A caller's document is declared as a

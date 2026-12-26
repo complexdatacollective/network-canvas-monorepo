@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useState } from 'react';
+import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 
+import { awaitPassiveEffects } from '../../storybook-support/awaitPassiveEffects';
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
 import Heading from '../../typography/Heading';
 import Paragraph from '../../typography/Paragraph';
@@ -150,6 +152,12 @@ const { dragProps, isDragging } = useDragSource({
 
 return <div {...dragProps}>Draggable Item</div>;
 \`\`\`
+
+## Cancelling
+Escape cancels a drag, whether it is made with the pointer or the keyboard. After a pointer drag, \`onDragEnd\` is called with \`{ cancelled: true, droppedOnTarget: false }\`.
+
+## Announcements
+A keyboard drag is announced in English. Pass \`announcements\` (\`pickedUp\`, \`overTarget\` and \`cancelled\`) to say each step in the language of the page.
         `,
       },
     },
@@ -284,6 +292,42 @@ export const ClickAndDrag: Story = {
         </div>
       </div>
     );
+  },
+};
+
+export const EscapeCancelsAPointerDrag: Story = {
+  render: () => (
+    <div style={{ padding: '20px' }}>
+      <Paragraph>
+        Drag the card, and press Escape before you let go of it.
+      </Paragraph>
+      <DraggableItem id="1" type="card">
+        Card Item
+      </DraggableItem>
+      <DropZone accepts={['card']}>Drop cards here</DropZone>
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await awaitPassiveEffects();
+    const card = canvas.getByRole('button', { name: 'card item 1' });
+    const { left, top } = card.getBoundingClientRect();
+    const pointer = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    await fireEvent.pointerDown(card, {
+      ...pointer,
+      clientX: left + 20,
+      clientY: top + 20,
+    });
+    await fireEvent.pointerMove(card, {
+      ...pointer,
+      clientX: left + 60,
+      clientY: top + 60,
+    });
+    await waitFor(() => expect(card).toHaveAttribute('data-dragging'));
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(card).not.toHaveAttribute('data-dragging'));
+    await expect(card).toBeVisible();
+    await fireEvent.pointerUp(card, pointer);
   },
 };
 

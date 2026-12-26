@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Check, Loader2, X } from 'lucide-react';
 import { action } from 'storybook/actions';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod/mini';
 
 import { cx } from '../utils/cva';
@@ -538,6 +539,41 @@ export const SubmissionHandling: Story = {
           'Demonstrates async form submission with loading state. The submit button will show a loading indicator during the simulated API call.',
       },
     },
+  },
+};
+
+/**
+ * The browser takes focus from a control that is disabled during submission.
+ * It returns there when the submission fails, so that a person who uses the
+ * keyboard can try again.
+ */
+export const SubmissionFails: Story = {
+  render: () => (
+    <Form
+      onSubmit={async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        throw new Error('No connection');
+      }}
+    >
+      <Field name="name" label="Name" component={InputField} />
+      <SubmitButton>Save</SubmitButton>
+    </Form>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = canvas.getByRole('textbox', { name: 'Name' });
+    const save = canvas.getByRole('button', { name: 'Save' });
+    const failsAndReturnsTo = async (control: HTMLElement) => {
+      await waitFor(() => expect(save).toBeDisabled());
+      await waitFor(() => expect(save).toBeEnabled());
+      await expect(await canvas.findByRole('alert')).toBeVisible();
+      await waitFor(() => expect(control).toHaveFocus());
+    };
+
+    await userEvent.type(name, 'Ada{Enter}');
+    await failsAndReturnsTo(name);
+    await userEvent.click(save);
+    await failsAndReturnsTo(save);
   },
 };
 

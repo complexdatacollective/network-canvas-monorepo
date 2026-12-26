@@ -1,0 +1,157 @@
+import { useContext, useMemo } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import Heading from '@codaco/fresco-ui/typography/Heading';
+import {
+  getLayoutsOfNodeType,
+  labelValueContext,
+  type Variable,
+} from '@codaco/protocol-validation';
+
+import { nodeLabelNameMessages } from '../../codebook/dynamicAttributeEntries.ts';
+import { untypedOwnerName } from '../../display/codebookUsage.ts';
+import { edgeTypeConnections } from '../../display/edgeTypeConnections.tsx';
+import type { DynamicMessageSite } from '../../fields/dynamicText/messageSite.ts';
+import { VariablePill } from '../../fields/VariablePill.tsx';
+import DualLink from './DualLink.tsx';
+import DynamicAttributes from './DynamicAttributes.tsx';
+import EntityBadge from './EntityBadge.tsx';
+import LayoutName from './LayoutName.tsx';
+import MiniTable from './MiniTable.tsx';
+import PrintedPage from './PrintedPage.tsx';
+import SummaryContext from './SummaryContext.tsx';
+import {
+  SummaryDynamicValuesContext,
+  SummaryMarkdown,
+} from './SummaryText.tsx';
+import Variables from './Variables.tsx';
+const messages = defineMessages({
+  layouts: {
+    id: 'protocolBuilder.protocolSummary.entity.layouts',
+    defaultMessage: 'Layouts',
+    description:
+      'Row label on the page for one node type in the printable protocol summary, read by the researcher and by anyone they share the printed summary with. The row lists the layouts (named sets of node positions) in which a stage places nodes of this type; each links to the page of the summary that describes the layout.',
+  },
+});
+
+type EntityProps = {
+  type?: string;
+  entity: 'node' | 'edge' | 'ego' | 'interview';
+  variables?: Record<string, Variable>;
+};
+
+/**
+ * The Label of a node type, read as its editor shows it: each language's text,
+ * with the cases of its conditional text labelled and its values as pills.
+ */
+const NodeLabel = ({ type }: Readonly<{ type: string }>) => {
+  const intl = useAppIntl();
+  const { protocol } = useContext(SummaryContext);
+  const codebook = protocol.codebook;
+  const definition = codebook.node?.[type];
+  // The Label shows values of its own node, and reads the conditions and
+  // functions of its node type; no stage's.
+  const site = useMemo(
+    (): DynamicMessageSite => ({
+      context: labelValueContext({ codebook, type }),
+      conditions: {
+        values: definition?.conditions ?? {},
+        codebook,
+        subject: { entity: 'node', type },
+        allowEgoRules: false,
+      },
+    }),
+    [codebook, definition, type],
+  );
+  if (definition === undefined) return null;
+  return (
+    <SummaryDynamicValuesContext value={site}>
+      <div
+        id={`label-${type}`}
+        className="flex flex-wrap items-baseline gap-x-4 gap-y-2"
+      >
+        <VariablePill
+          name={intl.formatMessage(nodeLabelNameMessages.labelName)}
+          kind="label"
+          lang={intl.locale}
+          description={intl.formatMessage(
+            nodeLabelNameMessages.labelDescription,
+          )}
+        />
+        <div className="min-w-0 flex-1">
+          <SummaryMarkdown value={definition.label} />
+        </div>
+      </div>
+    </SummaryDynamicValuesContext>
+  );
+};
+
+/**
+ * One entry of the codebook: its name, its Label (node types), the layouts
+ * that a stage places its nodes in (node types), its direction and allowed
+ * connections (edge types), its dynamic attributes, and its attributes. The
+ * interview has only dynamic attributes.
+ */
+const Entity = ({ type, entity, variables }: EntityProps) => {
+  const intl = useAppIntl();
+  const { protocol } = useContext(SummaryContext);
+  const codebook = protocol.codebook;
+  const typed = entity === 'node' || entity === 'edge';
+
+  const layouts =
+    entity === 'node' && type ? getLayoutsOfNodeType(protocol, type) : [];
+  const connections =
+    entity === 'edge' && type
+      ? edgeTypeConnections(codebook, type, intl)
+      : undefined;
+  const rows = [
+    ...(layouts.length > 0
+      ? [
+          [
+            intl.formatMessage(messages.layouts),
+            layouts.map((layoutId) => (
+              <div key={layoutId}>
+                <DualLink to={`#layout-${layoutId}`}>
+                  <span className="wrap-anywhere">
+                    <LayoutName id={layoutId} />
+                  </span>
+                </DualLink>
+              </div>
+            )),
+          ],
+        ]
+      : []),
+    ...(connections
+      ? [
+          [connections.directionLabel, connections.direction],
+          [connections.connectionsLabel, connections.connections],
+        ]
+      : []),
+  ];
+
+  return (
+    <PrintedPage id={typed ? `entity-${type ?? ''}` : entity}>
+      {typed && type && (
+        <EntityBadge type={type} entity={entity} iconSize="tiny" />
+      )}
+
+      {!typed && <Heading level="h1">{untypedOwnerName(entity, intl)}</Heading>}
+
+      {entity === 'node' && type && <NodeLabel type={type} />}
+
+      {rows.length > 0 && (
+        <MiniTable rotated narrowLabels wide className="m-0" rows={rows} />
+      )}
+
+      {typed ? (
+        type && <DynamicAttributes owner={{ entity, type }} />
+      ) : (
+        <DynamicAttributes owner={{ entity }} />
+      )}
+
+      {entity !== 'interview' && <Variables variables={variables} />}
+    </PrintedPage>
+  );
+};
+export default Entity;

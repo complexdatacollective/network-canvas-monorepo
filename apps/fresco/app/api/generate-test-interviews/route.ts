@@ -19,6 +19,8 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { displayNameOf } from '~/lib/protocol/lineage';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { parseLegacyStoredProtocol } from '~/lib/schema-8/storedProtocol';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getSyntheticGenerationFailure } from '~/lib/syntheticGenerationFailure';
@@ -101,9 +103,9 @@ export async function POST(request: Request) {
   const { protocolId, count, simulateDropOut, respectSkipLogicAndFiltering } =
     parsed.data;
 
-  const protocol = await prisma.protocol.findUnique({
-    where: { id: protocolId },
-  });
+  const live = await resolveLiveVersion(protocolId);
+  const protocol =
+    live && (await prisma.protocol.findUnique({ where: { id: live.id } }));
 
   if (!protocol) {
     return Response.json(
@@ -222,7 +224,7 @@ export async function POST(request: Request) {
                 },
               },
               protocol: {
-                connect: { id: protocolId },
+                connect: { id: protocol.id },
               },
             },
           });
@@ -273,12 +275,13 @@ export async function POST(request: Request) {
           }
         }
 
+        const protocolName = displayNameOf(protocol);
         void addEvent(
           'Synthetic Data Generated',
-          `User ${username} generated ${String(count)} synthetic interviews for protocol "${protocol.name}"`,
+          `User ${username} generated ${String(count)} synthetic interviews for protocol "${protocolName}"`,
           {
             kind: 'syntheticGenerated',
-            values: { username, count, protocol: protocol.name },
+            values: { username, count, protocol: protocolName },
           },
         );
 

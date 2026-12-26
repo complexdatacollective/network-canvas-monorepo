@@ -17,7 +17,7 @@ import {
   useRef,
 } from 'react';
 
-import { ContainerButtonSize } from '../ContainerButtonSize';
+import { DialogButtonSize } from '../ContainerButtonSize';
 import { useSafeAnimate } from '../hooks/useSafeAnimate';
 import useTokenRadius from '../hooks/useTokenRadius';
 import { springs } from '../motion';
@@ -268,7 +268,7 @@ export default function ModalPopup({
         />
       }
     >
-      <ContainerButtonSize size="md">{children}</ContainerButtonSize>
+      <DialogButtonSize>{children}</DialogButtonSize>
     </Dialog.Popup>
   );
 

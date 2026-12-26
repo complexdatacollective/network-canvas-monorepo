@@ -4,7 +4,11 @@ import { Slot, Slottable } from '@radix-ui/react-slot';
 import { motion } from 'motion/react';
 import * as React from 'react';
 
-import { useDefaultButtonSize } from './ContainerButtonSize';
+import {
+  useButtonColor,
+  useDefaultButtonSize,
+  useDefaultIconButtonSize,
+} from './ContainerButtonSize';
 import { Skeleton } from './Skeleton';
 import {
   controlVariants,
@@ -405,10 +409,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const isLinkVariant = variant === 'link';
-    const defaultSize = useDefaultButtonSize();
+    const defaultSize = useDefaultButtonSize(color);
+    const drawnColor = useButtonColor(color, size, defaultSize);
     const classes = buttonVariants({
       variant,
-      color,
+      color: drawnColor,
       size: size ?? defaultSize,
       iconPosition,
       // Either source counts. `selected={false}` on a control that is also an
@@ -526,7 +531,8 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     },
     ref,
   ) => {
-    const defaultSize = useDefaultButtonSize();
+    const defaultSize = useDefaultIconButtonSize();
+    const drawnColor = useButtonColor(color, size, defaultSize);
     return (
       <button
         ref={ref}
@@ -535,7 +541,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
           iconButtonVariants({
             size: size ?? defaultSize,
             variant,
-            color,
+            color: drawnColor,
             selected: selected || hasAriaSelectedState(props),
           }),
           className,
@@ -550,7 +556,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 IconButton.displayName = 'IconButton';
 
 const ButtonSkeleton = (props: ButtonProps) => {
-  const defaultSize = useDefaultButtonSize();
+  const defaultSize = useDefaultButtonSize(props.color);
   const classes = cx(
     buttonVariants({
       variant: props.variant,

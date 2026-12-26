@@ -15,7 +15,9 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import { Button } from '../Button';
+import { useButtonSizeByAction } from '../ContainerButtonSize';
 import Pips from '../Pips';
+import { cx } from '../utils/cva';
 import type { GetFieldValue, WizardDialog } from './DialogProvider';
 import {
   type BeforeNextHandler,
@@ -114,6 +116,7 @@ export default function useWizardState({
   getFormValues,
 }: UseWizardStateArgs): WizardDialogProps | null {
   const intl = useAppIntl();
+  const mixedSizes = useButtonSizeByAction();
   const [stepIndex, setStepIndex] = useState(0);
   const [data, setData] = useState<Record<string, unknown>>({});
   const [completedStepValues, setCompletedStepValues] = useState<
@@ -377,7 +380,12 @@ export default function useWizardState({
             </div>
           )
         )}
-        <div className="phone-landscape:flex-row phone-landscape:justify-between flex flex-col gap-8">
+        <div
+          className={cx(
+            'phone-landscape:flex-row phone-landscape:justify-between flex flex-col gap-8',
+            mixedSizes && 'phone-landscape:items-center',
+          )}
+        >
           <Button
             onClick={handleCancel}
             disabled={isNextLoading}
@@ -386,7 +394,12 @@ export default function useWizardState({
             {dialog.cancelLabel ?? intl.formatMessage(commonMessages.cancel)}
           </Button>
 
-          <div className="phone-landscape:flex-row phone-landscape:justify-between flex flex-col gap-2">
+          <div
+            className={cx(
+              'phone-landscape:flex-row phone-landscape:justify-between flex flex-col gap-2',
+              mixedSizes && 'phone-landscape:items-center',
+            )}
+          >
             {showBackButton && (
               <Button
                 onClick={handleBack}

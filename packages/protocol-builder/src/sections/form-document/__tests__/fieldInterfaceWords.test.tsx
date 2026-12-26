@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { defineAppLocales } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -20,7 +21,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { FieldTextInTable } from '../FieldTextInTable.tsx';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import { blockFor, formEditor, selectField } from './formDocumentTesting.ts';

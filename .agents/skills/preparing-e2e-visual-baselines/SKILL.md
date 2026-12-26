@@ -39,10 +39,12 @@ The classifier follows the workspace dependency graph. In particular:
 - E2E specs, helpers, and configuration under a suite's own `e2e/` directory
   affect only that suite. Committed visual baselines themselves are ignored to
   avoid a regeneration loop.
-- `packages/interview` affects Interview and both host apps.
-- `packages/fresco-ui` affects all three when the changed component/style is
+- `apps/fresco` affects Fresco only. Its baselines are made only by the
+  workflow in `regenerating-e2e-visual-snapshots`.
+- `packages/interview` affects Interview and its host apps.
+- `packages/fresco-ui` affects every suite when the changed component/style is
   rendered there.
-- Shared theme/build/lockfile changes require review for all three.
+- Shared theme/build/lockfile changes require review for every suite.
 
 Do not regenerate a suite merely because another unrelated app changed.
 

@@ -337,7 +337,7 @@ const pill = (props: VariablePillProps, key: number) => (
  * wording that Network Canvas supplies, or the pill of its versions, for the
  * conditional text of researcher text (`conditionalText`).
  */
-export function MessageNodesSummary({
+function MessageNodesSummary({
   nodes,
   markdown,
   multiline,

@@ -21,6 +21,7 @@ import {
   useStageValue,
 } from '../../../form/stageFormHooks.ts';
 import { useRecheckWhenChanged } from '../../../form/useRecheckWhenChanged.ts';
+import { useStageNumbers } from '../../../host/EditorHostProvider.tsx';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { useOnResearcherChange } from '../../../sections/researcherChange.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -97,6 +98,7 @@ const SOURCE_CHANGE_QUESTION: SourceChangeQuestion = Object.freeze({
  */
 export default function SourcePedigreeSection() {
   const intl = useAppIntl();
+  const stageNumbers = useStageNumbers();
   const { creation, identity, storeApi } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const sourceStageId = useStageValue(SOURCE_FIELD);
@@ -138,12 +140,14 @@ export default function SourcePedigreeSection() {
   const numbered = useCallback(
     (option: SourceStageOption): SourcePedigreeOption => ({
       value: option.value,
-      label: intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
-        position: option.position,
-        stageLabel: option.label,
-      }),
+      label: stageNumbers
+        ? intl.formatMessage(narrativePedigreeMessages.sourceStageOption, {
+            position: option.position,
+            stageLabel: option.label,
+          })
+        : option.label,
     }),
-    [intl],
+    [intl, stageNumbers],
   );
 
   // A stored choice the list no longer contains is still offered, as the

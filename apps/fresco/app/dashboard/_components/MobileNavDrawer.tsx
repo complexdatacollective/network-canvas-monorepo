@@ -4,7 +4,6 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import { Menu, Settings, X } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
@@ -14,9 +13,12 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import { logout } from '~/actions/auth';
+import GuardedLink from '~/components/navigation/GuardedLink';
+import { useSignOut } from '~/components/navigation/useSignOut';
 import SubmitButton from '~/components/SubmitButton';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
+
+import { currentPlace } from './navigation/currentPlace';
 
 const messages = defineMessages({
   interviews: {
@@ -97,29 +99,29 @@ const mobileNavItemClassName =
 
 const MobileNavLink = ({
   item,
-  isActive,
   onClick,
 }: {
   item: NavItem;
-  isActive: boolean;
   onClick: () => void;
 }) => {
   const intl = useAppIntl();
+  const current = currentPlace(item.href, usePathname());
 
   return (
-    <Link
+    <GuardedLink
       href={item.href}
+      aria-current={current}
       onClick={onClick}
       className={cx(
         mobileNavItemClassName,
-        isActive
+        current
           ? 'bg-sea-green/20 text-sea-green'
           : 'hover:bg-surface-1-contrast/10',
       )}
     >
       {item.icon}
       {intl.formatMessage(item.label)}
-    </Link>
+    </GuardedLink>
   );
 };
 
@@ -127,7 +129,7 @@ export function MobileNavDrawer() {
   const intl = useAppIntl();
 
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
+  const signOut = useSignOut();
 
   const handleClose = () => setOpen(false);
   // The menu is drawn against the end edge of the screen and slides in from
@@ -177,11 +179,7 @@ export function MobileNavDrawer() {
             <motion.ul className="flex flex-1 flex-col gap-1 p-4">
               {navItems.map((item) => (
                 <li key={item.href}>
-                  <MobileNavLink
-                    item={item}
-                    isActive={pathname === item.href}
-                    onClick={handleClose}
-                  />
+                  <MobileNavLink item={item} onClick={handleClose} />
                 </li>
               ))}
 
@@ -194,7 +192,6 @@ export function MobileNavDrawer() {
                     href: '/dashboard/settings',
                     icon: <Settings className="size-5" />,
                   }}
-                  isActive={pathname === '/dashboard/settings'}
                   onClick={handleClose}
                 />
               </li>
@@ -218,8 +215,14 @@ export function MobileNavDrawer() {
             </motion.ul>
 
             <div className="border-surface-1-contrast/10 border-t p-4">
-              <form action={() => void logout()}>
+              <form
+                action={() => {
+                  handleClose();
+                  void signOut();
+                }}
+              >
                 <SubmitButton
+                  size="sm"
                   color="secondary"
                   type="submit"
                   className="w-full"

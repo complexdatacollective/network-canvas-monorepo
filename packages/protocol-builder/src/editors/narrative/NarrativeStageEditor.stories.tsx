@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -12,7 +13,6 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
 import { storyDialogVisible } from '../../testing/storyDialogVisible.ts';
-import { testId } from '../../testing/testId.ts';
 import { narrativeStageEditor } from './NarrativeStageEditor.ts';
 
 const meta = {

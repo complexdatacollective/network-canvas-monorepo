@@ -8,21 +8,23 @@ import {
 import {
   type CurrentProtocol,
   type ExtractedAsset,
+  type MissingAsset,
 } from '@codaco/protocol-validation';
-import { type AssetInsertType } from '~/schemas/protocol';
 
-type FetchedFileAsset = Omit<
-  AssetInsertType,
-  'value' | 'key' | 'size' | 'url'
-> & { file: File };
+/** A file of a protocol, by the id of its resource. */
+type ProtocolFile = Readonly<{ assetId: string; file: File }>;
 
-type ProtocolAssetsResult = {
-  fileAssets: FetchedFileAsset[];
-  apikeyAssets: AssetInsertType[];
-};
+type Manifest = Pick<CurrentProtocol | LegacyProtocol, 'assetManifest'>;
+
+/** The resources whose files the archive does not contain. */
+export const missingFiles = (
+  { assetManifest }: Manifest,
+  missingAssets: readonly MissingAsset[],
+): string[] =>
+  missingAssets.map(({ id }) => id).filter((id) => assetManifest?.[id]);
 
 /**
- * Split what came out of a `.netcanvas` into the rows Fresco stores.
+ * The files of a `.netcanvas`, each named as its resource will be stored.
  *
  * Structure of an asset in network canvas protocols:
  *   - An asset in the manifest is an object whose key is a UID.
@@ -33,7 +35,7 @@ type ProtocolAssetsResult = {
  *   - The type property is one of the NC asset types (e.g. 'image', 'video',
  *     etc.)
  * Assets with type 'apikey' are handled differently:
- *   - They are not actually files. The key itself is stored in the value field.
+ *   - They are not actually files. The server reads their value from the protocol.
  *
  * Two different documents are involved, deliberately. The bytes come from the
  * archive, and were resolved against the manifest that shipped inside it —
@@ -47,52 +49,34 @@ type ProtocolAssetsResult = {
  * upgrade that did would leave every stage's asset reference dangling and fail
  * validation long before reaching here.
  */
-export const partitionProtocolAssets = (
-  protocol: Pick<CurrentProtocol | LegacyProtocol, 'assetManifest'>,
+export const protocolFiles = (
+  { assetManifest }: Manifest,
   extractedAssets: ExtractedAsset[],
-): ProtocolAssetsResult => {
-  const assetManifest = protocol.assetManifest;
-
-  if (!assetManifest) {
-    return { fileAssets: [], apikeyAssets: [] };
-  }
-
-  const fileAssets: FetchedFileAsset[] = [];
-  const apikeyAssets: AssetInsertType[] = [];
-
-  for (const [assetId, entry] of Object.entries(assetManifest)) {
-    if (entry.type !== 'apikey') continue;
-    apikeyAssets.push({
-      assetId,
-      key: assetId,
-      name: entry.name,
-      type: entry.type,
-      url: '',
-      size: 0,
-      value: entry.value,
-    });
-  }
-
-  for (const extracted of extractedAssets) {
-    const entry = assetManifest[extracted.id];
-    // An apikey carries a string rather than file data and is handled above.
+): ProtocolFile[] =>
+  extractedAssets.flatMap(({ id, data }) => {
+    const entry = assetManifest?.[id];
     // An id the validated manifest no longer lists was dropped by an upgrade,
-    // so the protocol being installed does not refer to it and Fresco has
-    // nothing to store it against.
-    if (!entry || entry.type === 'apikey') continue;
-    if (typeof extracted.data === 'string') continue;
+    // so the protocol being installed does not refer to it.
+    if (!entry || entry.type === 'apikey' || typeof data === 'string') {
+      return [];
+    }
+    return [{ assetId: id, file: new File([data], entry.source) }];
+  });
 
-    fileAssets.push({
-      assetId: extracted.id,
-      name: entry.source,
-      type: entry.type,
-      // Convert Blob to File with filename
-      file: new File([extracted.data], entry.source),
-    });
-  }
-
-  return { fileAssets, apikeyAssets };
-};
+/**
+ * The SHA-256 of a file, as Fresco stores it, or `null` where the browser has
+ * no Web Crypto: it has none on a page that is served without HTTPS.
+ */
+export async function sha256Of(file: Blob): Promise<string | null> {
+  if (!window.isSecureContext) return null;
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    await fileAsArrayBuffer(file),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
 
 // Helper method for reading a file as an ArrayBuffer. Useful for preparing a
 // File to be read by JSZip.

@@ -60,6 +60,14 @@ const write = async (name, zip) => {
   return path;
 };
 
+// The lanes find an imported protocol by the name of its file. The released
+// image names it after the file, and the pending one after the protocol, so the
+// protocols that a lane looks up have the same name as their file.
+const named = (file, document) => ({
+  ...document,
+  name: file.replace(/\.netcanvas$/, ''),
+});
+
 const archiveOf = (document, { withMedia }) => {
   const zip = new JSZip();
   zip.file('protocol.json', JSON.stringify(document, null, 2));
@@ -102,7 +110,9 @@ const current = migrateProtocol(protocol, undefined, {
 }
 written.healthy = await write(
   'fresco-release-test.netcanvas',
-  archiveOf(current, { withMedia: true }),
+  archiveOf(named('fresco-release-test.netcanvas', current), {
+    withMedia: true,
+  }),
 );
 
 // A schema 7 protocol imported once the deployment is upgraded, which the
@@ -124,7 +134,10 @@ written.healthy = await write(
     await sample.file('protocol.json').async('string'),
   );
   document.stages[0].label = 'Welcome (imported at schema 7)';
-  sample.file('protocol.json', JSON.stringify(document, null, 2));
+  sample.file(
+    'protocol.json',
+    JSON.stringify(named('release-test-schema-7.netcanvas', document), null, 2),
+  );
   written.importSchema7 = await write(
     'release-test-schema-7.netcanvas',
     sample,
@@ -149,15 +162,17 @@ for (const [key, directory, file] of [
       'utf8',
     ),
   );
-  written[key] = await write(file, archiveOf(document, { withMedia: false }));
+  written[key] = await write(
+    file,
+    archiveOf(named(file, document), { withMedia: false }),
+  );
 }
 
 // The schema 8 protocol imported again once the deployment is upgraded, which
 // the pending image has to store as it is, at schema 8 (migration-lane.mjs
 // --phase resume). The copy relabels its first stage, because Fresco refuses a
 // protocol whose stages and codebook it already holds, and it would otherwise
-// hash the same as the one the seed imported on the released image. Fresco
-// names a protocol after its file.
+// hash the same as the one the seed imported on the released image.
 {
   const document = JSON.parse(
     readFileSync(
@@ -171,7 +186,9 @@ for (const [key, directory, file] of [
   document.stages[0].label = 'Welcome (kept at schema 8)';
   written.importKept = await write(
     'release-test-kept-schema-8.netcanvas',
-    archiveOf(document, { withMedia: false }),
+    archiveOf(named('release-test-kept-schema-8.netcanvas', document), {
+      withMedia: false,
+    }),
   );
 }
 

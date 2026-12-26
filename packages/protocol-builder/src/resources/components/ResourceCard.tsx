@@ -1,9 +1,13 @@
 import { Check } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { createElement, type ReactNode, useId } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
 import Surface from '@codaco/fresco-ui/layout/Surface';
+import {
+  headingTagBelow,
+  useEnclosingHeadingLevel,
+} from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading, { headingVariants } from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
@@ -61,6 +65,7 @@ export default function ResourceCard({
 }: ResourceCardProps) {
   const intl = useAppIntl();
   const captionId = useId();
+  const headingTag = headingTagBelow(useEnclosingHeadingLevel() ?? 'h3');
 
   // The name is the researcher's or their file's: it is read in its own
   // direction, on the interface's side.
@@ -69,6 +74,7 @@ export default function ResourceCard({
       <Heading
         level="label"
         margin="none"
+        render={createElement(headingTag)}
         dir="auto"
         title={name}
         className="text-match-parent line-clamp-1 wrap-anywhere"
@@ -163,7 +169,9 @@ export default function ResourceCard({
 
   return (
     <Surface
-      as="article"
+      // An article cannot be an option of a list, which an item of a
+      // `Collection` is.
+      as={itemProps?.role === undefined ? 'article' : 'div'}
       noContainer
       spacing="none"
       shadow="sm"

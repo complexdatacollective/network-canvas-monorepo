@@ -191,6 +191,10 @@ function readValueAt(value: unknown, path: ObjectPath): unknown {
  * write, and an empty string the researcher typed over a value is still a
  * change to it.
  */
+export function withoutMissingValues(
+  value: Readonly<Record<string, unknown>>,
+): Record<string, unknown>;
+export function withoutMissingValues(value: unknown): unknown;
 export function withoutMissingValues(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutMissingValues);
   if (value === null || typeof value !== 'object') return value;

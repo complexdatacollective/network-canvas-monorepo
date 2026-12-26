@@ -373,6 +373,8 @@ function egoRecords(files) {
     (bySession[session] ??= []).push(entry);
   };
   for (const { name, text } of files) {
+    // Which version of which protocol each interview used, and no answers.
+    if (/(^|\/)protocols\.csv$/i.test(name)) continue;
     if (/\.csv$/i.test(name)) {
       const lines = text.split(/\r?\n/).filter((line) => line !== '');
       const header = splitCsvRow(lines[0] ?? '');

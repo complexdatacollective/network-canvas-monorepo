@@ -19,6 +19,20 @@ const readAll = async (data: AsyncIterable<Uint8Array>) => {
   return text;
 };
 
+/** An output that keeps every file as text, by name. */
+export const recordingOutput = () => {
+  const files = new Map<string, string>();
+  const layer = Layer.succeed(Output, {
+    begin: () => Effect.succeed({ id: 'recording' }),
+    writeEntry: (_handle, entry: OutputEntry) =>
+      Effect.promise(async () => {
+        files.set(entry.name, await readAll(entry.data));
+      }),
+    end: () => Effect.succeed({ key: 'k' }),
+  });
+  return { files, layer };
+};
+
 /**
  * Runs the whole export pipeline over `interviews` of one protocol, and keeps
  * every file it writes as text, by name.
@@ -28,15 +42,7 @@ export const runRecordedExport = async (
   interviews: InterviewExportInput[],
   protocol: ProtocolExportInput,
 ) => {
-  const files = new Map<string, string>();
-  const output = Layer.succeed(Output, {
-    begin: () => Effect.succeed({ id: 'recording' }),
-    writeEntry: (_handle, entry: OutputEntry) =>
-      Effect.promise(async () => {
-        files.set(entry.name, await readAll(entry.data));
-      }),
-    end: () => Effect.succeed({ key: 'k' }),
-  });
+  const { files, layer: output } = recordingOutput();
   const repositories = Layer.mergeAll(
     Layer.succeed(InterviewRepository, {
       getForExport: () => Effect.succeed(interviews),

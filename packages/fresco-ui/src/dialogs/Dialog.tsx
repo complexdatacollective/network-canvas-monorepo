@@ -5,6 +5,7 @@ import type React from 'react';
 import { useId, type ReactNode } from 'react';
 
 import CloseButton from '../CloseButton';
+import { useButtonSizeByAction } from '../ContainerButtonSize';
 import { surfaceSpacingVariants } from '../layout/Surface';
 import Modal from '../Modal';
 import { ScrollArea } from '../ScrollArea';
@@ -247,6 +248,7 @@ const DialogFooter = ({
   children?: React.ReactNode;
   className?: string;
 }) => {
+  const mixedSizes = useButtonSizeByAction();
   return (
     <footer
       className={cx(
@@ -255,6 +257,7 @@ const DialogFooter = ({
         // row pushed the cancel action out past the dialog's clipped edge and
         // off the viewport entirely (#1392).
         'mt-4 flex min-w-0 shrink-0 flex-col gap-2 @min-[30rem]:flex-row @min-[30rem]:justify-end @min-[30rem]:[&>*:first-child:not(:only-child)]:me-auto',
+        mixedSizes && '@min-[30rem]:items-center',
         children && 'mt-6',
         surfaceSpacingVariants({ section: 'footer' }),
         className,

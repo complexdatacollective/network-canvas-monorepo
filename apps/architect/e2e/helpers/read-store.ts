@@ -132,7 +132,7 @@ export async function readProtocolJson(
 // therefore inside the very row the caller then reads.
 //
 // This synchronises on the guard's own decision point: all three guards it
-// serves (AssetBrowser's `handleDelete`, Timeline's `handleDeleteStage` and
+// serves (ResourceLibrary's `handleDelete`, Timeline's `handleDeleteStage` and
 // `commitReorder`) decide SYNCHRONOUSLY within the interaction that opened the
 // dialog — a click for the first two, an ArrowUp for the reorder guard — and
 // return before dispatching. A path that deferred its destructive dispatch

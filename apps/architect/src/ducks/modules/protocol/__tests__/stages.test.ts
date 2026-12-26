@@ -3,22 +3,27 @@ import { describe, expect, it } from 'vitest';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import {
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
-import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
-import type { LocalizedString, Stage } from '@codaco/protocol-validation';
-import type { AppDispatch } from '~/ducks/store';
-
-import { commitStage } from '../commitStage';
-import reducer, {
-  actionCreators,
-  getFamilyPedigreeNodeTypeChangeBlock,
   getInvalidSkipDestinationReferences,
   getSkipDestinationDependentStages,
   isLastFinishStage,
-  test,
-} from '../stages';
+} from '@codaco/protocol-builder-core/stages/stageGuards';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
+import type {
+  LocalizedString,
+  NodeDefinition,
+  Stage,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import createTimeline from '~/ducks/middleware/timeline';
+import type { AppDispatch } from '~/ducks/store';
+
+import activeProtocol, { setActiveProtocol } from '../../activeProtocol';
+import { commitStage } from '../commitStage';
+import reducer, { actionCreators, test } from '../stages';
 
 const SECOND_FINISH_ID = ProtocolObjectIdSchema.parse(
   '70c1e030-aad3-406c-8bf0-3b98770712be',
@@ -28,6 +33,12 @@ const THIRD_FINISH_ID = ProtocolObjectIdSchema.parse(
 );
 const FINISH_ID = ProtocolObjectIdSchema.parse(
   'a235a4e1-d840-4869-8949-b82e00894c81',
+);
+const ANONYMISATION_ID = ProtocolObjectIdSchema.parse(
+  'e7fbe3c4-2759-4a36-8604-1a7973f1236f',
+);
+const ANONYMISATION_COPY_ID = ProtocolObjectIdSchema.parse(
+  '0c9d2a9e-6a0e-4a53-9a5e-3f1f0f1f7d52',
 );
 
 // The stages below are deliberately partial: the reducers under test read only
@@ -366,53 +377,6 @@ describe('protocol.stages', () => {
         expect(violation?.destinationStageId).toBe('destination');
       });
     });
-
-    describe('getFamilyPedigreeNodeTypeChangeBlock', () => {
-      const familyPedigreeWithDependent = [
-        {
-          id: 'fp',
-          type: 'FamilyPedigree',
-          wording: familyPedigreeWordingIn(),
-          label: 'Family Pedigree',
-        },
-        {
-          id: 'np',
-          type: 'NarrativePedigree',
-          label: 'Narrative Pedigree',
-          sourceStageId: 'fp',
-        },
-      ] as Stage[];
-
-      it('returns dependent NarrativePedigree stages when present', () => {
-        expect(
-          getFamilyPedigreeNodeTypeChangeBlock(
-            familyPedigreeWithDependent,
-            'fp',
-          ).map((stage) => stage.id),
-        ).toEqual(['np']);
-      });
-
-      it('returns nothing when no NarrativePedigree sources the stage', () => {
-        const withoutDependent = [
-          {
-            id: 'fp',
-            type: 'FamilyPedigree',
-            wording: familyPedigreeWordingIn(),
-            label: 'Family Pedigree',
-          },
-          {
-            id: 'np',
-            type: 'NarrativePedigree',
-            label: 'Narrative Pedigree',
-            sourceStageId: 'other',
-          },
-        ] as Stage[];
-
-        expect(
-          getFamilyPedigreeNodeTypeChangeBlock(withoutDependent, 'fp'),
-        ).toEqual([]);
-      });
-    });
   });
 
   describe('async action creators', () => {
@@ -571,6 +535,64 @@ describe('protocol.stages', () => {
         expect(dispatched.some((a) => a.type === 'stages/deleteStage')).toBe(
           true,
         );
+      });
+
+      it('keeps the encryption until the last Anonymisation stage is deleted', async () => {
+        const typeId = testTypeId('person');
+        const variableId = testVariableId('ssn');
+        const anonymisation = {
+          type: 'Anonymisation' as const,
+          label: 'Anon',
+          explanationText: localized('Choose a passphrase.'),
+        };
+        const store = configureStore({
+          reducer: { activeProtocol: createTimeline(activeProtocol) },
+        });
+        // This store has only the slice under test; see `createThunkStore`.
+        const dispatch = store.dispatch as unknown as AppDispatch;
+        store.dispatch(
+          setActiveProtocol({
+            name: 'Study',
+            schemaVersion: 9,
+            localization: { defaultLocale: 'en', locales: ['en'] },
+            stages: [
+              { ...anonymisation, id: ANONYMISATION_ID },
+              { ...anonymisation, id: ANONYMISATION_COPY_ID },
+            ],
+            codebook: {
+              node: {
+                [typeId]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+                  name: 'Person',
+                  color: 'node-color-seq-1',
+                  shape: { default: 'circle' },
+                  variables: {
+                    [variableId]: {
+                      name: 'ssn',
+                      type: 'text',
+                      encrypted: true,
+                    },
+                  },
+                }),
+              },
+              edge: {},
+              ego: {},
+            },
+            assetManifest: {},
+          }),
+        );
+        const present = () => store.getState().activeProtocol.present;
+        const variable = () =>
+          present()?.codebook.node?.[typeId]?.variables?.[variableId];
+
+        await dispatch(actionCreators.deleteStage(ANONYMISATION_ID));
+        expect(present()?.stages.map(({ id }) => id)).toEqual([
+          ANONYMISATION_COPY_ID,
+        ]);
+        expect(variable()).toHaveProperty('encrypted', true);
+
+        await dispatch(actionCreators.deleteStage(ANONYMISATION_COPY_ID));
+        expect(present()?.stages).toEqual([]);
+        expect(variable()).toEqual({ name: 'ssn', type: 'text' });
       });
     });
   });

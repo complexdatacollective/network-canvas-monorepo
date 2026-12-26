@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type {
   Codebook,
   CodebookDynamicAttribute,
@@ -36,7 +37,6 @@ import {
   skipLogic,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { DynamicAttributeStoryHost } from '../../../testing/DynamicAttributeStoryHost.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { DynamicAttributeEditor } from '../DynamicAttributeEditor.tsx';
 
 const EDITED = testId('edited');

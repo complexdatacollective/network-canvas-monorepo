@@ -2,13 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import OneToManyDyadCensusPromptsSection from '../../../editors/one-to-many-dyad-census/sections/OneToManyDyadCensusPromptsSection.tsx';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import { fixtureTypeId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 
 const SPARE = testTypeId('spare-edge');
 const PERSON = fixtureTypeId('node', 'person');

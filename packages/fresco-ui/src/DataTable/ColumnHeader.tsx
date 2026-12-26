@@ -180,7 +180,8 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
           ref={buttonRef}
           render={
             <Button
-              className="-mx-4 min-w-max px-4!"
+              size="sm"
+              className="-mx-4 min-w-max px-4! text-base"
               // NOT `aria-pressed`, because of what `isActive` MEANS here. ARIA
               // does permit `aria-pressed` alongside `aria-expanded`, so a menu
               // trigger that is genuinely a toggle could carry both — but
@@ -270,7 +271,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
                 <Button size="sm" variant="text" onClick={handleClearFilter}>
                   {intl.formatMessage(messages.clearFilter)}
                 </Button>
-                <Button size="sm" color="primary" onClick={handleApplyFilter}>
+                <Button size="sm" onClick={handleApplyFilter}>
                   {intl.formatMessage(messages.applyFilter)}
                 </Button>
               </div>

@@ -5,6 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   type LocalizedString,
 } from '@codaco/protocol-validation';
@@ -15,7 +19,6 @@ import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLoca
 import { conditionalTextSettingsAreOpen } from '../../../testing/conditionalText.ts';
 import { EditedLabel, NAME } from '../../../testing/EditedLabel.tsx';
 import { chooseFromInsertMenu } from '../../../testing/insertMenu.ts';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 

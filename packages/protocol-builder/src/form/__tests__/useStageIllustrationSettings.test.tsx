@@ -103,19 +103,22 @@ describe('the settings of the open stage’s illustration', () => {
     );
   });
 
-  it('render nothing again while text that the illustration does not show is typed', async () => {
+  it('stay the same object while text that the illustration does not show is typed', async () => {
     const harness = await open(
       'name-generator-1',
       <SubjectSection entity="node" />,
     );
-    const before = [...renders];
+    const before = renders.at(-1);
+    renders = [];
 
     const name = screen.getByRole('textbox', { name: 'Stage name' });
     await harness.user.type(name, ' and more');
 
     expect(name).toHaveDisplayValue(/ and more$/);
-    expect(renders).toEqual(before);
-    expect(renders.at(-1)).toBe(before.at(-1));
+    // The editor renders its content once when the first change is made. The
+    // settings cause no other render, however much is typed.
+    expect(renders.length).toBeLessThanOrEqual(1);
+    for (const settings of renders) expect(settings).toBe(before);
     // The settings are still followed after the text was typed.
     await changeSubjectTo(harness.user, 'family member');
     await waitFor(() =>

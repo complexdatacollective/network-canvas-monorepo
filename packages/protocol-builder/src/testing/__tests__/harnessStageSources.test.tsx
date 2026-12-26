@@ -1,13 +1,13 @@
 import { assertType, describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { fixtureStageId } from '../protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
 } from '../renderStageEditor.tsx';
-import { testId } from '../testId.ts';
 
 /**
  * Options as they reach the harness from somewhere the compiler cannot check:

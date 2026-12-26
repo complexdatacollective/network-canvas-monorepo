@@ -1,25 +1,10 @@
-// Previews in AssetCard fall back to the bundled copy of an asset when the
-// library has no Blob for it. Only the Sample protocol's and the templates'
-// media are globbed here: an eager `?url` glob emits every matched file into
-// the build, so listing the Development protocol's assets here would ship them
-// (a ~24 MB video among them) in production even though that protocol is only
-// offered in development.
-const bundledAssetModules = import.meta.glob<string>(
-  [
-    '../../../../packages/protocols/sample/assets/*',
-    '../../../../packages/protocols/templates/*/assets/*',
-    '!../../../../packages/protocols/templates/*/assets/.gitkeep',
-  ],
-  {
-    query: '?url',
-    import: 'default',
-    eager: true,
-  },
-);
+import { assetUrlByPath } from './template-assets';
 
+// Previews of resources fall back to the bundled copy of an asset when the
+// library has no Blob for it.
 const bundledAssetUrlsBySource = new Map<string, string>();
 
-for (const [path, url] of Object.entries(bundledAssetModules)) {
+for (const [path, url] of assetUrlByPath) {
   const source = path.slice(path.lastIndexOf('/') + 1);
   if (!bundledAssetUrlsBySource.has(source)) {
     bundledAssetUrlsBySource.set(source, url);

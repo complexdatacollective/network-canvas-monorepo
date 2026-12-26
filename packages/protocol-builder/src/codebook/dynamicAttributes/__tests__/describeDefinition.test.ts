@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   type Codebook,
   type CodebookDynamicAttribute,
   type Condition,
@@ -18,12 +24,6 @@ import {
   functionValue,
 } from '../../../testing/dynamicAttributeProtocol.ts';
 import { enIntl } from '../../../testing/i18n.ts';
-import {
-  testId,
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '../../../testing/testId.ts';
 import { definitionSummary, describedSettings } from '../describeDefinition.ts';
 
 const PERSON = testTypeId('person');

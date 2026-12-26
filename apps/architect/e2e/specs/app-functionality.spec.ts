@@ -163,7 +163,7 @@ test('downloads the active protocol as a .netcanvas', async ({
   ]);
 
   // Filename format is built in `downloadProtocolAsNetcanvas`
-  // (apps/architect/src/utils/bundleProtocol.ts): the protocol name with
+  // (apps/architect/src/utils/downloadNetcanvas.ts): the protocol name with
   // spaces replaced by underscores, then a local `YYYY-MM-DD_HH-MM` timestamp.
   expect(download.suggestedFilename()).toMatch(
     /^All_Interfaces-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.netcanvas$/,
@@ -408,7 +408,7 @@ test('undoes and redoes a protocol-name edit', async ({
 
 // #1396: the protocol name commits on blur, so clicking into the field and
 // away again — reading it, or tabbing past it — dispatched a rename to the
-// name it already had. `updateProtocolName` rebuilds the protocol rather than
+// name it already had. The reducer rebuilds the protocol rather than
 // mutating it, so that rebuilt-but-identical protocol counted as a change: it
 // invented an undo step and, worse, discarded a redo the researcher still had.
 test('clicking into the protocol name and out again is not a change', async ({

@@ -9,14 +9,13 @@ import {
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
-import { getStorageUnavailable } from '~/ducks/modules/app';
-import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
-
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from './DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
+import { getStorageUnavailable } from '~/ducks/modules/app';
+import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 const messages = defineMessages({
   thisProtocolIsnTBeingSavedOn: {
     id: 'architect.storageUnavailableBanner.thisProtocolIsnTBeingSavedOn',

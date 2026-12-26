@@ -1,12 +1,12 @@
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  type DynamicAttributeUse,
+  dynamicAttributeUses,
+} from '@codaco/protocol-builder-core/derived/dynamicAttributes';
 import { type Codebook, ownerDefinitionOf } from '@codaco/protocol-validation';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { isSameOwner } from '../codebookOwners.ts';
-import {
-  type DynamicAttributeUse,
-  dynamicAttributeUses,
-} from '../dynamicAttributeUses.ts';
 
 const messages = defineMessages({
   inUse: {

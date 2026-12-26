@@ -4,6 +4,11 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
@@ -14,7 +19,6 @@ import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
 import { chooseSelectOption } from '../../testing/chooseSelectOption.ts';
 import { expectLevel } from '../../testing/layoutStories.ts';
 import { ProtocolWithShapeImages } from '../../testing/ProtocolWithShapeImages.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import CodebookEntityEditor, {
   type EdgeTypeEditing,

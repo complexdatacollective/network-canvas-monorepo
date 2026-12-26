@@ -1,5 +1,4 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { developmentProtocol } from '~/templates/development-protocol';
 
 vi.mock('~/utils/activeProtocolScope', async (importOriginal) => ({
@@ -16,6 +16,7 @@ vi.mock('~/utils/activeProtocolScope', async (importOriginal) => ({
 
 vi.mock('~/utils/assetUtils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/utils/assetUtils')>()),
+  getUnresolvedAssetIds: async () => [],
   getAssetById: async (id: string) => ({
     id,
     name: `${id}.png`,
@@ -33,11 +34,11 @@ const renderTimeline = (protocol: CurrentProtocol) => {
   });
   store.dispatch(protocolActions.setActiveProtocol(protocol));
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <Provider store={store}>
+    <Provider store={store}>
+      <ArchitectEditorHostProvider>
         <Timeline />
-      </Provider>
-    </QueryClientProvider>,
+      </ArchitectEditorHostProvider>
+    </Provider>,
   );
 };
 
@@ -85,6 +86,9 @@ describe('the pictures on the timeline', () => {
   it('show the image that a canvas has as its background', async () => {
     const { container } = renderTimeline({
       ...developmentProtocol,
+      assetManifest: {
+        map: { type: 'image', name: 'Map', source: 'map.png' },
+      },
       stages: [{ ...stageOfType('Sociogram'), background: { image: 'map' } }],
     });
 

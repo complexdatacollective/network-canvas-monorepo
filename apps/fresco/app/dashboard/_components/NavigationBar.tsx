@@ -1,11 +1,8 @@
 'use client';
 
-import type { UrlObject } from 'url';
-
 import { Settings } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -15,9 +12,12 @@ import { springs, stagger } from '@codaco/fresco-ui/motion';
 import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import GuardedLink from '~/components/navigation/GuardedLink';
 import FrescoLocaleSwitcher from '~/i18n/FrescoLocaleSwitcher';
 
 import { MobileNavDrawer } from './MobileNavDrawer';
+import { currentPlace } from './navigation/currentPlace';
+import SkipLink from './navigation/SkipLink';
 import UserMenu from './UserMenu';
 
 const messages = defineMessages({
@@ -57,6 +57,18 @@ const messages = defineMessages({
     description:
       'Link in the main navigation bar of the researcher dashboard that opens the installation settings page. Noun, not the verb.',
   },
+  skipToContent: {
+    id: 'fresco.NavigationBar.skipToContent',
+    defaultMessage: 'Skip to the content',
+    description:
+      'Link at the start of every dashboard page, visible only while it has keyboard focus. It moves focus past the navigation bar to the content of the page.',
+  },
+  skipToProtocolMenu: {
+    id: 'fresco.NavigationBar.skipToProtocolMenu',
+    defaultMessage: 'Skip to the protocol menu',
+    description:
+      'Link at the start of every page of one protocol, visible only while it has keyboard focus. It moves focus past the navigation bar to the menu of the protocol.',
+  },
 });
 
 const containerVariants: Variants = {
@@ -85,33 +97,41 @@ const itemVariants: Variants = {
 const navItemClassName =
   'focusable relative rounded-full font-semibold whitespace-nowrap focus-visible:outline-offset-10';
 
+/** Every page of one protocol has the menu of the protocol. */
+const protocolPage = /^\/dashboard\/protocols\/[^/]+\/./u;
+
 const NavButton = ({
   label,
+  name,
   href,
-  isActive = false,
 }: {
-  label: string | React.ReactNode;
-  href: UrlObject | Route;
-  isActive?: boolean;
+  label: React.ReactNode;
+  /** For a label that is not always shown. */
+  name?: string;
+  href: Route;
 }) => {
+  const current = currentPlace(href, usePathname());
+
   return (
     <motion.li
       layout
       variants={itemVariants}
       className="relative flex flex-col justify-start"
     >
-      <Link
+      <GuardedLink
         href={href}
-        className={cx(navItemClassName, !isActive && 'hover:text-sea-green')}
+        aria-label={name}
+        aria-current={current}
+        className={cx(navItemClassName, !current && 'hover:text-sea-green')}
       >
-        {isActive && (
+        {current && (
           <motion.div
             layoutId="active-outline"
             className="absolute -inset-x-4 -inset-y-2 rounded-full ring-2 ring-current/20"
           />
         )}
         <span className="relative">{label}</span>
-      </Link>
+      </GuardedLink>
     </motion.li>
   );
 };
@@ -119,15 +139,32 @@ const NavButton = ({
 export function NavigationBar() {
   const intl = useAppIntl();
 
-  const pathname = usePathname();
+  const inProtocol = protocolPage.test(usePathname());
 
   return (
-    <div className="sticky top-4 z-50 flex items-center justify-center">
+    // As high as what it covers of a page, with the space around the bar. A page
+    // scrolls behind it. Only in a protocol, where the menu is directly below
+    // the bar, is the page hidden here.
+    <header
+      className={cx(
+        'tablet-landscape:px-6 laptop:px-12 sticky top-0 z-50 flex h-(--top-bar-height) shrink-0 items-start justify-center px-2 pt-4 print:hidden',
+        inProtocol ? 'bg-background' : 'pointer-events-none',
+      )}
+    >
+      <SkipLink targetId="main-content">
+        {intl.formatMessage(messages.skipToContent)}
+      </SkipLink>
+      {inProtocol && (
+        <SkipLink targetId="protocol-menu">
+          {intl.formatMessage(messages.skipToProtocolMenu)}
+        </SkipLink>
+      )}
       <MotionSurface
         as="nav"
+        aria-label={intl.formatMessage(messages.brand)}
         spacing="none"
         className={cx(
-          'text-primary-contrast tablet-portrait:gap-4 bg-primary sticky top-4 flex max-w-5xl grow items-center justify-between gap-2 overflow-visible rounded-full px-6 py-2 shadow-lg shadow-black/25 backdrop-blur-sm',
+          'text-primary-contrast tablet-portrait:gap-4 bg-primary pointer-events-auto flex max-w-5xl grow items-center justify-between gap-2 overflow-visible rounded-full px-6 py-2 shadow-lg shadow-black/25 backdrop-blur-sm',
         )}
         variants={containerVariants}
         // Preference-independent on purpose. motion resolves `initial` into an
@@ -145,7 +182,11 @@ export function NavigationBar() {
         animate="visible"
         noContainer
       >
-        <Link href="/" className="focusable flex items-center gap-2 rounded-sm">
+        <GuardedLink
+          href="/"
+          aria-label={intl.formatMessage(messages.brand)}
+          className="focusable flex items-center gap-2 rounded-sm"
+        >
           <Spinner size="sm" animationMode="hover" playOnMount />
           <Heading
             level="h4"
@@ -154,31 +195,27 @@ export function NavigationBar() {
           >
             {intl.formatMessage(messages.brand)}
           </Heading>
-        </Link>
+        </GuardedLink>
         <ul className="tablet-landscape:flex tablet-portrait:gap-10 hidden items-center gap-4">
           <NavButton
             href="/dashboard"
-            isActive={pathname === '/dashboard'}
             label={intl.formatMessage(messages.dashboard)}
           />
           <NavButton
             label={intl.formatMessage(messages.protocols)}
             href="/dashboard/protocols"
-            isActive={pathname === '/dashboard/protocols'}
           />
           <NavButton
             label={intl.formatMessage(messages.participants)}
             href="/dashboard/participants"
-            isActive={pathname === '/dashboard/participants'}
           />
           <NavButton
             label={intl.formatMessage(messages.interviews)}
             href="/dashboard/interviews"
-            isActive={pathname === '/dashboard/interviews'}
           />
         </ul>
         <div className="tablet-landscape:gap-6 flex items-center gap-2">
-          <div className="tablet-landscape:flex hidden">
+          <ul className="tablet-landscape:flex hidden">
             <NavButton
               label={
                 <div className="flex items-center gap-2">
@@ -188,10 +225,10 @@ export function NavigationBar() {
                   </span>
                 </div>
               }
+              name={intl.formatMessage(messages.settings)}
               href="/dashboard/settings"
-              isActive={pathname === '/dashboard/settings'}
             />
-          </div>
+          </ul>
 
           <motion.div
             variants={itemVariants}
@@ -224,6 +261,6 @@ export function NavigationBar() {
           </div>
         </div>
       </MotionSurface>
-    </div>
+    </header>
   );
 }

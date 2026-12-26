@@ -47,6 +47,7 @@ import {
   type StageSubjectResolution,
 } from '../schemas/9/stage-subject-resolution.ts';
 import type { VariableType } from '../schemas/9/variables/types.ts';
+import { createPartTree, ensurePartNode } from './partTree.ts';
 import { codebookOwnersIn } from './textOwners.ts';
 
 export type EntityAttributeReferenceHit = {
@@ -750,6 +751,15 @@ const walkText = (
 };
 
 /**
+ * Every key and value inside `value`, in order. Two hits have equal parts only
+ * if they are equal.
+ */
+const partsOf = (value: unknown): unknown[] =>
+  typeof value === 'object' && value !== null
+    ? Object.entries(value).flatMap(([key, child]) => [key, ...partsOf(child)])
+    : [value];
+
+/**
  * What `value` refers to when read as each of `options`. De-duped on the full
  * hit (path AND resolved subject/requireType): two branches can expose the
  * same path with different validation metadata, and those are distinct
@@ -761,13 +771,17 @@ const walkAsEach = (
   path: (string | number)[],
   ctx: WalkContext,
 ): ReferenceHit[] => {
-  const merged = new Map<string, ReferenceHit>();
+  const seen = createPartTree<true>();
+  const merged: ReferenceHit[] = [];
   for (const option of options) {
     for (const hit of walk(option, value, path, ctx)) {
-      merged.set(JSON.stringify(hit), hit);
+      const node = ensurePartNode(seen, partsOf(hit));
+      if (node.value) continue;
+      node.value = true;
+      merged.push(hit);
     }
   }
-  return [...merged.values()];
+  return merged;
 };
 
 const walkUnion = (

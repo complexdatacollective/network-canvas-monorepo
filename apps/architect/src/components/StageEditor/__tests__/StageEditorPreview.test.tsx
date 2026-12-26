@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -23,10 +24,8 @@ import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
-import type { ArchitectStore } from '~/protocolBuilder/architectStore';
-import { useArchitectClient } from '~/protocolBuilder/useArchitectClient';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 
-import { architectStageEditors } from '../architectStageEditors';
 import StageEditorChrome, { StageEditorHeader } from '../StageEditorChrome';
 
 vi.mock('~/components/PreviewHost/launchPreview', () => ({
@@ -120,8 +119,8 @@ const mount = (freeze = false) => {
       />
     );
   };
-  function Editor({ store }: Readonly<{ store: ArchitectStore }>) {
-    const { adapter } = useArchitectClient(store, 'Another tab');
+  function Editor() {
+    const { adapter } = useEditorHost();
     return (
       <ProtocolBuilder adapter={adapter} protocolId={PROTOCOL_ID}>
         <StageEditor
@@ -131,7 +130,6 @@ const mount = (freeze = false) => {
           formId={FORM_ID}
           actions={chrome}
           header={header}
-          registry={architectStageEditors}
         />
       </ProtocolBuilder>
     );
@@ -147,7 +145,9 @@ const mount = (freeze = false) => {
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Editor store={store} />
+          <ArchitectEditorHostProvider>
+            <Editor />
+          </ArchitectEditorHostProvider>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,

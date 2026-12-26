@@ -6,6 +6,10 @@ import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { formatMessageError } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
 import { QueryRuleSetField } from '../../fields/RuleSetField.tsx';
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
@@ -15,7 +19,6 @@ import {
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
 import { enIntl, esIntl } from '../../testing/i18n.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import { describeRule } from '../ruleDescription.ts';
 import { ruleDraftRefusal } from '../RuleEditorDialog.tsx';
 import RulePreview from '../RulePreview.tsx';

@@ -4,7 +4,7 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,

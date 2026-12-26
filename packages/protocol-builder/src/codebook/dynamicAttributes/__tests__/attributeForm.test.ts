@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CodebookDynamicAttribute,
   type Condition,
@@ -24,7 +25,6 @@ import {
   functionValue,
   NICKNAME,
 } from '../../../testing/dynamicAttributeProtocol.ts';
-import { testId } from '../../../testing/testId.ts';
 import {
   type AttributeForm,
   attributeFromForm,

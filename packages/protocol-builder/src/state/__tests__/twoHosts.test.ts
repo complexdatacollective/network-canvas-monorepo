@@ -9,6 +9,7 @@ import {
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   defaultNodeLabel,
   englishNodeLabelWording,
@@ -23,7 +24,6 @@ import {
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../../testing/host/websocketHost.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import { attempt } from '../attempt.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';
@@ -163,7 +163,9 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
 
     expect(result.lock).toBe('readOnly');
     expect(
-      result.lock === 'readOnly' && Redacted.value(result.holder.displayName),
+      result.lock === 'readOnly' &&
+        result.holder !== undefined &&
+        Redacted.value(result.holder.displayName),
     ).toBe('Grace');
   });
 

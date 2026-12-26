@@ -59,6 +59,7 @@ import DialogForm, {
   type DialogFormProps,
 } from '../form/DialogForm.tsx';
 import { rowId } from '../form/rowDialog.tsx';
+import { useWriteRefusal } from '../form/stageEditorContext.ts';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { quotedNameListValue } from '../naming/quotedNameList.ts';
@@ -1996,7 +1997,12 @@ export type RuleEditorDialogProps = Readonly<{
    * because this dialog is handed one rule, never the set around it.
    */
   idIsShared?: boolean;
-  onSave: (rule: RuleDraft) => void | DialogFormErrors;
+  /**
+   * Undefined while the list is not accepting changes, which can begin while
+   * the dialog is open, because another person can take over the protocol. The
+   * draft stays, and cannot be saved.
+   */
+  onSave: ((rule: RuleDraft) => void | DialogFormErrors) | undefined;
   onCancel: () => void;
   finalFocus?: DialogFormProps['finalFocus'];
   /** Matches an existing list row to this dialog for its shared morph. */
@@ -2047,6 +2053,7 @@ export default function RuleEditorDialog({
   const saved = useRef(false);
 
   const intl = useAppIntl();
+  const writeRefusal = useWriteRefusal();
 
   // The codebook as it now stands, read through a getter so the check below
   // stays live without giving the validator a new identity on every revision
@@ -2112,6 +2119,7 @@ export default function RuleEditorDialog({
 
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): DialogFormErrors | undefined => {
+      if (onSave === undefined) return { formErrors: [writeRefusal] };
       const rule: RuleDraft = {
         id: ruleId.current,
         ...ruleDraftFromValues(values),
@@ -2138,7 +2146,7 @@ export default function RuleEditorDialog({
       saved.current = true;
       return undefined;
     },
-    [functionRules, onSave],
+    [functionRules, onSave, writeRefusal],
   );
 
   const handleClose = useCallback(() => {
@@ -2154,6 +2162,7 @@ export default function RuleEditorDialog({
       formId={RULE_EDITOR_FORM_ID}
       validate={validate}
       onSubmit={handleSubmit}
+      unavailable={onSave === undefined ? writeRefusal : undefined}
       submitLabel={intl.formatMessage(messages.submit)}
       size="editor"
       finalFocus={finalFocus}

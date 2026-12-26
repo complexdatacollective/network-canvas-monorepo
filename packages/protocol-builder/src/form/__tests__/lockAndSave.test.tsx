@@ -6,16 +6,26 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Effect, Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
+import {
+  type CodebookWriteOutcome,
+  useCodebookSectionWrite,
+} from '../../codebook/writes.ts';
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import type { EditorAccess } from '../../host/editorHost.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   ResourceClientProvider,
@@ -23,12 +33,19 @@ import {
   useStagedResources,
 } from '../../resources/client.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
-import { StageEditSession } from '../../stageEdit.tsx';
+import {
+  StageEditSession,
+  type StageEditTarget,
+  useStageEdit,
+  writeRefusalOf,
+} from '../../stageEdit.tsx';
+import StageEditor from '../../StageEditor.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
 import {
   createInMemoryHost,
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
+import { enIntl, readMessage } from '../../testing/i18n.ts';
 import {
   fixtureProtocolSections,
   fixtureStageIds,
@@ -36,7 +53,6 @@ import {
   fixtureStageId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useStageEditorForm } from '../stageEditorContext.ts';
 import StageEditorShell from '../StageEditorShell.tsx';
 
@@ -78,9 +94,308 @@ describe('a stage somebody else is editing', () => {
     // until the host answers its acquire.
     expect(
       await screen.findByText(
-        'Robin is editing this stage, so you can read it but not change it.',
+        'Robin is editing this protocol, so you can read this stage but not change it.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('a stage that the host opens read-only for a reason', () => {
+  const readOnlyFor =
+    (reason: ReadOnlyReason) =>
+    (host: InMemoryHost): ProtocolBuilderAdapter =>
+      host.adapterWith({
+        AcquireLock: (input) =>
+          Effect.map(host.handle.GetSection(input), (section) => ({
+            lock: 'readOnly',
+            ...section,
+            reason,
+          })),
+      });
+
+  const cases: readonly (readonly [ReadOnlyReason, string, string])[] = [
+    [
+      { kind: 'person', displayName: Redacted.make('Ada') },
+      'Ada is editing this protocol, so you can read this stage but not change it.',
+      'Ada is editing this protocol.',
+    ],
+    [
+      { kind: 'ownOtherTab' },
+      'Another tab is editing this stage, so you can read it but not change it.',
+      'Another tab is editing it.',
+    ],
+    [
+      { kind: 'leaseLost' },
+      'You are no longer editing this protocol, so you can read this stage but not change it.',
+      'You are no longer editing this protocol.',
+    ],
+    [
+      { kind: 'leaseLost', displayName: Redacted.make('Ada') },
+      'Ada is now editing this protocol, so you can read this stage but not change it.',
+      'Ada is now editing this protocol.',
+    ],
+    [
+      { kind: 'publishedVersion', versionNumber: 3 },
+      'This is published version 3 of the protocol, so you can read this stage but not change it.',
+      'It belongs to published version 3 of the protocol.',
+    ],
+    [
+      { kind: 'olderSchema', schemaVersion: 8 },
+      'This protocol uses version 8 of the protocol format, which is too old to edit here, so you can read this stage but not change it.',
+      'This protocol uses version 8 of the protocol format, which is too old to edit here.',
+    ],
+    [
+      { kind: 'unavailable' },
+      'This protocol cannot be edited at the moment, so you can read this stage but not change it.',
+      'This protocol cannot be edited at the moment.',
+    ],
+  ];
+
+  it.each(cases)('says so when nobody holds it: %o', async (reason, notice) => {
+    renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor(reason),
+    });
+
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Stage name' })).toBeDisabled();
+  });
+
+  it.each(cases)(
+    'gives the same reason when it refuses a change: %o',
+    async (reason, notice, why) => {
+      const answers: CodebookWriteOutcome[] = [];
+      function CodebookChange() {
+        const write = useCodebookSectionWrite();
+        return (
+          <button
+            type="button"
+            onClick={() =>
+              void write({ entity: 'ego' }, (held) => held).then((answer) =>
+                answers.push(answer),
+              )
+            }
+          >
+            Change the codebook
+          </button>
+        );
+      }
+      const harness = renderStageEditor({
+        stageId: STAGE_ID,
+        sections: <CodebookChange />,
+        adapter: readOnlyFor(reason),
+      });
+      await screen.findByText(notice);
+      const refusal = `This stage is read-only, so your change was not made. ${why}`;
+
+      const form = harness.container.querySelector('form');
+      if (form === null) throw new Error('the editor rendered no form');
+      fireEvent.submit(form);
+      expect(await screen.findByText(refusal)).toBeInTheDocument();
+
+      await harness.user.click(
+        screen.getByRole('button', { name: 'Change the codebook' }),
+      );
+      await waitFor(() => expect(answers).toHaveLength(1));
+      const [answer] = answers;
+      expect(
+        answer?.status === 'refused' && readMessage(answer.message, enIntl),
+      ).toBe(refusal);
+    },
+  );
+
+  it('names whoever takes the lock afterwards', async () => {
+    const { host } = renderStageEditor({
+      stageId: STAGE_ID,
+      sections: nameSection,
+      adapter: readOnlyFor({ kind: 'unavailable' }),
+    });
+    await screen.findByText(/cannot be edited at the moment/);
+
+    act(() => {
+      host.store.acquire(STAGE_SECTION, {
+        sessionId: 'session-9',
+        userId: 'user-9',
+        displayName: 'Grace',
+      });
+    });
+
+    expect(
+      await screen.findByText(
+        'Grace is editing this stage, so you can read it but not change it.',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+const editorOf =
+  (host: InMemoryHost, target: StageEditTarget) =>
+  (hostAccess: EditorAccess) => (
+    <ProtocolBuilder
+      adapter={host.adapter}
+      protocolId={host.protocolId}
+      access={hostAccess}
+    >
+      <ResourceClientProvider>
+        <StageEditSession target={target}>
+          <RefusedWrite />
+          <StageEditorShell
+            actions={({ access }) => <p data-testid="access">{access}</p>}
+          >
+            <Field
+              name="label"
+              label="Name of the stage"
+              component={InputField}
+            />
+          </StageEditorShell>
+        </StageEditSession>
+      </ResourceClientProvider>
+    </ProtocolBuilder>
+  );
+
+/** What a control in the form says when it may not write. */
+function RefusedWrite() {
+  return (
+    <p data-testid="refusal">{readMessage(writeRefusalOf(useStageEdit()))}</p>
+  );
+}
+
+describe('a stage that is open when the host takes the right to edit away', () => {
+  const lost: ReadOnlyReason = {
+    kind: 'leaseLost',
+    displayName: Redacted.make('Ada'),
+  };
+  const targets = [
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const;
+
+  it.each(targets)(
+    'can be read, and keeps its changes: %s',
+    async (_, target) => {
+      const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+      const editor = editorOf(host, target);
+      const user = userEvent.setup();
+      const { rerender } = render(editor({ state: 'editing' }));
+      const field = () =>
+        screen.findByRole('textbox', { name: 'Name of the stage' });
+      await waitFor(async () => expect(await field()).toBeEnabled());
+      await user.clear(await field());
+      await user.type(await field(), 'Unsaved words');
+
+      rerender(editor({ state: 'readOnly', reason: lost }));
+
+      expect(
+        await screen.findByText(
+          'Ada is now editing this protocol, so you can read this stage but not change it.',
+        ),
+      ).toBeInTheDocument();
+      expect(await field()).toBeDisabled();
+      expect(await field()).toHaveValue('Unsaved words');
+      expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
+
+      rerender(editor({ state: 'editing' }));
+
+      await waitFor(async () => expect(await field()).toBeEnabled());
+      expect(await field()).toHaveValue('Unsaved words');
+    },
+  );
+});
+
+describe('a protocol that is open in another tab of the same researcher', () => {
+  const ownOtherTab: EditorAccess = {
+    state: 'readOnly',
+    reason: { kind: 'ownOtherTab' },
+  };
+
+  it.each([
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const)(
+    'is what the notice is about, because the other tab may show another stage: %s',
+    async (_, target) => {
+      const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+      render(editorOf(host, target)(ownOtherTab));
+      expect(
+        await screen.findByText(
+          'You are editing this protocol in another tab, so you can read this stage here but not change it.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('refusal')).toHaveTextContent(
+        'This stage is read-only, so your change was not made. You are editing this protocol in another tab.',
+      );
+    },
+  );
+});
+
+describe('a stage whose host says itself why it can only be read', () => {
+  it.each([
+    ['a stage of the protocol', { stageId: STAGE_ID }],
+    ['a new stage', { stageType: 'Information', position: 0 }],
+  ] as const)('has no notice in the editor: %s', async (_, target) => {
+    const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const editor = (saysReadOnly: boolean) => (
+      <ProtocolBuilder
+        adapter={host.adapter}
+        protocolId={host.protocolId}
+        access={{
+          state: 'readOnly',
+          reason: { kind: 'person', displayName: Redacted.make('Ada') },
+        }}
+      >
+        <DialogProvider>
+          <StageEditor target={target} hostSaysReadOnly={saysReadOnly} />
+        </DialogProvider>
+      </ProtocolBuilder>
+    );
+    const notice = /so you can read this stage but not change it/;
+    const { rerender } = render(editor(false));
+    await screen.findByText(notice);
+    rerender(editor(true));
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+});
+
+describe('a stage that is removed while it is open', () => {
+  it('is read-only, and gives that reason before the reason of the host', async () => {
+    const host = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const editor = editorOf(host, { stageId: STAGE_ID });
+    const user = userEvent.setup();
+    const { rerender } = render(editor({ state: 'editing' }));
+    const field = () =>
+      screen.findByRole('textbox', { name: 'Name of the stage' });
+    await waitFor(async () => expect(await field()).toBeEnabled());
+    await user.clear(await field());
+    await user.type(await field(), 'Unsaved words');
+
+    const following: EditorAccess = {
+      state: 'readOnly',
+      reason: { kind: 'person', displayName: Redacted.make('Ada') },
+    };
+    rerender(editor(following));
+    await screen.findByText(/^Ada is editing this protocol/);
+    // The page of a host is drawn again with each change of the protocol.
+    await act(async () => {
+      host.store.applyAsCollaborator(STAGE_SECTION, undefined);
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+    });
+    rerender(editor(following));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('refusal')).toHaveTextContent(
+        'The protocol no longer contains this stage.',
+      ),
+    );
+    expect(
+      screen.queryByText(/so you can read (it|this stage) but not change it/),
+    ).not.toBeInTheDocument();
+    rerender(editor({ state: 'editing' }));
+    expect(screen.getByTestId('access')).toHaveTextContent('readOnly');
+    expect(await field()).toBeDisabled();
+    expect(await field()).toHaveValue('Unsaved words');
   });
 });
 

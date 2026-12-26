@@ -4,6 +4,11 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type {
   DynamicValueRole,
   DynamicValueSiteContext,
@@ -30,7 +35,6 @@ import {
   attributeField,
   chooseAttributeById,
 } from '../../testing/attributePicker.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import { TextEnvironment } from '../../testing/textEnvironment.tsx';
 import { type ConditionScope, storedCondition } from '../conditionScope.ts';
 import type { RuleDraft } from '../rule.ts';
@@ -66,14 +70,17 @@ function Harness({
   scope,
   condition,
   justPutIn = false,
+  changesLogic = true,
 }: Readonly<{
   scope: ConditionScope;
   condition?: ConditionDraft;
   justPutIn?: boolean;
+  changesLogic?: boolean;
 }>) {
   return (
     <TextEnvironment
       scope={scope}
+      changesLogic={changesLogic}
       {...(condition !== undefined && {
         initialConditions: { [CONDITION]: condition },
       })}
@@ -200,6 +207,50 @@ describe('the rules of a case', () => {
         options: { attribute: EGO_NAME, operator: 'NOT_EXISTS' },
       },
     ]);
+  });
+
+  it('keeps an open rule that cannot be saved while the rules can only be read', async () => {
+    const user = userEvent.setup();
+    const stored: ConditionDraft = { rules: [hasName('one')] };
+    latest = stored;
+    const rules = (changesLogic: boolean) => (
+      <RuleEditorHost sections={ruleSections()}>
+        <Harness
+          scope={EGO_SCOPE}
+          condition={stored}
+          changesLogic={changesLogic}
+        />
+      </RuleEditorHost>
+    );
+    const { rerender } = render(rules(true));
+    await user.click(
+      screen.getByRole('button', { name: 'EgoName has an answer' }),
+    );
+    const dialog = await findRuleEditor();
+    const operator = await within(dialog).findByRole('combobox', {
+      name: /Operator/,
+    });
+    await user.selectOptions(operator, 'NOT_EXISTS');
+
+    rerender(rules(false));
+    const save = within(dialog).getByRole('button', {
+      name: 'Finish and Close',
+    });
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toHaveAccessibleDescription(/This stage is read-only/);
+    await user.click(save);
+    expect(latest).toEqual(stored);
+
+    rerender(rules(true));
+    await waitFor(() => expect(save).not.toHaveAttribute('aria-disabled'));
+    expect(operator).toHaveValue('NOT_EXISTS');
+    await pressFinishAndClose(user);
+    await waitFor(() =>
+      expect(latest.rules[0]?.options).toEqual({
+        attribute: EGO_NAME,
+        operator: 'NOT_EXISTS',
+      }),
+    );
   });
 
   it('says that there are no rules, as a problem only for a case that was there already', () => {

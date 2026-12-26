@@ -5,6 +5,7 @@ import {
   type ProtocolObjectId,
   type ProtocolObjectKind,
 } from '../schemas/9/protocol-object-id.ts';
+import { createPartTree, ensurePartNode, type PartTree } from './partTree.ts';
 import {
   isObjectIdHit,
   type ProtocolObjectIdHit,
@@ -54,9 +55,6 @@ export const collectProtocolObjectIdsFromSchema = (
     id === undefined ? [] : [{ id, path, kind: objectKind }],
   );
 
-const pathKey = (path: readonly (string | number)[]): string =>
-  JSON.stringify(path);
-
 type EnclosingProtocolObject = {
   id: string;
   /** The path of the object itself, not of its `id` field. */
@@ -73,24 +71,26 @@ export const enclosingProtocolObjects = (
   value: unknown,
   paths: readonly (readonly (string | number)[])[],
 ): (EnclosingProtocolObject | undefined)[] => {
-  // Keyed by the path of the object itself, so each lookup costs one probe per
-  // prefix of the path instead of a scan of every object. The first object at
-  // a path wins, as in document order.
-  const byObjectPath = new Map<string, EnclosingProtocolObject>();
+  // Keyed by the path of the object itself, so each lookup costs one step per
+  // part of the path instead of a scan of every object. The first object at a
+  // path wins, as in document order.
+  const byObjectPath = createPartTree<EnclosingProtocolObject>();
   for (const { id, path } of collectProtocolObjectIdsFromSchema(
     schema,
     value,
   )) {
     const objectPath = path.slice(0, -1);
-    const key = pathKey(objectPath);
-    if (!byObjectPath.has(key)) byObjectPath.set(key, { id, path: objectPath });
+    ensurePartNode(byObjectPath, objectPath).value ??= { id, path: objectPath };
   }
   return paths.map((path) => {
-    for (let length = path.length; length >= 0; length -= 1) {
-      const object = byObjectPath.get(pathKey(path.slice(0, length)));
-      if (object !== undefined) return object;
+    let node: PartTree<EnclosingProtocolObject> | undefined = byObjectPath;
+    let nearest = node.value;
+    for (const part of path) {
+      node = node.children.get(part);
+      if (node === undefined) break;
+      nearest = node.value ?? nearest;
     }
-    return undefined;
+    return nearest;
   });
 };
 

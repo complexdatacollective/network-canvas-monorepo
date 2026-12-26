@@ -5,13 +5,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ByRoleMatcher } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
+import { hasWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
 import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
-import { hasWalkthrough } from '~/components/StageEditor/walkthrough/parseWalkthrough';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   type ProtocolLockState,
@@ -31,13 +31,6 @@ import { developmentProtocol } from '~/templates/development-protocol';
  * acts, fails the sweep unless it is disabled — or is one of the navigation
  * and viewing actions below, named one by one.
  */
-
-// The summary resolves the columns of each network resource from its stored
-// file, and there are no stored files here.
-vi.mock('~/utils/protocols/assetTools', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/protocols/assetTools')>()),
-  getNetworkVariables: vi.fn(async () => []),
-}));
 
 type AllowedControl = {
   role: ByRoleMatcher;

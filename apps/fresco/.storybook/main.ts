@@ -1,5 +1,6 @@
 import { defineMain } from '@storybook/nextjs-vite/node';
 
+import { removeJsonImportAttributes } from './vite-plugin-json-import-attributes.ts';
 import { stubUseServer } from './vite-plugin-stub-use-server.ts';
 
 export default defineMain({
@@ -25,7 +26,11 @@ export default defineMain({
   stories: ['../**/*.stories.@(js|jsx|mjs|ts|tsx|mdx)'],
 
   viteFinal(config) {
-    config.plugins = [stubUseServer(), ...(config.plugins ?? [])];
+    config.plugins = [
+      stubUseServer(),
+      removeJsonImportAttributes(),
+      ...(config.plugins ?? []),
+    ];
     return config;
   },
 });

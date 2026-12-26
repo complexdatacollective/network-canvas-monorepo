@@ -13,6 +13,7 @@ import { parseStoredInterviewSession } from '~/lib/db/storedInterviewSession';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import { setLimitInterviewsCookie } from '~/lib/limitInterviewsCookie';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { lineageIdOf } from '~/lib/protocol/lineage';
 import { parseLegacyStoredInterviewSession } from '~/lib/schema-8/storedInterviewSession';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getAppSetting } from '~/queries/appSettings';
@@ -84,9 +85,10 @@ export async function POST(
       where: { id: interviewId },
       select: {
         finishTime: true,
-        protocolId: true,
         protocol: {
           select: {
+            id: true,
+            lineageId: true,
             schemaVersion: true,
             stages: true,
             codebook: true,
@@ -104,6 +106,8 @@ export async function POST(
         { status: 404 },
       );
     }
+
+    const lineageId = lineageIdOf(interview.protocol);
 
     // A schema 8 interview runs in the bundled schema 8 interview, which has
     // no finish stages: it finishes with a bodyless request, as in Fresco 4,
@@ -166,7 +170,7 @@ export async function POST(
     // A frozen interview keeps the finish it recorded, as it keeps every other
     // answer. The browser is still told the interview is finished, which it is.
     const frozen = async () => {
-      await setLimitInterviewsCookie(interview.protocolId, interviewId);
+      await setLimitInterviewsCookie(lineageId, interviewId);
       return NextResponse.json({ success: true, applied: false, frozen: true });
     };
 
@@ -236,7 +240,7 @@ export async function POST(
         : undefined,
     );
 
-    await setLimitInterviewsCookie(updatedInterview.protocolId, interviewId);
+    await setLimitInterviewsCookie(lineageId, interviewId);
 
     safeRevalidateTag(['getInterviews', 'summaryStatistics', 'activityFeed']);
 

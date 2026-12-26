@@ -8,8 +8,10 @@ import {
   ncCaseProperty,
   ncFinishOutcomeProperty,
   ncProtocolNameProperty,
+  ncProtocolVersionProperty,
   ncSessionProperty,
   protocolName,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -64,12 +66,14 @@ export function* egoListRows(
     [commitHashProperty]: sessionVariables[commitHashProperty],
     [finishOutcomeProperty]: sessionVariables[finishOutcomeProperty],
   };
+  const protocolVersion = sessionVariables[protocolVersionProperty];
   const columns = planEgoColumns(
     columnCodebook(codebook).ego.variables,
     network.ego,
     {
       exportOptions,
       protocolName: sessionVariables[protocolName],
+      hasProtocolVersion: protocolVersion !== undefined,
       reportWarning,
     },
   );
@@ -78,6 +82,7 @@ export function* egoListRows(
     [
       ...Object.keys(topLevel).map(printableAttribute),
       ...columns.map(({ header }) => header),
+      ...(protocolVersion === undefined ? [] : [ncProtocolVersionProperty]),
     ]
       .map(csvHeaderCell)
       .join(',') + csvEOL
@@ -87,6 +92,7 @@ export function* egoListRows(
     [
       ...Object.values(topLevel),
       ...columns.map(({ cell }) => cell(network.ego)),
+      ...(protocolVersion === undefined ? [] : [protocolVersion]),
     ]
       .map((value) => String(sanitizeCellValue(value) ?? ''))
       .join(',') + csvEOL

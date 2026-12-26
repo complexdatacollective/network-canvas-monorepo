@@ -1,9 +1,11 @@
 import { useLocation } from 'wouter';
 
-import { useNestedEditorOpen } from '~/components/DialogForm/nestedDraftRegistry';
-import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useAppSelector } from '~/ducks/hooks';
 import { getProtocolOwnedHere } from '~/ducks/modules/app';
+import {
+  useNestedEditorOpen,
+  useStageDraft,
+} from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 
 import { isStageEditorPath } from './useProtocolNavGuard';
@@ -49,7 +51,7 @@ import { isStageEditorPath } from './useProtocolNavGuard';
  *   `Dialog`, and fresco-ui's `Modal` makes the rest of the document `inert` while one
  *   is open, so nothing behind it is reachable by pointer, keyboard or
  *   assistive technology; and the editor's own commit — the one control that
- *   IS reachable — is refused (`useRefusedNestedCommit`). The exception is the
+ *   IS reachable — is refused (`refusedCommitError`). The exception is the
  *   open row of the Codebook page, which makes the rest of that page read-only
  *   itself (`Codebook`), as any other editor that is not modal would have to. Once it closes, the page behind it is
  *   `read-only` like any other.
@@ -66,7 +68,7 @@ export const useProtocolAccessMode = (): ProtocolAccessMode => {
   const hasProtocol = useAppSelector((state) => getProtocol(state) !== null);
   const ownedHere = useAppSelector(getProtocolOwnedHere);
   const nestedEditorOpen = useNestedEditorOpen();
-  const stageEditorGranted = useStageDraft((beacon) => beacon.editing);
+  const stageEditorGranted = useStageDraft((draft) => draft.editing);
 
   if (!hasProtocol) return 'no-protocol';
   if (ownedHere) return 'editable';

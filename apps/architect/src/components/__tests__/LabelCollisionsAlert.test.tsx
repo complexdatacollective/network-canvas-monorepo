@@ -5,28 +5,27 @@ import { describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
-import { testOptionId } from '@codaco/protocol-builder/testing/testId';
+import { labelCollisionsOf } from '@codaco/protocol-builder-core/derived/issues';
+import { DownloadRefusedError } from '@codaco/protocol-builder-core/download/bundleProtocol';
+import { findDownloadRefusal } from '@codaco/protocol-builder-core/download/downloadRefusal';
+import { testOptionId } from '@codaco/protocol-builder-core/testing/testId';
+import ProtocolIssueList from '@codaco/protocol-builder/issues/ProtocolIssueList';
 import {
   type CurrentProtocol,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import {
-  setActiveProtocol,
-  setProtocolDefaultLocale,
-  setProtocolLocalizedStrings,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
-import { getLabelCollisions } from '~/selectors/issues';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
+import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { getProtocol } from '~/selectors/protocol';
 import { BUNDLED_TEMPLATES } from '~/templates';
 import {
   templateTypeId,
   templateVariableId,
 } from '~/templates/__tests__/templateCodebookIds';
-import { bundleProtocol, DownloadRefusedError } from '~/utils/bundleProtocol';
-import { findDownloadRefusal } from '~/utils/downloadRefusal';
-
-import LabelCollisionsAlert from '../LabelCollisionsAlert';
+import { bundleStoredProtocol } from '~/utils/downloadNetcanvas';
 
 vi.mock('~/utils/assetUtils', () => ({
   getAssetById: vi.fn(() => Promise.resolve(new Blob(['asset']))),
@@ -106,6 +105,7 @@ const makeStore = () => {
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({ serializableCheck: false }),
   });
+  store.dispatch(setActiveProtocolId('protocol-1'));
   store.dispatch(setActiveProtocol(trilingual()));
   return store;
 };
@@ -120,7 +120,9 @@ const renderAlert = (store: ReturnType<typeof makeStore>) =>
   render(
     <Provider store={store}>
       <Router hook={memoryLocation({ path: '/protocol' }).hook}>
-        <LabelCollisionsAlert />
+        <ArchitectEditorHostProvider>
+          <ProtocolIssueList />
+        </ArchitectEditorHostProvider>
       </Router>
     </Provider>,
   );
@@ -128,7 +130,7 @@ const renderAlert = (store: ReturnType<typeof makeStore>) =>
 describe('a change of default language that makes two labels read the same', () => {
   it('starts from a protocol whose labels a participant can tell apart', async () => {
     const store = makeStore();
-    expect(getLabelCollisions(store.getState())).toEqual([]);
+    expect(labelCollisionsOf(current(store))).toEqual([]);
     expect(
       await validateProtocol(current(store), { draft: true }),
     ).toMatchObject({ success: true });
@@ -136,7 +138,7 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('is made, and leaves a protocol that can still be written', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
 
     const protocol = current(store);
     expect(protocol.localization.defaultLocale).toBe('fr');
@@ -147,7 +149,7 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('is listed as an issue naming the attribute, both labels and the language', () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     renderAlert(store);
 
     expect(screen.getByText('Some labels are the same')).toBeVisible();
@@ -163,37 +165,38 @@ describe('a change of default language that makes two labels read the same', () 
 
   it('stops the protocol being downloaded', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     const protocol = current(store);
 
     expect(findDownloadRefusal(protocol)).toEqual({ kind: 'labelCollisions' });
-    await expect(bundleProtocol(protocol)).rejects.toBeInstanceOf(
+    await expect(bundleStoredProtocol(protocol)).rejects.toBeInstanceOf(
       DownloadRefusedError,
     );
   });
 
   it('clears once one of the two labels is changed', async () => {
     const store = makeStore();
-    store.dispatch(setProtocolDefaultLocale({ locale: 'fr' }));
+    editProtocol(store, { type: 'setDefaultLocale', locale: 'fr' });
     renderAlert(store);
     expect(screen.getByText('Some labels are the same')).toBeVisible();
 
     act(() => {
-      store.dispatch(
-        setProtocolLocalizedStrings({
-          updates: [
-            {
-              path: [...OPTIONS_PATH, 1, 'label'],
-              value: { en: 'C', es: 'D' },
-            },
-          ],
-        }),
-      );
+      editProtocol(store, {
+        type: 'setLocalizedStrings',
+        updates: [
+          {
+            path: [...OPTIONS_PATH, 1, 'label'],
+            value: { en: 'C', es: 'D' },
+          },
+        ],
+      });
     });
 
-    expect(getLabelCollisions(store.getState())).toEqual([]);
+    expect(labelCollisionsOf(current(store))).toEqual([]);
     expect(screen.queryByText('Some labels are the same')).toBeNull();
     expect(findDownloadRefusal(current(store))).toBeNull();
-    await expect(bundleProtocol(current(store))).resolves.toBeInstanceOf(Blob);
+    await expect(bundleStoredProtocol(current(store))).resolves.toBeInstanceOf(
+      Blob,
+    );
   });
 });

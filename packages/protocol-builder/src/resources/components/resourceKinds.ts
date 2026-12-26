@@ -14,7 +14,7 @@ import {
   type IntlShape,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { type AssetBlockKind, isAssetBlockKind } from '@codaco/shared-consts';
+import type { AssetBlockKind } from '@codaco/shared-consts';
 
 import type { ResourceContentKind, ResourceKind } from '../types.ts';
 
@@ -44,7 +44,7 @@ export type PreviewableResourceKind = AssetBlockKind;
  * The extensions each content kind accepts, matching what Architect imports
  * today. A roster is a `network` resource whether it arrives as CSV or JSON.
  */
-export const RESOURCE_KIND_EXTENSIONS: Readonly<
+const RESOURCE_KIND_EXTENSIONS: Readonly<
   Record<ResourceContentKind, readonly string[]>
 > = Object.freeze({
   audio: Object.freeze(['.mp3', '.aiff', '.m4a']),
@@ -80,12 +80,6 @@ const CONTENT_KINDS: readonly ResourceContentKind[] = Object.freeze([
   'network',
   'geojson',
 ]);
-
-export function isPreviewableKind(
-  kind: ResourceKind,
-): kind is PreviewableResourceKind {
-  return isAssetBlockKind(kind);
-}
 
 /** The manifest kinds a picker of this kind may show. */
 export function browsableKinds(

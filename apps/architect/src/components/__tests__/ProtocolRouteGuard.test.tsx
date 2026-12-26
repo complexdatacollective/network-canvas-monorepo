@@ -6,13 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProtocolObjectIdSchema } from '@codaco/protocol-validation';
 import type { CurrentProtocol, Stage } from '@codaco/protocol-validation';
-import { useNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
-import {
-  closeStageDraft,
-  publishStageDraft,
-  readStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import createTimeline from '~/ducks/middleware/timeline';
 import activeProtocol, {
   setActiveProtocol,
@@ -23,6 +17,12 @@ import protocolValidation from '~/ducks/modules/protocolValidation';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { guardState } from '~/hooks/useProtocolNavGuard';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
+import { openStage } from '~/protocolBuilder/editorDrafts';
+import {
+  closeStageDraft,
+  publishStageDraft,
+  useNestedDraft,
+} from '~/test/editorDrafts';
 
 import ProtocolRouteGuard from '../ProtocolRouteGuard';
 
@@ -59,7 +59,7 @@ const stage: Stage = {
 };
 
 // What the form holds after the researcher has typed into it. Genuinely
-// different from the document the editor opened on, so the beacon reports
+// different from the document the editor opened on, so the store reports
 // dirty.
 const editedStage: Stage = { ...stage, label: 'A, edited' };
 
@@ -114,7 +114,7 @@ const renderGuard = (store: TestStore) =>
 // only ever runs through `closeDialog` — an unmount takes the values with no
 // question asked at all.
 const NestedEditor = ({ dirty }: { dirty: boolean }) => {
-  useNestedDraft(true, () => dirty);
+  useNestedDraft(() => dirty);
   return <div data-testid="nested-editor">Editor dialog</div>;
 };
 
@@ -266,7 +266,7 @@ describe('ProtocolRouteGuard', () => {
 
     // The precondition this test exists to cover: there really is unsaved work
     // in the editor at the moment the lock is lost.
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
 
     renderGuard(store);
 
@@ -297,7 +297,7 @@ describe('ProtocolRouteGuard', () => {
       publishStageDraft({ stage, unsaved: false, editing: true });
     });
 
-    expect(readStageDraft().dirty).toBe(false);
+    expect(openStage.getSnapshot().dirty).toBe(false);
     expectReadOnly(false);
   });
 
@@ -483,7 +483,7 @@ describe('ProtocolRouteGuard', () => {
 
     // A dirty draft is not the exemption — the stage editor holding it is. Off
     // the stage editor route, an unsaved draft does not hold the page open.
-    expect(readStageDraft().dirty).toBe(true);
+    expect(openStage.getSnapshot().dirty).toBe(true);
 
     renderGuard(store);
 

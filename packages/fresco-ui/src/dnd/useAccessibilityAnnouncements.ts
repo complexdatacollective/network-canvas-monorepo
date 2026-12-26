@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 
+import { isRightToLeft } from '../utils/horizontalOverflow';
+
 /**
  * Custom hook for managing accessibility announcements in drag and drop operations.
  * Creates and manages an ARIA live region that is properly cleaned up with React's lifecycle.
@@ -49,25 +51,39 @@ export function useAccessibilityAnnouncements() {
     };
   }, []);
 
-  const announce = useCallback((message: string): void => {
-    const region = liveRegionRef.current;
-    if (!region) return;
+  /**
+   * Announces `message`, which is English unless `languageOf` names an element
+   * whose language and direction it is written in.
+   */
+  const announce = useCallback(
+    (message: string, languageOf?: Element): void => {
+      const region = liveRegionRef.current;
+      if (!region) return;
 
-    // Clear any existing timeout
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-    }
+      region.lang =
+        languageOf === undefined
+          ? 'en'
+          : (languageOf.closest('[lang]')?.getAttribute('lang') ?? '');
+      region.dir =
+        languageOf !== undefined && isRightToLeft(languageOf) ? 'rtl' : 'ltr';
 
-    region.textContent = message;
-
-    // Clear after announcement to allow repeated announcements of the same message
-    timeoutRef.current = window.setTimeout(() => {
-      if (region.textContent === message) {
-        region.textContent = '';
+      // Clear any existing timeout
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
       }
-      timeoutRef.current = null;
-    }, 1000);
-  }, []);
+
+      region.textContent = message;
+
+      // Clear after announcement to allow repeated announcements of the same message
+      timeoutRef.current = window.setTimeout(() => {
+        if (region.textContent === message) {
+          region.textContent = '';
+        }
+        timeoutRef.current = null;
+      }, 1000);
+    },
+    [],
+  );
 
   return { announce };
 }

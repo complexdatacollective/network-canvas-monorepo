@@ -6,12 +6,17 @@ import {
   useContext,
   useId,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
-import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
+import type {
+  Presence,
+  ReadOnlyReason,
+} from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
@@ -24,6 +29,8 @@ import type {
 
 import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';
+import { readOnlyRefusal } from './form/readOnlyRefusal.ts';
+import type { EditorAccess } from './host/editorHost.ts';
 import { newStageFields } from './interfaces/templates.ts';
 import { useProtocolLocalization } from './localization/ProtocolLocalization.tsx';
 import {
@@ -76,6 +83,11 @@ export type StageEditTarget =
       fields?: StageFormDraft;
     }>;
 
+const EDITING: EditorAccess = { state: 'editing' };
+
+const reasonOf = (access: EditorAccess) =>
+  access.state === 'readOnly' ? access.reason : undefined;
+
 type ExistingStageTarget =
   | Readonly<{ sectionId: ProtocolSectionId }>
   | Readonly<{ stageId: string }>;
@@ -125,6 +137,17 @@ export type StageEdit = Readonly<{
   access: SectionAccess;
   /** Who is editing this stage, when it is somebody else. */
   holder: Presence | undefined;
+  /** Why the host opened this stage read-only, when it said. */
+  readOnlyReason: ReadOnlyReason | undefined;
+  /**
+   * The host lets nothing in the protocol be changed, so the reason says
+   * nothing about who has this stage open.
+   */
+  isProtocolReadOnly: boolean;
+  /** See `StageEditProps`. */
+  hostSaysReadOnly: boolean;
+  /** The stage was open, and the protocol no longer contains it. */
+  isRemoved: boolean;
   /**
    * Saves the stage, with the shared words it brings into use (see
    * `pendingSharedWording`) and the codebook changes made while it was open
@@ -152,6 +175,11 @@ export type StageEditProps = Readonly<{
   /** The DOM id of the stage form, when the host wants to name it. */
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  /**
+   * The host itself says beside the editor why the stage can only be read, so
+   * the editor does not say it too.
+   */
+  hostSaysReadOnly?: boolean;
   children: ReactNode;
 }>;
 
@@ -169,10 +197,16 @@ export function StageEditSession({
   target,
   formId,
   onSaved,
+  hostSaysReadOnly = false,
   children,
 }: StageEditProps) {
   return 'stageType' in target ? (
-    <CreatingStage target={target} formId={formId} onSaved={onSaved}>
+    <CreatingStage
+      target={target}
+      formId={formId}
+      onSaved={onSaved}
+      hostSaysReadOnly={hostSaysReadOnly}
+    >
       {children}
     </CreatingStage>
   ) : (
@@ -180,6 +214,7 @@ export function StageEditSession({
       sectionId={existingStageSectionId(target)}
       formId={formId}
       onSaved={onSaved}
+      hostSaysReadOnly={hostSaysReadOnly}
     >
       {children}
     </EditingStage>
@@ -202,27 +237,54 @@ function EditingStage({
   sectionId,
   formId: requestedFormId,
   onSaved,
+  hostSaysReadOnly,
   children,
 }: Readonly<{
   sectionId: ProtocolSectionId;
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  hostSaysReadOnly: boolean;
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
-  const { adapter, protocolId } = useProtocolBuilderContext();
+  const {
+    adapter,
+    protocolId,
+    access: hostAccess = EDITING,
+  } = useProtocolBuilderContext();
   const section = useSectionMutation(sectionId);
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const localization = useProtocolLocalization();
-  const { submit, access, holder } = section;
+  const { submit } = section;
 
+  // Another person can remove a stage that is open. The form can then contain
+  // work that is nowhere else, so a stage that was once open stays on screen,
+  // as it was last read, and can only be read.
+  const [lastOpen, setLastOpen] = useState<SectionDoc | undefined>(undefined);
+  const isOpen = section.access === 'editing' || section.access === 'readOnly';
+  if (
+    isOpen &&
+    section.document !== undefined &&
+    section.document !== lastOpen
+  ) {
+    setLastOpen(section.document);
+  }
+  const shown = section.document ?? lastOpen;
+  const isLost =
+    lastOpen !== undefined &&
+    (section.document === undefined || section.access === 'unavailable');
+  const heldAccess =
+    section.access === 'editing' ? hostAccess.state : section.access;
+  const access = isLost ? 'readOnly' : heldAccess;
+  const holder = isLost ? undefined : section.holder;
+  const readOnlyReason = isLost
+    ? undefined
+    : (reasonOf(hostAccess) ?? section.reason);
+  const isProtocolReadOnly = hostAccess.state === 'readOnly';
   const opened = useMemo(
-    () =>
-      section.document === undefined
-        ? undefined
-        : stageDraftFromDocument(section.document),
-    [section.document],
+    () => (shown === undefined ? undefined : stageDraftFromDocument(shown)),
+    [shown],
   );
   const identity = opened?.identity;
   // The form opens on these once and keeps them. It holds Network Canvas's
@@ -306,9 +368,24 @@ function EditingStage({
       committedFields,
       access,
       holder,
+      readOnlyReason,
+      isProtocolReadOnly,
+      hostSaysReadOnly,
+      isRemoved: isLost,
       save,
     }),
-    [access, committedFields, formId, holder, identity, save],
+    [
+      access,
+      committedFields,
+      formId,
+      holder,
+      hostSaysReadOnly,
+      identity,
+      isLost,
+      isProtocolReadOnly,
+      readOnlyReason,
+      save,
+    ],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
@@ -324,6 +401,7 @@ function CreatingStage({
   target,
   formId: requestedFormId,
   onSaved,
+  hostSaysReadOnly,
   children,
 }: Readonly<{
   target: Readonly<{
@@ -333,10 +411,15 @@ function CreatingStage({
   }>;
   formId?: string;
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  hostSaysReadOnly: boolean;
   children: ReactNode;
 }>) {
   const formId = useFormId(requestedFormId);
-  const { adapter, protocolId } = useProtocolBuilderContext();
+  const {
+    adapter,
+    protocolId,
+    access: hostAccess = EDITING,
+  } = useProtocolBuilderContext();
   const staged = useStagedResources();
   const resourceClient = useResourceClient();
   const queryClient = useQueryClient();
@@ -462,12 +545,25 @@ function CreatingStage({
       creation,
       committedFields,
       // No lock to wait for: the host mints the section and serialises the
-      // call, so a stage being added is editable from its first keystroke.
-      access: 'editing',
+      // call, so a stage being added is editable from its first keystroke
+      // unless the host says otherwise.
+      access: hostAccess.state,
       holder: undefined,
+      readOnlyReason: reasonOf(hostAccess),
+      isProtocolReadOnly: hostAccess.state === 'readOnly',
+      hostSaysReadOnly,
+      isRemoved: false,
       save,
     }),
-    [committedFields, creation, formId, identity, save],
+    [
+      committedFields,
+      creation,
+      formId,
+      hostAccess,
+      hostSaysReadOnly,
+      identity,
+      save,
+    ],
   );
 
   return <StageEditContext value={edit}>{children}</StageEditContext>;
@@ -604,6 +700,13 @@ const messages = defineMessages({
     description:
       'Refusal shown when a save is asked for before the stage has finished opening. A stage is one step of an interview.',
   },
+  removed: {
+    id: 'protocolBuilder.stageEdit.removed',
+    defaultMessage:
+      'This stage is read-only, so your change was not made. The protocol no longer contains this stage.',
+    description:
+      'Shown when something the researcher did would have changed a stage that another person has removed from the protocol while it was open. A stage is one step of an interview.',
+  },
   lockLost: {
     id: 'protocolBuilder.stageEdit.lockLost',
     defaultMessage:
@@ -669,11 +772,29 @@ const messages = defineMessages({
   },
 });
 
+const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+const REMOVED_MESSAGE = createMessageError(messages.removed);
+
 /**
- * Read by the shell too: a stage whose acquire has not been answered refuses a
- * save in the same words, and the sentence has one declaration.
+ * What to say of a change to a stage that this editor may not write: that it is
+ * still opening, or why it is read-only.
  */
-export const NOT_READY_MESSAGE = createMessageError(messages.notReady);
+export const writeRefusalOf = ({
+  access,
+  holder,
+  readOnlyReason,
+  isProtocolReadOnly,
+  isRemoved,
+}: Pick<
+  StageEdit,
+  'access' | 'holder' | 'readOnlyReason' | 'isProtocolReadOnly' | 'isRemoved'
+>): string => {
+  if (isRemoved) return REMOVED_MESSAGE;
+  return access === 'pending' || access === 'unavailable'
+    ? NOT_READY_MESSAGE
+    : readOnlyRefusal(readOnlyReason, holder, isProtocolReadOnly);
+};
+
 const LOCK_LOST_MESSAGE = createMessageError(messages.lockLost);
 const INVALID_SHAPE_MESSAGE = createMessageError(messages.invalidShape);
 const ADD_INVALID_SHAPE_MESSAGE = createMessageError(messages.addInvalidShape);

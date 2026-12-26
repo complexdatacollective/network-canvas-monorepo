@@ -1,6 +1,10 @@
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import type { StageType } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  CurrentProtocolSchema,
+  type StageType,
+} from '@codaco/protocol-validation';
 import regionsLayer from '@codaco/protocols/e2e/all-interfaces/assets/regions.geojson?raw';
 import rosterNetwork from '@codaco/protocols/e2e/all-interfaces/assets/roster.json?raw';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
@@ -252,6 +256,10 @@ export function fixtureOptionId(
   }
   return option.id;
 }
+
+/** The whole fixture protocol, for a test of more than one section of it. */
+export const fixtureProtocol = (): CurrentProtocol =>
+  CurrentProtocolSchema.parse(FIXTURE);
 
 /** The languages the fixture protocol declares. */
 export function fixtureLocalization(): ProtocolLocalization {

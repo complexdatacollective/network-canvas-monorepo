@@ -22,14 +22,22 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import { springs, stagger } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { getFamilyPedigreeDependentStages } from '@codaco/protocol-builder-core/stages/stageGuards';
 import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
-import { useAppDispatch } from '~/ducks/hooks';
+import StageChooserDialog from '@codaco/protocol-builder/stageChooser/StageChooserDialog';
 import {
-  actionCreators as stageActions,
-  getFamilyPedigreeDependentStages,
-} from '~/ducks/modules/protocol/stages';
+  getFinishStageDeleteBlockedReason,
+  getFinishStageReorderWarning,
+  getSkipDestinationDeleteWarning,
+  getSkipDestinationReorderGuard,
+} from '@codaco/protocol-builder/stages/stageGuardText';
+import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
+import type { StageType } from '@codaco/protocol-validation';
+import { useAppDispatch } from '~/ducks/hooks';
+import { actionCreators as stageActions } from '~/ducks/modules/protocol/stages';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 import { useRunOnce } from '~/hooks/useRunOnce';
+import { placeToPath } from '~/protocolBuilder/editorPlaces';
 import {
   getProtocol,
   getStageIllustrationSettings,
@@ -37,22 +45,12 @@ import {
 } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
-import NewStageScreen from '../Screens/NewStageScreen';
-import { prefetchWalkthroughs } from '../StageEditor/walkthrough/useWalkthrough';
 import {
   getStageDeletedAnnouncement,
   getStageMovedAnnouncement,
 } from './announcements';
-import {
-  getFinishStageDeleteBlockedReason,
-  getFinishStageReorderWarning,
-} from './finishStageGuards';
 import InsertButton from './InsertButton';
 import { timelineRowGrid } from './rowLayout';
-import {
-  getSkipDestinationDeleteWarning,
-  getSkipDestinationReorderGuard,
-} from './skipDestinationGuards';
 import TimelineStageRow from './TimelineStageRow';
 const messages = defineMessages({
   oK: {
@@ -241,6 +239,15 @@ const Timeline = () => {
     setShowNewStageDialog(true);
   }, []);
 
+  const handleChooseStageType = useCallback(
+    (type: StageType) => {
+      setLocation(
+        placeToPath({ page: 'newStage', type, position: insertAtIndex }),
+      );
+    },
+    [insertAtIndex, setLocation],
+  );
+
   // The add control used to be the Reorder.Group's last staggered child. It is
   // not in the list any more, so it carries the delay the orchestration would
   // have given it: `delayChildren`, then one stagger step for each of the
@@ -340,7 +347,7 @@ const Timeline = () => {
         // `stages/deleteStage` is inside the protocol timeline
         // (`ducks/modules/root.ts`), so Undo restores the stage — the old
         // "cannot be undone!" was simply false (#1400). Same sentence as the
-        // resource delete shipped in #1396 (`AssetBrowser.tsx`): four adjacent
+        // resource delete shipped in #1396 (`ResourceLibrary.tsx`): four adjacent
         // destructive dialogs stating one fact must state it one way.
         description: createElement(AppMessage, {
           message: messages.areYouSureYouWantTo,
@@ -615,10 +622,12 @@ const Timeline = () => {
           </span>
         </motion.button>
       </div>
-      <NewStageScreen
+      {/* Mounted while closed too: it has to know that the pointer has moved
+          before it opens, or the first row pointed at is not highlighted. */}
+      <StageChooserDialog
         open={showNewStageDialog}
-        insertAtIndex={insertAtIndex}
         onOpenChange={setShowNewStageDialog}
+        onChoose={handleChooseStageType}
       />
     </>
   );

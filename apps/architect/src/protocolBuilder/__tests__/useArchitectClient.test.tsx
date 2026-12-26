@@ -173,7 +173,9 @@ describe('useArchitectClient', () => {
       sectionId: INFORMATION,
     });
     expect(
-      blocked.lock === 'readOnly' && Redacted.value(blocked.holder.displayName),
+      blocked.lock === 'readOnly' &&
+        blocked.holder !== undefined &&
+        Redacted.value(blocked.holder.displayName),
     ).toBe('Ein anderer Tab');
 
     unmount();

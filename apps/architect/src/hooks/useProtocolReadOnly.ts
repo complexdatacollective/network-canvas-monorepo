@@ -14,7 +14,7 @@ import { createContext, useContext } from 'react';
  * Deliberately narrower than "this tab cannot save" (`mode !== 'editable'`).
  * In the two held modes the work on screen is the researcher's and has to stay
  * operable until they decide what to do with it; the controls that would
- * commit it already refuse to (`StageEditorNav`, `useRefusedNestedCommit`), and
+ * commit it already refuse to (`StageEditorNav`, `refusedCommitError`), and
  * a held nested editor makes the page behind it inert. Those modes end in this
  * one as soon as the editor holding them closes.
  *

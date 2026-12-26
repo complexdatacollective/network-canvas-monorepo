@@ -107,6 +107,8 @@ export const GenerateInterviewURLs = ({
       <PopoverTrigger
         render={
           <Button
+            size="sm"
+            wrap
             icon={<FileUp />}
             className={className}
             data-testid="export-incomplete-urls-button"

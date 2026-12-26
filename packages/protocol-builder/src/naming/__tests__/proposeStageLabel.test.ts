@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -9,7 +14,6 @@ import {
   type ProtocolBuilderProtocolContext,
   protocolContextFromSections,
 } from '../../protocol-context.ts';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { proposeStageLabel } from '../proposeStageLabel.ts';
 
 const PERSON = testTypeId('person');

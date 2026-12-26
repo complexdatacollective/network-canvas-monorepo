@@ -276,6 +276,31 @@ The CSV cell is empty, and the GraphML attribute is left out, when no outcome wa
 
 Because the export writes this column itself, Architect won't let an ego variable be named `networkCanvasFinishOutcome`. If an older protocol already has one, the export writes that variable as `networkCanvasFinishOutcome_2` and shows the "Some columns were given new names" warning. A variable named `finishOutcome` is exported unchanged.
 
+### Which version of a protocol was used
+
+When you change a protocol in Fresco and publish it, Fresco keeps each published version, and every interview keeps the version with which it was started. Each export from Fresco records that version:
+
+- **CSV:** the ego file has a `networkCanvasProtocolVersion` column. It is the last column, after your ego variables and the [dynamic attributes](#dynamic-attributes).
+- **GraphML:** the `<graph>` element has an `nc:protocolVersion` attribute. It is only written for interviews that use a schema 9 protocol.
+- **`protocols.csv`:** the `.zip` archive contains one file with this name, which has one row for each exported interview.
+
+The columns of `protocols.csv` are:
+
+| Column                         | Meaning                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `networkCanvasSessionID`       | The interview's session ID, as in the ego file.                                                                                                                                            |
+| `protocolId`                   | The identifier of the protocol. It is the same for every version of the protocol.                                                                                                          |
+| `networkCanvasProtocolVersion` | The number of the version, starting at 1.                                                                                                                                                  |
+| `networkCanvasProtocolName`    | The name of the protocol, as in the ego file. It can be different in different versions.                                                                                                   |
+| `schemaVersion`                | The schema version of the protocol.                                                                                                                                                        |
+| `protocolUID`                  | A code made from the content of the protocol. Two versions have the same code when they differ only in details such as the name or the description, so use the version to tell them apart. |
+
+The files of an interview that uses a schema 8 protocol have no version column or attribute. Its version is only in `protocols.csv`.
+
+Exports from Interviewer do not contain versions or a `protocols.csv` file.
+
+Because the export writes the `networkCanvasProtocolVersion` column itself, Architect won't let an ego variable have that name.
+
 ### Dynamic attributes
 
 A schema 9 protocol can define [dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes), whose values are worked out from other attributes, functions and rules. They are exported in the same way as variables of their type:
@@ -297,7 +322,7 @@ The [Label](/en/design-protocols/key-concepts/node-labelling) of a node type is 
 
 ### How export files are named
 
-Every file name starts with the interview's case ID and session ID. CSV file names also say what the file contains:
+The name of every file that contains the data of an interview starts with the interview's case ID and session ID. CSV file names also say what the file contains:
 
 | File                                      | Name                                            |
 | ----------------------------------------- | ----------------------------------------------- |
@@ -312,6 +337,11 @@ Node and edge type names are used as written in your codebook, in any language, 
 - A type name that Windows reserves, such as `CON`, `PRN`, `AUX`, `NUL`, `COM1` or `LPT1`, gets an underscore in front of it.
 - A file name can be at most 255 bytes long. If it would be longer, the type name is shortened first. Letters outside the Latin alphabet take two to four bytes each, so names in those scripts reach the limit sooner.
 - If two files would get the same name, the node or edge type's identifier from the codebook is added after the type name: `caseID_sessionUUID_attributeList_Friend_typeID.csv`. This happens when two type names differ only in capitalization (`Friend` and `friend`, which some computers treat as the same file name), and when a type name had to be shortened or had nothing left after unsafe characters were removed. The identifier belongs to the type, so the same type gets the same file name every time you export. A very long identifier is replaced by a shorter code made from it, which also stays the same each time.
+
+An export from Fresco also contains files that do not belong to one interview, and their names do not start with a case ID and session ID:
+
+- `protocols.csv` lists the version of the protocol that each interview used (see [Which version of a protocol was used](#which-version-of-a-protocol-was-used)).
+- `protocolName_vN.netcanvas` is the protocol file of one version, where `N` is the number of the version. For example, version 3 of a protocol named `Friendship Study` gives a file named `Friendship Study_v3.netcanvas`. The export contains these files only if you turn on [Include protocol files](#include-protocol-files). In the name of the protocol, each character that file systems don't allow is replaced by an underscore, and a very long name is shortened. If two protocol files would get the same name, a number is added to the end of the second name, as in `Friendship Study_v3_2.netcanvas`.
 
 ### Column names that clash
 
@@ -366,7 +396,7 @@ Network Canvas stores node positions from Sociogram layout variables as normaliz
 
 In a schema 9 protocol, node positions are stored in [layouts](/en/design-protocols/key-concepts/codebook#layouts) rather than in layout variables. A layout is exported in the same way as a layout variable, with columns named after the layout, so everything below about layout variables also applies to layouts.
 
-A layout variable is exported as two CSV columns named after the variable, with `_x` and `_y` suffixes—a layout variable named `layout` produces `layout_x` and `layout_y` columns containing the normalized values. When this option is enabled, the export keeps those normalized columns and **adds** two further columns, `layout_screenSpaceX` and `layout_screenSpaceY`, containing pixel values (rounded to two decimal places) based on a screen size. In Interviewer, it uses the screen layout width and height that you set in **Settings → Data export** (default 1920 x 1080 pixels). In Interviewer Classic, it uses the screen dimensions configured in its export settings, which default to — and can be reset to — the device's own resolution. In Fresco, it uses a fixed size of 1920 x 1080 pixels. When disabled (the default), only the normalized 0-1 columns are exported. Note that the screen-space Y value is calculated as (1 − y) × screen height, so it is measured from the bottom of the screen—matching the coordinate convention of most visualization software—while the normalized `_y` column is measured from the top.
+A layout variable is exported as two CSV columns named after the variable, with `_x` and `_y` suffixes—a layout variable named `layout` produces `layout_x` and `layout_y` columns containing the normalized values. When this option is enabled, the export keeps those normalized columns and **adds** two further columns, `layout_screenSpaceX` and `layout_screenSpaceY`, containing pixel values (rounded to two decimal places) based on a screen size. In Interviewer, it uses the screen layout width and height that you set in **Settings → Data export** (default 1920 x 1080 pixels). In Interviewer Classic, it uses the screen dimensions configured in its export settings, which default to — and can be reset to — the device's own resolution. In Fresco, where this option is on by default, it uses a fixed size of 1920 x 1080 pixels. When disabled (the default in Interviewer and Interviewer Classic), only the normalized 0-1 columns are exported. Note that the screen-space Y value is calculated as (1 − y) × screen height, so it is measured from the bottom of the screen—matching the coordinate convention of most visualization software—while the normalized `_y` column is measured from the top.
 
 Enable this option when you want to recreate the exact visual layout as it appeared during the interview, when you're importing into visualization software that expects pixel coordinates, or when you need coordinates that match specific screen dimensions. Disable it when you want device-independent coordinates that work on any canvas size, when you're comparing layouts created on different screen sizes, or when you want maximum flexibility for visualization.
 
@@ -408,6 +438,30 @@ exported Python or R zone-assignment script reads the normalized
 default, and adds a categorical variable naming the zone in which each node falls,
 so you do not have to write that classification by hand.
 
+### Leave out test interviews
+
+This option leaves out of the export the interviews that Fresco generated when you [generated synthetic test data](/en/collect-data/fresco/using-fresco#generating-synthetic-test-data). These interviews contain generated data and no answers from participants. They are marked with a **Synthetic** badge on the interviews page.
+
+**Availability:** This option is only available in Fresco, where it is on by default.
+
+When enabled, the export does not include any test interviews, even if you selected them on the interviews page. When the export is complete, Fresco tells you how many test interviews were left out. When disabled, test interviews are exported in the same way as other interviews.
+
+Disable this option when you want to check your analysis with generated data before you collect real data. Leave it enabled when you export the data of your study.
+
+### Include protocol files
+
+This option adds the `.netcanvas` file of each protocol version that the exported interviews used. If the interviews used several versions of a protocol, the export contains one file for each of those versions. See [How export files are named](#how-export-files-are-named) for the names of these files.
+
+**Availability:** This option is only available in Fresco, where it is off by default.
+
+Enable this option when you want to keep the data together with the protocols that were used to collect it, or when your analysis software reads the protocol file.
+
+<TipBox danger>
+
+Protocol files contain the values of any API keys that the protocol uses, such as a Mapbox key. Do not share an export that contains protocol files with people who must not have these keys.
+
+</TipBox>
+
 ### Additional export considerations
 
 **Unique identifiers:** Network Canvas generates unique identifiers (UUIDs) for all entities:
@@ -430,6 +484,7 @@ These identifiers allow you to:
 - `sessionExported` - Export timestamp
 - `networkCanvasProtocolName` - Protocol used
 - `networkCanvasFinishOutcome` - How the interview ended (see [How the interview ended](#how-the-interview-ended))
+- `networkCanvasProtocolVersion` - Version of the protocol, in exports from Fresco (see [Which version of a protocol was used](#which-version-of-a-protocol-was-used))
 
 ## Data structure details
 

@@ -1,20 +1,15 @@
 import {
   createSlice,
   current,
-  type Draft,
   type PayloadAction,
   type UnknownAction,
 } from '@reduxjs/toolkit';
 import { navigate } from 'wouter/use-browser-location';
 
 import { withoutSuppliedWording } from '@codaco/interview/supplied-wording';
-import {
-  type CurrentProtocol,
-  type LocalizedString,
-} from '@codaco/protocol-validation';
-import type { StudyContext } from '@codaco/shared-consts';
+import { normalizeAfterChange } from '@codaco/protocol-builder-core/operations/normalizeAfterChange';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import type { AppDispatch, RootState } from '~/ducks/store';
-import { serializeProtocolReviewSettings } from '~/protocolReview/settings';
 import {
   getProtocol,
   getCanRedo,
@@ -29,18 +24,6 @@ import { getProtocolOwnedHere } from './app';
 import assetManifest from './protocol/assetManifest';
 import codebook, { writeInterview } from './protocol/codebook';
 import { commitStage } from './protocol/commitStage';
-import {
-  addLocales,
-  changeLocale,
-  type LocaleOperationResult,
-  removeLocale,
-  setDefaultLocale,
-  setFallbackLocale,
-  type OwnerTextDefinitions,
-  setTranslation,
-  setTranslations,
-} from './protocol/localeOperations';
-import { withoutVersionsForCodebookChange } from './protocol/removedOptionVersions';
 import stages from './protocol/stages';
 import { definitionAsStored } from './protocol/utils/helpers';
 
@@ -48,16 +31,6 @@ import { definitionAsStored } from './protocol/utils/helpers';
 type ActiveProtocolState = CurrentProtocol | null;
 
 const initialState = null as ActiveProtocolState;
-
-// A refused operation leaves the protocol untouched, so it records no history.
-const applyLocaleOperation = (
-  state: Draft<CurrentProtocol> | null,
-  operation: (protocol: CurrentProtocol) => LocaleOperationResult,
-) => {
-  if (!state) return state;
-  const result = operation(current(state));
-  return result.ok ? result.protocol : undefined;
-};
 
 const activeProtocolSlice = createSlice({
   name: 'activeProtocol',
@@ -77,125 +50,15 @@ const activeProtocolSlice = createSlice({
         ...action.payload,
       };
     },
-    updateProtocolDescription: (
-      state,
-      action: PayloadAction<{ description?: string }>,
-    ) => {
-      if (!state) return state;
-      return { ...state, description: action.payload.description };
-    },
-    updateProtocolName: (state, action: PayloadAction<{ name: string }>) => {
-      if (!state) return state;
-      return { ...state, name: action.payload.name };
-    },
     updateLastModified: (state, action: PayloadAction<string>) => {
       if (!state) return state;
       return { ...state, lastModified: action.payload };
     },
-    addProtocolLocales: (
-      state,
-      action: PayloadAction<{ locales: readonly string[] }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        addLocales(protocol, action.payload.locales),
-      ),
-    removeProtocolLocale: (state, action: PayloadAction<{ locale: string }>) =>
-      applyLocaleOperation(state, (protocol) =>
-        removeLocale(protocol, action.payload.locale),
-      ),
-    setProtocolDefaultLocale: (
-      state,
-      action: PayloadAction<{ locale: string }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        setDefaultLocale(protocol, action.payload.locale),
-      ),
-    setProtocolFallbackLocale: (
-      state,
-      action: PayloadAction<{ locale: string }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        setFallbackLocale(protocol, action.payload.locale),
-      ),
-    changeProtocolLocale: (
-      state,
-      action: PayloadAction<{ from: string; to: string }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        changeLocale(protocol, action.payload.from, action.payload.to),
-      ),
-    setProtocolTranslation: (
-      state,
-      action: PayloadAction<{
-        path: readonly (string | number)[];
-        locale: string;
-        text: string;
-      }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        setTranslation(
-          protocol,
-          action.payload.path,
-          action.payload.locale,
-          action.payload.text,
-        ),
-      ),
-    // Several texts in one step, so one undo takes back the whole set.
-    // The translation table's save: the texts, and the conditions and
-    // uses of functions that its text declares (see `setTranslations`).
-    setProtocolLocalizedStrings: (
-      state,
-      action: PayloadAction<{
-        updates: readonly Readonly<{
-          path: readonly (string | number)[];
-          value: LocalizedString;
-        }>[];
-        definitions?: readonly OwnerTextDefinitions[];
-      }>,
-    ) =>
-      applyLocaleOperation(state, (protocol) =>
-        setTranslations(protocol, {
-          definitions: action.payload.definitions ?? [],
-          updates: action.payload.updates,
-        }),
-      ),
-    // Turning the experiment on keeps every other experiment as it is.
-    enableProtocolReview: (state) => {
-      if (!state) return state;
-      return {
-        ...state,
-        experiments: {
-          ...state.experiments,
-          protocolReview: state.experiments?.protocolReview ?? {},
-        },
-      };
-    },
-    // Turning it off removes the key, and the study details with it; a
-    // protocol left with no experiments stores none.
-    disableProtocolReview: (state) => {
-      if (!state) return state;
-      const { protocolReview: _removed, ...others } = state.experiments ?? {};
-      const { experiments: _previous, ...rest } = state;
-      return Object.keys(others).length > 0
-        ? { ...rest, experiments: others }
-        : rest;
-    },
-    setProtocolReviewStudyContext: (
-      state,
-      action: PayloadAction<StudyContext>,
-    ) => {
-      if (!state) return state;
-      return {
-        ...state,
-        experiments: {
-          ...state.experiments,
-          protocolReview: {
-            ...state.experiments?.protocolReview,
-            ...serializeProtocolReviewSettings(action.payload),
-          },
-        },
-      };
-    },
+    /** What `applyProtocolOperation` answered for the protocol as it stands. */
+    protocolOperationApplied: (
+      _state,
+      action: PayloadAction<CurrentProtocol>,
+    ) => action.payload,
     clearActiveProtocol: (_state) => {
       // Assets are namespaced per protocol and owned by the library; deleting a
       // protocol (deleteLibraryProtocol) removes its assets. Closing the active
@@ -298,33 +161,16 @@ const activeProtocolSlice = createSlice({
 
 // Extract actions and selectors
 export const setActiveProtocol = activeProtocolSlice.actions.setActiveProtocol;
-export const updateProtocolDescription =
-  activeProtocolSlice.actions.updateProtocolDescription;
-export const updateProtocolName =
-  activeProtocolSlice.actions.updateProtocolName;
 export const updateLastModified =
   activeProtocolSlice.actions.updateLastModified;
 export const clearActiveProtocol =
   activeProtocolSlice.actions.clearActiveProtocol;
-export const {
-  addProtocolLocales,
-  removeProtocolLocale,
-  setProtocolDefaultLocale,
-  setProtocolFallbackLocale,
-  changeProtocolLocale,
-  setProtocolTranslation,
-  setProtocolLocalizedStrings,
-  enableProtocolReview,
-  disableProtocolReview,
-  setProtocolReviewStudyContext,
-} = activeProtocolSlice.actions;
+export const protocolOperationApplied =
+  activeProtocolSlice.actions.protocolOperationApplied;
 
 export const actionCreators = {
   setActiveProtocol: activeProtocolSlice.actions.setActiveProtocol,
   updateProtocol: activeProtocolSlice.actions.updateProtocol,
-  updateProtocolDescription:
-    activeProtocolSlice.actions.updateProtocolDescription,
-  updateProtocolName: activeProtocolSlice.actions.updateProtocolName,
   updateLastModified: activeProtocolSlice.actions.updateLastModified,
   clearActiveProtocol: activeProtocolSlice.actions.clearActiveProtocol,
 };
@@ -347,11 +193,11 @@ const activeProtocolReducer = (
   // options it deleted, however it was written (the codebook, a stage's
   // save, an undo). Opening a protocol is not a change to the one open
   // before it.
-  const kept =
-    state === undefined || state === null || setActiveProtocol.match(action)
-      ? next
-      : withoutVersionsForCodebookChange(state, next);
-  return withoutSuppliedWording(kept);
+  return state === undefined ||
+    state === null ||
+    setActiveProtocol.match(action)
+    ? withoutSuppliedWording(next)
+    : normalizeAfterChange(state, next);
 };
 
 export default activeProtocolReducer;

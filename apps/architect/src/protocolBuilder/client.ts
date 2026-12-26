@@ -4,8 +4,8 @@ import {
   HostCaller,
   type HostSession,
 } from '@codaco/protocol-builder-core/contract/session';
+import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import {
-  fixedHostSession,
   makeInProcessHost,
   type InProcessHost,
 } from '@codaco/protocol-builder/host/inProcess';

@@ -163,7 +163,7 @@ const SplitButton = React.forwardRef<HTMLButtonElement, SplitButtonProps>(
     },
     ref,
   ) => {
-    const defaultSize = useDefaultButtonSize();
+    const defaultSize = useDefaultButtonSize(color);
     const size = sizeProp ?? defaultSize;
     const generatedSegmentId = React.useId();
     const popoverContentProps = getPopoverContentProps(popover);

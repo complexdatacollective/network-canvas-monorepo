@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useSelector } from 'react-redux';
 
-import { useStageDraftStore } from '@codaco/protocol-builder/form/stageDraftStore';
-import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import { usePreviewLauncher } from '@codaco/protocol-builder/preview/usePreviewLauncher';
 import type {
   StageCheck,
   StageElsewhereStore,
@@ -11,18 +9,17 @@ import type {
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
-import type { Stage } from '@codaco/protocol-validation';
-import { usePreviewLauncher } from '~/components/PreviewHost/usePreviewLauncher';
+import { previewBlockOf } from '@codaco/protocol-builder/stagePage/previewBlock';
+import SharedStageEditorChrome from '@codaco/protocol-builder/stagePage/StageEditorChrome';
+import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
+import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
+import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
+import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import type { RootState } from '~/ducks/store';
 import { getProtocol, getStageIndex } from '~/selectors/protocol';
-
-import { registerOpenStage } from './openStageChange';
-import { previewBlockOf } from './previewBlock';
-import { closeStageDraft, publishStageDraft } from './stageDraftBeacon';
-import StageSectionOutline from './StageSectionOutline';
-import StageTitle from './StageTitle';
-import StageWalkthrough from './walkthrough/StageWalkthrough';
+import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
 type StageEditorActionsProps = Readonly<{
   /** The DOM id of the stage form, so the toolbar's save control can submit it. */
@@ -66,13 +63,14 @@ export default function StageEditorChrome({
   outlineHost,
   onCancel,
 }: StageEditorChromeProps) {
+  const currentSection = useWalkthroughState((state) => state.section);
   return (
-    <>
-      <StageDraftPublisher />
-      <OpenStageRegistration />
-      {outlineHost !== null &&
-        createPortal(<StageSectionOutline sections={sections} />, outlineHost)}
-      <StageWalkthrough />
+    <SharedStageEditorChrome
+      sections={sections}
+      outlineHost={outlineHost}
+      currentSection={currentSection}
+    >
+      <StageWalkthrough coveredTop={`var(${NAV_HEIGHT_VARIABLE})`} />
       <StageEditorActions
         formId={formId}
         readOnly={readOnly}
@@ -83,7 +81,7 @@ export default function StageEditorChrome({
         history={history}
         onCancel={onCancel}
       />
-    </>
+    </SharedStageEditorChrome>
   );
 }
 
@@ -108,55 +106,13 @@ export function StageEditorHeader({
       ? undefined
       : { index: index + 1, total: protocol.stages.length };
 
-  return <StageTitle {...(position === undefined ? {} : { position })} />;
-}
-
-/**
- * Says which stage this editor has open, and how to carry a change into it,
- * to whatever changes the stored protocol from outside the editor (see
- * `openStageChange`). A stage being created is not in the protocol yet, so
- * nothing outside can change it and it is not said.
- */
-function OpenStageRegistration() {
-  const { identity, creation, mapDocuments } = useStageEditorForm();
-  const isNew = creation !== undefined;
-  useEffect(
-    () => (isNew ? undefined : registerOpenStage(identity.id, mapDocuments)),
-    [identity.id, isNew, mapDocuments],
+  return (
+    <StageTitle
+      {...(position === undefined ? {} : { position })}
+      walkthrough={<WalkthroughButton />}
+      heightVariable={STAGE_HERO_HEIGHT_VARIABLE}
+    />
   );
-  return null;
-}
-
-/**
- * Publishes the stage as the form holds it, on every change to that form.
- *
- * Subscribed to the form's own store rather than rendered from it: this
- * publishes for readers that are not components at all, and re-rendering the
- * editor's chrome on every keystroke to do it would be a re-render for
- * something nobody is looking at.
- */
-function StageDraftPublisher() {
-  const draftStore = useStageDraftStore();
-
-  useEffect(() => {
-    if (draftStore === undefined) return undefined;
-    const publish = () => {
-      const { stage, ...draft } = draftStore.getSnapshot();
-      publishStageDraft({
-        ...draft,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the draft is a plain record that may not satisfy the stage schema mid-edit; its one reader that builds a protocol from it (the rescue download) hands over unfinished work on purpose
-        stage: stage as unknown as Stage,
-      });
-    };
-    publish();
-    const unsubscribe = draftStore.subscribe(publish);
-    return () => {
-      unsubscribe();
-      closeStageDraft();
-    };
-  }, [draftStore]);
-
-  return null;
 }
 
 function StageEditorActions({

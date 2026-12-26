@@ -12,6 +12,7 @@ import { formatObjectPath } from '@codaco/fresco-ui/form/utils/objectPath';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   createProtocolObjectId,
   isProtocolObjectId,
@@ -32,10 +33,7 @@ import type {
   RowValues,
 } from '../../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../../form/stageEditorContext.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../../../localization/localizedText.ts';
+import { localizedFromText } from '../../../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,
