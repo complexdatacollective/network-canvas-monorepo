@@ -602,6 +602,41 @@ describe('the marks a field allows', () => {
   });
 });
 
+describe('typing after a press on Bold or Italic', () => {
+  it.each([
+    ['Bold', 'strong'],
+    ['Italic', 'em'],
+  ])(
+    'goes to the text at once after %s, however late the next frame is drawn',
+    async (name, element) => {
+      const field = renderField({
+        ...everything,
+        value: doc(paragraph('Hello')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Hello'));
+      await field.user.keyboard(withMod('a'));
+
+      // A frame that is not drawn while the person goes on.
+      const frames = vi
+        .spyOn(window, 'requestAnimationFrame')
+        .mockReturnValue(0);
+      try {
+        // The press gives the button the focus, as it does in a browser.
+        const button = toolbar().getByRole('button', { name });
+        act(() => button.focus());
+        fireEvent.click(button);
+        expect(editor).toHaveFocus();
+      } finally {
+        frames.mockRestore();
+      }
+      await waitFor(() =>
+        expect(editor.querySelector(element)).toHaveTextContent('Hello'),
+      );
+    },
+  );
+});
+
 // A class that repaints a control as the pointer goes over it.
 const HOVER_FILL = /(?:^|\s|:)hover:(?:bg|text)-/;
 

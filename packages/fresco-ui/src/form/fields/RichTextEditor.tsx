@@ -3549,6 +3549,9 @@ export default function RichTextEditorField({
     : [];
 
   const toggleMark = (mark: FormattingMark) => {
+    // Here and now: the focus command waits for the next frame, and what was
+    // typed before it would go to the button, where a space presses it again.
+    actOn.view.focus();
     if (mark === 'bold') actOn.chain().focus().toggleBold().run();
     else actOn.chain().focus().toggleItalic().run();
   };
