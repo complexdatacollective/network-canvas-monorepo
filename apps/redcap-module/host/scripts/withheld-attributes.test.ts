@@ -601,6 +601,7 @@ const valuesIn = (
     network: read,
     codebook: from,
     today: '2026-03-09',
+    interviewValues: {},
   });
   return read.nodes.map((node) => {
     const reading = dynamicAttributeReading(
