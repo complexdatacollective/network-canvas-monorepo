@@ -464,7 +464,7 @@ describe('rule list identity', () => {
   it.each([
     ['AND', 'All of these rules must match', ['and', 'and']],
     ['OR', 'Any of these rules can match', ['or', 'or']],
-    ['XOR', 'It is not chosen how these rules are matched', []],
+    ['XOR', 'You have not chosen how these rules are combined', []],
   ])(
     'draws and names a list joined by %s, whose items are only its rules',
     async (join, name, words) => {

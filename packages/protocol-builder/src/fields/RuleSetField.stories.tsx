@@ -1074,7 +1074,16 @@ export const MatchingNotChosen: Story = {
   },
 };
 
-/** The border of a rule with a problem is whole, also inside a block. */
+/** What the browser makes of a color, as it reports the colors of elements. */
+const resolvedColor = (parent: HTMLElement, color: string) => {
+  const probe = parent.appendChild(document.createElement('span'));
+  probe.style.color = color;
+  const resolved = getComputedStyle(probe).color;
+  probe.remove();
+  return resolved;
+};
+
+/** A rule with a problem has a red border on all sides, also inside a block. */
 export const AProblemInABlock: Story = {
   args: {
     seedEdit: holdingRules(
@@ -1096,10 +1105,23 @@ export const AProblemInABlock: Story = {
     await expect(
       await rulesDescribedBy(canvasElement),
     ).toHaveAccessibleDescription(/Rule 2: This rule is not complete\./);
-    const { borderTopColor, borderBottomColor, borderLeftColor } =
-      getComputedStyle(ruleRows(canvasElement)[1] ?? canvasElement);
-    await expect(borderTopColor).toBe(borderLeftColor);
-    await expect(borderBottomColor).toBe(borderLeftColor);
+    const borders = () =>
+      Array.from(ruleRows(canvasElement), (row) => {
+        const style = getComputedStyle(row);
+        return (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) =>
+          style[`border${side}Width`] === '2px'
+            ? style[`border${side}Color`]
+            : 'none',
+        );
+      });
+    const color = resolvedColor(canvasElement, 'var(--destructive)');
+    // The border takes its color in a transition.
+    await waitFor(() => {
+      const [before, broken, after] = borders();
+      expect(broken).toEqual([color, color, color, color]);
+      expect(before).not.toContain(color);
+      expect(after).not.toContain(color);
+    });
   },
 };
 

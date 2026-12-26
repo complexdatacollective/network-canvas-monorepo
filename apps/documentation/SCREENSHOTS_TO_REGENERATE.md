@@ -600,3 +600,13 @@ of the table, and network files are no longer on the page.
 
 `architect/codebook-web.png` (Codebook) was retaken on 25 December 2026.
 Outstanding: every other Architect capture that shows the Codebook page.
+
+## Rule matching in the list of rules (December 2026)
+
+In skip logic and in filters, the choice between **All rules must match** and
+**Any rule can match** is now a switch above the rules. The rules have "and" or
+"or" between them, and the **Rule Matching** heading is gone.
+
+Outstanding: `key-concepts/network-filtering/filtering-panel.png`,
+`key-concepts/skip-logic/must-match.png`, and every other Architect capture
+that shows two or more rules.

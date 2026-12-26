@@ -140,7 +140,8 @@ const arrayFieldVariants = cva({
 /**
  * The list at `density="compact"`: no frame of its own, its rows close
  * together on the surface behind it. A row shows its focus ring outside its
- * edge, so the list does not clip its rows here.
+ * edge, or inside it where the rows are joined, so the list does not clip its
+ * rows here.
  */
 const compactArrayFieldVariants = cva({
   composes: [stateVariants],
@@ -819,6 +820,8 @@ function ArrayFieldItemWrapperInner<T extends Record<string, unknown>>(
         // Over what is drawn between the rows. Motion writes a `z-index` of its
         // own on the row, which is not enough for that.
         isLifted && 'z-2!',
+        // The next row of a block would cover a ring outside the edge.
+        joined && 'focus:-outline-offset-2!',
       )}
       aria-hidden={isPresent ? undefined : true}
       inert={!isPresent}

@@ -33,7 +33,7 @@ const listName = (join: RuleSetJoin | undefined, isOne: boolean) => {
   if (isOne) return undefined;
   if (join === 'AND') return 'All of these rules must match';
   if (join === 'OR') return 'Any of these rules can match';
-  return 'It is not chosen how these rules are matched';
+  return 'You have not chosen how these rules are combined';
 };
 
 /**
