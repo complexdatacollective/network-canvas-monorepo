@@ -21,17 +21,6 @@ it('marks the document as a summary only while the page is shown', () => {
   expect(document.documentElement).not.toHaveClass('summary-view');
 });
 
-it('has a heading that a host can turn off', () => {
-  const { rerender } = renderWithEditorHost(<ProtocolSummaryPage />, {
-    protocol: developmentProtocol,
-  });
-  const heading = { level: 1, name: 'Protocol Summary' };
-  expect(screen.getByRole('heading', heading)).toHaveClass('print:hidden');
-
-  rerender(<ProtocolSummaryPage showHeading={false} />);
-  expect(screen.queryByRole('heading', heading)).not.toBeInTheDocument();
-});
-
 it('follows an edit of the protocol', async () => {
   const host = createMemoryEditorHost({ protocol: developmentProtocol });
   renderWithEditorHost(<ProtocolSummaryPage />, { host });

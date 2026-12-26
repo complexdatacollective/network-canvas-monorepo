@@ -58,7 +58,7 @@ export default function SummaryPage() {
       {/* The sheets keep the width of the paper, so a narrow window scrolls
           them sideways. In print, the first sheet begins at the top. */}
       <div className="overflow-x-auto print:overflow-visible print:[&>.protocol-summary-surface]:mt-0">
-        <ProtocolSummaryPage showHeading={false} />
+        <ProtocolSummaryPage />
       </div>
     </ProtocolMain>
   );

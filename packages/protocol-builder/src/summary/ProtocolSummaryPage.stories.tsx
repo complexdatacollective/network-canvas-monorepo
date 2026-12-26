@@ -50,9 +50,6 @@ export const Summary: Story = {
   },
   play: async ({ canvas }) => {
     await expect(
-      canvas.getByRole('heading', { name: 'Protocol Summary' }),
-    ).toBeVisible();
-    await expect(
       canvas.getByRole('heading', { name: 'Contents' }),
     ).toBeVisible();
     // An unnamed page would give its margin to everything that a host prints.
