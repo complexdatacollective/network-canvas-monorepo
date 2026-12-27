@@ -62,8 +62,11 @@ export function useProtocolLibrary(): {
         setProtocols(rows);
         setOwnLoaded(true);
       },
-      // A library that cannot be read counts as loaded, and empty: the start
-      // screen waits for it before it shows its buttons.
+      // A library that cannot be read counts as loaded, because the start screen
+      // waits for it before it shows its buttons. It is empty if it was never
+      // read. Otherwise the protocols that were read last stay listed: without
+      // them the page would look as if the researcher had none. The query goes
+      // on after an error, so the next change to the table reads it again.
       error: (error: unknown) => {
         reportError(error, { operation: 'library-list' });
         setOwnLoaded(true);

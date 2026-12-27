@@ -1,6 +1,7 @@
 // Dexie's liveQuery needs an IndexedDB to observe, even with its reads mocked.
 import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { Dexie } from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -69,6 +70,44 @@ describe('useProtocolLibrary', () => {
     expect(mocks.reportError).toHaveBeenCalledWith(error, {
       operation: 'library-list',
     });
+  });
+
+  it('keeps the protocols it read last when a later read fails, and reads again at the next change', async () => {
+    // A real table, because its changes are what makes the query read again.
+    const database = new Dexie('library-of-the-test');
+    database.version(1).stores({ protocols: 'id' });
+    const table = database.table<{ id: string }>('protocols');
+    await table.put({ id: 'a' });
+    const error = new Error('unreadable');
+    let unreadable = false;
+    mocks.listProtocols.mockImplementation(async () => {
+      const rows = await table.toArray();
+      if (unreadable) throw error;
+      return rows;
+    });
+
+    const { result, unmount } = renderHook(() => useProtocolLibrary());
+    await waitFor(() => expect(result.current.isLoaded).toBe(true));
+    expect(result.current.protocols).toEqual([{ id: 'a' }]);
+
+    unreadable = true;
+    await table.put({ id: 'b' });
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledOnce());
+    expect(result.current.protocols).toEqual([{ id: 'a' }]);
+    expect(result.current.isLoaded).toBe(true);
+
+    unreadable = false;
+    await table.put({ id: 'c' });
+    await waitFor(() =>
+      expect(result.current.protocols).toEqual([
+        { id: 'a' },
+        { id: 'b' },
+        { id: 'c' },
+      ]),
+    );
+
+    unmount();
+    await database.delete();
   });
 
   it('waits at most a second for a read that does not settle, and lists what arrives later', async () => {
