@@ -1,6 +1,6 @@
 {
   "name": "Sexual & Injection Risk Networks",
-  "description": "An example template for studying the sexual and injection partnerships through which HIV and other infections spread. It records partner attributes and partnership start and end dates so that overlapping partnerships can be identified, and encrypts the labels that participants give their partners with the participant's own passphrase before they are saved, so they cannot be read from the study's data.",
+  "description": "An example template for studying the sexual and injection partnerships through which HIV and other infections spread. It records partner attributes and partnership start and end dates so that overlapping partnerships can be identified, and encrypts the labels that participants give their partners with the participant's own passphrase before they are saved. The labels cannot be read from the study's data without the passphrase, but they are still shown on the screen during the interview.",
   "schemaVersion": 9,
   "localization": {
     "defaultLocale": "en",
