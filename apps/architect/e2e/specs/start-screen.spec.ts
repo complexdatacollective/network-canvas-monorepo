@@ -373,6 +373,28 @@ test('the drawings have the same size after a change of the language as after a 
   await expect.poll(drawingHeights).toEqual(switched);
 });
 
+test('the content is as wide as the window, beside a navigation bar that is not', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/');
+  const templates = await wall(page).boundingBox();
+  const bar = await page
+    .getByRole('banner')
+    .locator('> div')
+    .first()
+    .boundingBox();
+  const feedback = await page
+    .getByRole('button', { name: 'Feedback' })
+    .boundingBox();
+  if (!templates || !bar || !feedback) throw new Error('Nothing is drawn');
+
+  expect(bar.width).toBeLessThanOrEqual(1280);
+  // Only the padding of the page and of the container is outside the cards.
+  expect(1920 - templates.x - templates.width).toBeLessThan(50);
+  expect(feedback.x).toBeLessThan(50);
+});
+
 test('Escape closes a template from the other side of the page, but not from under a dialog', async ({
   architectPage: page,
 }) => {

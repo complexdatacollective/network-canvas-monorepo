@@ -40,6 +40,12 @@ export type ActionToolbarProps = {
    * which is drawn only for a page that has some.
    */
   navigation?: ReactNode;
+  /**
+   * Puts the toolbars at the edges of the window, for a page whose content is
+   * as wide as the window. Otherwise they are at the edges of the content of a
+   * project page.
+   */
+  fullWidth?: boolean;
 };
 
 type ToolbarRegistration = {
@@ -164,6 +170,7 @@ const ActionToolbar = ({
   developerActions,
   issues,
   navigation,
+  fullWidth = false,
 }: ActionToolbarProps) => {
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
   const reach = usePublishedBlockHeight<HTMLDivElement>(
@@ -192,7 +199,7 @@ const ActionToolbar = ({
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <ToolbarRow className="mx-auto max-w-7xl gap-2">
+      <ToolbarRow className={cx('gap-2', !fullWidth && 'mx-auto max-w-7xl')}>
         <SegmentedToolbar
           aria-label="Actions"
           size={size}

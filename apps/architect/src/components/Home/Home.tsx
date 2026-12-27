@@ -19,6 +19,10 @@ import type {
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
+import {
+  type ActionToolbarProps,
+  useActionToolbar,
+} from '~/components/ProjectNav/ActionToolbar';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -53,6 +57,9 @@ import { useProtocolRows } from './library/useProtocolRows';
 import MainPanel from './MainPanel';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
 import StartPanel from './StartPanel';
+
+// The page has no controls of its own: the toolbar contains only Feedback.
+const TOOLBAR: ActionToolbarProps = { fullWidth: true };
 
 const configMessages = defineMessages({
   docs: {
@@ -101,6 +108,7 @@ const NAV_LINKS = [
   },
 ];
 const Home = () => {
+  useActionToolbar(TOOLBAR);
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const reduceMotion = usePrefersReducedMotion() ?? false;
@@ -388,15 +396,15 @@ const Home = () => {
           end={<AppUpdatePill />}
         />
 
-        {/* As wide as the navigation bar above it. Below the laptop breakpoint
-            the page scrolls, and its end stays clear of the toolbar with
-            Feedback in it. */}
-        <main className="phone-landscape:px-6 laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4">
+        {/* As wide as the window, unlike the navigation bar above it. Below the
+            laptop breakpoint the page scrolls, and its end stays clear of the
+            toolbar with Feedback in it. */}
+        <main className="laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4">
           {/* Nothing is shown until the library counts as loaded, because the
               heading and the tab that is open at first depend on it. */}
           {isLoaded && (
-            <div className="laptop:grid laptop:h-full laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:grid-rows-[minmax(0,1fr)] laptop:pb-5 mx-auto flex max-w-7xl flex-col gap-8 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
-              <div className="laptop:min-h-0 laptop:pb-[calc(var(--architect-action-toolbar-reach,4.25rem)-1.25rem)] min-w-0">
+            <div className="laptop:grid laptop:h-full laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:grid-rows-[minmax(0,1fr)] laptop:pb-5 flex flex-col gap-8 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
+              <div className="laptop:min-h-0 laptop:pb-[calc(var(--architect-action-toolbar-reach,4.25rem)-1.25rem)] laptop:ps-6 laptop:pe-2 min-w-0">
                 <StartPanel
                   returning={rows.length > 0}
                   onCreate={() => setShowNewDialog(true)}
