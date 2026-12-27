@@ -9,7 +9,7 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
-/** The stages of a protocol, each with the icon and colour of its interface. */
+/** The stages of a template, each with the icon and colour of its interface. */
 const StageList = ({ protocol }: { protocol: CurrentProtocol }) => {
   const intl = useAppIntl();
   return (
@@ -33,8 +33,10 @@ const StageList = ({ protocol }: { protocol: CurrentProtocol }) => {
             <Paragraph
               intent="smallText"
               margin="none"
-              // A stage's name is in no declared language, so its direction
-              // comes from its own text.
+              // The protocol does not say in which language the names of its
+              // stages are. In the templates they are in English, as the names
+              // of the templates are.
+              lang="en"
               dir="auto"
               className="text-match-parent min-w-0"
             >

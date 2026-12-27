@@ -64,7 +64,11 @@ describe('<TemplatesPanel />', () => {
     ).getAllByRole('listitem');
     expect(stages).toHaveLength(first.protocol.stages.length);
     for (const [index, { label }] of first.protocol.stages.entries()) {
-      expect(within(stages[index]!).getByText(label)).toBeInTheDocument();
+      // In English in every template, like the template's own name.
+      expect(within(stages[index]!).getByText(label)).toHaveAttribute(
+        'lang',
+        'en',
+      );
     }
     expect(onUseTemplate).not.toHaveBeenCalled();
 
