@@ -12,7 +12,7 @@
     - button "Kim"
     - button "You": Me myself - matrix check
     - button "Zoe"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

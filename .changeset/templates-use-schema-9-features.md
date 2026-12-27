@@ -13,7 +13,7 @@ where that makes a question clearer:
   templates, the Social Connection & Isolation template's "who knows whom"
   stage, and the Transnational Networks map. The Colored Eco-Genetic
   Relationship Map's family pedigree asks about each relative by the name or
-  relationship the family tree shows ("Is Mother living or deceased?"), and
+  relationship that the pedigree shows ("Is Mother living or deceased?"), and
   asks participants about themselves as "you".
 - Life Transitions & Turning Points: the Network Composer's questions about
   "before" and "since" give the month of the change the participant described.

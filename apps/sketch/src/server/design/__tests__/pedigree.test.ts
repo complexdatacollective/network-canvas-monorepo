@@ -30,20 +30,20 @@ const common = (id: string, purpose: string) => ({
   skipLogic: always,
 });
 
-// A hereditary cancer study: the family tree, two conditions, a form about
-// living relatives, and the tree shown back with the conditions marked.
+// A hereditary cancer study: the pedigree, two conditions, a form about
+// living relatives, and the pedigree shown back with the conditions marked.
 const design = (overrides: Partial<StudyDesign> = {}): StudyDesign =>
   parseDesign({
     workingTitle: 'Family history of breast and ovarian cancer',
     summary:
-      'Women attending a familial cancer clinic draw their family tree and mark relatives with breast or ovarian cancer.',
+      'Women attending a familial cancer clinic draw their pedigree and mark relatives with breast or ovarian cancer.',
     rationale:
       'A family pedigree records biological relationships; nomination prompts mark affected relatives.',
     administration: 'face_to_face',
     language: 'en',
     qualitative: false,
     includeConsent: true,
-    consentText: 'You will draw your family tree.',
+    consentText: 'You will draw your family.',
     endings: [],
     egoAttributes: [],
     nodeTypes: [
@@ -80,7 +80,7 @@ const design = (overrides: Partial<StudyDesign> = {}): StudyDesign =>
       },
       {
         kind: 'familyPedigree',
-        ...common('family', 'The family tree'),
+        ...common('family', 'The pedigree'),
         nodeTypeId: 'relative',
         prompt: 'Add the members of your **biological family**.',
         askGenderIdentity: false,
@@ -113,7 +113,7 @@ const design = (overrides: Partial<StudyDesign> = {}): StudyDesign =>
       },
       {
         kind: 'narrativePedigree',
-        ...common('tree', 'The tree with cancers marked'),
+        ...common('tree', 'The pedigree with cancers marked'),
         sourceStageId: 'family',
         showAtRiskStatuses: true,
         conditions: [
@@ -165,7 +165,7 @@ type Protocol = {
 };
 
 describe('family and narrative pedigrees', () => {
-  it('compiles a valid family tree, its questions and the tree shown back', async () => {
+  it('compiles a valid pedigree, its questions and the pedigree shown back', async () => {
     const result = await preflight(design(), { now: NOW });
     expect(
       result.validation.success,
@@ -199,7 +199,7 @@ describe('family and narrative pedigrees', () => {
     );
   });
 
-  it('never skips the family tree, which starts with no relatives', async () => {
+  it('never skips the pedigree, which starts with no relatives', async () => {
     const result = await preflight(design(), { now: NOW });
     const protocol = result.protocol as unknown as Protocol;
     const pedigree = protocol.stages.find((s) => s.type === 'FamilyPedigree');
@@ -224,7 +224,7 @@ describe('family and narrative pedigrees', () => {
     expect(notes).not.toContain('Ovarian cancer (');
   });
 
-  it('asks a family tree question once when a later form repeats it', async () => {
+  it('asks a pedigree question once when a later form repeats it', async () => {
     const base = design();
     const repeat: DesignStage = {
       kind: 'alterForm',
@@ -248,7 +248,7 @@ describe('family and narrative pedigrees', () => {
     expect(JSON.stringify(again)).not.toContain('"alive"');
   });
 
-  it('keeps a nomination the tree shows when a later form asks it of everyone', async () => {
+  it('keeps a nomination the pedigree shows when a later form asks it of everyone', async () => {
     const base = design();
     const [welcome, family, , tree, thanks] = base.stages;
     const conditional = {
@@ -309,7 +309,7 @@ describe('family and narrative pedigrees', () => {
     expect(result.issues.map((i) => i.code)).not.toContain('WRITTEN_BY_FORM');
   });
 
-  it('never shows a nomination that is not a condition on the tree', async () => {
+  it('never shows a nomination that is not a condition on the pedigree', async () => {
     const base = design();
     const stages = base.stages.map((s) => {
       if (s.kind === 'familyPedigree')
@@ -405,7 +405,7 @@ describe('family and narrative pedigrees', () => {
     expect(result.retry).toBe(true);
   });
 
-  it('counts the family tree in the burden estimate', async () => {
+  it('counts the pedigree in the burden estimate', async () => {
     const result = await preflight(design(), { now: NOW });
     const burden = estimateBurden(result.protocol as unknown as Protocol, 10);
     expect(burden.itemsPerPerson).toBeGreaterThanOrEqual(2);

@@ -134,7 +134,7 @@ export default function PedigreeLayout({
 
   // Nodes are emitted generation by generation, left to right, so the
   // document order — and therefore keyboard and screen-reader order — follows
-  // the order the family tree is read in.
+  // the order the pedigree is read in.
   // Anyone not yet placed comes last, in the order given.
   const readingOrder = inOrder(nodeIds, (a, b) => {
     const posA = positions.get(a);

@@ -11,7 +11,7 @@
       - button "Sibling"
       - button "Partner"
       - button "Child"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

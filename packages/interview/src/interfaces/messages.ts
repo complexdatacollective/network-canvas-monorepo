@@ -172,12 +172,12 @@ export const interfaceMessages = defineMessages({
     id: 'interview.interfaces.zoomIn',
     defaultMessage: 'Zoom in',
     description:
-      'Name of the family tree toolbar button that increases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case.',
+      'Name of the pedigree toolbar button that increases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case.',
   },
   zoomOut: {
     id: 'interview.interfaces.zoomOut',
     defaultMessage: 'Zoom out',
     description:
-      'Name of the family tree toolbar button that decreases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case.',
+      'Name of the pedigree toolbar button that decreases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case.',
   },
 });

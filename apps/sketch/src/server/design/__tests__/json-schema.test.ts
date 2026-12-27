@@ -61,7 +61,7 @@ describe('provider JSON Schemas', () => {
       maxEnum: 14,
       anyOfBranches: 13,
       maxObjectDepth: 2,
-      bytes: 37_392,
+      bytes: 37_395,
     });
     expect(
       Object.keys(toProviderJsonSchema(StudyDesignSchema).$defs as object),
@@ -84,16 +84,16 @@ describe('provider JSON Schemas', () => {
       ),
     ).toMatchInlineSnapshot(`
       {
-        "Critique": "d5d12663d758eff053a1e0d1ad1a6b50419243483be0eea99edc1692893081c8",
+        "Critique": "a244ecac157dc56cf55222c94c991fad5326159b1c372e3ee72d07959bba36c8",
         "Screening": "b26b714997904503f942e3f7fa6302138337122472bc36eca22e938ef00df3a3",
-        "StudyDesign": "873b2243f985c652dd7fc710d555f7c9c221a345f2fa4e4091b7608119f1e5be",
+        "StudyDesign": "86d3445c41250d24346a0966344bc4f54512d28475142b8593728652e4a72740",
         "Wording": "4b760d7df90de94c5d6d013446340d1cc734f57ca66840b8a4b00495a484d24d",
       }
     `);
     expect(
       sha256(toProviderJsonSchema(StudyDesignSchema, { defs: false })),
     ).toMatchInlineSnapshot(
-      `"d9d7b9e3745ac6bca872328424f48294c8a2ded34e122a7fac029055a68c145b"`,
+      `"64c811edca20fbb1f12e301e39493ce513af732a7948afa74b1ff96e1f35e2ee"`,
     );
   });
 });

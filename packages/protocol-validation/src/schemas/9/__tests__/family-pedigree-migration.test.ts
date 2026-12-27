@@ -132,7 +132,7 @@ const schema8Pedigree = (extra: Fields = {}): Fields => ({
         id: 'intro-image',
         type: 'asset',
         content: 'family-image',
-        description: 'A drawn family tree',
+        description: 'A drawn pedigree',
       },
     ],
   },
@@ -571,7 +571,7 @@ describe('v8 to v9 Family Pedigree migration', () => {
         type: 'Information',
         label: 'Your family (introduction)',
         content: en(
-          '# Introduction\n\nWe will draw your *family*.\n\n![A drawn family tree](asset:family-image)',
+          '# Introduction\n\nWe will draw your *family*.\n\n![A drawn pedigree](asset:family-image)',
         ),
       });
       expect(pedigreeOf(migrated)).not.toHaveProperty('introScreen');

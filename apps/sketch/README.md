@@ -265,7 +265,7 @@ tell users that what they type is stored.
 - **Geospatial works at country level only**, with a bundled 212 KB world map
   and the testing Mapbox token, which does not work on Fresco deployments and
   must be replaced there.
-- **Family trees get their own node type.** A Family Pedigree creates its
+- **Pedigrees get their own node type.** A Family Pedigree creates its
   relatives, the participant among them, and one "Family relationship" edge
   type; Sketch writes the structural attributes (sex assigned at birth,
   gender identity when asked, the participant marker, relatives not recorded)

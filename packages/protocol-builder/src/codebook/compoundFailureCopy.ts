@@ -51,7 +51,7 @@ const messages = defineMessages({
     defaultMessage:
       'A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.',
     description:
-      'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another.',
+      'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a pedigree; directed and undirected say whether edges of the type go from one node to another.',
   },
   endpointRulesLeaveStageWithoutWork: {
     id: 'protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork',

@@ -21,7 +21,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.sourceTitle',
     defaultMessage: 'Pedigree source',
     description:
-      'Heading of the section where a researcher chooses which earlier step of the interview collected the family this step draws on. A pedigree is a family tree.',
+      'Heading of the section where a researcher chooses which earlier step of the interview collected the family this step draws on. A pedigree is a diagram that shows how the members of a family are related and which conditions they have.',
   },
   sourceLabel: {
     id: 'protocolBuilder.narrativePedigree.sourceLabel',
@@ -46,14 +46,14 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.sourceEmptyTitle',
     defaultMessage: 'No pedigree to read',
     description:
-      'Heading of the notice shown above the source-stage control when the interview holds no family tree this stage could draw. The control itself stays on screen, disabled.',
+      'Heading of the notice shown above the source-stage control when the interview has no pedigree that this stage could draw. The control itself stays on screen, disabled.',
   },
   sourceEmptyMessage: {
     id: 'protocolBuilder.narrativePedigree.sourceEmptyMessage',
     defaultMessage:
       'This interview has no Family Pedigree stage before this one. Add one, or move this stage later, before configuring it.',
     description:
-      'Body of the notice shown above the source-stage control when nothing in the interview qualifies; the control itself stays on screen, disabled. "Family Pedigree" names the kind of interview step that collects a family tree.',
+      'Body of the notice shown above the source-stage control when nothing in the interview qualifies; the control itself stays on screen, disabled. "Family Pedigree" names the kind of interview step in which the participant draws a pedigree.',
   },
   sourceProblemTitle: {
     id: 'protocolBuilder.narrativePedigree.sourceProblemTitle',
@@ -79,7 +79,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       'The stage this one reads is no longer a Family Pedigree, so there is no family for it to visualize. Choose a Family Pedigree stage instead.',
     description:
-      'Shown when the stage this one draws its family from has been changed to a different kind of interview step, so it no longer collects a family tree.',
+      'Shown when the stage this one draws its family from has been changed to a different kind of interview step, so the participant no longer draws a pedigree in it.',
   },
   sourceAfterThisStage: {
     id: 'protocolBuilder.narrativePedigree.sourceAfterThisStage',
@@ -114,7 +114,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseasesTitle',
     defaultMessage: 'Disease mappings',
     description:
-      'Heading of the section listing the conditions this step of the interview draws onto the family tree.',
+      'Heading of the section listing the conditions this step of the interview draws onto the pedigree.',
   },
   diseasesWaitingDescription: {
     id: 'protocolBuilder.narrativePedigree.diseasesWaitingDescription',
@@ -158,7 +158,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseaseNoun',
     defaultMessage: 'disease',
     description:
-      'What one row of the disease list is called inside things said ABOUT it — "Edit disease", "Delete this disease?" — so it is lower case and singular. A disease here is a condition the stage draws on the family tree.',
+      'What one row of the disease list is called inside things said ABOUT it — "Edit disease", "Delete this disease?" — so it is lower case and singular. A disease here is a condition the stage draws on the pedigree.',
   },
   diseasesEmptyState: {
     id: 'protocolBuilder.narrativePedigree.diseasesEmptyState',
@@ -206,7 +206,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       'Another disease already uses this name. Give this one a name participants can tell apart.',
     description:
-      'Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the family tree, so two the same are indistinguishable on screen.',
+      'Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the pedigree, so two the same are indistinguishable on screen.',
   },
 
   // ── One disease: name, colour, attribute, inheritance ─────────────────────
@@ -214,14 +214,14 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseaseAppearanceTitle',
     defaultMessage: 'Label and color',
     description:
-      'Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the family tree.',
+      'Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the pedigree.',
   },
   diseaseAppearanceDescription: {
     id: 'protocolBuilder.narrativePedigree.diseaseAppearanceDescription',
     defaultMessage:
       'Choose how this disease is shown on the pedigree and in its key.',
     description:
-      'Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the family tree.',
+      'Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the pedigree.',
   },
   diseaseAffectedTitle: {
     id: 'protocolBuilder.narrativePedigree.diseaseAffectedTitle',
@@ -247,7 +247,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       "Shown to the participant in the pedigree's key, so it should be a name they recognize.",
     description:
-      'Guidance under the disease-name field. The key is the legend drawn beside the family tree, naming what each colour means.',
+      'Guidance under the disease-name field. The key is the legend drawn beside the pedigree, naming what each colour means.',
   },
   diseaseNamePlaceholder: {
     id: 'protocolBuilder.narrativePedigree.diseaseNamePlaceholder',
@@ -265,13 +265,13 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseaseColorLabel',
     defaultMessage: 'Color',
     description:
-      'Label of the control choosing which colour one condition is drawn in on the family tree.',
+      'Label of the control choosing which colour one condition is drawn in on the pedigree.',
   },
   diseaseColorHint: {
     id: 'protocolBuilder.narrativePedigree.diseaseColorHint',
     defaultMessage: 'Select a color for this disease.',
     description:
-      'Guidance under the disease-colour control. A pedigree is a family tree.',
+      'Guidance under the disease-colour control. The colour marks the disease on the pedigree, which is a diagram that shows how the members of a family are related and which conditions they have.',
   },
   diseaseColorRequired: {
     id: 'protocolBuilder.narrativePedigree.diseaseColorRequired',
@@ -398,7 +398,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.inheritanceMultifactorial',
     defaultMessage: 'Multifactorial',
     description:
-      'One choice in the inheritance-pattern list: a condition arising from several genes and the environment together, so nothing can be inferred from the family tree alone.',
+      'One choice in the inheritance-pattern list: a condition arising from several genes and the environment together, so nothing can be inferred from the pedigree alone.',
   },
   inheritanceUnknown: {
     id: 'protocolBuilder.narrativePedigree.inheritanceUnknown',
@@ -412,27 +412,27 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.atRiskTitle',
     defaultMessage: 'At-risk statuses',
     description:
-      'Heading of the section deciding whether the family tree also marks people who MIGHT develop or carry a condition, as well as those recorded as having it.',
+      'Heading of the section deciding whether the pedigree also marks people who MIGHT develop or carry a condition, as well as those recorded as having it.',
   },
   atRiskFieldLabel: {
     id: 'protocolBuilder.narrativePedigree.atRiskFieldLabel',
     defaultMessage: 'Show possible (at-risk) statuses',
     description:
-      'Label of the switch turning inferred risk on. The bracketed words name what these are called on the family tree itself.',
+      'Label of the switch turning inferred risk on. The bracketed words name what these are called on the pedigree itself.',
   },
   atRiskFieldHint: {
     id: 'protocolBuilder.narrativePedigree.atRiskFieldHint',
     defaultMessage:
       'Optionally show <strong>possible</strong> (at-risk) statuses alongside the certain ones, inferred from family structure and inheritance patterns.',
     description:
-      'Guidance under the at-risk switch, saying what turning it on adds to the family tree. The <strong> tag marks the word separating an inferred status from a recorded one.',
+      'Guidance under the at-risk switch, saying what turning it on adds to the pedigree. The <strong> tag marks the word separating an inferred status from a recorded one.',
   },
   atRiskMeaning: {
     id: 'protocolBuilder.narrativePedigree.atRiskMeaning',
     defaultMessage:
       'When this is on, the pedigree also shows a person who <em>may develop</em> a condition or <em>may carry</em> it. These are drawn as the usual status symbol with a question mark (“?”) added. A solid, filled symbol always means a clinically <em>affected</em> individual (per Bennett et al., 2022 nomenclature), so at-risk relatives always appear as unfilled symbols marked with a “?”.',
     description:
-      'First paragraph of the prose explaining at-risk statuses to a researcher. The <em> tags mark the three phrases drawn from standard pedigree nomenclature; the quoted question mark is the symbol drawn on the family tree, so it stays a question mark whatever quotation marks the language uses around it. The bracketed citation names the published nomenclature and is not translated.',
+      'First paragraph of the prose explaining at-risk statuses to a researcher. The <em> tags mark the three phrases drawn from standard pedigree nomenclature; the quoted question mark is the symbol drawn on the pedigree, so it stays a question mark whatever quotation marks the language uses around it. The bracketed citation names the published nomenclature and is not translated.',
   },
   atRiskHowHeading: {
     id: 'protocolBuilder.narrativePedigree.atRiskHowHeading',
@@ -465,7 +465,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       'At-risk symbols are a strong visual signal that can be read as established fact rather than inferred risk. They are intended for <strong>clinician-directed use</strong>, where the result is interpreted in context. Standard pedigree nomenclature (Bennett et al., 2022) deliberately does not encode probabilistic risk, so leave this off unless a clinician is guiding interpretation.',
     description:
-      'The argument for leaving inferred risk off. The <strong> tag marks the condition under which showing it is appropriate: a clinician deciding to, and reading the result. "Standard pedigree nomenclature" is the published convention for drawing family trees in clinical genetics, and the bracketed citation naming it is not translated.',
+      'The argument for leaving inferred risk off. The <strong> tag marks the condition under which showing it is appropriate: a clinician deciding to, and reading the result. "Standard pedigree nomenclature" is the published convention for drawing pedigrees in clinical genetics, and the bracketed citation naming it is not translated.',
   },
 
   // ── The source picker's own refusal ───────────────────────────────────────
@@ -473,7 +473,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.sourceGoneTitle',
     defaultMessage: 'That pedigree is no longer available',
     description:
-      'Title of the message shown when a researcher agrees to change which family tree this step draws, and the stage they picked stopped being one this control offers while the question was open — a collaborator deleted it, changed what kind of step it is, or moved it later in the interview. The change is refused.',
+      'Title of the message shown when a researcher agrees to change which pedigree this step draws, and the stage they picked stopped being one this control offers while the question was open — a collaborator deleted it, changed what kind of step it is, or moved it later in the interview. The change is refused.',
   },
   sourceGone: {
     id: 'protocolBuilder.narrativePedigree.sourceGone',

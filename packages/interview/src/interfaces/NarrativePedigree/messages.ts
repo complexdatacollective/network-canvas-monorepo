@@ -5,7 +5,7 @@ export const messages = defineMessages({
     id: 'interview.narrativePedigree.keyHeading',
     defaultMessage: 'Key',
     description:
-      'Heading over the key that explains the symbols drawn on the family tree for the chosen condition.',
+      'Heading over the key that explains the symbols drawn on the pedigree for the chosen condition.',
   },
   keyHasCondition: {
     id: 'interview.narrativePedigree.keyHasCondition',
@@ -47,6 +47,6 @@ export const messages = defineMessages({
     id: 'interview.narrativePedigree.clearFocus',
     defaultMessage: 'Clear focus',
     description:
-      'Accessible name and tooltip of the button that stops focusing the family tree on one person.',
+      'Accessible name and tooltip of the button that stops focusing the pedigree on one person.',
   },
 });

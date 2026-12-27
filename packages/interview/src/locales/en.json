@@ -1,63 +1,63 @@
 {
   "interview.familyPedigree.connectHint": {
     "defaultMessage": "Select a person, then select another to connect them.",
-    "description": "Shown over the family tree while the Connect tool is chosen, telling the participant how to join two people already in the tree."
+    "description": "Shown over the pedigree while the Connect tool is chosen, telling the participant how to join two people already in the pedigree."
   },
   "interview.familyPedigree.connectTool": {
     "defaultMessage": "Connect",
-    "description": "Name of the family tree toolbar tool that joins two people already in the tree with a relationship. Shown as the tool’s tooltip heading and read as its accessible name."
+    "description": "Name of the pedigree toolbar tool that joins two people already in the pedigree with a relationship. Shown as the tool’s tooltip heading and read as its accessible name."
   },
   "interview.familyPedigree.connectToolDescription": {
     "defaultMessage": "Select two family members to connect them and say how they are related.",
-    "description": "Tooltip text, under the heading “Connect” (or the stage’s own name for it), of the family tree toolbar tool that joins two people already in the tree: the participant selects one, then another, then chooses how they are related, such as parent or partner. Read by participants."
+    "description": "Tooltip text, under the heading “Connect” (or the stage’s own name for it), of the pedigree toolbar tool that joins two people already in the pedigree: the participant selects one, then another, then chooses how they are related, such as parent or partner. Read by participants."
   },
   "interview.familyPedigree.disconnectHint": {
     "defaultMessage": "Select a person, then select someone they are connected to, to remove that connection.",
-    "description": "Shown over the family tree while the Disconnect tool is chosen, telling the participant how to remove a relationship line."
+    "description": "Shown over the pedigree while the Disconnect tool is chosen, telling the participant how to remove a relationship line."
   },
   "interview.familyPedigree.disconnectTool": {
     "defaultMessage": "Disconnect",
-    "description": "Name of the family tree toolbar tool that removes a relationship line between two people. Shown as the tool’s tooltip heading and read as its accessible name."
+    "description": "Name of the pedigree toolbar tool that removes a relationship line between two people. Shown as the tool’s tooltip heading and read as its accessible name."
   },
   "interview.familyPedigree.disconnectToolDescription": {
     "defaultMessage": "Select two connected family members to remove the connection between them.",
-    "description": "Tooltip text, under the heading “Disconnect” (or the stage’s own name for it), of the family tree toolbar tool that removes a relationship line: the participant selects one person, then someone they are connected to, and confirms. Read by participants."
+    "description": "Tooltip text, under the heading “Disconnect” (or the stage’s own name for it), of the pedigree toolbar tool that removes a relationship line: the participant selects one person, then someone they are connected to, and confirms. Read by participants."
   },
   "interview.familyPedigree.framingChoiceDescription": {
     "defaultMessage": "Choose the words you would like us to use for the people in your family. You can change this at any time.",
-    "description": "Explanation under the question asking which set of words for relatives the family tree should use."
+    "description": "Explanation under the question asking which set of words for relatives the pedigree should use."
   },
   "interview.familyPedigree.framingChoiceTitle": {
     "defaultMessage": "How should we describe your family?",
     "description": "Question over the choice between sets of words for relatives, such as mother and father, or egg parent and sperm parent."
   },
   "interview.familyPedigree.framingControlDescription": {
-    "defaultMessage": "Choose the relationship words your family tree uses for your relatives.",
-    "description": "Tooltip text, under the heading “Wording” (or the stage’s own name for it), of the family tree toolbar button that opens a choice between sets of words for relatives, such as mother and father, or egg parent and sperm parent. Read by participants."
+    "defaultMessage": "Choose the relationship words that your pedigree uses for your relatives.",
+    "description": "Tooltip text, under the heading “Wording” (or the stage’s own name for it), of the pedigree toolbar button that opens a choice between sets of words for relatives, such as mother and father, or egg parent and sperm parent. Read by participants."
   },
   "interview.familyPedigree.framingControlLabel": {
     "defaultMessage": "Wording",
-    "description": "Name of the family tree toolbar button that opens a choice between sets of words for relatives, such as mother and father, or egg parent and sperm parent. Shown as its tooltip heading and read as its accessible name."
+    "description": "Name of the pedigree toolbar button that opens a choice between sets of words for relatives, such as mother and father, or egg parent and sperm parent. Shown as its tooltip heading and read as its accessible name."
   },
   "interview.familyPedigree.pointerTool": {
     "defaultMessage": "Add and edit",
-    "description": "Name of the family tree toolbar tool that is chosen by default: with it, selecting a family member opens their details, and buttons beside them add a parent, sibling, partner or child. Shown as the tool’s tooltip heading and read as its accessible name."
+    "description": "Name of the pedigree toolbar tool that is chosen by default: with it, selecting a family member opens their details, and buttons beside them add a parent, sibling, partner or child. Shown as the tool’s tooltip heading and read as its accessible name."
   },
   "interview.familyPedigree.pointerToolDescription": {
     "defaultMessage": "Select a family member to edit their details or add their relatives.",
-    "description": "Tooltip text, under the heading “Add and edit” (or the stage’s own name for it), of the family tree toolbar tool that is chosen by default: with it, selecting a family member opens their details, and buttons beside them add a parent, sibling, partner or child. Read by participants."
+    "description": "Tooltip text, under the heading “Add and edit” (or the stage’s own name for it), of the pedigree toolbar tool that is chosen by default: with it, selecting a family member opens their details, and buttons beside them add a parent, sibling, partner or child. Read by participants."
   },
   "interview.familyPedigree.redoDescription": {
     "defaultMessage": "Bring back the change you undid.",
-    "description": "Tooltip text, under the heading “Redo”, of the family tree toolbar button that makes again a change to the family tree that Undo reversed. Read by participants."
+    "description": "Tooltip text, under the heading “Redo”, of the pedigree toolbar button that makes again a change to the pedigree that Undo reversed. Read by participants."
   },
   "interview.familyPedigree.showWholeFamily": {
     "defaultMessage": "Show the whole family",
-    "description": "Accessible name of the toolbar icon button that zooms and moves the family tree so everyone in it fits on screen. Also the heading of the button’s tooltip."
+    "description": "Accessible name of the toolbar icon button that zooms and moves the pedigree so everyone in it fits on screen. Also the heading of the button’s tooltip."
   },
   "interview.familyPedigree.showWholeFamilyDescription": {
-    "defaultMessage": "Fit your whole family tree on the screen.",
-    "description": "Tooltip text, under the heading “Show the whole family”, of the toolbar icon button that zooms and moves the family tree so everyone in it fits on screen. Read by participants."
+    "defaultMessage": "Fit your whole pedigree on the screen.",
+    "description": "Tooltip text, under the heading “Show the whole family”, of the toolbar icon button that zooms and moves the pedigree so everyone in it fits on screen. Read by participants."
   },
   "interview.familyPedigree.skipStep": {
     "defaultMessage": "Skip",
@@ -65,19 +65,19 @@
   },
   "interview.familyPedigree.trackerAllDetails": {
     "defaultMessage": "Add required details for all family members",
-    "description": "An item at the end of the family tree’s progress list, read by the participant, standing for the details the researcher requires of every person in the family (such as sex assigned at birth). It is shown while nobody already in the family is missing any, as a plain item while other relatives still have to be added, and ticked and struck through once nothing else is needed. While some are missing, the list instead names each person whose details are missing."
+    "description": "An item at the end of the pedigree’s progress list, read by the participant, standing for the details the researcher requires of every person in the family (such as sex assigned at birth). It is shown while nobody already in the family is missing any, as a plain item while other relatives still have to be added, and ticked and struck through once nothing else is needed. While some are missing, the list instead names each person whose details are missing."
   },
   "interview.familyPedigree.undoDescription": {
-    "defaultMessage": "Undo your last change to your family tree.",
-    "description": "Tooltip text, under the heading “Undo”, of the family tree toolbar button that reverses the most recent change: adding, editing or removing a family member, connecting or disconnecting two people, or selecting someone for a question. Read by participants."
+    "defaultMessage": "Undo your last change to your pedigree.",
+    "description": "Tooltip text, under the heading “Undo”, of the pedigree toolbar button that reverses the most recent change: adding, editing or removing a family member, connecting or disconnecting two people, or selecting someone for a question. Read by participants."
   },
   "interview.familyPedigree.zoomInDescription": {
-    "defaultMessage": "Make your family tree bigger, to see part of it more closely.",
-    "description": "Tooltip text, under the heading “Zoom in”, of the family tree toolbar button that increases magnification. Read by participants."
+    "defaultMessage": "Make your pedigree bigger, to see part of it more closely.",
+    "description": "Tooltip text, under the heading “Zoom in”, of the pedigree toolbar button that increases magnification. Read by participants."
   },
   "interview.familyPedigree.zoomOutDescription": {
-    "defaultMessage": "Make your family tree smaller, to see more of it at once.",
-    "description": "Tooltip text, under the heading “Zoom out”, of the family tree toolbar button that decreases magnification. Read by participants."
+    "defaultMessage": "Make your pedigree smaller, to see more of it at once.",
+    "description": "Tooltip text, under the heading “Zoom out”, of the pedigree toolbar button that decreases magnification. Read by participants."
   },
   "interview.interfaceText.buttons.cancel": {
     "defaultMessage": "Cancel",
@@ -305,15 +305,15 @@
   },
   "interview.interfaces.zoomIn": {
     "defaultMessage": "Zoom in",
-    "description": "Name of the family tree toolbar button that increases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case."
+    "description": "Name of the pedigree toolbar button that increases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case."
   },
   "interview.interfaces.zoomOut": {
     "defaultMessage": "Zoom out",
-    "description": "Name of the family tree toolbar button that decreases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case."
+    "description": "Name of the pedigree toolbar button that decreases magnification, on the Family Pedigree and Narrative Pedigree stages, shown in its tooltip. Sentence case."
   },
   "interview.narrativePedigree.clearFocus": {
     "defaultMessage": "Clear focus",
-    "description": "Accessible name and tooltip of the button that stops focusing the family tree on one person."
+    "description": "Accessible name and tooltip of the button that stops focusing the pedigree on one person."
   },
   "interview.narrativePedigree.keyCarries": {
     "defaultMessage": "Carries this condition",
@@ -325,7 +325,7 @@
   },
   "interview.narrativePedigree.keyHeading": {
     "defaultMessage": "Key",
-    "description": "Heading over the key that explains the symbols drawn on the family tree for the chosen condition."
+    "description": "Heading over the key that explains the symbols drawn on the pedigree for the chosen condition."
   },
   "interview.narrativePedigree.keyMayCarry": {
     "defaultMessage": "May carry this condition",
@@ -528,8 +528,8 @@
     "description": "The option that none of the parents offered carried the pregnancy, or the participant does not know."
   },
   "interview.stageWording.familyPedigree.wording.changeWouldCutOff": {
-    "defaultMessage": "{count, plural, one {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.}}",
-    "description": "The notice shown when a change made in the panel, or a connection, would leave people outside the family tree, so is not made."
+    "defaultMessage": "{count, plural, one {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.}}",
+    "description": "The notice shown when a change made in the panel, or a connection, would leave people outside the pedigree, so is not made."
   },
   "interview.stageWording.familyPedigree.wording.childKindAdoptive": {
     "defaultMessage": "An adopted child",
@@ -568,7 +568,7 @@
     "description": "The heading of the menu shown after two people are selected to connect."
   },
   "interview.stageWording.familyPedigree.wording.disconnectConfirmDescription": {
-    "defaultMessage": "Both people stay in your family tree. Only the connection between them is removed.",
+    "defaultMessage": "Both people stay in your pedigree. Only the connection between them is removed.",
     "description": "The explanation shown before removing the connection between two people."
   },
   "interview.stageWording.familyPedigree.wording.disconnectConfirmTitle": {
@@ -580,8 +580,8 @@
     "description": "The notice shown when the connection between an unnamed parent and their child cannot be removed, because the unnamed parent holds the place of a parent not yet added."
   },
   "interview.stageWording.familyPedigree.wording.disconnectWouldCutOff": {
-    "defaultMessage": "{count, plural, one {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.}}",
-    "description": "The notice shown when removing a connection would leave people outside the family tree."
+    "defaultMessage": "{count, plural, one {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.}}",
+    "description": "The notice shown when removing a connection would leave people outside the pedigree."
   },
   "interview.stageWording.familyPedigree.wording.genderIdentityLabel": {
     "defaultMessage": "Gender identity",
@@ -613,7 +613,7 @@
   },
   "interview.stageWording.familyPedigree.wording.otherParentUnknown": {
     "defaultMessage": "Someone not shown yet",
-    "description": "The option that the child's other parent is not in the family tree yet."
+    "description": "The option that the child's other parent is not in the pedigree yet."
   },
   "interview.stageWording.familyPedigree.wording.panelTitle": {
     "defaultMessage": "{relation, select, edit {{isYou, select, true {About you} other {About {name}}}} parent {{isYou, select, true {Add your parent} other {Add a parent of {name}}}} sibling {{isYou, select, true {Add your sibling} other {Add a sibling of {name}}}} partner {{isYou, select, true {Add your partner} other {Add a partner of {name}}}} other {{isYou, select, true {Add your child} other {Add a child of {name}}}}}",
@@ -640,7 +640,7 @@
     "description": "The question asking whether a new parent is, or was, the partner of a parent already in the family."
   },
   "interview.stageWording.familyPedigree.wording.placeholderParentsNote": {
-    "defaultMessage": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so the family tree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.}}}}",
+    "defaultMessage": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so that the pedigree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so that the pedigree can show these siblings together.}}}}",
     "description": "The note shown when adding a sibling to someone who has no parents recorded yet."
   },
   "interview.stageWording.familyPedigree.wording.relativeTerm": {
@@ -648,7 +648,7 @@
     "description": "The kinship word for a family member whose name is not known."
   },
   "interview.stageWording.familyPedigree.wording.removeConfirmDescription": {
-    "defaultMessage": "{hasOthers, select, true {They will be removed from your family tree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your family tree, along with their connections to other people.}}",
+    "defaultMessage": "{hasOthers, select, true {They will be removed from your pedigree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your pedigree, along with their connections to other people.}}",
     "description": "The explanation shown before removing a family member, naming anyone who would be removed with them."
   },
   "interview.stageWording.familyPedigree.wording.removeConfirmTitle": {
@@ -777,7 +777,7 @@
   },
   "interview.stageWording.familyPedigree.wording.you": {
     "defaultMessage": "You",
-    "description": "The label shown inside the participant's own symbol in the family tree."
+    "description": "The label shown inside the participant's own symbol in the pedigree."
   },
   "interview.stageWording.familyPedigree.wording.zygosityFraternal": {
     "defaultMessage": "No, fraternal (non-identical)",

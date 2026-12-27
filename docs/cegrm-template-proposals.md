@@ -93,7 +93,7 @@ These came out of reading the schemas and runtime, and each one changed a design
 
 1. **One `person` node type carries both kin and non-kin.** `FamilyPedigree` writes its committed
    membership into stage metadata, and `NarrativePedigree` scopes to that list — so friends added
-   later never pollute the family tree. This only holds once the pedigree is **finalised**; before
+   later never pollute the pedigree. This only holds once the pedigree is **finalised**; before
    that, every same-typed node is swept in.
 2. **A `Sociogram` prompt cannot both create edges and highlight an attribute.** The schema rejects
    it outright. Ties and each domain therefore need their own prompt.

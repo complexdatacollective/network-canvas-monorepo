@@ -42,7 +42,7 @@ import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
  *
  * The friends and colleagues are nominated on a later stage and tied to the
  * family only by "knows" ties, never family relationships, so the Narrative
- * Pedigree leaves them off the family tree.
+ * Pedigree leaves them off the pedigree.
  */
 export function buildCegrmInterview(seed: number, recordedOnly = false) {
   const si = new SyntheticInterview(seed);
@@ -85,7 +85,7 @@ export function buildCegrmInterview(seed: number, recordedOnly = false) {
     title: 'Your family and support network',
     text:
       'This session builds a Colored Eco-Genetic Relationship Map. First we ' +
-      'confirm your family tree and who has had cancer. Then we add the friends ' +
+      'confirm your pedigree and who has had cancer. Then we add the friends ' +
       'and others who matter to you, and record who you share information, help ' +
       'and feelings with, and who helps the wider family talk about its health.',
   });
@@ -187,7 +187,7 @@ export function buildCegrmInterview(seed: number, recordedOnly = false) {
 
   // --- Stage 4: narrative pedigree (the cancer pathway), shown last -----------
   // Shows the participant's family only, so the friends and colleagues added
-  // since do not appear on the family tree.
+  // since do not appear on the pedigree.
   si.addStage('NarrativePedigree', {
     label: recordedOnly ? 'Family health history' : 'Hereditary cancer risk',
     sourceStageId: fpStage.id,
@@ -552,7 +552,7 @@ export const HereditaryCancerRisk: Story = {
       canvas.getByRole('button', { name: 'Clear focus' }),
     ).toBeVisible();
     // The friends and colleagues share the family's node type, but are not
-    // family, so they are not on the family tree.
+    // family, so they are not on the pedigree.
     for (const name of ['Tom', 'Priya', 'Beth']) {
       await expect(
         canvas.queryByRole('button', { name: `Focus on ${name}` }),

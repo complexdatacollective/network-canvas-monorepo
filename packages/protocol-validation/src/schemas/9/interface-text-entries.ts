@@ -372,7 +372,7 @@ export const VALIDATION_INTERFACE_TEXT = {
   },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
-/** The family tree view controls both pedigree stages show. */
+/** The pedigree view controls that both pedigree stages show. */
 export const FAMILY_TREE_VIEW_INTERFACE_TEXT = {
   zoomOutDescription: {
     ids: ['interview.familyPedigree.zoomOutDescription'],

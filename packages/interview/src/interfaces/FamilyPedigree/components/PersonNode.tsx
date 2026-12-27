@@ -200,7 +200,7 @@ export default function PersonNode({
         <span
           aria-hidden
           data-missing-details-badge
-          // oxlint-disable-next-line tailwindcss/enforce-logical -- a family tree is drawn the same way in every language, and so is what marks its symbols
+          // oxlint-disable-next-line tailwindcss/enforce-logical -- a pedigree is drawn the same way in every language, and so is what marks its symbols
           className="bg-warning text-warning-contrast elevation-low absolute top-0 right-0 flex size-8 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
         >
           <TriangleAlert className="size-5" aria-hidden />

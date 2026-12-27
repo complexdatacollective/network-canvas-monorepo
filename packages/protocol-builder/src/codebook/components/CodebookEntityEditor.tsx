@@ -287,7 +287,7 @@ const codebookEntityMessages = defineMessages({
     defaultMessage:
       'A Family Pedigree stage uses this edge type, so it must stay undirected.',
     description:
-      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree.',
+      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a pedigree.',
   },
   directionLockedInStageEdit: {
     id: 'protocolBuilder.codebookEntity.directionLockedInStageEdit',

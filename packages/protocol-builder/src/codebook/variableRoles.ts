@@ -66,7 +66,7 @@ const stageManagedOptionsMessages = defineMessages({
     defaultMessage:
       '{count, plural, one {These options are managed by the {stageLabels} stage, which decides the kinship words each one takes. Edit them there.} other {These options are managed by the stages {stageLabels}, which decide the kinship words each one takes. Edit them in any of those stages.}}',
     description:
-      'Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer.',
+      'Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a Family Pedigree step uses for each answer.',
   },
 });
 

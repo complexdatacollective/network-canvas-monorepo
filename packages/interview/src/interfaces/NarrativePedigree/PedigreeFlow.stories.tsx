@@ -26,8 +26,8 @@ export function buildPedigreeFlowInterview(seed: number) {
     label: 'Welcome',
     title: 'Your family health history',
     text:
-      'This short walk-through has two parts. First you will build your family ' +
-      'tree, adding relatives and noting any conditions that run in the family. ' +
+      'This short walk-through has two parts. First you will build your ' +
+      'pedigree, adding relatives and noting any conditions that run in the family. ' +
       'Then you will explore how those conditions may be inherited across the ' +
       'generations. Use Next to begin, and Back at any time to make changes.',
   });

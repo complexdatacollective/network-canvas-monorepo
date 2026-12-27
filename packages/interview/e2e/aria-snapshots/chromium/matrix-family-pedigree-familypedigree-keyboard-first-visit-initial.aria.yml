@@ -1,6 +1,6 @@
 - main:
   - heading "Before your family" [level=1]
-  - paragraph: Your family tree is next.
+  - paragraph: Your pedigree is next.
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

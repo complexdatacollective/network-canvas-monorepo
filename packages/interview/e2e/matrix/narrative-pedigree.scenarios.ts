@@ -62,7 +62,7 @@ function scaffoldPedigree(conditions: string[]): PedigreeScaffold {
     subject: { entity: 'node', types: [people.id] },
     framing: 'gamete',
     askGenderIdentity: false,
-    prompt: 'Build the family tree.',
+    prompt: 'Build the pedigree.',
     // Each condition's attribute takes the builder's own `conditionN` name,
     // since a condition's wording is not a valid variable name.
     nominationPrompts: conditions.map((condition) => ({

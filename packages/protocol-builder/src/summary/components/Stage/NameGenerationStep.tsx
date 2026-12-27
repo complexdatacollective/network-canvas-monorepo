@@ -16,13 +16,13 @@ const messages = defineMessages({
     id: 'protocolBuilder.protocolSummary.stage.nameGenerationStep.nameGenerationStepInstructions',
     defaultMessage: 'Name Generation Step Instructions',
     description:
-      'Sub-heading in the printable protocol summary of a family tree census stage, above the instructions shown to participants for its name generation step.',
+      'Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the instructions shown to participants for its name generation step.',
   },
   formFields: {
     id: 'protocolBuilder.protocolSummary.stage.nameGenerationStep.formFields',
     defaultMessage: 'Form Fields',
     description:
-      'Sub-heading in the printable protocol summary of a family tree census stage, above the table of form fields in its name generation step.',
+      'Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the table of form fields in its name generation step.',
   },
 });
 
