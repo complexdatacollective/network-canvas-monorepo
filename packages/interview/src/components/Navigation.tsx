@@ -344,7 +344,8 @@ const Navigation = ({
       // continue, with a glow that reaches past the toolbar.
       variant="default"
       className={cx(
-        pulseNext && 'bg-success ui-enabled:hover:bg-success outline-success',
+        pulseNext &&
+          'bg-success text-success-contrast ui-enabled:hover:bg-success outline-success',
         pulseNext && !shouldReduceMotion && 'animate-pulse-glow',
       )}
       onClick={moveForward}

@@ -42,18 +42,6 @@ export const RECORDED_RATIOS: RecordedRatio[] = [
   // ---- studio.css ---------------------------------------------------------
   {
     file: 'studio',
-    quote: 'white on neat sea green (2.28:1) in its light block',
-    ratio: 2.28,
-    measurements: [
-      {
-        scope: 'default-light',
-        fg: 'var(--success-contrast)',
-        bg: 'var(--success)',
-      },
-    ],
-  },
-  {
-    file: 'studio',
     quote: '(4.41:1). `--selected` clears the ground',
     ratio: 4.41,
     measurements: [
@@ -560,6 +548,26 @@ export const RECORDED_RATIOS: RecordedRatio[] = [
         scope: 'interview',
         fg: 'var(--destructive-strong)',
         bg: 'var(--surface-accent-1)',
+      },
+    ],
+  },
+  {
+    file: 'default',
+    quote: 'white on it is 2.28:1',
+    ratio: 2.28,
+    measurements: [
+      { scope: 'default-light', fg: WHITE, bg: 'oklch(var(--sea-green))' },
+    ],
+  },
+  {
+    file: 'default',
+    quote: 'Darker, it is 5.62:1',
+    ratio: 5.62,
+    measurements: [
+      {
+        scope: 'default-light',
+        fg: 'var(--success-contrast)',
+        bg: 'var(--success)',
       },
     ],
   },

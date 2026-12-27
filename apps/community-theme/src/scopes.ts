@@ -9,15 +9,12 @@ import { buildScopes, Scope } from '@codaco/tailwind-config/theme-colors';
 const DARK_LINK = 'oklch(from var(--accent) calc(l + 0.2) c h)';
 
 /**
- * The design system's default theme sets white on its success green in both
- * modes (2.3:1 and 2.1:1) and on its dark-mode red (3.85:1), pairs its own
- * contrast test records as known failures (tooling/tailwind). The forum puts
- * labels on both, as Discourse's success and danger buttons, so it takes the
- * corrections the Studio theme made (themes/studio.css): a darker green under
- * white in light mode, and in dark mode the page's own dark colour as the
- * label on the brighter fills.
+ * The design system's default theme sets white on its dark-mode red (3.85:1), a
+ * pair its own contrast test records as a known failure (tooling/tailwind). The
+ * forum puts labels on it, as Discourse's danger buttons, so it takes the
+ * correction the Studio theme made (themes/studio.css): in dark mode, the
+ * page's own dark colour as the label on the brighter fill.
  */
-const LIGHT_SUCCESS = 'oklch(from oklch(var(--sea-green)) calc(l - 0.24) c h)';
 const DARK_INK = 'var(--background)';
 
 /**
@@ -29,11 +26,7 @@ const DARK_INK = 'var(--background)';
 export function forumScopes() {
   const scopes = buildScopes();
   return {
-    light: new Scope(
-      'forum-light',
-      [new Map([['--success', LIGHT_SUCCESS]])],
-      scopes['default-light'],
-    ),
+    light: scopes['default-light'],
     dark: new Scope(
       'forum-dark',
       [
@@ -44,7 +37,6 @@ export function forumScopes() {
           ['--surface-link', 'var(--link)'],
           ['--surface-accent-link', 'var(--link)'],
           ['--destructive-contrast', DARK_INK],
-          ['--success-contrast', DARK_INK],
         ]),
       ],
       scopes['default-dark'],

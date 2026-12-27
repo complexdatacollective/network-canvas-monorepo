@@ -227,10 +227,9 @@ const NodeForm = (props: NodeFormProps) => {
             className={cx(
               actionCircleClass,
               clusterActionCircleClass,
-              'relative aspect-square transition-[background-color,filter] duration-300',
+              'bg-primary text-primary-contrast relative aspect-square transition-[background-color,filter] duration-300',
               disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
             )}
-            style={{ backgroundColor: 'var(--primary)' }}
           >
             <motion.div className="flex h-full items-center justify-center">
               {isInterviewerIconName(icon) && (

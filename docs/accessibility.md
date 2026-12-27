@@ -82,10 +82,10 @@ projects still report violations without failing (`a11y.test: 'todo'`), and the
 end-to-end suites do not yet scan pages with axe. #1318 turns all of them into
 blocking checks.
 
-Colour contrast is reported but never fails a check. The theme's colour pairs
-that miss AA are a known set, listed as warnings by
-`tooling/tailwind/tests/theme-contrast.test.ts`, and the decision was to keep
-flagging them rather than retune the palette. Storybook configures axe's
+Colour contrast is reported but never fails a story in fresco-ui. The theme's
+colour pairs that still miss AA are a known set, listed as warnings by
+`tooling/tailwind/tests/theme-contrast.test.ts`, which fails when any other pair
+misses AA. Storybook configures axe's
 `color-contrast` rule with `reviewOnFail`, so each failure appears in the a11y
 panel as needing review.
 

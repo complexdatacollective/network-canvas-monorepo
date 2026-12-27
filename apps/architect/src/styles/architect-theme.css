@@ -10,7 +10,8 @@
   :root {
     --background: oklch(var(--platinum));
     --text: oklch(var(--cyber-grape));
-    --primary: oklch(var(--sea-green));
+    /* The darker green that the shared theme uses under white text. */
+    --primary: var(--success);
     --neutral: oklch(var(--platinum));
     --neutral-contrast: oklch(var(--cyber-grape));
     --secondary: oklch(var(--slate-blue));
@@ -42,6 +43,16 @@
     --surface-accent-4: oklch(var(--slate-blue--dark));
     --surface-accent-4-contrast: oklch(var(--white));
     --surface-accent-link: oklch(var(--white));
+    /* Error text. These surfaces are darker than the shared theme's, so the
+       plain red is slightly darker than the fill, and the stronger red of
+       nested surfaces has more of the text color in it. */
+    --surface-destructive: oklch(from var(--destructive) calc(l - 0.02) c h);
+    --destructive-ink: var(--surface-destructive);
+    --destructive-strong: color-mix(
+      in oklch,
+      var(--destructive) 70%,
+      var(--text)
+    );
     --surface-accent-destructive: color-mix(
       in oklch,
       var(--destructive) 8%,

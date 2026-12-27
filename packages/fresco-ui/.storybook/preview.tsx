@@ -136,8 +136,7 @@ export default definePreview({
            * Contrast is reported, never failed. The theme's colour pairs
            * that miss WCAG AA are a known, accepted set (see
            * tooling/tailwind/tests/theme-contrast.test.ts, which lists them
-           * as warnings), and the decision was to keep flagging them rather
-           * than retune the palette. `reviewOnFail` moves a failed contrast
+           * as warnings and fails on any other). `reviewOnFail` moves a failed contrast
            * check into axe's "needs review" results: the a11y panel still
            * shows every one, and only violations fail a story.
            */

@@ -94,9 +94,10 @@
     --neutral: oklch(var(--platinum));
     --neutral-contrast: oklch(var(--charcoal));
 
+    /* The bright green stands out from the dark background, and is too light
+       for white text: the ink on it is dark. */
     --primary: oklch(var(--sea-green));
-
-    --primary-contrast: oklch(var(--white));
+    --primary-contrast: oklch(var(--charcoal));
 
     /* For visual emphasis */
     --accent: oklch(var(--slate-blue));
@@ -161,7 +162,7 @@
     );
 
     --success: oklch(var(--sea-green));
-    --success-contrast: oklch(var(--white));
+    --success-contrast: oklch(var(--charcoal));
 
     --info: oklch(var(--cerulean-blue));
     --info-contrast: oklch(var(--white));

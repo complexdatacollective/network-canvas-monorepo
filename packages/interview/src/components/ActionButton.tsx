@@ -30,7 +30,7 @@ const actionButtonVariants = cva({
 const mainIconVariants = cva({
   base: cx(
     actionCircleClass,
-    'bg-sea-green absolute inset-0 scale-100 text-white',
+    'bg-primary text-primary-contrast absolute inset-0 scale-100',
   ),
   variants: {
     disabled: {

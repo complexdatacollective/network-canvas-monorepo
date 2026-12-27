@@ -146,11 +146,10 @@ palette and the `--nc-*` tokens are built from it, so they agree.
   dark content surface and 3.49:1 on `--surface-2`. The forum lightens it to
   5:1 or more on everything links sit on. The shared contrast test in
   `tooling/tailwind` does not check link colours.
-- **Success and danger labels.** White on the success green (both modes) and
-  on the dark-mode red are known failures of the default theme, which the
-  Studio theme corrects. The forum takes the same corrections for its success
-  and danger buttons: a darker green in light mode, and the dark page colour
-  as the label in dark mode.
+- **Danger labels.** White on the dark-mode red is a known failure of the
+  default theme, which the Studio theme corrects. The forum takes the same
+  correction for its danger buttons: the dark page colour as the label in dark
+  mode.
 
 The tests check every text and link pair, and every label the stylesheets set
 on a fill, in both palettes.

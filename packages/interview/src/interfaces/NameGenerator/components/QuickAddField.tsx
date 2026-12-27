@@ -384,6 +384,7 @@ export default function QuickAddField({
                 actionCircleClass,
                 clusterActionCircleClass,
                 'relative aspect-square transition-[background-color,filter,border-radius,rotate,scale] duration-300',
+                !checked && 'text-primary-contrast',
                 checked && nodeShape !== 'circle' && 'rounded',
                 checked && nodeShape === 'diamond' && 'scale-[0.85] rotate-45',
                 disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',

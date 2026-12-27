@@ -146,7 +146,8 @@ export default function Dialog({
           // Override the primitives (--primary/--primary-contrast) because @theme inline
           // substitutes the --color-* aliases at compile time — consumers like Button read
           // the primitives directly, so an alias override wouldn't propagate.
-          accent === 'success' && '[--primary:var(--success)]',
+          accent === 'success' &&
+            '[--primary-contrast:var(--success-contrast)] [--primary:var(--success)]',
           accent === 'info' && '[--primary:var(--info)]',
           accent === 'destructive' &&
             '[--primary-contrast:var(--destructive-contrast)] [--primary:var(--destructive)]',

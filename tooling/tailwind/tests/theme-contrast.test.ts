@@ -167,13 +167,6 @@ type KnownFailure = {
  */
 const KNOWN_FAILURES: KnownFailure[] = [
   {
-    scope: 'default-light',
-    fill: '--success',
-    contrast: '--success-contrast',
-    reason:
-      'White on neat sea green. studio.css records this as a defect of the default theme that studio corrected, to be fixed in the default theme in its own change.',
-  },
-  {
     scope: 'default-dark',
     fill: '--destructive',
     contrast: '--destructive-contrast',
@@ -188,30 +181,10 @@ const KNOWN_FAILURES: KnownFailure[] = [
       "White on the lifted cerulean. studio.css notes the default theme carries the same defect studio's dark block corrected with dark ink.",
   },
   {
-    scope: 'default-dark',
-    fill: '--success',
-    contrast: '--success-contrast',
-    reason:
-      'White on the lifted sea green; studio.css notes the default theme carries the same defect studio corrected.',
-  },
-  {
     scope: 'interview',
     fill: '--info',
     contrast: '--info-contrast',
     reason: 'White on neat cerulean blue sits just under AA (4.42:1).',
-  },
-  {
-    scope: 'interview',
-    fill: '--primary',
-    contrast: '--primary-contrast',
-    reason:
-      'White on neat sea green: the interview theme uses the unadjusted palette colour for its primary fill.',
-  },
-  {
-    scope: 'interview',
-    fill: '--success',
-    contrast: '--success-contrast',
-    reason: 'White on neat sea green, the same colour as --primary here.',
   },
 ];
 
@@ -416,6 +389,24 @@ function isKnownFailure(scope: ScopeName, pair: Pair) {
       entry.contrast === pair.contrast,
   );
 }
+
+// Fresco UI's Surface draws error text with this ink from the second level of
+// the default ladder.
+describe('the destructive ink of nested surfaces', () => {
+  test.each(
+    ASSERTED_SCOPES.flatMap((name) =>
+      [2, 3, 4].map((depth) => ({ name, depth })),
+    ),
+  )('$name reaches AA on --surface-$depth', ({ name, depth }) => {
+    const scope = scopes[name];
+    expect(
+      contrastRatio(
+        scope.token('--destructive-strong'),
+        scope.token(`--surface-${depth}`),
+      ),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
 
 describe('claims the theme files make beyond the pairs', () => {
   test('each interview node fill reaches 3:1 against the interview background', () => {

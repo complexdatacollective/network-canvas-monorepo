@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  buildScopes,
+  contrastRatio,
+  Scope,
+} from '@codaco/tailwind-config/theme-colors';
+
 // Vitest runs from the app root.
 const entry = readFileSync('src/styles/tailwind.css', 'utf8');
 
@@ -51,5 +57,39 @@ describe('the Architect theme', () => {
     '--protocol-builder-page-height: var(--architect-route-height, 100dvh);',
   ])('sets %s for the protocol builder', (declaration) => {
     expect(theme).toContain(declaration);
+  });
+
+  // The overrides are the first `:root` block of the file.
+  const overrides = /:root \{([^}]*)\}/.exec(
+    theme.replace(/\/\*[\s\S]*?\*\//g, ''),
+  )?.[1];
+  const scope = new Scope(
+    'architect',
+    [
+      new Map(
+        [...(overrides ?? '').matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map(
+          ([, name = '', value = '']) => [name, value.replace(/\s+/g, ' ')],
+        ),
+      ),
+    ],
+    buildScopes()['default-light'],
+  );
+  const ratio = (ink: string, fill: string) =>
+    contrastRatio(scope.token(ink), scope.token(fill));
+
+  // WCAG 2.2 AA for text of a normal size.
+  it.each([
+    ['--primary-contrast', '--primary'],
+    ['--success-contrast', '--success'],
+    ['--destructive-ink', '--background'],
+    ['--destructive-ink', '--surface'],
+    ['--destructive-ink', '--surface-1'],
+    ['--destructive-strong', '--surface-2'],
+    ['--destructive-strong', '--surface-3'],
+    ['--destructive-strong', '--surface-4'],
+    ['--surface-accent-destructive', '--surface-accent'],
+    ['--surface-accent-destructive', '--surface-accent-1'],
+  ])('draws %s on %s with enough contrast', (ink, fill) => {
+    expect(ratio(ink, fill)).toBeGreaterThanOrEqual(4.5);
   });
 });

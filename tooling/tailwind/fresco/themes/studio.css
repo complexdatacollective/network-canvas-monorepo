@@ -70,9 +70,8 @@
  * `--surface`. Several of these values look arbitrary and are not.
  *
  * Note for separate work, NOT to be fixed here: `themes/default.css` carries
- * the same defects studio corrected — white on neat sea green (2.28:1) in its
- * light block, and white on its lifted dark `--destructive` and `--info`. Any
- * fix there is a change to every consumer of the default theme and belongs in
+ * the same defects studio corrected in white on its lifted dark
+ * `--destructive` and `--info`. Any fix there is a change to every consumer of the default theme and belongs in
  * its own PR.
  * ---------------------------------------------------------------------------
  *
@@ -294,8 +293,7 @@
     --warning-contrast: oklch(var(--white));
 
     /*
-     * CHANGED: sea green taken down 0.24 in lightness, where the default
-     * theme uses the palette hue neat. At its native L 0.7 the fill is 2.28:1
+     * Sea green taken down 0.24 in lightness, as in the default theme. At its native L 0.7 the fill is 2.28:1
      * against white — the worst pairing in either mode — and `text-success`
      * standing on the ground was no better at 2.16:1, so BOTH usages failed.
      * Darkening fixes both at once: 5.62:1 for white on the fill (Alert,
@@ -571,8 +569,8 @@
 
     /*
      * CHANGED: the mockup's dark sea green, with dark ink. At L 0.74 a solid
-     * fill needs a dark foreground to clear WCAG AA — the default dark
-     * theme's white would land near 2.1:1.
+     * fill needs a dark foreground to clear WCAG AA — white
+     * would land near 2.1:1.
      */
     --success: oklch(0.74 0.16 var(--sea-green-hue));
     --success-contrast: oklch(0.16 0.03 var(--base-hue));
