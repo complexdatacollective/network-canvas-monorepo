@@ -3,6 +3,8 @@ import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 
 import {
+  asEntityAttributeReference,
+  type CodebookDynamicAttribute,
   dynamicValueNameFor,
   type LocalizedString,
 } from '@codaco/protocol-validation';
@@ -32,14 +34,15 @@ import { DecryptLockedAnswers } from '../DecryptLockedAnswers';
 import { DynamicValueEntity, StageDynamicValues } from '../DynamicValueScope';
 
 /**
- * A node type's dynamic attribute may show the node's encrypted answers, as
- * its Label may, and the stage's text shows it wherever the node is on
- * screen. The text decrypts them itself, and only those whose plaintext the
- * words it shows need: an encrypted answer is an answer before it is
- * decrypted, so choosing a version by whether there is one, and reading one
- * in a version that is not shown, never asks for the passphrase.
+ * A node type's Text dynamic attribute may take its value from one of the
+ * node's encrypted answers, and the stage's text shows it wherever the node is
+ * on screen. The text decrypts the answer itself, and only where the words it
+ * shows need its plaintext: an encrypted answer is an answer before it is
+ * decrypted, so choosing a value or a version by whether there is one, and
+ * reading one in a version that is not shown, never asks for the passphrase.
  */
 const NICK = testId('dynamic attribute/nick');
+const FINDS_NICK = testId('condition/finds nickname');
 const HAS_NICK = testId('condition/has nickname');
 const FIND_NICK = testId('function/find nickname');
 const NICK_INITIALS = testId('function/nickname initials');
@@ -56,16 +59,6 @@ const nickname = dynamicValueNameFor({
   role: 'node',
   variableId: NICKNAME_VARIABLE,
 });
-const name = dynamicValueNameFor({
-  kind: 'attribute',
-  role: 'node',
-  variableId: NAME_VARIABLE,
-});
-const hasNick = dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: HAS_NICK,
-});
-const foundNick = dynamicValueNameFor({ kind: 'function', id: FIND_NICK });
 const stageFoundNick = dynamicValueNameFor({
   kind: 'function',
   id: STAGE_FIND_NICK,
@@ -74,6 +67,22 @@ const nickInitials = dynamicValueNameFor({
   kind: 'function',
   id: NICK_INITIALS,
 });
+
+/** The nickname itself. */
+const THE_NICKNAME: CodebookDynamicAttribute = {
+  name: 'Nick',
+  type: 'text',
+  value: { value: nickname },
+};
+
+/** Whether the person has a nickname, as `conditionId` finds. */
+const hasNickname = (conditionId: string): CodebookDynamicAttribute => ({
+  name: 'Nick',
+  type: 'boolean',
+  conditionId,
+});
+
+const CHOSEN_BY_NICK = `Ask {${nickOf}, select, true {the one with a nickname} other {no one}} about it.`;
 
 async function personWithNickname(): Promise<NcNode> {
   const { key } = await encryptionFor(PASSPHRASE);
@@ -99,13 +108,13 @@ function Text({ value }: { value: LocalizedString }) {
 
 /**
  * The stage's text `text` about the person, whose type's dynamic attribute
- * `Nick` shows `nick`, as one line, or as a document whose logic blocks the
- * stage's logic chooses (`ContentDocument`). The type can also choose by
- * whether Find attribute finds the nickname, and take its initials; so can
- * the stage, with a Find attribute of its own.
+ * `Nick` is `nick`, as one line, or as a document whose conditional sections
+ * the stage's logic chooses (`ContentDocument`). The type can also ask whether
+ * there is a nickname, directly or by Find attribute, and take its initials;
+ * the stage has a Find attribute of its own.
  */
 async function renderText(
-  nick = `{${nickname}}`,
+  nick = THE_NICKNAME,
   text = `Ask {${nickOf}} about it.`,
   as: 'line' | 'document' = 'line',
 ) {
@@ -122,9 +131,23 @@ async function renderText(
   }));
   const store = createEncryptionStore([node], stages, undefined, {
     personType: {
-      dynamicAttributes: { [NICK]: { name: 'Nick', text: { en: nick } } },
+      dynamicAttributes: { [NICK]: nick },
       conditions: {
         [HAS_NICK]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'node',
+              id: testId('rule/has nickname'),
+              options: {
+                type: NODE_TYPE,
+                attribute: asEntityAttributeReference(NICKNAME_VARIABLE),
+                operator: 'EXISTS',
+              },
+            },
+          ],
+        },
+        [FINDS_NICK]: {
           about: 'node',
           rules: [
             {
@@ -214,9 +237,18 @@ describe('a dynamic attribute that shows an encrypted answer, in a stage’s tex
     );
   });
 
-  it('asks for the passphrase for an answer shown in the version it chooses', async () => {
+  it('asks for the passphrase for an answer that its rules choose', async () => {
     const store = await renderText(
-      `{${nickname}, select, missing {no one} other {“{${nickname}}”}}`,
+      {
+        name: 'Nick',
+        type: 'text',
+        value: {
+          cases: [
+            { conditionId: HAS_NICK, when: 'met', value: { value: nickname } },
+          ],
+        },
+      },
+      `Ask “{${nickOf}}” about it.`,
     );
 
     expect(screen.getByTestId('text')).toHaveTextContent('Ask “🔒” about it.');
@@ -234,7 +266,10 @@ describe('a dynamic attribute that shows an encrypted answer, in a stage’s tex
   });
 
   it('asks for the passphrase for initials taken from the answer', async () => {
-    const store = await renderText(`{${nickInitials}}`);
+    const store = await renderText({
+      ...THE_NICKNAME,
+      value: { value: nickInitials },
+    });
 
     expect(screen.getByTestId('text')).toHaveTextContent('Ask 🔒 about it.');
     await waitFor(() =>
@@ -242,20 +277,25 @@ describe('a dynamic attribute that shows an encrypted answer, in a stage’s tex
     );
   });
 
-  it('does not ask for the passphrase to choose a version by whether there is an answer', async () => {
-    const store = await renderText(
-      `{${nickname}, select, missing {no one} other {the one with a nickname}}`,
-    );
+  it.each([
+    ['a rule', HAS_NICK],
+    ['a function', FINDS_NICK],
+  ])(
+    'does not ask for the passphrase to choose a version by whether %s finds an answer',
+    async (_, conditionId) => {
+      const store = await renderText(hasNickname(conditionId), CHOSEN_BY_NICK);
 
-    expect(screen.getByTestId('text')).toHaveTextContent(
-      'Ask the one with a nickname about it.',
-    );
-    await expectNoPassphraseRequest(store);
-  });
+      expect(screen.getByTestId('text')).toHaveTextContent(
+        'Ask the one with a nickname about it.',
+      );
+      await expectNoPassphraseRequest(store);
+    },
+  );
 
   it('does not ask for the passphrase for an answer only in a version that is not shown', async () => {
     const store = await renderText(
-      `{${nickname}, select, missing {{${name}}} other {the one with a nickname}}`,
+      THE_NICKNAME,
+      `Ask {${nickOf}, select, missing {{${nickOf}}} other {the one with a nickname}} about it.`,
     );
 
     expect(screen.getByTestId('text')).toHaveTextContent(
@@ -264,42 +304,9 @@ describe('a dynamic attribute that shows an encrypted answer, in a stage’s tex
     await expectNoPassphraseRequest(store);
   });
 
-  it('does not ask for the passphrase where the stage’s text chooses by the dynamic attribute without showing it', async () => {
-    const store = await renderText(
-      `{${nickname}}`,
-      `{${nickOf}, select, missing {Ask about it.} other {Ask about the nickname.}}`,
-    );
-
-    expect(screen.getByTestId('text')).toHaveTextContent(
-      'Ask about the nickname.',
-    );
-    await expectNoPassphraseRequest(store);
-  });
-
-  it('does not ask for the passphrase to choose a version by whether a function finds an answer', async () => {
-    const store = await renderText(
-      `{${foundNick}, select, missing {no one} other {the one with a nickname}}`,
-    );
-
-    expect(screen.getByTestId('text')).toHaveTextContent(
-      'Ask the one with a nickname about it.',
-    );
-    await expectNoPassphraseRequest(store);
-  });
-
-  it('does not ask for the passphrase to choose a version by a rule that asks whether there is an answer', async () => {
-    const store = await renderText(
-      `{${hasNick}, select, true {the one with a nickname} other {no one}}`,
-    );
-
-    expect(screen.getByTestId('text')).toHaveTextContent(
-      'Ask the one with a nickname about it.',
-    );
-    await expectNoPassphraseRequest(store);
-  });
   it('does not ask for the passphrase where the stage’s logic chooses a version of a document by whether there is an answer', async () => {
     const store = await renderText(
-      `{${nickname}}`,
+      THE_NICKNAME,
       [
         `{${stageFoundNick}, select, missing {No nickname.} other {Has a nickname.}}`,
         `{${stageFoundNick}, select, missing {Ask {${nickOf}} about it.} other {Nothing to ask.}}`,
@@ -315,7 +322,7 @@ describe('a dynamic attribute that shows an encrypted answer, in a stage’s tex
 
   it('asks for the passphrase for an answer in the version of a document that the stage’s logic chooses', async () => {
     const store = await renderText(
-      `{${nickname}}`,
+      THE_NICKNAME,
       `{${stageFoundNick}, select, missing {Nothing to ask.} other {Ask {${nickOf}} about it.}}`,
       'document',
     );

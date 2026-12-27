@@ -110,7 +110,7 @@ describe('the editor for a form about the participant', () => {
 
     // Shown in the field's pill, above its question.
     await waitFor(async () =>
-      expect(await fieldAttributeTexts()).toContainEqual(
+      expect(await fieldAttributeTexts(harness)).toContainEqual(
         expect.stringContaining('Deleted attribute'),
       ),
     );

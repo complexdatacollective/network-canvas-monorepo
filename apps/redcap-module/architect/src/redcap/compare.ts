@@ -3,6 +3,8 @@
  * a Draft Mode submission predicted, with the same code and rules that the
  * removed Data dictionary page used (host/src/redcap/dictionaryMerge.ts).
  */
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
+
 import {
   type DictionaryRow,
   dictionaryToCsv,
@@ -120,12 +122,5 @@ export async function downloadDictionary(title: string) {
   const { csv } = await compare();
   const date = new Date().toISOString().slice(0, 10);
   const name = `${title.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')}_DataDictionary_${date}.csv`;
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  downloadBlob(new Blob([csv], { type: 'text/csv' }), name);
 }

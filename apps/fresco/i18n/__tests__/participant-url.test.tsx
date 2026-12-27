@@ -5,26 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { Toaster } from '@codaco/fresco-ui/Toast';
 import { GenerateParticipationURLButton } from '~/app/dashboard/_components/ParticipantsTable/GenerateParticipantURLButton';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { frescoLocales } from '~/i18n/locales';
+import type { ProtocolOption } from '~/queries/protocols';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
-const protocol: ProtocolWithInterviews = {
+const protocol: ProtocolOption = {
   id: 'protocol-1',
-  hash: 'hash-1',
   name: 'Research protocol',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date('2026-09-05T00:00:00Z'),
-  lastModified: new Date('2026-09-05T00:00:00Z'),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
-  originalFileUrl: null,
-  interviews: [],
 };
 
 // Loaded up front, so every render and formatter below has Spanish

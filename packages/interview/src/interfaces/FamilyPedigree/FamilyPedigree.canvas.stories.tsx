@@ -130,7 +130,7 @@ const menuButtons = (canvasElement: HTMLElement) =>
  * and hers, each with a partner. */
 const fourGenerations: Family = {
   people: [
-    { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+    { id: 'ego', gender: 'woman', sex: 'female', ego: true },
     { id: 'mum', name: 'Rosa', gender: 'woman', sex: 'female' },
     { id: 'dad', name: 'Luis', gender: 'man', sex: 'male' },
     { id: 'gran', name: 'Elena', gender: 'woman', sex: 'female' },
@@ -193,9 +193,7 @@ export const AddingAncestorsKeepsEveryoneClear: Story = {
   render: () => (
     <CanvasStory
       family={{
-        people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
-        ],
+        people: [{ id: 'ego', gender: 'woman', sex: 'female', ego: true }],
         links: [],
       }}
     />
@@ -281,7 +279,7 @@ function mostVisible(canvasElement: HTMLElement, area: Box) {
 
 const threePeople: Family = {
   people: [
-    { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+    { id: 'ego', gender: 'woman', sex: 'female', ego: true },
     { id: 'mum', name: 'Rosa', gender: 'woman', sex: 'female' },
     { id: 'dad', name: 'Luis', gender: 'man', sex: 'male' },
   ],
@@ -550,7 +548,7 @@ const HEART_PROMPT = 'Who in your family has had heart disease?';
 /** The participant, their mother Linda and their partner Kim. */
 const lindaAndKim: Family = {
   people: [
-    { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+    { id: 'ego', gender: 'woman', sex: 'female', ego: true },
     { id: 'linda', name: 'Linda', gender: 'woman', sex: 'female' },
     { id: 'kim', name: 'Kim', gender: 'man', sex: 'male' },
   ],
@@ -636,7 +634,7 @@ export const AConnectionIsAnnouncedInItsNewWords: Story = {
     <CanvasStory
       family={{
         people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+          { id: 'ego', gender: 'woman', sex: 'female', ego: true },
           { id: 'ravi', name: 'Ravi', gender: 'man', sex: 'male' },
           { id: 'grandad', gender: 'man', sex: 'male' },
           { id: 'partner', gender: 'woman', sex: 'female' },
@@ -679,7 +677,7 @@ export const TheHintStopsAskingOnceAPairIsPicked: Story = {
     <CanvasStory
       family={{
         people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+          { id: 'ego', gender: 'woman', sex: 'female', ego: true },
           { id: 'lisa', name: 'Lisa', gender: 'woman', sex: 'female' },
           { id: 'mark', name: 'Mark', gender: 'man', sex: 'male' },
           { id: 'tomasz', name: 'Tomasz', gender: 'man', sex: 'male' },
@@ -1021,9 +1019,7 @@ export const TheFirstVisitMenuGoesOnceTheMouseIsUsed: Story = {
   render: () => (
     <CanvasStory
       family={{
-        people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
-        ],
+        people: [{ id: 'ego', gender: 'woman', sex: 'female', ego: true }],
         links: [],
       }}
     />
@@ -1051,9 +1047,7 @@ export const TheMenuDoesNotOutstayThePointer: Story = {
   render: () => (
     <CanvasStory
       family={{
-        people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
-        ],
+        people: [{ id: 'ego', gender: 'woman', sex: 'female', ego: true }],
         links: [],
       }}
     />
@@ -1113,9 +1107,7 @@ export const AChildAddedByTouchCanBeTapped: Story = {
   render: () => (
     <CanvasStory
       family={{
-        people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
-        ],
+        people: [{ id: 'ego', gender: 'woman', sex: 'female', ego: true }],
         links: [],
       }}
     />
@@ -1180,7 +1172,7 @@ export const ThePersonAddedToStaysInViewBesideThePanel: Story = {
     <CanvasStory
       family={{
         people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+          { id: 'ego', gender: 'woman', sex: 'female', ego: true },
           { id: 'beth', name: 'Beth', gender: 'woman', sex: 'female' },
           { id: 'carmen', name: 'Carmen', gender: 'woman', sex: 'female' },
           { id: 'ivy', name: 'Ivy', gender: 'woman', sex: 'female' },
@@ -1253,7 +1245,7 @@ const phoneLandscape = {
 /** Linda and Robert, and their children: the participant and Bea. */
 const twoGenerations: Family = {
   people: [
-    { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+    { id: 'ego', gender: 'woman', sex: 'female', ego: true },
     { id: 'linda', name: 'Linda', gender: 'woman', sex: 'female' },
     { id: 'robert', name: 'Robert', gender: 'man', sex: 'male' },
     { id: 'bea', name: 'Bea', gender: 'woman', sex: 'female' },
@@ -1652,7 +1644,7 @@ export const NamesakesKeepTheirTypedNames: Story = {
     <CanvasStory
       family={{
         people: [
-          { id: 'ego', name: 'Ana', gender: 'woman', sex: 'female', ego: true },
+          { id: 'ego', gender: 'woman', sex: 'female', ego: true },
           { id: 'dad', name: 'José García', gender: 'man', sex: 'male' },
           { id: 'grandad', name: 'José García', gender: 'man', sex: 'male' },
         ],

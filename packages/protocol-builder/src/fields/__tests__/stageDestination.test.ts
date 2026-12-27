@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
 import { SkipLogicDestinationSchema } from '@codaco/protocol-validation';
 
 import {
@@ -34,8 +38,8 @@ const stages = [
   { id: 'stage-3', label: '' },
 ];
 
-const labels = (options: readonly { label: string }[]) =>
-  options.map((option) => option.label);
+const labels = (options: readonly { label: PresentationalText }[]) =>
+  options.map((option) => presentationalTextValue(option.label));
 
 describe('reading a stored destination', () => {
   it('reads the two shapes the schema allows', () => {
@@ -136,13 +140,13 @@ describe('where the stage sits', () => {
 });
 
 describe('the destinations on offer', () => {
-  it('offers only stages after this one, numbered as they are today', () => {
+  it('offers only stages after this one', () => {
     expect(
       labels(stageDestinationOptions(stages, { index: 0, isNew: false })),
     ).toEqual([
       'Next available stage',
-      'Stage 2 — Middle',
-      'Stage 3 — Untitled stage',
+      'Middle',
+      'Untitled stage',
       'End the interview',
     ]);
   });
@@ -162,8 +166,8 @@ describe('the destinations on offer', () => {
       ),
     ).toEqual([
       'Next available stage',
-      'Stage 3 — Untitled stage',
-      'Stage 5 — Not eligible',
+      'Untitled stage',
+      'Not eligible',
       'End the interview',
     ]);
   });
@@ -187,19 +191,19 @@ describe('the destinations on offer', () => {
       options.find((option) => option.value === 'route:stage:finish-2'),
     ).toEqual({
       value: 'route:stage:finish-2',
-      label: 'Stage 4 — Not eligible',
+      label: { text: 'Not eligible', dir: 'auto' },
     });
     expect(options.some((option) => option.disabled)).toBe(false);
   });
 
-  it('numbers stages a new one is about to displace by where they will end up', () => {
-    // Inserted at index 1, the stage currently second becomes the third.
+  it('offers the stages that a new one is about to displace', () => {
+    // Inserted at index 1, before the stage that is now the second.
     expect(
       labels(stageDestinationOptions(stages, { index: 1, isNew: true })),
     ).toEqual([
       'Next available stage',
-      'Stage 3 — Middle',
-      'Stage 4 — Untitled stage',
+      'Middle',
+      'Untitled stage',
       'End the interview',
     ]);
   });

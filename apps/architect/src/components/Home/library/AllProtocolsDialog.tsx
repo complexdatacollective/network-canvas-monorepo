@@ -6,8 +6,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import ExternalLink from '~/components/ExternalLink';
-import { documentationLinks } from '~/utils/documentationLinks';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 
 import { libraryMessages } from './libraryMessages';
 import ProtocolList from './ProtocolList';

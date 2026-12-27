@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import VariablePickerField, {
@@ -24,7 +25,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
 import { createStageDraftProbe } from '../../__tests__/stageDraftProbe.tsx';
 import AssignAttributes, {
   committedAttributeVariableIds,

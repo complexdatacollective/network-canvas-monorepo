@@ -78,13 +78,13 @@ async function dragNodeToCanvasPosition(
 /**
  * Drag a placed canvas node onto the unplaced-node drawer to unplace it (the
  * drag-based equivalent of `unplaceNodeViaKeyboard`). With everyone placed,
- * the collapsed drawer joins the navigation only once the drag starts. It
- * lights up as a place to drop, and takes the drop where it is: carrying the
- * person over it does not open it.
+ * the collapsed drawer comes on screen only once the drag starts. It lights up
+ * as a place to drop, and opens while the person is over it.
  */
 async function dragNodeToDrawer(page: Page, label: string): Promise<void> {
   const node = sociogramNode(page, label);
-  const segment = page.locator('button[data-zone-id="node-drawer"]');
+  const drawer = page.locator('[data-zone-id="node-drawer"]');
+  const button = drawer.locator('button[aria-expanded="false"]');
   const nodeBox = await node.boundingBox();
   if (!nodeBox) {
     throw new Error(`Could not measure node "${label}"`);
@@ -96,30 +96,21 @@ async function dragNodeToDrawer(page: Page, label: string): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(startX + 8, startY + 8);
 
-  await expect(segment).toHaveAttribute('data-drop-target-valid', 'true');
-  await expect(segment).toHaveAttribute('aria-expanded', 'false');
-  // At rest the segment has the drawer's surface colour.
-  const [restingColor, illuminatedColor] = await segment.evaluate((element) => {
-    const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--surface)';
-    element.append(probe);
-    const surface = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return [surface, getComputedStyle(element).backgroundColor];
-  });
-  expect(illuminatedColor).not.toBe(restingColor);
+  await expect(drawer).toHaveAttribute('data-drop-target-valid', 'true');
+  await expect(button).toBeAttached();
 
-  const segmentBox = await segment.boundingBox();
-  if (!segmentBox) {
-    throw new Error('Could not measure the drawer in the navigation');
+  // The drop zone is in its place at once, while the button springs into it.
+  const drawerBox = await drawer.boundingBox();
+  if (!drawerBox) {
+    throw new Error('Could not measure the drawer');
   }
   await page.mouse.move(
-    segmentBox.x + segmentBox.width / 2,
-    segmentBox.y + segmentBox.height / 2,
+    drawerBox.x + drawerBox.width / 2,
+    drawerBox.y + drawerBox.height / 2,
     { steps: 10 },
   );
-  await expect(segment).toHaveAttribute('data-drop-target-over', 'true');
-  await expect(segment).toHaveAttribute('aria-expanded', 'false');
+  await expect(drawer).toHaveAttribute('data-drop-target-over', 'true');
+  await expect(button).toHaveCount(0);
   await page.mouse.up();
 }
 
@@ -464,10 +455,12 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
         throw new Error('Could not measure the canvas or the bottom row');
       }
 
-      // The bottom row of controls floats over the canvas. Its empty centre
+      // The bottom row of controls floats over the canvas. Its empty parts
       // must not keep the participant from reaching a person placed there.
+      // Its centre is where the drawer comes up during a drag, to take people
+      // back, so the person is dropped beside that.
       const coveredTarget = {
-        x: 0.5,
+        x: 0.3,
         y:
           (bottomRowBox.y + bottomRowBox.height / 2 - canvasBox.y) /
           canvasBox.height,
@@ -1842,7 +1835,7 @@ function buildEndpointRulesDim(): ScenarioDefinition {
 function buildSortByNodeType(): ScenarioDefinition {
   return {
     id: 'sort-by-node-type',
-    covers: ['prompts[].sortOrder[].type', 'prompts[].sortOrder=@type'],
+    covers: ['prompts[].sortOrder[].type', 'prompts[].sortOrder=nodeType'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
@@ -1872,7 +1865,7 @@ function buildSortByNodeType(): ScenarioDefinition {
       stage.addPrompt({
         text: 'Venues first, then people.',
         sortOrder: [
-          { property: '@type', order: [venueType.id, personType.id] },
+          { contextual: 'nodeType', order: [venueType.id, personType.id] },
           { type: personType.id, property: personName.id, direction: 'asc' },
           { type: venueType.id, property: venueName.id, direction: 'desc' },
         ],
@@ -1882,7 +1875,7 @@ function buildSortByNodeType(): ScenarioDefinition {
       stage.addPrompt({
         text: 'People first, then venues by name.',
         sortOrder: [
-          { property: '@type', order: [personType.id, venueType.id] },
+          { contextual: 'nodeType', order: [personType.id, venueType.id] },
           { type: venueType.id, property: venueName.id, direction: 'asc' },
         ],
       });

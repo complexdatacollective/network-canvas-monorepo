@@ -126,7 +126,7 @@ const variables: Record<string, Variable> = {
 const stage: StageProps<'CategoricalBin'>['stage'] = {
   id: STAGE_ID,
   type: 'CategoricalBin',
-  label: { en: 'Categorise people' },
+  label: 'Categorise people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {

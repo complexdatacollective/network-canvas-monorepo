@@ -180,7 +180,7 @@ export type RefusalMessage = string & {
  *
  * `blockedByNestedEditor` must be the live answer to the same question
  * `useProtocolTabLock` branches on when it sets `reclaim-blocked`
- * (`hasOpenNestedEditor()`) — it is checked there FIRST, before stage-draft
+ * (`nestedDrafts.hasOpen()`) — it is checked there FIRST, before stage-draft
  * dirtiness, and it is what decides which of `NestedDraftReclaimDialog` and
  * `StageDraftConflictDialog` is the one on screen. Asking any other question
  * here sends the researcher to answer one that nobody is asking.

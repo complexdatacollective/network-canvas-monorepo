@@ -95,7 +95,7 @@ describe('creating a one-to-many dyad census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'OneToManyDyadCensus',
-      label: { 'en-US': 'One to Many Dyad Census #2' },
+      label: 'One to Many Dyad Census #2',
     });
     expect(request?.stageDocument).not.toHaveProperty('behaviours');
     expect(prompts(request?.stageDocument ?? {})).toEqual([

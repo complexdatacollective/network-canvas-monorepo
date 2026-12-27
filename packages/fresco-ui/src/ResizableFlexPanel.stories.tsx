@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fireEvent, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 
 import { withPointerCaptureStubbed } from './form/fields/sliderTestHelpers';
 import { ResizableFlexPanel } from './ResizableFlexPanel';
@@ -61,6 +61,79 @@ export const WithBreakpoints: Story = {
       <Panel key="a" label="Locked to 25%, 50%, 75%" color="#8b5cf6" />,
       <Panel key="b" label="Only snaps to breakpoints" color="#06b6d4" />,
     ],
+  },
+};
+
+/**
+ * The panel is as wide as a whole number of 96px tiles, up to half of the
+ * container, and the second panel always has room for 400px.
+ */
+export const WithSteps: Story = {
+  args: {
+    storageKey: 'story-steps',
+    max: 50,
+    steps: { size: (step) => `${step * 96}px`, default: 3 },
+    className: 'h-full',
+    children: [
+      <Panel key="a" label="Whole tiles" color="#8b5cf6" />,
+      <Panel key="b" label="Second panel" color="#06b6d4" />,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const handle = canvas.getByRole('slider');
+    const first = handle.previousElementSibling;
+    const container = handle.parentElement;
+    if (!first || !container) throw new Error('panel not rendered');
+    const width = () => first.getBoundingClientRect().width;
+    const half = container.getBoundingClientRect().width / 2;
+
+    await withPointerCaptureStubbed(() => userEvent.dblClick(handle));
+    await waitFor(() => expect(width()).toBeCloseTo(288, 0));
+    handle.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(width()).toBeCloseTo(384, 0));
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    await waitFor(() => expect(width()).toBeCloseTo(192, 0));
+    await userEvent.keyboard('{Home}');
+    await waitFor(() => expect(width()).toBeCloseTo(96, 0));
+    await userEvent.keyboard('{End}');
+    await waitFor(() => expect(width()).toBeCloseTo(half, 0));
+    await waitFor(() => expect(handle).toHaveAttribute('aria-valuenow', '50'));
+    await withPointerCaptureStubbed(() => userEvent.dblClick(handle));
+    await waitFor(() => expect(width()).toBeCloseTo(288, 0));
+  },
+};
+
+/** However far the first panel is resized, the second keeps 400px. */
+export const WithRoomForTheSecondPanel: Story = {
+  args: {
+    storageKey: 'story-remaining',
+    defaultBasis: 30,
+    minRemainingSize: '400px',
+    className: 'h-full',
+    children: [
+      <Panel key="a" label="First panel" color="#8b5cf6" />,
+      <Panel key="b" label="Keeps 400px" color="#06b6d4" />,
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const handle = within(canvasElement).getByRole('slider');
+    const second = handle.nextElementSibling;
+    if (!second) throw new Error('panel not rendered');
+    const width = () => second.getBoundingClientRect().width;
+
+    handle.focus();
+    await userEvent.keyboard('{End}');
+    await waitFor(() => expect(width()).toBeCloseTo(400, 0));
+    await waitFor(() =>
+      expect(handle.getAttribute('aria-valuenow')).toBe(
+        handle.getAttribute('aria-valuemax'),
+      ),
+    );
+    // The first press after the largest size already makes it smaller.
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(width()).toBeGreaterThan(401));
   },
 };
 

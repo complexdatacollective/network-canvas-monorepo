@@ -8,6 +8,7 @@ import {
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
   ExperimentsSchema,
+  InterviewDefinitionSchema,
   LayoutDefinitionSchema,
   NodeDefinitionSchema,
   assetSchema,
@@ -58,18 +59,6 @@ export type SectionValidationResult =
   | { success: true }
   | { success: false; issues: SectionIssue[] };
 
-export class SectionValidationFailedError extends Error {
-  readonly issues: { sectionId: string; issues: SectionIssue[] }[];
-  constructor(issues: { sectionId: string; issues: SectionIssue[] }[]) {
-    super(
-      `section validation failed: ${issues
-        .map((entry) => entry.sectionId)
-        .join(', ')}`,
-    );
-    this.issues = issues;
-  }
-}
-
 function schemaFor(id: string): z.ZodType {
   const ref = parseSectionId(id);
   switch (ref.kind) {
@@ -85,6 +74,8 @@ function schemaFor(id: string): z.ZodType {
       return EdgeDefinitionSchema;
     case 'codebookEgo':
       return EgoDefinitionSchema;
+    case 'codebookInterview':
+      return InterviewDefinitionSchema;
     case 'codebookLayout':
       return LayoutDefinitionSchema;
     case 'assets':
@@ -156,67 +147,7 @@ export function sectionShapeIssues(
   return issues;
 }
 
-function validateStageOrderMembership(
-  doc: SectionDoc,
-  sectionIds: string[],
-): SectionValidationResult {
-  const order = doc.stages;
-  if (!Array.isArray(order)) return { success: true };
-  const inOrder = new Set(order.filter((id) => typeof id === 'string'));
-  const inManifest = new Set<string>();
-  for (const id of sectionIds) {
-    const ref = parseSectionId(id);
-    if (ref.kind === 'stage') inManifest.add(ref.stageId);
-  }
-  const issues: SectionIssue[] = [];
-  for (const stageId of inOrder) {
-    if (!inManifest.has(stageId)) {
-      issues.push({
-        path: ['stages'],
-        message: `stage order names ${stageId}, which the draft has no section for`,
-      });
-    }
-  }
-  for (const stageId of inManifest) {
-    if (!inOrder.has(stageId)) {
-      issues.push({
-        path: ['stages'],
-        message: `stage ${stageId} is missing from the stage order`,
-      });
-    }
-  }
-  return issues.length > 0 ? { success: false, issues } : { success: true };
-}
-
-export function assertSectionValid(
-  id: string,
-  doc: SectionDoc,
-  sectionIds?: string[],
-): void {
-  const fail = (result: SectionValidationResult) => {
-    if (!result.success) {
-      throw new SectionValidationFailedError([
-        { sectionId: id, issues: result.issues },
-      ]);
-    }
-  };
-  fail(validateSection(id, doc));
-  const ref = parseSectionId(id);
-  if (ref.kind === 'stage') {
-    fail(validateStageSectionIdentity(ref.stageId, doc));
-  }
-  if (ref.kind === 'codebookNode' || ref.kind === 'codebookEdge') {
-    fail(validateEntityTypeSectionIdentity(ref.typeId));
-  }
-  if (ref.kind === 'codebookLayout') {
-    fail(validateLayoutSectionIdentity(ref.layoutId));
-  }
-  if (ref.kind === 'stageOrder' && sectionIds !== undefined) {
-    fail(validateStageOrderMembership(doc, sectionIds));
-  }
-}
-
-export function validateStageSectionIdentity(
+function validateStageSectionIdentity(
   stageId: string,
   doc: SectionDoc,
 ): SectionValidationResult {

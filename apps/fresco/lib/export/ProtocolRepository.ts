@@ -1,6 +1,5 @@
 import { Effect, Layer } from 'effect';
 
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import { type ProtocolExportInput } from '@codaco/network-exporters/input';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
@@ -9,12 +8,12 @@ import { prisma } from '~/lib/db';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 
 export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
-  getProtocols: (hashes) =>
+  getProtocols: (versionIds) =>
     Effect.gen(function* () {
       const rows = yield* Effect.tryPromise({
         try: () =>
           prisma.protocol.findMany({
-            where: { hash: { in: [...hashes] } },
+            where: { id: { in: [...versionIds] } },
           }),
         catch: (error) => new DatabaseError({ cause: error }),
       });
@@ -40,8 +39,8 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
           });
         }
 
-        const { codebook, localization, interfaceText } = stored.data;
-        result[row.hash] = {
+        const { codebook, localization } = stored.data;
+        result[row.id] = {
           hash: row.hash,
           name: row.name,
           codebook,
@@ -50,9 +49,7 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
               ([layoutId, usage]) => [layoutId, usage.nodeTypes],
             ),
           ),
-          suppliedWording: SUPPLIED_WORDING,
           localization,
-          ...(interfaceText !== undefined && { interfaceText }),
         };
       }
       return result;

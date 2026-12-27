@@ -3,7 +3,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { finishSessionStage } from '@codaco/protocol-validation';
 
 import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
-import { REQUIRED } from '../../../form/requiredField.ts';
+import { useRequiredWording } from '../../../form/defaultLanguageText.ts';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import BuilderSection from '../../../sections/BuilderSection.tsx';
 import { finishSessionMessages } from './finishSessionMessages.ts';
@@ -21,6 +21,7 @@ const FINISHED_CONTENT_FIELD = 'finishedContent';
  */
 export default function FinishedScreenSection() {
   const intl = useAppIntl();
+  const requiredWording = useRequiredWording();
 
   return (
     <BuilderSection
@@ -36,7 +37,7 @@ export default function FinishedScreenSection() {
         shape={FINISHED_CONTENT_SHAPE}
         dynamicValues="stageText"
         label={intl.formatMessage(finishSessionMessages.finishedTextLabel)}
-        required={REQUIRED}
+        {...requiredWording}
       />
     </BuilderSection>
   );

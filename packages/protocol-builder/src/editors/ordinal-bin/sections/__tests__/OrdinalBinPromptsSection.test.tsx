@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   attributeField,
   chooseAttribute,
@@ -13,7 +15,6 @@ import {
   loadFixtureStage,
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import OrdinalBinPromptsSection from '../OrdinalBinPromptsSection.tsx';
 
@@ -129,7 +130,7 @@ describe('the questions an ordinal bin asks', () => {
     // ("Attribute options"), rather than behind a button that opens a dialog
     // over this one.
     expect(
-      await dialog.findByRole('region', { name: 'Choice values' }),
+      await dialog.findByRole('region', { name: 'Options' }),
     ).toBeInTheDocument();
     expect(
       dialog.queryByRole('button', {
@@ -198,7 +199,7 @@ describe('the questions an ordinal bin asks', () => {
         id: testId('ordinal-bin-legacy'),
         type: 'OrdinalBin',
         fields: {
-          label: { 'en-US': 'Ordinal Bin' },
+          label: 'Ordinal Bin',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
@@ -271,7 +272,7 @@ describe('the questions an ordinal bin asks', () => {
       screen.getByRole('button', { name: 'Edit prompt' }),
     );
     const values = within(
-      await screen.findByRole('region', { name: 'Choice values' }),
+      await screen.findByRole('region', { name: 'Options' }),
     );
     // The fixture's attribute has three values, so six is still within what
     // the screen draws and nothing is said yet.
@@ -307,7 +308,7 @@ describe('the questions an ordinal bin asks', () => {
     await chooseAttribute(
       harness.user,
       attributeField(
-        'Attribute',
+        'Sort by',
         await screen.findByRole('region', { name: 'Bin order' }),
       ),
       'age',
@@ -356,7 +357,7 @@ describe('the questions an ordinal bin asks', () => {
     );
     await chooseAttribute(
       harness.user,
-      attributeField('Attribute', bucketOrder),
+      attributeField('Sort by', bucketOrder),
       'contactFreq',
     );
     within(within(bucketOrder).getByRole('list', { name: 'Order of values' }))
@@ -399,7 +400,7 @@ describe('an ordinal bin prompt whose scale is not an ordinal attribute', () => 
         id: testId('OrdinalBin-stage'),
         type: 'OrdinalBin',
         fields: {
-          label: { 'en-US': 'Ordinal Bin' },
+          label: 'Ordinal Bin',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {

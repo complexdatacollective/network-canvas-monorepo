@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, type within } from '@testing-library/react';
 import { expect } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -6,15 +6,22 @@ import {
   sectionId,
   type SectionRef,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testOptionId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook, StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import {
+  attributeList,
+  attributePillOf,
   blockFor,
+  caretReachesQuestion,
+  closeFieldSettings,
+  fieldInSettings,
+  fieldSettings,
   formEditor,
-  insertPicker,
-  noInsertPicker,
-  openControlPopup,
   openFieldSettings,
   selectField,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -23,12 +30,13 @@ import {
   findCreateRow,
   searchAttributes,
 } from '../../testing/attributePicker.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import { MINTED_ID } from '../../testing/mintedId.ts';
 import type {
   CodebookPatch,
   renderStageEditor,
 } from '../../testing/renderStageEditor.tsx';
-import { testOptionId, testVariableId } from '../../testing/testId.ts';
+import { switchOnValidation } from '../../testing/validationSection.ts';
 
 type Harness = ReturnType<typeof renderStageEditor>;
 
@@ -57,21 +65,20 @@ export const mountedAs = <T extends StageType>(
  */
 
 /**
- * What the pill of each field shows: the name of its attribute, above its
- * question. Every field shows it, selected or not, so no field needs to be
- * selected to read it.
+ * What the tab of each field says of the field: the name of its attribute.
+ * A field shows its tab while it is selected, so each is selected in turn.
  */
-export const fieldAttributeTexts = async (): Promise<string[]> => {
+export const fieldAttributeTexts = async (
+  harness: Harness,
+): Promise<string[]> => {
   const editor = await formEditor();
-  return [...editor.querySelectorAll('[data-field-id]')].map((block) => {
-    const pill = block.querySelector('[data-field-attribute]');
-    if (pill === null) {
-      throw new Error(
-        `Field "${block.getAttribute('data-field-id') ?? ''}" has no attribute pill.`,
-      );
-    }
-    return pill.textContent ?? '';
-  });
+  const texts: string[] = [];
+  for (const block of editor.querySelectorAll('[data-field-id]')) {
+    const fieldId = block.getAttribute('data-field-id') ?? '';
+    await selectField(harness, editor, fieldId);
+    texts.push((await attributePillOf(editor, fieldId)).textContent ?? '');
+  }
+  return texts;
 };
 
 /**
@@ -165,6 +172,7 @@ const variablesOf = (codebook: Codebook, subject: SectionRef) => {
     case 'codebookEdge':
       return asRecord(codebook.edge?.[subject.typeId]?.variables);
     case 'assets':
+    case 'codebookInterview':
     case 'codebookLayout':
     case 'settings':
     case 'stage':
@@ -241,6 +249,7 @@ const patchReplacing = (
     case 'codebookEdge':
       return { edge: { [subject.typeId]: definition } };
     case 'assets':
+    case 'codebookInterview':
     case 'codebookLayout':
     case 'settings':
     case 'stage':
@@ -257,7 +266,7 @@ const patchReplacing = (
  * Authoring one through the create dialog instead is a journey of its own —
  * two pickers, a name, two option rows, four fields of typing, each keystroke
  * a render of the open dialog. That journey is the SUBJECT of the form
- * section's own create tests (`FieldInsertPicker.test.tsx`), and only setup for a journey about
+ * section's own create tests (`FieldAttributePicker.test.tsx`), and only setup for a journey about
  * an attribute that ALREADY offers values: paid for three times over, once per
  * form editor, these were the three slowest tests in this directory and the
  * ones at risk of the 20s timeout on a runner tens of times slower than a
@@ -327,7 +336,7 @@ export const authorsValuesFromField = async (
   const categoricalId = seedCategoricalAttribute(harness, subject);
   const editor = await formEditor();
 
-  // A new field, from the Field button, collecting the seeded attribute.
+  // A new field, from the Insert menu, collecting the seeded attribute.
   const fieldId = await addFieldFromToolbar(harness, editor, (picker) =>
     picker.querySelector<HTMLElement>(
       `[role="option"][data-attribute-id="${categoricalId}"]:not([aria-disabled="true"])`,
@@ -388,23 +397,23 @@ export const authorsDateSettingsFromField = async (
 ) => {
   const editor = await formEditor();
 
-  // A new field, from the Field button, collecting a new date attribute: the
+  // A new field, from the Insert menu, collecting a new date attribute: the
   // name is typed into the list's search box, and the type chosen after it.
   const fieldId = await addFieldFromToolbar(harness, editor, async (picker) => {
     await searchAttributes(harness.user, picker, 'met_on');
     const create = findCreateRow(picker);
     if (create === null) throw new Error('No create row for "met_on".');
     await harness.user.click(create);
-    return within(picker).findByRole('menuitem', { name: /^Date/ });
+    return (await fieldSettings()).findByRole('menuitem', { name: /^Date/ });
   });
   await harness.user.keyboard('When did you first meet?');
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');
 
   // The resolution belongs to the input control, and is set in the field's
-  // shelf, which the control opens.
-  const popup = await openControlPopup(harness, editor, fieldId);
+  // settings with the validation.
+  const settings = await openFieldSettings(harness, editor, fieldId);
   await harness.user.selectOptions(
-    await popup.findByRole('combobox', { name: 'Date resolution' }),
+    await settings.findByRole('combobox', { name: 'Date resolution' }),
     'year',
   );
   await waitFor(() =>
@@ -412,14 +421,10 @@ export const authorsDateSettingsFromField = async (
       asRecord(draftVariables(harness, subject)[dateId]).parameters,
     ).toEqual({ type: 'year' }),
   );
-  await harness.user.keyboard('{Escape}');
-  await waitFor(() =>
-    expect(screen.queryByRole('group', { name: 'Input control' })).toBeNull(),
-  );
 
-  // The earliest date is a rule of the validation, in the field's settings,
-  // and is written at the resolution chosen above.
-  const settings = await openFieldSettings(harness, editor, fieldId);
+  // The earliest date is a rule of the validation, and is written at the
+  // resolution chosen above.
+  await switchOnValidation(harness.user, settings);
   await harness.user.click(
     settings.getByRole('checkbox', { name: 'Earliest date' }),
   );
@@ -457,7 +462,7 @@ export const authorsDateSettingsFromField = async (
 };
 
 /**
- * Adds a field from the Field button, after the form's first field, and
+ * Adds a field from the Insert menu, after the form's first field, and
  * finishes it with the attribute list's row that `rowOf` finds. Answers with
  * the new field's id, once its block has the attribute and the caret is in
  * its question.
@@ -477,22 +482,17 @@ const addFieldFromToolbar = async (
   }
   // Selected: a new field goes in after it, never from its question.
   await selectField(harness, editor, first);
-  await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-  const picker = await insertPicker();
-  const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+  await chooseFromInsertMenu(harness.user, /^Form field/, editor);
+  const picker = await attributeList();
+  const fieldId = await fieldInSettings();
   const row = await rowOf(picker);
   if (row === null) throw new Error('The attribute list has no such row.');
   await harness.user.click(row);
-  await waitFor(() => noInsertPicker());
   await waitFor(() =>
     expect(blockFor(editor, fieldId)).not.toHaveAttribute('data-indeterminate'),
   );
-  // The keyboard is back in the new field's question once the list has gone.
-  await waitFor(() => {
-    expect(editor).toHaveFocus();
-    const anchor = document.getSelection()?.anchorNode ?? null;
-    const label = blockFor(editor, fieldId).querySelector('[data-field-label]');
-    expect(label?.contains(anchor)).toBe(true);
-  });
+  await closeFieldSettings(harness);
+  // The keyboard is in the new field's question once its settings have gone.
+  await caretReachesQuestion(fieldId);
   return fieldId;
 };

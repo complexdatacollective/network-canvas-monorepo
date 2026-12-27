@@ -6,7 +6,7 @@ import {
   localizedString,
   nonBlankText,
 } from '../localized-string.ts';
-import { baseStageSchema, stageLabelText } from './base.ts';
+import { baseStageSchema, stageLabel } from './base.ts';
 
 /**
  * How an interview that ends at a finish stage ended. Every outcome ends the
@@ -70,22 +70,19 @@ export const finishSessionStage = withUniqueObjectIds(
       })
       .optional(),
     mode: FinishModeSchema,
+    // The name may be empty: the interview's stages menu leaves the finish
+    // stage out. A name that is there is held to the rules every stage name is
+    // (`stageLabel`).
+    label: stageLabel({ mayBeEmpty: true }),
     // A new protocol in a language Network Canvas supplies no closing text for
     // starts with none of these, rather than with text in another language
-    // recorded under its own. The label may stay empty: the interview's stages
-    // menu leaves the finish stage out, so no participant reads it. The screens'
-    // text may be empty only while the protocol is being written: it cannot
-    // leave its editor until the text its mode shows is written in its default
-    // language (`findFinishStageTextProblems`, checked by `validateProtocol`).
+    // recorded under its own. The screens' text may be empty only while the
+    // protocol is being written: it cannot leave its editor until the text its
+    // mode shows is written in its default language
+    // (`findFinishStageTextProblems`, checked by `validateProtocol`).
     //
     // A translation that is there is never blank: the interview would choose
-    // it over falling back, and show a participant nothing. It is held to the
-    // length every stage name is (`STAGE_LABEL_MAX_LENGTH`).
-    label: localizedString(
-      stageLabelText(),
-      { format: 'plain', lines: 'single' },
-      { mayBeEmpty: true },
-    ),
+    // it over falling back, and show a participant nothing.
     // The closing screen, shown in confirmation mode. Its heading is part of
     // the text. An automatic stage shows none, so its text may be absent
     // altogether: one set to finish automatically after its text was cleared

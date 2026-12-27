@@ -1,3 +1,5 @@
+import { localToday } from '@codaco/network-query';
+
 import { todayYmd } from './constraints/dateWindow.ts';
 
 /**
@@ -59,6 +61,14 @@ export type GenerationConfig = {
    * whole config — internally it is always present, as ResolvedGenerationConfig.
    */
   today?: string;
+  /**
+   * The date that Today's date and Years since read, as YYYY-MM-DD, in the
+   * rules of skip logic, filters and forms. During the interview they read the
+   * device's local date, while date fields take their bounds from the UTC date
+   * (`today`), and the two differ for part of each day. Omit it and it is the
+   * supplied `today`, or the device's local date where that is omitted too.
+   */
+  interviewDate?: string;
 };
 
 /**
@@ -69,11 +79,15 @@ export type GenerationConfig = {
  */
 export type ResolvedGenerationConfig = GenerationConfig & {
   today: string;
+  interviewDate: string;
   sociogramHighlightProbability: number;
   networkPanelAddProbability: number;
 };
 
-const DEFAULT_GENERATION_CONFIG: Omit<GenerationConfig, 'today'> &
+const DEFAULT_GENERATION_CONFIG: Omit<
+  GenerationConfig,
+  'today' | 'interviewDate'
+> &
   Pick<
     ResolvedGenerationConfig,
     'sociogramHighlightProbability' | 'networkPanelAddProbability'
@@ -108,10 +122,10 @@ function interval({ min, max }: Range): Range {
 export function resolveGenerationConfig(
   overrides?: Partial<GenerationConfig>,
 ): ResolvedGenerationConfig {
-  // `today` is destructured out rather than spread over the default, so an
+  // The dates are destructured out rather than spread over the default, so an
   // explicit `{ today: undefined }` still resolves to a date instead of
   // clobbering one.
-  const { today, ...tuning } = overrides ?? {};
+  const { today, interviewDate, ...tuning } = overrides ?? {};
   const resolved = { ...DEFAULT_GENERATION_CONFIG, ...tuning };
   return {
     ...resolved,
@@ -123,5 +137,6 @@ export function resolveGenerationConfig(
       resolved.networkComposerEdgeProbability,
     ),
     today: today ?? todayYmd(),
+    interviewDate: interviewDate ?? today ?? localToday(),
   };
 }

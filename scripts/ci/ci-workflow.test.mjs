@@ -81,6 +81,7 @@ test('full CI runs on PRs to main and integration branches while merge groups re
     'lint',
     'quality-support',
     'test',
+    'test-database',
   ]) {
     assert.match(
       ciJob(jobName).if,
@@ -798,6 +799,8 @@ test('each E2E suite gates on its own policy flag', () => {
     ['interviewer-e2e-native', 'interviewer'],
     ['architect-e2e', 'architect'],
     ['architect-e2e-native', 'architect'],
+    ['fresco-e2e', 'fresco'],
+    ['fresco-e2e-native', 'fresco'],
     ['pick-e2e-runner', 'interview'],
     ['e2e-queue-watchdog', 'interview'],
   ]) {
@@ -1002,7 +1005,7 @@ test('the quality gate verifies each required E2E suite individually', () => {
     name: 'Verify all quality checks passed',
   });
   const code = verify.run;
-  for (const suite of ['interview', 'interviewer', 'architect']) {
+  for (const suite of ['interview', 'interviewer', 'architect', 'fresco']) {
     const variable = `E2E_${suite.toUpperCase()}_REQUIRED`;
     assert.equal(
       verify.env[variable],
@@ -1013,6 +1016,61 @@ test('the quality gate verifies each required E2E suite individually', () => {
       code,
       new RegExp(`verify_required_e2e ${suite}-e2e "\\$${variable}"`),
       `quality checks the ${suite} suite against its own flag`,
+    );
+  }
+});
+
+const readFromRoot = (path) =>
+  readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+// turbo-ci-setup installs without install scripts, so Fresco's postinstall does
+// not make the Prisma client that the build imports.
+test('the visual suite of Fresco makes the Prisma client before it builds', () => {
+  const commands = readFromRoot('apps/fresco/e2e/scripts/run.sh')
+    .split('\n')
+    .filter((line) => !line.startsWith('#') && /\bbuild\b/.test(line));
+  assert.equal(commands.length, 1);
+  assert.match(commands[0], /turbo run build --filter=fresco$/);
+  assert.match(
+    readFromRoot('turbo.json'),
+    /"fresco#build": \{\s+"dependsOn": \[[^\]]*"fresco#codegen"/,
+  );
+});
+
+// Turbo replays an earlier result when no input changed. A folder that is
+// missing here lets the end-to-end suite test the previous application.
+// `schema-8` is installed as the package `fresco-schema-8` from that folder.
+test('the build, typecheck and tests of Fresco have its source folders as inputs', () => {
+  const { tasks } = JSON.parse(
+    readFromRoot('turbo.json').replace(/^\s*\/\/.*$/gm, ''),
+  );
+  for (const task of ['fresco#build', 'fresco#typecheck']) {
+    const missing = [
+      'actions/**',
+      'app/**',
+      'components/**',
+      'hooks/**',
+      'i18n/**',
+      'lib/**',
+      'queries/**',
+      'schema-8/**',
+      'schemas/**',
+      'scripts/**',
+      'src/**',
+      'styles/**',
+      'types/**',
+      'utils/**',
+    ].filter((input) => !tasks[task].inputs.includes(input));
+    assert.deepEqual(missing, [], `${task} does not have these inputs`);
+  }
+  for (const task of [
+    'fresco#test',
+    'fresco#test:database',
+    'fresco#test:storybook',
+  ]) {
+    assert.ok(
+      tasks[task].inputs.includes('schema-8/**'),
+      `${task} does not have the input schema-8/**`,
     );
   }
 });
@@ -1297,6 +1355,35 @@ test('the storybook matrix runs exactly the legs scripts/ci/test-shards.mjs defi
     scriptsOf(raw(storybook)),
     /turbo run [^\n]*--affected/,
     'turbo ignores --filter under --affected, so no invocation here may use it',
+  );
+});
+
+test('the database tests run against PostgreSQL and the quality gate requires them', () => {
+  const job = ciJob('test-database');
+  assert.equal(job.services.postgres.image, 'postgres:17');
+  const run = stepRunning(job, /turbo run fresco#test:database/);
+  assert.ok(run.env.TEST_DATABASE_URL, 'the suite is told where the server is');
+
+  const turbo = readFileSync(
+    new URL('../../turbo.json', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    turbo,
+    /"passThroughEnv": \["TEST_DATABASE_URL"\]/,
+    'the variable reaches the task in strict env mode',
+  );
+
+  const quality = ciJob('quality');
+  assert.ok(needsOf(quality).includes('test-database'));
+  const gate = getStep(quality, { name: 'Verify all quality checks passed' });
+  assert.equal(
+    gate.env.TEST_DATABASE_RESULT,
+    '${{ needs.test-database.result }}',
+  );
+  assert.match(
+    gate.run,
+    /verify_successes "quality gate"(?: \\\n[^\n]*)*"\$TEST_DATABASE_RESULT"/,
   );
 });
 
@@ -2992,15 +3079,19 @@ test('the Version Packages merge check refuses generated app release notes', () 
 /** The script of detect's `flags` step, which computes every detect output. */
 const detectFlagsScript = () => getStep(ciJob('detect'), { id: 'flags' }).run;
 
-function runDetectFlag(pkg, env) {
+/** detect's `flag()` function, without the indentation of the step. */
+function flagDefinition() {
   const definition = detectFlagsScript().match(
     /^(?<indent> *)flag\(\) \{\n[\s\S]*?^\k<indent>\}$/m,
   );
   assert.ok(definition, 'detect defines flag()');
-  const body = definition[0]
+  return definition[0]
     .split('\n')
     .map((line) => line.slice(definition.groups.indent.length))
     .join('\n');
+}
+
+function runDetectFlag(pkg, env) {
   const script = [
     'set -eo pipefail',
     `npx() {
@@ -3009,7 +3100,7 @@ function runDetectFlag(pkg, env) {
         *) echo "x No package found with name '$*' in workspace" >&2; return 1 ;;
       esac
     }`,
-    body,
+    flagDefinition(),
     `result=$(flag ${JSON.stringify(pkg)})`,
     'echo "result=$result"',
   ].join('\n');
@@ -3059,10 +3150,10 @@ test('detect fails closed on a flag naming no workspace package', () => {
 // whole pull request. A push-to-push flag would let an unrelated push after a
 // failing run skip the job and pass the gate.
 
-// The detect outputs `quality` requires a job on. There are none today; a flag
-// added here must first be proved cumulative by a test that runs its detect
-// block through `runDetectBlock`, as the publications flag is.
-const GATE_FLAGS = [];
+// The detect outputs `quality` requires a job on. A flag added here must first
+// be proved cumulative by a test that runs its detect block through
+// `runDetectBlock`, as `fresco_mirror` is below.
+const GATE_FLAGS = ['fresco_mirror'];
 
 const detectOutputsIn = (text) =>
   [...String(text ?? '').matchAll(/needs\.detect\.outputs\.(\w+)/g)].map(
@@ -3204,6 +3295,58 @@ test('detect flags a pull request that changes the publications on the whole pul
     { publications: 'false', website: 'false', docs: 'false' },
   );
 }, 60_000);
+
+// Runs detect from the merge base through the end of the Fresco mirror block.
+// `turbo ls` answers with Fresco and one package that it depends on.
+const runFrescoMirrorSelection = (pushes, preamble = []) =>
+  runDetectBlock({
+    pattern:
+      /^(?<indent> *)gate_base="\$PREV"\n[\s\S]*?^\k<indent>fresco_mirror=[\s\S]*?^\k<indent>fi$/m,
+    pushes,
+    preamble: [
+      'docs=false website=false TURBO_VERSION=0.0.0',
+      `npx() {
+        [[ "$*" == *"--filter=fresco..."* ]] || return 1
+        echo '{"packages":{"items":[{"path":"apps/fresco"},{"path":"packages/interview"}]}}'
+      }`,
+      flagDefinition(),
+      ...preamble,
+    ],
+    outputs: ['fresco_mirror'],
+  }).fresco_mirror;
+
+test('detect selects the Fresco mirror build on the whole pull request', () => {
+  for (const file of [
+    'apps/fresco/env.js',
+    'packages/interview/src/x.ts',
+    'scripts/release/mirror-app.mjs',
+    'pnpm-workspace.yaml',
+    'pnpm-lock.yaml',
+    'package.json',
+    '.changeset/a-change.md',
+    '.github/actions/turbo-ci-setup/action.yml',
+    '.github/workflows/ci-and-release.yml',
+  ]) {
+    assert.equal(runFrescoMirrorSelection([[file]]), 'true', file);
+    // A later push that touches none of them does not switch the job off.
+    assert.equal(
+      runFrescoMirrorSelection([[file], ['docs/notes.md']]),
+      'true',
+      `${file}, then an unrelated push`,
+    );
+  }
+  assert.equal(
+    runFrescoMirrorSelection([['apps/architect/src/x.ts'], ['docs/notes.md']]),
+    'false',
+  );
+  for (const unknown of ['FORCE_RUN=true', 'GITHUB_BASE_REF=gone']) {
+    assert.equal(
+      runFrescoMirrorSelection([['docs/notes.md']], [unknown]),
+      'true',
+      unknown,
+    );
+  }
+}, 120_000);
 
 // Evaluates the subset of the GitHub Actions expression syntax that the
 // preview-check conditions use: string literals, context properties, ==, !=,

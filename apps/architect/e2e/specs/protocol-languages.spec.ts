@@ -1,10 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
-import {
-  testVariableId,
-  withTestCodebookIds,
-} from '@codaco/protocol-builder/testing/testId';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { withTestCodebookIds } from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   type CurrentProtocol,
@@ -44,7 +42,7 @@ const WELCOME_TEXT_EN =
   '# Welcome to the study\n\nThank you for taking part.\n\nIt takes ten minutes.';
 
 /** The researcher's own texts' rows, named as the stage editor names them. */
-const WELCOME_TEXT_ROWS = ['Stage name', 'Content'];
+const WELCOME_TEXT_ROWS = ['Configure content'];
 
 /**
  * A row's header: the row's name, followed by "Needs translation" while a
@@ -67,7 +65,6 @@ const rowHeaders = (
 /** Each stage text's row in the translation table. */
 const STAGE_TEXT_ROWS = [
   ...WELCOME_TEXT_ROWS,
-  'Stage name',
   'Closing screen › Closing text',
   'Finished screen › Finished text',
 ];
@@ -131,13 +128,13 @@ function englishProtocol(): CurrentProtocol {
         {
           id: WELCOME_STAGE_ID,
           type: 'Information',
-          label: { en: STAGE_NAME },
+          label: STAGE_NAME,
           content: { en: WELCOME_TEXT_EN },
         },
         {
           id: createProtocolObjectId(),
           type: 'FinishSession',
-          label: { en: 'End' },
+          label: 'End',
           mode: 'confirmation',
           content: { en: '# All done\n\nThanks again.' },
           finishedContent: { en: '# Finished\n\nYour answers are saved.' },
@@ -202,10 +199,10 @@ function translationCell(
   page: Page,
   row: string,
   language: string,
-  stage = 1,
+  stage = 'Welcome',
 ): Locator {
   return translationTable(page).getByRole('textbox', {
-    name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
+    name: new RegExp(`^Stage · ${stage} · .*\\b${row} ${language}$`),
   });
 }
 
@@ -214,10 +211,10 @@ function closedTranslationCell(
   page: Page,
   row: string,
   language: string,
-  stage = 1,
+  stage = 'Welcome',
 ): Locator {
   return translationTable(page).getByRole('button', {
-    name: new RegExp(`^Stage ${stage} .*\\b${row} ${language}$`),
+    name: new RegExp(`^Stage · ${stage} · .*\\b${row} ${language}$`),
   });
 }
 
@@ -248,7 +245,7 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(languageRows(page)).toHaveCount(1);
   await expect(english).toContainText('English');
   await expect(english.getByText('Default', { exact: true })).toBeVisible();
-  await expect(english).toContainText('29 of 29 strings translated');
+  await expect(english).toContainText('27 of 27 strings translated');
   // The translation table is there even with nothing to translate into: it
   // is where the protocol's own words for the interface are edited.
   const openTable = page.getByRole('link', {
@@ -287,7 +284,7 @@ test('adds a language, keeps the default language from being removed, translates
 
   const french = languageRow(page, 'fr');
   await expect(french).toContainText('French');
-  await expect(french).toContainText('27 of 29 strings translated');
+  await expect(french).toContainText('26 of 27 strings translated');
   await expect(french.getByText('Default', { exact: true })).toHaveCount(0);
   await expect(
     french.getByText('Missing translations', { exact: true }),
@@ -331,7 +328,8 @@ test('adds a language, keeps the default language from being removed, translates
   ) {
     throw new Error('the protocol must end with its finish stage');
   }
-  for (const key of ['label', 'content', 'finishedContent'] as const) {
+  expect(addedFinish.label).toBe(beforeFinish.label);
+  for (const key of ['content', 'finishedContent'] as const) {
     expect(addedFinish[key]).toEqual({
       ...beforeFinish[key],
       fr: DEFAULT_FINISH_SESSION_TEXT.fr[key],
@@ -401,7 +399,7 @@ test('adds a language, keeps the default language from being removed, translates
   // Nor can English, though it is no longer the default: its texts exist in
   // no other language yet.
   const strandedReason =
-    '2 strings have a translation only in English. Translate them into another language before removing English.';
+    '1 string has a translation only in English. Translate it into another language before removing English.';
   await expect(removeEnglish).toBeDisabled();
   await expect(removeEnglish).toHaveAccessibleDescription(strandedReason);
   await removeEnglish.hover();
@@ -427,51 +425,50 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(page).toHaveURL(
     /\/protocol\/localization\?table=open&missing=fr$/,
   );
-  await expect(page.getByText('Showing 2 of 29 strings')).toBeVisible();
+  await expect(page.getByText('Showing 1 of 27 strings')).toBeVisible();
   const table = translationTable(page);
   await expect(table.locator('th[scope="row"]')).toHaveText(
     rowHeaders(WELCOME_TEXT_ROWS, 'tagged'),
   );
-  // A stage is headed by its position, its name in the default language and
-  // its interface, and its name links to it.
+  // A stage is headed by its name and its interface, and its name links to it.
   await expect(
-    table.getByRole('rowheader', { name: 'Stage 1 · Welcome · Information' }),
+    table.getByRole('rowheader', { name: 'Stage · Welcome · Information' }),
   ).toBeVisible();
   await expect(
     table.getByRole('link', { name: STAGE_NAME, exact: true }),
   ).toHaveAttribute('href', `/protocol/stage/${WELCOME_STAGE_ID}`);
   // An empty cell shows the English text participants see in place of French.
   await expect(
-    closedTranslationCell(page, 'Stage name', 'French'),
-  ).toHaveAccessibleDescription(/^Welcome Not translated yet\./);
+    closedTranslationCell(page, 'Configure content', 'French'),
+  ).toHaveAccessibleDescription(/^Welcome to the study .*Not translated yet\./);
 
-  // Enter moves to the next row from a text its field declares one line.
   // Rows translated while the filter is on stay until it changes, and nothing
   // reaches the protocol until the table is saved.
-  await closedTranslationCell(page, 'Stage name', 'French').click();
-  await expect(translationCell(page, 'Stage name', 'French')).toBeFocused();
-  await page.keyboard.type('Bienvenue');
-  await page.keyboard.press('Enter');
-  await expect(translationCell(page, 'Content', 'French')).toBeFocused();
+  await closedTranslationCell(page, 'Configure content', 'French').click();
+  await expect(
+    translationCell(page, 'Configure content', 'French'),
+  ).toBeFocused();
   // Information text may hold several lines, whatever this one holds, so
   // Enter starts a new line in it; Ctrl+Enter moves on, and in the last row
   // checks the text where it is.
   await page.keyboard.type('Merci de votre participation.');
   await page.keyboard.press('Enter');
-  await expect(translationCell(page, 'Content', 'French')).toBeFocused();
   await expect(
-    translationCell(page, 'Content', 'French').locator('p'),
+    translationCell(page, 'Configure content', 'French'),
+  ).toBeFocused();
+  await expect(
+    translationCell(page, 'Configure content', 'French').locator('p'),
   ).toHaveCount(2);
   await page.keyboard.type('Cela prend dix minutes.');
   await page.keyboard.press('Control+Enter');
   // The rows and their tags describe the protocol as saved, like the
-  // column's count, so both rows are still tagged.
+  // column's count, so the row is still tagged.
   await expect(table.locator('th[scope="row"]')).toHaveText(
     rowHeaders(WELCOME_TEXT_ROWS, 'tagged'),
   );
   await expect(
     table.getByRole('columnheader', { name: /^French/ }),
-  ).toContainText('27 of 29 translated');
+  ).toContainText('26 of 27 translated');
 
   // Saving writes every translation at once, and goes back to the Languages
   // page and to the link that opened the table.
@@ -484,16 +481,13 @@ test('adds a language, keeps the default language from being removed, translates
   const translated = await readProtocolJson(page, (protocol) =>
     Object.hasOwn(informationContent(protocol.stages[0]) ?? {}, 'fr'),
   );
-  expect(translated.stages[0]?.label).toEqual({
-    en: STAGE_NAME,
-    fr: 'Bienvenue',
-  });
+  expect(translated.stages[0]?.label).toBe(STAGE_NAME);
   expect(informationContent(translated.stages[0])).toEqual({
     en: WELCOME_TEXT_EN,
     fr: 'Merci de votre participation.\n\nCela prend dix minutes.',
   });
   expect(translated.stages.at(-1)).toEqual(added.stages.at(-1));
-  await expect(french).toContainText('29 of 29 strings translated');
+  await expect(french).toContainText('27 of 27 strings translated');
   await expect(
     french.getByText('Missing translations', { exact: true }),
   ).toHaveCount(0);
@@ -505,6 +499,23 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(
     page.getByText('Everything is translated into French.'),
   ).toBeVisible();
+
+  // Enter moves to the next row from a text its field declares one line.
+  await textsToShow(page).selectOption({ label: 'All translations' });
+  await translationTable(page)
+    .getByRole('button', { name: /\bBack button French$/ })
+    .click();
+  await expect(
+    translationTable(page).getByRole('textbox', {
+      name: /\bBack button French$/,
+    }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(
+    translationTable(page).getByRole('textbox', {
+      name: /\bContinue button French$/,
+    }),
+  ).toBeFocused();
   await translationTableDialog(page)
     .getByRole('button', { name: 'Cancel', exact: true })
     .click();
@@ -540,10 +551,12 @@ test('adds a language, keeps the default language from being removed, translates
   ]);
 });
 
-const CHOOSER_LABEL = {
-  en: 'Choose a language',
-  fr: 'Choisissez une langue',
-  es: 'Elige un idioma',
+const CHOOSER_LABEL = 'Choose a language';
+
+const CHOOSER_TITLE = {
+  en: 'Which language do you prefer?',
+  fr: 'Quelle langue préférez-vous ?',
+  es: '¿Qué idioma prefiere?',
 };
 
 const CHOOSER_STAGE_ID = createProtocolObjectId();
@@ -558,7 +571,7 @@ function chooserProtocol(): CurrentProtocol {
           id: CHOOSER_STAGE_ID,
           type: 'LanguageChooser',
           label: CHOOSER_LABEL,
-          title: CHOOSER_LABEL,
+          title: CHOOSER_TITLE,
         },
         ...emptyProtocol().stages,
       ],
@@ -591,7 +604,7 @@ test('changes the protocol’s languages from the language chooser stage, and th
   await gotoProtocol(page);
   await page.goto(`/protocol/stage/${CHOOSER_STAGE_ID}`);
   const name = page.getByRole('textbox', { name: 'Stage name' });
-  await expect(name).toHaveValue(CHOOSER_LABEL.en);
+  await expect(name).toHaveValue(CHOOSER_LABEL);
 
   // The Languages page's own list, without its way to the translation table.
   const languages = page.getByRole('region', {
@@ -621,10 +634,11 @@ test('changes the protocol’s languages from the language chooser stage, and th
     (protocol) => !protocol.localization.locales.includes('es'),
   );
   expect(withoutSpanish.localization.locales).toEqual(['en', 'fr']);
-  expect(withoutSpanish.stages[0]?.label).toEqual({
-    en: CHOOSER_LABEL.en,
-    fr: CHOOSER_LABEL.fr,
+  expect(withoutSpanish.stages[0]).toMatchObject({
+    label: CHOOSER_LABEL,
+    title: { en: CHOOSER_TITLE.en, fr: CHOOSER_TITLE.fr },
   });
+  expect(withoutSpanish.stages[0]).not.toHaveProperty('title.es');
   await expect(
     page.getByRole('button', { name: 'Finished Editing' }),
   ).toBeHidden();
@@ -633,7 +647,7 @@ test('changes the protocol’s languages from the language chooser stage, and th
 
   // A stage with unsaved changes keeps them, and saves without the language.
   await page.goto(`/protocol/stage/${CHOOSER_STAGE_ID}`);
-  await expect(name).toHaveValue(CHOOSER_LABEL.en);
+  await expect(name).toHaveValue(CHOOSER_LABEL);
   await name.fill('Pick a language');
   await expect(
     page.getByRole('button', { name: 'Finished Editing' }),
@@ -647,13 +661,17 @@ test('changes the protocol’s languages from the language chooser stage, and th
 
   const saved = await readProtocolJson(
     page,
-    (protocol) => protocol.stages[0]?.label.en === 'Pick a language',
+    (protocol) => protocol.stages[0]?.label === 'Pick a language',
   );
   expect(saved.localization).toEqual({ defaultLocale: 'en', locales: ['en'] });
-  expect(saved.stages[0]?.label).toEqual({ en: 'Pick a language' });
+  expect(saved.stages[0]).toMatchObject({
+    label: 'Pick a language',
+    title: { en: CHOOSER_TITLE.en },
+  });
+  expect(saved.stages[0]).not.toHaveProperty('title.fr');
 });
 
-/** In English and French, with only the six stage texts untranslated. */
+/** In English and French, with only the three stage texts untranslated. */
 function bilingualProtocol(): CurrentProtocol {
   // Its interface text is written for both languages, as Architect writes it
   // when the protocol opens, rather than kept from the English one.
@@ -691,6 +709,7 @@ test('opens the translation table on every missing translation from the protocol
   await seed(bilingualProtocol());
   await gotoProtocol(page);
 
+  await page.getByRole('button', { name: /^\d+ issues?$/ }).click();
   await page
     .getByRole('link', { name: 'Show missing translations', exact: true })
     .click();
@@ -700,7 +719,7 @@ test('opens the translation table on every missing translation from the protocol
   await expect(textsToShow(page).locator('option:checked')).toHaveText(
     'Missing in any shown language',
   );
-  await expect(page.getByText('Showing 5 of 29 strings')).toBeVisible();
+  await expect(page.getByText('Showing 3 of 27 strings')).toBeVisible();
 
   // The filter is kept in the address, and every text has a row without it.
   await textsToShow(page).selectOption({ label: 'All translations' });
@@ -762,9 +781,9 @@ test('keeps a text with values clear of its formatting toolbar while it is trans
   await page.goto('/protocol/localization?table=open');
 
   await translationTable(page)
-    .getByRole('button', { name: /Content French$/ })
+    .getByRole('button', { name: /Configure content French$/ })
     .click();
-  const editor = translationCell(page, 'Content', 'French');
+  const editor = translationCell(page, 'Configure content', 'French');
   await expect(editor).toBeFocused();
 
   // The toolbar sits above the text it formats, not over it, and stays there
@@ -822,7 +841,7 @@ for (const withValues of [false, true]) {
             {
               id: createProtocolObjectId(),
               type: 'Information',
-              label: { en: STAGE_NAME, fr: 'Bienvenue' },
+              label: STAGE_NAME,
               content: {
                 en: withValues
                   ? `${block}\n\nHello {${dynamicValueNameFor({
@@ -850,7 +869,9 @@ for (const withValues of [false, true]) {
         .getByRole('cell')
         .filter({
           has: page.getByRole('button', {
-            name: new RegExp(`^Stage 1 .*Content ${language}$`),
+            name: new RegExp(
+              `^Stage · Welcome .*Configure content ${language}$`,
+            ),
           }),
         });
       await expect(cell).toHaveCount(1);

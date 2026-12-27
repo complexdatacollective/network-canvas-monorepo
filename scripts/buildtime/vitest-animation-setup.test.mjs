@@ -16,7 +16,11 @@ import { test } from 'vitest';
 import { parse } from 'yaml';
 
 import { vendorSharedVitestConfig } from '../release/mirror-app.mjs';
-import { resolveManifest } from '../release/resolve-manifest.mjs';
+import {
+  readWorkspacePackages,
+  resolveManifest,
+} from '../release/resolve-manifest.mjs';
+import { collectSourceMembers } from '../release/vendor-source-members.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -483,7 +487,11 @@ test('mirrored apps vendor the private shared Vitest package', () => {
     'apps/fresco',
   ]) {
     const appDirectory = path.join(repoRoot, app);
-    const { manifest, dropped } = resolveManifest(appDirectory);
+    const { manifest, dropped } = resolveManifest(appDirectory, {
+      keepPrivate: new Set(
+        collectSourceMembers(readWorkspacePackages(), appDirectory),
+      ),
+    });
     const staging = mkdtempSync(path.join(tmpdir(), 'vitest-config-mirror-'));
 
     try {
@@ -534,14 +542,17 @@ test('mirrored apps vendor the private shared Vitest package', () => {
           path.join(staging, 'Dockerfile'),
           'utf8',
         );
-        const vendorCopy = dockerfile.indexOf(
-          'COPY vendor/vitest-config ./vendor/vitest-config',
-        );
+        const vendorCopy = dockerfile.indexOf('COPY vendor ./vendor');
         const frozenInstall = dockerfile.indexOf('pnpm i --frozen-lockfile');
         assert.notEqual(vendorCopy, -1, 'Fresco copies the vendored package');
         assert.ok(
           vendorCopy < frozenInstall,
           'Fresco copies the vendored package before its frozen install',
+        );
+        assert.doesNotMatch(
+          dockerfile,
+          /^COPY vendor\/vitest-config/m,
+          'Fresco copies the vendored package once',
         );
       }
     } finally {

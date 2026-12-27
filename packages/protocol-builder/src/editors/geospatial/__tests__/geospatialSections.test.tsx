@@ -2,6 +2,10 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { LocalizedString } from '@codaco/protocol-validation';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
@@ -29,7 +33,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import {
   awaitLayerRead,
   enterCoordinate,
@@ -220,7 +223,7 @@ describe('the map a geospatial stage shows', () => {
     expect(harness.outline().map((entry) => entry.title)).toEqual([
       'Map access',
       'Map layers',
-      'Prompt collection',
+      'Prompts',
       'Map appearance',
       'Map starting position',
       'Customize built-in wording',
@@ -289,6 +292,35 @@ describe('the map a geospatial stage shows', () => {
     expect(
       [...picker.querySelectorAll('option')].map((option) => option.value),
     ).toContain('name');
+  });
+
+  it('stops saying that the map layer is being read once it has been read', async () => {
+    const read = globalThis.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const fetching = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (...request) => {
+        await held;
+        return read(...request);
+      });
+    try {
+      openEditor();
+      // The check made as the stage opens cannot look at the property yet.
+      expect(await screen.findByText(/still being read/)).toBeVisible();
+
+      release();
+      await waitFor(() =>
+        expect(screen.queryByText(/still being read/)).not.toBeInTheDocument(),
+      );
+      expect(
+        screen.getByRole('combobox', { name: 'Map selection property' }),
+      ).not.toHaveAttribute('aria-invalid', 'true');
+    } finally {
+      fetching.mockRestore();
+    }
   });
 
   it('saves a different basemap, transit, and starting zoom', async () => {

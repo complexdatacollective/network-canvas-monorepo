@@ -80,11 +80,11 @@ if (mode === 'add') {
   const value = fs.readFileSync(keyFile, 'utf8').trim();
   await A.go(frame, '/protocol/assets');
   await frame
-    .getByRole('listbox', { name: 'Resource library' })
+    .getByRole('grid', { name: 'Resource library' })
     .waitFor({ timeout: 30000 });
   await sleep(800);
   await frame
-    .getByRole('listbox', { name: 'Resource library' })
+    .getByRole('grid', { name: 'Resource library' })
     .getByText(name, { exact: true })
     .first()
     .click();

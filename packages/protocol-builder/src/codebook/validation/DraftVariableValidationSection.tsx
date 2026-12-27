@@ -8,10 +8,16 @@ import Section from '@codaco/fresco-ui/Section';
 import DraftValidationRulesField, {
   draftRulesIssue,
 } from '../../fields/DraftValidationRulesField.tsx';
+import { useRowValue } from '../../sections/AttributeCodebookControls.tsx';
 import { useLatest } from '../../state/useLatest.ts';
 import { validationSectionMessages } from '../codebookMessages.ts';
-import { isValidationMap, type StageRendering } from '../variableValidation.ts';
-import type { DateBounds } from './VariableValidationEditor.tsx';
+import {
+  hasRules,
+  isValidationMap,
+  type StageRendering,
+} from '../variableValidation.ts';
+import { useConfirmRemoveRules } from './useConfirmRemoveRules.ts';
+import type { ClearableDateBounds } from './VariableValidationEditor.tsx';
 
 export type DraftVariableValidationSectionProps = Readonly<{
   /** Whose codebook the attribute will be created in. */
@@ -33,7 +39,7 @@ export type DraftVariableValidationSectionProps = Readonly<{
    * the date picker. The row stores them in its own `parameters`, so it hands
    * them over (see `DateBounds`).
    */
-  dateBounds?: DateBounds;
+  dateBounds?: ClearableDateBounds;
 }>;
 
 /**
@@ -57,6 +63,8 @@ export default function DraftVariableValidationSection({
   dateBounds,
 }: DraftVariableValidationSectionProps) {
   const intl = useAppIntl();
+  const confirmRemoveRules = useConfirmRemoveRules();
+  const liveRules = useRowValue(rulesField);
 
   /**
    * What the rules are judged against, kept live.
@@ -83,10 +91,37 @@ export default function DraftVariableValidationSection({
 
   const seeded = isValidationMap(initialValue) ? initialValue : undefined;
 
+  const hasDates =
+    dateBounds !== undefined &&
+    (dateBounds.min !== undefined || dateBounds.max !== undefined);
+  const seededRules = seeded !== undefined && hasRules(seeded);
+
+  /**
+   * Closing the section discards the rules, because they are a field inside
+   * it (see fresco-ui's `Section`). The dates are the row's, so they are
+   * removed here.
+   */
+  const requestOpenChange = async (open: boolean): Promise<boolean> => {
+    if (open) return true;
+    if (
+      ((isValidationMap(liveRules) && hasRules(liveRules)) || hasDates) &&
+      !(await confirmRemoveRules(false))
+    ) {
+      return false;
+    }
+    return dateBounds === undefined || (await dateBounds.onClear());
+  };
+
   return (
     <Section
       title={intl.formatMessage(validationSectionMessages.sectionTitle)}
+      description={intl.formatMessage(
+        validationSectionMessages.sectionDescription,
+      )}
       disabled={disabled}
+      toggleable
+      defaultOpen={seededRules || hasDates}
+      onOpenChange={requestOpenChange}
     >
       <Field<typeof DraftValidationRulesField>
         name={rulesField}

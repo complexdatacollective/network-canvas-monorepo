@@ -3,13 +3,11 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import Definition from './Definition';
 import { awaitPassiveEffects } from './storybook-support/awaitPassiveEffects';
-import { withTooltipProvider } from './storybook-support/withTooltipProvider';
 import Paragraph from './typography/Paragraph';
 
 const meta = {
   title: 'Components/Definition',
   component: Definition,
-  decorators: [withTooltipProvider],
   parameters: {
     layout: 'centered',
     docs: {

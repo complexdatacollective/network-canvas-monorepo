@@ -12,6 +12,7 @@ import {
   useCallback,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -28,6 +29,7 @@ import { useComboboxTriggerEscape } from '@codaco/fresco-ui/hooks/useComboboxTri
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { holdsFocus } from '@codaco/fresco-ui/utils/finalFocus';
 
 import { createVariableRefused } from '../codebook/useCodebookVariableEdits.ts';
 import type { RuleAttributeType } from '../rules/operators.ts';
@@ -39,7 +41,6 @@ import VariablePickerList, {
   type PickerListWording,
   typeDescriptionFor,
   VARIABLE_PICKER_POPUP_MARKER,
-  type VariablePickerGroup,
   type VariablePickerListProps,
 } from './VariablePickerList.tsx';
 import { VariablePill } from './VariablePill.tsx';
@@ -49,6 +50,16 @@ export type VariablePickerOption = Readonly<{
   label: string;
   /** The kind of answer an attribute records, or `'layout'` for a layout. */
   type?: RuleAttributeType;
+  /**
+   * Whether it is a dynamic attribute, which its pill and the words for its
+   * type say.
+   */
+  dynamic?: true;
+  /**
+   * Whether it is a contextual attribute, whose value Network Canvas supplies,
+   * which its pill and the words for its type say.
+   */
+  contextual?: true;
   /**
    * Why this attribute cannot be chosen here, as a whole sentence in the
    * reader's language. Absent means it can be chosen.
@@ -67,15 +78,6 @@ export type VariablePickerOption = Readonly<{
    */
   unavailableReason?: string;
   /**
-   * Set beside `unavailableReason` when the only thing wrong with the attribute
-   * is the kind of answer it records. Such attributes are listed after the
-   * ones ruled out for a reason about this setting (another stage uses it,
-   * another field on this stage collects it): those are the attributes a
-   * researcher might have expected to choose, and the ones whose reason they
-   * most need to read.
-   */
-  unavailableForType?: boolean;
-  /**
    * A short note under the attribute, beside a warning dot, and read as part
    * of its name, after the attribute's own: that the text being written
    * requires it and does not include it yet, say. Formatted by the caller, as
@@ -84,17 +86,11 @@ export type VariablePickerOption = Readonly<{
   marker?: string;
   /**
    * A second line under the attribute, read as its description: what it is
-   * where the name alone does not say (the Label: "Text shown on the node").
+   * where the name alone does not say (the Label: "Text shown on the node"),
+   * what a function does, or the researcher's description of a dynamic
+   * attribute.
    */
   description?: string;
-  /**
-   * The heading that the option is listed under in `VariablePickerField`, for
-   * a list whose attributes belong to several node types and can share a
-   * name. Options without a group are listed first; each group is listed
-   * under its own heading in the order in which it first appears, before the
-   * field's `groups`.
-   */
-  group?: Readonly<{ id: string; label: string }>;
 }>;
 
 export type VariablePickerFieldProps = CreateFormFieldProps<
@@ -155,15 +151,15 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
      * the researcher binds it, and left alone when the stage is merely opened.
      */
     onSelectExisting?: (variableId: string) => void;
+    /**
+     * Opens the list as the field is first drawn, with the keyboard in its
+     * search box: for a popover that is opened to choose the attribute.
+     */
+    opensAtOnce?: boolean;
     /** See `VariablePickerList`. */
     groups?: VariablePickerListProps['groups'];
-    /**
-     * See `VariablePickerList`. Without `groups`, defaults to `grouped` even
-     * when the options name groups of their own: an option that cannot be
-     * chosen is then listed under "Not available here" with its group's name
-     * beside it, as `VariablePickerOption.group` says.
-     */
-    unavailableDisplay?: VariablePickerListProps['unavailableDisplay'];
+    /** See `VariablePickerList`. */
+    actions?: VariablePickerListProps['actions'];
     /** See `VariablePickerList`; also draws the held attribute. */
     optionPill?: VariablePickerListProps['optionPill'];
     /**
@@ -262,40 +258,6 @@ export type PickerWording = Partial<
   Record<keyof typeof messages, MessageDescriptor>
 > &
   PickerListWording;
-
-/**
- * The options that name a group, gathered under their groups' headings, in
- * the order in which each group first appears, before the caller's own
- * groups; the rest stay ungrouped.
- */
-const splitOptionGroups = (
-  options: readonly VariablePickerOption[],
-  groups: readonly VariablePickerGroup[] | undefined,
-): Readonly<{
-  options: readonly VariablePickerOption[];
-  groups: readonly VariablePickerGroup[] | undefined;
-}> => {
-  if (options.every((option) => option.group === undefined)) {
-    return { options, groups };
-  }
-  const grouped = new Map<
-    string,
-    { id: string; label: string; options: VariablePickerOption[] }
-  >();
-  for (const option of options) {
-    if (option.group === undefined) continue;
-    const group = grouped.get(option.group.id) ?? {
-      ...option.group,
-      options: [],
-    };
-    group.options.push(option);
-    grouped.set(option.group.id, group);
-  }
-  return {
-    options: options.filter((option) => option.group === undefined),
-    groups: [...grouped.values(), ...(groups ?? [])],
-  };
-};
 
 /**
  * What became of a create the researcher asked for.
@@ -470,13 +432,14 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     onFocus,
     options = [],
     groups,
-    unavailableDisplay,
+    actions,
     optionPill,
     emptyMessage,
     nameScope,
     newVariableType,
     onCreateOption,
     onSelectExisting,
+    opensAtOnce = false,
     nameRefusal,
     wording,
     accessibleNames,
@@ -492,17 +455,25 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     () => (wording === undefined ? messages : { ...messages, ...wording }),
     [wording],
   );
-  const listed = useMemo(
-    () => splitOptionGroups(options, groups),
-    [groups, options],
-  );
   const scopeId = useId();
   const valueId = `${scopeId}-value`;
   const typeId = `${scopeId}-type`;
   const reasonId = `${scopeId}-reason`;
 
   const locked = disabled || readOnly;
-  const [requestedOpen, setRequestedOpen] = useState(false);
+  const [requestedOpen, setRequestedOpen] = useState(opensAtOnce);
+  // As the list closes, the keyboard goes back to the trigger, unless the
+  // researcher moved it elsewhere. Base UI would give it back to what had it
+  // as the list opened, which is something else on the page for a list that
+  // opened by itself (`opensAtOnce`).
+  const triggerElement = useRef<HTMLButtonElement>(null);
+  const backToTrigger = () => {
+    const active = document.activeElement;
+    return holdsFocus(active) &&
+      active.closest(`[${VARIABLE_PICKER_POPUP_MARKER}]`) === null
+      ? false
+      : triggerElement.current;
+  };
   /**
    * The list closes as soon as the field stops taking answers. A save that is
    * refused because someone else holds the stage leaves the form mounted and
@@ -570,7 +541,10 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
    * hide it and leave no way to change it.
    */
   const nothingToDo =
-    !held && everyOption.length === 0 && onCreateOption === undefined;
+    !held &&
+    everyOption.length === 0 &&
+    onCreateOption === undefined &&
+    actions === undefined;
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -681,6 +655,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
 
   const trigger = (
     <Combobox.Trigger
+      ref={triggerElement}
       id={id}
       onKeyDown={onTriggerKeyDown}
       aria-labelledby={
@@ -697,8 +672,9 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
       aria-disabled={disabled || undefined}
       aria-readonly={readOnly || undefined}
       // Names this control as where a refused save sends focus for this
-      // field: it resolves a "choose an attribute" error.
-      data-field-focus-target=""
+      // field: it resolves a "choose an attribute" error. `invalid` puts it
+      // before the other pickers of a field that has several (a table).
+      data-field-focus-target={ariaInvalid === true ? 'invalid' : ''}
       className={comboboxTriggerVariants({
         state: getInputState({
           disabled,
@@ -783,13 +759,10 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             trigger={trigger}
             open={open}
             onOpenChange={handleOpenChange}
-            options={listed.options}
-            {...(listed.groups === undefined ? {} : { groups: listed.groups })}
-            {...(unavailableDisplay === undefined
-              ? groups === undefined
-                ? { unavailableDisplay: 'grouped' as const }
-                : {}
-              : { unavailableDisplay })}
+            finalFocus={backToTrigger}
+            options={options}
+            {...(groups === undefined ? {} : { groups })}
+            {...(actions === undefined ? {} : { actions })}
             {...(optionPill === undefined ? {} : { optionPill })}
             {...(value === undefined ? {} : { value })}
             onSelect={handleSelect}
@@ -820,6 +793,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
               there are cannot be used here. */}
           {heldPill === undefined &&
             !anyAvailable &&
+            (actions === undefined || actions.length === 0) &&
             (everyOption.length > 0 || emptyMessage !== undefined) && (
               <p className="text-sm text-current/70">
                 {everyOption.length > 0
@@ -829,7 +803,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             )}
           {heldTypeDescription !== undefined && (
             <span id={typeId} hidden lang="en">
-              {typeDescriptionFor(heldTypeDescription)}
+              {typeDescriptionFor(heldTypeDescription, selected)}
             </span>
           )}
           {isMissing && (

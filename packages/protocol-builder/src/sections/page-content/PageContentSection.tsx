@@ -11,29 +11,29 @@ import BuilderSection from '../BuilderSection.tsx';
 export const pageContentMessages = defineMessages({
   pageTitle: {
     id: 'protocolBuilder.pageContent.pageTitle',
-    defaultMessage: 'Content',
+    defaultMessage: 'Configure content',
     description:
       'Heading of the section where a researcher builds a page of text and media that a participant reads instead of doing a task.',
   },
   contentDescription: {
     id: 'protocolBuilder.pageContent.contentDescription',
     defaultMessage:
-      'Create the content that participants will see on this stage.',
+      'This section determines the content of the information stage.',
     description:
       'Description of the section where a researcher writes a page a participant reads instead of doing a task.',
   },
   contentLabel: {
     id: 'protocolBuilder.pageContent.contentLabel',
-    defaultMessage: 'Rich Text',
+    defaultMessage: 'Create or edit content',
     description:
       'Label of the text editor where a researcher writes a page a participant reads. Rich text is text that can hold headings, formatting and media files, as opposed to plain text.',
   },
   contentHint: {
     id: 'protocolBuilder.pageContent.toolbarHint',
     defaultMessage:
-      'Use the toolbar to format the text, and to insert attributes, logic, logic blocks, images, audio and video. Logic and logic blocks contain content that is shown only in some cases.',
+      'Enter your text below. Use the toolbar to format the text, and to insert attributes, conditional text, conditional sections, images, audio and video.',
     description:
-      'Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; logic is wording within a sentence that changes when its rules are met, or with the answer; a logic block is content shown only when its rules are met, or only for some answers.',
+      'Guidance under the label of the text editor where a researcher writes a page that a participant reads. The toolbar is the row of buttons above the text. An attribute is a value filled in during the interview, such as the participant’s name; conditional text is words within a sentence that change with the case; a conditional section is content shown only in some cases.',
   },
   contentPlaceholder: {
     id: 'protocolBuilder.pageContent.contentPlaceholder',

@@ -32,6 +32,7 @@ const require = createRequire(join(repoRoot, 'package.json'));
 
 const {
   APP_DEFECT_KINDS,
+  DAMAGED_FILE_REASONS,
   ELEMENT_EVENTS,
   ELEMENT_PROPERTIES,
   ENTITY_ID_PROPERTIES,
@@ -42,6 +43,14 @@ const {
 
 const { judgeAuthoredText, judgeInterpolated, judgeRendering, longestLiteral } =
   await import(join(scripts, 'localization-contract.mjs'));
+
+const {
+  interviewVersionProblems,
+  liveVersion,
+  missingFileProblems,
+  publishedVersionProblems,
+  sweepProblems,
+} = await import(join(scripts, 'editing-contract.mjs'));
 
 const { readInterviewExport } = await import(
   join(scripts, 'interview-export-contract.mjs')
@@ -125,6 +134,9 @@ const upgradeException = () =>
     ],
   });
 
+const importFailures = (reasons) =>
+  reasons.map((reason) => webEvent('ProtocolImportFailed', { reason }));
+
 /** A run in which an enabled deployment behaved. */
 const cleanRun = () => ({
   records: [
@@ -132,7 +144,7 @@ const cleanRun = () => ({
     request('/flags/?v=2', {}),
     request('/e/', [
       webEvent('$pageview'),
-      webEvent('ProtocolImportFailed', { reason: 'notArchive' }),
+      ...importFailures(Object.values(DAMAGED_FILE_REASONS)),
       interviewEvent('stage_entered'),
       interviewEvent('node_added', { node_id: 'pseudonym-1' }),
     ]),
@@ -346,36 +358,37 @@ test('a refusal naming a failed upgrade fails the run, with no exception', () =>
   assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
 });
 
-test('a failed upgrade does not stand in for a damaged file', () => {
-  const run = cleanRun();
-  run.records = run.records.map((record) =>
-    record.path === '/e/'
-      ? request('/e/', [
-          webEvent('$pageview'),
-          webEvent('ProtocolImportFailed', { reason: 'upgradeStepFailed' }),
-          interviewEvent('stage_entered'),
-          interviewEvent('node_added', { node_id: 'pseudonym-1' }),
-        ])
-      : record,
-  );
-  assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
-});
+for (const missing of Object.values(DAMAGED_FILE_REASONS))
+  test(`a damaged import that is not reported as ${missing} fails the run`, () => {
+    const run = cleanRun();
+    run.records = run.records.map((record) =>
+      record.path === '/e/'
+        ? request('/e/', [
+            webEvent('$pageview'),
+            ...importFailures(
+              Object.values(DAMAGED_FILE_REASONS).filter(
+                (reason) => reason !== missing,
+              ),
+            ),
+            interviewEvent('stage_entered'),
+            interviewEvent('node_added', { node_id: 'pseudonym-1' }),
+          ])
+        : record,
+    );
+    assert.deepEqual(failing(run), ['analytics-damaged-file-not-an-error']);
+  });
 
 test('a free-form import-failure reason fails the run', () => {
   const run = cleanRun();
-  run.records = run.records.map((record) =>
-    record.path === '/e/'
-      ? request('/e/', [
-          webEvent('$pageview'),
-          webEvent('ProtocolImportFailed', {
-            reason: 'could not open /Users/jo/Protocols/Study One.netcanvas',
-          }),
-          interviewEvent('stage_entered'),
-          interviewEvent('node_added', { node_id: 'pseudonym-1' }),
-        ])
-      : record,
+  run.records.push(
+    request(
+      '/e/',
+      importFailures([
+        'could not open /Users/jo/Protocols/Study One.netcanvas',
+      ]),
+    ),
   );
-  assert.ok(failing(run).includes('analytics-damaged-file-not-an-error'));
+  assert.deepEqual(failing(run), ['analytics-damaged-file-not-an-error']);
 });
 
 test('a payload nobody could read is a violation, not a silence', () => {
@@ -1074,6 +1087,17 @@ test("each interview's ego answers are read from that interview's own ego record
   assert.deepEqual(egoAnswerProblems(files, { s1: ROSA, s2: DECLINA }), []);
 });
 
+test('the list of protocols in an archive is not a record of an ego', () => {
+  const files = [
+    ...egoFiles([['s1', 'Rosa', 'true']]),
+    {
+      name: 'protocols.csv',
+      text: 'networkCanvasSessionID,protocolId,networkCanvasProtocolVersion\ns1,p1,1',
+    },
+  ];
+  assert.deepEqual(egoAnswerProblems(files, { s1: ROSA }), []);
+});
+
 test("an ego answer recorded on another interview's ego fails, though the archive holds it", () => {
   // The two interviews' names swapped: every name is somewhere in the
   // archive, which is all a search of its text could see.
@@ -1752,5 +1776,251 @@ test('the export diff reconciles nothing but finish fields added as null', () =>
   // longer an option: handing them over is a usage error, not a quiet no-op.
   assert.throws(() =>
     diff(unchanged, ['--migration', join(work, 'migration')]),
+  );
+});
+
+const runDiff = (work, baseline, current) => {
+  for (const [side, files] of Object.entries({ baseline, current }))
+    for (const [name, value] of Object.entries(files))
+      write(join(work, side), name, value);
+  const out = join(work, 'summary.json');
+  execFileSync(
+    process.execPath,
+    [
+      join(scripts, 'diff-exports.mjs'),
+      join(work, 'baseline'),
+      join(work, 'current'),
+      '--work',
+      join(work, 'work'),
+      '--out',
+      out,
+    ],
+    { stdio: 'pipe' },
+  );
+  return JSON.parse(readFileSync(out, 'utf8'));
+};
+
+// Protocol versions reach the API and the archive with this release. Data that
+// was stored before it is version 1 of its own protocol, which is all that may
+// be reconciled.
+const changedIn = (summary) => summary.changed.map((c) => c.file).toSorted();
+
+test('the export diff reconciles version 1 of a protocol and no other version', () => {
+  const importedAt = '2026-10-01T08:00:00.000Z';
+  const interview = { id: 'i1', protocolId: 'p1', currentStep: 2 };
+  const protocol = { id: 'p1', name: 'Sample.netcanvas', importedAt };
+  const baseline = {
+    'api-interview.json': { data: [interview] },
+    'api-interview-i1.json': { data: interview },
+    'api-protocols-meta.json': [protocol],
+  };
+  const header =
+    'networkCanvasSessionID,protocolId,networkCanvasProtocolVersion,networkCanvasProtocolName,schemaVersion,networkCanvasProtocolUID';
+  const upgraded = {
+    interviewVersion: 1,
+    protocolVersion: 1,
+    publishedAt: importedAt,
+    row: 'i1,p1,1,Sample.netcanvas,8,hash',
+  };
+  const diff = (changes = {}) => {
+    const { interviewVersion, protocolVersion, publishedAt, row } = {
+      ...upgraded,
+      ...changes,
+    };
+    const now = { ...interview, protocolVersion: interviewVersion };
+    return runDiff(
+      mkdtempSync(join(tmpdir(), 'fresco-diff-versions-')),
+      baseline,
+      {
+        'api-interview.json': { data: [now] },
+        'api-interview-i1.json': { data: now },
+        'api-protocols-meta.json': [
+          {
+            ...protocol,
+            protocolVersion,
+            versions: [{ protocolVersion, publishedAt }],
+          },
+        ],
+        'protocols.csv': [header, ...(row === null ? [] : [row]), ''].join(
+          '\r\n',
+        ),
+      },
+    );
+  };
+
+  const same = diff();
+  assert.deepEqual(same.changed, []);
+  assert.deepEqual(same.onlyInCurrent, []);
+  assert.deepEqual(same.reconciled.map((entry) => entry.file).toSorted(), [
+    'api-interview-i1.json',
+    'api-interview.json',
+    'api-protocols-meta.json',
+    'protocols.csv',
+  ]);
+
+  // Version 2 on an interview that was conducted before the upgrade.
+  assert.deepEqual(changedIn(diff({ interviewVersion: 2 })), [
+    'api-interview-i1.json',
+    'api-interview.json',
+  ]);
+  // A protocol that the upgrade gave another version, or another date.
+  for (const change of [
+    { protocolVersion: 2 },
+    { publishedAt: '2026-10-20T08:00:00.000Z' },
+  ])
+    assert.deepEqual(changedIn(diff(change)), ['api-protocols-meta.json']);
+  // Rows that name something other than what the baseline listed, and a file
+  // that names nothing.
+  for (const row of [
+    'i1,p2,1,Sample.netcanvas,8,hash',
+    'i1,p1,2,Sample.netcanvas,8,hash',
+    'i1,p1,1,Another protocol,8,hash',
+    'i2,p1,1,Sample.netcanvas,8,hash',
+    `${upgraded.row}\r\ni9,p9,1,Unknown,8,hash`,
+    null,
+  ]) {
+    const summary = diff({ row });
+    assert.deepEqual(summary.onlyInCurrent, ['protocols.csv'], row);
+    assert.deepEqual(summary.changed, [], row);
+  }
+});
+
+// A deployment with one protocol that was stored before versions existed, and
+// one interview of it. editing-lane.mjs takes such a reading on either side of
+// a publication.
+const editingReading = () => ({
+  versions: [
+    {
+      id: 'p1',
+      lineageId: 'p1',
+      versionNumber: 1,
+      name: 'Kept',
+      hash: 'a',
+      schemaVersion: 8,
+      liveSince: '2026-10-01 08:00:00',
+      stages: [{ id: 's1' }],
+      codebook: {},
+    },
+  ],
+  interviews: [
+    {
+      id: 'i1',
+      protocolId: 'p1',
+      currentStep: 1,
+      network: { nodes: [{ _uid: 'n1' }] },
+      stageMetadata: {},
+    },
+  ],
+  usedKeys: ['resource', 'original'],
+  dueKeys: ['unused', 'resource'],
+  storedKeys: ['resource', 'original', 'unused', 'new-upload'],
+});
+
+const editedReading = (mutate = () => {}) => {
+  const reading = editingReading();
+  reading.versions.push({
+    ...reading.versions[0],
+    id: 'p2',
+    versionNumber: 2,
+    hash: 'b',
+    schemaVersion: 9,
+    liveSince: '2026-10-20 08:00:00',
+    stages: [{ id: 's1' }, { id: 's2' }],
+  });
+  mutate(reading);
+  return reading;
+};
+
+test('a publication adds one live version and changes nothing else', () => {
+  const problems = (mutate) =>
+    publishedVersionProblems(editingReading(), editedReading(mutate), {
+      lineageId: 'p1',
+      version: 2,
+    });
+  assert.deepEqual(problems(), []);
+  assert.equal(liveVersion(editedReading(), 'p1').id, 'p2');
+
+  for (const [mutate, expected] of [
+    [(r) => r.versions.shift(), /version 1 of "Kept" is no longer stored/],
+    [(r) => (r.versions[0].schemaVersion = 9), /its schemaVersion changed/],
+    [(r) => (r.versions[0].stages = []), /its stages changed/],
+    [(r) => r.versions.pop(), /version 2 of p1 was not stored/],
+    [(r) => (r.versions[1].lineageId = 'p2'), /version 2 of p1 was not stored/],
+    [(r) => (r.versions[1].liveSince = '2026-09-01'), /is not live/],
+    [(r) => (r.versions[1].stages = r.versions[0].stages), /the edit was lost/],
+    [
+      (r) => r.versions.push({ ...r.versions[1], id: 'p3', versionNumber: 3 }),
+      /version 3 of "Kept" was stored as well/,
+    ],
+    [(r) => (r.interviews[0].protocolId = 'p2'), /its protocolId changed/],
+    [(r) => (r.interviews[0].network.nodes = []), /its network changed/],
+    [(r) => r.interviews.pop(), /interview i1 is no longer stored/],
+  ])
+    assert.match(problems(mutate).join('\n'), expected);
+});
+
+const versionProblems = (version, interviewId = 'i1') =>
+  interviewVersionProblems(editedReading(), {
+    interviewId,
+    lineageId: 'p1',
+    version,
+  });
+
+test('an interview is held to the version that it has to use', () => {
+  assert.deepEqual(versionProblems(1), []);
+  assert.match(
+    versionProblems(2).join(),
+    /is on version 1 of p1; expected version 2/,
+  );
+  assert.match(versionProblems(1, 'i2').join(), /i2 is not stored/);
+});
+
+const swept = () => ({
+  ...editingReading(),
+  dueKeys: ['resource'],
+  storedKeys: ['resource', 'original', 'new-upload'],
+});
+
+const sweepProblemsAfter = (mutate = () => {}, mutateBefore = () => {}) => {
+  const [before, after] = [editingReading(), swept()];
+  mutateBefore(before);
+  mutate(after);
+  return sweepProblems(before, after, {
+    unused: 'unused',
+    used: 'resource',
+  }).join('\n');
+};
+
+test('the start-up clean-up deletes the unused file and nothing else', () => {
+  assert.equal(sweepProblemsAfter(), '');
+
+  for (const [mutate, expected] of [
+    [(r) => r.storedKeys.push('unused'), /unused is still in storage/],
+    [(r) => r.dueKeys.push('unused'), /unused is still listed as due/],
+    [(r) => r.storedKeys.shift(), /a file in use was deleted: resource/],
+    [(r) => r.storedKeys.splice(1, 1), /a file in use was deleted: original/],
+    [(r) => r.storedKeys.pop(), /a file that was not due was deleted/],
+    [(r) => r.usedKeys.pop(), /drafts name changed/],
+  ])
+    assert.match(sweepProblemsAfter(mutate), expected);
+
+  // A clean-up with nothing to delete, or nothing to be careful with, proves
+  // nothing.
+  for (const [mutate, expected] of [
+    [(r) => r.dueKeys.shift(), /unused was not due/],
+    [(r) => r.dueKeys.pop(), /resource was not due/],
+    [(r) => r.storedKeys.splice(2, 1), /unused was not in storage/],
+    [(r) => r.usedKeys.push('unused'), /unused was in use before/],
+    [(r) => r.usedKeys.shift(), /resource was not in use before/],
+  ])
+    assert.match(sweepProblemsAfter(undefined, mutate), expected);
+
+  assert.match(
+    missingFileProblems({ usedKeys: [], storedKeys: [] }).join(),
+    /nothing was tested/,
+  );
+  assert.match(
+    missingFileProblems({ usedKeys: ['a'], storedKeys: ['b'] }).join(),
+    /a is in use and is not in storage/,
   );
 });

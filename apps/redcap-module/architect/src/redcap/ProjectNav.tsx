@@ -138,6 +138,7 @@ function PreviewButton() {
         protocol,
         startStage: 0,
         useSyntheticData: false,
+        earlierStageData: false,
         respectSkipLogic: true,
       });
       if (result.kind === 'popup-blocked')
@@ -147,7 +148,6 @@ function PreviewButton() {
           title: 'The preview window was blocked',
           description:
             'Your browser blocked the window that shows the preview. Allow pop-up windows for this REDCap server, and select Preview again.',
-          actions: { primary: { label: 'OK', value: true } },
         });
     } catch (error) {
       reportError(error);
@@ -160,7 +160,6 @@ function PreviewButton() {
           null,
           error instanceof Error ? error.message : String(error),
         ),
-        actions: { primary: { label: 'OK', value: true } },
       });
     } finally {
       setOpening(false);

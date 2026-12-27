@@ -2,12 +2,12 @@ import { get } from 'es-toolkit/compat';
 import { useMemo } from 'react';
 
 import { suppliedStageText } from '@codaco/interview/supplied-wording';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type LocalizedString,
   type StageType,
 } from '@codaco/protocol-validation';
 
-import { isLocalizedString } from '../../localization/localizedText.ts';
 import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
 
 /**

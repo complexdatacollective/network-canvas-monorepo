@@ -324,6 +324,27 @@ describe('Button', () => {
     expect(button).not.toHaveClass('aria-expanded:bg-selected');
   });
 
+  it('wraps its label only when asked, from the height of its size', () => {
+    render(
+      <>
+        <Button size="lg">Short</Button>
+        <Button size="lg" wrap>
+          Long
+        </Button>
+      </>,
+    );
+    const short = screen.getByRole('button', { name: 'Short' });
+    const long = screen.getByRole('button', { name: 'Long' });
+    expect(short).toHaveClass('h-16', 'text-nowrap');
+    expect(short).not.toHaveClass('min-h-16');
+    expect(long).toHaveClass('h-auto', 'min-h-16', 'text-wrap');
+    expect(long).not.toHaveClass('h-16', 'text-nowrap');
+    // The padding at the ends of the line is that of every button.
+    expect(short).toHaveClass('px-8');
+    expect(long).toHaveClass('px-8');
+    expect(long).not.toHaveAttribute('wrap');
+  });
+
   it('withholds the hover repaint from a selected icon button', () => {
     render(
       <>

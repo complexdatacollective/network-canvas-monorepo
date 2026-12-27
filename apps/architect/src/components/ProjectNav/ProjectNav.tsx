@@ -48,7 +48,7 @@ const configMessages = defineMessages({
     id: 'architect.projectNav.projectNav.config.stages',
     defaultMessage: 'Stages',
     description:
-      'Label of the navigation tab for the page showing the timeline of stages of the protocol.',
+      'Label of the navigation tab for the page showing the stages of the protocol.',
   },
   resources: {
     id: 'architect.projectNav.projectNav.config.resources',

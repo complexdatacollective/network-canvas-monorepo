@@ -110,7 +110,7 @@ export const FormFieldArraySchema = z
 /**
  * The text of a form: one markdown document per language, which places the
  * form's fields among its paragraphs (`![](field:<id>)`, see `fieldBlock.ts`)
- * and may choose what it shows with logic blocks. A language's document may
+ * and may choose what it shows with conditional sections. A language's document may
  * place different fields from another language's. It must place at least
  * one (`findFormDocumentProblems`).
  *

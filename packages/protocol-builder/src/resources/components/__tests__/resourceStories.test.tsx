@@ -31,10 +31,7 @@ type ComposedStory = (() => ReactNode) &
  * Marked on the story with `parameters: { playsInJsdom: false }`, and the
  * marked set is asserted below so it cannot quietly grow.
  */
-const PAINTED_PLAYS = [
-  'Resource picker — Chosen',
-  'Resource picker — AsACanvasBackground',
-];
+const PAINTED_PLAYS = ['Resource picker — Chosen'];
 
 function storiesIn(
   file: string,
@@ -64,7 +61,7 @@ describe('the resource picker stories', () => {
   it('has a story for every surface', () => {
     // A count rather than a list: it fails when a story is deleted, which is
     // the way this suite could silently stop covering something.
-    expect(RESOURCE_STORIES.length).toBe(24);
+    expect(RESOURCE_STORIES.length).toBe(22);
   });
 
   it('leaves only the painted plays to the browser', () => {

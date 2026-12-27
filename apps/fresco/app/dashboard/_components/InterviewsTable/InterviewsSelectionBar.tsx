@@ -1,16 +1,12 @@
 'use client';
 
 import { FileUp, Trash } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
-import CloseButton from '@codaco/fresco-ui/CloseButton';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { floatingBarPresence } from '@codaco/fresco-ui/motion';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import SelectionBar from '../SelectionBar';
 
 const messages = defineMessages({
   selected: {
@@ -67,57 +63,39 @@ export const InterviewsSelectionBar = ({
   const intl = useAppIntl();
 
   return (
-    <AnimatePresence>
-      {selectedCount > 0 && (
-        <MotionSurface
-          floating
-          spacing="sm"
-          shadow="md"
-          variants={floatingBarPresence}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          className={cx(
-            'fixed inset-x-4 bottom-4 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-4 rounded',
-          )}
-          noContainer
-        >
-          <Paragraph className="shrink-0 grow" margin="none">
-            {intl.formatMessage(messages.selected, { value1: selectedCount })}
-          </Paragraph>
-          {selectedCount < totalCount && (
-            <Button
-              variant="text"
-              onClick={onSelectAllMatching}
-              disabled={isBusy}
-            >
-              {intl.formatMessage(messages.selectAll, { value1: totalCount })}
-            </Button>
-          )}
-          <div className="flex gap-2">
-            <Button
-              onClick={onDeleteSelected}
-              color="destructive"
-              disabled={isBusy}
-              icon={<Trash className="size-4" />}
-            >
-              {intl.formatMessage(messages.deleteSelected)}
-            </Button>
-            <Button
-              onClick={onExportSelected}
-              disabled={isBusy}
-              icon={<FileUp className="size-4" />}
-            >
-              {intl.formatMessage(messages.exportSelected)}
-            </Button>
-          </div>
-          <CloseButton
-            className="grow"
-            onClick={onDeselectAll}
-            aria-label={intl.formatMessage(messages.deselectAll)}
-          />
-        </MotionSurface>
-      )}
-    </AnimatePresence>
+    <SelectionBar
+      selectedCount={selectedCount}
+      totalCount={totalCount}
+      isBusy={isBusy}
+      labels={{
+        selected: intl.formatMessage(messages.selected, {
+          value1: selectedCount,
+        }),
+        selectAll: intl.formatMessage(messages.selectAll, {
+          value1: totalCount,
+        }),
+        deselectAll: intl.formatMessage(messages.deselectAll),
+      }}
+      onSelectAll={onSelectAllMatching}
+      onDeselectAll={onDeselectAll}
+    >
+      <Button
+        size="sm"
+        onClick={onDeleteSelected}
+        color="destructive"
+        disabled={isBusy}
+        icon={<Trash className="size-4" />}
+      >
+        {intl.formatMessage(messages.deleteSelected)}
+      </Button>
+      <Button
+        size="sm"
+        onClick={onExportSelected}
+        disabled={isBusy}
+        icon={<FileUp className="size-4" />}
+      >
+        {intl.formatMessage(messages.exportSelected)}
+      </Button>
+    </SelectionBar>
   );
 };

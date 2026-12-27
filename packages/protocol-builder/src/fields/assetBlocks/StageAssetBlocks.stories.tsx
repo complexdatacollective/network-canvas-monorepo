@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import { PageContentStoryHost } from '../../testing/PageContentStoryHost.tsx';
 
 /**
@@ -23,7 +24,9 @@ type Story = StoryObj<typeof meta>;
 
 /** The text of the page, once the editor has drawn it. */
 const pageText = async (canvasElement: HTMLElement) =>
-  within(canvasElement).findByRole('textbox', { name: /^Rich Text/ });
+  within(canvasElement).findByRole('textbox', {
+    name: /^Create or edit content/,
+  });
 
 /**
  * A picture put into the page: the browser offers the protocol's pictures,
@@ -34,9 +37,7 @@ export const PuttingAPictureIntoThePage: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const text = await pageText(canvasElement);
     await userEvent.click(text);
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseFromInsertMenu(canvasElement, /^Image/);
 
     const browser = await body.findByRole('dialog', {
       name: 'Choose an image',
@@ -73,9 +74,7 @@ export const ClosedWithNothingChosen: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const text = await pageText(canvasElement);
     await userEvent.click(text);
-    await userEvent.click(
-      within(canvasElement).getByRole('button', { name: 'Insert audio' }),
-    );
+    await chooseFromInsertMenu(canvasElement, /^Audio/);
 
     await body.findByRole('dialog', { name: 'Choose an audio file' });
     await userEvent.keyboard('{Escape}');

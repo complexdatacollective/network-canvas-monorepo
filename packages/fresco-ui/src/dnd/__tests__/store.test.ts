@@ -296,6 +296,69 @@ describe('DnD Store', () => {
     });
   });
 
+  describe('returning to the source zone', () => {
+    const source: DropTarget = {
+      id: 'zone',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      accepts: [],
+      acceptsReturns: true,
+    };
+    const position = { x: 50, y: 50, width: 10, height: 10 };
+    const canDrop = () => store.getState().dropTargets.get('zone')?.canDrop;
+
+    it('starts over the source zone, and can go back to it after leaving', () => {
+      store.getState().registerDropTarget(source);
+      store
+        .getState()
+        .startDrag(makeDragItem({ _sourceZone: 'zone' }), position);
+      expect(store.getState().activeDropTargetId).toBe('zone');
+
+      store.getState().updateDragPosition(200, 200);
+      expect(store.getState().activeDropTargetId).toBe(null);
+      expect(canDrop()).toBe(true);
+
+      store.getState().updateDragPosition(50, 50);
+      expect(store.getState().activeDropTargetId).toBe('zone');
+    });
+
+    it('cancels the drag when it is dropped on the source zone', () => {
+      store.getState().registerDropTarget(source);
+      store
+        .getState()
+        .startDrag(makeDragItem({ _sourceZone: 'zone' }), position);
+      store.getState().updateDragPosition(50, 50);
+
+      expect(store.getState().endDrag(true)).toBe(null);
+      expect(getSourceDragState(store.getState(), 'drag-1')).toBe(null);
+    });
+
+    it('does not take back a keyboard drag, or a drag from a zone that does not accept returns', () => {
+      store.getState().registerDropTarget(source);
+      store
+        .getState()
+        .startDrag(
+          makeDragItem({ _sourceZone: 'zone', mode: 'keyboard' }),
+          position,
+        );
+      expect(canDrop()).toBe(false);
+      store.getState().endDrag(false);
+
+      store.getState().registerDropTarget({
+        ...source,
+        accepts: ['test'],
+        acceptsReturns: false,
+      });
+      store
+        .getState()
+        .startDrag(makeDragItem({ _sourceZone: 'zone' }), position);
+      expect(canDrop()).toBe(false);
+      expect(store.getState().activeDropTargetId).toBe(null);
+    });
+  });
+
   describe('ending a drag', () => {
     const target: DropTarget = {
       id: 'drop-1',

@@ -20,6 +20,12 @@ When you create a protocol in Architect, you define variables by:
 3. Assigning an [input control](/en/design-protocols/key-concepts/input-controls) that determines how participants provide data
 4. Optionally configuring [validation rules](/en/design-protocols/key-concepts/field-validation)
 
+<AppOnly app="current">
+
+A schema 9 protocol can also have [dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes). The participant is not asked for the value of a dynamic attribute. It is worked out during the interview from your variables, such as an age from a date of birth.
+
+</AppOnly>
+
 ## Variable types
 
 Network Canvas supports several variable types, each designed for different kinds of data:
@@ -34,7 +40,7 @@ Number variables collect numerical data like ages, counts, ratings, or measureme
 
 ### Boolean
 
-Boolean variables collect binary true/false or yes/no data. Available input controls include Toggle and Checkbox (single). Examples include lives nearby (true/false), provides emotional support (yes/no), and family member (true/false). In exported data, boolean variables appear as `true`/`false` in CSV and as boolean values in GraphML.
+Boolean variables collect data that can have only two values, yes and no. Available input controls include Toggle and Checkbox (single). Examples include lives nearby, provides emotional support, and family member. In exported data, boolean variables appear as `true`/`false` in CSV and as boolean values in GraphML.
 
 ### Categorical (Nominal)
 
@@ -113,7 +119,7 @@ A variable can carry an `encrypted` flag, which marks its values for on-device e
 
 When creating a field on a [form](/en/design-protocols/key-concepts/forms):
 
-1. <AppOnly app="current">Choose **Field** in the toolbar of the form editor. In the list of attributes that opens, choose an existing attribute, or type a new name (use descriptive names: `close_friend`, `contact_frequency`), choose **Create “…”**, and then choose the type of answer that the attribute records. Attributes that can't be used in this field are listed under **Not available here**; choose one to see why.</AppOnly><AppOnly app="classic">Click **Create new** or select an existing variable, then enter a variable name (use descriptive names: `close_friend`, `contact_frequency`)</AppOnly>
+1. <AppOnly app="current">In the toolbar of the form editor, choose **Insert**, and then choose **Form field**. In the list of attributes that opens, choose an existing attribute, or type a new name (use descriptive names: `close_friend`, `contact_frequency`), choose **Create “…”**, and then choose the type of answer that the attribute records. Attributes that can't be used in this field are dimmed in the list; choose one to see why.</AppOnly><AppOnly app="classic">Click **Create new** or select an existing variable, then enter a variable name (use descriptive names: `close_friend`, `contact_frequency`)</AppOnly>
 2. Select an [input control](/en/design-protocols/key-concepts/input-controls)<AppOnly app="classic">—this sets the variable type</AppOnly>
 3. Configure any control-specific options
 4. Set [validation rules](/en/design-protocols/key-concepts/field-validation) if needed
@@ -210,6 +216,8 @@ Most variables are exported as a single column named after the variable, but cat
 
 This means that two different names can still produce the same column. Architect checks for this whenever you name a variable, add an option, or change an option's value, and it explains which column would clash. As with duplicate names, capitalization is ignored. The check covers CSV and GraphML, including the screen layout columns, because you choose names long before you choose export options.
 
+[Dynamic attributes](/en/design-protocols/key-concepts/dynamic-attributes) are exported in the same way as variables of their type, so the check includes them. The dynamic attributes of the interview are exported in the ego file. For this reason, the ego and the interview cannot both have an attribute called `age`, for example.
+
 Architect refuses a name or option in each of these situations:
 
 | What clashes                                    | Example                                                                                                                                                                                                                                                                                       |
@@ -297,13 +305,13 @@ Use the [Codebook](/en/design-protocols/key-concepts/codebook) in Architect:
 
 <AppOnly app="current">
 
-You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You cannot change the variable type in the codebook or in a form, because it is set when the attribute is created. The one exception is an attribute that a column of a data file is mapped to: while nothing else in the protocol depends on the attribute's type, you can change it with the **Type** control beside the attribute (see [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)).
+You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You can change the type of an attribute in the codebook, but only while nothing uses the attribute.
 
-To rename an attribute, open the [Codebook](/en/design-protocols/key-concepts/codebook) and click the attribute's name in the list of attributes, or focus it and press Enter or Space. Attributes can't be renamed from a stage editor. A box opens containing the current name; type the new name and click **Save Changes**. The new name follows the same rules as any other name: see [What a name can contain](#what-a-name-can-contain) and [Names that would clash in exported data](#names-that-would-clash-in-exported-data). Cancelling, pressing Escape, or clicking away keeps the old name. Stages that use the attribute keep using it under its new name, but remember that the name becomes the column name in exported data.
+To rename an attribute, open the [Codebook](/en/design-protocols/key-concepts/codebook) and click the attribute's row in the table, or move to the attribute's name with the keyboard and press Enter or Space. Attributes can't be renamed from a stage editor. The row opens to show the settings of the attribute; type the new name and click **Save changes**. The new name follows the same rules as any other name: see [What a name can contain](#what-a-name-can-contain) and [Names that would clash in exported data](#names-that-would-clash-in-exported-data). **Cancel** keeps the old name. If you close the row in another way, such as by opening another one, Architect asks whether to discard your changes. Stages that use the attribute keep using it under its new name, but remember that the name becomes the column name in exported data.
 
 Changes that you make to the codebook while a stage is open, such as creating an attribute or editing its options or validation rules, are saved to the codebook when you save the stage. If you cancel your changes to the stage, these changes are discarded too. Once they are saved, they apply to every stage that uses the attribute, because an attribute belongs to every stage that uses it rather than to the stage that you are editing.
 
-To change the variable type, create a new variable with the desired settings, replace the old variable with the new one on all stages, and delete the old variable from the codebook.
+To change the type of a variable that is in use, create a new variable with the desired settings, replace the old variable with the new one on all stages, and delete the old variable from the codebook.
 
 </AppOnly>
 
@@ -320,7 +328,7 @@ To change immutable properties, create a new variable with the desired settings,
 You can only delete unused variables:
 
 1. Open the Codebook
-2. Find variables marked "not in use"
+2. Find variables marked <AppOnly app="classic">"not in use"</AppOnly><AppOnly app="current">**Not used**</AppOnly>
 3. Delete unused variables
 
 **Note:** Variables in use cannot be deleted—remove them from all stages first.
@@ -352,6 +360,12 @@ nodeID,networkCanvasEgoUUID,networkCanvasUUID,name,age,close_friend
 edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,networkCanvasTargetUUID,relationship_strength,frequency
 1,1,2,abc123,edg001,xyz789,uvw456,strong,weekly
 ```
+
+<AppOnly app="current">
+
+[Dynamic attributes](/en/analyze-data/data-export#dynamic-attributes) are columns too, after the variables of the same file. The dynamic attributes of the interview are in the ego file.
+
+</AppOnly>
 
 For a full reference mapping every variable type to its exported CSV columns and GraphML attributes—along with advice on analyzing each type—see the [Export Data Dictionary](/en/analyze-data/data-dictionary).
 
@@ -418,14 +432,14 @@ support_frequency: Ordinal (Radio Button Group)
 
 ### Can't change variable type
 
-**Cause:** Variable type is set when first created
+**Cause:** The type of a variable can't be changed while the variable is in use
 **Solution:** Create new variable with desired type, replace old one
 
 <AppOnly app="current">
 
 ### Need to rename a variable
 
-**Solution:** In the Codebook, click the attribute's name and type the new name. See [Modifying variables](#modifying-variables).
+**Solution:** In the Codebook, click the attribute's row, type the new name and click **Save changes**. See [Modifying variables](#modifying-variables).
 
 ### Architect won't accept a variable name
 
@@ -434,10 +448,10 @@ support_frequency: Ordinal (Radio Button Group)
 
 </AppOnly>
 
-### Variable shows "not in use" but can't delete
+### A variable can't be deleted
 
-**Cause:** Variable is used somewhere in protocol
-**Solution:** Check all stages, remove all uses before deleting
+**Cause:** The variable is used somewhere in the protocol
+**Solution:** Remove the variable from everything that is listed as using it in the codebook, and then delete it
 
 ### Variable values not in export
 

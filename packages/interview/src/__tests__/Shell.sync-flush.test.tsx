@@ -59,7 +59,7 @@ const payload = {
       {
         id: testId('only-stage'),
         type: 'Information',
-        label: { en: 'Only stage' },
+        label: 'Only stage',
         content: { en: '# Only stage' },
       },
     ],
@@ -91,7 +91,6 @@ function renderShell(onSync: SyncHandler) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      hideNavigation
       flags={{ isE2E: true }}
     />,
   );
@@ -230,7 +229,6 @@ describe('Shell store handlers', () => {
       analytics={{ installationId: 'test', hostApp: 'test' }}
       posthogClient={posthogClient}
       disableAnalytics={posthogClient === undefined}
-      hideNavigation
       flags={{ isE2E: true }}
     />
   );

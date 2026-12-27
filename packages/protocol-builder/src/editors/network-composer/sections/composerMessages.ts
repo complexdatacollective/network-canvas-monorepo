@@ -72,6 +72,19 @@ export const composerMessages = defineMessages({
     description:
       'Title of the dialog that edits one node type that a participant can add on a network composer canvas.',
   },
+  nodeEntryButtonTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryButtonTitle',
+    defaultMessage: 'Add button',
+    description:
+      'Heading of the group in the dialog for one node type of a Network Composer stage. The group says which type of node the button on the canvas adds, and the words on that button.',
+  },
+  nodeEntryButtonDescription: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryButtonDescription',
+    defaultMessage:
+      'Choose the type of node that the button adds, and the words on the button.',
+    description:
+      'Description of the group in the dialog for one node type of a Network Composer stage. The button is on the canvas, and the participant uses it to add a node.',
+  },
   nodeEntryTypeLabel: {
     id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeLabel',
     defaultMessage: 'Node type',

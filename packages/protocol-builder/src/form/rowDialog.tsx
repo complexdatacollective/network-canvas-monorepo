@@ -37,6 +37,7 @@ import {
   mountedPathsOf,
 } from './documentFromSubmission.ts';
 import { EditedRowContext, type EditedRowScope } from './editedRow.ts';
+import { useWriteRefusal } from './stageEditorContext.ts';
 
 /** One row of a list a section owns, as the stage document holds it. */
 export type RowValues = Record<string, unknown>;
@@ -193,16 +194,6 @@ export type RowListConfig = Readonly<{
   dialogSize?: DialogProps['size'];
   addTitle: MessageDescriptor;
   editTitle: MessageDescriptor;
-  /**
-   * What the dialog says under its title about the row as a whole.
-   *
-   * Here rather than inside the editor, so a row whose fields are one topic
-   * says it once: a `Section` around the whole body would restate the dialog's
-   * own title above the only group it has, which is the restatement Josh
-   * reported. A row with more than one topic keeps its sections and says
-   * nothing here.
-   */
-  description?: MessageDescriptor;
   /** Stable, human-readable stem for the dialog form's DOM id. */
   formId: string;
   /**
@@ -477,7 +468,6 @@ export function RowDialog({
   const {
     addTitle,
     editTitle,
-    description,
     formId,
     name,
     expand,
@@ -490,13 +480,9 @@ export function RowDialog({
   const session = useRowEditorSession(item, index, isNewItem, expand);
   const rowSaved = useReleaseRowConditions(session?.open === true);
 
-  // `ArrayField` withdraws its save handler while the list is not accepting
-  // changes, and there is no editor to render then: a disabled or read-only
-  // list offers neither Add nor Edit, and neither state can arrive while a
-  // dialog is open — the dialog is modal, so the stage controls that disable a
-  // list are out of reach, and a stage somebody else holds is read-only from
-  // the moment it opens.
-  if (session === null || onSave === undefined) return null;
+  const writeRefusal = useWriteRefusal();
+
+  if (session === null) return null;
 
   return (
     <DialogForm
@@ -504,9 +490,6 @@ export function RowDialog({
       open={session.open}
       onClose={onCancel}
       title={intl.formatMessage(session.isNewItem ? addTitle : editTitle)}
-      {...(description === undefined
-        ? {}
-        : { description: intl.formatMessage(description) })}
       formId={formId}
       document={session.row}
       /**
@@ -519,10 +502,15 @@ export function RowDialog({
           ? { size: 'editor' as const }
           : {}
         : { size: dialogSize })}
+      // `ArrayField` withdraws its save handler while the list is not accepting
+      // changes. That can happen while the dialog is open, because another
+      // person can take over the protocol, and the draft must not be lost.
+      unavailable={onSave === undefined ? writeRefusal : undefined}
       submitLabel={intl.formatMessage(
         session.isNewItem ? messages.addSubmit : commonMessages.save,
       )}
       onSubmit={async (_values, edited) => {
+        if (onSave === undefined) return { formErrors: [writeRefusal] };
         const outcome = beforeSave
           ? await beforeSave(edited, {
               ...(session.editIndex === undefined
@@ -566,6 +554,7 @@ export function RowDialog({
       <RowFields
         name={name}
         row={session.row}
+        normalize={normalize}
         {...(session.editIndex === undefined
           ? {}
           : { editIndex: session.editIndex })}
@@ -586,12 +575,14 @@ export function RowDialog({
 function RowFields({
   name,
   row,
+  normalize,
   editIndex,
   formId,
   Editor,
 }: Readonly<{
   name: string;
   row: RowValues;
+  normalize: RowListConfig['normalize'];
   editIndex?: number;
   formId: string;
   Editor: RowEditorComponent;
@@ -615,18 +606,20 @@ function RowFields({
     if (storeApi === undefined) return null;
     const listPath = safeKeyPath(name);
     if (listPath === undefined) return null;
+    const read = () =>
+      documentFromSubmission({
+        currentFields: row,
+        submittedValues: storeApi.getState().getFormValues(),
+        mountedPaths: mountedPathsOf(storeApi),
+        dormantFields: dormantFieldsOf(storeApi),
+        emptied: 'keep',
+      });
     return {
       listPath,
-      read: () =>
-        documentFromSubmission({
-          currentFields: row,
-          submittedValues: storeApi.getState().getFormValues(),
-          mountedPaths: mountedPathsOf(storeApi),
-          dormantFields: dormantFieldsOf(storeApi),
-          emptied: 'keep',
-        }),
+      read,
+      committed: () => normalize?.(read()) ?? read(),
     };
-  }, [name, row, storeApi]);
+  }, [name, row, normalize, storeApi]);
 
   return (
     <EditedRowContext value={editedRow}>

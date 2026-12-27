@@ -250,10 +250,12 @@ describe('SketchImport', () => {
   });
 
   it('reports a failed open to Sketch and shows the error screen', async () => {
-    unwrapResult.mockResolvedValue({
+    const result = {
       status: 'validation-error',
       message: 'stages[0] is invalid',
-    });
+      failure: { reason: 'issues', protocol: {}, issues: [] },
+    } as const;
+    unwrapResult.mockResolvedValue(result);
     render(<SketchImport />);
     post(openerStub, makePayload());
     await flush();
@@ -268,9 +270,7 @@ describe('SketchImport', () => {
       SKETCH_ORIGIN,
     );
     expect(showDialog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        result: { status: 'validation-error', message: 'stages[0] is invalid' },
-      }),
+      expect.objectContaining({ result }),
     );
     const heading = screen.getByRole('heading', {
       name: "Your protocol couldn't be opened",

@@ -5,10 +5,9 @@ import {
 } from '@codaco/shared-consts';
 
 /**
- * How the nodes of a network are connected, read for one node at a time. Built
- * once for a list of nodes and a list of edges and then only asked: the edges
- * are indexed as it is built, and each count of one edge type, and each
- * type's most and fewest, is worked out the first time it is asked for and
+ * How the nodes of a network are connected, read for one node at a time. The
+ * edges, the types of the nodes, each count of one edge type, and each type's
+ * most and fewest, are worked out the first time that they are asked for, and
  * kept.
  */
 export type ConnectivityIndex = Readonly<{
@@ -30,10 +29,9 @@ export type ConnectivityIndex = Readonly<{
 
 const NO_EDGES: readonly NcEdge[] = [];
 
-export const buildConnectivityIndex = (
-  nodes: readonly NcNode[],
+const edgesByNodeId = (
   edges: readonly NcEdge[],
-): ConnectivityIndex => {
+): ReadonlyMap<string, readonly NcEdge[]> => {
   const edgesByNode = new Map<string, NcEdge[]>();
   const add = (nodeId: string, edge: NcEdge) => {
     const own = edgesByNode.get(nodeId);
@@ -45,13 +43,28 @@ export const buildConnectivityIndex = (
     // An edge from a node to itself is one edge of that node.
     if (edge.to !== edge.from) add(edge.to, edge);
   }
+  return edgesByNode;
+};
+
+const createConnectivityIndex = (
+  nodes: readonly NcNode[],
+  edges: readonly NcEdge[],
+): ConnectivityIndex => {
+  let knownEdges: ReturnType<typeof edgesByNodeId> | undefined;
+  const edgesByNode = () => (knownEdges ??= edgesByNodeId(edges));
+
+  let knownTypes: ReadonlyMap<string, string> | undefined;
+  const typesById = () =>
+    (knownTypes ??= new Map(
+      nodes.map((node) => [node[entityPrimaryKeyProperty], node.type]),
+    ));
 
   const degreesByType = new Map<string, Map<string, number>>();
   const degreesOf = (edgeType: string): Map<string, number> => {
     let degrees = degreesByType.get(edgeType);
     if (degrees === undefined) {
       degrees = new Map();
-      for (const [nodeId, own] of edgesByNode) {
+      for (const [nodeId, own] of edgesByNode()) {
         let count = 0;
         for (const edge of own) if (edge.type === edgeType) count += 1;
         if (count > 0) degrees.set(nodeId, count);
@@ -63,12 +76,8 @@ export const buildConnectivityIndex = (
 
   const degree = (nodeId: string, edgeType?: string): number =>
     edgeType === undefined
-      ? (edgesByNode.get(nodeId)?.length ?? 0)
+      ? (edgesByNode().get(nodeId)?.length ?? 0)
       : (degreesOf(edgeType).get(nodeId) ?? 0);
-
-  const typesById = new Map<string, string>();
-  for (const node of nodes)
-    typesById.set(node[entityPrimaryKeyProperty], node.type);
 
   const extremesByKey = new Map<string, { min: number; max: number }>();
   const extremes = (nodeType: string, edgeType?: string) => {
@@ -91,11 +100,38 @@ export const buildConnectivityIndex = (
   };
 
   return {
-    edgesOf: (nodeId) => edgesByNode.get(nodeId) ?? NO_EDGES,
+    edgesOf: (nodeId) => edgesByNode().get(nodeId) ?? NO_EDGES,
     degree,
-    typeOf: (nodeId) => typesById.get(nodeId),
+    typeOf: (nodeId) => typesById().get(nodeId),
     extremes,
   };
+};
+
+const indexes = new WeakMap<
+  readonly NcNode[],
+  WeakMap<readonly NcEdge[], ConnectivityIndex>
+>();
+
+/**
+ * How `nodes` are connected by `edges`. There is one index for each pair of
+ * lists, kept while the lists are, so code that adds to a list in place must
+ * give a copy of it.
+ */
+export const buildConnectivityIndex = (
+  nodes: readonly NcNode[],
+  edges: readonly NcEdge[],
+): ConnectivityIndex => {
+  let ofNodes = indexes.get(nodes);
+  if (ofNodes === undefined) {
+    ofNodes = new WeakMap();
+    indexes.set(nodes, ofNodes);
+  }
+  let index = ofNodes.get(edges);
+  if (index === undefined) {
+    index = createConnectivityIndex(nodes, edges);
+    ofNodes.set(edges, index);
+  }
+  return index;
 };
 
 /** The index of a network with no nodes or edges. */

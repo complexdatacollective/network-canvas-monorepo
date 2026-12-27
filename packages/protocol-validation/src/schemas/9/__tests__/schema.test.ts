@@ -207,7 +207,7 @@ const protocolWithPassphraseRules = (validation: {
       {
         id: 'anonymisation',
         type: 'Anonymisation',
-        label: localized('Anonymisation'),
+        label: 'Anonymisation',
         explanationText: localized('# Privacy\n\nChoose a passphrase.'),
         validation,
       },

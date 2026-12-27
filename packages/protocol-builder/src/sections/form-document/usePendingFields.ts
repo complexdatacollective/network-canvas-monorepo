@@ -16,7 +16,7 @@ type PendingFields = Readonly<{
 }>;
 
 /**
- * The fields of a form that are still being put in: from the Field button
+ * The fields of a form that are still being put in: from the Insert menu
  * or its keyboard command until the researcher leaves the form or saves the
  * stage. Their problems are not shown while the researcher chooses the
  * attribute and types the question.

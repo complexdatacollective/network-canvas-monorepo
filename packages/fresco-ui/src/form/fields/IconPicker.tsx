@@ -296,8 +296,8 @@ export default function IconPicker({
               {intl.formatMessage(messages.noIconsFound)}
             </Combobox.Empty>
             <Combobox.List
-              className="max-h-72 overflow-hidden has-data-empty:hidden"
-              render={<ScrollArea viewportClassName="flex flex-col px-2" />}
+              className="-mx-4 max-h-72 overflow-hidden has-data-empty:hidden"
+              render={<ScrollArea viewportClassName="flex flex-col px-4" />}
             >
               {visibleIcons.map((iconName) => (
                 <Combobox.Item

@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  PROTOCOL_REVIEW_SERVICE_URL,
-  type ReviewEvent,
   type ReviewRequest,
   type ReviewResult,
+} from '@codaco/protocol-builder-core/review/contract';
+import {
+  makeFinding,
+  STUDY_CONTEXT,
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import {
+  PROTOCOL_REVIEW_SERVICE_URL,
+  type ReviewEvent,
 } from '@codaco/protocol-review-worker/contract';
 
 import {
@@ -12,7 +18,6 @@ import {
   requestReview,
   reviewServiceUrl,
 } from '../reviewClient';
-import { makeFinding, STUDY_CONTEXT } from './fixtures';
 
 const REQUEST: ReviewRequest = {
   installationId: '6a1f0e1c-2c1e-4c55-9e0a-6d3f4f2b9a10',
@@ -245,6 +250,21 @@ describe('requestProviderStatus', () => {
       cache: 'no-store',
     });
     vi.unstubAllGlobals();
+  });
+
+  it('gives the request up when its signal says so', async () => {
+    const controller = new AbortController();
+    const pending = requestProviderStatus({
+      signal: controller.signal,
+      fetchImpl: (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    });
+    controller.abort();
+    expect(await pending).toBeNull();
   });
 
   it.each([

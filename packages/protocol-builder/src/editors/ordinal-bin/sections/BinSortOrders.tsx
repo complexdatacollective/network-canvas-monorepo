@@ -3,13 +3,12 @@ import { useMemo } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
 import type { RowValues } from '../../../form/rowDialog.tsx';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import SortRulesSection from '../../../sections/prompts/SortRulesSection.tsx';
-import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import { binMessages } from './binMessages.ts';
 
 export type BinSortOrdersProps = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The prompt as the dialog opened on it, for the rules each group holds. */
   item: RowValues;
   /**
@@ -49,7 +48,7 @@ export default function BinSortOrders({
         title={intl.formatMessage(binMessages.bucketOrderTitle)}
         description={intl.formatMessage(binMessages.bucketOrderDescription)}
         label={intl.formatMessage(binMessages.bucketOrderLabel)}
-        hint={intl.formatMessage(censusMessages.sortRulesAddedHint)}
+        hint={intl.formatMessage(binMessages.bucketRulesHint)}
         addButtonLabel={intl.formatMessage(binMessages.bucketOrderAddLabel)}
         emptyStateMessage={intl.formatMessage(
           binMessages.bucketOrderEmptyState,
@@ -64,7 +63,7 @@ export default function BinSortOrders({
         title={intl.formatMessage(binMessages.binOrderTitle)}
         description={intl.formatMessage(binMessages.binOrderDescription)}
         label={intl.formatMessage(binMessages.binOrderLabel)}
-        hint={intl.formatMessage(binMessages.sortRulesDroppedHint)}
+        hint={intl.formatMessage(binMessages.binRulesHint)}
         addButtonLabel={intl.formatMessage(binMessages.binOrderAddLabel)}
         emptyStateMessage={intl.formatMessage(binMessages.binOrderEmptyState)}
         nodeTypes={nodeTypes}

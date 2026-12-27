@@ -291,10 +291,6 @@ const createBlobUrl = (asset: ExtractedAsset): string => {
   return URL.createObjectURL(asset.data);
 };
 
-export const revokeBlobUrl = (url: string): void => {
-  URL.revokeObjectURL(url);
-};
-
 export const getAssetBlobUrl = async (
   assetId: string,
   protocolId?: string,

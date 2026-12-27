@@ -13,13 +13,18 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import { withMod } from '../../../testing/modKey';
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { EnclosingHeadingLevel } from '../../../typography/EnclosingHeadingLevel';
 import Field from '../../Field/Field';
 import Form from '../../Form';
 import SubmitButton from '../../SubmitButton';
-import type { RichTextInsertState } from '../richText/insertTools';
-import RichTextEditorField, { ToolbarButton } from '../RichTextEditor';
+import type {
+  RichTextInsertAbility,
+  RichTextInsertItem,
+} from '../richText/insertTools';
+import RichTextEditorField from '../RichTextEditor';
+import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const documentWithText = {
   type: 'doc',
@@ -766,8 +771,8 @@ describe('RichTextEditorField', () => {
 
     await screen.findByRole('textbox', { name: 'Biography' });
     // The link control renders at toolbar level; with both formatting
-    // toggles disabled there is no toggle set left to group, and a group of
-    // one control (the link button alone in "Insert") is not mounted either.
+    // toggles disabled there is no set of controls left to group, and a group
+    // of one control (the link button alone) is not mounted either.
     expect(
       screen.getByRole('button', { name: 'Add link' }),
     ).toBeInTheDocument();
@@ -891,9 +896,6 @@ const clipboardOf = (data: Readonly<Record<string, string>>) =>
     items: [],
   }) as unknown as DataTransfer;
 
-/** Inline logic whose settings the test does not open. */
-const OPENS_NOTHING = { onActivate: () => undefined };
-
 describe('a single-line RichTextEditorField with versions', () => {
   it('keeps the versions a stored line holds', async () => {
     const onChange = vi.fn();
@@ -994,7 +996,7 @@ describe('versions holding malformed members', () => {
     const editor = await screen.findByRole('textbox', { name: 'Greeting' });
     expect(
       await within(editor).findByRole('button', {
-        name: 'Depending on the name: Hi',
+        name: 'Depending on the name: nothing / Hi',
       }),
     ).toBeInTheDocument();
   };
@@ -1042,10 +1044,7 @@ describe('typing into an ordinary field that holds text', () => {
   // (jsdom lays nothing out, so user-event puts the caret at the start).
   it.each([
     ['a plain field', {}],
-    [
-      'a field that holds inline logic',
-      { versions: { onActivate: () => undefined } },
-    ],
+    ['a field that holds conditional text', { versions: OPENS_NOTHING }],
   ])('puts the words typed at the start of %s', async (_name, options) => {
     const onChange = vi.fn();
     const user = withSafeTypingIntoRichText(userEvent.setup());
@@ -1142,13 +1141,20 @@ describe('undo and redo of values and versions', () => {
    * A host like Architect's: the placeholders it offers come back in another
    * order once a value is bound, as inserting one binds it.
    */
-  function insertName({ commands }: RichTextInsertState) {
-    return (
-      <ToolbarButton onClick={() => commands.insertContent(NAME_TOKEN)}>
-        Insert Name
-      </ToolbarButton>
-    );
-  }
+  const nameItem = ({
+    commands,
+  }: RichTextInsertAbility): readonly RichTextInsertItem[] => [
+    {
+      key: 'name',
+      group: 'content',
+      place: 'sentence',
+      icon: null,
+      label: 'Name',
+      description: 'Show a name.',
+      disabled: false,
+      onSelect: () => commands.insertContent(NAME_TOKEN),
+    },
+  ];
   function ReorderingHost({ initial }: { initial: JSONContent }) {
     const [value, setValue] = useState<JSONContent | undefined>(initial);
     const [bound, setBound] = useState(false);
@@ -1164,7 +1170,7 @@ describe('undo and redo of values and versions', () => {
         inlineValues={inlineValuesFor(
           bound ? { age: labels.age, name: labels.name } : labels,
         )}
-        insertTools={{ label: 'Insert a value', render: insertName }}
+        insertTools={{ items: nameItem }}
         changeMode="input"
         value={value}
         onChange={(next) => {
@@ -1181,7 +1187,7 @@ describe('undo and redo of values and versions', () => {
     const editor = await screen.findByRole('textbox', { name: 'Greeting' });
 
     await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Insert Name' }));
+    await chooseInsertItem(user, /^Name/);
     await waitFor(() =>
       expect(editor.querySelector('[data-inline-value="name"]')).not.toBeNull(),
     );
@@ -1713,12 +1719,16 @@ describe('a single-line RichTextEditorField', () => {
       screen.queryByRole('button', { name: /^Text style:/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Bullet list' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Thematic break' }),
+      screen.queryByRole('button', { name: 'List' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bold' })).toBeInTheDocument();
+    await openToolbarMenu(userEvent.setup(), 'Insert');
+    expect(
+      screen.getByRole('menuitem', { name: /^Emoji/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: /^Horizontal line/ }),
+    ).not.toBeInTheDocument();
   });
 });
 

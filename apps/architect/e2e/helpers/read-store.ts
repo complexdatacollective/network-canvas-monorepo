@@ -28,6 +28,15 @@ const APP_SESSION_KEY = `${SESSION_PREFIX}app`;
 const isRow = (value: unknown): value is Row =>
   typeof value === 'object' && value !== null && 'protocol' in value;
 
+// Waits until this tab has stored which protocol is open. A page that is loaded
+// before then goes to the start screen.
+export const waitForActiveProtocol = (page: Page) =>
+  page.waitForFunction(
+    (sessionKey) =>
+      /"activeProtocolId":"/.test(sessionStorage.getItem(sessionKey) ?? ''),
+    APP_SESSION_KEY,
+  );
+
 // Read the `protocols` library row for the tab's active protocol. The id is
 // read from the `activeProtocolId` field the app stamps into its
 // `@@remember-v9-app` sessionStorage slice (redux-remember's
@@ -132,12 +141,11 @@ export async function readProtocolJson(
 // therefore inside the very row the caller then reads.
 //
 // This synchronises on the guard's own decision point: all three guards it
-// serves (AssetBrowser's `handleDelete`, Timeline's `handleDeleteStage` and
-// `commitReorder`) decide SYNCHRONOUSLY within the interaction that opened the
-// dialog — a click for the first two, an ArrowUp for the reorder guard — and
-// return before dispatching. A path that deferred its destructive dispatch
-// behind its own await would land after the token and would need its own
-// synchronisation.
+// serves (ResourceLibrary's `handleDelete`, and for the map of the stages
+// `remove` in useStageActions.ts and the drop in MapContents.tsx) decide
+// SYNCHRONOUSLY within the interaction that shows the refusal, and return
+// before dispatching. A path that deferred its destructive dispatch behind its
+// own await would land after the token and would need its own synchronisation.
 export async function settleAfterRefusal(
   page: Page,
   mutate: (token: string) => Promise<void>,

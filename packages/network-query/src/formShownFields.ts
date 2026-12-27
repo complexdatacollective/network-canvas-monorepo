@@ -10,6 +10,7 @@ import { readOwnProperty } from '@codaco/shared-consts';
 
 import { logicInputsFor } from './logicInputs.ts';
 import type { LogicSources } from './sources.ts';
+import { withValueCache } from './valueCache.ts';
 
 /** Marks a reading as made by `formDocumentReading`, its one constructor. */
 const READ_BY_CONSTRUCTOR = Symbol('formDocumentReading');
@@ -71,22 +72,19 @@ export type ShownFormFields = Readonly<{
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
 
 /**
- * Stand-ins for the values that the interview always knows while a form is
- * on screen. Logic reads each of them only as present or missing
- * (validation gives a label and today's date no answers to choose a version
- * by, and no number), so any present value reads as the real one would: a
- * select on a date or a label chooses no case (`dynamicValueCaseOf`), a
- * number block reads either as no number, and rules never read them. Nor
- * does logic choose by a function of a label, which validation refuses as it
- * refuses a rule on one (`functionReadsDynamicAttribute`).
+ * A stand-in for the label of a node on a form, which the interview always
+ * knows while the form is on screen. Logic reads a label only as present or
+ * missing (validation gives it no answers to choose a version by, and no
+ * number), so any present value reads as the real one would: a select on a
+ * label chooses no case (`dynamicValueCaseOf`), a number block reads it as no
+ * number, and no rule, function or dynamic attribute reads it.
  *
  * Every other value that logic reads (the stage's conditions and functions,
- * the network, a new node's Node number, whether a node is the participant)
- * is the caller's to give, as the interview gives it to the form's text
- * (`stageLogicSources`, `withLogicEntities`).
+ * the codebook, the network, today's date, a new node's Node number, whether a
+ * node is the participant) is the caller's to give, as the interview gives it
+ * to the form's text (`stageLogicSources`, `withLogicEntities`).
  */
 const LABEL_AS_PRESENT = '';
-const DATE_AS_PRESENT = new Date(0);
 
 /**
  * The roles whose labels the interview always knows on a form whose fields
@@ -101,15 +99,15 @@ const LABELLED_ROLES: Readonly<
 };
 
 /**
- * `sources` with what the interview always knows while a form whose fields
- * answer `answers` is on screen, so that every reader of a form's logic (the
- * interview, synthetic data) shows the same fields: today's date and the
- * labels of the form's nodes. A value that the caller gives is kept; one it
- * has not worked out reads as present. The interview works out a node's
- * label from the form's shown answers, so its logic cannot be given the
- * label first; synthetic data labels no node.
+ * `sources` with the labels of the nodes of a form whose fields answer
+ * `answers`, which the interview always knows while the form is on screen, so
+ * that every reader of a form's logic (the interview, synthetic data) shows the
+ * same fields. A label that the caller gives is kept; one it has not worked out
+ * reads as present. The interview works out a node's label from the form's
+ * shown answers, so its logic cannot be given the label first; synthetic data
+ * labels no node.
  */
-const withWhatAFormAlwaysKnows = (
+const withFormLabels = (
   sources: LogicSources,
   answers: DynamicValueRole,
 ): LogicSources => {
@@ -119,14 +117,7 @@ const withWhatAFormAlwaysKnows = (
   for (const role of LABELLED_ROLES[answers] ?? []) {
     labelOverrides[role] ??= LABEL_AS_PRESENT;
   }
-  return {
-    ...sources,
-    intrinsics: {
-      ...sources.intrinsics,
-      now: sources.intrinsics?.now ?? DATE_AS_PRESENT,
-    },
-    labelOverrides,
-  };
+  return { ...sources, labelOverrides };
 };
 
 /** `attributes` without the values of `variables`, each other key kept as its own. */
@@ -143,8 +134,8 @@ const without = (
 /**
  * The fields of a form's document that its logic shows, where logic reads
  * `sources`, with the form's answers so far as the attributes of `answers`
- * (the role of the entity that the form describes), and what the interview
- * always knows while a form is on screen (`withWhatAFormAlwaysKnows`).
+ * (the role of the entity that the form describes), and the labels of the
+ * form's nodes (`withFormLabels`).
  *
  * Logic can read the answers on its own form, so hiding one field can hide
  * another that reads it. The participant never sees a hidden field, so an
@@ -163,7 +154,7 @@ export function formShownFields(
   sources: LogicSources,
   answers: DynamicValueRole,
 ): ShownFormFields {
-  const known = withWhatAFormAlwaysKnows(sources, answers);
+  const known = withValueCache(withFormLabels(sources, answers));
   const given = known.attributes[answers] ?? NO_ATTRIBUTES;
   const readingWithout = (hidden: ReadonlySet<string>) => {
     const attributes = hidden.size === 0 ? given : without(given, hidden);

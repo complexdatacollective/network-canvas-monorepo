@@ -380,7 +380,7 @@ describe('SummerUpdatePage', () => {
     );
   });
 
-  it('groups the feature explorer and shows screenshots in interface details', () => {
+  it('groups the feature explorer and shows an illustration in interface details', () => {
     renderWithIntl(<SummerUpdatePage />);
 
     [
@@ -412,22 +412,24 @@ describe('SummerUpdatePage', () => {
     });
     const geospatialDetails = geospatialHeading.closest('[aria-live="polite"]');
     const geospatialContent = geospatialHeading.parentElement;
-    const geospatialScreenshot = screen.getByRole('img', {
+    const geospatialIllustration = screen.getByRole('img', {
       name: 'Geospatial interface preview',
     });
 
     if (!(geospatialDetails instanceof HTMLElement)) {
       throw new Error('Feature details panel did not render');
     }
-    if (!(geospatialContent?.lastElementChild instanceof HTMLElement)) {
+    if (!geospatialContent?.lastElementChild) {
       throw new Error('Feature details content did not render');
     }
 
-    expect(geospatialDetails).toContainElement(geospatialScreenshot);
-    // The screenshot closes the details, after the documentation link.
-    expect(geospatialContent.lastElementChild).toContainElement(
-      geospatialScreenshot,
+    expect(geospatialIllustration).toHaveAttribute(
+      'data-interface',
+      'Geospatial',
     );
+    expect(geospatialDetails).toContainElement(geospatialIllustration);
+    // The illustration closes the details, after the documentation link.
+    expect(geospatialContent.lastElementChild).toBe(geospatialIllustration);
     expect(
       within(geospatialDetails).queryByText('New interface'),
     ).not.toBeInTheDocument();
@@ -443,7 +445,7 @@ describe('SummerUpdatePage', () => {
       screen.getByRole('img', {
         name: 'Anonymisation interface preview',
       }),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('data-interface', 'Anonymisation');
 
     fireEvent.click(screen.getByRole('button', { name: 'Validation' }));
 

@@ -2,7 +2,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -10,10 +9,24 @@ import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { RuleEditorHost } from '../../rules/__tests__/ruleEditorHost.tsx';
+import {
+  RuleEditorHost,
+  ValidatedRuleSetField,
+} from '../../rules/__tests__/ruleEditorHost.tsx';
+import {
+  findRuleEditor,
+  pressFinishAndClose,
+  RULE_EDITOR,
+  saveRule,
+} from '../../rules/__tests__/ruleEditorSteps.ts';
 import type { RuleDraft } from '../../rules/rule.ts';
 import type { RuleSetValue } from '../../rules/ruleSet.ts';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -22,8 +35,6 @@ import {
   openAttributePicker,
 } from '../../testing/attributePicker.ts';
 import type { InMemoryProtocolStore } from '../../testing/host/protocolStore.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
-import { QueryRuleSetField } from '../RuleSetField.tsx';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -82,7 +93,7 @@ const baseSections: Record<string, SectionDoc> = {
   [stageSection]: {
     id: 'stage-1',
     type: 'Information',
-    label: { en: 'Welcome' },
+    label: 'Welcome',
     title: { en: 'Welcome' },
     items: [],
   },
@@ -159,7 +170,7 @@ const probedRuleSet = (): RuleSetValue | null => {
  */
 const ruleSetSection = (
   <BuilderSection sectionKey="skip-logic" title="Skip logic">
-    <Field name={RULE_SET_FIELD} label="Rules" component={QueryRuleSetField} />
+    <ValidatedRuleSetField name={RULE_SET_FIELD} />
     <RuleSetProbe />
   </BuilderSection>
 );
@@ -192,7 +203,7 @@ function renderEditor(sections: Record<string, SectionDoc> = ruleSections()) {
 
 const openRuleEditor = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: ADD_RULE }));
-  return await screen.findByRole('dialog', { name: 'Construct a Rule' });
+  return await findRuleEditor();
 };
 
 const nodeRule = (id: string, typeId = PERSON): RuleDraft => ({
@@ -215,6 +226,10 @@ const ruleRowSentence = (index = 0): string => {
     previewId === undefined ? null : document.getElementById(previewId);
   return (preview?.textContent ?? '').replace(/\s+/g, ' ').trim();
 };
+
+/** The menu in the sentence above the rules, if there is one. */
+const joinMenu = () =>
+  screen.queryByRole('combobox', { name: 'Rule matching' });
 
 describe('the rule set field', () => {
   it('names itself from the field that renders it', () => {
@@ -246,13 +261,13 @@ describe('the rule set field', () => {
     await openRuleEditor(user);
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     );
 
     const picker = await openAttributePicker(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
     );
     expect(
       within(picker).getByRole('option', { name: 'EgoName' }),
@@ -272,13 +287,7 @@ describe('the rule set field', () => {
     await user.click(await screen.findByRole('radio', { name: 'Person' }));
     await user.click(await screen.findByRole('option', { name: /Presence/ }));
     await user.click(await screen.findByRole('radio', { name: 'exists' }));
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeNull(),
-    );
+    await saveRule(user);
 
     const saved = probedRuleSet();
     expect(saved?.rules).toHaveLength(1);
@@ -296,11 +305,11 @@ describe('the rule set field', () => {
     renderEditor(ruleSections());
 
     await openRuleEditor(user);
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
+    await pressFinishAndClose(user);
 
     // Still open, with the missing choice reported rather than a rule saved.
     expect(
-      screen.getByRole('dialog', { name: 'Construct a Rule' }),
+      screen.getByRole('dialog', { name: RULE_EDITOR }),
     ).toBeInTheDocument();
     expect(probedRuleSet()).toBeNull();
   });
@@ -363,9 +372,13 @@ describe('rule list identity', () => {
       ruleSections({ rules: [nodeRule('rule-a'), nodeRule('rule-b')] }),
     );
 
-    await user.click(screen.getByRole('radio', { name: 'Any rule can match' }));
+    // Neither is chosen for rules that were stored without a join.
+    expect(joinMenu()).toHaveTextContent('all or any');
+    await user.click(screen.getByRole('combobox', { name: 'Rule matching' }));
+    await user.click(await screen.findByRole('option', { name: 'any' }));
 
     await waitFor(() => expect(probedRuleSet()?.join).toBe('OR'));
+    expect(joinMenu()).toHaveTextContent(/^any$/);
     expect(probedRuleSet()?.rules?.map((rule) => rule.id)).toEqual([
       'rule-a',
       'rule-b',
@@ -374,10 +387,108 @@ describe('rule list identity', () => {
 
   it('does not offer a combination for a single rule', () => {
     renderEditor(ruleSections({ rules: [nodeRule('rule-a')] }));
-    expect(
-      screen.queryByRole('radio', { name: 'Any rule can match' }),
-    ).toBeNull();
+    expect(joinMenu()).toBeNull();
   });
+
+  /** Adds a rule that a person exists. */
+  const addRule = async (user: ReturnType<typeof userEvent.setup>) => {
+    await openRuleEditor(user);
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: 'Person' }));
+    await user.click(await screen.findByRole('option', { name: /Presence/ }));
+    await user.click(await screen.findByRole('radio', { name: 'exists' }));
+    await saveRule(user);
+  };
+
+  it('does not number a single rule while another is being added', async () => {
+    const user = userEvent.setup();
+    renderEditor(ruleSections({ rules: [nodeRule('rule-a')] }));
+    const rule = document.querySelector('[data-rule-preview]')?.closest('li');
+    expect(rule).toBeInTheDocument();
+
+    await openRuleEditor(user);
+
+    expect(rule).toBeInTheDocument();
+    expect(rule).not.toHaveTextContent('1');
+  });
+
+  it('starts on “All” when a second rule is added', async () => {
+    const user = userEvent.setup();
+    renderEditor(ruleSections({ rules: [nodeRule('rule-a')] }));
+
+    await addRule(user);
+
+    expect(probedRuleSet()?.rules).toHaveLength(2);
+    expect(probedRuleSet()?.join).toBe('AND');
+    expect(joinMenu()).toHaveTextContent(/^all$/);
+  });
+
+  it('keeps the matching of the rules that another is added to', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      ruleSections({
+        join: 'OR',
+        rules: [nodeRule('rule-a'), nodeRule('rule-b')],
+      }),
+    );
+
+    await addRule(user);
+
+    expect(probedRuleSet()?.rules).toHaveLength(3);
+    expect(probedRuleSet()?.join).toBe('OR');
+    expect(joinMenu()).toHaveTextContent(/^any$/);
+  });
+
+  it('chooses nothing for rules that were stored without a join', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      ruleSections({ rules: [nodeRule('rule-a'), nodeRule('rule-b')] }),
+    );
+
+    await addRule(user);
+    expect(probedRuleSet()?.rules).toHaveLength(3);
+    expect(probedRuleSet()?.join).toBeUndefined();
+    expect(joinMenu()).toHaveTextContent('all or any');
+
+    await user.click(screen.getByRole('button', { name: 'Finished editing' }));
+    expect(
+      await screen.findByText(
+        'Please choose how these rules should be combined.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['AND', 'All of these rules must match', 'all'],
+    ['OR', 'Any of these rules can match', 'any'],
+    ['XOR', 'You have not chosen how these rules are combined', 'all or any'],
+  ])(
+    'names a list joined by %s, numbers its rules, and says how they combine',
+    async (join, name, word) => {
+      renderEditor(
+        ruleSections({
+          join,
+          rules: [nodeRule('rule-a'), nodeRule('rule-b'), nodeRule('rule-c')],
+        }),
+      );
+
+      const list = screen.getByRole('list', { name });
+      // The message of an empty list is on its way out at first.
+      await waitFor(() =>
+        expect(within(list).getAllByRole('listitem')).toHaveLength(3),
+      );
+      expect(
+        within(list)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent?.trim().charAt(0)),
+      ).toEqual(['1', '2', '3']);
+      expect(joinMenu()?.textContent).toBe(word);
+    },
+  );
 });
 
 describe('a rule about whether an attribute has an answer', () => {
@@ -409,7 +520,7 @@ describe('a rule about whether an attribute has an answer', () => {
 });
 
 describe('rules the codebook can no longer account for', () => {
-  it('reports a deleted attribute on the rule, without throwing', () => {
+  it('reports a deleted attribute, without throwing', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -428,7 +539,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -437,17 +548,17 @@ describe('rules the codebook can no longer account for', () => {
     expect(screen.getByText(FAVOURITE_COLOUR)).toBeInTheDocument();
   });
 
-  it('reports a deleted entity type on the rule, without throwing', () => {
+  it('reports a deleted entity type, without throwing', async () => {
     renderEditor(ruleSections({ rules: [nodeRule('rule-a', GHOST)] }));
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule refers to a node type that is no longer in the codebook. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
   });
 
-  it('reports an operator a rule about presence cannot use', () => {
+  it('reports an operator a rule about presence cannot use', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -465,7 +576,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule asks whether an entity type is present, but uses an operator that cannot ask that. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -479,7 +590,7 @@ describe('rules the codebook can no longer account for', () => {
    * refused when the whole stage is saved — by an issue naming a position in
    * an array, long after the row that holds it has scrolled past.
    */
-  it('reports a rule that has no identifier', () => {
+  it('reports a rule that has no identifier', async () => {
     renderEditor(
       ruleSections({
         rules: [
@@ -490,7 +601,7 @@ describe('rules the codebook can no longer account for', () => {
     );
 
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule has no identifier, so this protocol cannot be saved with it. Edit the rule to give it one, or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -530,7 +641,7 @@ describe('two stored rules that share an identifier', () => {
     },
   ];
 
-  it('shows both rules, and marks both', () => {
+  it('shows both rules, and reports both', async () => {
     renderEditor(ruleSections({ join: 'AND', rules: sharingOneId() }));
 
     // Two rows, each reading its own rule — not one row rendered twice.
@@ -539,7 +650,11 @@ describe('two stored rules that share an identifier', () => {
     );
     expect(ruleRowSentence(0)).toBe('Person exists');
     expect(ruleRowSentence(1)).toBe('Person where Age is exactly equal to 30');
-    expect(screen.getAllByText(SHARED_ID_MESSAGE)).toHaveLength(2);
+    for (const position of [1, 2]) {
+      expect(
+        await screen.findByText(`Rule ${position}: ${SHARED_ID_MESSAGE}`),
+      ).toBeInTheDocument();
+    }
   });
 
   it('deletes exactly one of them', async () => {
@@ -557,7 +672,9 @@ describe('two stored rules that share an identifier', () => {
     expect(probedRuleSet()?.rules?.[0]?.options).toMatchObject({
       attribute: AGE,
     });
-    expect(screen.queryByText(SHARED_ID_MESSAGE)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText(/has the same identifier/)).toBeNull(),
+    );
   });
 
   it('keeps two rules whose identifier is not a string apart as well', async () => {
@@ -588,7 +705,9 @@ describe('two stored rules that share an identifier', () => {
     // The schema requires a string, so both are reported as having no
     // identifier at all rather than as sharing one — and neither may key a
     // row, or they would collide exactly as two shared strings do.
-    expect(screen.getAllByText(/^This rule has no identifier/)).toHaveLength(2);
+    expect(
+      await screen.findAllByText(/^Rule [12]: This rule has no identifier/),
+    ).toHaveLength(2);
 
     await user.click(
       screen.getAllByRole('button', { name: /^Delete rule:/ })[0]!,
@@ -608,14 +727,8 @@ describe('two stored rules that share an identifier', () => {
     await user.click(
       screen.getAllByRole('button', { name: /^Edit rule:/ })[1]!,
     );
-    await screen.findByRole('dialog', { name: 'Construct a Rule' });
-    await user.click(screen.getByRole('button', { name: 'Finish and Close' }));
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeNull(),
-    );
+    await findRuleEditor();
+    await saveRule(user);
 
     // The rule the researcher opened is the rule that was saved — the second
     // one, not the first the shared id used to resolve to — and it comes back
@@ -628,7 +741,9 @@ describe('two stored rules that share an identifier', () => {
     expect(saved[0]?.id).toBe('rule-a');
     expect(saved[1]?.id).toEqual(expect.any(String));
     expect(saved[1]?.id).not.toBe('rule-a');
-    expect(screen.queryByText(SHARED_ID_MESSAGE)).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByText(/has the same identifier/)).toBeNull(),
+    );
   });
 });
 
@@ -662,8 +777,8 @@ describe('a stored rule that does not say what it is about', () => {
       renderEditor(ruleSections({ rules: [rule] }));
 
       expect(
-        screen.getByText(
-          'This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.',
+        await screen.findByText(
+          'This rule does not say what it is about. Edit or delete the rule.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -673,9 +788,7 @@ describe('a stored rule that does not say what it is about', () => {
       // And the edit control opens the editor the field told them to open,
       // where the target question is asked again.
       await user.click(screen.getByRole('button', { name: /^Edit rule:/ }));
-      expect(
-        await screen.findByRole('dialog', { name: 'Construct a Rule' }),
-      ).toBeInTheDocument();
+      expect(await findRuleEditor()).toBeInTheDocument();
     },
   );
 });

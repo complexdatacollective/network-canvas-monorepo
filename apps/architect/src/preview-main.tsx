@@ -5,6 +5,7 @@ import '@codaco/tailwind-config/fonts/nunito.css';
 import '@codaco/tailwind-config/fonts/readex-pro.css';
 import { applyFreshLoadServiceWorkerUpdate } from '@codaco/fresco-ui/appUpdate/applyFreshLoadServiceWorkerUpdate';
 import { registerPwaBuildLease } from '@codaco/fresco-ui/appUpdate/registerPwaBuildLease';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import { PreviewHost } from './components/PreviewHost/PreviewHost';
 import { ArchitectI18nRoot } from './i18n/ArchitectI18nRoot';
@@ -38,7 +39,9 @@ async function startPreview(): Promise<void> {
   createRoot(root).render(
     <ArchitectI18nRoot>
       <PreviewDocumentMetadata />
-      <PreviewHost />
+      <TooltipProvider>
+        <PreviewHost />
+      </TooltipProvider>
     </ArchitectI18nRoot>,
   );
 }

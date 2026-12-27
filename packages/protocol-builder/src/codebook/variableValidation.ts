@@ -22,7 +22,7 @@ import {
   validationRuleMessages,
 } from '@codaco/protocol-validation/messages';
 
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { unicodeModeRefusedPart } from './unicodeModeFault.ts';
 import {
   hasConflictingUse as roleMapHasConflictingUse,
@@ -164,13 +164,6 @@ const messages = defineMessages({
     defaultMessage: 'this attribute',
     description:
       'Stands in for an attribute’s name inside a refusal about it, while the attribute is still being drafted and has not been named. Spliced mid-sentence into the repair guidance for a contradiction between rules, so it is lower case.',
-  },
-  draftUnvalidatedElsewhere: {
-    id: 'protocolBuilder.variableValidation.draftUnvalidatedElsewhere',
-    defaultMessage:
-      '"{variableName}" is assigned without validation by a prompt in this stage, so it cannot be used as a form field',
-    description:
-      'The same refusal as unvalidatedElsewhere, when the writer without validation is a prompt in the stage being edited. variableName is the researcher’s own name for the attribute. A prompt is the question a participant reads.',
   },
 });
 
@@ -339,6 +332,10 @@ export const formatCommitted = (value: unknown): string => {
   if (typeof value === 'number') return value.toString();
   return typeof value === 'string' ? value : '';
 };
+
+/** Whether a rule map contains any rule, finished or not. */
+export const hasRules = (rules: Readonly<ValidationMap>): boolean =>
+  Object.keys(rules).length > 0;
 
 export const isValidationMap = (value: unknown): value is ValidationMap =>
   isRecord(value);
@@ -1021,11 +1018,6 @@ export const crossClassConflictMessage: Record<
 export const draftValidatedElsewhereMessage = (variableName: string): string =>
   createMessageError(messages.draftValidatedElsewhere, { variableName });
 
-export const draftUnvalidatedElsewhereMessage = (
-  variableName: string,
-): string =>
-  createMessageError(messages.draftUnvalidatedElsewhere, { variableName });
-
 export const crossClassPickIssue = ({
   variableId,
   originalVariableId,
@@ -1075,7 +1067,7 @@ export const crossClassPickErrors = ({
   values: UnknownRecord;
   initialValues: unknown;
   picks: readonly CrossClassPick[];
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   roleMap: VariableRoleMap;
   allVariables: UnknownRecord;
 }): Record<string, string> | undefined => {

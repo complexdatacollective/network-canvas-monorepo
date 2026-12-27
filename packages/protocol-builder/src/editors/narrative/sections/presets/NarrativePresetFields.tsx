@@ -12,6 +12,7 @@ import { formatObjectPath } from '@codaco/fresco-ui/form/utils/objectPath';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   createProtocolObjectId,
   isProtocolObjectId,
@@ -32,15 +33,12 @@ import type {
   RowValues,
 } from '../../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../../form/stageEditorContext.ts';
-import {
-  asLocalizedString,
-  localizedFromText,
-} from '../../../../localization/localizedText.ts';
+import { localizedFromText } from '../../../../localization/localizedText.ts';
 import {
   useLocalizedText,
   useProtocolLocalization,
 } from '../../../../localization/ProtocolLocalization.tsx';
-import type { CodebookSubject } from '../../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../../protocol-context.ts';
 import {
   type RowFilterClearWords,
   useRowFilterCapability,
@@ -394,7 +392,7 @@ function HighlightAttributeField({
         : undefined,
     [entryId, nodeType.id, nodeTypes, several],
   );
-  const subject = useMemo<CodebookSubject>(
+  const subject = useMemo<AttributeSubject>(
     () => ({ entity: 'node', type: nodeType.id }),
     [nodeType.id],
   );
@@ -445,7 +443,6 @@ function HighlightAttributeField({
       {several && chosen !== undefined && (
         <Button
           type="button"
-          size="sm"
           variant="text"
           icon={<X aria-hidden="true" />}
           className="-mt-4 mb-8 h-auto text-start whitespace-normal"
@@ -521,7 +518,9 @@ function HighlightEntryList({
       className="flex w-full flex-col items-start gap-4"
     >
       {ids.length === 0 ? (
-        <Paragraph className="text-current/70 italic">{emptyMessage}</Paragraph>
+        <Paragraph margin="none" className="text-current/70 italic">
+          {emptyMessage}
+        </Paragraph>
       ) : (
         ids.map((entryId, index) =>
           renderEntry(entryId, index, (button) => removeAt(index, button)),
@@ -530,7 +529,6 @@ function HighlightEntryList({
       <Button
         data-highlight-add
         type="button"
-        size="sm"
         icon={<Plus aria-hidden="true" />}
         onClick={() => onChange?.([...ids, createProtocolObjectId()])}
       >
@@ -586,7 +584,6 @@ function HighlightEntryFields({
       <div className="flex justify-end">
         <Button
           type="button"
-          size="sm"
           variant="text"
           icon={<X aria-hidden="true" />}
           data-highlight-remove
@@ -621,7 +618,7 @@ function PresetLayoutAdvisory({ presetId }: Readonly<{ presetId: unknown }>) {
     return {
       id: identity.id,
       type: 'Narrative',
-      label: {},
+      label: '',
       subject: { entity: 'node', types: [first, ...rest] },
       background: { concentricCircles: 0 },
       presets: [{ id: presetId, label: {}, layout }],
@@ -674,7 +671,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
   const edgeChoicesOffered = useEdgeTypeChoices();
   // The same rules a stage's own filter may hold, judged the same way: a
   // preset's filter narrows the nodes and edges it shows.
-  const filterValidation = useRowFilterValidation('filter');
+  const filterValidation = useRowFilterValidation('presetFilter');
   const { hasRules, requestFilterOpenChange } = useRowFilterCapability(
     item[FILTER_FIELD],
     PRESET_FILTER_CLEAR_WORDS,
@@ -689,7 +686,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
     [nodeTypeIds, protocolContext],
   );
   const [onlyType] = nodeTypeIds;
-  const groupSubject = useMemo<CodebookSubject | undefined>(
+  const groupSubject = useMemo<AttributeSubject | undefined>(
     () =>
       nodeTypeIds.length === 1 && onlyType !== undefined
         ? { entity: 'node', type: onlyType }
@@ -795,6 +792,7 @@ export function NarrativePresetFields({ item }: RowEditorProps) {
         <Field<typeof FilterRuleSetField>
           name={FILTER_FIELD}
           component={FilterRuleSetField}
+          site="presetFilter"
           label={intl.formatMessage(messages.presetFilterRulesLabel)}
           hint={intl.formatMessage(messages.presetFilterRulesHint)}
           initialValue={

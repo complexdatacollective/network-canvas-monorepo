@@ -64,7 +64,7 @@ const lockedPayload = () =>
         {
           id: testId('locked-stage'),
           type: 'Information',
-          label: { en: 'Locked stage' },
+          label: 'Locked stage',
           content: { en: '# Locked stage' },
         },
       ],

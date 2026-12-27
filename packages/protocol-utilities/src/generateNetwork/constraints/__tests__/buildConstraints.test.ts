@@ -974,7 +974,7 @@ describe('a date field whose floor is later than today, through feasibility', ()
       'en-US':
         'You have completed this task. Click the next arrow to continue.',
     },
-    label: { 'en-US': 'Name generator' },
+    label: 'Name generator',
     subject: { entity: 'node', types: ['person'] },
     form: {
       title: { 'en-US': 'About this person' },

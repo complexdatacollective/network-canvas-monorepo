@@ -2,13 +2,15 @@ import { screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
+import StageNameField from '../../fields/StageNameField.tsx';
 import {
   type StageFormStoreApi,
   useStageEditorForm,
 } from '../../form/stageEditorContext.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useStageName } from '../useStageName.ts';
 
 const NAME = { name: 'Stage name' } as const;
@@ -53,7 +55,7 @@ describe('the stage name drawn outside the form', () => {
       expect(
         harness.protocolSections()[`stage:${fixtureStageId('information-1')}`],
       ).toMatchObject({
-        label: { [FIXTURE_LANGUAGE]: 'Information (revised)' },
+        label: 'Information (revised)',
       });
     });
   });
@@ -92,7 +94,7 @@ describe('a second reader of the name', () => {
         id: testId('information-unnamed'),
         type: 'Information',
         fields: {
-          label: { [FIXTURE_LANGUAGE]: 'Named' },
+          label: 'Named',
           content: { [FIXTURE_LANGUAGE]: '# Welcome' },
         },
       },
@@ -171,9 +173,7 @@ describe('a host that draws no name control at all', () => {
     expect(screen.getByText('Called: Renamed from a menu')).toBeInTheDocument();
 
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toEqual({
-      [FIXTURE_LANGUAGE]: 'Renamed from a menu',
-    });
+    expect(saved?.stageDocument.label).toBe('Renamed from a menu');
   });
 
   /**
@@ -217,7 +217,7 @@ describe('a host that draws no name control at all', () => {
     expect(
       harness.protocolSections()[`stage:${fixtureStageId('information-1')}`],
     ).toMatchObject({
-      label: { [FIXTURE_LANGUAGE]: 'Information' },
+      label: 'Information',
     });
   });
 });
@@ -270,38 +270,39 @@ describe('a spectator', () => {
     expect(screen.getByRole('textbox', NAME)).toHaveValue('Information');
     expect(
       await screen.findByText(
-        'This stage is read-only, so your change was not made. Somebody else is editing it.',
+        'This stage is read-only, so your change was not made. Robin is editing this protocol.',
       ),
     ).toBeInTheDocument();
   });
 });
 
 /**
- * A stage being created is named in the protocol's default language when
- * Network Canvas has wording in it, and left for the researcher to name when
- * it has none.
+ * A stage being created is named in the language of the interface, whatever
+ * language the protocol is in. What happens where Network Canvas has no
+ * wording to name it with is in `useStageName.test.tsx`; the harness shows the
+ * interface only in languages that have some.
  */
 describe('a stage being created', () => {
-  it('is proposed a name in a default language Network Canvas has wording in', async () => {
+  it('is proposed a name in the language of the interface, and saves it as plain text', async () => {
     const harness = renderStageEditor({
       create: {
         type: 'Information',
         position: 0,
-        fields: { content: { es: '# Bienvenida' } },
+        fields: { content: { sw: '# Karibu' } },
       },
-      localization: { defaultLocale: 'es', locales: ['es', 'en'] },
+      localization: { defaultLocale: 'sw', locales: ['sw'] },
+      locale: 'es',
       sections: <></>,
     });
 
-    const box = screen.getByRole('textbox', NAME);
+    const box = screen.getByRole('textbox', { name: 'Nombre de la etapa' });
     await waitFor(() => expect(box).toHaveValue('Información'));
-    expect(box.closest('[lang]')).toHaveAttribute('lang', 'es');
 
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toEqual({ es: 'Información' });
+    expect(saved?.stageDocument.label).toBe('Información');
   });
 
-  it('is told to be named, and saves only once it is, where Network Canvas has no wording', async () => {
+  it('is told to be named, and saves only once it is, by a host that proposes no names', async () => {
     const harness = renderStageEditor({
       create: {
         type: 'Information',
@@ -310,6 +311,7 @@ describe('a stage being created', () => {
       },
       localization: { defaultLocale: 'sw', locales: ['sw'] },
       sections: <></>,
+      header: () => <StageNameField />,
     });
 
     const box = screen.getByRole('textbox', NAME);
@@ -329,6 +331,6 @@ describe('a stage being created', () => {
 
     await harness.user.type(box, 'Marafiki');
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toEqual({ sw: 'Marafiki' });
+    expect(saved?.stageDocument.label).toBe('Marafiki');
   });
 });

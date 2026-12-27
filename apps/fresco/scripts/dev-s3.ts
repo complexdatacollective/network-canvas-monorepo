@@ -19,30 +19,20 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
+import { ListObjectsV2Command, type S3Client } from '@aws-sdk/client-s3';
+
 import {
-  ListObjectsV2Command,
-  PutBucketCorsCommand,
-  S3Client,
-} from '@aws-sdk/client-s3';
+  allowBrowsers,
+  createGarageClient,
+  garageComposeEnvironment,
+  S3_ACCESS_KEY_ID,
+  S3_BUCKET,
+  S3_REGION,
+  S3_SECRET_ACCESS_KEY,
+} from './garage';
 
 const HOST_PORT = 9000;
 const ENDPOINT = `http://localhost:${HOST_PORT}`;
-// Both fixed by the deployment's garage service and its configuration.
-const BUCKET = 'assets';
-const REGION = 'us-east-1';
-
-// Development credentials in Garage's own key formats, safe to commit. The S3
-// pair is what `.env.development` gives the app; checkEnvDevelopment() refuses
-// to start a store the app would then fail to authenticate against.
-const ACCESS_KEY_ID = 'GK7264a84895442c56d7af713e';
-const SECRET_ACCESS_KEY =
-  '44ddf3da7d056e03767853bba63c422fd60365b6a613c6d367b2b83ab94e55eb';
-
-// The browser uploads and downloads straight from the store through presigned
-// URLs, which is cross-origin from `next dev`. Any origin, so a dev server that
-// moved off port 3000 still works; the store is reachable from this machine only.
-const CORS_ORIGIN = '*';
-
 const READY_MAX_ATTEMPTS = 30;
 const READY_INTERVAL_MS = 1000;
 
@@ -63,19 +53,6 @@ const safeBranch = branch
 
 const project = `fresco-dev-${safeBranch}`;
 
-/**
- * Everything the deployment file interpolates. Compose validates the whole
- * model before selecting services, so the variables of the services this
- * never starts are set too, with values that show they were never used.
- */
-const composeEnvironment: Record<string, string> = {
-  FRESCO_DOMAIN: 'fresco.invalid',
-  ACME_EMAIL: 'nobody@fresco.invalid',
-
-  GARAGE_ACCESS_KEY_ID: ACCESS_KEY_ID,
-  GARAGE_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY,
-};
-
 const composeFlags = [
   'compose',
   '-p',
@@ -83,7 +60,7 @@ const composeFlags = [
   ...composeFiles.flatMap((file) => ['-f', file]),
 ];
 
-const childEnvironment = { ...process.env, ...composeEnvironment };
+const childEnvironment = { ...process.env, ...garageComposeEnvironment };
 
 function compose(args: string[]): { status: number; stderr: string } {
   const result = spawnSync('docker', [...composeFlags, ...args], {
@@ -97,14 +74,15 @@ function compose(args: string[]): { status: number; stderr: string } {
   return { status: result.status ?? -1, stderr };
 }
 
+// Refuses to start a store that the app would then fail to authenticate against.
 function checkEnvDevelopment(): void {
   const expected: Record<string, string> = {
     S3_ENDPOINT: ENDPOINT,
     S3_PUBLIC_URL: ENDPOINT,
-    S3_BUCKET: BUCKET,
-    S3_REGION: REGION,
-    S3_ACCESS_KEY_ID: ACCESS_KEY_ID,
-    S3_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY,
+    S3_BUCKET,
+    S3_REGION,
+    S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY,
   };
   const actual = parseEnv(
     readFileSync(new URL('.env.development', appRoot), 'utf8'),
@@ -172,7 +150,7 @@ async function waitForReady(client: S3Client): Promise<void> {
   for (let attempt = 1; attempt <= READY_MAX_ATTEMPTS; attempt++) {
     try {
       await client.send(
-        new ListObjectsV2Command({ Bucket: BUCKET, MaxKeys: 0 }),
+        new ListObjectsV2Command({ Bucket: S3_BUCKET, MaxKeys: 0 }),
       );
       return;
     } catch (error) {
@@ -181,38 +159,18 @@ async function waitForReady(client: S3Client): Promise<void> {
     }
   }
   throw new Error(
-    `Garage did not serve bucket '${BUCKET}' after ${READY_MAX_ATTEMPTS} attempts: ${String(lastError)}`,
-  );
-}
-
-/** Replaces the bucket's CORS rule, so it is idempotent. */
-async function allowBrowserOrigin(client: S3Client): Promise<void> {
-  await client.send(
-    new PutBucketCorsCommand({
-      Bucket: BUCKET,
-      CORSConfiguration: {
-        CORSRules: [
-          {
-            AllowedOrigins: [CORS_ORIGIN],
-            AllowedMethods: ['GET', 'PUT', 'HEAD'],
-            AllowedHeaders: ['*'],
-            ExposeHeaders: ['ETag'],
-            MaxAgeSeconds: 3600,
-          },
-        ],
-      },
-    }),
+    `Garage did not serve bucket '${S3_BUCKET}' after ${READY_MAX_ATTEMPTS} attempts: ${String(lastError)}`,
   );
 }
 
 function printBanner(): void {
-  console.log(`Garage ready — bucket '${BUCKET}' available`);
+  console.log(`Garage ready — bucket '${S3_BUCKET}' available`);
   console.log(`  Endpoint:          ${ENDPOINT}`);
   console.log(`  Public URL:        ${ENDPOINT}`);
-  console.log(`  Bucket:            ${BUCKET}`);
-  console.log(`  Region:            ${REGION}`);
-  console.log(`  Access Key ID:     ${ACCESS_KEY_ID}`);
-  console.log(`  Secret Access Key: ${SECRET_ACCESS_KEY}`);
+  console.log(`  Bucket:            ${S3_BUCKET}`);
+  console.log(`  Region:            ${S3_REGION}`);
+  console.log(`  Access Key ID:     ${S3_ACCESS_KEY_ID}`);
+  console.log(`  Secret Access Key: ${S3_SECRET_ACCESS_KEY}`);
 }
 
 function followLogs(): void {
@@ -258,18 +216,10 @@ async function main(argv: readonly string[]): Promise<void> {
   checkEnvDevelopment();
   startGarage();
   console.log('Waiting for Garage to serve the bucket...');
-  const client = new S3Client({
-    endpoint: ENDPOINT,
-    region: REGION,
-    credentials: {
-      accessKeyId: ACCESS_KEY_ID,
-      secretAccessKey: SECRET_ACCESS_KEY,
-    },
-    forcePathStyle: true,
-  });
+  const client = createGarageClient(ENDPOINT);
   try {
     await waitForReady(client);
-    await allowBrowserOrigin(client);
+    await allowBrowsers(client);
   } finally {
     client.destroy();
   }

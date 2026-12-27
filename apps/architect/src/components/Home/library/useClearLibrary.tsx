@@ -7,8 +7,6 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { clearAllStorage } from '~/utils/assetDB';
 import { reportError } from '~/utils/reportError';
 
-import { libraryMessages } from './libraryMessages';
-
 const messages = defineMessages({
   removeAllData: {
     id: 'architect.home.libraryPanel.removeAllData',
@@ -84,12 +82,6 @@ export const useClearLibrary = () => {
         description: createElement(AppMessage, {
           message: messages.architectSStoredDataCouldNotBe,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: libraryMessages.oK }),
-            value: true,
-          },
-        },
       });
     }
   }, [openDialog]);

@@ -12,17 +12,20 @@ import {
   chooseInputControl,
   closeFieldSettings,
   deleteField,
+  dismissNewFieldSettings,
   fieldBlock,
   fieldBlocks,
+  fieldSettings,
   focusFormEnd,
   formContent,
+  formEditor,
   inputControlOf,
   inputControlTrigger,
   openFieldSettings,
   openInputControlList,
-  openInputControlPopup,
 } from '../../pageobjects/editor-sections/forms.js';
 import { authorOptions } from '../../pageobjects/editor-sections/variables.js';
+import { chooseFromInsertMenu } from '../../pageobjects/rich-text.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
 test('creates a valid EgoForm stage from scratch', async ({
@@ -39,7 +42,7 @@ test('creates a valid EgoForm stage from scratch', async ({
   // An ego form is the one form interface with no subject section: it always
   // collects against the interview's ego, so its form is available from the
   // moment the editor opens. Its text opens the form, then the field.
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
   await formContent(form).click();
   await architectPage.keyboard.type('Thanks for taking part in this study.');
   await addFormField(form, {
@@ -71,7 +74,7 @@ test('a form without a field cannot be saved', async ({
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   // Text alone is not a form.
   await formContent(form).click();
@@ -111,7 +114,7 @@ test('a refused save names the field whose question is missing, and goes to it',
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   await formContent(form).click();
   await architectPage.keyboard.type('Tell us about yourself.');
@@ -121,17 +124,15 @@ test('a refused save names the field whose question is missing, and goes to it',
   });
   // A second field, on an attribute of its own, whose question is left out.
   await focusFormEnd(form);
-  await form.getByRole('button', { name: 'Field', exact: true }).click();
-  const picker = architectPage.getByRole('group', {
-    name: 'Choose an attribute',
-    exact: true,
-  });
-  await picker
+  await chooseFromInsertMenu(formEditor(form), /^Form field/);
+  await architectPage
     .getByRole('combobox', { name: 'Find or create an attribute' })
     .fill('age');
-  await picker.getByRole('option', { name: 'Create “age”' }).click();
-  await picker.getByRole('menuitem', { name: /^Number\b/ }).click();
-  await expect(picker).toBeHidden();
+  await architectPage.getByRole('option', { name: 'Create “age”' }).click();
+  await fieldSettings(form)
+    .getByRole('menuitem', { name: /^Number\b/ })
+    .click();
+  await dismissNewFieldSettings(form, 'age');
   await expect(fieldBlocks(form)).toHaveCount(2);
 
   await architectPage.getByRole('button', { name: 'Finished Editing' }).click();
@@ -157,7 +158,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   // The protocol has asked the participant nothing yet: the first
   // attribute, of a type with options, is made in the codebook's editor.
@@ -173,9 +174,9 @@ test('a field on a new attribute with options is selected by a click on its cont
     ]),
   });
 
-  // A click on the field's control opens its "Input control" popup, whose
-  // select shows the control in use, and selects the field; its settings
-  // stay closed.
+  // A click on the field's control opens the list of input controls, with
+  // the one in use selected, and selects the field; its settings stay
+  // closed.
   const mood = fieldBlock(form, 'How do you feel?');
   const control = await mood.locator('[data-field-control]').boundingBox();
   if (control === null) throw new Error('The field shows no control.');
@@ -183,54 +184,28 @@ test('a field on a new attribute with options is selected by a click on its cont
     control.x + control.width / 2,
     control.y + control.height / 2,
   );
-  const popup = architectPage.getByRole('group', {
-    name: 'Input control',
-    exact: true,
-  });
-  await expect(popup).toBeVisible();
-  await expect(
-    popup.getByRole('combobox', { name: 'Input control', exact: true }),
-  ).toHaveText(/Checkbox Group/);
-  const list = await openInputControlList(popup);
+  const list = architectPage.getByRole('listbox');
+  await expect(list).toBeVisible();
   await expect(
     list.getByRole('option', { name: 'Checkbox Group', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await expect(mood).toHaveAttribute('data-selected', /.*/);
-  await expect(
-    architectPage.getByRole('group', { name: 'Field settings', exact: true }),
-  ).toHaveCount(0);
-  // Escape closes the list first, then the popup.
+  await expect(fieldSettings(form)).toHaveCount(0);
   await architectPage.keyboard.press('Escape');
   await expect(list).toBeHidden();
-  await expect(popup).toBeVisible();
-  await architectPage.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
   expect(await inputControlOf(form, 'How do you feel?')).toBe('Checkbox Group');
 
-  // Tab goes through the field in the order of the page: its settings
-  // button, its delete button, its control, then its settings, and on out
-  // of the field. Shift+Tab goes back the same way.
+  // The settings open at the attribute. Shift+Tab leaves them for the rest of
+  // the field, and Tab comes back to them.
   const settings = await openFieldSettings(form, 'How do you feel?');
-  await settings.getByRole('combobox').first().focus();
+  const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+  await expect(attribute).toBeFocused();
   await architectPage.keyboard.press('Shift+Tab');
-  await expect(inputControlTrigger(form, 'How do you feel?')).toBeFocused();
-  await architectPage.keyboard.press('Shift+Tab');
-  await expect(
-    mood.getByRole('button', { name: 'Delete field', exact: true }),
-  ).toBeFocused();
-  await architectPage.keyboard.press('Shift+Tab');
-  await expect(
-    mood.getByRole('button', { name: 'Field settings', exact: true }),
-  ).toBeFocused();
-  await settings
-    .getByRole('switch', {
-      name: 'Show the question beside the answer',
-      exact: true,
-    })
-    .focus();
+  await expect(attribute).not.toBeFocused();
+  await expect(settings.locator(':focus')).toHaveCount(0);
+  await expect(settings).toBeVisible();
   await architectPage.keyboard.press('Tab');
-  await expect(mood.locator(':focus')).toHaveCount(0);
-  await expect(architectPage.locator(':focus')).toHaveCount(1);
+  await expect(attribute).toBeFocused();
   await closeFieldSettings(form, settings);
 
   await editor.expectNoIssues();
@@ -251,7 +226,7 @@ test('a field on a new attribute with options is selected by a click on its cont
   });
 });
 
-test('a field’s control changes its attribute’s control, and its actions row deletes the field', async ({
+test('a field’s control changes its attribute’s control, and the delete button in its tab deletes the field', async ({
   architectPage,
   seed,
 }) => {
@@ -261,7 +236,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   const editor = new StageEditor(architectPage);
   await editor.createNew('EgoForm');
   await editor.setStageName('About You');
-  const form = editor.section('Form');
+  const form = editor.section('Form Configuration');
 
   await formContent(form).click();
   await architectPage.keyboard.type('Tell us about yourself.');
@@ -280,8 +255,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   expect(await inputControlOf(form, 'Tell us a story.')).toBe('Text Area');
   // The list of controls offers those of the attribute's type, and nothing
   // covers it.
-  const popup = await openInputControlPopup(form, 'Tell us a story.');
-  const list = await openInputControlList(popup);
+  const list = await openInputControlList(form, 'Tell us a story.');
   const options = list.getByRole('option');
   await expect(options.first()).toBeVisible();
   await expect(options).toHaveCount(2);
@@ -304,12 +278,9 @@ test('a field’s control changes its attribute’s control, and its actions row
       await option.innerText(),
     ).toBe(true);
   }
-  // Escape closes the list, then the popup, and focus goes back to the
-  // control.
+  // Escape closes the list, and focus goes back to the control.
   await architectPage.keyboard.press('Escape');
   await expect(list).toBeHidden();
-  await architectPage.keyboard.press('Escape');
-  await expect(popup).toBeHidden();
   await expect(inputControlTrigger(form, 'Tell us a story.')).toBeFocused();
   await chooseInputControl(form, 'Tell us a story.', 'Text Input');
 
@@ -337,7 +308,7 @@ test('a field’s control changes its attribute’s control, and its actions row
   await expect(settings.locator(':focus')).toHaveCount(1);
   await closeFieldSettings(form, settings);
 
-  // Deleted from its actions row, the field leaves the text and the form.
+  // Deleted from its tab, the field leaves the text and the form.
   await deleteField(form, 'What do your friends call you?');
   await expect(fieldBlocks(form)).toHaveCount(1);
 

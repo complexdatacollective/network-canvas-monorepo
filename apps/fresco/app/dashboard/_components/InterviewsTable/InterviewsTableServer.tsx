@@ -1,7 +1,11 @@
 import { Suspense } from 'react';
 
 import { DataTableSkeleton } from '@codaco/fresco-ui/DataTable/DataTableSkeleton';
-import { getInterviewFilterOptions, getInterviews } from '~/queries/interviews';
+import {
+  getInterviewFilterOptions,
+  getInterviews,
+  getProtocolVersionOptions,
+} from '~/queries/interviews';
 import { getProtocols } from '~/queries/protocols';
 
 import { InterviewsTable } from './InterviewsTable';
@@ -14,13 +18,14 @@ export default function InterviewsTableServer({
 }) {
   const interviewsPromise = getInterviews(searchParams);
   const filterOptionsPromise = getInterviewFilterOptions();
+  const versionOptionsPromise = getProtocolVersionOptions();
   const protocolsPromise = getProtocols();
 
   return (
     <Suspense
       fallback={
         <DataTableSkeleton
-          columnCount={7}
+          columnCount={8}
           searchableColumnCount={1}
           headerItemsCount={2}
         />
@@ -29,6 +34,7 @@ export default function InterviewsTableServer({
       <InterviewsTable
         interviewsPromise={interviewsPromise}
         filterOptionsPromise={filterOptionsPromise}
+        versionOptionsPromise={versionOptionsPromise}
         protocolsPromise={protocolsPromise}
         searchParams={searchParams}
       />

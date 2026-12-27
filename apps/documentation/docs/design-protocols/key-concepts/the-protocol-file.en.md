@@ -28,7 +28,10 @@ To look inside a protocol, rename it so that it ends in `.zip`, and then unzip i
 
 Architect creates your protocol for you when you start a new one. In **Architect** (the browser app), your changes are saved automatically to the browser library as you work — there is no Save button, and you **Download** a `.netcanvas` file when you want a copy. In **Architect Classic**, Architect creates the `.netcanvas` file and prompts you to save your changes as you add stages, edit content, or upload resources. Either way, your changes are stored within the protocol.
 
-Once you deploy your protocol to other applications, however, be aware that making changes effectively makes your protocol a new version. If you find that you need to make changes after deploying it, you have two options. It is recommended to save a copy of your protocol with a new name after making changes, and to import the new version to Interviewer. The other option is to remove the existing protocol (and any interview data) from Interviewer or Fresco and upload the newer version. This is necessary to ensure compatibility across tools.
+Once you deploy your protocol to other applications, however, be aware that making changes effectively makes your protocol a new version. If you find that you need to make changes after deploying it, what you do depends on the app:
+
+- **Fresco** keeps the versions of a protocol. You can edit the protocol in Fresco, or import the changed file as its next version. Interviews that have already started stay on the version with which they were started. See [Creating and Editing Protocols](/en/collect-data/fresco/editing-protocols).
+- **Interviewer** does not keep versions of a protocol. It is recommended to save a copy of your protocol with a new name after making changes, and to import the new version to Interviewer. The other option is to remove the existing protocol (and any interview data) from Interviewer and import the newer version.
 
 If you choose to create or edit a protocol file by hand, you will be responsible for ensuring it follows all specifications for the current [schema](/en/get-started/protocol-schema-information).
 
@@ -37,4 +40,4 @@ If you choose to create or edit a protocol file by hand, you will be responsible
 Once your protocol file is complete, you can then use this file in Interviewer or Fresco.
 
 - **Interviewer**: See our [Protocol and Data Workflows Tutorial](/en/collect-data/protocol-and-data-workflows) for more information about protocol workflows in Interviewer.
-- **Fresco**: See [Using Fresco](/en/collect-data/fresco/using-fresco#uploading-protocols) for more information about uploading protocols in Fresco.
+- **Fresco**: See [Using Fresco](/en/collect-data/fresco/using-fresco#uploading-protocols) for more information about importing protocols in Fresco.

@@ -72,7 +72,7 @@ const sociogramStore = ({
       {
         id: testId('sociogram'),
         type: 'Sociogram',
-        label: { en: 'Sociogram' },
+        label: 'Sociogram',
         background: { concentricCircles: 4 },
         subject: { entity: 'node', types: [PERSON] },
         layout: LAYOUT,

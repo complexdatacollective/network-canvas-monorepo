@@ -9,9 +9,7 @@ import {
 import { AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { hasDirtyNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import { legacyProtocolMessages } from '~/components/legacyProtocolMessages';
-import { readStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useAppDispatch } from '~/ducks/hooks';
 import { clearActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
@@ -20,6 +18,7 @@ import {
 } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/modules/root';
 import { type AppDispatch, store } from '~/ducks/store';
+import { hasDirtyNestedDraft, openStage } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
 import { LEGACY_ARCHITECT_MAJOR } from '~/utils/legacyArchitect';
@@ -732,7 +731,7 @@ export const useProtocolNavGuard = () => {
         !leavingProtocol &&
         isStageEditorPath(oldPath) &&
         !isStageEditorPath(newPath) &&
-        readStageDraft().dirty;
+        openStage.getSnapshot().dirty;
 
       // A dirty nested editor is unsaved work wherever it is open, and any pop
       // unmounts it. Deliberately NOT gated on the stage-editor path: the
@@ -776,7 +775,7 @@ export const useProtocolNavGuard = () => {
         // takes this branch, but the uncommitted (unpersisted) draft would still
         // be lost — so surface it.
         const draftDirty =
-          (isStageEditorPath(oldPath) && readStageDraft().dirty) ||
+          (isStageEditorPath(oldPath) && openStage.getSnapshot().dirty) ||
           hasDirtyNestedDraft();
         void promptLeaveEditor(
           dispatch,

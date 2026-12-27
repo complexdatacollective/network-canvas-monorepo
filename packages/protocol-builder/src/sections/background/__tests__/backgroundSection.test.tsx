@@ -114,26 +114,20 @@ describe('what the participant sees behind the nodes', () => {
   });
 
   /**
-   * Architect frames the chosen picture as the canvas it will be drawn on —
-   * 16:9, in the interview theme (`Form/Fields/Image.tsx:9`) — and the
-   * rebuilt field showed it as a plain thumbnail on the editor's own white
-   * card. A researcher cannot tell from that how much of their image the
-   * canvas keeps, or what it will look like against the interview's dark
-   * ground. The 16:9 shape is measured in a browser by the
-   * `AsACanvasBackground` story in `fields/AssetPickerField.stories.tsx`;
-   * jsdom lays nothing out, so this reads the theme.
+   * An image with transparency is drawn against the interview's dark ground,
+   * so its thumbnail stands on that ground too, not on the editor's own white
+   * card.
    */
   it('frames the chosen image in the interview theme', async () => {
     renderStageEditor(openImage());
 
-    const preview = await screen.findByAltText(CANVAS_IMAGE_NAME);
-    const frame = preview.closest('[data-theme-interview]');
-
-    expect(frame).not.toBeNull();
-    // The picture is inside the frame rather than the frame being the picture:
-    // a frame that WAS the image would be the thumbnail again, at whatever
-    // shape the file happens to be.
-    expect(frame).not.toBe(preview);
+    await screen.findByRole('heading', { name: CANVAS_IMAGE_NAME });
+    // The name beside the picture names it, so the picture itself has none.
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-theme-interview] img[alt=""]'),
+      ).not.toBeNull(),
+    );
   });
 
   it('opens a stage created from scratch on the ring count the interview draws', async () => {

@@ -4,17 +4,16 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import {
-  DownloadRefusalMessage,
-  DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
-import {
   DownloadRefusedError,
   UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
+import {
+  DownloadRefusalMessage,
+  DownloadRefusalTitle,
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
 import { beginExport } from '~/utils/criticalOperation';
 import { reportError } from '~/utils/reportError';
 
-import { libraryMessages } from './libraryMessages';
 import type { ResolveFocus } from './ProtocolRow';
 
 const messages = defineMessages({
@@ -82,14 +81,6 @@ export const useProtocolDownload = () => {
             description: createElement(DownloadRefusalMessage, {
               problem: error.problem,
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, {
-                  message: libraryMessages.oK,
-                }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -111,14 +102,6 @@ export const useProtocolDownload = () => {
                 assetList: { list: error.assetNames },
               }),
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, {
-                  message: libraryMessages.oK,
-                }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -139,12 +122,6 @@ export const useProtocolDownload = () => {
               value1: name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: libraryMessages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       } finally {

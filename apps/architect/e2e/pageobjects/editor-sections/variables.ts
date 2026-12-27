@@ -93,7 +93,7 @@ export const offeredAttributeRows = (window: Locator, name?: string): Locator =>
   );
 
 /**
- * The attribute rows listed under "Not available here", which choosing
+ * The attribute rows that cannot be chosen here, which choosing
  * explains rather than selects.
  */
 export const unavailableAttributeRows = (
@@ -130,11 +130,13 @@ export type AttributeEscalation = Readonly<{
 }>;
 
 /**
- * The names the popup's search box goes by: the attribute picker's two, and
- * the layout picker's two (`fields/LayoutPickerField.tsx`), which renders the
- * same popup over the codebook's layouts.
+ * The names the popup's search box goes by: the attribute picker's two, the
+ * layout picker's two (`fields/LayoutPickerField.tsx`), which renders the same
+ * popup over the codebook's layouts, and the one of a sort rule's "Sort by",
+ * which also lists functions.
  */
-const SEARCH_BOX_NAME = /^Find (?:or create )?(?:an attribute|a layout)$/;
+const SEARCH_BOX_NAME =
+  /^Find (?:or create )?(?:an attribute(?: or function)?|a layout)$/;
 
 /** The open popup's search box. */
 const searchBox = (window: Locator): Locator =>
@@ -286,7 +288,7 @@ async function takeCreateRow(
  * grouping attribute — and for a caller that knows the attribute is already in
  * the codebook. The attribute has to be listed AND available: a name the
  * popup does not list fails on the row that is not there, and one it lists
- * only under "Not available here" fails with the popup's reason.
+ * but does not let anyone choose fails with the popup's reason.
  */
 export async function chooseAttribute(
   field: Locator,
@@ -354,10 +356,10 @@ export async function chooseOrCreateAttribute(
  * Authors a list of values inside an open codebook editor, for the kinds of
  * answer that ARE their values.
  *
- * One "Create new option" press per row, each row exposing its own numbered
- * "Option N label"/"Option N value" boxes. Shared because every slot that
- * escalates for a list authors it the same way, and the numbering is the part
- * a copy gets wrong.
+ * One "Create new option" press per row, which opens the row on its "Label"
+ * and "Value" boxes, and one "Finish editing option" press, which closes it to
+ * its one line. Shared because every slot that escalates for a list authors it
+ * the same way.
  *
  * The LABEL is markdown — the interview renders an option label as markdown
  * wherever it shows one — so it is written through `writeRichText` rather than
@@ -378,17 +380,22 @@ export function authorOptions(
     });
     for (const [index, option] of options.entries()) {
       await addOption.click();
-      const position = index + 1;
       await writeRichText(
-        editor.getByRole('textbox', {
-          name: `Option ${position} label`,
-          exact: true,
-        }),
+        editor.getByRole('textbox', { name: 'Label', exact: true }),
         option.label,
       );
       await editor
-        .getByRole('textbox', { name: `Option ${position} value`, exact: true })
+        .getByRole('textbox', { name: 'Value', exact: true })
         .fill(option.value);
+      await editor
+        .getByRole('button', { name: 'Finish editing option', exact: true })
+        .click();
+      await expect(
+        editor.getByRole('button', {
+          name: `Edit option ${index + 1}`,
+          exact: true,
+        }),
+      ).toBeVisible();
     }
   };
 }

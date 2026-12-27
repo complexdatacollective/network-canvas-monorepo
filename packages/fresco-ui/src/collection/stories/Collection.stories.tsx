@@ -1,9 +1,11 @@
 import { faker } from '@faker-js/faker';
+import { Ellipsis } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
 import preview from '../../../.storybook/preview';
 import { Badge } from '../../Badge';
+import { IconButton } from '../../Button';
 import type { DragMetadata } from '../../dnd/types';
 import Node, { type NodeColorSequence } from '../../Node';
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
@@ -1400,5 +1402,63 @@ export const InPageFlow = meta.story({
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('link')).toHaveLength(9);
     await expect(canvasElement.querySelector('section')).toBeNull();
+  },
+});
+
+// =========================================
+// Items that contain controls
+// =========================================
+
+function ItemsWithControlsStoryRender() {
+  const items = useMemo(() => generateDemoItems(6), []);
+  const layout = useMemo(
+    () => new GridLayout<DemoItem>({ minItemWidth: 220, gap: 4 }),
+    [],
+  );
+
+  return (
+    <Collection
+      aria-label="People"
+      items={items}
+      keyExtractor={(item) => item.id}
+      textValueExtractor={(item) => item.name}
+      layout={layout}
+      selectionMode="single"
+      itemsContainControls
+      animate={false}
+      renderItem={(item, itemProps) => (
+        <div
+          {...itemProps}
+          className="focusable bg-surface text-surface-contrast data-selected:border-primary flex items-center justify-between gap-2 rounded border-2 border-transparent p-4"
+        >
+          <Heading level="label" margin="none">
+            {item.name}
+          </Heading>
+          <IconButton
+            icon={<Ellipsis />}
+            variant="text"
+            aria-label={`Actions for ${item.name}`}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
+    >
+      {(collectionElements) => collectionElements}
+    </Collection>
+  );
+}
+
+/** Items with a button of their own are the cells of a grid. */
+export const ItemsWithControls = meta.story({
+  render: () => <ItemsWithControlsStoryRender />,
+  parameters: { a11y: { test: 'error' } },
+  play: async ({ canvas }) => {
+    await userEvent.tab();
+    const [first, second] = canvas.getAllByRole('gridcell');
+    await expect(first).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(second).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(second).toHaveAttribute('aria-selected', 'true');
   },
 });

@@ -21,7 +21,7 @@ import {
   readEncryptedAttribute,
   type UnreadableReason,
 } from './decryptionScope';
-import { useDecryptionScope } from './useDecryptionScope';
+import { outcomesIn, useDecryptionScope } from './useDecryptionScope';
 import { usePassphrase } from './usePassphrase';
 import { useReportUnreadable } from './useReportUnreadable';
 
@@ -187,10 +187,9 @@ export function useDecryptedNodes(nodes: NcNode[]): DecryptedNodes {
 
   const plaintextNodes = useMemo(() => {
     if (!decrypted) return undefined;
+    const outcomeOf = outcomesIn(scope);
     const resolved = protectedNodes.map((entry) =>
-      readPlaintextNode(entry, (value) =>
-        scope ? readCachedOutcome(scope, value) : undefined,
-      ),
+      readPlaintextNode(entry, outcomeOf),
     );
     return resolved.every((node, index) => node === nodes[index])
       ? nodes

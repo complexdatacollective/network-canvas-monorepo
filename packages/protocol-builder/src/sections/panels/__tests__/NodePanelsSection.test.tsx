@@ -1,9 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { type Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
@@ -17,7 +21,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import NodePanelsSection from '../NodePanelsSection.tsx';
 
 const PLACE = testTypeId('place');
@@ -71,7 +74,7 @@ const nameGeneratorWith = (configured: SectionDoc[]) => ({
   id: testId('name-generator-with-panels'),
   type: 'NameGenerator' as const,
   fields: {
-    label: en('Name Generator'),
+    label: 'Name Generator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
@@ -174,7 +177,7 @@ const importNetworkFile = async (
     await screen.findByLabelText('Choose a file from your computer'),
     new File([IMPORTED_NETWORK], fileName, { type: 'application/json' }),
   );
-  await dialog.findByRole('button', { name: 'Discard this resource' });
+  await dialog.findByRole('heading', { name: fileName });
 };
 
 const panelsOf = (
@@ -426,6 +429,115 @@ describe('the side panels a name generator shows', () => {
     });
   });
 
+  it('says that a rule about Node number goes when the panel stops reading the interview', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People you named earlier'),
+          dataSource: 'existing',
+          filter: {
+            rules: [
+              {
+                id: testId('node number'),
+                type: 'contextual',
+                options: {
+                  attribute: 'node_number',
+                  operator: 'GREATER_THAN',
+                  value: 2,
+                },
+              },
+            ],
+          },
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await chooseImportedNetwork(harness, dialog);
+    const remove = await screen.findByRole('button', {
+      name: 'Delete the rules',
+    });
+    expect(
+      screen.getByText(/a contextual attribute such as Node number/),
+    ).toBeInTheDocument();
+    await harness.user.click(remove);
+    await saveTheRow(harness, dialog);
+
+    const saved = panelsOf(await harness.submit())[0];
+    expect(saved).toMatchObject({ dataSource: 'roster_data' });
+    expect(saved).not.toHaveProperty('filter');
+  });
+
+  it('drops the rules on a dynamic attribute, the interview and a function with it, and keeps the rest', async () => {
+    const DYNAMIC = testId('dynamic attribute');
+    const NUMBER_OF_EDGES = testId('function');
+    const stored = (id: string, type: string, options: SectionDoc) => ({
+      id: testId(id),
+      type,
+      options: { ...options, operator: 'EXISTS' },
+    });
+    const onName = stored('name', 'node', { type: PERSON, attribute: NAME });
+    const { fields, ...stage } = nameGeneratorWith([
+      {
+        id: testId('panel-1'),
+        title: en('People you named earlier'),
+        dataSource: 'existing',
+        filter: {
+          join: 'AND',
+          rules: [
+            onName,
+            stored('dynamic', 'node', { type: PERSON, attribute: DYNAMIC }),
+            stored('interview', 'interview', { attribute: DYNAMIC }),
+            stored('function', 'function', { function: NUMBER_OF_EDGES }),
+          ],
+        },
+      },
+    ]);
+    const harness = renderStageEditor({
+      stage: {
+        ...stage,
+        fields: {
+          ...fields,
+          functions: {
+            [NUMBER_OF_EDGES]: { function: 'numberOfEdges', about: 'node' },
+          },
+        },
+      },
+      sections: panels,
+    });
+    const person = harness.hostCodebook().node?.[PERSON];
+    act(() =>
+      harness.receiveCodebookUpdate({
+        node: {
+          [PERSON]: {
+            ...person,
+            dynamicAttributes: {
+              [DYNAMIC]: { name: 'Wave', type: 'number', value: { number: 1 } },
+            },
+          },
+        },
+      }),
+    );
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await chooseImportedNetwork(harness, dialog);
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Delete the rules' }),
+    );
+    await saveTheRow(harness, dialog);
+
+    const saved = (await harness.submit())?.stageDocument;
+    expect(saved).not.toHaveProperty('functions');
+    expect(saved?.panels).toEqual([
+      expect.objectContaining({
+        dataSource: 'roster_data',
+        filter: { join: 'AND', rules: [onName] },
+      }),
+    ]);
+  });
+
   /**
    * A panel's column mapping follows its data file with no control of its
    * own. A panel that lists the interview's own network has none, because the
@@ -580,36 +692,31 @@ describe('the side panels a name generator shows', () => {
     const rowFor = async (heading: string) => {
       let found: HTMLElement | undefined;
       await waitFor(() => {
-        found = dialog
-          .getAllByRole('row')
-          .find(
-            (row) =>
-              within(row).queryAllByRole('cell')[0]?.firstElementChild
-                ?.textContent === heading,
-          );
+        found = dialog.getAllByRole('row').find(
+          (row) =>
+            within(row).queryAllByRole('cell').length > 0 &&
+            within(row).queryByText(heading, {
+              selector: 'td:first-child [id]',
+            }) !== null,
+        );
         expect(found).toBeDefined();
       });
       if (found === undefined) throw new Error(`no row for ${heading}`);
       return found;
     };
-    const statusOf = (row: HTMLElement) =>
-      within(row).getAllByRole('cell').at(-1)?.textContent;
+    const attributeOf = (row: HTMLElement) =>
+      within(row).getByRole('combobox', { name: /^Attribute/ }).textContent;
 
-    expect(statusOf(await rowFor('name'))).toBe('Matched by name');
+    expect(attributeOf(await rowFor('name'))).toBe('name');
     const ageRow = await rowFor('age');
-    // The fixture's roster stage maps the same column of the same file to
-    // `age`, so its type can be changed here too.
-    expect(
-      within(ageRow).getByRole('combobox', { name: /^Type/ }),
-    ).toHaveTextContent('Number');
-    const [ageAttribute] = within(ageRow).getAllByRole('combobox');
-    if (ageAttribute === undefined) throw new Error('no attribute for age');
-    await harness.user.click(ageAttribute);
+    await harness.user.click(
+      within(ageRow).getByRole('combobox', { name: /^Attribute/ }),
+    );
     await harness.user.click(
       await screen.findByRole('option', { name: 'Leave this column unmapped' }),
     );
     await waitFor(async () =>
-      expect(statusOf(await rowFor('age'))).toBe('Not included'),
+      expect(attributeOf(await rowFor('age'))).toBe('Not mapped'),
     );
 
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
@@ -776,7 +883,7 @@ describe('the side panels a name generator shows', () => {
         id: testId('name-generator-without-a-type'),
         type: 'NameGenerator',
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           form: {
             title: en('Add a person'),
             content: en(fieldBlockMarkdown(testId('field-1'))),
@@ -886,7 +993,7 @@ describe('the side panels a name generator shows', () => {
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
       dialog.queryByText(
-        'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
+        'This rule is about the ego, but the rules in this rule set cannot ask about the ego. Edit or delete the rule.',
       ),
     ).not.toBeInTheDocument();
 
@@ -1182,17 +1289,11 @@ describe('a panel filter on an encrypted attribute', () => {
 
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
-      dialog.getByText(
+      await dialog.findByText(
         'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -1205,17 +1306,11 @@ describe('a panel filter on an encrypted attribute', () => {
 
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
-      dialog.getByText(
+      await dialog.findByText(
         'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -1269,14 +1364,8 @@ describe('a panel filter on an attribute that no column is mapped to', () => {
     });
 
     const dialog = await openPanel(harness, 'Edit panel');
-    expect(dialog.getByText(ROW_PROBLEM)).toBeInTheDocument();
+    expect(await dialog.findByText(ROW_PROBLEM)).toBeInTheDocument();
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await dialog.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
@@ -1341,23 +1430,6 @@ const saveTheRow = async (
   await waitFor(() => expect(screen.queryAllByRole('dialog')).toHaveLength(0));
 };
 
-/** Points a panel at a file already staged in this session. */
-const pickTheStagedFile = async (
-  harness: Harness,
-  dialog: ReturnType<typeof within>,
-  fileName: string,
-) => {
-  await harness.user.click(
-    dialog.getByRole('radio', { name: 'Use a network data file' }),
-  );
-  await harness.user.click(
-    await screen.findByRole('button', { name: fileName }),
-  );
-};
-
-const STILL_IN_USE =
-  'This resource is still used elsewhere on this stage, so it was not discarded.';
-
 const ONE_PANEL = [
   {
     id: testId('panel-1'),
@@ -1365,121 +1437,8 @@ const ONE_PANEL = [
     dataSource: 'existing',
   },
 ];
-const TWO_PANELS = [
-  ...ONE_PANEL,
-  {
-    id: testId('panel-2'),
-    title: en('Second panel'),
-    dataSource: 'existing',
-  },
-];
-
-/**
- * One imported network file, through the whole life a panel dialog can give
- * it, asked the only question that destroys anything: may these bytes go?
- *
- * Discarding drops the file for the entire editing session, and a row dialog
- * is the one place where the stage has TWO answers about what names it — the
- * draft on screen, which a save would commit, and the row as it stands
- * committed, which a cancel would leave. Both are futures the researcher still
- * has, so a reference in either is a reference the discard would leave
- * dangling, and the count that gates the discard has to see both. Every case
- * below differs only in which of them holds the file.
- */
-describe('discarding an imported network from a panel dialog', () => {
-  type Lifecycle = Readonly<{
-    /** What holds the file when the researcher asks to discard it. */
-    holder: string;
-    seeded: SectionDoc[];
-    /** Leaves a panel dialog open, showing the imported file. */
-    reach: (harness: Harness) => Promise<ReturnType<typeof within>>;
-    /** Whether the bytes may go. */
-    discarded: boolean;
-  }>;
-
-  const lifecycle: readonly Lifecycle[] = [
-    {
-      holder: 'only the dialog that imported it',
-      seeded: ONE_PANEL,
-      discarded: true,
-      reach: async (harness) => {
-        const dialog = await openPanel(harness, 'Edit panel');
-        await importNetworkFile(harness, dialog, 'community.json');
-        return dialog;
-      },
-    },
-    {
-      /**
-       * The row's own committed copy. Written over rather than counted
-       * alongside the draft, it read as a single reference: the discard was
-       * allowed, the bytes went, and the dialog-local clear that came with
-       * them was undone by cancelling the row — leaving the stage naming a
-       * file the host had deleted.
-       */
-      holder: 'the saved copy of the row the dialog has open',
-      seeded: ONE_PANEL,
-      discarded: false,
-      reach: async (harness) => {
-        const dialog = await openPanel(harness, 'Edit panel');
-        await importNetworkFile(harness, dialog, 'community.json');
-        await saveTheRow(harness, dialog);
-        return openPanel(harness, 'Edit panel');
-      },
-    },
-    {
-      /**
-       * The panel next door. Its pick is in the stage form; this dialog's is
-       * not, so a count blind to the asking field read the neighbour's lone
-       * reference as "only this field uses it".
-       */
-      holder: 'the other panel',
-      seeded: TWO_PANELS,
-      discarded: false,
-      reach: async (harness) => {
-        const first = await openPanel(harness, 'Edit panel', 0);
-        await importNetworkFile(harness, first, 'community.json');
-        await saveTheRow(harness, first);
-        const second = await openPanel(harness, 'Edit panel', 1);
-        await pickTheStagedFile(harness, second, 'community.json');
-        return second;
-      },
-    },
-  ];
-
-  it.each(lifecycle)(
-    'is refused while $holder names it',
-    async ({ seeded, reach, discarded }) => {
-      const harness = renderStageEditor({
-        stage: nameGeneratorWith(seeded),
-        sections: panels,
-      });
-
-      const dialog = await reach(harness);
-      await harness.user.click(
-        await dialog.findByRole('button', { name: 'Discard this resource' }),
-      );
-
-      if (discarded) {
-        await waitFor(async () => {
-          expect(await stagedInTheHost(harness)).toEqual([]);
-        });
-        expect(dialog.queryByRole('alert')).toBeNull();
-        return;
-      }
-
-      expect(await dialog.findByRole('alert')).toHaveTextContent(STILL_IN_USE);
-      // The bytes are still staged, so every reference to them still
-      // resolves — which is the whole point of the refusal.
-      expect(await stagedInTheHost(harness)).not.toEqual([]);
-    },
-  );
-
-  /**
-   * And the refusal leaves a stage that saves. This is the state the discard
-   * used to reach: the file gone, the dialog's own field cleared, and the
-   * committed row still naming it the moment the researcher cancelled.
-   */
-  it('leaves the panel naming a file the save can still promote', async () => {
+describe('an imported network in a panel dialog', () => {
+  it('is saved with the stage once the panel names it', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith(ONE_PANEL),
       sections: panels,
@@ -1490,16 +1449,6 @@ describe('discarding an imported network from a panel dialog', () => {
     await saveTheRow(harness, dialog);
     const staged = (await stagedInTheHost(harness))[0];
     if (staged === undefined) throw new Error('the import staged nothing');
-
-    const reopened = await openPanel(harness, 'Edit panel');
-    await harness.user.click(
-      await reopened.findByRole('button', { name: 'Discard this resource' }),
-    );
-    expect(await reopened.findByRole('alert')).toHaveTextContent(STILL_IN_USE);
-    await harness.user.click(reopened.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
-    );
 
     const request = await harness.submit();
     expect(panelsOf(request)[0]).toMatchObject({ dataSource: staged.id });

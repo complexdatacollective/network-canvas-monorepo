@@ -1,3 +1,4 @@
+import type { ReviewProvider } from '@codaco/protocol-builder-core/review/contract';
 import { POSTHOG_API_KEY } from '@codaco/shared-consts';
 
 import {
@@ -5,7 +6,6 @@ import {
   POSTHOG_CAPTURE_URL,
   SERVICE_FAILURE_EVENT,
 } from './constants.ts';
-import type { ReviewProvider } from './contract.ts';
 
 /**
  * Telling the team that a model provider failed. Only a fixed reason code,

@@ -1,16 +1,15 @@
 import {
-  type AttributeDynamicValueRole,
-  defaultNodeLabelMessage,
   deterministicEntityTypeId,
   deterministicProtocolObjectId,
   deterministicVariableId,
-  dynamicValueNameFor,
-  type LocalizationDeclaration,
   type LocalizedString,
-  type SuppliedWordingCatalogues,
+  type ProtocolObjectId,
+  type ValuesOwner,
 } from '@codaco/protocol-validation';
+import { functionName } from '@codaco/protocol-validation/testing';
 
 import type { DynamicValueFormatters, ValueFormat } from '../entityText.ts';
+import type { DynamicValueReading, LogicSources } from '../sources.ts';
 
 /** A protocol object id a test can name: the same UUID for the same label. */
 export const testId = deterministicProtocolObjectId(
@@ -27,15 +26,51 @@ export const testVariableId = deterministicVariableId(
   'a2c4e6f8-1b3d-4f5a-9c7e-8d6b4a2c0e1f',
 );
 
-/** The name text gives an attribute of `role`. */
-export const attributeName = (
-  variableId: string,
-  role: AttributeDynamicValueRole = 'ego',
-) => dynamicValueNameFor({ kind: 'attribute', role, variableId });
+/** A parameter or a dynamic attribute that takes the value `name`. */
+export const named = (name: string) => ({ value: name });
 
-/** The name text gives a use of a function. */
-export const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
+/** What a reading gives, or undefined where it is missing. */
+export const valueOf = (reading: DynamicValueReading): unknown =>
+  reading.missing ? undefined : reading.value;
+
+/** The function of `countingOwner`. */
+export const COUNT: ProtocolObjectId = testId('function count');
+
+/** The dynamic attribute of `countingOwner`. */
+export const SIZE: ProtocolObjectId = testId('dynamic size');
+
+/** An owner whose dynamic attribute `SIZE` is how many nodes are of `nodeType`. */
+export const countingOwner = (nodeType: string) =>
+  ({
+    functions: { [COUNT]: { function: 'numberOfNodes', nodeType } },
+    dynamicAttributes: {
+      [SIZE]: {
+        name: 'size',
+        type: 'number',
+        value: named(functionName(COUNT)),
+      },
+    },
+  }) satisfies ValuesOwner;
+
+const DESCRIBED_TYPE = testTypeId('described');
+
+/**
+ * The type of the node on screen and a codebook, in which the variables `node`
+ * describe that node's attributes, and `ego` the participant's.
+ */
+export const describedBy = ({
+  node = {},
+  ego = {},
+}: Readonly<{
+  node?: ValuesOwner['variables'];
+  ego?: ValuesOwner['variables'];
+}>): Pick<LogicSources, 'types' | 'codebook'> => ({
+  types: { node: DESCRIBED_TYPE },
+  codebook: {
+    node: { [DESCRIBED_TYPE]: { variables: node } },
+    ego: { variables: ego },
+  },
+});
 
 /** Numbers and lists written in `locale`, as the interview writes them. */
 const formatIn = (locale: string): ValueFormat => {
@@ -53,45 +88,13 @@ const formatIn = (locale: string): ValueFormat => {
   };
 };
 
-/** Network Canvas's English wording of the default Label, as supplied. */
-const DEFAULT_NODE_LABEL_WORDING =
-  '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}';
-
-/**
- * Network Canvas's wording of the default Label, as the interview's
- * catalogues supply it: in English, and in French.
- */
-const SUPPLIED_WORDING: SuppliedWordingCatalogues = {
-  en: { 'interview.runtime.defaultNodeLabel': DEFAULT_NODE_LABEL_WORDING },
-  fr: {
-    'interview.runtime.defaultNodeLabel':
-      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
-  },
-};
-
-/** The protocol that the default Label is worded for. */
-export type DefaultLabelProtocol = Readonly<{
-  interfaceText?: unknown;
-  localization?: LocalizationDeclaration;
-  suppliedWording?: SuppliedWordingCatalogues;
-}>;
-
 /**
  * Formatters in `locale`: an option's label in that language (bold marks
  * read as the words they show), "Yes" and "No", a translation in the
- * language of the text, else the first, `Encrypted` for an answer that is
- * not decrypted, and the default Label as `defaultNodeLabelMessage` words it
- * for `protocol` (by default, an English protocol that rewords nothing,
- * with Network Canvas's wording in `SUPPLIED_WORDING`).
+ * language of the text, else the first, and `Encrypted` for an answer that
+ * is not decrypted.
  */
-export const formattersIn = (
-  locale = 'en',
-  {
-    interfaceText,
-    localization = { defaultLocale: 'en', locales: ['en'] },
-    suppliedWording = SUPPLIED_WORDING,
-  }: DefaultLabelProtocol = {},
-): DynamicValueFormatters => ({
+export const formattersIn = (locale = 'en'): DynamicValueFormatters => ({
   format: formatIn(locale),
   resolveLabel: (label: LocalizedString) =>
     (label[locale] ?? Object.values(label)[0] ?? '').replaceAll('**', ''),
@@ -103,11 +106,4 @@ export const formattersIn = (
     return { message: found?.[1] ?? '', locale: found?.[0] ?? textLocale };
   },
   encryptedValue: () => 'Encrypted',
-  defaultNodeLabel: (textLocale) =>
-    defaultNodeLabelMessage({
-      interfaceText,
-      localization,
-      suppliedWording,
-      locale: textLocale,
-    }),
 });

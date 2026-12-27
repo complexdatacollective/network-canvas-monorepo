@@ -2,6 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -11,7 +20,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { sociogramStageEditor } from './SociogramStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -76,7 +84,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Sociogram (revised)" }');
+    ).toHaveTextContent('"label": "Sociogram (revised)"');
   },
 };
 
@@ -158,7 +166,7 @@ export const FirstPromptConnectsNodes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Who knows whom' },
+        label: 'Who knows whom',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: {},
@@ -212,7 +220,7 @@ export const FirstPromptDoesNotPositionNodes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Who knows whom' },
+        label: 'Who knows whom',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: {},
@@ -261,7 +269,7 @@ export const SeveralNodeTypes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -292,7 +300,7 @@ export const SeveralNodeTypes: Story = {
               },
               {
                 id: testId('several-types-sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [FAMILY_MEMBER, PERSON],
               },
             ],
@@ -334,10 +342,10 @@ export const SeveralNodeTypes: Story = {
       dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
     const sortAttributes = dialog.getAllByRole('combobox', {
-      name: /^Attribute/u,
+      name: /^Sort by/u,
     });
-    await expect(sortAttributes[0]).toHaveAccessibleName('Attribute fm_name');
-    await expect(sortAttributes[1]).toHaveAccessibleName('Attribute Node type');
+    await expect(sortAttributes[0]).toHaveAccessibleName('Sort by fm_name');
+    await expect(sortAttributes[1]).toHaveAccessibleName('Sort by Node type');
     await expect(
       dialog.getByRole('list', { name: 'Order of node types' }),
     ).toBeVisible();
@@ -417,7 +425,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -489,7 +497,7 @@ export const NominationSummaryOneNodeType: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People' },
+        label: 'People',
         subject: { entity: 'node', types: [PERSON] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -533,7 +541,7 @@ export const NominationSummarySeveralNodeTypes: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'People and family' },
+        label: 'People and family',
         subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },
@@ -605,7 +613,7 @@ export const NominationSummaryWithEdges: Story = {
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording('en-US')),
         variables: {
           [PERSON_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -619,7 +627,7 @@ export const NominationSummaryWithEdges: Story = {
         color: 'node-color-seq-4',
         customShapes: { clinic: { name: 'Clinic', asset: 'clinic-shape' } },
         shape: { default: 'custom:clinic' },
-        label: 'default',
+        ...defaultNodeLabel(englishNodeLabelWording('en-US')),
         variables: {
           [CLINIC_TRUSTED]: {
             name: 'trusted_health_advice',
@@ -644,7 +652,7 @@ export const NominationSummaryWithEdges: Story = {
     stage: {
       type: 'Sociogram',
       fields: {
-        label: { 'en-US': 'Health advice' },
+        label: 'Health advice',
         subject: { entity: 'node', types: [HEALTH_PERSON, CLINIC] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { automaticLayout: true },

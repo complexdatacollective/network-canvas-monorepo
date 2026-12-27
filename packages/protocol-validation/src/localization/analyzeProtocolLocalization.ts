@@ -68,7 +68,7 @@ type LocalizedProtocol = Readonly<{
  * A form field's question and hint are expected in the languages whose form
  * document places the field (`localesPlacingFieldText`); every other string,
  * the text of a codebook entity type's dynamic attributes and of a node
- * type's own Label among them, in all of the protocol's languages.
+ * type's own label among them, in all of the protocol's languages.
  */
 export const expectedLocalesOf = (
   path: Path,

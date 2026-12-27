@@ -46,7 +46,7 @@ const LAYOUT_VAR = testVariableId('var-layout');
 const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
-  label: { en: 'Network Composer' },
+  label: 'Network Composer',
   layout: LAYOUT_VAR,
   nodes: [
     {
@@ -304,12 +304,12 @@ describe('NetworkComposer with several node entries', () => {
     ...codebook,
     node: {
       ...codebook.node,
-      [PLACE_TYPE]: {
+      [PLACE_TYPE]: withDefaultNodeLabel({
         name: 'Place',
         color: 'node-color-seq-2',
         shape: { default: 'square' as const },
         variables: { [PLACE_NAME_VAR]: { name: 'place name', type: 'text' } },
-      },
+      }),
     },
   };
 

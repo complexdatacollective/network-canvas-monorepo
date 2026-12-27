@@ -8,16 +8,14 @@ import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
-  DEFAULT_LABEL,
   EdgeColorSequence,
   NodeColorSequence,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
-import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';
-import { stageDocument } from '../../stageDocument.ts';
 import type { ResourcePromotion } from '../../state/hooks.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useStagedCodebookStore } from '../../state/stagedCodebook.ts';
@@ -33,7 +31,6 @@ import {
   stagesLeftWithUnworkableOneToManyTypes,
   stagesLeftWithoutWork,
   stagesUsingEdgeType,
-  stagesWithDraft,
   type StageUsingEdgeType,
 } from '../edgeTypeStages.ts';
 import {
@@ -41,7 +38,9 @@ import {
   documentWithEntityProperties,
   entityPropertiesAbsentFrom,
 } from '../editing.ts';
+import { useNewNodeLabelWording } from '../nodeLabelWording.ts';
 import { useOpenedCodebookSectionDocument } from '../useCodebookVariableEdits.ts';
+import { useStageUnderEdit } from '../useStageUnderEdit.ts';
 import {
   refusedWrite,
   useCodebookSectionWrite,
@@ -54,71 +53,117 @@ import CodebookEntityEditor, {
 } from './CodebookEntityEditor.tsx';
 
 /**
- * What making a type is called, written out per entity kind because "the node
- * type" and "the edge type" do not differ only in the noun in every language.
- *
- * Also the title of the dialog it opens: what the researcher pressed is what
- * the thing they are now looking at is called.
+ * The button that opens the editor for a new type, written out per entity kind
+ * because "the node type" and "the edge type" do not differ only in the noun in
+ * every language. The dialog that it opens has a title of its own
+ * (`dialogTitles`), because a dialog is read without the picker beside it.
  */
 export const createEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeCreateLabel',
-    defaultMessage: 'Create new node type',
+    defaultMessage: 'Create new',
     description:
-      'Button that opens an editor for inventing a kind of network member. Also the title of the dialog it opens. A node type is a kind of network member the study records, such as a person or a place.',
+      'Button that opens an editor for inventing a kind of network member. A node type is a kind of network member the study records, such as a person or a place.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeCreateLabel',
     defaultMessage: 'Create new edge type',
     description:
-      'Button that opens an editor for inventing a kind of relationship. Also the title of the dialog it opens. An edge type is a kind of relationship between two network members, such as a friendship.',
+      'Button that opens an editor for inventing a kind of relationship. An edge type is a kind of relationship between two network members, such as a friendship.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
 /**
- * What changing a type's own definition is called.
- *
- * "This" rather than the type's name: the button is beside what shows which
- * one it is, and a name dropped into a frame is a sentence no translator saw
- * whole.
+ * The button that opens the editor for an existing type. It never says the
+ * type's name: the button is beside what shows which one it is, and a name
+ * dropped into a frame is a sentence no translator saw whole. The dialog that
+ * it opens has a title of its own (`dialogTitles`).
  */
 export const editEntityLabels = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeEditLabel',
-    defaultMessage: 'Edit this node type',
+    defaultMessage: 'Edit',
     description:
-      'Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed. Also the title of the dialog it opens.',
+      'Button that opens an editor for an existing kind of network member, so its name, colour, shape or icon can be changed.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeEditLabel',
     defaultMessage: 'Edit this edge type',
     description:
-      'Button that opens an editor for an existing kind of relationship, so its name or colour can be changed. Also the title of the dialog it opens.',
+      'Button that opens an editor for an existing kind of relationship, so its name or colour can be changed.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
-const egoMessages = defineMessages({
-  editTitle: {
-    id: 'protocolBuilder.entitySelect.egoEditLabel',
-    defaultMessage: 'Edit the participant',
+/** What the editor's dialog is called, in full for each entity kind. */
+const dialogTitles = defineMessages({
+  createNode: {
+    id: 'protocolBuilder.entityEditorDialog.nodeCreateTitle',
+    defaultMessage: 'Create new node type',
     description:
-      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
+      'Title of the dialog in which the researcher creates a node type. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  createEdge: {
+    id: 'protocolBuilder.entityEditorDialog.edgeCreateTitle',
+    defaultMessage: 'Create new edge type',
+    description:
+      'Title of the dialog in which the researcher creates an edge type. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+  editNode: {
+    id: 'protocolBuilder.entityEditorDialog.nodeEditTitle',
+    defaultMessage: 'Edit this node type',
+    description:
+      'Title of the dialog in which the researcher edits an existing node type: its name, color, shape, icon and dynamic attributes. A node type is a kind of network member that the study records, such as a person or a place.',
+  },
+  editEdge: {
+    id: 'protocolBuilder.entityEditorDialog.edgeEditTitle',
+    defaultMessage: 'Edit this edge type',
+    description:
+      'Title of the dialog in which the researcher edits an existing edge type, for example its name and color. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+  editEgo: {
+    id: 'protocolBuilder.entitySelect.egoEditLabel',
+    defaultMessage: 'Edit the ego',
+    description:
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the ego (the person being interviewed).',
+  },
+  editInterview: {
+    id: 'protocolBuilder.entityEditorDialog.interviewEditTitle',
+    defaultMessage: 'Edit the interview',
+    description:
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the interview as a whole.',
   },
 });
+
+const dialogTitle = (
+  entity: CodebookSubject['entity'],
+  mode: 'create' | 'edit',
+): MessageDescriptor => {
+  if (entity === 'ego') return dialogTitles.editEgo;
+  if (entity === 'interview') return dialogTitles.editInterview;
+  if (entity === 'node') {
+    return mode === 'create' ? dialogTitles.createNode : dialogTitles.editNode;
+  }
+  return mode === 'create' ? dialogTitles.createEdge : dialogTitles.editEdge;
+};
 
 /**
  * The draft a new type opens with.
  *
  * Seeded with the next colour of the palette, so a second type does not open
  * in the first one's colour, and a node with the shape and icon every
- * interface has always drawn one with, and with the default Label, which
- * every node type has.
+ * interface has always drawn one with, and with the starting Label, which
+ * every node type has, in `labelWording` (`useNewNodeLabelWording`), with
+ * the conditions and functions that it reads (`withDefaultNodeLabel`).
  */
 const DEFAULT_NODE_ICON = 'add-a-person';
+
+/** A stage named where a change to an edge type names the stages it affects. */
+const nameStage = (stage: Readonly<{ label: string }>) => stage.label;
 
 export function newEntityDraft(
   entity: RuleEntityTarget,
   existingTypes: number,
+  labelWording: Readonly<Record<string, string>>,
 ): CodebookEntityDraft {
   if (entity === 'edge') {
     const palette = EdgeColorSequence;
@@ -128,13 +173,15 @@ export function newEntityDraft(
     };
   }
   const palette = NodeColorSequence;
-  return {
-    name: '',
-    color: palette[existingTypes % palette.length] ?? palette[0],
-    shape: { default: 'circle' },
-    icon: DEFAULT_NODE_ICON,
-    label: DEFAULT_LABEL,
-  };
+  return withDefaultNodeLabel(
+    {
+      name: '',
+      color: palette[existingTypes % palette.length] ?? palette[0],
+      shape: { default: 'circle' },
+      icon: DEFAULT_NODE_ICON,
+    },
+    labelWording,
+  );
 }
 
 /**
@@ -157,14 +204,14 @@ export type CodebookEntityEditorSession = Readonly<
       }
     | {
         key: string;
-        /** The participant, who is only ever edited. */
-        entity: 'ego';
+        /** The participant or the interview, which are only ever edited. */
+        entity: 'ego' | 'interview';
         mode: 'edit';
       }
   ) & {
     /**
-     * The definition to open the editor to: `LABEL_DEFINITION_KEY` for a
-     * node type's Label, or the id of a dynamic attribute.
+     * The definition to open the editor to: `'label'` for a node type's
+     * Label, or the id of a dynamic attribute.
      */
     focus?: string;
   }
@@ -217,17 +264,21 @@ function EntityEditorDialog({
   unavailableReason,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
-  const { codebook, orderedStages } = useProtocolContext();
+  const { codebook } = useProtocolContext();
+  const { draft: stageUnderEdit, judgedStages } = useStageUnderEdit();
+  const labelWording = useNewNodeLabelWording();
   const createEntity = useCreateCodebookEntity();
   const writeSection = useCodebookSectionWrite();
   const setDirection = useSetEdgeTypeDirection();
   const partOfStageEdit = useStagedCodebookStore() !== undefined;
   const stageEdit = useContext(StageEditorFormContext);
   const { entity, mode } = session;
-  const typeId = session.entity === 'ego' ? '' : session.typeId;
+  const typeId = 'typeId' in session ? session.typeId : '';
   const subject: CodebookSubject = useMemo(
-    () => (entity === 'ego' ? { entity } : { entity, type: typeId }),
+    () =>
+      entity === 'ego' || entity === 'interview'
+        ? { entity }
+        : { entity, type: typeId },
     [entity, typeId],
   );
 
@@ -269,26 +320,14 @@ function EntityEditorDialog({
     [codebook, entity, mode, typeId],
   );
 
-  const nameStage = (stage: Readonly<{ label: unknown }>) =>
-    localize(stage.label).text;
-  /*
-    Inside a stage edit, the stage under edit is judged as the researcher has
-    it now rather than as the protocol last stored it.
-  */
-  const stageUnderEdit = () =>
-    stageEdit === null
-      ? undefined
-      : stageDocument(stageEdit.identity, stageEdit.liveDraft());
-  const judgedStages = () => {
-    const draft = stageUnderEdit();
-    return stageEdit === null || draft === undefined
-      ? orderedStages
-      : stagesWithDraft(orderedStages, stageEdit.identity.id, draft);
-  };
   const edgeType: EdgeTypeEditing | undefined = (() => {
     if (entity !== 'edge') return undefined;
     const nodeTypes = Object.entries(codebook.node ?? {}).map(
-      ([id, definition]) => ({ id, name: definition.name }),
+      ([id, definition]) => ({
+        id,
+        name: definition.name,
+        appearance: definition,
+      }),
     );
     const draft = stageUnderEdit();
     if (mode === 'create') {
@@ -408,13 +447,7 @@ function EntityEditorDialog({
   };
 
   const dialog = {
-    title: intl.formatMessage(
-      entity === 'ego'
-        ? egoMessages.editTitle
-        : mode === 'create'
-          ? createEntityLabels[entity]
-          : editEntityLabels[entity],
-    ),
+    title: intl.formatMessage(dialogTitle(entity, mode)),
     open: session.open,
     onExitComplete,
     ...(finalFocus === undefined ? {} : { finalFocus }),
@@ -430,6 +463,7 @@ function EntityEditorDialog({
         initialDraft={newEntityDraft(
           entity,
           Object.keys(codebook[entity] ?? {}).length,
+          labelWording,
         )}
         readOnly={readOnly}
         {...(edgeType === undefined ? {} : { edgeType })}

@@ -17,15 +17,15 @@ vi.mock('~/actions/activityFeed', () => ({
       },
     ]),
 }));
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => vi.fn() }));
+const { downloadBlob } = vi.hoisted(() => ({
+  downloadBlob: vi.fn((_blob: Blob, _name: string) => undefined),
+}));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ downloadBlob }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: vi.fn() }),
 }));
 
 it('stops a spreadsheet from running activity details as a formula', async () => {
-  const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
-  URL.createObjectURL = createObjectURL;
-  URL.revokeObjectURL = vi.fn();
   render(
     <AppI18nProvider
       locale="en"
@@ -38,8 +38,8 @@ it('stops a spreadsheet from running activity details as a formula', async () =>
 
   fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
-  await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
-  await expect(createObjectURL.mock.calls[0]?.[0].text()).resolves.toBe(
+  await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+  await expect(downloadBlob.mock.calls[0]?.[0].text()).resolves.toBe(
     "timestamp,type,details\r\n1970-01-01T00:00:00.000Z,Participant(s) Added,'=1+1",
   );
 });

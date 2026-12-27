@@ -8,12 +8,12 @@ import { chooseAttribute } from './variables.js';
 // is the type's own label — the picker's own story locates one that way
 // (`EntityTypePickerField.stories.tsx`:
 // `getByRole('radio', { name: 'family member' })`) — inside a radiogroup named
-// "Node type" or "Edge type", which is what tells the two apart on a stage
+// "Select a node type" or "Edge type", which is what tells the two apart on a stage
 // that has both. A stage that can show several node types, such as the
 // Sociogram, renders a tick box per type instead, inside a group named
 // "Node types"; choosing a type there ticks it and leaves the others ticked.
 //
-// "Create a new {node|edge} type" opens the package's `CodebookEntityEditor`,
+// "Create new" (or "Create new edge type") opens the package's `CodebookEntityEditor`,
 // whose name field is labelled "{Node|Edge} type name", whose icon is a
 // searchable combobox named "Icon" inside its "Node appearance" group, and
 // whose submit reads "Save entity" from the dialog's footer.
@@ -25,7 +25,7 @@ async function selectOrCreateEntityType(
 ): Promise<void> {
   const entityLabel = entityType === 'node' ? 'Node' : 'Edge';
   const picker = page.getByRole('radiogroup', {
-    name: `${entityLabel} type`,
+    name: entityType === 'node' ? 'Select a node type' : 'Edge type',
     exact: true,
   });
   // `exact: true`: without it the default substring match means selecting a
@@ -69,9 +69,16 @@ async function selectOrCreateEntityType(
       return;
     }
   }
-  const create = `Create new ${entityType} type`;
-  await page.getByRole('button', { name: create }).click();
-  const dialog = page.getByRole('dialog', { name: create });
+  await page
+    .getByRole('button', {
+      name: entityType === 'node' ? 'Create new' : 'Create new edge type',
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: `Create new ${entityType} type`,
+    exact: true,
+  });
   await dialog
     .getByRole('textbox', { name: `${entityLabel} type name` })
     .fill(name);
@@ -158,9 +165,11 @@ export async function mapNodeShapeToAttribute(
     shapes: { value: string; shape: string }[];
   },
 ): Promise<void> {
-  const edit = 'Edit this node type';
-  await page.getByRole('button', { name: edit, exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: edit });
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Edit this node type',
+    exact: true,
+  });
   await dialog.getByRole('switch', { name: 'Map attribute to shape' }).click();
   await chooseAttribute(
     dialog.locator('[data-field-name="shape-mapping-attribute"]'),

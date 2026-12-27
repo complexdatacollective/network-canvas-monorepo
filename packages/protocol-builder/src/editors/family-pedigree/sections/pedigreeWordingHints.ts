@@ -29,9 +29,9 @@ export const pedigreeWordingHints = defineMessages({
   you: {
     id: 'protocolBuilder.pedigree.wordingHint.you',
     defaultMessage:
-      'Shown instead of a name wherever the participant appears in the family tree. It can use an ego attribute, such as a name from an earlier form.',
+      'Used as the participant’s name in the family tree when no name has been given for them. It can use an ego attribute, such as a name from an earlier form.',
     description:
-      'Hint under the setting holding the participant’s own name, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one.',
+      'Hint under the setting “Participant without a name”, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one.',
   },
   connectQuestion: {
     id: 'protocolBuilder.pedigree.wordingHint.connectQuestion',

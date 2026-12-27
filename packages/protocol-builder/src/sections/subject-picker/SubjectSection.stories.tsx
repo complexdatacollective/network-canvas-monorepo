@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { sociogramStageEditor } from '../../editors/sociogram/SociogramStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
@@ -11,7 +12,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
@@ -38,7 +38,7 @@ const sociogram = (
 ) => ({
   type: 'Sociogram' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     subject: { entity: 'node', types: [...types] },
     background: { concentricCircles: 4, skewedTowardCenter: true },
     behaviours: { automaticLayout: true },
@@ -131,7 +131,7 @@ export const RemovingATypeThePromptsDescribe: Story = {
             familySort,
             {
               id: testId('subject-story-by-type'),
-              property: '@type',
+              contextual: 'nodeType',
               order: [FAMILY_MEMBER, PERSON],
             },
           ],
@@ -166,7 +166,7 @@ export const RemovingATypeThePromptsDescribe: Story = {
     await expect(committed(canvasElement)).not.toHaveTextContent(
       familySort.property,
     );
-    await expect(committed(canvasElement)).not.toHaveTextContent('@type');
+    await expect(committed(canvasElement)).not.toHaveTextContent('nodeType');
   },
 };
 

@@ -12,7 +12,6 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
-import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testOptionId,
   testTypeId,
@@ -82,7 +81,7 @@ const render = (
 ) =>
   graphMLGenerator(
     prepareSession(session),
-    { codebook, suppliedWording },
+    { codebook },
     exportOptions(useScreenLayoutCoordinates),
     () => undefined,
   );
@@ -509,7 +508,7 @@ describe('GraphML columns the export renames', () => {
     const warnings: ExportWarning[] = [];
     const xml = await graphMLGenerator(
       prepareSession(session),
-      { codebook, suppliedWording },
+      { codebook },
       exportOptions(false),
       (warning) => warnings.push(warning),
     );

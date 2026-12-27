@@ -257,7 +257,7 @@ export const SignUpForm = ({ sandboxMode = false }: SignUpFormProps) => {
           hint: intl.formatMessage(messages.atLeast4CharactersNoSpaces),
         }}
         component={InputField}
-        autoComplete="do-not-autofill"
+        autoComplete="username"
       />
       {showAuthMethodChoice && (
         <Field
@@ -298,7 +298,7 @@ export const SignUpForm = ({ sandboxMode = false }: SignUpFormProps) => {
           }}
           component={PasswordField}
           showStrengthMeter
-          autoComplete="do-not-autofill"
+          autoComplete="new-password"
           showValidationHints
         />
         <FieldGroup
@@ -311,7 +311,7 @@ export const SignUpForm = ({ sandboxMode = false }: SignUpFormProps) => {
             placeholder={passwordPlaceholder}
             sameAs="password"
             component={PasswordField}
-            autoComplete="do-not-autofill"
+            autoComplete="new-password"
           />
         </FieldGroup>
       </FieldGroup>

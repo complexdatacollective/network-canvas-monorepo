@@ -14,8 +14,8 @@ properties, Narrative presets with their edge and highlight rows, Narrative
 Pedigree diseases and Network Composer edge configurations.
 
 Each option of a categorical or ordinal variable has an `id` too, which text
-uses to give a version of its wording for that answer. Answers are still
-stored and exported by the option's `value`. The options of a yes/no variable
+uses to name the case for that answer. Answers are still
+stored and exported by the option's `value`. The options of a Boolean variable
 have no `id`.
 
 Upgrading a protocol from schema 8 gives every one of these objects a new,
@@ -56,7 +56,9 @@ For developers:
   `freshenProtocolFragmentIds` gives a stage or list of stages new ids wherever
   they would collide with ids already in a destination protocol, updating stage
   references, and the condition and option ids that the fragment's text names,
-  and returning the old-to-new id map.
+  and returning the old-to-new id map. Its optional `createId` argument is a
+  function that supplies each new id, for a caller that must be able to repeat
+  a copy with the same ids.
 - A repeated id is reported once at each place it is used, as a `custom` issue
   with `params.rule === 'duplicateObjectId'`. Each issue from `validateProtocol`
   has an optional `objectId`, the id of the nearest object it is about, and

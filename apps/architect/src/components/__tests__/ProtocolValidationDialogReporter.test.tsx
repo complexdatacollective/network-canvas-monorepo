@@ -18,6 +18,9 @@ vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 
 import ProtocolValidationDialogReporter from '../ProtocolValidationDialogReporter';
 
+const TECHNICAL_DETAILS =
+  'stages.0.label: Too small: expected string to have >=1 characters';
+
 const onRevert = vi.fn();
 const onReturnToStart = vi.fn();
 const onClose = vi.fn();
@@ -34,14 +37,27 @@ const openRecoveryDialog = async () => {
     enqueueProtocolValidationDialogEvent({
       type: 'open',
       id: 'invalid-protocol',
-      errorMessage: 'stages.0.label: Required',
+      failure: {
+        reason: 'issues',
+        protocol: { stages: [{ id: 'friends', label: '' }] },
+        issues: [
+          {
+            code: 'too_small',
+            path: ['stages', 0, 'label'],
+            message: 'Too small: expected string to have >=1 characters',
+          },
+        ],
+      },
+      technicalDetails: TECHNICAL_DETAILS,
       onRevert,
       onReturnToStart,
       onClose,
     });
   });
 
-  return await screen.findByRole('dialog', { name: 'Misconfigured Protocol' });
+  return await screen.findByRole('dialog', {
+    name: 'Protocol Validation Failed',
+  });
 };
 
 describe('ProtocolValidationDialogReporter', () => {
@@ -67,7 +83,6 @@ describe('ProtocolValidationDialogReporter', () => {
     expect(
       within(dialog).queryByRole('button', { name: 'Close' }),
     ).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('cannot be dismissed with Escape', async () => {
@@ -84,16 +99,30 @@ describe('ProtocolValidationDialogReporter', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('makes overflowing validation details keyboard reachable', async () => {
+  it('describes the problem, and copies the technical details without showing them', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
     renderReporter();
     const dialog = await openRecoveryDialog();
-    const errors = within(dialog).getByRole('region', {
-      name: 'Protocol validation errors',
-    });
 
-    expect(errors).toHaveAttribute('tabindex', '0');
-    errors.focus();
-    expect(errors).toHaveFocus();
+    const problems = within(dialog).getByRole('list', {
+      name: 'A stage without a name',
+    });
+    expect(problems).toHaveTextContent('Name');
+    expect(problems).toHaveTextContent('A required value is missing.');
+    expect(dialog).not.toHaveTextContent('Too small');
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Copy technical details' }),
+    );
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(TECHNICAL_DETAILS);
+    expect(
+      await within(dialog).findByRole('button', { name: 'Copied!' }),
+    ).toBeInTheDocument();
+    Reflect.deleteProperty(navigator, 'clipboard');
   });
 
   it('runs only the selected recovery action', async () => {

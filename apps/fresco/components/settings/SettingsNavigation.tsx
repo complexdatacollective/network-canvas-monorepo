@@ -50,7 +50,7 @@ export default function SettingsNavigation({
       as="nav"
       spacing="sm"
       className={cx(
-        'tablet-landscape:block sticky top-28 hidden h-fit shrink grow-0',
+        'tablet-landscape:block sticky top-[calc(var(--top-bar-height)+--spacing(6))] hidden h-fit shrink grow-0',
         className,
       )}
       noContainer

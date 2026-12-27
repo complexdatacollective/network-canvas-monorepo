@@ -409,7 +409,6 @@ export default function ApiTokenManagement({
     <div className="space-y-4" data-testid="api-token-management">
       <Button
         onClick={() => setIsCreating(true)}
-        color="primary"
         size="sm"
         disabled={disabled}
         data-testid="create-token-button"

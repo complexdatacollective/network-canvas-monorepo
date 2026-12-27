@@ -2,15 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ContentNodes,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
 } from '@codaco/protocol-validation';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { field, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 
@@ -31,9 +30,6 @@ const SHOW = testId('show');
 
 const en = (text: string): LocalizedString => ({ en: text });
 
-const field = (variable: string) =>
-  ({ kind: 'field', fieldId: `field-${variable}` }) as const;
-
 const codebook: Codebook = {
   node: {
     [PERSON]: {
@@ -47,28 +43,12 @@ const codebook: Codebook = {
   edge: {},
 } as Codebook;
 
-/** A logic block that shows `content` only when SHOW is true. */
-const whenShown = (content: ContentNodes): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({
-      kind: 'attribute',
-      role: 'node',
-      variableId: SHOW,
-    }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
-
 /** A Name Generator whose prompt gives CLOSE the value `true`. */
 const nameGenerator = (content: ContentNodes, variables: string[]): Stage =>
   ({
     id: 'stage-ng',
     type: 'NameGenerator',
-    label: en('People'),
+    label: 'People',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       content: en(printContentDocument(content)),
@@ -105,9 +85,12 @@ describe('a prompt value for a variable that the form also asks', () => {
     expect(people.some((person) => person[CLOSE] === true)).toBe(true);
   });
 
-  it("is replaced by the form's answer only where a logic block shows the field, and stays where it is hidden", () => {
+  it("is replaced by the form's answer only where a conditional section shows the field, and stays where it is hidden", () => {
     const people = peopleOf(
-      nameGenerator([field(SHOW), whenShown([field(CLOSE)])], [SHOW, CLOSE]),
+      nameGenerator(
+        [field(SHOW), whenTrue('node', SHOW, [field(CLOSE)])],
+        [SHOW, CLOSE],
+      ),
     );
 
     const hidden = people.filter((person) => person[SHOW] !== true);

@@ -5,6 +5,7 @@ import { createInterview } from '~/actions/interviews';
 import { env } from '~/env';
 import { getLimitedInterviewId } from '~/lib/limitInterviewsCookie';
 import { captureEvent, flushPostHog } from '~/lib/posthog-server';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { interviewPath } from '~/lib/schema-8/version';
 import { getAppSetting } from '~/queries/appSettings';
 
@@ -38,7 +39,9 @@ const handler = async (
   // interview of this protocol is sent back to that interview, which shows its
   // completed state, instead of starting another.
   if (limitInterviews) {
-    const limitedInterviewId = await getLimitedInterviewId(protocolId);
+    const live = await resolveLiveVersion(protocolId);
+    const limitedInterviewId =
+      live && (await getLimitedInterviewId(live.lineageId));
 
     if (limitedInterviewId) {
       url.pathname = `/interview/${limitedInterviewId}`;

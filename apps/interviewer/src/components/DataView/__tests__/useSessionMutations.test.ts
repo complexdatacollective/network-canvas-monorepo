@@ -399,7 +399,11 @@ describe('useSessionMutations — export flow lifecycle', () => {
     await act(async () => {
       await result.current.handleMarkUnfinished(
         { id: 's1', caseId: 'case-1', protocolHash: 'h1' },
-        { stages: [], codebook: {} },
+        {
+          stages: [],
+          codebook: {},
+          localization: { defaultLocale: 'en', locales: ['en'] },
+        },
       );
     });
 
@@ -762,7 +766,11 @@ describe('useSessionMutations — export flow lifecycle', () => {
 });
 
 describe('useSessionMutations — mark unfinished', () => {
-  const protocol: Pick<CurrentProtocol, 'stages' | 'codebook'> = {
+  const protocol: Pick<
+    CurrentProtocol,
+    'stages' | 'codebook' | 'localization'
+  > = {
+    localization: { defaultLocale: 'en', locales: ['en'] },
     stages: [],
     codebook: {},
   };

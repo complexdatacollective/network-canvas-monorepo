@@ -51,10 +51,11 @@ describe('the exclusive-variant containers of a stage document', () => {
    *   `edges.*.form.fields.*` — is discriminated on `component`: a visual
    *   analog scale's `parameters` carry its localized end labels, and every
    *   other control's are an open record.
-   * - a sort rule — `prompts.*.sortOrder.*`, `prompts.*.bucketSortOrder.*` and
-   *   `prompts.*.binSortOrder.*` — sorts in a direction XOR in an order of
-   *   values, and on a stage showing several node types it is about an
-   *   attribute of one type, about nomination order, or about node type.
+   * - a sort rule — `prompts.*.sortOrder.*`, `prompts.*.bucketSortOrder.*`,
+   *   `prompts.*.binSortOrder.*` and `sortOptions.sortOrder.*` — sorts by a
+   *   property XOR by a function, and in a direction XOR in an order of values.
+   *   On a stage showing several node types it is about an attribute of one
+   *   type, about a function, or about node type.
    *
    * A categorical bin's prompt is a choice too, but it lives at `prompts.*`,
    * the one path the stage types disagree about (below).
@@ -72,6 +73,7 @@ describe('the exclusive-variant containers of a stage document', () => {
       ['prompts', '*', 'sortOrder', '*'],
       ['skipLogic', 'destination'],
       ['skipLogic', 'filter', 'rules', '*'],
+      ['sortOptions', 'sortOrder', '*'],
     ]);
   });
 

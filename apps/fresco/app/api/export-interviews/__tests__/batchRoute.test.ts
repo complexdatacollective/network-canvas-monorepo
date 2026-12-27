@@ -12,6 +12,7 @@ import {
   type ExportStreamEvent,
   parseExportEventBuffer,
 } from '~/lib/export/streamProtocol';
+import type { FrescoExportOptions } from '~/schemas/export';
 
 // The drain at the end of the route is the subject: it must flush whatever the
 // progress fiber left in the queue and then close the SSE writer. Everything
@@ -21,9 +22,24 @@ vi.mock('~/lib/auth/guards', () => ({
   requireApiAuth: () => Promise.resolve(),
 }));
 
-// Each interview of the request, with its protocol's schema version.
-let storedInterviews: { id: string; protocol: { schemaVersion: number } }[] =
-  [];
+// The rows of the request's interviews.
+const storedInterview = (
+  id: string,
+  schemaVersion: number,
+  isSynthetic = false,
+) => ({
+  id,
+  isSynthetic,
+  protocol: {
+    id: `version-of-${id}`,
+    lineageId: null,
+    versionNumber: null,
+    name: 'Study',
+    schemaVersion,
+    hash: 'hash',
+  },
+});
+let storedInterviews: ReturnType<typeof storedInterview>[] = [];
 vi.mock('~/lib/db', () => ({
   prisma: {
     interview: { findMany: () => Promise.resolve(storedInterviews) },
@@ -109,10 +125,31 @@ const exportOptions: ExportOptions = {
   },
 };
 
-function batchRequest(interviewIds = ['interview-1']) {
+const protocolsOf = (
+  ...interviews: [id: string, schemaVersion: number][]
+): ExportStreamEvent => ({
+  type: 'interview-protocols',
+  interviews: interviews.map(([id, schemaVersion]) => ({
+    interviewId: id,
+    versionId: `version-of-${id}`,
+    protocolId: `version-of-${id}`,
+    protocolVersion: 1,
+    protocolName: 'Study',
+    schemaVersion,
+    protocolHash: 'hash',
+  })),
+});
+
+function batchRequest(
+  interviewIds = ['interview-1'],
+  options: Partial<FrescoExportOptions> = {},
+) {
   return new Request('http://localhost/api/export-interviews/batch', {
     method: 'POST',
-    body: JSON.stringify({ interviewIds, exportOptions }),
+    body: JSON.stringify({
+      interviewIds,
+      exportOptions: { ...exportOptions, ...options },
+    }),
   });
 }
 
@@ -141,7 +178,7 @@ beforeEach(() => {
   afterCallbacks.length = 0;
   offerBeforeCompleting = [];
   exportReturn = emptyExportReturn;
-  storedInterviews = [{ id: 'interview-1', protocol: { schemaVersion: 9 } }];
+  storedInterviews = [storedInterview('interview-1', 9)];
   exportedByCurrent = [];
   exportedByLegacy = [];
   legacyFailedExports = [];
@@ -156,7 +193,13 @@ describe('POST /api/export-interviews/batch', () => {
     const events = await readAllEvents(response.body!);
 
     expect(events).toEqual([
-      { type: 'complete', failedSessionIds: [], warnings: [] },
+      protocolsOf(['interview-1', 9]),
+      {
+        type: 'complete',
+        failedSessionIds: [],
+        excludedInterviewIds: [],
+        warnings: [],
+      },
     ]);
     expect(afterCallbacks).toHaveLength(1);
   }, 10_000);
@@ -172,8 +215,14 @@ describe('POST /api/export-interviews/batch', () => {
     const events = await readAllEvents(response.body!);
 
     expect(events).toEqual([
+      protocolsOf(['interview-1', 9]),
       ...offerBeforeCompleting,
-      { type: 'complete', failedSessionIds: [], warnings: [] },
+      {
+        type: 'complete',
+        failedSessionIds: [],
+        excludedInterviewIds: [],
+        warnings: [],
+      },
     ]);
   }, 10_000);
 
@@ -191,15 +240,21 @@ describe('POST /api/export-interviews/batch', () => {
     const events = await readAllEvents(response.body!);
 
     expect(events).toEqual([
-      { type: 'complete', failedSessionIds: [], warnings: [warning] },
+      protocolsOf(['interview-1', 9]),
+      {
+        type: 'complete',
+        failedSessionIds: [],
+        excludedInterviewIds: [],
+        warnings: [warning],
+      },
     ]);
   }, 10_000);
 
   it('exports schema 8 interviews with the schema 8 exporter, into the same stream', async () => {
     storedInterviews = [
-      { id: 'current-1', protocol: { schemaVersion: 9 } },
-      { id: 'legacy-1', protocol: { schemaVersion: 8 } },
-      { id: 'legacy-2', protocol: { schemaVersion: 8 } },
+      storedInterview('current-1', 9),
+      storedInterview('legacy-1', 8),
+      storedInterview('legacy-2', 8),
     ];
     legacyFailedExports = [
       {
@@ -221,18 +276,48 @@ describe('POST /api/export-interviews/batch', () => {
     expect(exportedByCurrent).toEqual([['current-1']]);
     expect(exportedByLegacy).toEqual([['legacy-1', 'legacy-2']]);
     expect(events).toEqual([
-      { type: 'complete', failedSessionIds: ['legacy-2'], warnings: [] },
+      protocolsOf(['current-1', 9], ['legacy-1', 8], ['legacy-2', 8]),
+      {
+        type: 'complete',
+        failedSessionIds: ['legacy-2'],
+        excludedInterviewIds: [],
+        warnings: [],
+      },
     ]);
   }, 10_000);
 
   it('runs only the exporter a batch needs', async () => {
-    storedInterviews = [{ id: 'legacy-1', protocol: { schemaVersion: 8 } }];
+    storedInterviews = [storedInterview('legacy-1', 8)];
 
     const response = await POST(batchRequest(['legacy-1']));
     await readAllEvents(response.body!);
 
     expect(exportedByCurrent).toEqual([]);
     expect(exportedByLegacy).toEqual([['legacy-1']]);
+  }, 10_000);
+
+  it('gives no exporter a test interview that the options leave out', async () => {
+    storedInterviews = [
+      storedInterview('test-9', 9, true),
+      storedInterview('test-8', 8, true),
+    ];
+
+    const response = await POST(
+      batchRequest(['test-9', 'test-8'], { excludeTestInterviews: true }),
+    );
+    const events = await readAllEvents(response.body!);
+
+    expect(exportedByCurrent).toEqual([]);
+    expect(exportedByLegacy).toEqual([]);
+    expect(events).toEqual([
+      protocolsOf(),
+      {
+        type: 'complete',
+        failedSessionIds: [],
+        excludedInterviewIds: ['test-9', 'test-8'],
+        warnings: [],
+      },
+    ]);
   }, 10_000);
 
   it('refuses a batch naming an interview that does not exist', async () => {

@@ -4,7 +4,6 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
-import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import { quotedNameList } from '../../../naming/quotedNameList.ts';
 import SubjectSection from '../../../sections/subject-picker/SubjectSection.tsx';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
@@ -23,7 +22,6 @@ import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
  */
 export default function PedigreeSubjectSection() {
   const intl = useAppIntl();
-  const localize = useLocalizedText();
   const protocolContext = useProtocolContext();
   const { identity } = useStageEditorForm();
 
@@ -45,7 +43,7 @@ export default function PedigreeSubjectSection() {
   // all, are facts about the reader's language.
   const stageNames = quotedNameList(
     intl,
-    dependentStages.map((stage) => localize(stage.label).text),
+    dependentStages.map((stage) => stage.label),
   );
 
   return (

@@ -28,11 +28,11 @@ import {
   GetObjectCommand,
   PutBucketCorsCommand,
   PutObjectCommand,
-  S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { lane, STORAGE } from './lanes.mjs';
+import { storageClient } from './storage-client.mjs';
 
 // Long enough to outlast a whole run: the upgrade lane signs its baseline
 // capture well before it uses it.
@@ -64,24 +64,9 @@ if (
   );
 }
 
-const { storagePort, baseUrl } = lane(values.lane);
+const { baseUrl } = lane(values.lane);
 
-// The host reaches the lane's Garage on its published port, which is also the
-// app's S3_PUBLIC_URL — so a URL signed here is one the browser can use.
-const client = new S3Client({
-  endpoint: `http://localhost:${storagePort}`,
-  region: STORAGE.region,
-  credentials: {
-    accessKeyId: STORAGE.accessKeyId,
-    secretAccessKey: STORAGE.secretAccessKey,
-  },
-  forcePathStyle: true,
-  // Mirrors Fresco's createS3Client: the SDK's default checksum on a
-  // presigned PUT covers an empty body, and Garage rejects the real upload
-  // as InvalidDigest.
-  requestChecksumCalculation: 'WHEN_REQUIRED',
-  responseChecksumValidation: 'WHEN_REQUIRED',
-});
+const client = storageClient(values.lane);
 
 const object = (prefix) => ({
   Bucket: STORAGE.bucket,

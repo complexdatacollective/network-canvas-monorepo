@@ -20,7 +20,6 @@ import { useAppIntl, useAppLocale } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
-import { VARIABLE_TYPES } from '~/config/variables';
 import { architectCatalogSource } from '~/locales/catalogs';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
@@ -31,15 +30,22 @@ import {
   resolveDeviceLocale,
 } from '../preference';
 
+/** A configuration with a message that every catalog contains. */
+const CONFIG = {
+  label: {
+    id: 'architect.home.home.config.docs',
+    defaultMessage: 'Docs',
+    description: 'Any label that every catalog contains.',
+  },
+};
+
 function Harness() {
   const intl = useAppIntl();
   const { locale, setLocale } = useAppLocale();
   return (
     <>
       <output data-testid="locale">{locale}</output>
-      <output data-testid="label">
-        {formatConfig(VARIABLE_TYPES.number, intl).label}
-      </output>
+      <output data-testid="label">{formatConfig(CONFIG, intl).label}</output>
       <button onClick={() => setLocale('es')}>Spanish</button>
       <button onClick={() => setLocale('en-GB')}>British</button>
       <button onClick={() => setLocale(null)}>Automatic</button>
@@ -91,7 +97,7 @@ describe('Architect device language', () => {
       );
     });
     expect(await screen.findByTestId('locale')).toHaveTextContent('es');
-    expect(screen.getByTestId('label')).toHaveTextContent('Número');
+    expect(screen.getByTestId('label')).toHaveTextContent('Documentación');
     expect(document.documentElement).toHaveAttribute('lang', 'es');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
   });
@@ -107,7 +113,7 @@ describe('Architect device language', () => {
       await screen.findByText('Enter at most 3 characters.'),
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
-    expect(screen.getByTestId('label')).toHaveTextContent('Número');
+    expect(screen.getByTestId('label')).toHaveTextContent('Documentación');
     expect(
       await screen.findByText('Introduce como máximo 3 caracteres.'),
     ).toBeVisible();

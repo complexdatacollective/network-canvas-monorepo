@@ -1,4 +1,3 @@
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   edgeExportIDProperty,
   edgeSourceProperty,
@@ -11,9 +10,10 @@ import {
   protocolName,
 } from '@codaco/shared-consts';
 
-import type { SessionWithResequencedIDs } from '../../input';
+import type { ExportCodebook, SessionWithResequencedIDs } from '../../input';
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
+import { columnCodebook } from '../../utils/columnCodebook';
 import { planTypedColumns } from './columns';
 import {
   csvEOL,
@@ -34,15 +34,20 @@ const BUILT_IN_HEADERS = [
 
 export function* edgeListRows(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): Generator<string, void, void> {
-  const columns = planTypedColumns('edge', codebook.edge, network.edges, {
-    exportOptions,
-    protocolName: network.sessionVariables[protocolName],
-    reportWarning,
-  });
+  const columns = planTypedColumns(
+    'edge',
+    columnCodebook(codebook).edge,
+    network.edges,
+    {
+      exportOptions,
+      protocolName: network.sessionVariables[protocolName],
+      reportWarning,
+    },
+  );
 
   yield (
     [...BUILT_IN_HEADERS, ...columns.map(({ header }) => header)]
@@ -70,7 +75,7 @@ export function* edgeListRows(
 
 export function edgeListBytes(
   network: SessionWithResequencedIDs,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   reportWarning: (warning: ExportWarning) => void,
 ): AsyncIterable<Uint8Array> {

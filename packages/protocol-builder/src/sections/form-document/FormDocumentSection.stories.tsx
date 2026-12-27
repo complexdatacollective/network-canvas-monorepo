@@ -5,13 +5,18 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import {
+  dynamicValueNameFor,
+  fieldBlockMarkdown,
+} from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import { egoFormStageEditor } from '../../editors/ego-form/EgoFormStageEditor.ts';
 import { nameGeneratorStageEditor } from '../../editors/name-generator/NameGeneratorStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
 import { chooseEditingLanguage } from '../../testing/chooseEditingLanguage.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenuStories.ts';
 import {
   fixtureProtocolSections,
   fixtureStageId,
@@ -20,7 +25,6 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const RELATIONSHIP = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
@@ -83,7 +87,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows its attribute, the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens its input control popup, where the control and its own settings are chosen. While the pointer is over a field, or the field is selected, a settings button and a delete button show beside the attribute; the settings button opens the field’s settings. The Field button (or Mod-Shift-F) adds a field and opens the list of attributes.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its top edge names its attribute and shows a settings button and a delete button; the settings button opens the field’s settings in a popover, in which its attribute is chosen and its input control and validation are set. The Form field item of the Insert menu (or Mod-Shift-F) adds a field and opens its settings.',
       },
     },
   },
@@ -106,11 +110,25 @@ const fieldFrame = (editor: HTMLElement, fieldId: string): HTMLElement => {
   return frame;
 };
 
-/** The id of the new field whose shelf lists the attributes, `picker`. */
-const addedFieldOf = (picker: HTMLElement): string =>
-  picker
-    .querySelector('[data-field-insert-picker]')
-    ?.getAttribute('data-field-insert-picker') ?? '';
+/** The attribute list that is open in a field's settings, ready to search. */
+const attributeList = (body: HTMLElement) =>
+  waitFor(() => {
+    const list = body.querySelector<HTMLElement>(
+      '[data-attribute-picker-popup][data-open]',
+    );
+    if (list === null) throw new Error('No attribute list');
+    expect(within(list).getByRole('combobox')).toHaveFocus();
+    return list;
+  });
+
+/** The settings that are open, under their field. */
+const openedSettings = (body: HTMLElement) =>
+  within(body).findByRole('group', { name: 'Field settings' });
+
+/** The id of the field whose settings are open. */
+const fieldInSettings = async (body: HTMLElement): Promise<string> =>
+  (await openedSettings(body)).closest<HTMLElement>('[data-field-id]')?.dataset
+    .fieldId ?? '';
 
 /** Puts the caret at the end of a field's question. */
 const caretInQuestion = async (editor: HTMLElement, fieldId: string) => {
@@ -133,11 +151,6 @@ export const Main: Story = {
     await expect(editor).toHaveTextContent('About this person');
     const frame = fieldFrame(editor, RELATIONSHIP_FIELD);
     await expect(frame).toHaveTextContent('How do you know this person?');
-    // Its attribute shows at the top of its box; its settings and delete
-    // buttons only while it is selected or the pointer is over it.
-    await expect(
-      frame.querySelector('[data-attribute-pill]'),
-    ).toHaveTextContent('relationship_to_ego');
     // The control is a picture of what the participant answers with, under
     // the button that chooses it.
     const control = frame.querySelector('[data-field-control]');
@@ -145,13 +158,16 @@ export const Main: Story = {
     await expect(
       control?.querySelector('[data-field-control-trigger]'),
     ).toHaveAccessibleName('Input control: Text Input');
-    // Selected, the field shows its settings button.
+    // Selected, the field shows its tab, which names its attribute.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(
         within(frame).getByRole('button', { name: 'Field settings' }),
       ).toBeVisible(),
+    );
+    await expect(frame.querySelector('[data-block-tab]')).toHaveTextContent(
+      'Attribute: relationship_to_ego',
     );
   },
 };
@@ -218,10 +234,10 @@ export const EgoForm: Story = {
 };
 
 /**
- * Chooses `attribute` in a new field's attribute list with Enter and types
- * `text` straight after it, in the same task: before the browser draws
- * another frame, as a quick typist can. Every key must reach the new field's
- * question.
+ * Chooses `attribute` in a new field's attribute list with Enter, then closes
+ * the settings with Escape and types `text` straight after it, in the same
+ * task: before the browser draws another frame, as a quick typist can. Every
+ * key must reach the new field's question.
  */
 const chooseThenType = async (
   picker: HTMLElement,
@@ -238,15 +254,22 @@ const chooseThenType = async (
       )?.textContent,
     ).toMatch(new RegExp(`^${attribute}`)),
   );
+  await userEvent.keyboard('{Enter}');
+  // The settings stay open, with the keyboard on the attribute chosen.
+  const settings = await openedSettings(picker.ownerDocument.body);
+  await waitFor(() =>
+    expect(
+      within(settings).getByRole('combobox', { name: /^Attribute/ }),
+    ).toHaveFocus(),
+  );
   // No pause between keys, so none of them waits for a frame either.
-  await userEvent.setup({ delay: null }).keyboard(`{Enter}${text}`);
+  await userEvent.setup({ delay: null }).keyboard(`{Escape}${text}`);
 };
 
-/** The Field button adds a field and lists the attributes under its pill. */
+/** The Insert menu’s Form field item adds a field and opens its settings at the attribute list. */
 export const InsertFieldFromToolbar: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
     await caretInQuestion(editor, AGE_FIELD);
@@ -254,46 +277,52 @@ export const InsertFieldFromToolbar: Story = {
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    await chooseFromInsertMenu(canvasElement, /^Form field/);
 
-    const picker = await body.findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    const added = addedFieldOf(picker);
+    const picker = await attributeList(canvasElement.ownerDocument.body);
+    const added = await fieldInSettings(canvasElement.ownerDocument.body);
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(
+        body.queryByRole('group', { name: 'Field settings' }),
+      ).not.toBeInTheDocument(),
     );
     const frame = fieldFrame(editor, added);
     await expect(frame.querySelector('[data-field-label]')).toHaveTextContent(
       /^What is their name\?$/,
     );
-    // The field shows its new attribute at the top of its box.
+    // Selected, the field names its new attribute in its tab.
+    await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(frame.querySelector('[data-attribute-pill]')).toHaveTextContent(
-        /^name/,
+      expect(frame.querySelector('[data-block-tab]')).toHaveTextContent(
+        /^Attribute: name/,
       ),
     );
   },
 };
 
-/** Mod-Shift-F adds a field at the caret and lists the attributes under its pill. */
+/** Mod-Shift-F adds a field at the caret and opens its settings. */
 export const InsertFieldWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
-    // The key is named on the editor and on the Field button, which does
-    // the same, and described in the editor's description.
+    // The key is named on the editor and on the Insert menu’s Form field item,
+    // which does the same, and described in the editor's description.
     await expect(editor).toHaveAttribute(
       'aria-keyshortcuts',
       expect.stringMatching(/ (Meta|Control)\+Shift\+F$/),
     );
     const key = editor.getAttribute('aria-keyshortcuts')?.split(' ').at(-1);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Insert' }),
+    );
     await expect(
-      within(canvasElement).getByRole('button', { name: 'Field' }),
+      await body.findByRole('menuitem', { name: /^Form field/ }),
     ).toHaveAttribute('aria-keyshortcuts', key);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('menu')).toBeNull());
     await expect(editor).toHaveAccessibleDescription(
       /Press (Command|Control)\+Shift\+F to add a field\.$/,
     );
@@ -304,15 +333,16 @@ export const InsertFieldWithKeyboard: Story = {
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
-    const picker = await body.findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    const added = addedFieldOf(picker);
+    const picker = await attributeList(canvasElement.ownerDocument.body);
+    const added = await fieldInSettings(canvasElement.ownerDocument.body);
     await expect(fieldFrame(editor, added)).toHaveAttribute(
       'data-indeterminate',
     );
 
-    // Dismissed untouched, the new field goes again.
+    // Dismissed untouched, the new field goes again: the first Escape closes
+    // the list, and the second the settings.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(picker).not.toHaveAttribute('data-open'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
       expect(
@@ -323,8 +353,8 @@ export const InsertFieldWithKeyboard: Story = {
 };
 
 /**
- * Mod-Shift-F, then an attribute chosen in the list under the new block's pill:
- * the keys typed next go into the new field's question.
+ * Mod-Shift-F, then an attribute chosen in the settings of the new field:
+ * once Escape closes them, the keys typed next go into its question.
  */
 export const InsertFieldWithKeyboardThenType: Story = {
   play: async ({ canvasElement }) => {
@@ -338,14 +368,14 @@ export const InsertFieldWithKeyboardThenType: Story = {
 
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
 
-    const picker = await body.findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    const added = addedFieldOf(picker);
+    const picker = await attributeList(canvasElement.ownerDocument.body);
+    const added = await fieldInSettings(canvasElement.ownerDocument.body);
     await chooseThenType(picker, 'name', 'What is their name?');
 
     await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(
+        body.queryByRole('group', { name: 'Field settings' }),
+      ).not.toBeInTheDocument(),
     );
     await expect(
       fieldFrame(editor, added).querySelector('[data-field-label]'),
@@ -353,7 +383,7 @@ export const InsertFieldWithKeyboardThenType: Story = {
   },
 };
 
-/** The button over a field's control, which opens its input control popup. */
+/** The button over a field's control, which opens its list of controls. */
 const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
   const trigger = fieldFrame(editor, fieldId).querySelector<HTMLElement>(
     '[data-field-control-trigger]',
@@ -364,8 +394,8 @@ const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
 
 /**
  * A selected field shows its settings button and its delete button in its
- * tab, and the settings open in its shelf from the settings button (or
- * from Enter on the selected field), not as the field is selected.
+ * tab, and the settings open under it from the settings button (or from
+ * Enter on the selected field), not as the field is selected.
  */
 export const SettingsFromTheFieldsButton: Story = {
   play: async ({ canvasElement }) => {
@@ -381,28 +411,21 @@ export const SettingsFromTheFieldsButton: Story = {
     const button = await within(frame).findByRole('button', {
       name: 'Field settings',
     });
-    await expect(body.queryByRole('group', { name: 'Field settings' })).toBe(
-      null,
-    );
+    await expect(
+      body.queryByRole('group', { name: 'Field settings' }),
+    ).toBeNull();
 
     await userEvent.click(button);
-    const settings = await body.findByRole('group', {
+    // In the field itself.
+    const settings = await within(frame).findByRole('group', {
       name: 'Field settings',
     });
-    // In the field's shelf, at the bottom of its box, under its question.
-    await expect(frame.contains(settings)).toBe(true);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
-    await waitFor(() => {
-      const question = frame.querySelector('[data-field-label]');
-      const shown = settings.getBoundingClientRect();
-      expect(shown.height).toBeGreaterThan(0);
-      expect(shown.top).toBeGreaterThanOrEqual(
-        question?.getBoundingClientRect().bottom ?? Infinity,
-      );
-    });
-    // Focus is at the first of them.
+    // Focus is at the first of them, the field's attribute.
     await waitFor(() =>
-      expect(settings.contains(document.activeElement)).toBe(true),
+      expect(
+        within(settings).getByRole('combobox', { name: /^Attribute/ }),
+      ).toHaveFocus(),
     );
     // The input control is chosen on the field itself, not here.
     await expect(
@@ -420,35 +443,20 @@ export const SettingsFromTheFieldsButton: Story = {
   },
 };
 
-/** The input control popup, once it is open. */
-const controlPopup = async (canvasElement: HTMLElement) =>
-  within(canvasElement.ownerDocument.body).findByRole('group', {
-    name: 'Input control',
-  });
-
-/** The "Input control" select in the popup. */
-const controlSelect = (popup: HTMLElement) =>
-  within(popup).getByRole('combobox', { name: 'Input control' });
-
-/** Chooses `name` in the popup's list of input controls. */
-const chooseControl = async (
+/** Opens the list of input controls of the field `fieldId`. */
+const openControlList = async (
   canvasElement: HTMLElement,
-  popup: HTMLElement,
-  name: string,
+  editor: HTMLElement,
+  fieldId: string,
 ) => {
-  const body = within(canvasElement.ownerDocument.body);
-  await userEvent.click(controlSelect(popup));
-  const list = await body.findByRole('listbox');
-  await userEvent.click(within(list).getByRole('option', { name }));
-  await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+  await userEvent.click(controlTrigger(editor, fieldId));
+  return within(canvasElement.ownerDocument.body).findByRole('listbox');
 };
 
 /**
- * A click on a field's control opens its input control popup, not the
- * settings: the select shows the control in use, and its list shows each
- * control of the attribute's type with a picture of it and a line that
- * describes it. Choosing another draws the field with it, and the popup
- * stays open for the new control's settings.
+ * A click on a field's control opens the list of input controls, not the
+ * settings: each control of the attribute's type, with a picture of it and a
+ * line that describes it. Choosing another draws the field with it.
  */
 export const ChooseInputControlWithThePointer: Story = {
   play: async ({ canvasElement }) => {
@@ -456,10 +464,14 @@ export const ChooseInputControlWithThePointer: Story = {
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
 
-    await userEvent.click(controlTrigger(editor, RELATIONSHIP_FIELD));
-
-    const popup = await controlPopup(canvasElement);
-    await expect(controlSelect(popup)).toHaveTextContent('Text Input');
+    const list = await openControlList(
+      canvasElement,
+      editor,
+      RELATIONSHIP_FIELD,
+    );
+    await expect(
+      within(list).getByRole('option', { name: 'Text Input' }),
+    ).toHaveAttribute('aria-selected', 'true');
     await expect(
       body.queryByRole('group', { name: 'Field settings' }),
     ).not.toBeInTheDocument();
@@ -468,21 +480,7 @@ export const ChooseInputControlWithThePointer: Story = {
         'data-selected',
       ),
     );
-    // Placed beside the control, never over it.
-    await waitFor(() => {
-      const control = fieldFrame(editor, RELATIONSHIP_FIELD)
-        .querySelector('[data-field-control]')
-        ?.getBoundingClientRect();
-      const shown = popup.getBoundingClientRect();
-      expect(control).toBeDefined();
-      expect(
-        shown.top >= (control?.bottom ?? 0) ||
-          shown.bottom <= (control?.top ?? 0),
-      ).toBe(true);
-    });
 
-    await userEvent.click(controlSelect(popup));
-    const list = await body.findByRole('listbox');
     const area = within(list).getByRole('option', { name: 'Text Area' });
     await expect(area).toHaveAccessibleDescription(
       'A larger box in which the participant types a longer answer.',
@@ -499,17 +497,15 @@ export const ChooseInputControlWithThePointer: Story = {
         ),
       ).not.toBeNull(),
     );
-    await expect(controlSelect(popup)).toHaveTextContent('Text Area');
-    await expect(popup).toBeVisible();
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
   },
 };
 
 /**
  * From the keyboard: Escape in the question selects the field, Tab moves to
  * its settings button, its delete button and then its control, and Enter
- * opens the popup with focus on its select. Enter opens the list, which
- * starts on the control in use; Escape closes the list, and then the popup,
- * giving focus back to the control.
+ * opens the list, which starts on the control in use.
+ * Escape closes the list, giving focus back to the control.
  */
 export const ChooseInputControlWithTheKeyboard: Story = {
   play: async ({ canvasElement }) => {
@@ -532,9 +528,6 @@ export const ChooseInputControlWithTheKeyboard: Story = {
     await expect(trigger).toHaveAccessibleName('Input control: Text Input');
 
     await userEvent.keyboard('{Enter}');
-    const popup = await controlPopup(canvasElement);
-    await waitFor(() => expect(controlSelect(popup)).toHaveFocus());
-    await userEvent.keyboard('{Enter}');
     const list = await body.findByRole('listbox');
     await waitFor(() =>
       expect(
@@ -550,19 +543,14 @@ export const ChooseInputControlWithTheKeyboard: Story = {
       ),
     );
     await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+    await waitFor(() =>
+      expect(controlTrigger(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
+    );
 
-    // Escape closes the list first, then the popup.
     await userEvent.keyboard('{Enter}');
     await body.findByRole('listbox');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
-    await expect(popup).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        body.queryByRole('group', { name: 'Input control' }),
-      ).not.toBeInTheDocument(),
-    );
     await waitFor(() =>
       expect(controlTrigger(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
     );
@@ -582,47 +570,38 @@ export const ChooseInputControlBeforeAttribute: Story = {
     await caretInQuestion(editor, AGE_FIELD);
     await userEvent.keyboard('{Escape}');
 
-    // A new field, kept with its question when its list is dismissed.
+    // A new field, kept when its question is pressed, with its settings open.
     await userEvent.keyboard(withMod('{Shift>}f{/Shift}'));
-    const picker = await body.findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    const added = addedFieldOf(picker);
+    const first = await attributeList(canvasElement.ownerDocument.body);
+    const added = await fieldInSettings(canvasElement.ownerDocument.body);
+    // The list first: a press that closes it moves focus in a browser after
+    // the list gives it back to its field, and here before.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(first).not.toHaveAttribute('data-open'));
     await userEvent.click(
       fieldFrame(editor, added).querySelector('[data-field-label]') ?? editor,
-    );
-    await waitFor(() =>
-      expect(body.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await userEvent.keyboard('How many siblings do they have?');
 
     await expect(controlTrigger(editor, added)).toHaveAccessibleName(
       'Choose an input control',
     );
-    await userEvent.click(controlTrigger(editor, added));
-    const popup = await controlPopup(canvasElement);
-    await chooseControl(canvasElement, popup, 'Number Input');
+    const controls = await openControlList(canvasElement, editor, added);
+    await userEvent.click(
+      within(controls).getByRole('option', { name: 'Number Input' }),
+    );
     await waitFor(() =>
       expect(controlTrigger(editor, added)).toHaveTextContent('Number Input'),
     );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        body.queryByRole('group', { name: 'Input control' }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
 
-    // The attribute list offers only Number attributes now. Escape in the
-    // question selects the field, and Enter opens its attribute list.
-    await caretInQuestion(editor, added);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(fieldFrame(editor, added)).toHaveAttribute('data-selected'),
+    // The attribute list, in the settings that are still open, offers only
+    // Number attributes now.
+    const settings = await openedSettings(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(settings).getByRole('combobox', { name: /^Attribute/ }),
     );
-    await userEvent.keyboard('{Enter}');
-    const list = await body.findByRole('group', {
-      name: 'Choose an attribute',
-    });
+    const list = await attributeList(canvasElement.ownerDocument.body);
     const text = list.querySelector<HTMLElement>(
       `[role="option"][data-attribute-id="${NAME}"]`,
     );
@@ -641,11 +620,7 @@ export const ChooseInputControlBeforeAttribute: Story = {
     await userEvent.click(
       await within(list).findByRole('option', { name: /Create “siblings”/ }),
     );
-    await waitFor(() =>
-      expect(
-        body.queryByRole('group', { name: 'Choose an attribute' }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(list).not.toHaveAttribute('data-open'));
     await waitFor(() =>
       expect(controlTrigger(editor, added)).toHaveAccessibleName(
         'Input control: Number Input',
@@ -658,56 +633,49 @@ export const ChooseInputControlBeforeAttribute: Story = {
 };
 
 /**
- * A field moved into a logic block's branch, so the question is asked only
- * in some cases. A field moves by its handle, or by Mod-Shift-ArrowDown
+ * A field moved into a case of a conditional section, so that the question is
+ * asked only in that case. A field moves by its handle, or by Mod-Shift-ArrowDown
  * while it is selected, which is what this drives.
  */
-export const MoveFieldIntoLogicBranch: Story = {
+export const MoveFieldIntoACase: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
-    const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     const editor = await formEditor(canvasElement);
 
-    // A logic block after the first field, with content for each answer:
-    // one with rules that were never written is taken out as its settings
-    // close.
+    // A conditional section after the first field, with content for each
+    // answer: one with rules that were never written is taken out as the
+    // researcher leaves it.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
     // Selected, so that what goes in goes after it: nothing goes in with
     // the caret in a question.
     await userEvent.keyboard('{Escape}');
-    await userEvent.click(canvas.getByRole('button', { name: 'Logic block' }));
+    await chooseFromInsertMenu(canvasElement, /^Conditional section/);
     const settings = await body.findByRole('group', {
-      name: 'Logic block settings',
+      name: 'Conditional section settings',
     });
     await userEvent.click(
-      within(settings).getByRole('combobox', { name: 'Logic' }),
-    );
-    await userEvent.click(
-      await body.findByRole('option', {
-        name: /^Different content for each answer/,
-      }),
+      within(settings).getByRole('option', { name: /^An answer/ }),
     );
     await waitFor(() =>
       expect(
-        editor.querySelector('[data-logic-block="answers"]'),
+        editor.querySelector('[data-conditional-section="answers"]'),
       ).not.toBeNull(),
     );
-    await userEvent.keyboard('{Escape}');
+
+    // The first field moves down into the section's first case.
+    await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await waitFor(() =>
       expect(
-        body.queryByRole('group', { name: 'Logic block settings' }),
+        body.queryByRole('group', { name: 'Conditional section settings' }),
       ).toBeNull(),
     );
-
-    // The first field moves down into the logic block's first branch.
-    await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard(withMod('{Shift>}{ArrowDown}{/Shift}'));
 
     await waitFor(() =>
       expect(
-        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-logic-branches]'),
+        fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-section-cases]'),
       ).not.toBeNull(),
     );
   },
@@ -747,10 +715,10 @@ const personWithScale = (): SectionDoc => {
 };
 
 /**
- * The settings of a field's input control are under its select, in the
- * popup: a change to a scale's end label is drawn on the field's scale at
- * once. Like every change to an attribute in a stage editor, it is kept
- * with the stage until the stage is saved.
+ * The settings of a field's input control are in the field's settings: a
+ * change to a scale's end label is drawn on the field's scale at once. Like
+ * every change to an attribute in a stage editor, it is kept with the stage
+ * until the stage is saved.
  */
 export const EditControlSettingsInline: Story = {
   args: {
@@ -790,10 +758,18 @@ export const EditControlSettingsInline: Story = {
       return found;
     });
 
-    await userEvent.click(controlTrigger(editor, CLOSENESS_FIELD));
-    const popup = await controlPopup(canvasElement);
-    await expect(controlSelect(popup)).toHaveTextContent('Visual Analog Scale');
-    const maximum = within(popup).getByRole('textbox', {
+    await caretInQuestion(editor, CLOSENESS_FIELD);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      await within(fieldFrame(editor, CLOSENESS_FIELD)).findByRole('button', {
+        name: 'Field settings',
+      }),
+    );
+    const settings = await within(canvasElement.ownerDocument.body).findByRole(
+      'group',
+      { name: 'Field settings' },
+    );
+    const maximum = within(settings).getByRole('textbox', {
       name: 'Maximum label',
     });
     await userEvent.click(maximum);
@@ -802,5 +778,253 @@ export const EditControlSettingsInline: Story = {
 
     await waitFor(() => expect(control).toHaveTextContent('Inseparable'));
     await expect(control).not.toHaveTextContent('Very close');
+  },
+};
+
+const YEARS_KNOWN = testId('story/dynamic-attribute/years known');
+const YEARS_KNOWN_VALUE = dynamicValueNameFor({
+  kind: 'dynamicAttribute',
+  role: 'node',
+  id: YEARS_KNOWN,
+});
+const PEOPLE = testId('story/function/people');
+const PEOPLE_VALUE = dynamicValueNameFor({ kind: 'function', id: PEOPLE });
+const KNOWN_FOR_YEARS = 'Think of the years that you have known them.';
+
+/** The control that gives the person's type a dynamic attribute. */
+const ADD_YEARS_KNOWN = 'Add a dynamic attribute as a collaborator';
+
+/** The person's type with a dynamic attribute that is a number. */
+const personWithYearsKnown = (): SectionDoc => ({
+  ...fixtureProtocolSections()[
+    sectionId({ kind: 'codebookNode', typeId: PERSON })
+  ],
+  dynamicAttributes: {
+    [YEARS_KNOWN]: {
+      name: 'years known',
+      type: 'number',
+      value: {
+        value: dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: AGE,
+        }),
+      },
+    },
+  },
+});
+
+/**
+ * A conditional section of a form that depends on a dynamic attribute. The list
+ * of what it can depend on has the answers on the form first, then the
+ * other attributes, dynamic ones among them, and then the functions, each with
+ * the pill that it has in every other list.
+ */
+export const SectionByADynamicAttribute: Story = {
+  args: {
+    stage: {
+      ...ALTER_FORM,
+      fields: {
+        ...ALTER_FORM.fields,
+        form: {
+          ...ALTER_FORM.fields.form,
+          content: {
+            'en-US': [
+              `You named {${PEOPLE_VALUE}} people.`,
+              fieldBlockMarkdown(AGE_FIELD),
+              `{${YEARS_KNOWN_VALUE}, select, missing {} other {{${YEARS_KNOWN_VALUE}, plural, one {Think of last year.} other {${KNOWN_FOR_YEARS}}}}}`,
+            ].join('\n\n'),
+          },
+        },
+        functions: {
+          [PEOPLE]: { function: 'numberOfNodes', nodeType: PERSON },
+        },
+      },
+    },
+    localization: undefined,
+    collaboratorRevision: {
+      controlLabel: ADD_YEARS_KNOWN,
+      section: sectionId({ kind: 'codebookNode', typeId: PERSON }),
+      document: personWithYearsKnown(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = canvasElement.ownerDocument.body;
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_YEARS_KNOWN }),
+    );
+    await waitFor(() =>
+      expect(
+        editor.querySelector('[data-section-cases]')?.parentElement,
+      ).toHaveTextContent(KNOWN_FOR_YEARS),
+    );
+    await userEvent.click(within(editor).getByText(KNOWN_FOR_YEARS));
+    const settings = within(
+      await within(canvasElement).findByRole('group', {
+        name: 'Conditional section settings',
+      }),
+    );
+    const attribute = settings.getByRole('combobox', { name: /^Attribute/ });
+    const pillIn = (element: Element | null | undefined) =>
+      element?.querySelector('[data-variable-pill-size]');
+    await waitFor(() =>
+      expect(pillIn(attribute)).toHaveAttribute('data-attribute-dynamic'),
+    );
+    await expect(attribute).toHaveTextContent('years known');
+
+    await userEvent.click(attribute);
+    const list = await attributeList(page);
+    const groups = Array.from(
+      list.querySelectorAll<HTMLElement>('[data-attribute-group]'),
+    );
+    await expect(groups.map(({ dataset }) => dataset.attributeGroup)).toEqual([
+      'form-answers',
+      'other-attributes',
+      'functions',
+    ]);
+    await expect(groups[1]).toHaveTextContent('years known');
+    await expect(pillIn(groups[1])).toHaveAttribute('data-attribute-dynamic');
+    await expect(pillIn(groups[2])).toHaveAttribute(
+      'data-attribute-type',
+      'function',
+    );
+    // It can depend on the function in the same way.
+    await userEvent.click(
+      within(list).getByRole('option', { name: /^Number of nodes/ }),
+    );
+    await waitFor(() =>
+      expect(
+        pillIn(settings.getByRole('combobox', { name: /^Attribute/ })),
+      ).toHaveAttribute('data-attribute-type', 'function'),
+    );
+  },
+};
+
+const EMPLOYED = testId('story/ego/employed');
+const EMPLOYER = testId('story/ego/employer');
+const EMPLOYED_FIELD = testId('story/field/employed');
+const EMPLOYER_FIELD = testId('story/field/employer');
+const IS_EMPLOYED = testId('story/condition/employed');
+const ABOUT_THE_JOB = 'Tell us about your main job.';
+
+/** The control that puts the participant's work attributes in the codebook. */
+const ADD_WORK = 'Add the work attributes as a collaborator';
+const EGO_CODEBOOK = sectionId({ kind: 'codebookEgo' });
+
+const egoWithWork = (): SectionDoc => {
+  const ego = fixtureProtocolSections()[EGO_CODEBOOK] ?? {};
+  return {
+    ...ego,
+    variables: {
+      ...(isRecord(ego.variables) ? ego.variables : {}),
+      [EMPLOYED]: { name: 'employed', type: 'boolean', component: 'Boolean' },
+      [EMPLOYER]: { name: 'employer', type: 'text', component: 'Text' },
+    },
+  };
+};
+
+const ifEmployed = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: IS_EMPLOYED,
+});
+
+/**
+ * A form with a conditional section: a paragraph and a question that are
+ * shown only if the participant is employed. While nothing in it is selected,
+ * a line branches to the caption of each case. With the caret in a case, the
+ * section shows its settings in place, and the field in it keeps its own.
+ */
+export const ConditionalSection: Story = {
+  args: {
+    stageId: testId('story/work-form'),
+    stage: {
+      type: 'EgoForm',
+      fields: {
+        ...loadFixtureStage('ego-form-1').fields,
+        form: {
+          content: {
+            'en-US': [
+              '# About your work',
+              fieldBlockMarkdown(EMPLOYED_FIELD),
+              `{${ifEmployed}, select, true {${ABOUT_THE_JOB}\n\n${fieldBlockMarkdown(EMPLOYER_FIELD)}} other {}}`,
+              'Thank you.',
+            ].join('\n\n'),
+          },
+          fields: [
+            {
+              id: EMPLOYED_FIELD,
+              variable: EMPLOYED,
+              prompt: { 'en-US': 'Are you currently employed?' },
+            },
+            {
+              id: EMPLOYER_FIELD,
+              variable: EMPLOYER,
+              prompt: { 'en-US': 'Who is your employer?' },
+            },
+          ],
+        },
+        conditions: {
+          [IS_EMPLOYED]: {
+            rules: [
+              {
+                id: testId('story/rule/employed'),
+                type: 'ego',
+                options: {
+                  attribute: EMPLOYED,
+                  operator: 'EXACTLY',
+                  value: true,
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+    localization: undefined,
+    collaboratorRevision: {
+      controlLabel: ADD_WORK,
+      section: EGO_CODEBOOK,
+      document: egoWithWork(),
+    },
+    renderEditor: ({ actions, ...editor }) => (
+      <StageEditor
+        {...editor}
+        registry={egoFormStageEditor}
+        actions={actions}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_WORK }),
+    );
+    const section = await waitFor(() => {
+      const found = editor.querySelector<HTMLElement>(
+        '[data-conditional-section-view]',
+      );
+      if (found === null) throw new Error('No conditional section');
+      expect(found).toHaveTextContent(/If .*employed/);
+      return found;
+    });
+    const settings = { name: 'Conditional section settings' };
+    await expect(within(section).queryByRole('group', settings)).toBeNull();
+
+    await userEvent.click(within(section).getByText(ABOUT_THE_JOB));
+    await within(section).findByRole('group', settings);
+
+    // The caret in the field's question: the section's settings stay, and
+    // the field, selected, shows its tab.
+    await caretInQuestion(editor, EMPLOYER_FIELD);
+    await userEvent.keyboard('{Escape}');
+    await expect(
+      await within(fieldFrame(editor, EMPLOYER_FIELD)).findByRole('button', {
+        name: 'Field settings',
+      }),
+    ).toBeVisible();
+    await expect(within(section).getByRole('group', settings)).toBeVisible();
   },
 };

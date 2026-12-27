@@ -77,7 +77,7 @@ let languageNameVarId: string;
 let languageAgeVarId: string;
 
 /**
- * An Ego Form asking whether the participant is employed, with a logic block
+ * An Ego Form asking whether the participant is employed, with a conditional section
  * that shows a "Your work" heading and the employer question only to someone
  * who is. The logic reads the answer as it is given.
  */
@@ -1993,7 +1993,7 @@ export const egoFormScenarios: InterfaceScenarios = {
           component: 'Number',
           prompt: 'How old are you?',
         });
-        // The question is inline logic: its wording follows the "If".
+        // The question is conditional text: its wording follows the "If".
         const minorName = dynamicValueNameFor({
           kind: 'condition',
           conditionId: minor,
@@ -2029,8 +2029,8 @@ export const egoFormScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'logic-block-shows-field',
-      covers: ['form.content.logic-block-shows-field'],
+      id: 'conditional-section-shows-field',
+      covers: ['form.content.conditional-section-shows-field'],
       build: buildEmploymentForm,
       run: async ({ page }) => {
         const employer = page.getByRole('textbox', {
@@ -2040,7 +2040,7 @@ export const egoFormScenarios: InterfaceScenarios = {
         const announced = (text: string) =>
           page.getByRole('status').filter({ hasText: text });
 
-        // Unanswered, the logic block shows nothing.
+        // Unanswered, the conditional section shows nothing.
         await expect(
           page.getByRole('radiogroup', { name: /^Are you employed\?/ }),
         ).toBeVisible();
@@ -2076,7 +2076,7 @@ export const egoFormScenarios: InterfaceScenarios = {
             entityAttributesProperty
           ][logicEmployerVarId];
 
-        // Answer the question the logic block shows, and store the answer.
+        // Answer the question the conditional section shows, and store the answer.
         await page.getByRole('radio', { name: 'Yes' }).click();
         await employer.fill('Acme');
         await interview.next();

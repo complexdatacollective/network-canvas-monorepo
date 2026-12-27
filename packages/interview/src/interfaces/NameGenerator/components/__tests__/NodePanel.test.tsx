@@ -20,6 +20,7 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../../__tests__/testIds';
+
 const externalDataMock = vi.fn();
 
 vi.mock('../../../../hooks/useExternalData', () => ({
@@ -309,6 +310,7 @@ describe('NodePanel title with a dynamic value', () => {
     const store = configureStore({
       reducer: {
         protocol: () => ({
+          localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: {
             ego: { variables: { [NAME_VAR]: { name: 'name', type: 'text' } } },
           },
@@ -317,6 +319,12 @@ describe('NodePanel title with a dynamic value', () => {
           network: {
             ego: { [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
           },
+        }),
+        ui: () => ({
+          today: '2026-12-24',
+          stageDate: '2026-12-24',
+          localePreference: null,
+          requestedLocales: [],
         }),
       },
     });

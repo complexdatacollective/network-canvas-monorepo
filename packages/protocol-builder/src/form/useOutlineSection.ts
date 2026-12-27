@@ -16,6 +16,8 @@ export function useOutlineSection(
   sectionKey: SectionKey,
   title: string,
   availability: SectionAvailability = 'available',
+  /** False for a subsection, which the outline does not list. */
+  listed = true,
 ): Readonly<{ sectionId: string }> {
   const { outline } = useStageEditorForm();
   const sectionId = useId();
@@ -27,12 +29,13 @@ export function useOutlineSection(
   // renamed section reporting itself as finished.
   const initialTitle = useRef(title);
   useEffect(() => {
+    if (!listed) return undefined;
     return outline.registerSection({
       id: sectionId,
       sectionKey,
       title: initialTitle.current,
     });
-  }, [outline, sectionId, sectionKey]);
+  }, [listed, outline, sectionId, sectionKey]);
 
   useEffect(() => {
     outline.setSectionTitle(sectionId, title);

@@ -40,11 +40,11 @@ describe('the stage name wording', () => {
     );
   });
 
-  it('is found for a region of a supplied language, and for no other language', () => {
+  it('is found for a supplied language, for a region of one, and for no other language', () => {
     expect(stageNameWordingFor('es-ES')).toBe(STAGE_NAME_WORDING.es);
     expect(stageNameWordingFor('zh-TW')).toBe(STAGE_NAME_WORDING['zh-Hant']);
-    expect(stageNameWordingFor('es-MX')).toBeUndefined();
-    expect(stageNameWordingFor('en-GB')).toBeUndefined();
+    expect(stageNameWordingFor('es-MX')).toBe(STAGE_NAME_WORDING.es);
+    expect(stageNameWordingFor('en-GB')).toBe(STAGE_NAME_WORDING.en);
     expect(stageNameWordingFor('sw')).toBeUndefined();
   });
 

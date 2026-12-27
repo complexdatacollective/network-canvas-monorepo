@@ -3,7 +3,7 @@ import { useCallback, useContext, useMemo } from 'react';
 import { findStageManagedOptionBindings } from '@codaco/protocol-validation';
 
 import { StageEditorFormContext } from '../form/stageEditorContext.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { stageDocument } from '../stageDocument.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import {
@@ -31,7 +31,7 @@ import {
  * from, so the answer is the saved owners, always.
  */
 export function useStageManagedOptionsLock(): (
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ) => readonly string[] | undefined {
   const protocolContext = useProtocolContext();

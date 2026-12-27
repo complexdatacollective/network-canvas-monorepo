@@ -5,16 +5,14 @@ import { testId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import {
   type FilterOperator,
+  isPresenceOperator,
   TextOperators,
   TypeLevelOperators,
 } from '../filters/filter.ts';
-import { ProtocolSchemaV9 } from '../schema.ts';
-
-const isPresence = (operator: FilterOperator) =>
-  TypeLevelOperators.safeParse(operator).success;
+import { problemsOf } from './codebookFixtures.ts';
 
 const COMPARING_TEXT_OPERATORS = TextOperators.filter(
-  (operator) => !isPresence(operator),
+  (operator) => !isPresenceOperator(operator),
 );
 
 const ruleOn = (
@@ -28,7 +26,7 @@ const ruleOn = (
     type: 'person',
     attribute,
     operator,
-    ...(isPresence(operator) ? {} : { value: 'Alice' }),
+    ...(isPresenceOperator(operator) ? {} : { value: 'Alice' }),
   },
 });
 
@@ -88,10 +86,7 @@ const protocolWithRulesOn = (
   };
 };
 
-const issuesOf = (protocol: unknown) =>
-  (
-    ProtocolSchemaV9.safeParse(withFinishStage(protocol)).error?.issues ?? []
-  ).map(({ path, message }) => ({ path: path.join('.'), message }));
+const issuesOf = (protocol: unknown) => problemsOf(withFinishStage(protocol));
 
 const refusal = (path: string) => ({
   path,

@@ -83,7 +83,12 @@ const interfaceText = Object.values(
 const PRESERVED_IDS = ['fresco.actions.interviews.copyAnonymousParticipant'];
 
 /** The dashboard pages read in both languages. */
-const PAGES = ['/dashboard', '/dashboard/participants', '/dashboard/settings'];
+const PAGES = [
+  '/dashboard',
+  '/dashboard/activity',
+  '/dashboard/participants',
+  '/dashboard/settings',
+];
 
 const psql = (sql) =>
   execFileSync('docker', [
@@ -251,8 +256,8 @@ try {
           detail: 'the catalog holds no structured activity details at all',
         };
       return judgeInterpolated({
-        englishText: inEnglish['/dashboard'],
-        translatedText: await textOf(page, '/dashboard'),
+        englishText: inEnglish['/dashboard/activity'],
+        translatedText: await textOf(page, '/dashboard/activity'),
         english: appEnglish,
         translated: appSpanish,
         ids,
@@ -307,7 +312,7 @@ try {
         // only a protocol written in Spanish as well as English can show
         // whether the browser's Spanish chose the interview's language. The
         // release-test protocol is English only and always runs in English.
-        `select id from "Protocol" where name = 'fresco-release-test-v9.netcanvas' order by "importedAt" desc limit 1;`,
+        `select id from "Protocol" where name in ('fresco-release-test-v9', 'fresco-release-test-v9.netcanvas') order by "importedAt" desc limit 1;`,
       );
       if (!protocolId)
         return {

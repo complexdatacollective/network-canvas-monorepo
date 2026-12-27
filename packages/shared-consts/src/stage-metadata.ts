@@ -23,11 +23,11 @@ const NetworkComposerStageMetadataSchema = z.object({
 // FamilyPedigree persists the framing a participant chose, when the stage lets
 // them choose (`framing: 'participantPreference'`), so they are asked once.
 // The values are schema 9's FRAMING_IDS, which this package cannot import.
-// It also records who holds a label it saved as their name because the
+// It also records whose name is words it saved for them because the
 // participant left them unnamed: node ID to an opaque fingerprint of the name
-// attribute value it wrote, never the label's text (which would copy names
+// attribute value it wrote, never the words themselves (which would copy names
 // out of an encrypted attribute). On a return visit a person whose stored
-// value still matches is treated as unnamed and given a fresh label; a name
+// value still matches is treated as unnamed and given fresh words; a name
 // written since, here or on another stage, no longer matches and is kept.
 // It also records, by node ID, the stand-ins it generated: unnamed people it
 // added to hold a missing genetic parent's place, who give way (and may be

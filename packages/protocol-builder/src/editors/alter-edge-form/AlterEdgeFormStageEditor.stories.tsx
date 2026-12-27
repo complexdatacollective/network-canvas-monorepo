@@ -54,7 +54,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "About each relationship" }');
+    ).toHaveTextContent('"label": "About each relationship"');
   },
 };
 

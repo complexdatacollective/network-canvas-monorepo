@@ -2,6 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
+import {
   attributeField,
   awaitOfferedAttributes,
   offeredAttributes,
@@ -16,7 +21,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import { narrativePedigreeStageEditor } from '../NarrativePedigreeStageEditor.ts';
 import {
   addDisease,
@@ -164,40 +168,47 @@ const alsoRecording = (
 };
 
 describe('the pedigree a narrative pedigree reads', () => {
-  it('offers the pedigrees that run before it, numbered as the timeline is', async () => {
+  it('offers the pedigrees that run before it', async () => {
     openFixture();
 
     const select = await screen.findByRole('combobox', {
       name: 'Source stage',
     });
-    // The fixture's own pedigree is stage 16 of the interview, and the option
-    // says so: two Family Pedigree stages may carry the same name.
     expect(
       [...select.querySelectorAll('option')].map((option) => option.label),
-    ).toContain('Stage 16 — Family Pedigree');
+    ).toContain('Family Pedigree');
   });
 
   /**
-   * The dialog's four fields are its only topic, so the dialog itself says
-   * what they add up to — the sentence Architect put under its group heading
-   * (`NarrativePedigree/DiseaseFields.tsx:157-224`), said once under the title
-   * that already names the disease being edited rather than twice.
+   * The dialog's four fields are in two sections, as in every row dialog, and
+   * each section says what its fields decide. The dialog has no description of
+   * its own, which would only repeat them.
    */
-  it('says what a disease’s fields decide under the dialog’s own title', async () => {
+  it('groups a disease’s fields in two sections that say what they decide', async () => {
     const harness = openFixture();
 
     await openDisease(harness);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveAccessibleDescription(
-      "Define how this disease appears, map it to the source pedigree's affected-status attribute, and choose how its inheritance is interpreted.",
+    expect(dialog).not.toHaveAccessibleDescription();
+    const [appearance, affected, ...others] =
+      within(dialog).getAllByRole('region');
+    expect(others).toEqual([]);
+    if (appearance === undefined || affected === undefined) {
+      throw new Error('The dialog does not have two sections.');
+    }
+    expect(appearance).toHaveAccessibleName('Label and color');
+    expect(appearance).toHaveAccessibleDescription(
+      'Choose how this disease is shown on the pedigree and in its key.',
     );
-    // And no group inside restates the title it was opened under.
-    expect(within(dialog).queryAllByRole('region')).toEqual([]);
     expect(
-      within(dialog).getByRole('textbox', { name: 'Disease label' }),
+      within(appearance).getByRole('textbox', { name: 'Disease label' }),
     ).toBeInTheDocument();
+    expect(affected).toHaveAccessibleName('Affected people');
+    expect(affected).toHaveAccessibleDescription(
+      'Choose the attribute from the source pedigree that records who has this disease, and how the disease is inherited.',
+    );
     expect(
-      within(dialog).getByRole('combobox', { name: 'Inheritance pattern' }),
+      within(affected).getByRole('combobox', { name: 'Inheritance pattern' }),
     ).toBeInTheDocument();
   });
 

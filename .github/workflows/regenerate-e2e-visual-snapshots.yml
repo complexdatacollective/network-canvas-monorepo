@@ -42,6 +42,7 @@ on:
         type: choice
         options:
           - architect
+          - fresco
           - interview
           - interviewer
       mode:
@@ -124,6 +125,17 @@ jobs:
         if: inputs.mode == 'regenerate' && inputs.suite == 'interviewer'
         run: >-
           ./apps/interviewer/e2e/scripts/run.sh
+          --grep @visual
+          --update-snapshots=${{ inputs.update_mode }}
+
+      # Fresco itself runs on the runner, so it needs an installation.
+      - uses: ./.github/actions/turbo-ci-setup
+        if: inputs.mode == 'regenerate' && inputs.suite == 'fresco'
+
+      - name: Regenerate Fresco visual snapshots
+        if: inputs.mode == 'regenerate' && inputs.suite == 'fresco'
+        run: >-
+          ./apps/fresco/e2e/scripts/run.sh
           --grep @visual
           --update-snapshots=${{ inputs.update_mode }}
 
@@ -230,6 +242,11 @@ jobs:
               ;;
             interviewer)
               parent=apps/interviewer/e2e/visual-snapshots
+              mkdir -p "$ARTIFACT_ROOT/$parent/chromium"
+              cp "$parent/chromium/"*.png "$ARTIFACT_ROOT/$parent/chromium/"
+              ;;
+            fresco)
+              parent=apps/fresco/e2e/visual-snapshots
               mkdir -p "$ARTIFACT_ROOT/$parent/chromium"
               cp "$parent/chromium/"*.png "$ARTIFACT_ROOT/$parent/chromium/"
               ;;

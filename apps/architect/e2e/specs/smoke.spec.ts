@@ -4,7 +4,7 @@ import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 
-// The editor's protocol-name field (ProtocolInfoCard's `aria-label="Protocol
+// The editor's protocol-name field (ProtocolDetailsCard's `aria-label="Protocol
 // name"` textbox) is a stable, already-existing element on `/protocol`. Its
 // value is derived from the rehydrated redux store (`getProtocolName`), so
 // asserting it renders with the seeded name proves the app actually booted,

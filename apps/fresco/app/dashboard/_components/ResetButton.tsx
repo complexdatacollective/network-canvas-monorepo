@@ -54,9 +54,11 @@ const ResetButton = () => {
     <>
       <Button
         type="submit"
+        size="sm"
+        wrap
         color="destructive"
         onClick={() => setShowConfirmDialog(true)}
-        className="h-auto min-h-12 py-2 text-center text-wrap"
+        className="text-center"
       >
         {intl.formatMessage(messages.resetAllAppData)}
       </Button>

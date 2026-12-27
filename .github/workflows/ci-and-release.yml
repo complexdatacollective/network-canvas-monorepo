@@ -120,6 +120,7 @@ jobs:
       docs: ${{ steps.flags.outputs.docs }}
       website: ${{ steps.flags.outputs.website }}
       publications: ${{ steps.flags.outputs.publications }}
+      fresco_mirror: ${{ steps.flags.outputs.fresco_mirror }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
@@ -228,7 +229,7 @@ jobs:
           # earlier run's verdict (carry-forward-statuses republishes check
           # runs; it does not feed `quality`), so a push-to-push flag would let
           # an unrelated push after a failing run skip the job and pass the
-          # gate. No detect flag decides what `quality` requires today, and
+          # gate. `fresco_mirror`, below, is the one such flag today, and
           # ci-workflow.test.mjs fails if `quality` comes to require a job on
           # a detect output that has not been proved cumulative. The E2E
           # suites and the `--affected` test jobs are scoped from the PR base
@@ -272,9 +273,82 @@ jobs:
             website=true
           fi
 
+          # Whether fresco-mirror-build runs: the pull request changes a package
+          # that Fresco's image contains or is built with, a dependency, the
+          # scripts that stage and vendor the mirror, the versions that a
+          # changeset gives the packages, or the job itself.
+          fresco_mirror=$(PREV="$gate_base" flag fresco)
+          if [[ "$fresco_mirror" != "true" ]] \
+            && ! git diff --quiet "$gate_base" "$CURR" -- \
+              scripts/release .changeset \
+              package.json pnpm-workspace.yaml pnpm-lock.yaml \
+              .github/actions/turbo-ci-setup \
+              .github/workflows/ci-and-release.yml; then
+            fresco_mirror=true
+          fi
+
+          echo "fresco_mirror=$fresco_mirror" >> "$GITHUB_OUTPUT"
           echo "docs=$docs" >> "$GITHUB_OUTPUT"
           echo "website=$website" >> "$GITHUB_OUTPUT"
           echo "publications=$publications" >> "$GITHUB_OUTPUT"
+
+  # Builds and starts the image that the next Fresco release would publish:
+  # apps-release-fresco pushes the mirrored tree first and the image is built
+  # from it afterwards, so a fault in that tree is otherwise found when the
+  # release has already been pushed.
+  #
+  # It runs code from the pull request, so it must reach no credential: no
+  # environment, no secret, a read-only token that is not left in the checkout,
+  # and only `--stage-only` runs of the mirror script.
+  # release-credential-canary.test.mjs holds it to that.
+  fresco-mirror-build:
+    needs: detect
+    if: needs.detect.outputs.fresco_mirror == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+          # `changeset version` looks up the commit that added each changeset.
+          fetch-depth: 0
+      - uses: ./.github/actions/turbo-ci-setup
+      # In this checkout only. Until then a changed package has the version
+      # number of the published one, and the lockfile could mix the two. The
+      # script does nothing when no normal-lane changeset is pending, as on the
+      # Version Packages pull request, where `changeset version` itself fails.
+      - name: Give the packages the versions of the next release
+        run: node scripts/release/version-next-release.mjs
+      - name: Stage the mirror and build its image
+        env:
+          IMAGE_TAG: fresco-mirror-build:pr
+        run: bash apps/fresco/release-test/build-image.sh
+      - name: Start the image
+        env:
+          NETWORK: ${{ job.services.postgres.network }}
+        run: |
+          docker run --detach --name fresco-mirror-build \
+            --network "$NETWORK" --publish 3000:3000 \
+            --env DATABASE_URL=postgresql://postgres:postgres@postgres:5432/postgres \
+            --env DATABASE_URL_UNPOOLED=postgresql://postgres:postgres@postgres:5432/postgres \
+            --env DISABLE_ANALYTICS=true \
+            fresco-mirror-build:pr
+      - name: Request every page of the image
+        run: >-
+          node apps/fresco/release-test/scripts/check-image-pages.mjs
+          fresco-mirror-build http://localhost:3000
 
   # Decides per suite whether E2E must run for this ref. Feature PRs select the
   # suites whose subject package or workspace dependency closure changed.
@@ -293,6 +367,7 @@ jobs:
       interview: ${{ steps.policy.outputs.interview }}
       interviewer: ${{ steps.policy.outputs.interviewer }}
       architect: ${{ steps.policy.outputs.architect }}
+      fresco: ${{ steps.policy.outputs.fresco }}
       release_ref: ${{ steps.policy.outputs.release_ref }}
       snapshot_branch: ${{ steps.policy.outputs.snapshot_branch }}
       # Per-suite selection explanations (JSON object), surfaced verbatim in
@@ -336,6 +411,7 @@ jobs:
               '.interview = true
               | .interviewer = false
               | .architect = false
+              | .fresco = false
               | .releaseRef = ""
               | .snapshotBranch = ""
               | .reasons = (.reasons | with_entries(.value = "benchmark dispatch"))' <<< "$policy")
@@ -345,6 +421,7 @@ jobs:
             echo "interview=$(jq -r '.interview' <<< "$policy")"
             echo "interviewer=$(jq -r '.interviewer' <<< "$policy")"
             echo "architect=$(jq -r '.architect' <<< "$policy")"
+            echo "fresco=$(jq -r '.fresco' <<< "$policy")"
             echo "release_ref=$(jq -r '.releaseRef' <<< "$policy")"
             echo "snapshot_branch=$(jq -r '.snapshotBranch' <<< "$policy")"
             echo "reasons=$(jq -c '.reasons // {}' <<< "$policy")"
@@ -578,8 +655,8 @@ jobs:
         # this key already has an entry and saves at job end only on a miss,
         # so a warmed main costs nothing on later pushes — this step becomes
         # a no-op restore. chromium, firefox and webkit together are the
-        # union test-storybook, interview-e2e-native, interviewer-e2e-native
-        # and architect-e2e-native install between them.
+        # union test-storybook, interview-e2e-native, interviewer-e2e-native,
+        # architect-e2e-native and fresco-e2e-native install between them.
         id: install
         uses: ./.github/actions/playwright-browsers
         with:
@@ -882,6 +959,10 @@ jobs:
           # which otherwise first runs when its release PR has merged. The dry
           # run bundles it the same way and needs no Cloudflare credentials.
           pnpm --filter=@codaco/protocol-review-worker bundle
+      - name: Check that the built packages work for a consumer
+        id: built_packages
+        continue-on-error: true
+        run: node scripts/release/check-built-packages.mjs
       # The build step above skips the Storybooks, because a source-first
       # package has no `build` script, and Chromatic builds three of them only
       # when someone requests a release review. So without this step nothing
@@ -918,6 +999,7 @@ jobs:
           SCRIPTS_OUTCOME: ${{ steps.scripts.outcome }}
           INVARIANTS_OUTCOME: ${{ steps.invariants.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BUILT_PACKAGES_OUTCOME: ${{ steps.built_packages.outcome }}
           STORYBOOKS_OUTCOME: ${{ steps.storybooks.outcome }}
           TYPECHECK_OUTCOME: ${{ steps.typecheck.outcome }}
         run: |
@@ -934,6 +1016,7 @@ jobs:
             "scripts=$SCRIPTS_OUTCOME" \
             "invariants=$INVARIANTS_OUTCOME" \
             "build=$BUILD_OUTCOME" \
+            "built-packages=$BUILT_PACKAGES_OUTCOME" \
             "storybooks=$STORYBOOKS_OUTCOME" \
             "typecheck=$TYPECHECK_OUTCOME"; do
             echo "$result"
@@ -1287,6 +1370,39 @@ jobs:
           echo "Running every storybook suite in this shard for $GITHUB_EVENT_NAME"
           pnpm exec turbo run test:storybook "${SHARD_FILTERS[@]}"
 
+  # Fresco's `*.database.test.ts` files, which test its migrations and queries
+  # against a real PostgreSQL server. Turbo replays the result while nothing
+  # that the suite reads has changed.
+  test-database:
+    if: >-
+      github.event_name != 'merge_group'
+      && github.event_name != 'push'
+      && !(github.event_name == 'workflow_dispatch'
+      && inputs.interview_e2e_benchmark == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/turbo-ci-setup
+      - name: Run database tests
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+        run: pnpm exec turbo run fresco#test:database
+
   # Refuses to merge a stale Version Packages PR. Every push to main
   # regenerates changeset-release/main, but a head generated before main's
   # newest changeset can still be queued and merged: on 2026-09-01 #1558 merged
@@ -1524,7 +1640,9 @@ jobs:
       - quality-support
       - test
       - test-storybook
+      - test-database
       - detect
+      - fresco-mirror-build
       - e2e-policy
       - interview-e2e
       - interview-e2e-native
@@ -1532,6 +1650,8 @@ jobs:
       - interviewer-e2e-native
       - architect-e2e
       - architect-e2e-native
+      - fresco-e2e
+      - fresco-e2e-native
       - version-packages-freshness
       - release-translations
     if: >-
@@ -1545,20 +1665,26 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           DETECT_RESULT: ${{ needs.detect.result }}
+          FRESCO_MIRROR_REQUIRED: ${{ needs.detect.outputs.fresco_mirror }}
+          FRESCO_MIRROR_RESULT: ${{ needs.fresco-mirror-build.result }}
           E2E_POLICY_RESULT: ${{ needs.e2e-policy.result }}
           E2E_INTERVIEW_REQUIRED: ${{ needs.e2e-policy.outputs.interview }}
           E2E_INTERVIEWER_REQUIRED: ${{ needs.e2e-policy.outputs.interviewer }}
           E2E_ARCHITECT_REQUIRED: ${{ needs.e2e-policy.outputs.architect }}
+          E2E_FRESCO_REQUIRED: ${{ needs.e2e-policy.outputs.fresco }}
           LINT_RESULT: ${{ needs.lint.result }}
           SUPPORT_RESULT: ${{ needs.quality-support.result }}
           TEST_RESULT: ${{ needs.test.result }}
           TEST_STORYBOOK_RESULT: ${{ needs.test-storybook.result }}
+          TEST_DATABASE_RESULT: ${{ needs.test-database.result }}
           INTERVIEW_E2E_RESULT: ${{ needs.interview-e2e.result }}
           INTERVIEW_E2E_NATIVE_RESULT: ${{ needs.interview-e2e-native.result }}
           INTERVIEWER_E2E_RESULT: ${{ needs.interviewer-e2e.result }}
           INTERVIEWER_E2E_NATIVE_RESULT: ${{ needs.interviewer-e2e-native.result }}
           ARCHITECT_E2E_RESULT: ${{ needs.architect-e2e.result }}
           ARCHITECT_E2E_NATIVE_RESULT: ${{ needs.architect-e2e-native.result }}
+          FRESCO_E2E_RESULT: ${{ needs.fresco-e2e.result }}
+          FRESCO_E2E_NATIVE_RESULT: ${{ needs.fresco-e2e-native.result }}
           FRESHNESS_RESULT: ${{ needs.version-packages-freshness.result }}
           RELEASE_TRANSLATIONS_RESULT: ${{ needs.release-translations.result }}
         run: |
@@ -1597,10 +1723,19 @@ jobs:
             "$LINT_RESULT" \
             "$SUPPORT_RESULT" \
             "$TEST_RESULT" \
-            "$TEST_STORYBOOK_RESULT"
+            "$TEST_STORYBOOK_RESULT" \
+            "$TEST_DATABASE_RESULT"
 
           if [[ "$EVENT_NAME" != "merge_group" && "$DETECT_RESULT" != "success" ]]; then
             echo "::error::quality gate failed — detect concluded '$DETECT_RESULT'"
+            exit 1
+          fi
+
+          # 'skipped' is a verdict only when detect decided that the pull request
+          # cannot change Fresco's image.
+          if [[ "$FRESCO_MIRROR_RESULT" != "success" ]] \
+            && ! [[ "$FRESCO_MIRROR_REQUIRED" == "false" && "$FRESCO_MIRROR_RESULT" == "skipped" ]]; then
+            echo "::error::quality gate failed — fresco-mirror-build concluded '$FRESCO_MIRROR_RESULT'"
             exit 1
           fi
 
@@ -1631,6 +1766,8 @@ jobs:
           verify_required_e2e interviewer-e2e-native "$E2E_INTERVIEWER_REQUIRED" "$INTERVIEWER_E2E_NATIVE_RESULT"
           verify_required_e2e architect-e2e "$E2E_ARCHITECT_REQUIRED" "$ARCHITECT_E2E_RESULT"
           verify_required_e2e architect-e2e-native "$E2E_ARCHITECT_REQUIRED" "$ARCHITECT_E2E_NATIVE_RESULT"
+          verify_required_e2e fresco-e2e "$E2E_FRESCO_REQUIRED" "$FRESCO_E2E_RESULT"
+          verify_required_e2e fresco-e2e-native "$E2E_FRESCO_REQUIRED" "$FRESCO_E2E_NATIVE_RESULT"
           echo "quality gate passed"
 
   docs-preview-checks:
@@ -2423,6 +2560,75 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  fresco-e2e:
+    # Fresco runs on the runner, with the database and object storage of
+    # apps/fresco/e2e/docker-compose.yml; only the browsers run in the pinned
+    # Playwright image, because they alone draw the pictures.
+    needs: e2e-policy
+    if: ${{ !cancelled() && needs.e2e-policy.outputs.fresco == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      snapshot_failure: ${{ steps.snapshot_failure.outputs.detected }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/turbo-ci-setup
+      - name: Run visual E2E tests
+        # Pixel half only. The functional tests run in fresco-e2e-native.
+        run: ./apps/fresco/e2e/scripts/run.sh --grep @visual
+      - name: Classify snapshot-only failure
+        id: snapshot_failure
+        if: failure()
+        run: |
+          detected=$(node scripts/ci/playwright-snapshot-failure.mjs apps/fresco/e2e/test-results/results.json)
+          echo "snapshot-only failure: $detected"
+          echo "detected=$detected" >> "$GITHUB_OUTPUT"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fresco-playwright-report
+          path: apps/fresco/e2e/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+  fresco-e2e-native:
+    # The functional half of the Fresco suite. Firefox and WebKit run the specs
+    # about leaving a page with unsaved work, which depend on each browser's
+    # history.
+    needs: e2e-policy
+    if: ${{ !cancelled() && needs.e2e-policy.outputs.fresco == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Makes a picture that a test without the tag @visual takes fail here.
+      E2E_PIXEL_LANE: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/turbo-ci-setup
+      - uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium firefox webkit
+          package: '@codaco/architect'
+      - name: Build the app under test
+        run: pnpm exec turbo run build --filter=fresco
+        env:
+          SKIP_ENV_VALIDATION: 'true'
+      - name: Run functional E2E tests
+        run: pnpm --filter fresco run test:e2e:native
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fresco-playwright-report-native
+          path: apps/fresco/e2e/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
+
   regenerate-interview-snapshots:
     needs: [e2e-policy, interview-e2e]
     if: >-
@@ -2462,18 +2668,33 @@ jobs:
     with:
       suite: architect
 
+  regenerate-fresco-snapshots:
+    needs: [e2e-policy, fresco-e2e]
+    if: >-
+      ${{ always()
+      && needs.e2e-policy.outputs.release_ref != ''
+      && needs.fresco-e2e.result == 'failure'
+      && needs.fresco-e2e.outputs.snapshot_failure == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/regenerate-e2e-visual-snapshots.yml
+    with:
+      suite: fresco
+
   open-e2e-snapshot-update-pr:
     needs:
       - e2e-policy
       - regenerate-interview-snapshots
       - regenerate-interviewer-snapshots
       - regenerate-architect-snapshots
+      - regenerate-fresco-snapshots
     if: >-
       ${{ always()
       && needs.e2e-policy.outputs.release_ref != ''
       && (needs.regenerate-interview-snapshots.result == 'success'
       || needs.regenerate-interviewer-snapshots.result == 'success'
-      || needs.regenerate-architect-snapshots.result == 'success') }}
+      || needs.regenerate-architect-snapshots.result == 'success'
+      || needs.regenerate-fresco-snapshots.result == 'success') }}
     permissions:
       actions: write
       contents: write
@@ -2506,6 +2727,8 @@ jobs:
       - interviewer-e2e-native
       - architect-e2e
       - architect-e2e-native
+      - fresco-e2e
+      - fresco-e2e-native
     if: >-
       ${{ !cancelled()
       && needs.e2e-policy.result == 'success'
@@ -2526,13 +2749,14 @@ jobs:
       name: github-pages
       url: https://complexdatacollective.github.io/network-canvas-monorepo/
     env:
-      # The six suite-job results in one string, for the step guards below.
+      # The eight suite-job results in one string, for the step guards below.
       # Order matches the merge step's job list.
       SUITE_RESULTS: >-
-        ${{ format('{0} {1} {2} {3} {4} {5}',
+        ${{ format('{0} {1} {2} {3} {4} {5} {6} {7}',
         needs.interview-e2e.result, needs.interview-e2e-native.result,
         needs.interviewer-e2e.result, needs.interviewer-e2e-native.result,
-        needs.architect-e2e.result, needs.architect-e2e-native.result) }}
+        needs.architect-e2e.result, needs.architect-e2e-native.result,
+        needs.fresco-e2e.result, needs.fresco-e2e-native.result) }}
     steps:
       - id: meta
         env:
@@ -2678,6 +2902,8 @@ jobs:
           R_INTERVIEWER_NATIVE: ${{ needs.interviewer-e2e-native.result }}
           R_ARCHITECT_PIXEL: ${{ needs.architect-e2e.result }}
           R_ARCHITECT_NATIVE: ${{ needs.architect-e2e-native.result }}
+          R_FRESCO_PIXEL: ${{ needs.fresco-e2e.result }}
+          R_FRESCO_NATIVE: ${{ needs.fresco-e2e-native.result }}
         run: |
           mkdir -p merged
           if [ -d existing-pages ] && [ "$(ls -A existing-pages 2>/dev/null)" ]; then
@@ -2772,6 +2998,8 @@ jobs:
             } > "$architect_native_src/index.html"
           fi
           merge_report architect-e2e-native "$R_ARCHITECT_NATIVE" playwright-report-architect-native
+          merge_report fresco-e2e "$R_FRESCO_PIXEL" fresco-playwright-report
+          merge_report fresco-e2e-native "$R_FRESCO_NATIVE" fresco-playwright-report-native
           # Sweep orphaned reports AFTER merging: a directory whose slug
           # matches no live branch belongs to a deleted or merged branch (or
           # the legacy always-publish scheme, whose slugs carry no digest),
@@ -2787,7 +3015,8 @@ jobs:
           if [ -s "$RUNNER_TEMP/live-slugs.txt" ]; then
             for job_dir in merged/interview-e2e merged/interview-e2e-native \
               merged/interviewer-e2e merged/interviewer-e2e-native \
-              merged/architect-e2e merged/architect-e2e-native; do
+              merged/architect-e2e merged/architect-e2e-native \
+              merged/fresco-e2e merged/fresco-e2e-native; do
               [ -d "$job_dir" ] || continue
               for report_dir in "$job_dir"/*/; do
                 [ -d "$report_dir" ] || continue
@@ -2883,6 +3112,8 @@ jobs:
           R_INTERVIEWER_NATIVE: ${{ needs.interviewer-e2e-native.result }}
           R_ARCHITECT_PIXEL: ${{ needs.architect-e2e.result }}
           R_ARCHITECT_NATIVE: ${{ needs.architect-e2e-native.result }}
+          R_FRESCO_PIXEL: ${{ needs.fresco-e2e.result }}
+          R_FRESCO_NATIVE: ${{ needs.fresco-e2e-native.result }}
         with:
           script: |
             const marker = '<!-- network-canvas-e2e-status -->';
@@ -2898,6 +3129,8 @@ jobs:
               { name: 'interviewer-e2e-native', half: 'functional', suite: 'interviewer', result: process.env.R_INTERVIEWER_NATIVE },
               { name: 'architect-e2e', half: 'pixel', suite: 'architect', result: process.env.R_ARCHITECT_PIXEL },
               { name: 'architect-e2e-native', half: 'functional', suite: 'architect', result: process.env.R_ARCHITECT_NATIVE },
+              { name: 'fresco-e2e', half: 'pixel', suite: 'fresco', result: process.env.R_FRESCO_PIXEL },
+              { name: 'fresco-e2e-native', half: 'functional', suite: 'fresco', result: process.env.R_FRESCO_NATIVE },
             ];
 
             const statusCell = (result) =>
@@ -3012,6 +3245,8 @@ jobs:
         # `src` and every referenced file exists — guarding the swap before the
         # changesets/action publish below.
         run: node scripts/release/verify-publish-exports.mjs
+      - name: Check that the built packages work for a consumer
+        run: node scripts/release/check-built-packages.mjs
       - name: Hide separately gated product changesets from the normal release
         # Documentation, Website, and protocol review Worker changesets persist
         # until their own release PR consumes them. Normal-lane apps

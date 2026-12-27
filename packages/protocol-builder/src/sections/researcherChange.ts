@@ -3,10 +3,12 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import { stageDraftValue, useStageValue } from '../form/stageFormHooks.ts';
+import { useStageRestoreCount } from '../form/StageHistoryProvider.tsx';
 
 /**
  * Runs `onChange` when the RESEARCHER changes the value at `path`, and not
- * when the draft moves beneath the form.
+ * when the draft moves beneath the form, or when Undo or Redo puts the value
+ * back.
  *
  * Everything that resets on a value someone else owns needs this same
  * distinction, and needs it to be the same distinction: a stage resetting its
@@ -53,7 +55,8 @@ export function useOnResearcherChange(
   path: string | undefined,
   onChange: (value: unknown, previous: unknown) => void,
 ): void {
-  const { committedFields } = useStageEditorForm();
+  const { committedFields, storeApi } = useStageEditorForm();
+  const restores = useStageRestoreCount(storeApi);
   const value = useStageValue(path);
   // The same resolution `useStageValue` uses, and it has to be: the only thing
   // these two reads are for is being compared, and a path one of them reads as
@@ -91,6 +94,7 @@ export function useOnResearcherChange(
    * of that.
    */
   const awaitingReseedTo = useRef<{ value: unknown } | null>(null);
+  const seenRestores = useRef(restores);
 
   useEffect(() => {
     const previous = seen.current;
@@ -102,6 +106,14 @@ export function useOnResearcherChange(
       awaitingReseedTo.current = { value: committed };
     }
 
+    // Undo or Redo put the value back, along with everything that had been
+    // configured against it: the reading to compare the next choice with.
+    if (seenRestores.current !== restores) {
+      seenRestores.current = restores;
+      awaitingReseedTo.current = null;
+      return;
+    }
+
     // Nothing to compare against, or nothing moved.
     if (previous === null || isEqual(previous.value, value)) return;
 
@@ -110,5 +122,5 @@ export function useOnResearcherChange(
     if (expected !== null && isEqual(expected.value, value)) return;
 
     reset(value, previous.value);
-  }, [committed, value]);
+  }, [committed, restores, value]);
 }

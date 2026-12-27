@@ -5,8 +5,10 @@ import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { CodebookEditorHost } from '../codebook/__tests__/codebookEditorHost.tsx';
@@ -23,7 +25,6 @@ import { StageEditSession } from '../stageEdit.tsx';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
 import { renderStageEditor } from '../testing/renderStageEditor.tsx';
 import { StageEditorStoryHost } from '../testing/StageEditorStoryHost.tsx';
-import { testTypeId } from '../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 
@@ -140,7 +141,7 @@ describe('an editor opened in a dialog', () => {
   /**
    * Inside a dialog the variable editor writes NO heading of its own: the
    * dialog's title already says what the surface is, and a second heading
-   * repeating it is Josh's D2. So the alerts it raises count from the dialog's
+   * repeating it is Josh's D2. So its options section and the alerts it raises count from the dialog's
    * title, read from the enclosing statement rather than written out — a
    * hand-written level is only ever right in one of the places a reusable
    * editor is opened.
@@ -151,24 +152,26 @@ describe('an editor opened in a dialog', () => {
     render(
       <DialogWithAFooterSlot title="Create attribute">
         {(footerSlot) => (
-          <VariableEditor
-            openId="open-1"
-            mode="create"
-            subject={SUBJECT}
-            authoritativeDocument={personDocument()}
-            variableId="new-variable"
-            initialDraft={{
-              name: 'choice',
-              type: 'categorical',
-              options: [{ label: 'Yes', value: 'yes' }],
-            }}
-            protocolContext={EMPTY_CONTEXT}
-            chrome="dialog"
-            footerSlot={footerSlot}
-            onCancel={() => undefined}
-            onSubmitDocument={REFUSED}
-            onComplete={() => undefined}
-          />
+          <DialogProvider>
+            <VariableEditor
+              openId="open-1"
+              mode="create"
+              subject={SUBJECT}
+              authoritativeDocument={personDocument()}
+              variableId="new-variable"
+              initialDraft={{
+                name: 'choice',
+                type: 'categorical',
+                options: [{ label: 'Yes', value: 'yes' }],
+              }}
+              protocolContext={EMPTY_CONTEXT}
+              chrome="dialog"
+              footerSlot={footerSlot}
+              onCancel={() => undefined}
+              onSubmitDocument={REFUSED}
+              onComplete={() => undefined}
+            />
+          </DialogProvider>
         )}
       </DialogWithAFooterSlot>,
     );
@@ -179,6 +182,7 @@ describe('an editor opened in a dialog', () => {
     expect(headingLadder()).toEqual([
       'h2: Create attribute',
       'h3: Attribute not saved',
+      'h3: Options',
     ]);
     await expectHeadingOrder(2);
   });
@@ -192,22 +196,24 @@ describe('an editor opened in a dialog', () => {
     const user = userEvent.setup();
 
     render(
-      <VariableEditor
-        openId="open-1"
-        mode="create"
-        subject={SUBJECT}
-        authoritativeDocument={personDocument()}
-        variableId="new-variable"
-        initialDraft={{
-          name: 'choice',
-          type: 'categorical',
-          options: [{ label: 'Yes', value: 'yes' }],
-        }}
-        protocolContext={EMPTY_CONTEXT}
-        title="Define allowed values"
-        onSubmitDocument={REFUSED}
-        onComplete={() => undefined}
-      />,
+      <DialogProvider>
+        <VariableEditor
+          openId="open-1"
+          mode="create"
+          subject={SUBJECT}
+          authoritativeDocument={personDocument()}
+          variableId="new-variable"
+          initialDraft={{
+            name: 'choice',
+            type: 'categorical',
+            options: [{ label: 'Yes', value: 'yes' }],
+          }}
+          protocolContext={EMPTY_CONTEXT}
+          title="Define allowed values"
+          onSubmitDocument={REFUSED}
+          onComplete={() => undefined}
+        />
+      </DialogProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: 'Create attribute' }));
@@ -216,6 +222,7 @@ describe('an editor opened in a dialog', () => {
     expect(headingLadder()).toEqual([
       'h3: Define allowed values',
       'h4: Attribute not saved',
+      'h4: Options',
     ]);
   });
 
@@ -256,7 +263,7 @@ describe('an editor opened in a dialog', () => {
       'h3: Type identity',
       'h3: Node appearance',
       'h4: Map attribute to shape',
-      'h3: Custom label',
+      'h3: Label',
       'h3: Dynamic attributes',
     ]);
     await expectHeadingOrder(5);
@@ -305,12 +312,12 @@ describe('the stage editor shell', () => {
     );
     // The host answers the acquire over a promise, so the form is drawn a turn
     // after the story mounts.
-    await screen.findByRole('heading', { name: 'Content' });
+    await screen.findByRole('heading', { name: 'Configure content' });
 
     expect(headingLadder()).toEqual([
       'h1: Who you turn to',
       'h2: Stage name',
-      'h3: Content',
+      'h3: Configure content',
       // The page's own heading, written in the text the section edits. It is
       // an `h1` element, which is how it looks, and says its place below the
       // section as `aria-level`.
@@ -337,13 +344,13 @@ describe('the stage editor shell', () => {
         <EnclosingHeadingLevel level="h3">{editor}</EnclosingHeadingLevel>
       </div>,
     );
-    await screen.findByRole('heading', { name: 'Content' });
+    await screen.findByRole('heading', { name: 'Configure content' });
 
     expect(headingLadder()).toEqual([
       'h1: Interview',
       'h2: Who you turn to',
       'h3: Prompt configuration',
-      'h4: Content',
+      'h4: Configure content',
       'h1: Welcome',
     ]);
     expect(screen.getByRole('heading', { name: 'Welcome' })).toHaveAttribute(

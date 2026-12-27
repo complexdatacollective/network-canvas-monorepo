@@ -3,6 +3,10 @@ import { type Prisma } from '~/lib/db/generated/client';
 export const activityTypes = [
   'Protocol Installed',
   'Protocol Uninstalled',
+  'Protocol Created',
+  'Protocol Published',
+  'Protocol Version Made Live',
+  'Protocol Draft Discarded',
   'Participant(s) Added',
   'Participant(s) Removed',
   'Interview Started',

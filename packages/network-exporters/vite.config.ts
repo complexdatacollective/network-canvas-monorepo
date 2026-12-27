@@ -42,6 +42,7 @@ export default defineConfig({
         '@codaco/network-query/label-reading',
         '@codaco/protocol-validation',
         '@codaco/protocol-validation/edge-type-rules',
+        '@codaco/protocol-validation/exported-attributes',
         '@codaco/protocol-validation/label-reading',
         '@codaco/shared-consts',
         '@xmldom/xmldom',

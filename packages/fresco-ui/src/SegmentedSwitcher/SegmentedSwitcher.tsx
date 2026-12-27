@@ -45,14 +45,15 @@ export type SegmentedSwitcherProps<T extends string> = {
 
 // The outer track height is pinned to the matching Button height at each size
 // token (sm h-10=40, md h-12=48, lg h-16=64, xl h-20=80) via `trackHeightClass`
-// so the switcher lines up with Buttons exactly. The segments stretch to fill
+// so the switcher lines up with Buttons exactly. It is taller only where the
+// container is too narrow for the labels, which then take more lines. The segments stretch to fill
 // whatever inner height remains after the border + `p-1` padding, so they stay
 // concentric with the track regardless of the border width (see below).
 const trackHeightClass: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
-  sm: 'h-10',
-  md: 'h-12',
-  lg: 'h-16',
-  xl: 'h-20',
+  sm: 'min-h-10',
+  md: 'min-h-12',
+  lg: 'min-h-16',
+  xl: 'min-h-20',
 };
 
 const trackVariantClass: Record<'outline' | 'glass' | 'plain', string> = {
@@ -72,7 +73,7 @@ const trackVariantClass: Record<'outline' | 'glass' | 'plain', string> = {
 // size and border width instead of leaving a crescent gap at the rounded ends.
 const segmentVariants = cva({
   base: cx(
-    'font-heading relative z-1 inline-flex items-center justify-center rounded-full font-extrabold uppercase transition-colors',
+    'font-heading relative z-1 inline-flex items-center justify-center rounded-full py-1 font-extrabold text-balance uppercase transition-colors',
     'disabled:cursor-not-allowed disabled:opacity-40',
   ),
   variants: {
@@ -132,7 +133,7 @@ export default function SegmentedSwitcher<T extends string>({
         layoutRoot
         layoutDependency={value}
         className={cx(
-          'publish-colors relative isolate inline-flex items-stretch rounded-full p-1',
+          'publish-colors relative isolate inline-flex max-w-full items-stretch rounded-full p-1',
           trackVariantClass[variant],
           trackHeightClass[size],
           className,
@@ -180,7 +181,7 @@ export default function SegmentedSwitcher<T extends string>({
                 style={{ gridRow: 1, gridColumn: index + 1 }}
                 className={cx(
                   segmentVariants({ size }),
-                  active ? 'text-primary-contrast' : 'text-text/80',
+                  active ? 'text-primary-contrast' : 'text-current/80',
                 )}
               >
                 {Icon ? (
@@ -189,7 +190,7 @@ export default function SegmentedSwitcher<T extends string>({
                     className={cx('stroke-[3px]', iconSizeClass[size])}
                   />
                 ) : null}
-                <span>{option.label}</span>
+                <span className="leading-tight">{option.label}</span>
               </Toggle>
             );
           })}

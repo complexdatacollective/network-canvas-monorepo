@@ -91,7 +91,7 @@ const INFORMATION = sectionId({
   stageId: fixtureStageId('information-1'),
 });
 
-const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
+const isLabel = Schema.is(Schema.String);
 
 const WRITER = {
   sessionId: 'writer-session',
@@ -123,7 +123,7 @@ describe('the protocol channel resuming', () => {
             event.document === undefined
               ? undefined
               : Redacted.value(event.document).label;
-          if (isEnglishLabel(label)) labels.push(label['en-US']);
+          if (isLabel(label)) labels.push(label);
         }
       },
       controller.signal,
@@ -142,7 +142,7 @@ describe('the protocol channel resuming', () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { 'en-US': label },
+          label,
         }),
         revision: held.revision,
       });

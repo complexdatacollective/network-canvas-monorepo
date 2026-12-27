@@ -44,9 +44,6 @@ type Written = Readonly<{ options: unknown; parameters: unknown }>;
  * codebook change made in a stage editor, it is kept with the stage until the
  * stage is saved (Save stage writes it, Cancel throws it away).
  *
- * The one writer of both popups of a field (its settings and its input
- * control's popup), in place of a dialog with its own Save.
- *
  * The controls work on a draft of their own, seeded from the attribute as it
  * is when the popup opens. A value that the controls refuse, such as an
  * option that has a label and no value yet, stays on the screen and is not
@@ -60,7 +57,7 @@ type Written = Readonly<{ options: unknown; parameters: unknown }>;
  * than over the values that they replaced.
  *
  * A change that the codebook refuses, such as removing an option that a
- * Minimum selection rule needs, also stays on the screen, with the refusal
+ * Minimum number selected rule needs, also stays on the screen, with the refusal
  * under it. It is written again each time the attribute changes while the
  * refusal is shown, so that the change goes through once the cause is
  * settled (the minimum made smaller in the validation section of the same
@@ -201,7 +198,15 @@ function DraftWriter({
         Reflect.get(variable, 'parameters'),
       ),
     };
-    if (isEqual(draft, lastWritten.current)) return;
+    if (isEqual(draft, lastWritten.current)) {
+      // The change that was refused has been taken back, by Cancel or by
+      // hand, so there is nothing left to refuse or to write again.
+      if (refusedWith.current !== undefined) {
+        refusedWith.current = undefined;
+        onRefusal(undefined);
+      }
+      return;
+    }
     lastWritten.current = draft;
     const writing = {
       component,

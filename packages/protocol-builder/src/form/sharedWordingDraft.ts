@@ -6,20 +6,17 @@ import type {
   FieldValue,
 } from '@codaco/fresco-ui/form/store/types';
 import { suppliedInterfaceText } from '@codaco/interview/supplied-wording';
+import { isLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   findSiteMessageProblem,
   interfaceTextContextualValues,
   type InterfaceTextUpdate,
   interfaceTextValueContext,
-  lacksDefaultLanguageText,
   type LocalizedString,
   sharedStageInterfaceTextUsed,
 } from '@codaco/protocol-validation';
 
-import {
-  isLocalizedString,
-  type ProtocolLocalization,
-} from '../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../localization/localizedText.ts';
 import type { ProtocolBuilderProtocolContext } from '../protocol-context.ts';
 import {
   SHARED_WORDING_PATH,
@@ -27,6 +24,7 @@ import {
   type StageFormDraft,
   type StageIdentity,
 } from '../stageDocument.ts';
+import { lacksDefaultLanguageWording } from './defaultLanguageText.ts';
 import { safeFieldPath } from './documentFromSubmission.ts';
 import type { SectionValidationIssue } from './outlineStore.ts';
 import { REQUIRED } from './requiredField.ts';
@@ -210,7 +208,8 @@ export function pendingSharedWording(
  * Why a shared word cannot be saved as it reads, or undefined when it can:
  * every one needs words in the protocol's default language, and each
  * translation may show only what interface text can show (its own
- * contextual attributes and the interview attributes), and must show the
+ * contextual attributes, and the contextual and dynamic attributes of the
+ * interview, which are read from `codebook`), and must show the
  * contextual attributes that its wording requires (`findSiteMessageProblem`).
  * The rule every shared word a stage save writes is held to.
  */
@@ -219,10 +218,12 @@ function sharedWordingProblem(
   key: string,
   value: LocalizedString,
   defaultLocale: string,
+  codebook: unknown,
 ): string | undefined {
-  if (lacksDefaultLanguageText(value, defaultLocale)) return REQUIRED;
+  if (lacksDefaultLanguageWording(value, defaultLocale)) return REQUIRED;
   const context = interfaceTextValueContext(
     interfaceTextContextualValues(group, key),
+    codebook,
   );
   for (const [locale, message] of Object.entries(value)) {
     const problem = findSiteMessageProblem(message, context, locale);
@@ -246,13 +247,20 @@ export function sharedWordingValidation(
   key: string,
   held: LocalizedString | undefined,
   defaultLocale: string,
+  codebook: unknown,
 ): CustomFieldValidation {
   return {
     schema: z.unknown().check(
       z.superRefine((value, ctx) => {
         if (!isLocalizedString(value)) return;
         if (held !== undefined && isEqual(value, held)) return;
-        const problem = sharedWordingProblem(group, key, value, defaultLocale);
+        const problem = sharedWordingProblem(
+          group,
+          key,
+          value,
+          defaultLocale,
+          codebook,
+        );
         if (problem !== undefined) {
           ctx.addIssue({ code: 'custom', input: value, message: problem });
         }
@@ -269,9 +277,16 @@ export function sharedWordingValidation(
 export function sharedWordingIssues(
   updates: readonly InterfaceTextUpdate[],
   defaultLocale: string,
+  codebook: unknown,
 ): SectionValidationIssue[] {
   return updates.flatMap(({ group, key, value }) => {
-    const problem = sharedWordingProblem(group, key, value, defaultLocale);
+    const problem = sharedWordingProblem(
+      group,
+      key,
+      value,
+      defaultLocale,
+      codebook,
+    );
     return problem === undefined
       ? []
       : [
@@ -279,7 +294,10 @@ export function sharedWordingIssues(
             path: [SHARED_WORDING_PATH, group, key],
             code: 'custom',
             message: problem,
-            absent: false,
+            // Wording with no text in the default language is not yet
+            // answered, so, like any field left empty, it is said only once
+            // the researcher tries to save.
+            absent: problem === REQUIRED,
           },
         ];
   });

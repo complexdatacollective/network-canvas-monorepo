@@ -1,53 +1,34 @@
-import { configureStore } from '@reduxjs/toolkit';
+import { Toast } from '@base-ui/react/toast';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useMemo } from 'react';
 import { Provider } from 'react-redux';
-import { expect, vi } from 'vitest';
 import { Router, useLocation } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import { ToolbarGroup } from '@codaco/fresco-ui/SegmentedToolbar';
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import {
-  ActionToolbarProvider,
-  useActionToolbar,
-} from '~/components/ProjectNav/ActionToolbar';
-import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
-import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import { rootReducer } from '~/ducks/modules/root';
-import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
+} from '@codaco/protocol-builder-core/review/contract';
 import {
   makeFinding,
-  makeProtocol,
   op,
   WELCOME_STAGE_ID,
   NAMES_STAGE_ID,
   NAMES_PROMPT_ID,
   PERSON,
-} from '~/protocolReview/__tests__/fixtures';
-import type { ReviewOutcome } from '~/protocolReview/reviewClient';
-import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import {
+  ActionToolbarProvider,
+  useActionToolbar,
+} from '~/components/ProjectNav/ActionToolbar';
+import type { ProjectActionsMode } from '~/components/ProjectNav/ProjectActions';
+import type { ReviewStore } from '~/ducks/modules/__tests__/protocolReviewStore';
+import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
 import { useReviewProtocolToolbarAction } from '../ReviewProtocolAction';
-
-export const makeStore = () => {
-  const store = configureStore({
-    reducer: rootReducer,
-    middleware: (getDefaultMiddleware) =>
-      getDefaultMiddleware({ serializableCheck: false }),
-  });
-  keepProtocolReviewOnActiveProtocol(store);
-  return store;
-};
-
-export type TestStore = ReturnType<typeof makeStore>;
 
 /**
  * Four problems, in the service's order (most serious first): a wording fix
@@ -73,7 +54,7 @@ const FINDINGS: Finding[] = [
   ),
   makeFinding(
     'title',
-    [op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study')],
+    [op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to our study')],
     {
       stageId: WELCOME_STAGE_ID,
       severity: 'worth_fixing',
@@ -114,24 +95,6 @@ export const gatedOutcome = () => {
   return { promise, release };
 };
 
-let protocolCounter = 0;
-
-/** Opens `protocol` under a fresh library id, owned by this tab. */
-export const openProtocol = async (
-  store: TestStore,
-  protocol: CurrentProtocol = makeProtocol(),
-) => {
-  protocolCounter += 1;
-  const id = `review-ui-${protocolCounter}`;
-  store.dispatch(setProtocolLockState('owned'));
-  store.dispatch(setActiveProtocolId(id));
-  store.dispatch(setActiveProtocol(protocol));
-  await vi.waitFor(() => {
-    expect(store.getState().protocolReview.record?.protocolId).toBe(id);
-  });
-  return id;
-};
-
 const LocationProbe = () => {
   const [location] = useLocation();
   return <output data-testid="location">{location}</output>;
@@ -145,18 +108,7 @@ const Toolbar = ({
   mode: ProjectActionsMode;
 }) => {
   const action = useReviewProtocolToolbarAction(location, mode);
-  const props = useMemo(
-    () => ({
-      children: action ? (
-        <ToolbarGroup key="review" aria-label="Review">
-          {action}
-        </ToolbarGroup>
-      ) : (
-        []
-      ),
-    }),
-    [action],
-  );
+  const props = useMemo(() => ({ actions: action }), [action]);
   useActionToolbar(props);
   return null;
 };
@@ -166,7 +118,7 @@ const Toolbar = ({
  * provider, a router at `path` and a readout of where the router is.
  */
 export const renderToolbar = (
-  store: TestStore,
+  store: ReviewStore,
   {
     path = '/protocol',
     mode = 'authoring',
@@ -178,11 +130,13 @@ export const renderToolbar = (
       <ArchitectI18nProvider>
         <Router hook={memoryLocation({ path }).hook}>
           <DialogProvider>
-            <ActionToolbarProvider>
-              <Toolbar location={path} mode={mode} />
-              <LocationProbe />
-              {children}
-            </ActionToolbarProvider>
+            <Toast.Provider>
+              <ActionToolbarProvider>
+                <Toolbar location={path} mode={mode} />
+                <LocationProbe />
+                {children}
+              </ActionToolbarProvider>
+            </Toast.Provider>
           </DialogProvider>
         </Router>
       </ArchitectI18nProvider>

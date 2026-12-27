@@ -1,32 +1,48 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  asEntityAttributeReference,
   type Codebook,
+  type Condition,
   DEFAULT_NODE_LABEL,
   dynamicValueNameFor,
   type LocalizedString,
   optionCaseKey,
+  type ValuesCodebook,
+  type ValuesOwner,
   type Variable,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 
+import { buildConnectivityIndex } from '../connectivity.ts';
 import {
   attributesLabelMayShow,
   evaluateNodeLabel,
+  labelConditionsMet,
   labelPlan,
 } from '../label.ts';
 import { createNetworkIndex } from '../networkIndex.ts';
+import { createValueCache } from '../valueCache.ts';
 import {
-  attributeName,
-  type DefaultLabelProtocol,
+  COUNT,
+  countingOwner,
   formattersIn,
-  functionName,
+  SIZE,
   testId,
   testTypeId,
   testVariableId,
 } from './textFixtures.ts';
 
 const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
+const KNOWS = testTypeId('knows');
 const NAME = testVariableId('name');
 const LABEL = testVariableId('label');
 const ALIAS = testVariableId('alias');
@@ -52,25 +68,34 @@ const VARIABLES = {
 } as Record<string, Variable>;
 
 const node = {
-  alias: attributeName(ALIAS, 'node'),
-  age: attributeName(AGE, 'node'),
-  closeness: attributeName(CLOSENESS, 'node'),
+  alias: attributeName('node', ALIAS),
+  age: attributeName('node', AGE),
+  closeness: attributeName('node', CLOSENESS),
 };
 
-const conditionName = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
+/** Network Canvas's wording of the starting Label, in English and French. */
+const STARTING_WORDING = {
+  en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}',
+  fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
+};
 
-const dynamicName = (id: string) =>
-  dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id });
-
-/** A node type with the default Label, and anything else in `extra`. */
-const personType = (extra: Record<string, unknown> = {}) => ({
-  ...withDefaultNodeLabel({
-    name: 'Person',
-    color: 'node-color-seq-1',
-    shape: { default: 'circle' },
-    variables: VARIABLES,
-  }),
+/**
+ * A node type with the starting Label (in English, unless `wording` gives
+ * it in other languages too), and anything else in `extra`.
+ */
+const personType = (
+  extra: Record<string, unknown> = {},
+  wording: Readonly<Record<string, string>> = { en: STARTING_WORDING.en },
+) => ({
+  ...withDefaultNodeLabel(
+    {
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: VARIABLES,
+    },
+    wording,
+  ),
   ...extra,
 });
 
@@ -96,22 +121,21 @@ const labelOf = (
     codebook: codebookWith(definition),
     locale: 'en',
     formatters: formattersIn(),
-    network: createNetworkIndex(nodes),
+    networkIndex: createNetworkIndex(nodes),
     ...extra,
   });
 
-/** The default Label of a node, read in `locale` for `protocol`. */
-const defaultLabelIn = (
+/** The starting Label of a node, in English and French, read in `locale`. */
+const startingLabelIn = (
   locale: string,
-  protocol: DefaultLabelProtocol,
   attributes: Record<string, unknown> = {},
 ) =>
-  labelOf(attributes, personType(), {
+  labelOf(attributes, personType({}, STARTING_WORDING), {
     locale,
-    formatters: formattersIn(locale, protocol),
+    formatters: formattersIn(locale),
   }).text;
 
-describe('evaluateNodeLabel, with the default Label', () => {
+describe('evaluateNodeLabel, with the starting Label', () => {
   it('shows a name, then a label, then the node’s number', () => {
     expect(labelOf({ [NAME]: 'Ada', [LABEL]: 'A' }).text).toBe('Ada');
     expect(labelOf({ [LABEL]: 'The lab' }).text).toBe('The lab');
@@ -120,7 +144,7 @@ describe('evaluateNodeLabel, with the default Label', () => {
 
   describe('finds a name in any text attribute whose name contains "name", ignoring case', () => {
     const FOUND = testVariableId('found');
-    /** The default Label of a node whose only attribute is `variable`, answered "Li". */
+    /** The starting Label of a node whose only attribute is `variable`, answered "Li". */
     const labelWith = (variable: Variable) =>
       labelOf(
         { [FOUND]: 'Li' },
@@ -182,44 +206,9 @@ describe('evaluateNodeLabel, with the default Label', () => {
     });
   });
 
-  it('is worded as Network Canvas supplies it in the interview language', () => {
-    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
-    expect(defaultLabelIn('fr', { localization })).toBe('Nœud 2');
-    expect(defaultLabelIn('fr', { localization }, { [NAME]: 'Ada' })).toBe(
-      'Ada',
-    );
-  });
-
-  it('is worded as the protocol rewords it', () => {
-    const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
-    const interfaceText = {
-      messages: {
-        defaultNodeLabel: {
-          en: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-        },
-      },
-    };
-    expect(defaultLabelIn('en', { localization, interfaceText })).toBe(
-      'Person 2',
-    );
-    // French is still Network Canvas's own.
-    expect(defaultLabelIn('fr', { localization, interfaceText })).toBe(
-      'Nœud 2',
-    );
-  });
-
-  it('is worded in the fallback language where Network Canvas supplies none', () => {
-    const localization = {
-      defaultLocale: 'hu',
-      locales: ['hu'],
-      fallbackLocale: 'fr',
-    };
-    expect(defaultLabelIn('hu', { localization })).toBe('Nœud 2');
-    expect(
-      defaultLabelIn('hu', {
-        localization: { ...localization, fallbackLocale: undefined },
-      }),
-    ).toBe('');
+  it('is shown in the interview language', () => {
+    expect(startingLabelIn('fr')).toBe('Nœud 2');
+    expect(startingLabelIn('fr', { [NAME]: 'Ada' })).toBe('Ada');
   });
 
   it('numbers a roster item that is not added yet by the number it is given', () => {
@@ -247,13 +236,6 @@ describe('evaluateNodeLabel, with the default Label', () => {
     expect(outsideTheNetwork({ [ALIAS]: 'Ace' })).toBe('');
   });
 
-  it('labels a node of a type without a Label as the default Label would', () => {
-    const { label, ...withoutLabel } = personType();
-    expect(label).toBe('default');
-    expect(labelOf({ [NAME]: 'Ada' }, withoutLabel).text).toBe('Ada');
-    expect(labelOf({}, withoutLabel).text).toBe('Node 2');
-  });
-
   it('shows an encrypted name as the encrypted wording until it is decrypted', () => {
     const locked = labelOf({ [NAME]: [1, 2, 3] }, personType(), {
       readAttribute: (_role, variableId) =>
@@ -264,7 +246,7 @@ describe('evaluateNodeLabel, with the default Label', () => {
     expect(locked).toEqual({
       text: 'Encrypted',
       showsEncrypted: true,
-      waitingFor: [{ variableId: NAME }],
+      waitingFor: [NAME],
     });
     const open = labelOf({ [NAME]: [1, 2, 3] }, personType(), {
       readAttribute: (_role, variableId) =>
@@ -283,13 +265,14 @@ describe('evaluateNodeLabel, with the default Label', () => {
     ).toEqual({ text: 'Node 2', showsEncrypted: false, waitingFor: [] });
   });
 
-  it('shows nothing where the default Label has no wording', () => {
+  it('shows nothing for a node of a type without a Label', () => {
+    const { label: _label, ...withoutLabel } = personType();
     expect(
       evaluateNodeLabel({
-        node: { type: PERSON, attributes: {} },
-        codebook: codebookWith(personType()),
+        node: { type: PERSON, attributes: { [NAME]: 'Ada' } },
+        codebook: codebookWith(withoutLabel),
         locale: 'en',
-        formatters: { ...formattersIn(), defaultNodeLabel: () => undefined },
+        formatters: formattersIn(),
         nodeNumber: 5,
       }).text,
     ).toBe('');
@@ -299,7 +282,6 @@ describe('evaluateNodeLabel, with the default Label', () => {
 describe('evaluateNodeLabel, with a researcher’s Label', () => {
   const HAS_ALIAS = testId('condition has an alias');
   const HAS_NUMBER_TWO = testId('condition node number is two');
-  const NUMBER = testId('function node number');
   const conditions = {
     [HAS_ALIAS]: {
       about: 'node',
@@ -315,21 +297,20 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
       about: 'node',
       rules: [
         {
-          type: 'function',
+          type: 'contextual',
           id: testId('rule node number is two'),
-          options: { function: NUMBER, operator: 'EXACTLY', value: 2 },
+          options: { attribute: 'node_number', operator: 'EXACTLY', value: 2 },
         },
       ],
     },
   };
-  const functions = { [NUMBER]: { function: 'nodeNumber', about: 'node' } };
 
   it('chooses its words by If…, else if… and otherwise', () => {
     const definition = customType(
       {
         en: `{${conditionName(HAS_NUMBER_TWO)}, select, true {Second} other {{${conditionName(HAS_ALIAS)}, select, true {*{${node.alias}}*} other {Someone}}}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     // Node b is the second node in the network, and node a the first.
     const first = (attributes: Record<string, unknown>) => ({
@@ -361,12 +342,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   });
 
   it('chooses its words by Singular or plural, of a number attribute and of Node number', () => {
-    const definition = customType(
-      {
-        en: `{${node.age}, select, missing {} other {{${node.age}, plural, one {# year} other {# years}}}} · {${functionName(NUMBER)}, plural, one {first} other {number #}}`,
-      },
-      { functions },
-    );
+    const definition = customType({
+      en: `{${node.age}, select, missing {} other {{${node.age}, plural, one {# year} other {# years}}}} · {node_number, plural, one {first} other {number #}}`,
+    });
     expect(labelOf({ [AGE]: 1 }, definition).text).toBe('1 year · number 2');
     expect(labelOf({ [AGE]: 30 }, definition, { nodeNumber: 1 }).text).toBe(
       '30 years · first',
@@ -406,9 +384,9 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
   it('waits for an encrypted answer only where the words it chooses show it', () => {
     const definition = customType(
       {
-        en: `{${conditionName(HAS_ALIAS)}, select, true {{${node.alias}}} other {{${functionName(NUMBER)}}}}`,
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{${node.alias}}} other {{node_number}}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     const encryptedAlias = (_role: 'node', variableId: string) =>
       variableId === ALIAS
@@ -421,112 +399,359 @@ describe('evaluateNodeLabel, with a researcher’s Label', () => {
     ).toEqual({
       text: 'Encrypted',
       showsEncrypted: true,
-      waitingFor: [{ variableId: ALIAS }],
+      waitingFor: [ALIAS],
     });
     const byNumber = customType(
       {
-        en: `{${conditionName(HAS_ALIAS)}, select, true {{${functionName(NUMBER)}}} other {?}}`,
+        en: `{${conditionName(HAS_ALIAS)}, select, true {{node_number}} other {?}}`,
       },
-      { conditions, functions },
+      { conditions },
     );
     expect(
       labelOf({ [ALIAS]: [1, 2] }, byNumber, { readAttribute: encryptedAlias }),
     ).toEqual({ text: '2', showsEncrypted: false, waitingFor: [] });
   });
 
-  it('shows the dynamic attributes it contains, and stops where one shows itself', () => {
-    const TITLE = testId('dynamic title');
+  it('shows the dynamic attributes of its node type and of the interview, and nothing of one that reads itself', () => {
+    const SHORT = testId('dynamic short');
     const LOOP = testId('dynamic loop');
-    const FULL = testId('dynamic full');
+    const LETTERS = testId('function letters');
     const definition = customType(
-      { en: `**{${dynamicName(FULL)}}** {${dynamicName(LOOP)}}` },
       {
-        dynamicAttributes: {
-          [TITLE]: { name: 'title', text: { en: `Dr {${node.alias}}` } },
-          [FULL]: { name: 'full', text: { en: `{${dynamicName(TITLE)}} 🌟` } },
-          [LOOP]: { name: 'loop', text: { en: `and {${dynamicName(LOOP)}}` } },
-        },
+        en: `**{${dynamicAttributeName('node', SHORT)}}**{${dynamicAttributeName('node', LOOP)}} of {${interviewDynamicAttributeName(SIZE)}}`,
       },
-    );
-    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('Dr Ace 🌟 and');
-  });
-
-  it('shows nothing of a dynamic attribute that shows the Label back', () => {
-    const ECHO = testId('dynamic echo');
-    const definition = customType(
-      { en: `[{${dynamicName(ECHO)}}]` },
       {
+        functions: {
+          [LETTERS]: {
+            function: 'firstLetters',
+            from: { value: node.alias },
+            count: { number: 2 },
+          },
+        },
         dynamicAttributes: {
-          [ECHO]: {
-            name: 'echo',
-            text: {
-              en: `echo {${dynamicValueNameFor({ kind: 'label', role: 'node' })}}`,
-            },
+          [SHORT]: {
+            name: 'short',
+            type: 'text',
+            value: { value: functionName(LETTERS) },
+          },
+          [LOOP]: {
+            name: 'loop',
+            type: 'text',
+            value: { value: dynamicAttributeName('node', LOOP) },
           },
         },
       },
     );
-    expect(labelOf({}, definition).text).toBe('[echo]');
+    const codebook = {
+      ...codebookWith(definition),
+      interview: countingOwner(PERSON),
+    } as Codebook;
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition, { codebook }).text).toBe(
+      'Ac of 2',
+    );
+  });
+
+  it('works out a value of the interview once for all the Labels that share a cache', () => {
+    const definition = customType({
+      en: `{${interviewDynamicAttributeName(SIZE)}}`,
+    });
+    const codebook: ValuesCodebook = {
+      ...codebookWith(definition),
+      interview: countingOwner(PERSON),
+    };
+    const index = createNetworkIndex(nodes);
+    const countOf = vi.fn(index.countOf);
+    const shared = {
+      codebook,
+      networkIndex: { ...index, countOf },
+      values: createValueCache(),
+    };
+    expect(labelOf({}, definition, shared).text).toBe('2');
+    expect(labelOf({}, definition, shared).text).toBe('2');
+    expect(countOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows today’s date as it is given', () => {
+    const definition = customType({ en: '{today}' });
+    expect(labelOf({}, definition, { today: '2025-01-02' }).text).toBe(
+      'January 2, 2025',
+    );
+  });
+
+  it('shows no Label inside a Label', () => {
+    const nodeLabel = dynamicValueNameFor({ kind: 'label', role: 'node' });
+    const definition = customType({ en: `[{${nodeLabel}}|{${node.alias}}]` });
+    expect(labelOf({ [ALIAS]: 'Ace' }, definition).text).toBe('[|Ace]');
   });
 });
 
 describe('labelPlan', () => {
-  it('says what the default Label reads', () => {
-    const plan = labelPlan(personType());
-    expect(plan.conditions).toEqual(Object.keys(DEFAULT_NODE_LABEL.conditions));
-    expect(plan.functions.toSorted()).toEqual(
-      Object.keys(DEFAULT_NODE_LABEL.functions).toSorted(),
-    );
-    expect(plan).toMatchObject({
+  /** The plan of the Label of `definition`, in a codebook with `others`. */
+  const planOf = (
+    definition: ValuesOwner,
+    others: Omit<ValuesCodebook, 'node'> = {},
+  ) => labelPlan({ node: { [PERSON]: definition }, ...others }, PERSON);
+
+  it('says what the starting Label reads', () => {
+    expect(planOf(personType())).toEqual({
+      conditions: Object.keys(DEFAULT_NODE_LABEL.conditions),
+      countedTypes: [],
+      countedEdgeTypes: [],
       readsEdges: false,
       // Through Node number.
       readsNodeOrder: true,
-      readsCounts: false,
     });
   });
 
   it('says what a Label reads through its functions and dynamic attributes', () => {
-    const COUNT = testId('count');
     const LETTERS = testId('letters');
     const SHORT = testId('dynamic short');
-    const plan = labelPlan(
-      customType(
-        { en: 'Someone', fr: `{${dynamicName(SHORT)}}` },
-        {
-          dynamicAttributes: {
-            [SHORT]: {
-              name: 'short',
-              text: { fr: `{${functionName(LETTERS)}}` },
+    expect(
+      planOf(
+        customType(
+          { en: 'Someone', fr: `{${dynamicAttributeName('node', SHORT)}}` },
+          {
+            dynamicAttributes: {
+              [SHORT]: {
+                name: 'short',
+                type: 'text',
+                value: { value: functionName(LETTERS) },
+              },
+            },
+            conditions: {},
+            functions: {
+              [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
+              [LETTERS]: {
+                function: 'firstLetters',
+                from: { value: node.alias },
+                count: { value: functionName(COUNT) },
+              },
             },
           },
-          functions: {
-            [COUNT]: { function: 'numberOfNodes', nodeType: PERSON },
-            [LETTERS]: {
-              function: 'firstLetters',
-              from: { value: functionName(COUNT) },
-              count: { number: 1 },
-            },
-          },
-        },
+        ),
       ),
-    );
-    expect(plan).toMatchObject({
+    ).toEqual({
       conditions: [],
-      functions: [LETTERS, COUNT],
+      countedTypes: [PERSON],
+      countedEdgeTypes: [],
       readsEdges: false,
       readsNodeOrder: false,
-      readsCounts: true,
     });
   });
 
-  it('is worked out once for a node type', () => {
-    const definition = personType();
-    expect(labelPlan(definition)).toBe(labelPlan(definition));
+  it('counts the types that a dynamic attribute of the interview counts, and lists only the node type’s own conditions', () => {
+    const LARGE = testId('condition large');
+    const IS_LARGE = testId('dynamic is large');
+    const definition = customType({
+      en: `{${interviewDynamicAttributeName(IS_LARGE)}}`,
+    });
+    expect(
+      planOf(definition, {
+        interview: {
+          functions: countingOwner(PLACE).functions,
+          conditions: {
+            [LARGE]: {
+              rules: [
+                {
+                  type: 'function',
+                  id: testId('rule large'),
+                  options: {
+                    function: COUNT,
+                    operator: 'GREATER_THAN',
+                    value: 3,
+                  },
+                },
+              ],
+            },
+          },
+          dynamicAttributes: {
+            [IS_LARGE]: {
+              name: 'is large',
+              type: 'boolean',
+              conditionId: LARGE,
+            },
+          },
+        },
+      }),
+    ).toEqual({
+      conditions: [],
+      countedTypes: [PLACE],
+      countedEdgeTypes: [],
+      readsEdges: false,
+      readsNodeOrder: false,
+    });
+  });
+
+  it('follows a rule about a dynamic attribute of the node type and of an edge type', () => {
+    const CHOSEN = testId('condition chosen');
+    const planWithRule = (rule: Condition['rules'][number]) =>
+      planOf(
+        customType(
+          {
+            en: `{${conditionName(CHOSEN)}, select, true {One} other {Other}}`,
+          },
+          {
+            ...countingOwner(PLACE),
+            conditions: { [CHOSEN]: { about: 'node', rules: [rule] } },
+          },
+        ),
+        { edge: { [KNOWS]: countingOwner(PLACE) } },
+      );
+    const options = {
+      attribute: asEntityAttributeReference(SIZE),
+      operator: 'GREATER_THAN',
+      value: 3,
+    } as const;
+    expect(
+      planWithRule({
+        type: 'node',
+        id: testId('rule node'),
+        options: { ...options, type: PERSON },
+      }),
+    ).toEqual({
+      conditions: [CHOSEN],
+      countedTypes: [PLACE],
+      countedEdgeTypes: [],
+      readsEdges: false,
+      readsNodeOrder: false,
+    });
+    expect(
+      planWithRule({
+        type: 'edge',
+        id: testId('rule edge'),
+        options: { ...options, type: KNOWS },
+      }),
+    ).toEqual({
+      conditions: [CHOSEN],
+      countedTypes: [PLACE],
+      countedEdgeTypes: [],
+      readsEdges: true,
+      readsNodeOrder: false,
+    });
+  });
+
+  it('names each edge type whose edges a Label counts, and every type as undefined', () => {
+    const KNOWN = testId('function people known');
+    const ALL = testId('function all edges');
+    const NEXT = testId('function one more than all edges');
+    const KNOWN_ATTRIBUTE = testId('dynamic known');
+    expect(
+      planOf(
+        customType(
+          {
+            en: `{${dynamicAttributeName('node', KNOWN_ATTRIBUTE)}} {${functionName(KNOWN)}} {${functionName(NEXT)}}`,
+          },
+          {
+            conditions: {},
+            functions: {
+              [KNOWN]: {
+                function: 'numberOfEdges',
+                about: 'node',
+                edgeType: KNOWS,
+              },
+              [ALL]: { function: 'numberOfEdges', about: 'node' },
+              [NEXT]: {
+                function: 'add',
+                values: [{ value: functionName(ALL) }, { number: 1 }],
+              },
+            },
+            dynamicAttributes: {
+              [KNOWN_ATTRIBUTE]: {
+                name: 'known',
+                type: 'number',
+                value: { value: functionName(KNOWN) },
+              },
+            },
+          },
+        ),
+      ),
+    ).toEqual({
+      conditions: [],
+      countedTypes: [],
+      countedEdgeTypes: [KNOWS, undefined],
+      readsEdges: true,
+      readsNodeOrder: false,
+    });
+  });
+
+  it('is worked out once for a node type of a codebook, and reads nothing for a type that it does not have', () => {
+    const codebook = { node: { [PERSON]: personType() } };
+    expect(labelPlan(codebook, PERSON)).toBe(labelPlan(codebook, PERSON));
+    expect(labelPlan(codebook, PLACE)).toEqual({
+      conditions: [],
+      countedTypes: [],
+      countedEdgeTypes: [],
+      readsEdges: false,
+      readsNodeOrder: false,
+    });
+  });
+});
+
+describe('labelConditionsMet', () => {
+  it('judges the conditions that a Label reads on its node, each in its place', () => {
+    const KNOWN = testId('condition known');
+    const NAMED = testId('condition named');
+    const conditions: Record<string, Condition> = {
+      [KNOWN]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'edge',
+            id: testId('rule known'),
+            options: { type: KNOWS, operator: 'EXISTS' },
+          },
+        ],
+      },
+      [NAMED]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'node',
+            id: testId('rule named'),
+            options: {
+              type: PERSON,
+              attribute: asEntityAttributeReference(NAME),
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+    };
+    const codebook = codebookWith(
+      customType(
+        {
+          en: `{${conditionName(KNOWN)}, select, true {known} other {}}{${conditionName(NAMED)}, select, true {named} other {}}`,
+        },
+        { conditions },
+      ),
+    );
+    const connectivity = buildConnectivityIndex(nodes, [
+      { _uid: 'e', type: KNOWS, from: 'b', to: 'b', attributes: {} },
+    ]);
+    const metOn = (_uid: string, attributes: Record<string, unknown>) =>
+      labelConditionsMet({
+        node: { _uid, type: PERSON, attributes },
+        codebook,
+        connectivity,
+      });
+    expect(metOn('b', {})).toEqual([true, false]);
+    expect(metOn('a', { [NAME]: 'Ada' })).toEqual([false, true]);
+    // An answer that is stored encrypted is an answer.
+    expect(metOn('a', { [NAME]: [1, 2] })).toEqual([false, true]);
+  });
+
+  it('gives nothing where there is no codebook', () => {
+    expect(
+      labelConditionsMet({
+        node: { type: PERSON, attributes: {} },
+        codebook: undefined,
+      }),
+    ).toEqual([]);
   });
 });
 
 describe('attributesLabelMayShow', () => {
-  it('lists the text attributes the default Label can find, exact names first', () => {
+  it('lists the text attributes the starting Label can find, exact names first', () => {
     const NAME_EXACT = testVariableId('exact name');
     expect(
       attributesLabelMayShow(personType(), {
@@ -551,6 +776,27 @@ describe('attributesLabelMayShow', () => {
         VARIABLES,
       ),
     ).toEqual([AGE, ALIAS]);
+  });
+
+  it('lists the attributes that a dynamic attribute takes its value from', () => {
+    const SHORT = testId('dynamic short');
+    expect(
+      attributesLabelMayShow(
+        customType(
+          { en: `{${dynamicAttributeName('node', SHORT)}}` },
+          {
+            dynamicAttributes: {
+              [SHORT]: {
+                name: 'short',
+                type: 'text',
+                value: { value: node.alias },
+              },
+            },
+          },
+        ),
+        VARIABLES,
+      ),
+    ).toEqual([ALIAS]);
   });
 
   it('lists only the matches of a pattern, and every text attribute for a search taken from an answer, through a parameter', () => {

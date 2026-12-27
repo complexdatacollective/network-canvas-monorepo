@@ -117,17 +117,6 @@ function imageField() {
   );
 }
 
-function rosterField() {
-  return (
-    <Field
-      component={AssetPickerField}
-      name="dataSource"
-      label="Roster"
-      kind="network"
-    />
-  );
-}
-
 /**
  * The in-memory host, counting the calls a test needs to be able to count.
  *
@@ -190,7 +179,7 @@ describe('AssetPickerField', () => {
     // reference to a resource.
     await waitFor(() => expect(fieldValue('backgroundImage')).toBe('image-1'));
     expect(
-      await screen.findByRole('img', { name: 'Neighbourhood photo' }),
+      await screen.findByRole('heading', { name: 'Neighbourhood photo' }),
     ).toBeVisible();
   });
 
@@ -211,13 +200,14 @@ describe('AssetPickerField', () => {
     await waitFor(() =>
       expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
     );
-    // Staged, not committed: the protocol does not hold it yet, and the field
-    // says so rather than implying the import is saved.
-    expect(await screen.findByText('Imported, not yet saved')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'skyline.png' }),
+    ).toBeVisible();
+    // Staged, not committed: the protocol does not hold it yet.
     expect(manifest()).toEqual({});
   });
 
-  it('previews a chosen video', async () => {
+  it('shows a chosen video in the thumbnail beside its name', async () => {
     const user = userEvent.setup();
     const { fieldValue } = renderResourceEditor({
       resources: [videoSeed],
@@ -239,11 +229,25 @@ describe('AssetPickerField', () => {
     );
 
     await waitFor(() => expect(fieldValue('video')).toBe('video-1'));
-    const preview = await screen.findByLabelText('Interview walkthrough');
-    expect(preview.tagName).toBe('VIDEO');
+    const field = screen.getByRole('group', { name: 'Stage video' });
+    expect(
+      await within(field).findByRole('heading', {
+        name: 'Interview walkthrough',
+      }),
+    ).toBeVisible();
+    // The name beside it is what names it, so the picture itself is hidden
+    // from a screen reader, and it cannot be played.
+    const thumbnail = await waitFor(() => {
+      const video = field.querySelector('video');
+      if (video === null) throw new Error('The thumbnail has not loaded');
+      return video;
+    });
+    expect(thumbnail).toHaveAttribute('src');
+    expect(thumbnail).toHaveAttribute('aria-hidden', 'true');
+    expect(thumbnail.controls).toBe(false);
   });
 
-  it('previews a chosen audio file', async () => {
+  it('shows the name and type of a chosen audio file, without a player', async () => {
     const user = userEvent.setup();
     const { fieldValue } = renderResourceEditor({
       resources: [audioSeed],
@@ -265,8 +269,14 @@ describe('AssetPickerField', () => {
     );
 
     await waitFor(() => expect(fieldValue('audio')).toBe('audio-1'));
-    const preview = await screen.findByLabelText('Spoken instructions');
-    expect(preview.tagName).toBe('AUDIO');
+    const field = screen.getByRole('group', { name: 'Stage audio' });
+    expect(
+      await within(field).findByRole('heading', {
+        name: 'Spoken instructions',
+      }),
+    ).toBeVisible();
+    expect(within(field).getByText('Audio')).toBeVisible();
+    expect(field.querySelector('audio')).toBeNull();
   });
 
   it('offers every stored resource to an untyped file field', async () => {
@@ -378,62 +388,6 @@ describe('AssetPickerField', () => {
     expect(fieldValue('backgroundImage')).toBeUndefined();
   });
 
-  it('summarises an imported data file from what the host inspected', async () => {
-    const user = userEvent.setup();
-    const { fieldValue } = renderResourceEditor({
-      // A host that reads what it was given, which is what `inspect` is for:
-      // the counts and attribute names a researcher picks a roster on are the
-      // host's to know, and this control shows whatever it is told.
-      adapter: (host) =>
-        withResourceProcedures(host, {
-          inspect: async (input) => {
-            const inspected = await host.adapter.rpcCall(
-              'ResourcesInspect',
-              input,
-            );
-            if (
-              inspected.status !== 'ok' ||
-              inspected.data.descriptor.kind !== 'network'
-            ) {
-              return inspected;
-            }
-            return {
-              status: 'ok' as const,
-              data: {
-                ...inspected.data,
-                counts: { nodes: 2, edges: 1 },
-                variableNames: Redacted.make(['age', 'name']),
-              },
-            };
-          },
-        }),
-      children: rosterField(),
-    });
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Select a data file' }),
-    );
-    await user.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      new File([ROSTER], 'community.json', { type: 'application/json' }),
-    );
-
-    await waitFor(() =>
-      expect(fieldValue('dataSource')).toBe('staged-resource-1'),
-    );
-    // The counts and attribute names a researcher picks a roster on, from
-    // `inspect` rather than from anything the editor parsed itself.
-    const nodes = await screen.findByText('Nodes');
-    expect(nodes.nextElementSibling).toHaveTextContent('2');
-    expect(screen.getByText('Edges').nextElementSibling).toHaveTextContent('1');
-    // Each name a researcher's file supplied reads in its own direction.
-    const attributes = screen.getByText('age', {
-      selector: 'bdi',
-    }).parentElement;
-    expect(attributes).toHaveTextContent('age, name');
-    expect(attributes).toBeVisible();
-  });
-
   it('uses the interview network without asking the host for a resource', async () => {
     const user = userEvent.setup();
     const counted = countedProcedures();
@@ -527,7 +481,6 @@ describe('AssetPickerField', () => {
     expect(
       await screen.findByRole('heading', { name: 'wards.geojson' }),
     ).toBeVisible();
-    expect(screen.getByText('Imported, not yet saved')).toBeVisible();
   });
 
   it('reports a failed import and imports it once the retry succeeds', async () => {
@@ -569,33 +522,6 @@ describe('AssetPickerField', () => {
     );
   });
 
-  it('clears the field when the imported resource is discarded', async () => {
-    const user = userEvent.setup();
-    const { fieldValue, staged } = renderResourceEditor({
-      children: imageField(),
-    });
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Select an image' }),
-    );
-    await user.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
-    );
-    await waitFor(() =>
-      expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
-    );
-
-    await user.click(
-      await screen.findByRole('button', { name: 'Discard this resource' }),
-    );
-
-    // The field cannot go on naming something the host no longer holds.
-    await waitFor(() => expect(fieldValue('backgroundImage')).toBeUndefined());
-    expect(await screen.findByText('No resource selected.')).toBeVisible();
-    expect(await staged()).toEqual([]);
-  });
-
   /**
    * The card describes the resource the field holds; it does not manage it.
    * Saving a copy and deleting are the resource library's own actions.
@@ -625,7 +551,7 @@ describe('AssetPickerField', () => {
    * The name a committed resource's bytes are filed under is the host's, not
    * the researcher's: it is worked out from the content so that two files
    * imported under one filename stay two assets. So it is never shown, and
-   * what the summary says about a saved resource is what the protocol calls
+   * what the card says about a saved resource is what the protocol calls
    * it.
    */
   it('never shows the name a committed resource’s bytes are filed under', async () => {
@@ -635,16 +561,14 @@ describe('AssetPickerField', () => {
       children: imageField(),
     });
 
-    // The summary is on screen: the heading names the resource, and the size
-    // read out of the bytes is a detail row only an inspection can supply.
+    // The card is on screen: the heading names the resource, and its type is
+    // under it.
     expect(await screen.findByText('Neighbourhood photo')).toBeVisible();
-    expect(await screen.findByText('Size')).toBeVisible();
-    // And nothing under it is the digest, nor the label that would introduce
-    // one as the file the researcher chose.
+    expect(await screen.findByText('Image')).toBeVisible();
+    // And nothing under it is the digest.
     expect(document.body.textContent ?? '').not.toContain(
       filedUnder('a', '.png'),
     );
-    expect(screen.queryByText('File')).not.toBeInTheDocument();
   });
 
   it('reports a resource the protocol no longer holds', async () => {
@@ -699,34 +623,6 @@ describe('AssetPickerField', () => {
         />
       );
     }
-
-    it('offers no discard for a file imported in this edit', async () => {
-      const user = userEvent.setup();
-      const { fieldValue } = renderResourceEditor({
-        children: lockedImageField(),
-      });
-
-      await user.click(
-        await screen.findByRole('button', { name: 'Select an image' }),
-      );
-      await user.upload(
-        await screen.findByLabelText('Choose a file from your computer'),
-        new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
-      );
-      await waitFor(() =>
-        expect(fieldValue('backgroundImage')).toBe('staged-resource-1'),
-      );
-
-      // The card of the imported file is up, so the absence below is the
-      // card's own.
-      expect(await screen.findByText('Imported, not yet saved')).toBeVisible();
-      expect(
-        screen.queryByRole('button', { name: 'Discard this resource' }),
-      ).toBeNull();
-      expect(
-        screen.getByRole('button', { name: 'Change the image' }),
-      ).toBeEnabled();
-    });
 
     it('offers no removal for a resource the protocol no longer holds', async () => {
       renderResourceEditor({
@@ -934,59 +830,6 @@ describe('a picker whose in-flight call is superseded', () => {
     ).toBeVisible();
   });
 
-  it('drops a discard that failed once the field has moved off', async () => {
-    const user = userEvent.setup();
-    renderResourceEditor({
-      resources: [imageSeed],
-      adapter: (host) =>
-        withResourceProcedures(host, {
-          discard: async () => ({
-            status: 'failed' as const,
-            failure: {
-              reason: 'unavailable' as const,
-              message: 'the resource could not be discarded',
-              retryable: true,
-            },
-          }),
-        }),
-      children: imageField(),
-    });
-
-    // Imported here, because the discard is offered for a file staged in this
-    // edit and for nothing else.
-    await user.click(
-      await screen.findByRole('button', { name: 'Select an image' }),
-    );
-    await user.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      new File(['fake-png-bytes'], 'skyline.png', { type: 'image/png' }),
-    );
-    await user.click(
-      await screen.findByRole('button', { name: 'Discard this resource' }),
-    );
-    expect(
-      await screen.findByText('the resource could not be discarded'),
-    ).toBeVisible();
-
-    // The researcher gives up on the discard and points the field at the
-    // resource the protocol already holds instead.
-    await user.click(screen.getByRole('button', { name: 'Change the image' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Neighbourhood photo' }),
-    );
-    expect(
-      await screen.findByRole('heading', { name: 'Neighbourhood photo' }),
-    ).toBeVisible();
-
-    // The discard was of the resource this field no longer holds, so a failure
-    // notice beside the new one would be about nothing on screen, and its
-    // retry would delete a file this field has let go of.
-    expect(
-      screen.queryByText('the resource could not be discarded'),
-    ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Try that again' })).toBeNull();
-  });
-
   it('stops showing the previous resource while the new one is inspected', async () => {
     const user = userEvent.setup();
     const held = deferred<void>();
@@ -1077,14 +920,8 @@ const ASSET_ITEMS: SectionDoc = {
   ],
 };
 
-/**
- * Discarding is a decision about the whole edit, not about one field: the
- * resource leaves the host, and every reference to it anywhere in the stage
- * becomes one the protocol cannot resolve. So the picker asks what else is
- * using it, from the same `assetReference` tags the protocol is validated
- * against.
- */
-describe('discarding a resource other fields may share', () => {
+/** A resource can leave the edit while a field is being pointed at it. */
+describe('choosing a resource that the edit is discarding', () => {
   async function importInto(
     user: ReturnType<typeof userEvent.setup>,
     group: HTMLElement,
@@ -1121,91 +958,6 @@ describe('discarding a resource other fields may share', () => {
     return Object.assign(contents, { staged, resourceClient });
   }
 
-  it('refuses to discard one a second field still names, and says why', async () => {
-    const user = userEvent.setup();
-    const contents = renderItems();
-
-    const first = await screen.findByRole('group', { name: 'First image' });
-    const second = screen.getByRole('group', { name: 'Second image' });
-    await importInto(user, first);
-    await waitFor(() => expect(contents()[0]).toBe('staged-resource-1'));
-
-    // The second item is pointed at the very same import, which the browser
-    // offers because it lists everything staged in this edit.
-    await user.click(
-      within(second).getByRole('button', { name: 'Select a data file' }),
-    );
-    await user.click(
-      await screen.findByRole('button', { name: 'people.json' }),
-    );
-    await waitFor(() => expect(contents()[1]).toBe('staged-resource-1'));
-
-    await user.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-    await act(flushPendingWork);
-
-    expect(within(first).getByRole('alert')).toHaveTextContent(
-      'This resource is still used elsewhere on this stage, so it was not discarded.',
-    );
-    // Nothing moved: neither field lost its reference, and the host still has
-    // the file both of them name.
-    expect(contents()).toEqual(['staged-resource-1', 'staged-resource-1']);
-    expect(await contents.staged()).not.toEqual([]);
-  });
-
-  it('lets a field let go of one it was refused the discard of', async () => {
-    const user = userEvent.setup();
-    const contents = renderItems();
-
-    const first = await screen.findByRole('group', { name: 'First image' });
-    const second = screen.getByRole('group', { name: 'Second image' });
-    await importInto(user, first);
-    await waitFor(() => expect(contents()[0]).toBe('staged-resource-1'));
-    await user.click(
-      within(second).getByRole('button', { name: 'Select a data file' }),
-    );
-    await user.click(
-      await screen.findByRole('button', { name: 'people.json' }),
-    );
-    await waitFor(() => expect(contents()[1]).toBe('staged-resource-1'));
-
-    await user.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-    await act(flushPendingWork);
-
-    // Both fields name it, so neither of them can discard it. Telling each
-    // researcher to move the other field off it first is telling them to do
-    // the very thing the other field cannot do either.
-    await user.click(
-      within(first).getByRole('button', { name: 'Remove this resource' }),
-    );
-
-    await waitFor(() =>
-      expect(contents()).toEqual([undefined, 'staged-resource-1']),
-    );
-    // The file itself is untouched: the other field still names it.
-    expect(await contents.staged()).not.toEqual([]);
-  });
-
-  it('discards one no other field names', async () => {
-    const user = userEvent.setup();
-    const contents = renderItems();
-
-    const first = await screen.findByRole('group', { name: 'First image' });
-    await importInto(user, first);
-    await waitFor(() => expect(contents()[0]).toBe('staged-resource-1'));
-
-    await user.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-
-    await waitFor(() => expect(contents()[0]).toBeUndefined());
-    expect(within(first).queryByRole('alert')).toBeNull();
-    expect(await contents.staged()).toEqual([]);
-  });
-
   it('will not let a second field take one a finished discard has already removed', async () => {
     const user = userEvent.setup();
     const contents = renderItems();
@@ -1225,9 +977,7 @@ describe('discarding a resource other fields may share', () => {
     // The first field discards the resource, and the host finishes carrying it
     // out — so the in-flight mark that would have covered this is lifted again
     // before the second field clicks. Made through the edit's own resource
-    // client because the open browser hides the rest of the editor from this
-    // test exactly as it does from the researcher; it is the same call the
-    // first field's own discard button makes.
+    // client, as an editor that drops what it imported makes it.
     await act(async () => {
       const discarded = await contents
         .resourceClient()
@@ -1263,13 +1013,13 @@ describe('discarding a resource other fields may share', () => {
     await importInto(user, first);
     await waitFor(() => expect(contents()[0]).toBe('staged-resource-1'));
 
-    // No other field names it, so the discard is allowed and dispatched.
-    await user.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-    // While the host is still carrying it out, the second field browses —
-    // its own button, which the first field's discard does not disable — and
-    // the browser still lists the resource, because it is still staged.
+    // The edit starts to discard it, and the host is still carrying that out
+    // when the second field browses: the browser still lists the resource,
+    // because it is still staged.
+    let discarding: Promise<unknown> = Promise.resolve();
+    act(() => {
+      discarding = contents.resourceClient().discardStaged('staged-resource-1');
+    });
     await user.click(
       within(second).getByRole('button', { name: 'Select a data file' }),
     );
@@ -1278,10 +1028,8 @@ describe('discarding a resource other fields may share', () => {
     );
     await act(flushPendingWork);
 
-    // The count the first field checked was true when it checked it and false
-    // by now. Taking the resource here is what leaves this field naming bytes
-    // the host is deleting — a stage that cannot be saved, reached by two
-    // actions each of which was allowed.
+    // Taking the resource here would leave this field naming bytes the host is
+    // deleting: a stage that cannot be saved.
     expect(within(second).getByRole('alert')).toHaveTextContent(
       'That resource is being discarded, so it cannot be used here.',
     );
@@ -1292,10 +1040,10 @@ describe('discarding a resource other fields may share', () => {
       within(second).queryByRole('button', { name: 'Remove this resource' }),
     ).toBeNull();
 
-    discard.settle(undefined);
-
-    await waitFor(() => expect(contents()[0]).toBeUndefined());
-    expect(contents()).toEqual([undefined, '']);
+    await act(async () => {
+      discard.settle(undefined);
+      await discarding;
+    });
     expect(await contents.staged()).toEqual([]);
   });
 });

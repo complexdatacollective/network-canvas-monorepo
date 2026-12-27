@@ -4,9 +4,8 @@ import { expect, screen, userEvent, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditorShell from '../form/StageEditorShell.tsx';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';
@@ -16,7 +15,6 @@ import {
   IMAGE_RESOURCE,
   PROTOCOL_RESOURCES,
   ROSTER_RESOURCE,
-  communityRosterFile,
   skylineImageFile,
   type StoryResource,
   type StoryStage,
@@ -25,7 +23,6 @@ import BuilderSection from '../sections/BuilderSection.tsx';
 import { StageEditSession } from '../stageEdit.tsx';
 import { buttonPaint, TRANSPARENT } from '../testing/buttonPaint.ts';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import AssetPickerField from './AssetPickerField.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -34,64 +31,10 @@ const PERSON = fixtureTypeId('node', 'person');
 type StagePreset =
   /** A stage showing one image. */
   | 'welcome-screen'
-  /** A name generator with two side panels, which may name the same file. */
-  | 'two-panels'
   /** A roster name generator, whose data source is a network resource. */
-  | 'roster'
-  /** A sociogram whose background is a picture drawn behind the nodes. */
-  | 'canvas-background';
+  | 'roster';
 
 type StageScenario = Readonly<{ stage: StoryStage; children: ReactNode }>;
-
-/**
- * The id and title of a side panel, mounted so the stage draft the picker
- * asks "is anything else using this?" of is a real one.
- *
- * The form replaces `panels` wholesale with the paths that are mounted, so a
- * panel left without its `id` would not be one the schema reads, and a picker
- * inside it would find no references at all, including its own. They carry
- * nothing a researcher decides, so they are mounted out of sight.
- */
-function panelIdentityFields(index: number): ReactNode {
-  return (
-    <div className="hidden">
-      <Field
-        component={InputField}
-        name={`panels[${index}].id`}
-        nameMode="path"
-        label={`Panel ${index + 1} id`}
-        labelHidden
-      />
-      <Field
-        component={InputField}
-        name={`panels[${index}].title`}
-        nameMode="path"
-        label={`Panel ${index + 1} title`}
-        labelHidden
-      />
-    </div>
-  );
-}
-
-function panelPicker(index: number, label: string): ReactNode {
-  return (
-    <Field
-      component={AssetPickerField}
-      name={`panels[${index}].dataSource`}
-      nameMode="path"
-      label={label}
-      kind="network"
-    />
-  );
-}
-
-function panel(index: number, holding: string): SectionDoc {
-  return {
-    id: testId(`panel-${index + 1}`),
-    title: { en: `Panel ${index + 1}` },
-    dataSource: holding,
-  };
-}
 
 /**
  * Keyed by preset rather than switched on it, so a preset added above without
@@ -123,52 +66,6 @@ const STAGE_SCENARIOS: Readonly<
         nameMode="path"
         label="Welcome image"
         kind="image"
-      />
-    ),
-  }),
-  'two-panels': (holding) => ({
-    stage: {
-      stageId: fixtureStageId('name-generator-1'),
-      type: 'NameGenerator',
-      fields: {
-        label: 'People',
-        subject: { entity: 'node', types: [PERSON] },
-        panels: [panel(0, holding ?? ''), panel(1, holding ?? '')],
-      },
-    },
-    children: (
-      <>
-        {panelIdentityFields(0)}
-        {panelPicker(0, 'First panel')}
-        {panelIdentityFields(1)}
-        {panelPicker(1, 'Second panel')}
-      </>
-    ),
-  }),
-  'canvas-background': (holding) => ({
-    stage: {
-      stageId: fixtureStageId('sociogram-1'),
-      type: 'Sociogram',
-      fields: {
-        label: 'Sociogram',
-        subject: { entity: 'node', types: [PERSON] },
-        prompts: [
-          {
-            id: testId('prompt-1'),
-            text: 'Place the people you know',
-          },
-        ],
-        background: { image: holding ?? '' },
-      },
-    },
-    children: (
-      <Field
-        component={AssetPickerField}
-        name="background.image"
-        nameMode="path"
-        label="Background image"
-        kind="image"
-        canvasBackgroundPreview
       />
     ),
   }),
@@ -310,7 +207,7 @@ export const Chosen: Story = {
 
     // The card is on screen, so the absences below are the card's own and not
     // a play that ran before the resource arrived.
-    await canvas.findByRole('img', { name: IMAGE_RESOURCE.name });
+    await canvas.findByRole('heading', { name: IMAGE_RESOURCE.name });
     await expect(
       canvas.queryByRole('button', { name: 'Download this resource' }),
     ).toBeNull();
@@ -377,7 +274,7 @@ export const ChoosingOne: Story = {
     );
 
     await expect(
-      await canvas.findByRole('img', { name: IMAGE_RESOURCE.name }),
+      await canvas.findByRole('heading', { name: IMAGE_RESOURCE.name }),
     ).toBeInTheDocument();
   },
 };
@@ -385,7 +282,7 @@ export const ChoosingOne: Story = {
 /**
  * A file imported for this edit and not yet saved. It takes its asset id the
  * moment it is staged, so the field can point at it before the stage is
- * finished — and until then it is the researcher's to discard.
+ * finished.
  */
 export const ImportingAFile: Story = {
   play: async ({ canvasElement }) => {
@@ -401,131 +298,14 @@ export const ImportingAFile: Story = {
     );
 
     await expect(
-      await canvas.findByText('Imported, not yet saved'),
-    ).toBeInTheDocument();
-    await expect(
-      canvas.getByRole('button', { name: 'Discard this resource' }),
-    ).toBeInTheDocument();
-  },
-};
-
-/**
- * The picture a canvas is drawn on, shown as the canvas rather than as a file.
- */
-export const AsACanvasBackground: Story = {
-  args: { stage: 'canvas-background', holding: IMAGE_RESOURCE.id },
-  // Measured, so it means something only where layout happens — see `Chosen`.
-  parameters: { playsInJsdom: false },
-  /**
-   * Architect frames a background in the interview theme at the canvas's own
-   * 16:9 (`Form/Fields/Image.tsx:9`); the rebuilt field showed a thumbnail on
-   * the editor's white card, which tells a researcher nothing about how much
-   * of their picture a participant will see. Measured rather than asserted
-   * about classes: the shape is the point.
-   */
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const preview = await canvas.findByAltText(IMAGE_RESOURCE.name);
-    // The frame is the picture's own parent, so a frame that stopped wrapping
-    // it fails here rather than being found further up the page.
-    const frame = preview.parentElement;
-    await expect(frame?.hasAttribute('data-theme-interview')).toBe(true);
-
-    // An absent frame measures 0 and fails the first of these rather than
-    // dividing its way to a pass.
-    const box = frame?.getBoundingClientRect() ?? new DOMRect();
-    await expect(box.width).toBeGreaterThan(0);
-    await expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
-
-    // The picture is fitted inside the canvas, never cropped to it or
-    // stretched: a background is chosen on what it looks like whole.
-    await expect(getComputedStyle(preview).objectFit).toBe('contain');
-    /*
-      And the canvas is painted the interview's own ground, not left to
-      whatever is behind it.
-
-      Compared against that ground READ WHERE THE FRAME IS rather than against
-      the page around it: `bg-background` compiles to
-      `background-color: var(--background)` and the interview theme redeclares
-      that token on its own region, so a probe inside the frame is the only
-      thing that resolves to the colour the frame is claiming. Differing from
-      the page proves nothing on its own — a frame with no background of its
-      own is transparent, and transparent differs from everything.
-    */
-    const painted =
-      frame === null ? '' : getComputedStyle(frame).backgroundColor;
-
-    const probe = document.createElement('div');
-    probe.style.backgroundColor = 'var(--background)';
-    frame?.append(probe);
-    const interviewGround = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-
-    // The theme has to have answered, or the comparison below is two blanks.
-    await expect(interviewGround).not.toBe('rgba(0, 0, 0, 0)');
-    await expect(painted).toBe(interviewGround);
-    // Which is not the editor's card the field sits on.
-    await expect(painted).not.toBe(
-      getComputedStyle(canvasElement).backgroundColor,
-    );
-  },
-};
-
-/**
- * A data file, whose summary is what a roster is chosen on: how many entries
- * it holds and which attributes it carries, read by the host from the bytes
- * themselves rather than recorded in the manifest.
- */
-export const ARosterTheHostHasRead: Story = {
-  args: { stage: 'roster', holding: ROSTER_RESOURCE.id },
-};
-
-/**
- * Two fields on the same stage naming one imported file. Discarding drops it
- * for the whole edit, so the field that asks is refused and offered the thing
- * it can always do instead: let go of it.
- */
-export const SharedWithAnotherField: Story = {
-  args: { stage: 'two-panels', resources: [] },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const first = await canvas.findByRole('group', { name: 'First panel' });
-    const second = canvas.getByRole('group', { name: 'Second panel' });
-
-    await userEvent.click(
-      within(first).getByRole('button', { name: 'Select a data file' }),
-    );
-    await userEvent.upload(
-      await screen.findByLabelText('Choose a file from your computer'),
-      communityRosterFile(),
-    );
-    await within(first).findByText('Imported, not yet saved');
-
-    // The second field is pointed at the very same import, which the browser
-    // offers because it lists everything staged in this edit.
-    await userEvent.click(
-      within(second).getByRole('button', { name: 'Select a data file' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'community.json' }),
-    );
-    await within(second).findByText('Imported, not yet saved');
-
-    await userEvent.click(
-      within(first).getByRole('button', { name: 'Discard this resource' }),
-    );
-
-    await expect(await within(first).findByRole('alert')).toHaveTextContent(
-      'This resource is still used elsewhere on this stage, so it was not discarded.',
-    );
-    await expect(
-      within(first).getByRole('button', { name: 'Remove this resource' }),
+      await canvas.findByRole('button', { name: 'Change the image' }),
     ).toBeEnabled();
   },
+};
+
+/** A data file, which shows the mark for its type in place of a picture. */
+export const ADataFile: Story = {
+  args: { stage: 'roster', holding: ROSTER_RESOURCE.id },
 };
 
 /**

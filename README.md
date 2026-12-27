@@ -35,7 +35,7 @@ The pnpm workspace is organized into four main categories.
 | [`@codaco/art`](./packages/art)                                         | Shared animated backgrounds, blobs, patterns, and network-weave visuals                                                                 |
 | [`@codaco/development-protocol`](./packages/development-protocol)       | Published compatibility package for the canonical development protocol in `@codaco/protocols`                                           |
 | [`@codaco/fresco-ui`](./packages/fresco-ui)                             | Reusable React components, forms, dialogs, styles, and utilities built with Base UI and Tailwind CSS                                    |
-| [`@codaco/interface-images`](./packages/interface-images)               | Generated responsive screenshots of the interview interfaces, plus the React component used to display them                             |
+| [`@codaco/interface-images`](./packages/interface-images)               | Drawings of the interview interfaces as a React component, which can use the colours and background of a stage                          |
 | [`@codaco/interview`](./packages/interview)                             | Embeddable React interview engine containing the participant-facing interfaces, navigation, state management, and host session contract |
 | [`@codaco/network-exporters`](./packages/network-exporters)             | Effect pipeline for exporting Network Canvas interview data as CSV and GraphML                                                          |
 | [`@codaco/network-query`](./packages/network-query)                     | Network filtering and querying utilities                                                                                                |
@@ -228,35 +228,15 @@ independent gated product release PR. Keep each changeset to one release lane:
 do not mix a gated product with libraries, or two gated products, in the same
 changeset. Classic apps are maintained and released separately.
 
-## Interface Screenshots
+## Interface illustrations
 
-[`@codaco/interface-images`](./packages/interface-images) ships generated screenshots of every interview interface (Sociogram, Name Generator, …), rendered from dedicated Storybook "capture" stories in `@codaco/interview` with Playwright + sharp. They are consumed by **architect** (stage thumbnails) and the **documentation** site (the hero image on each interface-documentation page).
-
-The generated WebP variants in
-`packages/interface-images/src/generated/assets/` and their
-`packages/interface-images/src/generated/manifest.ts` are committed. Architect,
-the documentation site, CI, and Netlify consume those committed files; CI and
-Netlify do not regenerate them.
-
-Chromatic snapshots the Interview capture stories. Treat a relevant Chromatic
-diff as the review signal that the committed interface images may need to be
-refreshed, then regenerate them locally:
-
-```bash
-pnpm generate:interface-images
-```
-
-This builds the Interview Storybook and captures the images. It requires a
-Chromium browser (`pnpm exec playwright install chromium`) and, for the
-Geospatial map, `STORYBOOK_MAPBOX_TOKEN`. Review the results and commit
-`packages/interface-images/src/generated/assets/` and
-`packages/interface-images/src/generated/manifest.ts` together. See
-[`packages/interface-images`](./packages/interface-images) for details.
-
-These interface screenshots are separate from the committed Playwright PNG
-baselines. For intentional Architect or Interview E2E pixel changes, use
-the `regenerating-e2e-visual-snapshots` skill and the manual
-`Regenerate E2E Visual Snapshots` GitHub Actions workflow.
+[`@codaco/interface-images`](./packages/interface-images) contains a drawing of
+every interview interface, such as the Sociogram and the Name Generator. Each
+drawing is an SVG that is written by hand as a React component. Architect, the
+stages menu of the interview, the documentation site and networkcanvas.com show
+them. The
+[README of the package](./packages/interface-images/README.md) explains how to
+use the drawings and how to add one for a new interface.
 
 ## Contributing
 

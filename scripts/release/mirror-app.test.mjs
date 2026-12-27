@@ -22,6 +22,7 @@ import {
   frescoWorkspaceYaml,
   mirrorCatalogEntries,
   seedMirror,
+  vendorSharedVitestConfig,
   withCatalogOverrides,
 } from './mirror-app.mjs';
 import { parseCatalog } from './resolve-manifest.mjs';
@@ -120,6 +121,8 @@ test('Fresco mirror keeps only its matching GHCR publisher workflow', () => {
     join(fresco, '.github', 'workflows', 'future-action.yaml'),
     'name: Future action\n',
   );
+  mkdirSync(join(fresco, 'e2e', 'specs'), { recursive: true });
+  writeFileSync(join(fresco, 'e2e', 'specs', 'undo.spec.ts'), 'export {};\n');
 
   mkdirSync(join(seed, '.github', 'workflows'), { recursive: true });
   git(directory, 'init', '--bare', '--initial-branch=main', remote);
@@ -172,6 +175,7 @@ test('Fresco mirror keeps only its matching GHCR publisher workflow', () => {
   ).split('\n');
 
   assert.ok(mirroredPaths.includes('.github/FUNDING.yml'));
+  assert.ok(!mirroredPaths.some((path) => path.startsWith('e2e/')));
   assert.deepEqual(
     mirroredPaths.filter((path) => path.startsWith('.github/workflows/')),
     ['.github/workflows/docker-publish.yml'],
@@ -562,4 +566,104 @@ test('the UploadThing Effect 3 override never takes the catalog’s Effect versi
     `overrides:\n  'effect@3.17.7': '^3.22.1'\n`,
   );
   assert.equal(overrideLine(seeded), '^3.22.1');
+});
+
+// A hotfix branch cut from an older release has a Dockerfile that does not
+// copy vendor/ itself.
+test('the vendored Vitest config reaches the install whichever Dockerfile is staged', () => {
+  const staging = mkdtempSync(join(tmpdir(), 'fresco-vitest-config-'));
+  onTestFinished(() => rmSync(staging, { recursive: true, force: true }));
+  const dependencyFiles =
+    'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./';
+  const vendorCopies = (dockerfile) => {
+    writeFileSync(join(staging, 'Dockerfile'), dockerfile);
+    vendorSharedVitestConfig(staging, { name: 'fresco' }, [
+      '@codaco/vitest-config',
+    ]);
+    return readFileSync(join(staging, 'Dockerfile'), 'utf8').match(
+      /^COPY vendor.*$/gm,
+    );
+  };
+  assert.deepEqual(vendorCopies(`${dependencyFiles}\n`), [
+    'COPY vendor/vitest-config ./vendor/vitest-config',
+  ]);
+  assert.deepEqual(vendorCopies(`${dependencyFiles}\nCOPY vendor ./vendor\n`), [
+    'COPY vendor ./vendor',
+  ]);
+});
+
+test('the staged Fresco carries the private packages it runs as workspace members', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fresco-members-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const write = (path, contents) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(
+      join(root, path),
+      typeof contents === 'string' ? contents : JSON.stringify(contents),
+    );
+  };
+  write(
+    'pnpm-workspace.yaml',
+    "packages:\n  - 'packages/*'\ncatalog:\n  postcss: ^8.5.0\n  '@total-typescript/ts-reset': ^0.6.0\n",
+  );
+  write('package.json', { packageManager: 'pnpm@11.0.0' });
+  write('tooling/typescript/base.json', '{}');
+  write('tooling/typescript/web.json', '{}');
+  write('apps/fresco/package.json', {
+    name: 'fresco',
+    version: '5.0.0',
+    dependencies: { '@x/editor': 'workspace:^' },
+  });
+  write(
+    'apps/fresco/tsconfig.json',
+    '{ "extends": "@codaco/tsconfig/web.json" }',
+  );
+  write(
+    'apps/fresco/.github/workflows/docker-publish.yml',
+    'name: Publish container\n',
+  );
+  write('packages/editor/package.json', {
+    name: '@x/editor',
+    version: '0.1.0',
+    private: true,
+    dependencies: { '@x/core': 'workspace:^' },
+  });
+  write('packages/editor/src/index.ts', 'export {};\n');
+  write('packages/core/package.json', {
+    name: '@x/core',
+    version: '0.1.0',
+    private: true,
+  });
+  write('packages/core/src/index.ts', 'export {};\n');
+
+  const stage = join(root, 'stage');
+  execFileSync(
+    'node',
+    [
+      SCRIPT,
+      '--app',
+      'apps/fresco',
+      '--repo',
+      'unused/local-mirror',
+      '--version',
+      '5.0.0',
+      '--branch',
+      'main',
+      '--stage-only',
+    ],
+    {
+      cwd: root,
+      env: { ...process.env, MIRROR_STAGE_DIR: stage, MONOREPO_SHA: 'sha' },
+      stdio: 'pipe',
+    },
+  );
+
+  const staged = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8'));
+  assert.deepEqual(staged.dependencies, { '@x/editor': 'workspace:^' });
+  assert.ok(existsSync(join(stage, 'vendor/editor/src/index.ts')));
+  assert.ok(existsSync(join(stage, 'vendor/core/src/index.ts')));
+  assert.match(
+    readFileSync(join(stage, 'pnpm-workspace.yaml'), 'utf8'),
+    /^packages:\n  - '\.'\n  - 'vendor\/core'\n  - 'vendor\/editor'\n\n/m,
+  );
 });

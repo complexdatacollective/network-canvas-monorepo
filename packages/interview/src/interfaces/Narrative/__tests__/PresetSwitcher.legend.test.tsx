@@ -183,7 +183,7 @@ describe('PresetSwitcher group legend', () => {
     const stage = {
       id: testId('narrative'),
       type: 'Narrative',
-      label: { en: 'Narrative' },
+      label: 'Narrative',
       subject: { entity: 'node', types },
       presets: [groupPreset],
       background: { concentricCircles: 3 },

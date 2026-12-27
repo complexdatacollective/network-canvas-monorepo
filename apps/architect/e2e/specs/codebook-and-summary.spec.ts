@@ -1,6 +1,14 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-import { testVariableId } from '@codaco/protocol-builder/testing/testId';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
+  type CurrentProtocol,
+  CurrentProtocolSchema,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { expect, test } from '../fixtures/architect-test.js';
 import {
@@ -11,6 +19,8 @@ import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { assertBaselinesCommitted, makeCapture } from '../helpers/visual.js';
+import { DynamicAttributeEditor } from '../pageobjects/dynamic-attribute-editor.js';
+import { entityTypeChip } from '../pageobjects/editor-sections/rule-builder.js';
 import { placeCaretAtEnd } from '../pageobjects/rich-text.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
@@ -48,7 +58,7 @@ const SECTION = '.page-break-marker';
  * that makes each captured section exactly the column a researcher holds.
  *
  * Both numbers are READ FROM THE DOCUMENT rather than restated here: the sheet
- * from `--page-size-width` (architect-theme.css) and the margin from
+ * from `--page-size-width` (protocol-summary.css) and the margin from
  * `--margin` (protocol-summary.css). Hard-coding either would put a third copy
  * of the paper size in the tree, free to drift from the two that already
  * exist — which is the defect class this branch spent its time removing.
@@ -60,7 +70,7 @@ const printableWidthPx = async (page: {
 }): Promise<{ width: number; height: number }> => {
   // Read from a SECTION, not from `document.documentElement`. `--margin` is on
   // `:root`, but `--page-size-width`/`--page-size-height` come from the
-  // `protocol-summary-surface` Tailwind utility, which is applied to an element
+  // `protocol-summary-surface` class, which is applied to an element
   // inside the document — so they are absent on `<html>` and resolve to NaN
   // there. Custom properties inherit, and a `.page-break-marker` sits inside
   // that surface, so it sees all three. (The first attempt read the root and
@@ -132,47 +142,9 @@ test(
     // layout the printed document never has.
     const paper = await printableWidthPx(architectPage);
     await architectPage.setViewportSize(paper);
-    // Chromium can choose a larger cached responsive thumbnail after the app's
-    // idle preloader runs. Pin an advertised 2x candidate for this visual
-    // fixture, then decode the actual image. The image remains fully visible;
-    // this excludes cache timing from the label/layout assertion.
-    const pinnedPictures = await architectPage
-      .locator(`${SECTION} picture`)
-      .evaluateAll(async (pictures) => {
-        await Promise.all(
-          pictures.map(async (picture) => {
-            const image = picture.querySelector('img');
-            const source = picture.querySelector('source');
-            if (!image || !source) throw new Error('Incomplete print picture');
-            const width = image.getBoundingClientRect().width;
-            if (width <= 0)
-              throw new Error('Print picture has no visible width');
-            const candidates = source.srcset.split(/,\s+/).map((candidate) => {
-              const match = /^(.*) (\d+)w$/.exec(candidate);
-              if (!match) throw new Error('Unrecognized print picture source');
-              return { url: match[1]!, width: Number(match[2]) };
-            });
-            const target = candidates.find(
-              (candidate) => candidate.width >= width * 2,
-            );
-            if (!target) throw new Error('No 2x print picture source');
-            source.srcset = `${target.url} ${target.width}w`;
-            await new Promise<void>((resolve) =>
-              requestAnimationFrame(() => resolve()),
-            );
-            await image.decode();
-            if (
-              image.currentSrc !== new URL(target.url, document.baseURI).href
-            ) {
-              throw new Error(
-                'Print picture did not select the requested source',
-              );
-            }
-          }),
-        );
-        return pictures.length;
-      });
-    expect(pinnedPictures).toBe(protocol.stages.length);
+    await expect(
+      architectPage.locator(`${SECTION} svg[data-interface]`),
+    ).toHaveCount(protocol.stages.length);
     // Re-settle after the resize: a narrower column re-wraps headings and can
     // change how many rows a table needs, and capturing mid-reflow would bake
     // a transient layout into the baseline.
@@ -306,22 +278,17 @@ test(
     await architectPage.clock.setFixedTime(FIXED_CLOCK);
     await architectPage.goto('/protocol/codebook');
 
-    // EntityType renders the protocol-defined name and entity kind as the
-    // shared Section heading beneath Codebook's "Node Types" h2.
     await expect(
       architectPage.getByRole('heading', {
-        level: 3,
-        name: 'person node type',
+        level: 2,
+        name: 'person',
         exact: true,
       }),
     ).toBeVisible();
-    // Each variable renders as an editable ConnectedVariablePill button whose
-    // accessible name identifies the variable and the edit action
-    // (VariablePill.tsx);
     // `contactFreq` is unique to the `person` node type in the fixture.
     await expect(
       architectPage.getByRole('button', {
-        name: 'Edit attribute name: contactFreq',
+        name: 'Edit attribute contactFreq',
         exact: true,
       }),
     ).toBeVisible();
@@ -331,12 +298,12 @@ test(
   },
 );
 
-// #1392: the Codebook's "Used In" column disagreed with its own delete gate.
+// #1392: the Codebook's "Used in" column disagreed with its own delete gate.
 // The usage index it derives both from missed every reference that reaches a
 // variable through a data-source column or a sort key, so a variable could be
 // undeletable with nothing to show for it — or, worse, deletable while a stage
 // still read it.
-test('lists roster data-source references in Used In', async ({
+test('lists roster data-source references under Used in', async ({
   architectPage,
   seed,
 }) => {
@@ -348,34 +315,23 @@ test('lists roster data-source references in Used In', async ({
   // sortOptions and searchOptions, and names it nowhere else — no prompt, no
   // form field. Before the fix this cell listed every OTHER stage and omitted
   // the roster entirely.
-  const ageRow = architectPage.locator('tr', {
-    has: architectPage.getByRole('button', {
-      name: 'Edit attribute name: age',
-      exact: true,
-    }),
-  });
-  await expect(ageRow).toHaveCount(1);
+  await architectPage
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
   await expect(
-    ageRow.getByRole('link', { name: 'Name Generator Roster' }),
+    architectPage.getByRole('link', { name: 'Name Generator Roster' }).first(),
   ).toBeVisible();
-
-  // The invariant behind the two symptoms, asserted across the whole table:
-  // a row whose delete is disabled as in-use must say where.
-  const disabledWithNothingToShow = await architectPage.evaluate(() => {
-    const rows = [...document.querySelectorAll('table tbody tr')];
-    return rows
-      .filter((row) => {
-        const control = row.querySelector('button[aria-label^="In use"]');
-        const usage = row.querySelectorAll('td')[1];
-        return control !== null && (usage?.textContent ?? '').trim() === '';
-      })
-      .map((row) => row.textContent?.trim().slice(0, 60) ?? '');
-  });
-  expect(disabledWithNothingToShow).toEqual([]);
+  // In use, so it says what to remove first and offers no deletion.
+  await expect(
+    architectPage.getByText(/^To delete this attribute, first remove it from/),
+  ).toBeVisible();
+  await expect(
+    architectPage.getByRole('button', { name: 'Delete attribute' }),
+  ).toHaveCount(0);
 });
 
 // The same references reach the printable Summary's own "Used In" column,
-// which is built from a separate index (lib/ProtocolSummary/helpers.ts) and
+// which is built from a separate index (helpers.ts in @codaco/protocol-builder/summary) and
 // renders one link per collected reference. A stage that reads one variable
 // through several sites must still be named once — the fixture's roster names
 // `age` in cardOptions, sortOptions.sortOrder, sortOptions.sortableProperties
@@ -533,10 +489,18 @@ test('prints each protocol text in every protocol language', async ({
       .locator(`[lang="${defaultLocale}"]`)
       .getByRole('heading', { name: 'Welcome', exact: true }),
   ).toBeVisible();
-  // The stage's name has no French translation, so the summary says which
+  // Another stage's text has no French translation, so the summary says which
   // language participants using French see it in instead.
+  const untranslated = protocol.stages.find(({ type }) => type === 'Sociogram');
+  if (untranslated === undefined) {
+    throw new Error('Expected the Sociogram stage fixture');
+  }
   await expect(
-    section
+    section.getByText(/^Not translated yet\. Participants see it in .+\.$/),
+  ).toHaveCount(0);
+  await expect(
+    architectPage
+      .locator(`#stage-${untranslated.id}`)
       .getByText(/^Not translated yet\. Participants see it in .+\.$/)
       .first(),
   ).toBeVisible();
@@ -550,8 +514,12 @@ test('lands keyboard focus on the destination heading of a Used In link', async 
   await seed(protocol, { name: 'All Interfaces', assets });
   await architectPage.goto('/protocol/codebook');
 
+  await architectPage
+    .getByRole('rowgroup', { name: 'person', exact: true })
+    .getByRole('button', { name: /^used in \d+ stages/ })
+    .click();
   const link = architectPage
-    .locator('table tbody tr')
+    .getByRole('dialog', { name: 'Used in' })
     .getByRole('link')
     .first();
   const destination = await link.textContent();
@@ -629,13 +597,10 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   await seed(withLongVariable, { name: 'All Interfaces', assets });
   await architectPage.goto('/protocol/codebook');
 
-  const row = architectPage.locator('tr', {
-    has: architectPage.getByRole('button', {
-      name: `Edit attribute name: ${LONG_NAME}`,
-      exact: true,
-    }),
-  });
-  await row.getByRole('button', { name: 'Delete attribute' }).click();
+  await architectPage
+    .getByRole('button', { name: `Edit attribute ${LONG_NAME}`, exact: true })
+    .click();
+  await architectPage.getByRole('button', { name: 'Delete attribute' }).click();
 
   const dialog = architectPage.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -684,6 +649,116 @@ test('deletes a very long variable from a dialog that stays inside its box', asy
   ).toBeUndefined();
 });
 
+test('opens the label of a node type from its row, and edits an attribute in its row', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  const personTypeId = typeIdNamed(protocol, 'node', 'person');
+  await page.goto('/protocol/codebook');
+
+  // The list of sections leads to the type, whose heading is then in view.
+  await page
+    .getByRole('navigation', { name: 'Codebook sections' })
+    .getByRole('button', { name: /^person/ })
+    .click();
+  const person = page.getByRole('rowgroup', { name: 'person', exact: true });
+  await expect(
+    person.getByRole('button', { name: 'person', exact: true }),
+  ).toBeFocused();
+
+  // Its label has a row of its own, which opens the editor of the type at the
+  // label's field.
+  const label = person.getByRole('row', { name: /Edit the label of person/ });
+  await expect(label).toContainText('(label)');
+  await label.getByRole('button').click();
+  const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
+  await expect(dialog.getByRole('textbox', { name: /^Label/ })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await person
+    .getByRole('button', { name: 'Edit attribute contactFreq', exact: true })
+    .click();
+  const name = person.getByRole('textbox', { name: 'Attribute name' });
+  await name.fill('contact_frequency');
+
+  // Another row would replace this one, so it asks first.
+  await person
+    .getByRole('button', { name: 'Edit attribute age', exact: true })
+    .click();
+  const question = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(name).toHaveValue('contact_frequency');
+
+  // A search does not take the unsaved change off the page.
+  const search = page.getByRole('searchbox', { name: 'Search the codebook' });
+  await search.fill('zzz');
+  await expect(name).toHaveValue('contact_frequency');
+  await search.fill('');
+
+  await person.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    person.getByRole('button', {
+      name: 'Edit attribute contact_frequency',
+      exact: true,
+    }),
+  ).toBeFocused();
+  await readProtocolJson(page, (current) =>
+    Object.values(current.codebook.node?.[personTypeId]?.variables ?? {}).some(
+      (variable) => variable.name === 'contact_frequency',
+    ),
+  );
+});
+
+test('adds a layout that no stage uses, and shows where a type is used', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await page.goto('/protocol/codebook');
+
+  // The stages that use a type are listed over the page, which keeps its place.
+  const person = page.getByRole('rowgroup', { name: 'person', exact: true });
+  await person.getByRole('button', { name: /^used in \d+ stages/ }).hover();
+  const uses = page.getByRole('dialog', { name: 'Used in' });
+  await expect(uses.getByRole('link').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(uses).toHaveCount(0);
+
+  const layouts = page.getByRole('rowgroup', { name: 'Layouts', exact: true });
+  await layouts.getByRole('button', { name: 'Add layout' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create layout' });
+  const name = dialog.getByRole('textbox', { name: /^Layout name/ });
+  // The name of an attribute of a node type, whose column it would share.
+  await name.fill('contactFreq');
+  await dialog.getByRole('button', { name: 'Create layout' }).click();
+  await expect(dialog).toContainText('already has an attribute called that');
+  await name.fill('seating');
+  await dialog.getByRole('button', { name: 'Create layout' }).click();
+
+  const added = layouts.getByRole('button', { name: 'View layout seating' });
+  await expect(added).toBeFocused();
+  await expect(
+    layouts.getByRole('row', { name: /View layout seating/ }),
+  ).toContainText('Not used');
+  const stored = (current: typeof protocol) =>
+    Object.values(current.codebook.layouts ?? {}).some(
+      (layout) => layout.name === 'seating',
+    );
+  await readProtocolJson(page, stored);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(added).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(added).toBeVisible();
+  await readProtocolJson(page, stored);
+  await page.reload();
+  await expect(added).toBeVisible();
+});
+
 for (const attributeType of ['Categorical', 'Ordinal']) {
   test(`brings a new ${attributeType.toLowerCase()} attribute's values into view below its type`, async ({
     architectPage,
@@ -710,7 +785,7 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
     await type.selectOption(attributeType);
 
     await expect(
-      dialog.getByRole('group', { name: 'Choice values' }),
+      dialog.getByRole('region', { name: 'Options', exact: true }),
     ).toBeInViewport();
     await expect(
       dialog.getByRole('button', { name: 'Create new option' }),
@@ -720,189 +795,212 @@ for (const attributeType of ['Categorical', 'Ordinal']) {
   });
 }
 
+const PLACE_TYPE = testTypeId('place');
+
 /** Opens the node type editor of the Person type of `protocolWithCensus`. */
 async function editPersonType(page: Page) {
   await page.goto('/protocol/codebook');
   await page
-    .getByRole('region', { name: 'Person node type' })
-    .getByRole('button', { name: 'Edit entity' })
+    .getByRole('rowgroup', { name: 'Person', exact: true })
+    .getByRole('button', { name: 'Edit type' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Edit this node type' });
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
-test.describe('the Custom label section of a node type', () => {
-  test('starts switched off while the default label is used, is made the type’s own by a first edit, and goes back to the default after a question', async ({
+test.describe('the label of a node type', () => {
+  test('is edited in a field of its own in the editor of the node type', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
-    let dialog = await editPersonType(page);
-    let section = dialog.getByRole('region', { name: 'Custom label' });
-    let toggle = section.getByRole('switch', { name: 'Custom label' });
+    const before = (await readProtocolJson(page)).codebook.node?.[PERSON_TYPE]
+      ?.label;
+    if (before === undefined) throw new Error('the type has a label');
+    const dialog = await editPersonType(page);
 
-    // Switched off while the default is used: it says what the default shows.
-    await expect(toggle).not.toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toHaveCount(
-      0,
-    );
-    await expect(section).toContainText(
-      'nodes of this type show the default label. The default label is the answer to a Text attribute whose name contains “name” or “label”',
-    );
-
-    // Switched on, it shows the default's logic, and the default is in use.
-    await toggle.click();
-    await expect(toggle).toBeChecked();
-    const label = section.getByRole('textbox', { name: 'Label' });
+    // The label is not one of the dynamic attributes, of which there are none.
     await expect(
-      label.getByRole('button', {
-        name: /^If … else: Find attribute \(name\)/,
+      dialog.getByRole('list', { name: 'Dynamic attributes' }),
+    ).toHaveCount(0);
+
+    // The starting Label's logic, which an edit changes.
+    const value = dialog.getByRole('textbox', { name: /^Label/ });
+    await expect(
+      value.getByRole('button', {
+        name: /^Conditional text: Find attribute \(name\)/,
       }),
     ).toBeVisible();
-    const defaultExplanation = section.getByText(
-      /^This is the default label\./,
-    );
-    await expect(defaultExplanation).toBeVisible();
-
-    // A first edit makes it the type's own.
-    await placeCaretAtEnd(label);
+    await placeCaretAtEnd(value);
     await page.keyboard.type(' ⭐');
-    await expect(defaultExplanation).toBeHidden();
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
-    const custom = (
+
+    const saved = (
       await readProtocolJson(
         page,
         (protocol) =>
-          protocol.codebook.node?.[PERSON_TYPE]?.label !== 'default',
+          protocol.codebook.node?.[PERSON_TYPE]?.label?.en !== before.en,
       )
     ).codebook.node?.[PERSON_TYPE];
-    if (custom === undefined || custom.label === 'default') {
-      throw new Error('the Label was not made the type’s own');
-    }
-    // The default's wording and the definitions it reads are copied into
-    // the type, which now has a Label of its own.
-    expect(custom.label.en).toMatch(/ ⭐$/);
-    expect(Object.keys(custom.conditions ?? {})).toHaveLength(2);
+    // The edited text, which still reads the definitions of the starting
+    // Label.
+    expect(saved?.label?.en).toMatch(/ ⭐$/);
+    expect(Object.keys(saved?.conditions ?? {})).toHaveLength(2);
     expect(
-      Object.values(custom.functions ?? {})
+      Object.values(saved?.functions ?? {})
         .map((use) => use.function)
         .toSorted(),
-    ).toEqual(['findAttribute', 'findAttribute', 'nodeNumber']);
-
-    // A Label of the type's own starts switched on.
-    dialog = await editPersonType(page);
-    section = dialog.getByRole('region', { name: 'Custom label' });
-    toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
-      '⭐',
-    );
-
-    // Switching it off asks first; cancelling keeps the type's own label.
-    await toggle.click();
-    const question = page.getByRole('dialog', {
-      name: 'Use the default label?',
-    });
-    await expect(question).toContainText(
-      'The default label replaces the label that you wrote for Person nodes, in every language.',
-    );
-    await question.getByRole('button', { name: 'Cancel' }).click();
-    await expect(question).toBeHidden();
-    await expect(toggle).toBeChecked();
-    await expect(section.getByRole('textbox', { name: 'Label' })).toContainText(
-      '⭐',
-    );
-
-    // Confirming puts the default back.
-    await toggle.click();
-    await question
-      .getByRole('button', { name: 'Use the default label' })
-      .click();
-    await expect(question).toBeHidden();
-    await expect(toggle).not.toBeChecked();
-    await dialog.getByRole('button', { name: 'Save entity' }).click();
-    await expect(dialog).toBeHidden();
-    const restored = await readProtocolJson(
-      page,
-      (protocol) => protocol.codebook.node?.[PERSON_TYPE]?.label === 'default',
-    );
-    // Nothing of the default is stored on the type.
-    expect(restored.codebook.node?.[PERSON_TYPE]?.label).toBe('default');
-    expect(restored.codebook.node?.[PERSON_TYPE]?.conditions ?? {}).toEqual({});
-    expect(restored.codebook.node?.[PERSON_TYPE]?.functions ?? {}).toEqual({});
+    ).toEqual(['findAttribute', 'findAttribute']);
   });
 });
 
-test.describe('the dynamic attributes of a node type', () => {
-  test('are listed by name, created with a name and a value, and deleted when nothing shows them', async ({
+test.describe('dynamic attributes', () => {
+  test('of a node type are created with a name, a type and a value in its editor, and deleted when nothing uses them', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
     const dialog = await editPersonType(page);
     const section = dialog.getByRole('region', { name: 'Dynamic attributes' });
-    await expect(
-      section.getByText('There are no dynamic attributes.'),
-    ).toBeVisible();
-
+    const rowsIn = (region: Locator) =>
+      region
+        .getByRole('list', { name: 'Dynamic attributes' })
+        .getByRole('listitem');
     await section
       .getByRole('button', { name: 'Create dynamic attribute' })
       .click();
-    const create = page.getByRole('dialog', {
-      name: 'Create a dynamic attribute',
-    });
-    await expect(
-      create.getByText(
-        'The new dynamic attribute is added to the Person node type, and you can use it in any stage.',
-      ),
-    ).toBeVisible();
-    await create.getByRole('textbox', { name: 'Name' }).fill('Greeting');
-    await create.getByRole('textbox', { name: 'Value' }).click();
-    await page.keyboard.type('Hello, friend');
-    await create.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(create).toBeHidden();
-
-    await expect(section.getByText('Greeting', { exact: true })).toBeVisible();
-    await expect(
-      section.getByText('There are no dynamic attributes.'),
-    ).toBeHidden();
+    const editor = new DynamicAttributeEditor(page, 'Person nodes');
+    await editor.describe('Weight', 'Number');
+    const [value] = await editor.values(1);
+    await editor.choose(value, /^A number/);
+    await editor.enterNumber('1.5');
+    await editor.save();
+    await expect(rowsIn(section)).toHaveCount(1);
+    await expect(rowsIn(section)).toContainText('Weight');
     await dialog.getByRole('button', { name: 'Save entity' }).click();
     await expect(dialog).toBeHidden();
 
+    const attributesOf = (protocol: CurrentProtocol) =>
+      Object.values(
+        protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
+      );
     const saved = await readProtocolJson(
       page,
-      (protocol) =>
-        Object.keys(
-          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-        ).length > 0,
+      (protocol) => attributesOf(protocol).length > 0,
     );
-    expect(
-      Object.values(
-        saved.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-      ),
-    ).toEqual([{ name: 'Greeting', text: { en: 'Hello, friend' } }]);
+    expect(attributesOf(saved)).toEqual([
+      { name: 'Weight', type: 'number', value: { number: 1.5 } },
+    ]);
 
-    // Nothing shows it, so it can be deleted: it goes when the type is
-    // saved.
+    // Nothing uses it, so it can be deleted: it goes when the type is saved.
     const again = await editPersonType(page);
     const list = again.getByRole('region', { name: 'Dynamic attributes' });
-    await expect(list.getByText('Greeting', { exact: true })).toBeVisible();
     await list.getByRole('button', { name: /^Delete/ }).click();
-    await expect(
-      list.getByText('There are no dynamic attributes.'),
-    ).toBeVisible();
+    await expect(rowsIn(list)).toHaveCount(0);
     await again.getByRole('button', { name: 'Save entity' }).click();
     const removed = await readProtocolJson(
       page,
-      (protocol) =>
-        Object.keys(
-          protocol.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-        ).length === 0,
+      (protocol) => attributesOf(protocol).length === 0,
     );
-    expect(
-      removed.codebook.node?.[PERSON_TYPE]?.dynamicAttributes ?? {},
-    ).toEqual({});
+    expect(attributesOf(removed)).toEqual([]);
+  });
+
+  test('of the interview are created from the page, opened again from their row, and deleted', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    const protocol = protocolWithCensus();
+    await seed(
+      CurrentProtocolSchema.parse({
+        ...protocol,
+        codebook: {
+          ...protocol.codebook,
+          node: {
+            ...protocol.codebook.node,
+            [PLACE_TYPE]: nodeTypeFixture({ name: 'Place' }),
+          },
+        },
+      }),
+    );
+    await page.goto('/protocol/codebook');
+    await page
+      .getByRole('button', { name: 'Create dynamic attribute' })
+      .click();
+    const editor = new DynamicAttributeEditor(page, 'the interview');
+    await editor.describe('combined node count', 'Number');
+    const [value] = await editor.values(1);
+    await editor.choose(value, /^Add/);
+    for (const [index, type] of ['Person', 'Place'].entries()) {
+      const added = editor.dialog.getByRole('group', {
+        name: `Value ${index + 1}`,
+        exact: true,
+      });
+      await editor.choose(
+        added.getByRole('combobox').first(),
+        /^Number of nodes/,
+      );
+      await entityTypeChip(added, type).click();
+    }
+    await expect(
+      editor.dialog.getByText(
+        'The value is the sum of the number of Person nodes and the number of Place nodes.',
+      ),
+    ).toBeVisible();
+    await editor.save();
+
+    const saved = await readProtocolJson(
+      page,
+      ({ codebook }) => codebook.interview !== undefined,
+    );
+    const interview = saved.codebook.interview;
+    const [attribute, ...others] = Object.values(
+      interview?.dynamicAttributes ?? {},
+    );
+    expect(others).toEqual([]);
+    expect(attribute).toMatchObject({
+      name: 'combined node count',
+      type: 'number',
+    });
+    const uses = Object.values(interview?.functions ?? {});
+    expect(uses).toHaveLength(3);
+    expect(uses).toEqual(
+      expect.arrayContaining([
+        { function: 'numberOfNodes', nodeType: PERSON_TYPE },
+        { function: 'numberOfNodes', nodeType: PLACE_TYPE },
+        {
+          function: 'add',
+          values: [
+            { value: expect.any(String) },
+            { value: expect.any(String) },
+          ],
+        },
+      ]),
+    );
+
+    await page
+      .getByRole('button', {
+        name: 'Edit dynamic attribute combined node count',
+      })
+      .click();
+    await expect(editor.name()).toHaveValue('combined node count');
+    await editor.cancelButton().click();
+    await expect(editor.dialog).toBeHidden();
+
+    await page
+      .getByRole('button', {
+        name: 'Delete dynamic attribute combined node count',
+      })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Delete attribute' })
+      .getByRole('button', { name: 'Delete attribute' })
+      .click();
+    const removed = await readProtocolJson(
+      page,
+      ({ codebook }) => codebook.interview === undefined,
+    );
+    expect(removed.codebook.interview).toBeUndefined();
   });
 });

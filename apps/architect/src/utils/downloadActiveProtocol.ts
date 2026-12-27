@@ -3,11 +3,11 @@ import { createElement } from 'react';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 import type { AppDispatch } from '~/ducks/store';
 
@@ -19,12 +19,6 @@ const utilityMessages = defineMessages({
     defaultMessage: 'Some resources could not be read',
     description:
       'Title of the dialog shown when downloading the protocol is refused because some uploaded resources could not be read.',
-  },
-  oK: {
-    id: 'architect.utility.utils.downloadActiveProtocol.oK',
-    defaultMessage: 'OK',
-    description:
-      'Label of the button that closes the dialog explaining why a protocol download failed or was refused.',
   },
   yourProtocolCouldNotBeDownloaded: {
     id: 'architect.utility.utils.downloadActiveProtocol.yourProtocolCouldNotBeDownloaded',
@@ -74,12 +68,6 @@ const runDownload = async (
         description: createElement(DownloadRefusalMessage, {
           problem: result.problem,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: utilityMessages.oK }),
-            value: true,
-          },
-        },
       });
       return false;
     }
@@ -95,12 +83,6 @@ const runDownload = async (
             assetList: { list: result.assetNames },
           }),
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: utilityMessages.oK }),
-            value: true,
-          },
-        },
       });
       return false;
     }
@@ -119,12 +101,6 @@ const runDownload = async (
       description: createElement(AppMessage, {
         message: utilityMessages.somethingWentWrongWhilePreparingThe,
       }),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: utilityMessages.oK }),
-          value: true,
-        },
-      },
     });
     return false;
   }

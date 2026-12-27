@@ -8,6 +8,7 @@ import {
   ncCaseProperty,
   ncFinishOutcomeProperty,
   ncProtocolNameProperty,
+  ncProtocolVersionProperty,
   ncSessionProperty,
   ncSourceUUID,
   ncTargetUUID,
@@ -170,8 +171,10 @@ export const variableExportColumnEntries = (
  * (`_uid`, `caseId`) and print it under another name (`networkCanvasUUID`,
  * `networkCanvasCaseID`). Both spellings are reserved: an export renames a
  * variable column that has either one, and reports it. The finish outcome is
- * the exception: only its printed name is reserved, so a variable called
+ * an exception: only its printed name is reserved, so a variable called
  * `finishOutcome` (a valid name in earlier protocols) is exported unchanged.
+ * The same applies to the version of the protocol. An export that is given no
+ * version has no such column, and leaves a variable with its name as it is.
  *
  * GraphML declares `label`, `networkCanvasType` and `networkCanvasUUID` for
  * every element, the graph (ego) included.
@@ -193,6 +196,7 @@ export const reservedExportColumns = {
       appVersionProperty,
       commitHashProperty,
       ncFinishOutcomeProperty,
+      ncProtocolVersionProperty,
     ],
     node: [
       nodeExportIDProperty,

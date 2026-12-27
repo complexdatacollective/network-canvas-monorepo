@@ -21,13 +21,14 @@ export type ArabicPageAuditOptions = Readonly<{
    */
   untranslated?: readonly string[];
   /**
-   * Messages the interface still shows in English, for want of a translation:
-   * each the source of a regular expression (with the flags `su`) for its
-   * whole wording. It has to match all the text of an element, of a text node
-   * or of an attribute, so the words of a message are not allowed anywhere
-   * else. What its groups match, the values in the message, is checked.
+   * Messages of the interface that have no Arabic yet and are shown in
+   * English until they are translated (`pendingTranslations`): each the source
+   * of a regular expression (with the flags `su`) for its whole wording. It
+   * has to match all the text of an element, of a text node or of an
+   * attribute, so that the same words anywhere else count. What its groups
+   * match, the values in the message, is checked.
    */
-  untranslatedMessages?: readonly string[];
+  pending?: readonly string[];
   /**
    * Elements whose contents are not the interface's text, with everything
    * inside them.
@@ -218,7 +219,7 @@ export function auditArabicPage(
         .match(LATIN_WORD) ?? []
     ).filter((word) => !allowed.has(word.toLowerCase()));
 
-  const messages = (options.untranslatedMessages ?? []).map(
+  const messages = (options.pending ?? []).map(
     (source) => new RegExp(`^\\s*(?:${source})\\s*$`, 'dsu'),
   );
   // The loose Latin in `text`, which begins at `start` in `whole`, unless

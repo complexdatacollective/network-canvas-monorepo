@@ -57,7 +57,9 @@ export default function Page() {
       {env.NODE_ENV === 'development' && (
         <form action={resetAppSettings}>
           <SubmitButton
-            className="mt-6 h-auto min-h-12 py-2 text-center text-wrap"
+            size="sm"
+            wrap
+            className="mt-6 text-center"
             type="submit"
           >
             {intl.formatMessage(messages.devModeResetConfiguration)}

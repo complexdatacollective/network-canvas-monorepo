@@ -2,7 +2,10 @@ import { Pencil, Plus } from 'lucide-react';
 import {
   type FocusEvent,
   type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -13,7 +16,7 @@ import { v4 as uuid } from 'uuid';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
+import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -24,18 +27,13 @@ import Node, {
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
 import {
-  LABEL_PLATE_ID,
-  type ParsedNodeShapeSvg,
-  parseNodeShapeSvg,
-  serializeNodeShapeSvg,
-} from '@codaco/fresco-ui/node/nodeShapeSvg';
-import {
   Popover,
   PopoverContent,
   PopoverTitle,
 } from '@codaco/fresco-ui/Popover';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  type Codebook,
   createEntityTypeId,
   type ColorReference,
   NodeColorSequence as NodeColorReferences,
@@ -48,12 +46,19 @@ import CodebookEntityEditorDialog, {
   editEntityLabels,
   type CodebookEntityEditorSession,
 } from '../codebook/components/CodebookEntityEditorDialog.tsx';
-import { shapeAssetIds } from '../codebook/customShapes.ts';
+import { customShapeAsset, shapeAssetIds } from '../codebook/customShapes.ts';
 import type { EdgeRulesCodebook } from '../codebook/edgeTypeDraft.ts';
+import NodeShapeSvgs from '../codebook/NodeShapeSvgs.tsx';
 import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits.ts';
-import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
-import { useStageEditorForm } from '../form/stageEditorContext.ts';
+import {
+  useNodeShapeSvgs,
+  usePendingNodeShapes,
+} from '../codebook/useNodeShapeSvgs.ts';
+import { withoutLabelPlate } from '../codebook/withoutLabelPlate.ts';
+import {
+  StageEditorFormContext,
+  useStageEditorForm,
+} from '../form/stageEditorContext.ts';
 import {
   codebookLabel,
   DEFAULT_EDGE_COLOR,
@@ -63,10 +68,14 @@ import {
 } from '../rules/ruleCodebook.ts';
 import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { useEntityTypes, type EntityTypeSummary } from '../state/hooks.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
 import {
   asEdgeColor,
+  describedEdgeTraits,
   EdgeChip,
   type EdgeTraits,
   UNKNOWN_EDGE_TRAITS,
@@ -205,19 +214,89 @@ const typeOption = (
   summary: EntityTypeSummary,
   entityType: RuleEntityTarget,
   shapeSvgs: Readonly<Record<string, string>>,
+  pendingShapes: readonly string[],
+): RuleEntityTypeOption => {
+  const asset = customShapeAsset(summary.shape, summary.customShapes);
+  return {
+    value: summary.id,
+    label: codebookLabel(summary.name, summary.id),
+    color: asEntityColor(summary.color, entityType),
+    ...(entityType === 'edge'
+      ? {}
+      : {
+          shape: resolveNodeShapeReference(
+            summary.shape,
+            summary.customShapes,
+            shapeSvgs,
+          ),
+        }),
+    ...(asset !== undefined && pendingShapes.includes(asset)
+      ? { loading: true }
+      : {}),
+  };
+};
+
+/** The types of `codebook`, in its order, as the state layer reads them. */
+const codebookTypes = (
+  codebook: Readonly<Codebook>,
+  entityType: RuleEntityTarget,
+): readonly EntityTypeSummary[] =>
+  entityType === 'edge'
+    ? Object.entries(codebook.edge ?? {}).map(([id, { name, color }]) => ({
+        id,
+        name,
+        ...(color !== undefined && { color }),
+      }))
+    : Object.entries(codebook.node ?? {}).map(
+        ([id, { name, color, shape, customShapes }]) => ({
+          id,
+          name,
+          color,
+          shape: shape.default,
+          ...(customShapes !== undefined && { customShapes }),
+        }),
+      );
+
+/**
+ * One chip for each type, each drawn in its loading state until the drawing
+ * of its custom shape has been read, so that it is not first drawn as a
+ * circle.
+ */
+function useTypeOptions(
+  summaries: readonly EntityTypeSummary[],
+  entityType: RuleEntityTarget,
+): readonly RuleEntityTypeOption[] {
+  const assets = summaries.flatMap((summary) =>
+    shapeAssetIds(summary.customShapes),
+  );
+  const shapeSvgs = useNodeShapeSvgs(assets);
+  const pendingShapes = usePendingNodeShapes(assets);
+  return useMemo(
+    () =>
+      summaries.map((summary) =>
+        typeOption(summary, entityType, shapeSvgs, pendingShapes),
+      ),
+    [entityType, pendingShapes, shapeSvgs, summaries],
+  );
+}
+
+/**
+ * The chip for a type that a stage names and the codebook does not have. While
+ * the protocol is still being read, the type may only not have arrived yet, so
+ * the chip is drawn in its loading state rather than named by its id.
+ */
+const missingTypeOption = (
+  typeId: string,
+  entityType: RuleEntityTarget,
+  stillReading: boolean,
+  intl: IntlShape,
 ): RuleEntityTypeOption => ({
-  value: summary.id,
-  label: codebookLabel(summary.name, summary.id),
-  color: asEntityColor(summary.color, entityType),
-  ...(entityType === 'edge'
-    ? {}
-    : {
-        shape: resolveNodeShapeReference(
-          summary.shape,
-          summary.customShapes,
-          shapeSvgs,
-        ),
-      }),
+  value: typeId,
+  label: stillReading
+    ? ''
+    : intl.formatMessage(messages.missingOptionLabel, { typeId }),
+  color: entityType === 'edge' ? DEFAULT_EDGE_COLOR : DEFAULT_NODE_COLOR,
+  ...(stillReading ? { loading: true } : {}),
 });
 
 /**
@@ -395,16 +474,17 @@ const DELETED_TARGET_TITLES = defineMessages({
  * render away from the closure that resumes, so it is read live.
  */
 function useRefuseUneditableChange(): (controlUneditable?: boolean) => boolean {
-  const { readOnly, reportRefusedWrite } = useStageEditorForm();
+  const { readOnly, writeRefusal, reportRefusedWrite } = useStageEditorForm();
   const liveReadOnly = useLatest(readOnly);
+  const liveRefusal = useLatest(writeRefusal);
 
   return useCallback(
     (controlUneditable = false) => {
       if (!liveReadOnly() && !controlUneditable) return false;
-      reportRefusedWrite(READ_ONLY_MESSAGE);
+      reportRefusedWrite(liveRefusal());
       return true;
     },
-    [liveReadOnly, reportRefusedWrite],
+    [liveReadOnly, liveRefusal, reportRefusedWrite],
   );
 }
 
@@ -553,6 +633,7 @@ function EntityOption({
   readOnly,
   edgeTraits,
   unavailable,
+  takesErrorFocus = false,
   inputRef,
   onSelect,
 }: Readonly<{
@@ -573,6 +654,8 @@ function EntityOption({
    * with a reason can still be unticked.
    */
   unavailable?: Unavailable;
+  /** Whether focus comes here when a save is refused because of the choice. */
+  takesErrorFocus?: boolean;
   /** Given the option's input, so that an editor it opened can return there. */
   inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: () => void;
@@ -709,6 +792,7 @@ function EntityOption({
           ref={setInput}
           type="radio"
           className="peer sr-only"
+          {...(takesErrorFocus && { 'data-field-focus-target': 'invalid' })}
           name={groupName}
           value={option.value}
           // The type's own name, stated on the control rather than left to be
@@ -741,6 +825,7 @@ function EntityOption({
               shape={option.shape}
               size="sm"
               selected={checked}
+              loading={option.loading === true}
               presentational
             />
           )}
@@ -848,7 +933,6 @@ function EntityOption({
                 }}
                 type="button"
                 color="default"
-                size="sm"
                 icon={<Pencil aria-hidden="true" />}
                 className="mt-3"
                 onKeyDown={editKeyDown}
@@ -1023,9 +1107,9 @@ function EntityTypeCodebookControls({
           finalFocus={() =>
             session.mode === 'create'
               ? createTrigger.current
-              : session.entity === 'ego'
-                ? null
-                : (editTriggers.current.get(session.typeId) ?? null)
+              : 'typeId' in session
+                ? (editTriggers.current.get(session.typeId) ?? null)
+                : null
           }
           readOnly={readOnly}
           // The selection goes through the picker's own `select`, so it is
@@ -1038,6 +1122,191 @@ function EntityTypeCodebookControls({
         />
       )}
     </>
+  );
+}
+
+/** Whether `value` is one of the types that are listed. */
+const isDefined = (
+  options: readonly RuleEntityTypeOption[],
+  value: string | undefined,
+): boolean => options.some((option) => option.value === value);
+
+type EntityTypeChoicesProps = Pick<
+  EntityTypePickerFieldProps,
+  | 'id'
+  | 'name'
+  | 'entityType'
+  | 'value'
+  | 'onBlur'
+  | 'onFocus'
+  | 'className'
+  | 'aria-describedby'
+  | 'aria-invalid'
+  | 'aria-labelledby'
+  | 'aria-required'
+> &
+  Readonly<{
+    /** The types of the codebook, in its order. */
+    options: readonly RuleEntityTypeOption[];
+    /** Whether a type that is not listed may only not have arrived yet. */
+    stillReading: boolean;
+    /** What each edge type's pill draws. */
+    edgeTraits: (typeId: string) => EdgeTraits;
+    /** Why a type cannot be chosen, or `undefined` while it can be. */
+    unavailableReason?: ((typeId: string) => string | undefined) | undefined;
+    /** Opens the editor of a type that cannot be chosen. */
+    onEdit?: (typeId: string) => void;
+    disabled: boolean;
+    readOnly: boolean;
+    /** Told the input of each type, so that focus can return to it. */
+    optionInputs?: RefObject<Map<string, HTMLInputElement>>;
+    onSelect: (typeId: string) => void;
+    /** Drawn under the types. */
+    children?: ReactNode;
+    /**
+     * Whether this is one of several controls of a field. When it has a problem,
+     * it then asks for the focus of a refused save, which would otherwise go to
+     * the field's first control.
+     */
+    isPartOfField?: boolean;
+  }>;
+
+/**
+ * The choice of one type among those listed, as every type picker draws it.
+ * Where the types come from, and what choosing one does, are the picker's.
+ */
+function EntityTypeChoices({
+  id,
+  name,
+  entityType,
+  value,
+  'options': definedOptions,
+  stillReading,
+  edgeTraits,
+  unavailableReason,
+  onEdit,
+  disabled,
+  readOnly,
+  optionInputs,
+  onSelect,
+  onBlur,
+  onFocus,
+  className,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  'aria-labelledby': ariaLabelledBy,
+  'aria-required': ariaRequired,
+  isPartOfField = false,
+  children,
+}: EntityTypeChoicesProps) {
+  const intl = useAppIntl();
+  const generatedGroupName = useId();
+  const groupName = name ?? generatedGroupName;
+  const isMissing =
+    value !== undefined && value !== '' && !isDefined(definedOptions, value);
+  const options =
+    isMissing && value !== undefined
+      ? [
+          ...definedOptions,
+          missingTypeOption(value, entityType, stillReading, intl),
+        ]
+      : definedOptions;
+
+  const unavailableOf = (typeId: string): { unavailable?: Unavailable } => {
+    if (isMissing && typeId === value) return {};
+    const reason = unavailableReason?.(typeId);
+    if (reason === undefined) return {};
+    const title = intl.formatMessage(UNAVAILABLE_TITLES[entityType]);
+    if (onEdit === undefined) return { unavailable: { title, reason } };
+    return {
+      unavailable: {
+        title,
+        reason,
+        edit: {
+          label: intl.formatMessage(UNAVAILABLE_EDIT_LABELS[entityType]),
+          hint: intl.formatMessage(UNAVAILABLE_EDIT_HINTS[entityType]),
+          open: () => onEdit(typeId),
+        },
+      },
+    };
+  };
+  const edgeTraitsOf = (typeId: string): { edgeTraits?: EdgeTraits } =>
+    entityType !== 'edge' || (isMissing && typeId === value)
+      ? {}
+      : { edgeTraits: edgeTraits(typeId) };
+  const canTakeFocus = ({ value: typeId }: RuleEntityTypeOption) =>
+    !disabled && !(isMissing && typeId === value);
+  const errorFocus =
+    isPartOfField && ariaInvalid === true
+      ? (options.find(
+          (option) => option.value === value && canTakeFocus(option),
+        ) ?? options.find(canTakeFocus))
+      : undefined;
+
+  return (
+    <div
+      data-name={name}
+      onBlur={onBlur}
+      onFocus={onFocus}
+      className={cx('flex w-full flex-col items-start gap-4', className)}
+    >
+      <fieldset
+        id={id}
+        role="radiogroup"
+        aria-label={
+          ariaLabelledBy === undefined ? GROUP_LABELS[entityType] : undefined
+        }
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
+        aria-required={ariaRequired}
+        aria-readonly={readOnly || undefined}
+        disabled={disabled}
+        className={cx(
+          'bg-input text-input-contrast flex w-full min-w-0 flex-col items-start rounded border-2 p-4',
+          ariaInvalid === true && 'border-destructive',
+          disabled && 'opacity-50',
+        )}
+      >
+        {options.length === 0 ? (
+          <p className="w-full py-6 text-center text-sm text-current/70 italic">
+            {intl.formatMessage(EMPTY_MESSAGES[entityType])}
+          </p>
+        ) : (
+          <div className="flex flex-row flex-wrap justify-start gap-3">
+            {options.map((option) => (
+              <EntityOption
+                key={option.value}
+                option={option}
+                entityType={entityType}
+                groupName={groupName}
+                checked={value === option.value}
+                // The dangling reference is shown as the current choice, not
+                // offered as one: it names nothing the interview could match,
+                // so it cannot be chosen again once it has been replaced.
+                disabled={disabled || (isMissing && value === option.value)}
+                readOnly={readOnly}
+                {...edgeTraitsOf(option.value)}
+                {...unavailableOf(option.value)}
+                takesErrorFocus={option === errorFocus}
+                inputRef={(element) => {
+                  if (element === null) {
+                    optionInputs?.current.delete(option.value);
+                  } else optionInputs?.current.set(option.value, element);
+                }}
+                onSelect={() => onSelect(option.value)}
+              />
+            ))}
+          </div>
+        )}
+      </fieldset>
+      {isMissing && (
+        <p className="text-destructive-ink text-sm">
+          {intl.formatMessage(messages.missingType)}
+        </p>
+      )}
+      {children}
+    </div>
   );
 }
 
@@ -1063,25 +1332,18 @@ function EntityTypeCodebookControls({
  * `Field` that renders this.
  */
 export default function EntityTypePickerField({
-  id,
   name,
   entityType,
   value,
   onChange,
-  onBlur,
-  onFocus,
   confirmChange,
   blockChangeReason,
   allowCodebookEditing = true,
   unavailableReason,
   editUnavailableTypes = true,
   disabled = false,
-  'readOnly': readOnlyProp = false,
-  className,
-  'aria-describedby': ariaDescribedBy,
-  'aria-invalid': ariaInvalid,
-  'aria-labelledby': ariaLabelledBy,
-  'aria-required': ariaRequired,
+  readOnly: readOnlyProp = false,
+  ...props
 }: EntityTypePickerFieldProps) {
   const { readOnly: sessionReadOnly } = useStageEditorForm();
   const intl = useAppIntl();
@@ -1089,8 +1351,6 @@ export default function EntityTypePickerField({
   const confirmEntityTypeChange = useConfirmEntityTypeChange();
   const refuseUneditableChange = useRefuseUneditableChange();
   const readOnly = readOnlyProp || sessionReadOnly;
-  const generatedGroupName = useId();
-  const groupName = name ?? generatedGroupName;
 
   /**
    * A pick, held back until the researcher has agreed to what it costs.
@@ -1205,161 +1465,66 @@ export default function EntityTypePickerField({
   // each type's name and look and nothing else, so an edit inside a stage is
   // not a reason to redraw the chips.
   const summaries = useEntityTypes(entityType);
-  const shapeSvgs = useNodeShapeSvgs(
-    summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
-  );
-  const definedOptions = useMemo(
-    () =>
-      summaries.map((summary) => typeOption(summary, entityType, shapeSvgs)),
-    [entityType, shapeSvgs, summaries],
-  );
+  const definedOptions = useTypeOptions(summaries, entityType);
+  const stillReading = useProtocolReading().status === 'reading';
   const { codebook } = useProtocolContext();
-
-  const isMissing =
-    value !== undefined &&
-    value !== '' &&
-    !definedOptions.some((option) => option.value === value);
 
   const edgeTraits = useEdgeTraits();
   const typeEditor = useDialogSession<CodebookEntityEditorSession>();
   const optionInputs = useRef(new Map<string, HTMLInputElement>());
   const editUnavailable =
     allowCodebookEditing && editUnavailableTypes && !disabled && !readOnly;
-  const unavailableOf = (
-    option: RuleEntityTypeOption,
-  ): { unavailable?: Unavailable } => {
-    if (isMissing && option.value === value) return {};
-    const reason = unavailableReason?.(option.value, codebook);
-    if (reason === undefined) return {};
-    const title = intl.formatMessage(UNAVAILABLE_TITLES[entityType]);
-    if (!editUnavailable) return { unavailable: { title, reason } };
-    return {
-      unavailable: {
-        title,
-        reason,
-        edit: {
-          label: intl.formatMessage(UNAVAILABLE_EDIT_LABELS[entityType]),
-          hint: intl.formatMessage(UNAVAILABLE_EDIT_HINTS[entityType]),
-          open: () =>
-            typeEditor.openSession({
-              key: uuid(),
-              entity: entityType,
-              typeId: option.value,
-              mode: 'edit',
-            }),
-        },
-      },
-    };
-  };
-  const edgeTraitsOf = (typeId: string): { edgeTraits?: EdgeTraits } =>
-    entityType !== 'edge' || (isMissing && typeId === value)
-      ? {}
-      : { edgeTraits: edgeTraits(typeId) };
-
-  const options = useMemo(
-    () =>
-      isMissing && value !== undefined
-        ? [
-            ...definedOptions,
-            {
-              value,
-              label: intl.formatMessage(messages.missingOptionLabel, {
-                typeId: value,
-              }),
-              color:
-                entityType === 'edge' ? DEFAULT_EDGE_COLOR : DEFAULT_NODE_COLOR,
-            },
-          ]
-        : definedOptions,
-    [definedOptions, entityType, intl, isMissing, value],
-  );
+  const holdsDefinedType = isDefined(definedOptions, value);
 
   return (
-    <div
-      data-name={name}
-      onBlur={onBlur}
-      onFocus={onFocus}
-      className={cx('flex w-full flex-col items-start gap-4', className)}
+    <EntityTypeChoices
+      {...props}
+      name={name}
+      entityType={entityType}
+      value={value}
+      options={definedOptions}
+      stillReading={stillReading}
+      edgeTraits={edgeTraits}
+      unavailableReason={(typeId) => unavailableReason?.(typeId, codebook)}
+      {...(editUnavailable && {
+        onEdit: (typeId) =>
+          typeEditor.openSession({
+            key: uuid(),
+            entity: entityType,
+            typeId,
+            mode: 'edit',
+          }),
+      })}
+      disabled={disabled}
+      readOnly={readOnly}
+      optionInputs={optionInputs}
+      onSelect={(typeId) => void select(typeId)}
     >
-      <fieldset
-        id={id}
-        role="radiogroup"
-        aria-label={
-          ariaLabelledBy === undefined ? GROUP_LABELS[entityType] : undefined
-        }
-        aria-labelledby={ariaLabelledBy}
-        aria-describedby={ariaDescribedBy}
-        aria-invalid={ariaInvalid}
-        aria-required={ariaRequired}
-        aria-readonly={readOnly || undefined}
-        disabled={disabled}
-        className={cx(
-          'bg-input text-input-contrast flex w-full min-w-0 flex-col items-start rounded border-2 p-4',
-          ariaInvalid === true && 'border-destructive',
-          disabled && 'opacity-50',
-        )}
-      >
-        {options.length === 0 ? (
-          <p className="w-full py-6 text-center text-sm text-current/70 italic">
-            {intl.formatMessage(EMPTY_MESSAGES[entityType])}
-          </p>
-        ) : (
-          <div className="flex flex-row flex-wrap justify-start gap-3">
-            {options.map((option) => (
-              <EntityOption
-                key={option.value}
-                option={option}
-                entityType={entityType}
-                groupName={groupName}
-                checked={value === option.value}
-                // The dangling reference is shown as the current choice, not
-                // offered as one: it names nothing the interview could match,
-                // so it cannot be chosen again once it has been replaced.
-                disabled={disabled || (isMissing && value === option.value)}
-                readOnly={readOnly}
-                {...edgeTraitsOf(option.value)}
-                {...unavailableOf(option)}
-                inputRef={(element) => {
-                  if (element === null) {
-                    optionInputs.current.delete(option.value);
-                  } else optionInputs.current.set(option.value, element);
-                }}
-                onSelect={() => void select(option.value)}
-              />
-            ))}
-          </div>
-        )}
-      </fieldset>
       {typeEditor.session !== null && (
         <CodebookEntityEditorDialog
           session={typeEditor.session}
           onClose={typeEditor.closeSession}
           onExitComplete={typeEditor.onSessionExited}
           finalFocus={() =>
-            typeEditor.session === null || typeEditor.session.entity === 'ego'
-              ? null
-              : (optionInputs.current.get(typeEditor.session.typeId) ?? null)
+            typeEditor.session !== null && 'typeId' in typeEditor.session
+              ? (optionInputs.current.get(typeEditor.session.typeId) ?? null)
+              : null
           }
           readOnly={readOnly}
         />
-      )}
-      {isMissing && (
-        <p className="text-destructive-ink text-sm">
-          {intl.formatMessage(messages.missingType)}
-        </p>
       )}
       {allowCodebookEditing && (
         <EntityTypeCodebookControls
           entityType={entityType}
           editableTypes={
-            value === undefined || value === '' || isMissing
-              ? []
-              : [
+            holdsDefinedType && value !== undefined
+              ? [
                   {
                     typeId: value,
                     label: intl.formatMessage(editEntityLabels[entityType]),
                   },
                 ]
+              : []
           }
           disabled={disabled}
           readOnly={readOnly}
@@ -1367,33 +1532,73 @@ export default function EntityTypePickerField({
           {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
-    </div>
+    </EntityTypeChoices>
   );
 }
 
-const withoutLabelPlateElements = (
-  children: ParsedNodeShapeSvg['children'],
-): ParsedNodeShapeSvg['children'] =>
-  children.flatMap((child): ParsedNodeShapeSvg['children'] => {
-    if (typeof child === 'string') return [child];
-    if (child.tag === 'rect' && child.attributes.id === LABEL_PLATE_ID) {
-      return [];
-    }
-    return [{ ...child, children: withoutLabelPlateElements(child.children) }];
-  });
+export type CodebookTypePickerFieldProps = CreateFormFieldProps<
+  string,
+  'div',
+  {
+    entityType: RuleEntityTarget;
+    /** Whose types are listed. */
+    codebook: Readonly<Codebook>;
+    /** See `EntityTypePickerFieldProps`. */
+    unavailableReason?: (typeId: string) => string | undefined;
+    /**
+     * Whether the codebook is still being read, so that a type that it does
+     * not have may only not have arrived yet.
+     */
+    stillReading?: boolean;
+    /**
+     * Whether this is one of several controls of a field. When it has a problem,
+     * it then asks for the focus of a refused save, which would otherwise go to
+     * the field's first control.
+     */
+    isPartOfField?: boolean;
+  }
+>;
 
 /**
- * A custom shape's drawing without its label plate, which only frames a label
- * and reads as an empty box around none.
+ * `EntityTypePickerField` for a control that is given a codebook, with or
+ * without a `ProtocolBuilder` above it: the same choice of types, none of which
+ * can be made or changed here.
  */
-const withoutLabelPlate = (svg: string): string => {
-  const parsed = parseNodeShapeSvg(svg);
-  if (!parsed.success || parsed.shape.labelPlate !== true) return svg;
-  return serializeNodeShapeSvg({
-    ...parsed.shape,
-    children: withoutLabelPlateElements(parsed.shape.children),
-  });
-};
+export function CodebookTypePickerField({
+  entityType,
+  codebook,
+  stillReading = false,
+  onChange,
+  disabled = false,
+  readOnly = false,
+  ...props
+}: CodebookTypePickerFieldProps) {
+  const intl = useAppIntl();
+  const stageForm = useContext(StageEditorFormContext);
+  const summaries = codebookTypes(codebook, entityType);
+  return (
+    <NodeShapeSvgs
+      assets={summaries.flatMap(({ customShapes }) =>
+        shapeAssetIds(customShapes),
+      )}
+    >
+      {(shapeSvgs, pendingShapes) => (
+        <EntityTypeChoices
+          {...props}
+          entityType={entityType}
+          options={summaries.map((summary) =>
+            typeOption(summary, entityType, shapeSvgs, pendingShapes),
+          )}
+          stillReading={stillReading}
+          edgeTraits={(typeId) => describedEdgeTraits(codebook, typeId, intl)}
+          disabled={disabled}
+          readOnly={readOnly || stageForm?.readOnly === true}
+          onSelect={(typeId) => onChange?.(typeId)}
+        />
+      )}
+    </NodeShapeSvgs>
+  );
+}
 
 /**
  * One node type drawn as its chip, for a place that shows a type without
@@ -1413,14 +1618,16 @@ export function NodeTypeChip({
 }>) {
   const summaries = useEntityTypes('node');
   const summary = summaries.find((candidate) => candidate.id === typeId);
-  const shapeSvgs = useNodeShapeSvgs(shapeAssetIds(summary?.customShapes));
+  const assets = shapeAssetIds(summary?.customShapes);
+  const shapeSvgs = useNodeShapeSvgs(assets);
+  const pendingShapes = usePendingNodeShapes(assets);
   const option = useMemo(() => {
     if (summary === undefined) return undefined;
-    const drawn = typeOption(summary, 'node', shapeSvgs);
+    const drawn = typeOption(summary, 'node', shapeSvgs, pendingShapes);
     return glyph && typeof drawn.shape === 'object'
       ? { ...drawn, shape: { svg: withoutLabelPlate(drawn.shape.svg) } }
       : drawn;
-  }, [glyph, shapeSvgs, summary]);
+  }, [glyph, pendingShapes, shapeSvgs, summary]);
   if (option === undefined) return null;
   return (
     <Node
@@ -1428,6 +1635,7 @@ export function NodeTypeChip({
       color={asNodeColor(option.color)}
       shape={option.shape}
       size={size}
+      loading={option.loading === true}
       presentational
     />
   );
@@ -1548,23 +1756,16 @@ function NodeTypesPicker({
   const live = useLatest({ types, readOnly, disabled, blockChangeReason });
 
   const summaries = useEntityTypes('node');
-  const shapeSvgs = useNodeShapeSvgs(
-    summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
-  );
-  const definedOptions = useMemo(
-    () => summaries.map((summary) => typeOption(summary, 'node', shapeSvgs)),
-    [shapeSvgs, summaries],
-  );
+  const definedOptions = useTypeOptions(summaries, 'node');
+  const stillReading = useProtocolReading().status === 'reading';
   const missing = types.filter(
     (type) => !definedOptions.some((option) => option.value === type),
   );
   const options = [
     ...definedOptions,
-    ...missing.map((type) => ({
-      value: type,
-      label: intl.formatMessage(messages.missingOptionLabel, { typeId: type }),
-      color: DEFAULT_NODE_COLOR,
-    })),
+    ...missing.map((type) =>
+      missingTypeOption(type, 'node', stillReading, intl),
+    ),
   ];
 
   const refuseBlockedChange = (): boolean => {

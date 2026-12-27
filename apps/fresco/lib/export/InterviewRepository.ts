@@ -4,6 +4,7 @@ import { DatabaseError } from '@codaco/network-exporters/errors';
 import { type InterviewExportInput } from '@codaco/network-exporters/input';
 import { InterviewRepository } from '@codaco/network-exporters/services/InterviewRepository';
 import { NcNetworkSchema } from '@codaco/shared-consts';
+import { versionNumberOf } from '~/lib/protocol/lineage';
 import { getInterviewsForExport } from '~/queries/interviews';
 
 export const PrismaInterviewRepository = Layer.succeed(InterviewRepository, {
@@ -42,7 +43,8 @@ export const PrismaInterviewRepository = Layer.succeed(InterviewRepository, {
           startTime: row.startTime,
           finishTime: row.finishTime,
           network: network.data,
-          protocolHash: row.protocol.hash,
+          protocolKey: row.protocol.id,
+          protocolVersion: versionNumberOf(row.protocol),
           // Null for an interview that is not finished, and for one finished
           // before outcomes were recorded: those are never given one.
           finishOutcome: row.finishOutcome ?? null,

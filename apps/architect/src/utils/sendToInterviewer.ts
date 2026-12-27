@@ -3,20 +3,20 @@ import { createElement, type ReactNode } from 'react';
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { AppErrorMessage, AppMessage } from '@codaco/app-i18n/react';
 import type { DialogContextType } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { posthog } from '~/analytics';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { posthog } from '~/analytics';
 
-import {
-  bundleProtocol,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from './bundleProtocol';
 import { beginExport } from './criticalOperation';
 import { preparingTheFileFailedMessage } from './downloadActiveProtocol';
+import { bundleStoredProtocol } from './downloadNetcanvas';
 import { deliverToInterviewer, openInterviewerTab } from './interviewerHandoff';
 import { reportError } from './reportError';
 
@@ -41,12 +41,6 @@ const messages = defineMessages({
     description:
       'Body of the dialog shown when the protocol could not be sent to Interviewer because some of its resources (images, audio, video or other files added to the protocol) could not be read. assetList is a list of the resource names. Resources is the name of the page where they are managed.',
   },
-  oK: {
-    id: 'architect.sendToInterviewer.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that closes the dialog explaining why the protocol was not sent to Interviewer.',
-  },
 });
 
 type OpenDialog = DialogContextType['openDialog'];
@@ -57,12 +51,6 @@ const showNotSent = (openDialog: OpenDialog, description: ReactNode) =>
     intent: 'destructive',
     title: createElement(AppMessage, { message: messages.notSentTitle }),
     description,
-    actions: {
-      primary: {
-        label: createElement(AppMessage, { message: messages.oK }),
-        value: true,
-      },
-    },
   });
 
 // The file name Interviewer shows while it imports the protocol.
@@ -107,7 +95,7 @@ export const sendProtocolToInterviewer = async (
   try {
     const prepared = (async () => {
       const read = await readProtocol();
-      const blob = await bundleProtocol(read.protocol, read.protocolId);
+      const blob = await bundleStoredProtocol(read.protocol, read.protocolId);
       return { protocol: read.protocol, blob };
     })();
     // Listening starts now, while the protocol is still being bundled; see
@@ -134,12 +122,6 @@ export const sendProtocolToInterviewer = async (
           description: createElement(DownloadRefusalMessage, {
             problem: error.problem,
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
         return false;
       }

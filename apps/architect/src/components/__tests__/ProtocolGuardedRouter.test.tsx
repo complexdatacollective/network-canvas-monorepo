@@ -7,27 +7,17 @@ import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 const openDialogSpy = globalThis.__architectDialogMocks.openDialog;
 
 let stageDraftDirty = false;
-// Partial: the beacon is a module singleton the editor publishes to, and this
-// guard reads it imperatively. Only the reading is replaced, so subscribing
-// and closing still behave as they do in the app.
-vi.mock(
-  '~/components/StageEditor/stageDraftBeacon',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('~/components/StageEditor/stageDraftBeacon')
-    >()),
-    readStageDraft: () => ({
+let nestedDraftDirty = false;
+// The guard reads both imperatively, from what the open editors publish.
+vi.mock('~/protocolBuilder/editorDrafts', () => ({
+  openStage: {
+    getSnapshot: () => ({
       open: stageDraftDirty,
       dirty: stageDraftDirty,
       stage: undefined,
     }),
-  }),
-);
-
-let nestedDraftDirty = false;
-vi.mock('~/components/DialogForm/nestedDraftRegistry', () => ({
+  },
   hasDirtyNestedDraft: () => nestedDraftDirty,
-  useNestedDraft: () => undefined,
 }));
 
 vi.mock('~/ducks/hooks', () => ({ useAppDispatch: () => vi.fn() }));

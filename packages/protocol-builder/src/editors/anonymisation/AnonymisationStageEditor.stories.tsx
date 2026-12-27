@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -11,7 +12,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { anonymisationStageEditor } from './AnonymisationStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -70,7 +70,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Anonymisation (revised)" }');
+    ).toHaveTextContent('"label": "Anonymisation (revised)"');
   },
 };
 
@@ -157,7 +157,7 @@ export const AttributeARuleReads: Story = {
 
     await expect(
       await canvas.findByText(
-        '"name" cannot be encrypted while a rule in "Anonymisation" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
+        '"name" cannot be encrypted while a rule in "Anonymisation" uses its answers. Rules are applied without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule or change it. A rule that only checks whether the attribute is answered can stay.',
       ),
     ).toBeInTheDocument();
     await expect(name).not.toBeChecked();

@@ -325,9 +325,17 @@ const ScrollArea = forwardRef<HTMLElement, ScrollAreaProps>(
     };
 
     const isHorizontal = orientation === 'horizontal';
+    // ARIA ignores `role="presentation"` on anything that can take focus, even
+    // from a script, so a presentational region has no `tabIndex` at all. Its
+    // caller brings what is out of view into view from the keyboard.
+    const isPresentational =
+      rest.role === 'presentation' || rest.role === 'none';
     const resolvedTabIndex =
-      tabIndex ?? (scrollAxes.x || scrollAxes.y ? 0 : -1);
-    const isNamed = !nameWhenScrollableOnly || resolvedTabIndex >= 0;
+      tabIndex ??
+      (isPresentational ? undefined : scrollAxes.x || scrollAxes.y ? 0 : -1);
+    const isNamed =
+      !nameWhenScrollableOnly ||
+      (resolvedTabIndex !== undefined && resolvedTabIndex >= 0);
     /**
      * The viewport is a `<section>` — a `region` landmark once it is named —
      * unless the caller has said what it is.

@@ -6,7 +6,7 @@ import { developmentProtocol } from '../development-protocol';
  * A layout that these fixtures add to the development protocol and that no
  * stage places nodes in.
  */
-export const SHOWN_ONLY_LAYOUT = {
+const SHOWN_ONLY_LAYOUT = {
   id: '5b0c1d2e-3f40-4a51-8b62-7c83d94e0f15',
   name: 'shownOnlyLayout',
 };

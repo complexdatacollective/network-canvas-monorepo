@@ -14,7 +14,7 @@ const FILLS = [
   'bg-mustard',
   'bg-sea-green',
   'bg-sea-serpent',
-  'bg-purple-pizazz',
+  'bg-purple-pizazz-dark',
   'bg-cyber-grape',
 ];
 
@@ -81,7 +81,7 @@ describe('IdentityMark colour', () => {
       team_cegrm: 'bg-cyber-grape',
       study_1: 'bg-sea-green',
       study_2: 'bg-sea-serpent',
-      study_3: 'bg-purple-pizazz',
+      study_3: 'bg-purple-pizazz-dark',
       org_01JQ2W3T4Y5Z6A7B8C9D0EFGHJ: 'bg-sea-green',
     };
 

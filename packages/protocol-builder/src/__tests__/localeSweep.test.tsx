@@ -1,6 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
 import FramingSection from '../editors/family-pedigree/sections/FramingSection.tsx';
 import NodeConfigurationSection from '../editors/family-pedigree/sections/NodeConfigurationSection.tsx';
 import NominationPromptsSection from '../editors/family-pedigree/sections/NominationPromptsSection.tsx';
@@ -27,7 +32,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../testing/renderStageEditor.tsx';
-import { testTypeId, testVariableId } from '../testing/testId.ts';
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name');
@@ -247,7 +251,7 @@ describe('the sweep itself', () => {
     document.body.innerHTML = '<button type="button">Cancel</button>';
 
     expect(localeLeaks()).toEqual([
-      'common.cancel rendered in English: Cancel',
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
     ]);
   });
 
@@ -359,8 +363,8 @@ describe('the sweep itself', () => {
 
     // Both are reported while nothing is forgiven.
     expect(localeLeaks()).toEqual([
-      'common.cancel rendered in English: Cancel',
       'protocolBuilder.interface.sociogram rendered in English: Sociogram',
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
     ]);
 
     // `fixtureWords` is what carries the word into the allowance, and it
@@ -378,7 +382,9 @@ describe('the sweep itself', () => {
           : failure;
     }
 
-    expect(reported).toEqual(['common.cancel rendered in English: Cancel']);
+    expect(reported).toEqual([
+      'protocolBuilder.review.popover.commentCancel rendered in English: Cancel',
+    ]);
   });
 });
 

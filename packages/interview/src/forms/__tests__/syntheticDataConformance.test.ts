@@ -1015,7 +1015,7 @@ const stages = [
   {
     id: 'stage-ego',
     type: 'EgoForm',
-    label: { en: 'About you' },
+    label: 'About you',
     form: formOf(formFields(egoVariables)),
   },
   {
@@ -1027,7 +1027,7 @@ const stages = [
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types: [PERSON] },
     prompts: [{ id: 'p1', text: { en: 'Name people' } }],
     form: {
@@ -1045,7 +1045,7 @@ const stages = [
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
-    label: { en: 'Tokens' },
+    label: 'Tokens',
     subject: { entity: 'node', types: [TOKEN] },
     prompts: [{ id: 'p2', text: { en: 'Name tokens' } }],
     form: {
@@ -1057,7 +1057,7 @@ const stages = [
   {
     id: 'stage-sociogram',
     type: 'Sociogram',
-    label: { en: 'Connections' },
+    label: 'Connections',
     subject: { entity: 'node', types: [PERSON] },
     layout: testVariableId('personLayout'),
     // Two edge-creating prompts over the same six people: each prompt draws
@@ -1083,7 +1083,7 @@ const stages = [
   {
     id: 'stage-connections',
     type: 'AlterEdgeForm',
-    label: { en: 'About connections' },
+    label: 'About connections',
     subject: { entity: 'edge', type: FRIEND },
     form: formOf(formFields(friendVariables)),
   },
@@ -1244,7 +1244,7 @@ const hazardFormStage = {
   maxNodesNotice: {
     en: 'You have completed this task. Click the next arrow to continue.',
   },
-  label: { en: 'Binned people' },
+  label: 'Binned people',
   subject: { entity: 'node', types: [BINNED] },
   prompts: [{ id: 'p1', text: { en: 'Name people' } }],
   form: {
@@ -1261,7 +1261,7 @@ const hazardFormAndBinStages = [
   {
     id: 'stage-ordinal-bin',
     type: 'OrdinalBin',
-    label: { en: 'Ordinal bin' },
+    label: 'Ordinal bin',
     subject: { entity: 'node', types: [BINNED] },
     prompts: [
       { id: 'p2', text: { en: 'Sort' }, variable: testVariableId('binRank') },
@@ -1270,7 +1270,7 @@ const hazardFormAndBinStages = [
   {
     id: 'stage-categorical-bin',
     type: 'CategoricalBin',
-    label: { en: 'Categorical bin' },
+    label: 'Categorical bin',
     subject: { entity: 'node', types: [BINNED] },
     prompts: [
       {
@@ -1516,7 +1516,7 @@ const crossResolutionStages = [
   {
     id: 'stage-cross-resolution',
     type: 'EgoForm',
-    label: { en: 'Dates' },
+    label: 'Dates',
     form: formOf(formFields(crossResolutionVariables)),
   },
 ] as unknown as Stage[];
@@ -1673,7 +1673,7 @@ const coarseBoundStages = [
   {
     id: 'stage-coarse-bound',
     type: 'EgoForm',
-    label: { en: 'Coarse dates' },
+    label: 'Coarse dates',
     form: formOf(formFields(coarseBoundVariables)),
   },
 ] as unknown as Stage[];
@@ -1776,7 +1776,7 @@ function rosterThenAlterForm(
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       panelTitle: { en: 'Available to add' },
-      label: { en: 'People' },
+      label: 'People',
       subject: { entity: 'node', types: [nodeType] },
       prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
       behaviours: { minNodes: nodeCount, maxNodes: nodeCount },
@@ -1784,7 +1784,7 @@ function rosterThenAlterForm(
     {
       id: `${stageId}-form`,
       type: 'AlterForm',
-      label: { en: 'About each person' },
+      label: 'About each person',
       subject: { entity: 'node', types: [nodeType] },
       form: {
         title: { en: 'About this person' },
@@ -2099,7 +2099,7 @@ const narrowStages = [
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
-    label: { en: 'Narrow people' },
+    label: 'Narrow people',
     subject: { entity: 'node', types: [NARROW] },
     prompts: [{ id: 'p1', text: { en: 'Name people' } }],
     form: {
@@ -2246,7 +2246,7 @@ const formattedStages = [
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
-    label: { en: 'Formatted people' },
+    label: 'Formatted people',
     subject: { entity: 'node', types: [FORMATTED] },
     prompts: [{ id: 'p1', text: { en: 'Name people' } }],
     form: {
@@ -2431,7 +2431,7 @@ const ruledStages = [
   {
     id: 'stage-ruled-people',
     type: 'NameGenerator',
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types: [RULED_PERSON] },
     prompts: [{ id: 'rp1', text: { en: 'Name people' } }],
     behaviours: { minNodes: RULED_PEOPLE, maxNodes: RULED_PEOPLE },
@@ -2439,7 +2439,7 @@ const ruledStages = [
   {
     id: 'stage-ruled-venues',
     type: 'NameGenerator',
-    label: { en: 'Venues' },
+    label: 'Venues',
     subject: { entity: 'node', types: [RULED_VENUE] },
     prompts: [{ id: 'rp2', text: { en: 'Name venues' } }],
     behaviours: { minNodes: RULED_VENUES, maxNodes: RULED_VENUES },
@@ -2447,7 +2447,7 @@ const ruledStages = [
   {
     id: 'stage-ruled-census',
     type: 'DyadCensus',
-    label: { en: 'Visits' },
+    label: 'Visits',
     prompts: [
       {
         id: 'rc1',
@@ -2460,7 +2460,7 @@ const ruledStages = [
   {
     id: 'stage-ruled-sociogram',
     type: 'Sociogram',
-    label: { en: 'Visits again' },
+    label: 'Visits again',
     subject: { entity: 'node', types: [RULED_PERSON, RULED_VENUE] },
     layout: RULED_LAYOUT,
     behaviours: { automaticLayout: true },

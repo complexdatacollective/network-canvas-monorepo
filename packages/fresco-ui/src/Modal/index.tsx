@@ -198,8 +198,11 @@ export default function Modal({
               // On the popup layer, so that it is drawn over every popup opened
               // before it, among them the popover it may be opened from, and
               // under every popup opened after it (see
-              // `PortalContainerProvider`).
-              className="relative z-3000"
+              // `PortalContainerProvider`). `fixed` also keeps the node out of
+              // the document flow: a popup in this modal is positioned from it,
+              // and from the bottom of the page it would extend the document
+              // and scroll it.
+              className="fixed inset-x-0 top-0 z-3000"
             >
               {/*
                 Everything that portals from inside this modal goes into this

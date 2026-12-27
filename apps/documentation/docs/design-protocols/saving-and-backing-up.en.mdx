@@ -31,13 +31,13 @@ To work on a protocol somewhere else — or simply to keep a safe copy — downl
 
 Only one browser tab can edit a protocol at a time, so that two tabs never overwrite each other's changes.
 
-If you open a protocol that is already open in another tab, it opens **read-only**, and a banner at the top of the screen tells you so. You can still look through the whole protocol: move between the **Stages**, **Codebook**, **Resources** and **Summary** pages, open each stage, search the codebook, preview resources, and print the Summary. Anything that would change the protocol is switched off. **Download** still works, and gives you everything the other tab has saved so far.
+If you open a protocol that is already open in another tab, it opens **read-only**, and a banner at the top of the screen tells you so. You can still look through the whole protocol: move between the **Stages**, **Codebook**, **Resources** and **Summary** pages, open each stage, search the codebook, preview resources, and print the Summary. Anything that would change the protocol is switched off. You can still choose **Export**, and then **Download**, on the **Stages** page, which gives you everything the other tab has saved so far.
 
 To edit in this tab instead, close the other tab, or return to the home screen there. This tab becomes editable straight away, on the page that you were looking at. If you were partway through editing when the other tab opened the protocol, the banner explains your options.
 
 ## Backing up and moving protocols
 
-At any time, use **Download** on the protocol overview screen to export your protocol as a `.netcanvas` file. This file is a complete, self-contained copy of your protocol, including any roster data, images, or media that it uses.
+At any time, choose **Export**, and then **Download**, on the **Stages** page to save your protocol as a `.netcanvas` file. This file is a complete, self-contained copy of your protocol, including any roster data, images, or media that it uses.
 
 Because the file must be complete, Architect won't download a protocol whose resources are missing or can't be read. Instead it shows a message naming the files concerned; add them again on the **Resources** page, then download. See [Missing resources](/en/design-protocols/key-concepts/resources#missing-resources).
 
@@ -75,11 +75,19 @@ Browsers also treat this kind of local data as **best-effort**: under heavy stor
 
 ## Undo and redo
 
-While you are editing a protocol, Architect keeps a history of your changes. Use **Undo** and **Redo** in the editor toolbar to step backward and forward through recent edits — useful for recovering from a change that you didn't mean to make.
+While you are editing a protocol, Architect keeps a history of your changes. Use **Undo** and **Redo**, in the bottom right corner of each page of the protocol, to step backward and forward through recent edits — useful for recovering from a change that you didn't mean to make.
 
-Undo and redo work on changes that have been saved to the protocol: saving a stage, editing the codebook or resources, and deleting a stage, type, attribute or resource. They don't step through typing inside an editor that you still have open — to throw away unsaved changes to a stage, cancel the stage editor instead. When you undo or redo a change, Architect takes you to the screen that shows it (such as **Stages**, **Codebook** or **Resources**) so you can see the result.
+On the pages of the protocol, undo and redo work on changes that have been saved to the protocol: saving a stage, editing the codebook or resources, and deleting a stage, type, attribute or resource. When you undo or redo a change, Architect takes you to the screen that shows it (such as **Stages**, **Codebook** or **Resources**) so you can see the result.
 
 The history lasts while the protocol remains open, and is separate from the backups that you create by downloading a `.netcanvas` file.
+
+### Undo and redo in a stage editor
+
+While a stage editor is open, **Undo** and **Redo** step through the changes that you have made to the stage since you opened it. The buttons appear in the bottom right corner after your first change. Each step is one action, such as some text that you typed, a setting that you switched on, or a prompt that you added. Changes to the codebook that were part of the action, such as a new attribute, are undone with it. Everything that you do in a dialog is one step.
+
+You can also use the keyboard. Ctrl+Z (⌘Z on a Mac) undoes a change, and Ctrl+Shift+Z (⌘⇧Z on a Mac) or Ctrl+Y redoes it. While you are typing in a text field or a text editor, these keys undo and redo your changes to that text only.
+
+This history lasts until you select **Finished Editing** or **Cancel**. A saved stage is then one step in the history of the protocol. To discard all of your changes to a stage, cancel the stage editor instead.
 
 </AppOption>
 <AppOption label="Architect Classic" icon="desktop">

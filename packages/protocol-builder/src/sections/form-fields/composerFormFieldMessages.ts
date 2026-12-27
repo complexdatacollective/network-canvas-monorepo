@@ -11,6 +11,31 @@ import { defineMessages } from '@codaco/app-i18n/messages';
  * composer's account of a form field in front of them, not the shared one.
  */
 export const composerFormFieldMessages = defineMessages({
+  attributeSectionTitle: {
+    id: 'protocolBuilder.networkCanvas.formFieldAttributeSectionTitle',
+    defaultMessage: 'Attribute and input control',
+    description:
+      'Heading of the group in a form field’s dialog that says which attribute the field records and how the participant answers it.',
+  },
+  attributeSectionDescription: {
+    id: 'protocolBuilder.networkCanvas.formFieldAttributeSectionDescription',
+    defaultMessage:
+      'Choose the attribute that this field records, and how the participant answers it.',
+    description:
+      'Description of the group in a form field’s dialog that says which attribute the field records and how the participant answers it. An attribute is a codebook variable.',
+  },
+  questionSectionTitle: {
+    id: 'protocolBuilder.networkCanvas.formFieldQuestionSectionTitle',
+    defaultMessage: 'Question and help text',
+    description:
+      'Heading of the group in a form field’s dialog that contains the question the participant reads and the help text shown with it.',
+  },
+  questionSectionDescription: {
+    id: 'protocolBuilder.networkCanvas.formFieldQuestionSectionDescription',
+    defaultMessage: 'Write what the participant reads with this field.',
+    description:
+      'Description of the group in a form field’s dialog that contains the question the participant reads and the help text shown with it.',
+  },
   variableLabel: {
     id: 'protocolBuilder.networkCanvas.formFieldVariableLabel',
     defaultMessage: 'Attribute',

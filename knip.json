@@ -299,7 +299,6 @@
       "paths": {
         "~/*": ["./src/*"]
       },
-      "ignoreDependencies": ["@types/recompose"],
       "ignore": ["src/**/*.d.ts"]
     },
     "apps/background-creator": {

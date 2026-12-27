@@ -6,7 +6,7 @@ import {
 } from '~/lib/uploadthing/uploadWithRetry';
 
 const uploadedFiles: UploadedFile[] = [
-  { key: 'key-1', url: 'https://ut/key-1', name: 'p.netcanvas', size: 10 },
+  { key: 'key-1', name: 'p.netcanvas', size: 10 },
 ];
 
 const file = new File(['x'], 'p.netcanvas');

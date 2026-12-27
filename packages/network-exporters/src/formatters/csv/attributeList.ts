@@ -9,6 +9,7 @@ import {
 import type { ExportCodebook, SessionWithResequencedIDs } from '../../input';
 import type { ExportOptions } from '../../options';
 import type { ExportWarning } from '../../output';
+import { columnCodebook } from '../../utils/columnCodebook';
 import { layoutsOfNodeType } from '../../utils/layouts';
 import { planTypedColumns } from './columns';
 import {
@@ -28,7 +29,7 @@ export function* attributeListRows(
 ): Generator<string, void, void> {
   const columns = planTypedColumns(
     'node',
-    codebook.node,
+    columnCodebook(codebook).node,
     network.nodes,
     {
       exportOptions,

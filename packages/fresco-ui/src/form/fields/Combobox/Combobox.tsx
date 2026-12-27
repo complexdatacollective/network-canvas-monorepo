@@ -475,8 +475,8 @@ function ComboboxField(props: ComboboxFieldProps) {
               {emptyMessage}
             </Combobox.Empty>
             <Combobox.List
-              className="max-h-64 overflow-hidden has-data-empty:hidden"
-              render={<ScrollArea viewportClassName="flex flex-col px-2" />}
+              className="-mx-4 max-h-64 overflow-hidden has-data-empty:hidden"
+              render={<ScrollArea viewportClassName="flex flex-col px-4" />}
             >
               {(option: ComboboxOption) => (
                 <Combobox.Item

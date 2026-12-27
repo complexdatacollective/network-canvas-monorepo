@@ -15,7 +15,7 @@ test('creates a valid Anonymisation stage from scratch', async ({
   // `editor.createNew` navigates straight to
   // `/protocol/stage/new?type=Anonymisation&...`, bypassing the New Stage
   // picker; that the picker offers this interface is covered by
-  // NewStageScreen.test.tsx.
+  // StageChooserDialog.test.tsx.
   await editor.createNew('Anonymisation');
   await editor.setStageName('Anonymise Your Data');
 

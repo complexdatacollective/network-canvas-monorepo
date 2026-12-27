@@ -7,7 +7,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import Table from '~/components/Assets/Table';
+import Table from '@codaco/protocol-builder/resourcesPage/Table';
 
 import { formatTimestamp } from './formatTimestamp';
 import type { ResolveFocus } from './ProtocolRow';

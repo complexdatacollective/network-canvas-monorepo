@@ -5,7 +5,13 @@ import {
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds.ts';
-import { formOf } from '../../../testing/fixtures.ts';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  formOf,
+  functionName,
+} from '../../../testing/fixtures.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { dynamicValueNameFor } from '../dynamic-value-names.ts';
 import {
@@ -20,30 +26,65 @@ const OTHER_FUNCTION = testId('other-function');
 const DYNAMIC = testId('dynamic');
 const CONDITION = testId('condition');
 
-const functionName = (id: string) =>
-  dynamicValueNameFor({ kind: 'function', id });
 const nodeValue = (variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'node',
-    variableId: testVariableId(variable),
-  });
+  attributeName('node', testVariableId(variable));
 const egoValue = (variable: string) =>
-  dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'ego',
-    variableId: testVariableId(variable),
-  });
+  attributeName('ego', testVariableId(variable));
 
-/** A dynamic attribute of the person type that shows `wording`. */
-const showing = (wording: string, name = 'Nickname') => ({
-  [DYNAMIC]: { name, text: { en: wording } },
+/** A dynamic attribute of the person type whose value is `value`. */
+const reading = (value: string, type = 'text') => ({
+  [DYNAMIC]: { name: 'Nickname', type, value: { value } },
 });
 
 const at = (...path: (string | number)[]) => path.join('.');
 
+const FIELD = testId('field-name');
+/** The base protocol's Name Generator, whose form's question is `prompt`. */
+const nameGenerator = (
+  prompt: string,
+  extra: Readonly<Record<string, unknown>>,
+) => {
+  const [stage] = createBaseProtocol().stages;
+  return {
+    ...stage,
+    form: {
+      title: localized('Add person'),
+      ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
+    },
+    ...extra,
+  };
+};
+
+/** A condition about the node, with one rule on the function `functionId`. */
+const ruleOn = (functionId: string, operator: string, value?: unknown) => ({
+  about: 'node',
+  rules: [
+    {
+      type: 'function',
+      id: testId('rule'),
+      options: {
+        function: functionId,
+        operator,
+        ...(value === undefined ? {} : { value }),
+      },
+    },
+  ],
+});
+
+/** A Label whose one condition is `condition`. */
+const labelChoosingBy = (
+  condition: unknown,
+  functions: Readonly<Record<string, unknown>>,
+) => ({
+  label: {
+    en: `{${conditionName(CONDITION)}, select, true {Big} other {Small}}`,
+  },
+  conditions: { [CONDITION]: condition },
+  functions,
+});
+
 describe('the functions of a node type', () => {
-  it('accepts the default Label and its functions', () => {
+  it('accepts the starting label and its functions', () => {
     expect(problemsOf(protocolWithDefinitions())).toEqual([]);
   });
 
@@ -53,30 +94,22 @@ describe('the functions of a node type', () => {
         protocolWithDefinitions({
           person: {
             functions: {
-              [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+              [FUNCTION]: { function: 'numberOfEdges', about: 'dyadSource' },
             },
-            dynamicAttributes: showing(`{${functionName(FUNCTION)}}`),
+            dynamicAttributes: reading(functionName(FUNCTION), 'number'),
           },
         }),
       ),
     ).toContainEqual({
       path: at('codebook', 'node', PERSON, 'functions', FUNCTION, 'about'),
       message:
-        'In a node type’s Label and dynamic attributes, the "Node number" function must be about the node that they describe.',
+        'In a node type’s label and dynamic attributes, the "Number of edges" function must be about the node that they describe.',
     });
   });
 
   it.each([
     ['a text attribute', nodeValue('name')],
-    ['the Label', dynamicValueNameFor({ kind: 'label', role: 'node' })],
-    [
-      'a dynamic attribute',
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'node',
-        id: DYNAMIC,
-      }),
-    ],
+    ['a dynamic attribute', dynamicAttributeName('node', DYNAMIC)],
     ['a function whose result is text', functionName(OTHER_FUNCTION)],
   ])('lets First letters read %s', (_, value) => {
     expect(
@@ -95,7 +128,7 @@ describe('the functions of a node type', () => {
                 search: { text: 'name' },
               },
             },
-            dynamicAttributes: showing('Pal'),
+            dynamicAttributes: reading(nodeValue('name')),
           },
         }),
       ),
@@ -106,17 +139,22 @@ describe('the functions of a node type', () => {
     [
       'a number attribute',
       nodeValue('age'),
-      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
     ],
     [
       'a function whose result is a number',
       functionName(OTHER_FUNCTION),
-      'The "Initials" function can only take text as "Attribute": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+      'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
     ],
     [
       'an attribute of the participant',
       egoValue('egoName'),
-      'The "Initials" function can only read a value of the node that this node type’s Label and dynamic attributes describe.',
+      'The "Initials" function can only read a value of the node that this node type describes, or a value of the interview.',
+    ],
+    [
+      'the label',
+      dynamicValueNameFor({ kind: 'label', role: 'node' }),
+      'The "Initials" function cannot read a label.',
     ],
     [
       'an attribute that does not exist',
@@ -125,11 +163,7 @@ describe('the functions of a node type', () => {
     ],
     [
       'a dynamic attribute that does not exist',
-      dynamicValueNameFor({
-        kind: 'dynamicAttribute',
-        role: 'node',
-        id: testId('gone'),
-      }),
+      dynamicAttributeName('node', testId('gone')),
       'The "Initials" function reads a dynamic attribute that no longer exists.',
     ],
     [
@@ -144,7 +178,7 @@ describe('the functions of a node type', () => {
           person: {
             functions: {
               [FUNCTION]: { function: 'initials', from: { value } },
-              [OTHER_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+              [OTHER_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
             },
           },
         }),
@@ -197,53 +231,24 @@ describe('the functions of a node type', () => {
     ]);
   });
 
-  it('refuses a function that reads a dynamic attribute that shows the function', () => {
-    const problems = problemsOf(
-      protocolWithDefinitions({
-        person: {
-          functions: {
-            [FUNCTION]: {
-              function: 'initials',
-              from: {
-                value: dynamicValueNameFor({
-                  kind: 'dynamicAttribute',
-                  role: 'node',
-                  id: DYNAMIC,
-                }),
+  it('reports a dynamic attribute that reads itself through a function once, at the dynamic attribute', () => {
+    expect(
+      problemsOf(
+        protocolWithDefinitions({
+          person: {
+            functions: {
+              [FUNCTION]: {
+                function: 'initials',
+                from: {
+                  value: dynamicAttributeName('node', DYNAMIC),
+                },
               },
             },
+            dynamicAttributes: reading(functionName(FUNCTION)),
           },
-          dynamicAttributes: showing(`Dr {${functionName(FUNCTION)}}`),
-        },
-      }),
-    );
-    expect(problems).toContainEqual({
-      path: at(
-        'codebook',
-        'node',
-        PERSON,
-        'functions',
-        FUNCTION,
-        'from',
-        'value',
-      ),
-      message:
-        'A function cannot read its own result, either directly or through other functions or dynamic attributes.',
-    });
-    // The dynamic attribute shows itself through the function.
-    expect(problems).toContainEqual({
-      path: at(
-        'codebook',
-        'node',
-        PERSON,
-        'dynamicAttributes',
-        DYNAMIC,
-        'text',
-        'en',
-      ),
-      message:
-        'A dynamic attribute cannot show itself. Remove it from its own value.',
-    });
+        }),
+      ).map(({ path }) => path),
+    ).toEqual([at('codebook', 'node', PERSON, 'dynamicAttributes', DYNAMIC)]);
   });
 
   it('refuses Number of nodes of a node type that does not exist', () => {
@@ -276,7 +281,7 @@ describe('the functions of an edge type and of the participant', () => {
         protocolWithDefinitions({
           knows: {
             functions: {
-              [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+              [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
             },
           },
           ego: {
@@ -294,20 +299,20 @@ describe('the functions of an edge type and of the participant', () => {
       {
         path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
         message:
-          'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+          'The "Number of edges" function is about a node, so an edge type’s dynamic attributes cannot use it.',
       },
       {
         path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
         message:
-          'The "Find attribute" function is about a node, so the participant’s dynamic attributes cannot use it.',
+          'The "Find attribute" function is about a node, so the ego’s dynamic attributes cannot use it.',
       },
     ]);
   });
 
-  it('refuses Node number in the text of an edge type and of the participant', () => {
+  it('refuses Node number in a dynamic attribute of an edge type and of the participant', () => {
     const numbered = {
-      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
-      dynamicAttributes: showing(`No. {${functionName(FUNCTION)}}`),
+      functions: { [FUNCTION]: { function: 'numberOfEdges', about: 'node' } },
+      dynamicAttributes: reading(functionName(FUNCTION), 'number'),
     };
     const problems = problemsOf(
       protocolWithDefinitions({ knows: numbered, ego: numbered }),
@@ -315,12 +320,12 @@ describe('the functions of an edge type and of the participant', () => {
     expect(problems).toContainEqual({
       path: at('codebook', 'edge', KNOWS, 'functions', FUNCTION, 'function'),
       message:
-        'The "Node number" function is about a node, so an edge type’s dynamic attributes cannot use it.',
+        'The "Number of edges" function is about a node, so an edge type’s dynamic attributes cannot use it.',
     });
     expect(problems).toContainEqual({
       path: at('codebook', 'ego', 'functions', FUNCTION, 'function'),
       message:
-        'The "Node number" function is about a node, so the participant’s dynamic attributes cannot use it.',
+        'The "Number of edges" function is about a node, so the ego’s dynamic attributes cannot use it.',
     });
   });
 
@@ -347,23 +352,6 @@ describe('the functions of an edge type and of the participant', () => {
 });
 
 describe('the functions of a stage', () => {
-  const FIELD = testId('field-name');
-  /** The base protocol's Name Generator, whose form's question is `prompt`. */
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
-
   it('accepts a function that its text shows where the node that it is about is on screen', () => {
     expect(
       problemsOf(
@@ -371,7 +359,7 @@ describe('the functions of a stage', () => {
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
               functions: {
-                [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+                [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
               },
             }),
           ],
@@ -387,7 +375,7 @@ describe('the functions of a stage', () => {
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
               functions: {
-                [FUNCTION]: { function: 'nodeNumber', about: 'dyadSource' },
+                [FUNCTION]: { function: 'numberOfEdges', about: 'dyadSource' },
               },
             }),
           ],
@@ -401,7 +389,7 @@ describe('the functions of a stage', () => {
       {
         path: at('stages', 0, 'functions', FUNCTION, 'about'),
         message:
-          'The "Node number" function is about the first node of the pair, but no wording on this stage refers to that node.',
+          'The "Number of edges" function is about the first node of the pair, but no wording on this stage refers to that node.',
       },
     ]);
   });
@@ -419,7 +407,7 @@ describe('the functions of a stage', () => {
           protocolWithDefinitions({
             stages: [
               nameGenerator('Name of person?', {
-                functions: { [FUNCTION]: { function: 'nodeNumber', about } },
+                functions: { [FUNCTION]: { function: 'numberOfEdges', about } },
               }),
             ],
           }),
@@ -443,7 +431,7 @@ describe('the functions of a stage', () => {
             {
               id: testId('information'),
               type: 'Information',
-              label: localized('Welcome'),
+              label: 'Welcome',
               functions: {
                 [FUNCTION]: {
                   function: 'initials',
@@ -488,31 +476,6 @@ describe('the functions of a stage', () => {
 });
 
 describe('rules that compare a function', () => {
-  const ruleOn = (functionId: string, operator: string, value?: unknown) => ({
-    about: 'node',
-    rules: [
-      {
-        type: 'function',
-        id: testId('rule'),
-        options: {
-          function: functionId,
-          operator,
-          ...(value === undefined ? {} : { value }),
-        },
-      },
-    ],
-  });
-  /** A Label whose one condition is `condition`. */
-  const labelChoosingBy = (
-    condition: unknown,
-    functions: Readonly<Record<string, unknown>>,
-  ) => ({
-    label: {
-      en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`,
-    },
-    conditions: { [CONDITION]: condition },
-    functions,
-  });
   const RULE = at(
     'codebook',
     'node',
@@ -529,7 +492,7 @@ describe('rules that compare a function', () => {
       problemsOf(
         protocolWithDefinitions({
           person: labelChoosingBy(ruleOn(FUNCTION, 'GREATER_THAN', 3), {
-            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
           }),
         }),
       ),
@@ -568,7 +531,7 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.operator`,
         message:
-          'This rule compares the result of the "Find attribute" function, which is text, in a way that text cannot be compared. Choose another comparison.',
+          'This rule uses a comparison that is not available for the result of the "Find attribute" function, which is text. Choose another comparison.',
       },
     ]);
   });
@@ -578,7 +541,7 @@ describe('rules that compare a function', () => {
       problemsOf(
         protocolWithDefinitions({
           person: labelChoosingBy(ruleOn(FUNCTION, 'EXACTLY', 'three'), {
-            [FUNCTION]: { function: 'nodeNumber', about: 'node' },
+            [FUNCTION]: { function: 'numberOfEdges', about: 'node' },
           }),
         }),
       ),
@@ -586,34 +549,29 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.value`,
         message:
-          'This rule compares the result of the "Node number" function with a number, so the value that it compares with must be a number.',
+          'This rule compares the result of the "Number of edges" function with a number, so the value that it compares with must be a number.',
       },
     ]);
   });
 
-  it('refuses a rule on a function that reads a Label or a dynamic attribute, at any depth', () => {
-    const readsLabel = {
-      [FUNCTION]: {
-        function: 'initials',
-        from: { value: functionName(OTHER_FUNCTION) },
-      },
-      [OTHER_FUNCTION]: {
-        function: 'firstLetters',
-        from: { value: dynamicValueNameFor({ kind: 'label', role: 'node' }) },
-        count: { number: 2 },
-      },
-    };
+  it('accepts a rule on a function that reads a dynamic attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: labelChoosingBy(ruleOn(FUNCTION, 'EXISTS'), readsLabel),
+          person: {
+            ...labelChoosingBy(ruleOn(FUNCTION, 'EXACTLY', 'AB'), {
+              [FUNCTION]: {
+                function: 'initials',
+                from: {
+                  value: dynamicAttributeName('node', DYNAMIC),
+                },
+              },
+            }),
+            dynamicAttributes: reading(nodeValue('name')),
+          },
         }),
       ),
-    ).toContainEqual({
-      path: `${RULE}.function`,
-      message:
-        'Rules cannot read a dynamic attribute or a Label, so this rule cannot use the "Initials" function, which reads one.',
-    });
+    ).toEqual([]);
   });
 });
 
@@ -624,30 +582,13 @@ describe('rules that compare a function of an encrypted attribute', () => {
     ...PERSON_VARIABLES,
     secret: { name: 'Secret', type: 'text', encrypted: true },
   };
-  const ruleOn = (operator: string, value?: unknown) => ({
-    about: 'node',
-    rules: [
-      {
-        type: 'function',
-        id: testId('rule'),
-        options: {
-          function: FUNCTION,
-          operator,
-          ...(value === undefined ? {} : { value }),
-        },
-      },
-    ],
-  });
-  const chooser = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {Big} other {Small}}`;
   /** The person type, whose Label chooses by one condition, `condition`. */
   const personChoosingBy = (
     condition: unknown,
     functions: Readonly<Record<string, unknown>>,
   ) => ({
     variables: withSecret,
-    label: { en: chooser },
-    conditions: { [CONDITION]: condition },
-    functions,
+    ...labelChoosingBy(condition, functions),
   });
   const RULE = at(
     'codebook',
@@ -677,7 +618,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
       problemsOf(
         protocolWithDefinitions({
           person: personChoosingBy(
-            ruleOn('EXACTLY', 'J'),
+            ruleOn(FUNCTION, 'EXACTLY', 'J'),
             firstLettersOfSecret,
           ),
         }),
@@ -689,7 +630,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'initials',
               from: { value: functionName(OTHER_FUNCTION) },
@@ -709,7 +650,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
@@ -727,7 +668,10 @@ describe('rules that compare a function of an encrypted attribute', () => {
       expect(
         problemsOf(
           protocolWithDefinitions({
-            person: personChoosingBy(ruleOn(operator), firstLettersOfSecret),
+            person: personChoosingBy(
+              ruleOn(FUNCTION, operator),
+              firstLettersOfSecret,
+            ),
           }),
         ),
       ).toEqual([]);
@@ -738,7 +682,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: personChoosingBy(ruleOn('CONTAINS', 'J'), {
+          person: personChoosingBy(ruleOn(FUNCTION, 'CONTAINS', 'J'), {
             [FUNCTION]: {
               function: 'findAttribute',
               about: 'node',
@@ -759,7 +703,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
           stages: [
             {
               ...stage,
-              conditions: { [CONDITION]: ruleOn('EXACTLY', 'J') },
+              conditions: { [CONDITION]: ruleOn(FUNCTION, 'EXACTLY', 'J') },
               functions: firstLettersOfSecret,
             },
           ],
@@ -781,101 +725,6 @@ describe('rules that compare a function of an encrypted attribute', () => {
         'reads',
       ),
     ]);
-  });
-});
-
-describe('rules that ask whether a node is the participant', () => {
-  const participantRule = {
-    about: 'node',
-    rules: [{ type: 'participant', id: testId('rule'), options: { is: true } }],
-  };
-  const REFUSAL =
-    'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.';
-  const TEXT_REFUSAL =
-    'This wording has logic whose rules ask whether the node is the participant, which is known only in the fields of a Family Pedigree stage’s person form.';
-  const ruleAt = (...owner: (string | number)[]) =>
-    at(...owner, 'conditions', CONDITION, 'rules', 0, 'type');
-
-  const asksParticipant = `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {You} other {Them}}`;
-
-  // Codebook text has no stage, so no node in it may be the participant
-  // (design §18).
-  it('is refused in a node type’s dynamic attributes', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            dynamicAttributes: showing(asksParticipant),
-            conditions: { [CONDITION]: participantRule },
-          },
-        }),
-      ),
-    ).toEqual(
-      expect.arrayContaining([
-        { path: ruleAt('codebook', 'node', PERSON), message: REFUSAL },
-        {
-          path: at(
-            'codebook',
-            'node',
-            PERSON,
-            'dynamicAttributes',
-            DYNAMIC,
-            'text',
-            'en',
-          ),
-          message: TEXT_REFUSAL,
-        },
-      ]),
-    );
-  });
-
-  it('is refused in a node type’s Label', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: {
-            label: { en: asksParticipant },
-            conditions: { [CONDITION]: participantRule },
-          },
-        }),
-      ),
-    ).toEqual(
-      expect.arrayContaining([
-        { path: ruleAt('codebook', 'node', PERSON), message: REFUSAL },
-        {
-          path: at('codebook', 'node', PERSON, 'label', 'en'),
-          message: TEXT_REFUSAL,
-        },
-      ]),
-    );
-  });
-
-  it('is refused on a stage other than a Family Pedigree', () => {
-    const [nameGenerator, ...rest] = createBaseProtocol().stages;
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          stages: [
-            { ...nameGenerator, conditions: { [CONDITION]: participantRule } },
-            ...rest,
-          ],
-        }),
-      ),
-    ).toEqual([{ path: ruleAt('stages', 0), message: REFUSAL }]);
-  });
-
-  it('is refused in an edge type’s definitions', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          knows: {
-            conditions: {
-              [CONDITION]: { ...participantRule, about: 'edge' },
-            },
-          },
-        }),
-      ),
-    ).toEqual([{ path: ruleAt('codebook', 'edge', KNOWS), message: REFUSAL }]);
   });
 });
 
@@ -913,7 +762,7 @@ describe('a rule about the participant in a node or an edge type’s definitions
           'type',
         ),
         message:
-          'A node type’s Label and dynamic attributes can test only the node itself, so they cannot use a rule about the participant. Remove this rule.',
+          'A node type’s label and dynamic attributes can test only the node itself, its edges and the interview, so they cannot use a rule about the ego. Remove this rule.',
       },
     ]);
   });
@@ -938,7 +787,7 @@ describe('a rule about the participant in a node or an edge type’s definitions
           'type',
         ),
         message:
-          'An edge type’s dynamic attributes can test only the edge itself, so they cannot use a rule about the participant. Remove this rule.',
+          'An edge type’s dynamic attributes can test only the edge itself and the interview, so they cannot use a rule about the ego. Remove this rule.',
       },
     ]);
   });
@@ -973,37 +822,18 @@ describe('the conditions of a node type', () => {
       {
         path: at('codebook', 'node', PERSON, 'conditions', CONDITION, 'about'),
         message:
-          'This condition must be about the node that the Label or dynamic attribute describes.',
+          'This condition must be about the node that the label or dynamic attribute describes.',
       },
     ]);
   });
 });
 
-// The interview works out a node's Label from the answers that a form's
-// logic shows, so the form's logic cannot read the Label first. Logic never
-// chooses by a Label or a dynamic attribute, nor by a function of one, as
-// rules never compare one.
-describe('logic that chooses by a function', () => {
-  const FIELD = testId('field-name');
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
+// A function can choose which version of a string is shown, whatever it reads.
+describe('text that chooses its version by a function', () => {
   const choosingBy = (name: string) =>
     `{${name}, select, missing {Their name?} other {Their name ({${name}})?}}`;
-  const PROMPT = at('stages', 0, 'form', 'fields', 0, 'prompt', 'en');
 
-  it('refuses logic that chooses by a function of the Label', () => {
+  it('refuses a function of the label, where the function is declared', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -1023,18 +853,17 @@ describe('logic that chooses by a function', () => {
       ),
     ).toEqual([
       {
-        path: PROMPT,
-        message:
-          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
+        path: at('stages', 0, 'functions', FUNCTION, 'from', 'value'),
+        message: 'The "Initials" function cannot read a label.',
       },
     ]);
   });
 
-  it('refuses logic that chooses by a function of a function of a dynamic attribute', () => {
+  it('accepts a function of a function of a dynamic attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
-          person: { dynamicAttributes: showing(`{${nodeValue('name')}}`) },
+          person: { dynamicAttributes: reading(nodeValue('name')) },
           stages: [
             nameGenerator(choosingBy(functionName(FUNCTION)), {
               functions: {
@@ -1046,38 +875,7 @@ describe('logic that chooses by a function', () => {
                   function: 'firstLetters',
                   count: { number: 3 },
                   from: {
-                    value: dynamicValueNameFor({
-                      kind: 'dynamicAttribute',
-                      role: 'node',
-                      id: DYNAMIC,
-                    }),
-                  },
-                },
-              },
-            }),
-          ],
-        }),
-      ),
-    ).toEqual([
-      {
-        path: PROMPT,
-        message:
-          'This wording chooses between versions by the "Initials" function, but that function reads a Label or a dynamic attribute, so it cannot choose which version is shown.',
-      },
-    ]);
-  });
-
-  it('accepts text that shows a function of the Label', () => {
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          stages: [
-            nameGenerator(`Their name ({${functionName(FUNCTION)}})?`, {
-              functions: {
-                [FUNCTION]: {
-                  function: 'initials',
-                  from: {
-                    value: dynamicValueNameFor({ kind: 'label', role: 'node' }),
+                    value: dynamicAttributeName('node', DYNAMIC),
                   },
                 },
               },
@@ -1088,7 +886,7 @@ describe('logic that chooses by a function', () => {
     ).toEqual([]);
   });
 
-  it('accepts logic that chooses by a function of an attribute', () => {
+  it('accepts a function of an attribute', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
@@ -1110,8 +908,6 @@ describe('logic that chooses by a function', () => {
 
 describe('the values that a function’s parameters read', () => {
   const PERSON_VARIABLES = createBaseProtocol().codebook.node.person.variables;
-  const FIELD = testId('parameter-field');
-  const LABEL = dynamicValueNameFor({ kind: 'label', role: 'node' });
   const path = (id: string, key: string) =>
     at('codebook', 'node', PERSON, 'functions', id, key, 'value');
   /** The person type's functions, with variables over its own. */
@@ -1122,37 +918,18 @@ describe('the values that a function’s parameters read', () => {
     protocolWithDefinitions({
       person: { variables: { ...PERSON_VARIABLES, ...variables }, functions },
     });
-  const findBy = (search: unknown) => ({
-    function: 'findAttribute',
-    about: 'node',
-    search,
-  });
+  const initialsOf = (from: unknown) => ({ function: 'initials', from });
   const lettersCounting = (count: unknown) => ({
     function: 'firstLetters',
     from: { value: nodeValue('name') },
     count,
   });
-  /** A Name Generator whose form's question shows `prompt`. */
-  const nameGenerator = (
-    prompt: string,
-    extra: Readonly<Record<string, unknown>>,
-  ) => {
-    const [stage] = createBaseProtocol().stages;
-    return {
-      ...stage,
-      form: {
-        title: localized('Add person'),
-        ...formOf([{ id: FIELD, variable: 'name', prompt: localized(prompt) }]),
-      },
-      ...extra,
-    };
-  };
 
   it('takes a value whose type is the type that the parameter takes, and no other', () => {
     expect(
       problemsOf(
         person({
-          [FUNCTION]: findBy({ value: nodeValue('name') }),
+          [FUNCTION]: initialsOf({ value: nodeValue('name') }),
           [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('age') }),
         }),
       ),
@@ -1160,33 +937,34 @@ describe('the values that a function’s parameters read', () => {
     expect(
       problemsOf(
         person({
-          [FUNCTION]: findBy({ value: nodeValue('age') }),
+          [FUNCTION]: initialsOf({ value: nodeValue('age') }),
           [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('name') }),
         }),
       ),
     ).toEqual([
       {
-        path: path(FUNCTION, 'search'),
+        path: path(FUNCTION, 'from'),
         message:
-          'The "Find attribute" function can only take text as "Text to look for": an attribute that contains text, a Label, a dynamic attribute, or the result of a function that gives text.',
+          'The "Initials" function can only take text as "Text": an attribute, a dynamic attribute or a contextual attribute that contains text, or the result of a function that gives text.',
       },
       {
         path: path(OTHER_FUNCTION, 'count'),
         message:
-          'The "First letters" function can only take a number as "How many letters": an attribute that contains a number, or the result of a function that gives a number.',
+          'The "First letters" function can only take a number as "How many letters": an attribute, a dynamic attribute or a contextual attribute that contains a number, or the result of a function that gives a number.',
       },
     ]);
   });
 
-  it('refuses a value whose type is near the type that the parameter takes', () => {
+  it('takes a scalar attribute as a number, and refuses a date as text', () => {
     expect(
       problemsOf(
         person(
           {
-            [FUNCTION]: findBy({ value: 'now' }),
+            [FUNCTION]: initialsOf({ value: nodeValue('born') }),
             [OTHER_FUNCTION]: lettersCounting({ value: nodeValue('rating') }),
           },
           {
+            born: { name: 'Born', type: 'datetime', component: 'DatePicker' },
             rating: {
               name: 'Rating',
               type: 'scalar',
@@ -1195,53 +973,7 @@ describe('the values that a function’s parameters read', () => {
           },
         ),
       ).map((problem) => problem.path),
-    ).toEqual(
-      expect.arrayContaining([
-        path(FUNCTION, 'search'),
-        path(OTHER_FUNCTION, 'count'),
-      ]),
-    );
-  });
-
-  it('refuses a search that reads an encrypted attribute, directly or through a Label that may show one', () => {
-    const secret = {
-      secret: { name: 'Secret', type: 'text', encrypted: true },
-    };
-    const encryptedMessage =
-      'The "Find attribute" function cannot use the answer to an encrypted attribute as "Text to look for", because that answer cannot be read without the participant’s passphrase.';
-    expect(
-      problemsOf(
-        person({ [FUNCTION]: findBy({ value: nodeValue('secret') }) }, secret),
-      ),
-    ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
-    // The default Label shows Find attribute (name), which may find "name".
-    const encryptedName = {
-      name: { ...PERSON_VARIABLES.name, encrypted: true },
-    };
-    expect(
-      problemsOf(
-        person({ [FUNCTION]: findBy({ value: LABEL }) }, encryptedName),
-      ),
-    ).toEqual([{ path: path(FUNCTION, 'search'), message: encryptedMessage }]);
-    expect(
-      problemsOf(person({ [FUNCTION]: findBy({ value: LABEL }) })),
-    ).toEqual([]);
-    // On a stage, the Label of the stage's node is its node type's Label.
-    expect(
-      problemsOf(
-        protocolWithDefinitions({
-          person: { variables: { ...PERSON_VARIABLES, ...encryptedName } },
-          stages: [
-            nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
-              functions: { [FUNCTION]: findBy({ value: LABEL }) },
-            }),
-          ],
-        }),
-      ),
-    ).toContainEqual({
-      path: at('stages', 0, 'functions', FUNCTION, 'search', 'value'),
-      message: encryptedMessage,
-    });
+    ).toEqual([path(FUNCTION, 'from')]);
   });
 
   it('lets First letters change the answer to an encrypted attribute', () => {
@@ -1261,27 +993,26 @@ describe('the values that a function’s parameters read', () => {
     ).toEqual([]);
   });
 
-  it('refuses a cycle through a search', () => {
+  it('refuses a cycle through the parameters of two functions', () => {
     expect(
       problemsOf(
         protocolWithDefinitions({
           person: {
-            label: { en: `{${functionName(FUNCTION)}}` },
             functions: {
               [FUNCTION]: {
                 function: 'firstLetters',
                 from: { value: functionName(OTHER_FUNCTION) },
                 count: { number: 2 },
               },
-              [OTHER_FUNCTION]: findBy({ value: LABEL }),
+              [OTHER_FUNCTION]: initialsOf({ value: functionName(FUNCTION) }),
             },
           },
         }),
       ),
     ).toContainEqual({
-      path: path(OTHER_FUNCTION, 'search'),
+      path: path(OTHER_FUNCTION, 'from'),
       message:
-        'A function cannot read its own result, either directly or through other functions or dynamic attributes.',
+        'A function cannot read its own result, either directly or through other functions.',
     });
   });
 
@@ -1290,7 +1021,7 @@ describe('the values that a function’s parameters read', () => {
     expect(
       problemsOf(
         person({
-          [SHARED]: { function: 'nodeNumber', about: 'node' },
+          [SHARED]: { function: 'numberOfEdges', about: 'node' },
           [FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
           [OTHER_FUNCTION]: lettersCounting({ value: functionName(SHARED) }),
         }),
@@ -1304,22 +1035,16 @@ describe('the values that a function’s parameters read', () => {
     ]);
   });
 
-  it('takes an interview attribute only on a stage', () => {
+  it('takes the protocol’s name in the codebook and on a stage', () => {
     expect(
-      problemsOf(person({ [FUNCTION]: findBy({ value: 'protocolName' }) })),
-    ).toEqual([
-      {
-        path: path(FUNCTION, 'search'),
-        message:
-          'The "Find attribute" function cannot read an interview attribute, because a dynamic attribute, including the Label, cannot show one.',
-      },
-    ]);
+      problemsOf(person({ [FUNCTION]: initialsOf({ value: 'protocolName' }) })),
+    ).toEqual([]);
     expect(
       problemsOf(
         protocolWithDefinitions({
           stages: [
             nameGenerator(`Name of person {${functionName(FUNCTION)}}?`, {
-              functions: { [FUNCTION]: findBy({ value: 'protocolName' }) },
+              functions: { [FUNCTION]: initialsOf({ value: 'protocolName' }) },
             }),
           ],
         }),

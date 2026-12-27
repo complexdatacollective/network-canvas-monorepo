@@ -63,7 +63,7 @@ const RESEARCHER_INPUT = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
  * the middle of what the page shows: smoothly, or at once where motion is
  * reduced. An element taller than what the page shows is aligned to the top
  * instead, so its start is not cut off. Runs on the next frame, by which a
- * block that React draws from what it already has (a field, a logic block)
+ * block that React draws from what it already has (a field, a conditional section)
  * has its size.
  *
  * A block with no height by then (a file, whose view draws it once the file

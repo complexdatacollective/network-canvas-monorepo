@@ -13,7 +13,7 @@ import { getProtocolAssetCount } from '~/utils/assetUtils';
 import {
   downloadLegacyProtocolAsNetcanvas,
   downloadProtocolAsNetcanvas,
-} from '~/utils/bundleProtocol';
+} from '~/utils/downloadNetcanvas';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,
@@ -26,7 +26,6 @@ import { reportError } from '~/utils/reportError';
 
 import { legacyProtocolMessages } from '../../legacyProtocolMessages';
 import { formatTimestamp } from './formatTimestamp';
-import { libraryMessages } from './libraryMessages';
 import type { ProtocolInfo } from './ProtocolInfoDialog';
 import type { ProtocolRowFields, ResolveFocus } from './ProtocolRow';
 import { useProtocolDownload } from './useProtocolDownload';
@@ -182,12 +181,6 @@ export const useProtocolRows = ({
               value1: protocol.name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: libraryMessages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       }

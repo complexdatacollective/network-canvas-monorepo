@@ -4,7 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
-import { ATTRIBUTE_MENU_LABEL } from '../../fields/dynamicText/AttributeMenuButton.tsx';
+import { ATTRIBUTE_MENU_LABEL } from '../../fields/dynamicText/AttributeMenuPopover.tsx';
 import StageEditor from '../../StageEditor.tsx';
 import {
   fixtureStageId,
@@ -61,7 +61,7 @@ export const Editing: Story = {
     });
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"label": { "en-US": "Welcome screen" }');
+    ).toHaveTextContent('"label": "Welcome screen"');
   },
 };
 
@@ -88,7 +88,7 @@ export const ShowingAValue: Story = {
     await awaitPassiveEffects();
 
     const page = await canvas.findByRole('textbox', {
-      name: /^Rich Text/,
+      name: /^Create or edit content/,
     });
     await userEvent.click(page);
     await userEvent.keyboard(' {{');

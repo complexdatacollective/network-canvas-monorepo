@@ -9,7 +9,7 @@ import { chooseOrCreateAttribute } from './variables.js';
 // `VariablePickerField`. Facts read from that source:
 // - The picker is a trigger opening the attribute popup over the node type's
 //   attributes, of which only the TEXT ones can be chosen (the rest are
-//   listed under "Not available here"); because this section passes
+//   listed but disabled); because this section passes
 //   `onCreateOption`, the popup also offers to create one under whatever is
 //   typed into its search box.
 // - So this selects when the type already has the attribute and creates only
@@ -22,8 +22,9 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   attribute is the only thing the participant gave.
 // - Once an attribute is chosen, the section shows a nested "Validation"
 //   section with that attribute's own rules
-//   (`codebook/validation/CodebookVariableValidationSection.tsx`), always
-//   open, with one checkbox for each rule. A change is part of the stage's
+//   (`codebook/validation/CodebookVariableValidationSection.tsx`),
+//   switched on when the attribute has rules, as a created one does, with
+//   one checkbox for each rule. A change is part of the stage's
 //   draft, saved with the stage and dropped if the stage is discarded. That
 //   is what `clearRequiredValidation` uses.
 export async function selectOrCreateQuickAddVariable(
@@ -43,7 +44,7 @@ export async function selectOrCreateQuickAddVariable(
   const required = editor
     .section('Quick add configuration')
     .getByRole('region', { name: 'Validation', exact: true })
-    .getByRole('checkbox', { name: 'Required answer', exact: true });
+    .getByRole('checkbox', { name: 'Required', exact: true });
   // The attribute that this stage has just created requires an answer, so the
   // rule starts checked; one click clears it. Asserted rather than assumed,
   // because a click on an unchecked rule would add the rule instead.

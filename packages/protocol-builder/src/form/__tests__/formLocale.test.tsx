@@ -12,7 +12,7 @@ import {
 } from '../../testing/localeSweep.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import Options, { optionsValidationFor } from '../arrayFields/Options.tsx';
-import { READ_ONLY_MESSAGE } from '../readOnlyRefusal.ts';
+import { readOnlyRefusal } from '../readOnlyRefusal.ts';
 
 /**
  * An options list and the shell around it, read in Spanish.
@@ -113,7 +113,7 @@ describe('a stage form read in Spanish', () => {
     // refusals out of a result — rather than rendering them — gets back. It is
     // the sentence a row dialog shows above the draft it is keeping open when
     // the list will not take the row.
-    expect(readMessage(READ_ONLY_MESSAGE, esIntl)).toBe(
+    expect(readMessage(readOnlyRefusal(undefined, undefined), esIntl)).toBe(
       'Esta etapa es de solo lectura, así que tu cambio no se ha hecho. Otra persona la está editando.',
     );
   });

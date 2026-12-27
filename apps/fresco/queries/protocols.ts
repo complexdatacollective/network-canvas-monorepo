@@ -3,22 +3,31 @@ import { stringify } from 'superjson';
 
 import { safeCacheTag } from '~/lib/cache';
 import { prisma } from '~/lib/db';
+import {
+  LINEAGE_COLUMNS,
+  displayNameOf,
+  groupByLineage,
+} from '~/lib/protocol/lineage';
 
+/**
+ * One entry for each protocol. Its id is the id of the lineage, which every
+ * link and every query accepts, and its name is the live version's.
+ */
 async function prisma_getProtocols() {
-  return prisma.protocol.findMany({
-    include: {
-      // Only the interview fields consumers actually read (DeleteProtocolsDialog
-      // uses the count + export status). Including full interviews pulls every
-      // network blob (~37MB at 3k interviews), exceeding the cache item size
-      // limit — which makes this query uncacheable and re-run on every render.
-      interviews: {
-        select: { exportTime: true },
-      },
-    },
+  const rows = await prisma.protocol.findMany({
+    select: LINEAGE_COLUMNS,
+    orderBy: { importedAt: 'asc' },
   });
+
+  return groupByLineage(rows).map(({ lineageId, live }) => ({
+    id: lineageId,
+    name: displayNameOf(live),
+  }));
 }
 
 export type GetProtocolsQuery = Awaited<ReturnType<typeof prisma_getProtocols>>;
+
+export type ProtocolOption = GetProtocolsQuery[number];
 
 export async function getProtocols() {
   'use cache';

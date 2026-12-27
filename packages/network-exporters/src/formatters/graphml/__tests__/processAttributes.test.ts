@@ -13,27 +13,25 @@ import {
 
 import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
-import type { ExportOptions } from '../../../options';
+import { columnCodebook } from '../../../utils/columnCodebook';
+import { exportOptions } from '../../__tests__/namesFixture';
 import getKeyElementGenerator from '../generateKeyElements';
 import processAttributes from '../processAttributes';
 
-const mockExportOptions: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: true,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
-const keyIdsFor = async (codebook: Codebook, node: NodeWithResequencedID) =>
-  (
-    await getKeyElementGenerator(
-      codebook,
-      mockExportOptions,
-    )({ ego: [], node: [node], edge: [] })
-  ).keyIds;
+const attributesOf = async (
+  node: NodeWithResequencedID,
+  codebook: Codebook,
+) => {
+  const columns = columnCodebook(codebook);
+  const { keyIds } = await getKeyElementGenerator(
+    codebook,
+    columns,
+    options,
+  )({ ego: [], node: [node], edge: [] });
+  return processAttributes(node, columns, options, keyIds);
+};
 
 // Helper to extract data elements from the document fragment
 const getDataElements = (fragment: XmlDomDocumentFragment) => {
@@ -78,12 +76,7 @@ describe('processAttributes', () => {
         },
       } as unknown as NodeWithResequencedID;
 
-      const result = processAttributes(
-        node,
-        codebook,
-        mockExportOptions,
-        await keyIdsFor(codebook, node),
-      );
+      const result = await attributesOf(node, codebook);
       const dataElements = getDataElements(result);
 
       // The keys are hashed, so we need to find them by looking for true/false values
@@ -127,12 +120,7 @@ describe('processAttributes', () => {
         },
       } as unknown as NodeWithResequencedID;
 
-      const result = processAttributes(
-        node,
-        codebook,
-        mockExportOptions,
-        await keyIdsFor(codebook, node),
-      );
+      const result = await attributesOf(node, codebook);
       const dataElements = getDataElements(result);
 
       const values = Object.values(dataElements);
@@ -192,12 +180,7 @@ describe('processAttributes', () => {
           },
         };
 
-        const result = processAttributes(
-          node,
-          codebook,
-          mockExportOptions,
-          await keyIdsFor(codebook, node),
-        );
+        const result = await attributesOf(node, codebook);
         const values = Object.values(getDataElements(result));
 
         expect(values).toHaveLength(2);

@@ -2,7 +2,7 @@ import StageNameField from '../fields/StageNameField.tsx';
 
 /**
  * The stage's name, as the least a host can draw and still be a host: no
- * picture, no badge, no documentation link, no heading. Architect's own
+ * picture, no badge, no documentation link, no heading. The stage page's
  * `StageTitle` draws all of those around the very same field.
  *
  * It opts into the proposed name because Architect does, and most tests here

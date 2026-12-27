@@ -162,7 +162,7 @@ function makePayload(id: string): InterviewPayload {
             en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
           },
           addNamePlaceholder: { en: 'Type a name, then press Enter' },
-          label: { en: `Original_${id}` },
+          label: `Original_${id}`,
           subject: { entity: 'node', types: [PERSON] },
           quickAdd: asEntityAttributeReference(NAME),
           prompts: [
@@ -177,7 +177,7 @@ function makePayload(id: string): InterviewPayload {
           id: testId(`${id}-finish`),
           type: 'FinishSession',
           mode: 'confirmation',
-          label: { en: 'Finish' },
+          label: 'Finish',
           content: { en: '# Finish\n\nThe end.' },
           finishedContent: { en: '# Finished\n\nThank you.' },
           finishLabel: { en: 'Finish' },

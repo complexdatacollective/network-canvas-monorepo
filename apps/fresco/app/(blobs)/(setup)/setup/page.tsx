@@ -3,13 +3,13 @@ import { Suspense } from 'react';
 import SetupLoading from '~/components/SetupLoading';
 import { env } from '~/env';
 import { getServerSession } from '~/lib/auth/guards';
-import { prisma } from '~/lib/db';
 import { getStorageEnvStatus } from '~/lib/storage/config';
 import {
   getAppSetting,
   requireAppNotConfigured,
   requireAppNotExpired,
 } from '~/queries/appSettings';
+import { isStorageReady } from '~/queries/storageProvider';
 import { type S3EnvValues } from '~/schemas/s3Settings';
 
 import Setup from './Setup';
@@ -20,10 +20,7 @@ async function getSetupData() {
     'allowAnonymousRecruitment',
   );
   const limitInterviews = await getAppSetting('limitInterviews');
-  const otherData = await Promise.all([
-    prisma.protocol.count(),
-    prisma.participant.count(),
-  ]);
+  const storageReady = await isStorageReady();
 
   const storageEnv = getStorageEnvStatus();
 
@@ -42,8 +39,7 @@ async function getSetupData() {
     hasAuth: !!session,
     allowAnonymousRecruitment,
     limitInterviews,
-    hasProtocol: otherData[0] > 0,
-    hasParticipants: otherData[1] > 0,
+    storageReady,
     storageEnv,
     s3EnvValues,
   };

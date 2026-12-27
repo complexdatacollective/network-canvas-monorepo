@@ -24,7 +24,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../Button';
 import { DropdownMenuItem } from '../DropdownMenu';
 import { awaitPassiveEffects } from '../storybook-support/awaitPassiveEffects';
-import { withTooltipProvider } from '../storybook-support/withTooltipProvider';
 import {
   SegmentedToolbar,
   ToolbarButton as ToolbarButtonComponent,
@@ -32,6 +31,7 @@ import {
   ToolbarIconButton as ToolbarIconButtonComponent,
   ToolbarMenu as ToolbarMenuComponent,
   ToolbarPopover as ToolbarPopoverComponent,
+  ToolbarRow as ToolbarRowComponent,
   ToolbarSeparator as ToolbarSeparatorComponent,
   ToolbarToggleGroup as ToolbarToggleGroupComponent,
 } from './SegmentedToolbar';
@@ -47,8 +47,8 @@ const meta = {
     ToolbarSeparator: ToolbarSeparatorComponent,
     ToolbarMenu: ToolbarMenuComponent,
     ToolbarPopover: ToolbarPopoverComponent,
+    ToolbarRow: ToolbarRowComponent,
   },
-  decorators: [withTooltipProvider],
   parameters: {
     layout: 'centered',
     docs: {
@@ -85,6 +85,13 @@ Pass controls and groups as children. Each group needs an accessible name. Separ
 | \`ToolbarSeparator\` | Base UI separator whose orientation follows the toolbar. |
 | \`ToolbarMenu\` | Fresco \`DropdownMenu\` composed with an animated toolbar button trigger. |
 | \`ToolbarPopover\` | Fresco \`Popover\` composed with an animated toolbar button trigger. |
+| \`ToolbarRow\` | Horizontal toolbars that share a row, and collapse in the order of their \`collapseOrder\`. |
+
+A \`ToolbarGroup\` with \`joined\` draws its buttons as the parts of one button, such as a command and its settings.
+
+### Limited room
+
+A \`ToolbarButton\` with \`collapsible\` is drawn as its icon alone where the controls of the toolbar do not fit with their labels. All of the collapsible controls of a toolbar collapse together, except those with \`collapsible="last"\`, which follow only if the others were not enough.
 
 Custom direct children must be registered with defineToolbarChild. The helper requires the component to declare a React 19 ref prop and that ref must be forwarded to one toolbar primitive.
 
@@ -921,4 +928,119 @@ export const CollapsesWhenCrowded: CrowdedStory = {
       expect(allWhole()).toBe(true);
     });
   },
+};
+
+const labels = (toolbar: HTMLElement) =>
+  within(toolbar)
+    .getAllByRole('button')
+    .map((button) => !button.hasAttribute('data-toolbar-collapsed'));
+
+function RoomForARow({ width }: { width: number }) {
+  const [room, setRoom] = useState(width);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex gap-2">
+        {[width, 390, 300].map((next) => (
+          <Button key={next} size="sm" onClick={() => setRoom(next)}>
+            {`${next}px`}
+          </Button>
+        ))}
+      </div>
+      <div style={{ width: room }}>
+        <ToolbarRowComponent className="gap-2">
+          <SegmentedToolbar aria-label="Actions" size="sm">
+            <ToolbarGroupComponent aria-label="Actions">
+              <ToolbarButtonComponent icon={<Printer />} collapsible>
+                Print
+              </ToolbarButtonComponent>
+              <ToolbarButtonComponent icon={<Download />} collapsible>
+                Download
+              </ToolbarButtonComponent>
+            </ToolbarGroupComponent>
+          </SegmentedToolbar>
+          <div className="ms-auto flex min-w-0">
+            <SegmentedToolbar
+              aria-label="Navigation"
+              size="sm"
+              restAt="end"
+              collapseOrder={2}
+            >
+              <ToolbarButtonComponent icon={<Undo2 />} collapsible>
+                Cancel
+              </ToolbarButtonComponent>
+              <ToolbarButtonComponent
+                icon={<Pencil />}
+                variant="default"
+                color="primary"
+                collapsible="last"
+              >
+                Finish
+              </ToolbarButtonComponent>
+            </SegmentedToolbar>
+          </div>
+        </ToolbarRowComponent>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Two toolbars that share a row. As the row narrows, the actions become icons
+ * together, then the navigation does (`collapseOrder={2}`), and its most
+ * important control last of all (`collapsible="last"`).
+ */
+export const RowOfToolbars: StoryObj<{ width: number }> = {
+  args: { width: 720 },
+  render: (args) => <RoomForARow {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    const actions = canvas.getByRole('toolbar', { name: 'Actions' });
+    const navigation = canvas.getByRole('toolbar', { name: 'Navigation' });
+    const expectLabels = async (
+      width: number,
+      inActions: boolean[],
+      inNavigation: boolean[],
+    ) => {
+      await userEvent.click(canvas.getByRole('button', { name: `${width}px` }));
+      await waitFor(() => {
+        expect(labels(actions)).toEqual(inActions);
+        expect(labels(navigation)).toEqual(inNavigation);
+      });
+    };
+
+    await expectLabels(720, [true, true], [true, true]);
+    await expectLabels(390, [false, false], [true, true]);
+    await expectLabels(300, [false, false], [false, true]);
+    // The labels stay the accessible names.
+    expect(
+      within(actions).getByRole('button', { name: 'Print' }),
+    ).toBeVisible();
+    await expectLabels(720, [true, true], [true, true]);
+  },
+};
+
+/** A command and its settings, drawn as the two parts of one button. */
+export const JoinedGroup: Story = {
+  render: (args) => (
+    <SegmentedToolbar {...args}>
+      <ToolbarGroupComponent aria-label="Print" joined>
+        <ToolbarButtonComponent
+          icon={<Printer />}
+          variant="default"
+          color="primary"
+          onClick={noop}
+        >
+          Print
+        </ToolbarButtonComponent>
+        <ToolbarIconButtonComponent
+          aria-label="Print settings"
+          icon={<Settings2 />}
+          variant="default"
+          color="primary"
+          onClick={noop}
+        />
+      </ToolbarGroupComponent>
+    </SegmentedToolbar>
+  ),
 };

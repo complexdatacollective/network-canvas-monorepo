@@ -94,7 +94,7 @@ const EDITOR_SITES: Readonly<Record<string, readonly EditorSite[]>> = {
   'editors/finish-session/sections/ClosingScreenSection.tsx': [
     { kind: 'stageText', schema: finishSessionStage, path: ['content'] },
   ],
-  'editors/name-generator-roster/sections/RosterPanelSection.tsx': [
+  'editors/name-generator-roster/sections/ExternalDataSourceSection.tsx': [
     {
       kind: 'stageText',
       schema: nameGeneratorRosterStage,

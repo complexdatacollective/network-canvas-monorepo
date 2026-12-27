@@ -72,8 +72,20 @@ const config: NextConfig = {
       },
     },
   },
+  // The server reads these files when a protocol is created from a template, so
+  // nothing imports them.
+  outputFileTracingIncludes: {
+    '/dashboard/**': [
+      './node_modules/@codaco/protocols/sample/assets/**',
+      './node_modules/@codaco/protocols/templates/*/assets/**',
+    ],
+  },
   transpilePackages: ['@codaco/shared-consts'],
   experimental: {
+    // `next dev` otherwise reports every page whose navigation waits for the
+    // server. All pages and their titles do, because the session of the request
+    // decides the language and who may see the page, so none can be prerendered.
+    instantInsights: { validationLevel: 'manual-warning' },
     optimizePackageImports: ['lucide-react', 'es-toolkit'],
   },
   serverExternalPackages: [

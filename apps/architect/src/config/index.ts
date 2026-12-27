@@ -1,14 +1,4 @@
-import { defineMessages } from '@codaco/app-i18n/messages';
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
-
-const messages = defineMessages({
-  protocolNameTooLong: {
-    id: 'architect.config.protocolNameTooLong',
-    defaultMessage: 'Protocol names are limited to {max, number} characters.',
-    description:
-      'Validation error shown under the protocol name field, in the new protocol dialog and when renaming a protocol, when the name is longer than the limit. max is the maximum number of characters.',
-  },
-});
 
 // Color palette sizes, they follow the pattern: ord-color-seq-1...ord-color-seq-n
 // Node/edge sizes must not exceed the schema's Node/EdgeColorSequence (8 each):
@@ -38,31 +28,3 @@ export const COLOR_PALETTES = {
  */
 export const APP_SCHEMA_VERSION: typeof CURRENT_SCHEMA_VERSION =
   CURRENT_SCHEMA_VERSION;
-
-// Product limit on a protocol name, counted in graphemes (see
-// `~/utils/countGraphemes`) rather than UTF-16 code units. Stage names have
-// their own limit, declared by the schema (`STAGE_LABEL_MAX_LENGTH`). A
-// protocol name carries study, wave and version, and 100 fits
-// "Study Name — Wave 2 — v3.1 (2026)" comfortably while keeping the name from
-// consuming the editor viewport.
-//
-// Deliberately an Architect product rule and NOT a schema rule: `ProtocolSchema`
-// still accepts any non-empty name, so a `.netcanvas` authored by an older
-// Architect (or by Interviewer/Fresco) with a longer name keeps opening and is
-// never rewritten on load. An over-limit name renders bounded and stays
-// editable — only edits that push its count FURTHER over the limit are refused.
-export const PROTOCOL_NAME_MAX_LENGTH = 100;
-
-// One message for both places a researcher can name a protocol — the create
-// dialog and the editor's own name control — so the two surfaces cannot drift
-// into quoting different limits, and there is one whole string to localise.
-export const PROTOCOL_NAME_TOO_LONG_MESSAGE = messages.protocolNameTooLong;
-
-// Maps for supported asset types within the app. Used by asset chooser.
-export const SUPPORTED_EXTENSION_TYPE_MAP = {
-  network: ['.csv', '.json'],
-  image: ['.jpg', '.jpeg', '.gif', '.png', '.svg'],
-  audio: ['.mp3', '.aiff', '.m4a'],
-  video: ['.mov', '.mp4'],
-  geojson: ['.geojson'],
-};

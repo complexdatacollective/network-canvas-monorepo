@@ -7,6 +7,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { tieStrengthCensusPromptSchema } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
@@ -37,7 +38,6 @@ import type {
   RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { variablesForSubject } from '../../../protocol-context.ts';
 import { useRowValue } from '../../../sections/AttributeCodebookControls.tsx';
@@ -106,9 +106,9 @@ export const tieStrengthPromptMessages = defineMessages({
   promptTextHint: {
     id: 'protocolBuilder.censusPrompts.tieStrengthPromptTextHint',
     defaultMessage:
-      'Refer clearly to the two nodes shown. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.',
+      'Refer clearly to the two nodes shown. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected. To show the labels of the two nodes in the prompt, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.',
     description:
-      'Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response that the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation.',
+      'Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response that the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. “Insert” is the label of a button in the toolbar, whose menu contains “Attribute”; each must match its own translation. The two quoted names are entries in the list that Attribute opens, and must match those entries’ own translations.',
   },
   edgeLabel: {
     id: 'protocolBuilder.censusPrompts.tieStrengthEdgeLabel',

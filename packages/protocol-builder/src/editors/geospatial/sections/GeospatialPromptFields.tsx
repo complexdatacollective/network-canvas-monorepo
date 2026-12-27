@@ -5,6 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { geospatialStage } from '@codaco/protocol-validation';
 import type { VariableType } from '@codaco/protocol-validation';
 
@@ -18,13 +19,13 @@ import type {
   RowPreviewProps,
 } from '../../../form/rowDialog.tsx';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../../localization/localizedText.ts';
 import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx';
 import { markdownTextShapeAt } from '../../../localization/textShape.ts';
 import { useVariableChoices } from '../../../sections/canvas/codebookChoices.ts';
 import { asText } from '../../../sections/canvas/rowValues.ts';
 import { useCreateAttributeForSlot } from '../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
+import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 
 const PROMPT_TEXT_SHAPE = markdownTextShapeAt(geospatialStage, [
   'prompts',
@@ -141,16 +142,21 @@ export function GeospatialPromptFields({ item }: RowEditorProps) {
 
   return (
     <>
-      <Field<typeof LocalizedRichTextField>
-        name={TEXT_FIELD}
-        label={intl.formatMessage(geospatialMessages.promptTextLabel)}
-        hint={intl.formatMessage(geospatialMessages.promptTextHint)}
-        component={LocalizedRichTextField}
-        shape={PROMPT_TEXT_SHAPE}
-        dynamicValues="prompt"
-        initialValue={asLocalizedString(item[TEXT_FIELD])}
-        required={intl.formatMessage(geospatialMessages.promptTextRequired)}
-      />
+      <Section
+        title={intl.formatMessage(censusMessages.promptTextTitle)}
+        description={intl.formatMessage(censusMessages.promptTextDescription)}
+      >
+        <Field<typeof LocalizedRichTextField>
+          name={TEXT_FIELD}
+          label={intl.formatMessage(geospatialMessages.promptTextLabel)}
+          hint={intl.formatMessage(geospatialMessages.promptTextHint)}
+          component={LocalizedRichTextField}
+          shape={PROMPT_TEXT_SHAPE}
+          dynamicValues="prompt"
+          initialValue={asLocalizedString(item[TEXT_FIELD])}
+          required={intl.formatMessage(geospatialMessages.promptTextRequired)}
+        />
+      </Section>
       <Section
         title={intl.formatMessage(geospatialMessages.locationResponseTitle)}
         description={intl.formatMessage(

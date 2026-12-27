@@ -6,6 +6,10 @@ import {
   POP_DIRECTIONAL_ISOLATE,
 } from '@codaco/app-i18n/messages';
 import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   collectLocalizedStrings,
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -26,7 +30,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
-import { testId, testVariableId } from '../../testing/testId.ts';
 import {
   nameLocalizedText,
   stageWordingSettings,
@@ -46,6 +49,7 @@ const PERSON = fixtureTypeId('node', 'person');
 const NICKNAME = testId('dynamic/nickname');
 const TIE = testId('dynamic/tie');
 const GREETING = testId('dynamic/greeting');
+const SIZE_GROUP = testId('dynamic/size group');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_TYPE = fixtureVariableId(
@@ -132,6 +136,66 @@ const panel = (name: string) => ({
 });
 
 /**
+ * What gives the codebook owner at `owner` the Categorical dynamic attribute
+ * `id`, whose options have labels to translate, with the condition that it
+ * reads, about a function that every owner can use.
+ */
+const withCategorical = (
+  owner: Path,
+  id: string,
+  name: string,
+): (readonly [Path, unknown])[] => {
+  const often = testId(`dynamic/${name}/often`);
+  const conditionId = testId(`dynamic/${name}/condition`);
+  const functionId = testId(`dynamic/${name}/function`);
+  return [
+    [
+      [...owner, 'dynamicAttributes'],
+      {
+        [id]: {
+          name,
+          type: 'categorical',
+          options: [
+            { id: often, label: en('Often'), value: 'often' },
+            {
+              id: testId(`dynamic/${name}/never`),
+              label: en('Never'),
+              value: 'never',
+            },
+          ],
+          value: {
+            cases: [{ conditionId, when: 'met', value: { option: often } }],
+          },
+        },
+      },
+    ],
+    [
+      [...owner, 'conditions'],
+      {
+        [conditionId]: {
+          rules: [
+            {
+              id: testId(`dynamic/${name}/rule`),
+              type: 'function',
+              options: { function: functionId, operator: 'EXISTS' },
+            },
+          ],
+        },
+      },
+    ],
+    [
+      [...owner, 'functions'],
+      {
+        [functionId]: {
+          function: 'yearsSince',
+          date: { date: '2000-01-01' },
+        },
+      },
+    ],
+  ];
+};
+
+/**
  * Every localized field the all-interfaces fixture leaves empty, filled, so
  * that each one the schema declares appears at least once. Two variables are
  * renamed so that a label shows it reads the codebook name, not the id.
@@ -146,24 +210,11 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     'Flag for follow-up',
   ],
   [['codebook', 'node', PERSON, 'label'], en('*Someone*')],
-  [
-    ['codebook', 'node', PERSON, 'dynamicAttributes'],
-    { [NICKNAME]: { name: 'Nickname', text: en('Pal') } },
-  ],
-  [
-    ['codebook', 'edge', KNOWS, 'dynamicAttributes'],
-    { [TIE]: { name: 'Tie', text: en('Acquaintance') } },
-  ],
-  [
-    ['codebook', 'ego', 'dynamicAttributes'],
-    { [GREETING]: { name: 'Greeting', text: en('Hello') } },
-  ],
-  [
-    ['interfaceText', 'messages', 'defaultNodeLabel'],
-    en(
-      '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Person {number}}}}}',
-    ),
-  ],
+  ...withCategorical(['codebook', 'node', PERSON], NICKNAME, 'Nickname'),
+  ...withCategorical(['codebook', 'edge', KNOWS], TIE, 'Tie'),
+  ...withCategorical(['codebook', 'ego'], GREETING, 'Greeting'),
+  [['codebook', 'interview'], {}],
+  ...withCategorical(['codebook', 'interview'], SIZE_GROUP, 'Size group'),
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_TYPE, 'name'],
     'Contact type',
@@ -591,7 +642,7 @@ const schemaPatterns = (
 const patternAlong = (schema: z.ZodType, path: Path): string[] | undefined => {
   const node = unwrap(schema);
   const [segment, ...rest] = path;
-  // A union is read through first: a node type's Label is `'default'` or a
+  // A union is read through first: a node type's label is `'default'` or a
   // localized string.
   if (node instanceof z.ZodUnion) {
     for (const option of node.options) {
@@ -678,7 +729,7 @@ describe('nameLocalizedText', () => {
     expect(unnamed).toEqual([]);
   });
 
-  it('names a custom Label of a node type as its Label', () => {
+  it('names the label of a node type as the node type editor does', () => {
     expect(name(['codebook', 'node', PERSON, 'label'])).toEqual([
       { key: '["label"]', label: 'Label' },
     ]);
@@ -700,21 +751,30 @@ describe('nameLocalizedText', () => {
       ['codebook', 'ego', 'dynamicAttributes', GREETING],
       'Greeting',
     ],
+    [
+      'the interview',
+      ['codebook', 'interview', 'dynamicAttributes', SIZE_GROUP],
+      'Size group',
+    ],
   ])(
-    'names the text of a dynamic attribute of %s by its name',
+    'names the label of an option of a dynamic attribute of %s by its name and the option',
     (_entity, at, dynamicAttributeName) => {
       const id = at.at(-1);
-      expect(name([...at, 'text'])).toEqual([
+      expect(name([...at, 'options', 0, 'label'])).toEqual([
         { key: '["dynamicAttributes"]', label: 'Dynamic attribute' },
         {
           key: JSON.stringify(['dynamicAttributes', id]),
           label: dynamicAttributeName,
         },
+        {
+          key: JSON.stringify(['dynamicAttributes', id, 'options', 0, 'label']),
+          label: 'Option 1 label',
+        },
       ]);
     },
   );
 
-  it('names the text of a dynamic attribute that has no name as untitled', () => {
+  it('names a dynamic attribute that has no name as untitled', () => {
     const unnamed = structuredClone(protocol);
     const nickname =
       unnamed.codebook.node?.[PERSON]?.dynamicAttributes?.[NICKNAME];
@@ -722,16 +782,14 @@ describe('nameLocalizedText', () => {
     nickname.name = ' ';
     const at = ['codebook', 'node', PERSON, 'dynamicAttributes', NICKNAME];
     expect(
-      nameLocalizedText(enIntl, unnamed, [...at, 'text'])?.map(
+      nameLocalizedText(enIntl, unnamed, [...at, 'options', 0, 'label'])?.map(
         ({ label }) => label,
       ),
-    ).toEqual(['Dynamic attribute', 'Untitled']);
+    ).toEqual(['Dynamic attribute', 'Untitled', 'Option 1 label']);
   });
 
-  it('names a stage label', () => {
-    expect(name([...stageAt('Anonymisation'), 'label'])).toEqual([
-      { key: '["label"]', label: 'Stage name' },
-    ]);
+  it('gives no name to a stage’s own name, which is not localized', () => {
+    expect(name([...stageAt('Anonymisation'), 'label'])).toBeUndefined();
   });
 
   it('names the words of a pedigree’s list by the section they sit in', () => {
@@ -758,7 +816,7 @@ describe('nameLocalizedText', () => {
         'hint',
       ]),
     ).toEqual([
-      { key: '[]', label: 'Person attributes' },
+      { key: '[]', label: 'Person configuration' },
       {
         key: '["nodeConfiguration","nameField","hint"]',
         label: 'Name question guidance',
@@ -768,7 +826,7 @@ describe('nameLocalizedText', () => {
 
   it('names a prompt text by its section, position and field', () => {
     expect(name([...stageAt('NameGenerator'), 'prompts', 0, 'text'])).toEqual([
-      { key: '["prompts"]', label: 'Prompt collection' },
+      { key: '["prompts"]', label: 'Prompts' },
       { key: '["prompts",0]', label: 'Prompt 1' },
       { key: '["prompts",0,"text"]', label: 'Prompt text' },
     ]);
@@ -776,7 +834,7 @@ describe('nameLocalizedText', () => {
 
   it('names a form by its section', () => {
     expect(name([...stageAt('EgoForm'), 'form', 'content'])).toEqual([
-      { key: '["form"]', label: 'Form' },
+      { key: '["form"]', label: 'Form Configuration' },
     ]);
   });
 
@@ -784,7 +842,7 @@ describe('nameLocalizedText', () => {
     expect(
       name([...stageAt('AlterForm'), 'form', 'fields', 1, 'prompt']),
     ).toEqual([
-      { key: '["form"]', label: 'Form' },
+      { key: '["form"]', label: 'Form Configuration' },
       { key: '["form","fields",1]', label: 'Flag for follow-up' },
       { key: '["form","fields",1,"prompt"]', label: 'Question' },
     ]);
@@ -858,7 +916,7 @@ describe('nameLocalizedText', () => {
           'validation',
           'pattern',
         ]),
-        label: 'Text pattern',
+        label: 'Must match a regular expression',
       },
       {
         key: JSON.stringify([

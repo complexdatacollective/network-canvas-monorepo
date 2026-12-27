@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { RichSelectOption } from '@codaco/fresco-ui/form/fields/RichSelectGroup';
+import Section from '@codaco/fresco-ui/Section';
 
 import BinAttributeField, {
   type BinAttributeSlot,
@@ -20,9 +21,11 @@ import type {
   RowValues,
 } from '../../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
+import type { SectionCapability } from '../../../sections/BuilderSection.tsx';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
+import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
 import {
   NOMINATION_PROMPTS_PATH,
@@ -32,6 +35,16 @@ import {
 /** Where a nomination prompt keeps what it sets, and who it is limited to. */
 const VARIABLE_FIELD = 'attribute';
 const SEX_FIELD = 'onlyForSexAssignedAtBirth';
+
+/** Switching the prompts off removes them all from the stage. */
+const NOMINATION_CAPABILITY: SectionCapability = Object.freeze({
+  fields: [NOMINATION_PROMPTS_PATH],
+  confirmClear: {
+    title: messages.nominationClearTitle,
+    description: messages.nominationClearDescription,
+    confirmLabel: messages.nominationClearConfirm,
+  },
+});
 
 /** What a nomination prompt with no limit means: anyone can be selected. */
 const ANYONE = 'anyone';
@@ -109,32 +122,43 @@ function NominationPromptEditor({ item }: RowEditorProps) {
         item={item}
         placeholder={intl.formatMessage(messages.nominationTextPlaceholder)}
         hint={intl.formatMessage(messages.nominationTextHint)}
+        title={intl.formatMessage(censusMessages.promptTextTitle)}
+        description={intl.formatMessage(censusMessages.promptTextDescription)}
       />
-      <BinAttributeField
-        slot={NOMINATION_SLOT}
-        subject={subject}
-        committed={asString(item[VARIABLE_FIELD])}
-        label={intl.formatMessage(messages.nominationVariableLabel)}
-        hint={intl.formatMessage(messages.nominationVariableHint)}
-        emptyMessage={intl.formatMessage(messages.nominationVariableEmpty)}
-        requiredMessage={intl.formatMessage(
-          messages.nominationVariableRequired,
+      <Section
+        title={intl.formatMessage(messages.nominationSelectionTitle)}
+        description={intl.formatMessage(
+          messages.nominationSelectionDescription,
         )}
-        createLabel={intl.formatMessage(messages.nominationVariableCreateLabel)}
-        draftConflicting={validatedPersonVariables}
-        draftSlotMap={draftSlotMap}
-        draftBoundElsewhere={draftBoundElsewhere}
-        editsValues={false}
-      />
-      <Field<typeof DefaultChoiceField>
-        name={SEX_FIELD}
-        component={DefaultChoiceField}
-        label={intl.formatMessage(messages.nominationSexLabel)}
-        hint={intl.formatMessage(messages.nominationSexHint)}
-        options={sexOptions}
-        defaultOption={ANYONE}
-        initialValue={asString(item[SEX_FIELD])}
-      />
+      >
+        <BinAttributeField
+          slot={NOMINATION_SLOT}
+          subject={subject}
+          committed={asString(item[VARIABLE_FIELD])}
+          label={intl.formatMessage(messages.nominationVariableLabel)}
+          hint={intl.formatMessage(messages.nominationVariableHint)}
+          emptyMessage={intl.formatMessage(messages.nominationVariableEmpty)}
+          requiredMessage={intl.formatMessage(
+            messages.nominationVariableRequired,
+          )}
+          createLabel={intl.formatMessage(
+            messages.nominationVariableCreateLabel,
+          )}
+          draftConflicting={validatedPersonVariables}
+          draftSlotMap={draftSlotMap}
+          draftBoundElsewhere={draftBoundElsewhere}
+          editsValues={false}
+        />
+        <Field<typeof DefaultChoiceField>
+          name={SEX_FIELD}
+          component={DefaultChoiceField}
+          label={intl.formatMessage(messages.nominationSexLabel)}
+          hint={intl.formatMessage(messages.nominationSexHint)}
+          options={sexOptions}
+          defaultOption={ANYONE}
+          initialValue={asString(item[SEX_FIELD])}
+        />
+      </Section>
     </>
   );
 }
@@ -144,8 +168,8 @@ function NominationPromptEditor({ item }: RowEditorProps) {
  * drawn, each answered by selecting the people it applies to.
  *
  * The shared prompts list at `nominationPrompts`, which a stage may go
- * without: emptying the list removes the key, because the schema accepts no
- * stage holding an empty one. The attribute each prompt sets is picked as
+ * without: the section is switched on to ask any, and must then ask at least
+ * one. The attribute each prompt sets is picked as
  * every unvalidated writer's is — never one a form collects, nor one the
  * interface owns for a slot of its own — and this stage's own unsaved
  * bindings count, so a pick made a moment ago in another section constrains
@@ -194,7 +218,7 @@ export default function NominationPromptsSection() {
       PromptPreview={PromptTextPreview}
       beforeSave={beforeSave}
       name={NOMINATION_PROMPTS_PATH}
-      optional
+      capability={NOMINATION_CAPABILITY}
       title={messages.nominationTitle}
       sectionKey="nomination-prompts"
       description={messages.nominationDescription}
@@ -205,8 +229,8 @@ export default function NominationPromptsSection() {
       addTitle={messages.nominationAddTitle}
       editTitle={messages.nominationEditTitle}
       itemNoun={messages.nominationItemNoun}
+      atLeastOne={messages.nominationAtLeastOne}
       emptyState={messages.nominationEmptyState}
-      rowDescription={messages.nominationRowDescription}
     />
   );
 }

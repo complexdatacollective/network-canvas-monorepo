@@ -5,6 +5,8 @@ import { definePreview } from '@storybook/react-vite';
 import { configure } from 'storybook/test';
 
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
+import { ButtonSizeByContainer } from '@codaco/fresco-ui/ContainerButtonSize';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import './preview.css';
 import {
@@ -91,7 +93,12 @@ export default definePreview({
      */
     (Story) => (
       <AnimationProvider disableAnimationsForAutomation>
-        <Story />
+        {/* As in Architect, which draws these editors. */}
+        <ButtonSizeByContainer>
+          <TooltipProvider>
+            <Story />
+          </TooltipProvider>
+        </ButtonSizeByContainer>
       </AnimationProvider>
     ),
   ],

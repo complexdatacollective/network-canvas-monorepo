@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { getBundledAssetUrl } from '../bundled-asset-url';
 
-// AssetCard previews an asset from its bundled copy when the library holds no
+// A resource card previews an asset from its bundled copy when the library holds no
 // Blob for it. The Development protocol's copies resolve through its dev-only
 // module (vitest runs with `import.meta.env.DEV`), the Sample protocol's and
 // the templates' from the eager glob that production keeps.

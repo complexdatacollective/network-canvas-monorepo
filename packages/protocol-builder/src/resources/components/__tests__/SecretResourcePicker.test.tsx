@@ -264,17 +264,13 @@ describe('the secret resource picker', () => {
     expect(submits()).toBe(0);
   });
 
-  it('shows the key by the name it was given, and offers only the undo of adding it', async () => {
+  it('shows the key by the name it was given', async () => {
     const user = userEvent.setup();
     renderKeyPicker(keyRecorder());
 
     await addKey(user, 'Mapbox key');
 
     expect(await screen.findByText('Mapbox key')).toBeVisible();
-    // Secret material has no content an editor may hand back to anyone.
-    expect(
-      screen.getByRole('button', { name: 'Discard this resource' }),
-    ).toBeEnabled();
   });
 
   it('reports a refused key and adds it once the retry succeeds', async () => {

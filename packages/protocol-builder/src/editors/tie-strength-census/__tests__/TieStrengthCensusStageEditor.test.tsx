@@ -94,7 +94,7 @@ describe('creating a tie-strength census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'TieStrengthCensus',
-      label: { 'en-US': 'Tie-Strength Census #2' },
+      label: 'Tie-Strength Census #2',
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {

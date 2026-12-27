@@ -51,7 +51,7 @@ const egoName = dynamicValueNameFor({
 const stage = {
   id: testId('stage'),
   type: 'NameGenerator',
-  label: { en: 'Friends' },
+  label: 'Friends',
 } as unknown as Stage;
 
 const store = () =>

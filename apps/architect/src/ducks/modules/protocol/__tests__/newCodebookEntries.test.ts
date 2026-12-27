@@ -1,20 +1,20 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '@codaco/protocol-builder/testing/testId';
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
-  DEFAULT_LABEL,
   DEFAULT_NODE_LABEL,
+  defaultNodeLabel,
+  defaultNodeLabelWording,
   isEntityTypeId,
-  isVariableId,
 } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   createEdgeAsync,
   createTypeAsync,
-  createVariableAsync,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
@@ -56,10 +56,10 @@ const codebookOf = (store: ReturnType<typeof makeStore>) =>
 
 // Participants never see a codebook name, so a codebook entry has only its
 // name: nothing writes a translated name beside it. A node type's `label` is
-// its Label, the dynamic attribute that labels each node of the type. Its id
+// its Label, the text shown on each node of the type. Its id
 // is a new UUID.
 describe('new codebook entries', () => {
-  it('gives a new node type its name and the default Label', async () => {
+  it('gives a new node type its name and the starting label, in the protocol’s languages', async () => {
     const store = makeStore();
 
     const { type } = await store
@@ -78,12 +78,17 @@ describe('new codebook entries', () => {
     expect(isEntityTypeId(type)).toBe(true);
     const created = codebookOf(store)?.node?.[type];
     expect(created?.name).toBe('Ami');
-    expect(created?.label).toBe(DEFAULT_LABEL);
-    expect(created).not.toHaveProperty('conditions');
-    expect(created).not.toHaveProperty('functions');
+    expect(created).toMatchObject(
+      defaultNodeLabel(
+        defaultNodeLabelWording(
+          SUPPLIED_WORDING,
+          protocol.localization.locales,
+        ),
+      ),
+    );
   });
 
-  it('keeps a Label that a new node type brings', async () => {
+  it('keeps a label that a new node type brings', async () => {
     const store = makeStore();
     const label = { fr: '*Quelqu’un*' };
 
@@ -118,25 +123,6 @@ describe('new codebook entries', () => {
     expect(created?.name).toBe('Connaît');
     expect(created).not.toHaveProperty('label');
   });
-
-  it('gives a new variable only its name', async () => {
-    const store = makeStore();
-
-    const { variable } = await store
-      .dispatch(
-        createVariableAsync({
-          entity: 'node',
-          type: PERSON,
-          configuration: { name: 'âge {années}', type: 'number' },
-        }),
-      )
-      .unwrap();
-
-    expect(isVariableId(variable)).toBe(true);
-    const created = codebookOf(store)?.node?.[PERSON]?.variables?.[variable];
-    expect(created?.name).toBe('âge {années}');
-    expect(created).not.toHaveProperty('label');
-  });
 });
 
 // A write of a type the codebook holds is the whole type, as Studio and a
@@ -158,13 +144,14 @@ describe('a write of a type the codebook holds', () => {
       dynamicAttributes: {
         [testTypeId('greeting')]: {
           name: 'Greeting',
-          text: { fr: 'Bonjour {node_label}' },
+          type: 'number' as const,
+          value: { number: 3 },
         },
       },
     };
   };
 
-  it('stores the Label, dynamic attributes, conditions and functions that it carries', async () => {
+  it('stores the label, dynamic attributes, conditions and functions that it carries', async () => {
     const store = makeStore();
     const person = labelledPerson();
 

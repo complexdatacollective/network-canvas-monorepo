@@ -4,9 +4,7 @@
     "skewedTowardCenter": false
   },
   "id": "id-1",
-  "label": {
-    "en-US": "Highlight people and family"
-  },
+  "label": "Highlight people and family",
   "layout": "id-2",
   "prompts": [
     {

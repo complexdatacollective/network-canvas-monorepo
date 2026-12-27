@@ -1,13 +1,13 @@
 import { assertType, describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { fixtureStageId } from '../protocolFixture.ts';
 import {
   renderStageEditor,
   type RenderStageEditorOptions,
 } from '../renderStageEditor.tsx';
-import { testId } from '../testId.ts';
 
 /**
  * Options as they reach the harness from somewhere the compiler cannot check:
@@ -22,7 +22,7 @@ const asOptions = (
 const BUILT_STAGE = {
   id: testId('built-stage'),
   type: 'Information',
-  fields: { label: { 'en-US': 'Built beside the fixture' } },
+  fields: { label: 'Built beside the fixture' },
 } as const;
 
 /**
@@ -133,9 +133,7 @@ describe('the stage a harness call opens', () => {
     });
 
     expect(harness.seeded.id).toBe(testId('built-stage'));
-    expect(harness.seeded.fields.label).toEqual({
-      'en-US': 'Built beside the fixture',
-    });
+    expect(harness.seeded.fields.label).toEqual('Built beside the fixture');
   });
 
   it('opens the stage `create` is opening for the first time', () => {

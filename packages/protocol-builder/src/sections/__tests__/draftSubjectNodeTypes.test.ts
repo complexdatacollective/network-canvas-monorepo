@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '../../testing/testId.ts';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { draftSubjectNodeTypes } from '../useStageSubject.ts';
 
 const PERSON = testTypeId('person');

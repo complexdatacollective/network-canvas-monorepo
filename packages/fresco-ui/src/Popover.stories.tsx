@@ -12,6 +12,12 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from './Popover';
+import {
+  nextDrawing,
+  pressAndHold,
+  restoreAnimationsAfterwards,
+  withAnimations,
+} from './storybook-support/withAnimations';
 import Heading from './typography/Heading';
 import Paragraph from './typography/Paragraph';
 
@@ -487,5 +493,95 @@ export const SelectInsidePopover: Story = {
         screen.queryByRole('dialog', { name: 'Field settings' }),
       ).not.toBeInTheDocument(),
     );
+  },
+};
+
+function SettingsThatGrow() {
+  const [rules, setRules] = useState(0);
+  return (
+    <Popover defaultOpen>
+      <PopoverTrigger render={<Button>Field settings</Button>} />
+      <PopoverContent
+        aria-label="Field settings"
+        side="bottom"
+        followsContent
+        className="w-72"
+      >
+        <div className="min-h-0 overflow-y-auto">
+          {Array.from({ length: rules }, (_, index) => (
+            <Paragraph key={index}>Validation rule {index + 1}</Paragraph>
+          ))}
+          <Button onClick={() => setRules(4)}>Show four rules</Button>
+          <Button onClick={() => setRules(80)}>Show eighty rules</Button>
+          <Button onClick={() => setRules(0)}>Hide the rules</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * With `followsContent`, the popover grows and shrinks smoothly when what is
+ * in it changes height, as far as there is room for it. It opens at its own
+ * height.
+ */
+export const FollowsContent: Story = {
+  args: { children: null },
+  tags: ['!autodocs'],
+  decorators: [withAnimations()],
+  beforeEach: restoreAnimationsAfterwards,
+  render: () => <SettingsThatGrow />,
+  play: async () => {
+    const popup = await screen.findByRole('dialog', { name: 'Field settings' });
+    const press = (name: string) =>
+      pressAndHold(screen.getByRole('button', { name }));
+    // The height as it is laid out, which the opening's scale leaves alone.
+    const height = () => popup.offsetHeight;
+    const room = () =>
+      Number.parseFloat(
+        getComputedStyle(popup).getPropertyValue('--available-height'),
+      );
+    // It has settled once its place has been measured and drawn.
+    await waitFor(() => expect(room()).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(popup.getAnimations({ subtree: true })).toEqual([]),
+    );
+    await nextDrawing();
+    const small = height();
+
+    const growing = await press('Show four rules');
+    const heights = [0, 40, 80, 120, 160, 240, 320].map((time) => {
+      growing.at(time);
+      return height();
+    });
+    await expect(Math.abs((heights[0] ?? 0) - small)).toBeLessThanOrEqual(1);
+    await expect(heights).toEqual(heights.toSorted((a, b) => a - b));
+    await expect(new Set(heights).size).toBeGreaterThan(4);
+    await growing.finish();
+    const large = height();
+    await expect(large).toBeGreaterThan(small + 40);
+
+    // It stops at the room there is, and scrolls from there.
+    const capped = await press('Show eighty rules');
+    for (const time of [0, 80, 160, 320]) {
+      capped.at(time);
+      await expect(height()).toBeLessThanOrEqual(window.innerHeight);
+    }
+    await capped.finish();
+    await waitFor(() =>
+      expect(Math.abs(height() - room())).toBeLessThanOrEqual(1),
+    );
+    const full = height();
+
+    const shrinking = await press('Hide the rules');
+    shrinking.at(0);
+    await expect(Math.abs(height() - full)).toBeLessThanOrEqual(1);
+    await shrinking.finish();
+    await expect(height()).toBe(small);
+    await expect(
+      [popup, ...popup.querySelectorAll<HTMLElement>('div')].filter(
+        ({ style }) => style.height !== '' || style.marginBottom !== '',
+      ),
+    ).toEqual([]);
   },
 };

@@ -6,18 +6,22 @@ import { Button } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { EntitySubjectPickerField } from '../../fields/EntityTypePickerField.tsx';
 import MultiSelect from '../../form/arrayFields/MultiSelect.tsx';
 import { SectionHeaderActionContext } from '../../form/sectionHeaderAction.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
+import {
+  attributeField,
+  chooseAttribute,
+} from '../../testing/attributePicker.ts';
 import { fixtureMessage } from '../../testing/i18n.ts';
 import {
   fixtureStageId,
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 
 const SEARCH: SectionCapability = {
@@ -133,7 +137,7 @@ const CARDS: SectionCapability = {
 };
 
 const CARD_COLUMNS = [
-  { fieldName: 'variable', label: 'Attribute' },
+  { fieldName: 'variable', control: 'attribute' as const, label: 'Attribute' },
   { fieldName: 'label', control: 'localizedInput' as const, label: 'Label' },
 ];
 
@@ -170,7 +174,7 @@ function CardDetails() {
     <>
       <RosterSource />
       <BuilderSection
-        sectionKey="card-display"
+        sectionKey="side-panels"
         title="Card display"
         capability={CARDS}
         resetOn="dataSource"
@@ -427,9 +431,8 @@ describe('a capability the researcher switches off', () => {
       await screen.findByRole('button', { name: 'Add new display property' }),
     );
 
-    const attributes = screen.getAllByRole('combobox', { name: 'Attribute' });
-    expect(attributes).toHaveLength(1);
-    await harness.user.selectOptions(attributes[0]!, 'name');
+    // Finds one row only: a second would have a second label.
+    await chooseAttribute(harness.user, attributeField('Attribute'), 'name');
     await harness.user.type(
       screen.getByRole('textbox', { name: 'Label' }),
       'Name',
@@ -524,5 +527,33 @@ describe('the key a section is named by', () => {
     expect(screen.getByTestId('action-filter-network')).toHaveTextContent(
       'Quién cuenta',
     );
+  });
+
+  it('lists only the outer of two nested sections, and gives both their key and header action', async () => {
+    const harness = renderStageEditor({
+      stageId: 'information-1',
+      sections: (
+        <SectionHeaderActionContext
+          value={({ key, title }) => (
+            <span data-testid={`action-${key}`}>{title}</span>
+          )}
+        >
+          <BuilderSection sectionKey="roster-source" title="Roster">
+            <BuilderSection sectionKey="roster-search" title="Search">
+              <Field name="label" label="Stage name" component={InputField} />
+            </BuilderSection>
+          </BuilderSection>
+        </SectionHeaderActionContext>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(harness.sectionKeys()).toEqual(['roster-source']),
+    );
+    expect(
+      document.querySelector(
+        '[data-section-key="roster-source"] [data-section-key="roster-search"]',
+      ),
+    ).toContainElement(screen.getByTestId('action-roster-search'));
   });
 });

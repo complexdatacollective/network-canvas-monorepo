@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import {
+  expect,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -377,6 +384,86 @@ export const TwoPanels: Story = {
       ratio,
       `Open panels should be within 15% of each other in height, got ${tall!.toFixed(0)}px vs ${short!.toFixed(0)}px`,
     ).toBeGreaterThan(0.85);
+
+    // The list, and the lower panel beside it, end level with the navigation
+    // cluster.
+    const cluster = canvas.getByRole('toolbar', { name: 'Interview controls' });
+    // The surface that is drawn around the toolbar's controls.
+    const surface = cluster.closest('.rounded-full') ?? cluster;
+    const isPortrait = window.matchMedia('(max-aspect-ratio: 3/4)').matches;
+    await waitFor(async () => {
+      const level = surface.getBoundingClientRect().bottom;
+      await expect(
+        canvas.getByTestId('node-list').getBoundingClientRect().bottom,
+      ).toBeCloseTo(level, 0);
+      if (isPortrait) return;
+      await expect(
+        Math.max(...panels.map((p) => p.getBoundingClientRect().bottom)),
+      ).toBeCloseTo(level, 0);
+    });
+  },
+};
+
+/**
+ * Beside the list, a panel shows exactly three people on each line, and each
+ * move of the handle adds or takes away one, up to half of the screen.
+ */
+export const PanelResizesByWholePeople: Story = {
+  args: { ...TwoPanels.args, panelCount: 1, panel1NodeCount: 24 },
+  // Wide enough for the interview's text, and so its spacing, to be larger
+  // than usual.
+  parameters: {
+    viewport: {
+      options: {
+        desktop: {
+          name: 'Desktop',
+          styles: { width: '1920px', height: '1080px' },
+        },
+      },
+    },
+  },
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+  render: (args) => <NameGeneratorStoryWrapper {...args} />,
+  play: async ({ canvasElement }) => {
+    await expect(window.innerWidth).toBe(1920);
+    const canvas = within(canvasElement);
+    const panel = await canvas.findByTestId(
+      'node-panel',
+      {},
+      { timeout: 10_000 },
+    );
+    // The handle is offered once the panel has people to show.
+    await within(panel).findAllByRole('option', {}, { timeout: 10_000 });
+    const handle = await canvas.findByRole('slider', {
+      name: 'Resize panel and node list areas',
+    });
+    const perLine = () => {
+      const tops = within(panel)
+        .getAllByRole('option')
+        .map((person) => Math.round(person.getBoundingClientRect().top));
+      return tops.filter((top) => top === tops[0]).length;
+    };
+    const showsPerLine = (count: number) =>
+      waitFor(() => expect(perLine()).toBe(count), { timeout: 5000 });
+
+    // The size is remembered between visits, so start from the default.
+    await fireEvent.doubleClick(handle);
+    await showsPerLine(3);
+    handle.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await showsPerLine(4);
+    await userEvent.keyboard('{ArrowLeft}');
+    await showsPerLine(3);
+    await userEvent.keyboard('{ArrowLeft}');
+    await showsPerLine(2);
+    await userEvent.keyboard('{End}');
+    await waitFor(() => {
+      const { width } = panel.getBoundingClientRect();
+      const area = handle.parentElement?.getBoundingClientRect().width ?? 0;
+      return expect(width / area).toBeCloseTo(0.5, 2);
+    });
+    await fireEvent.doubleClick(handle);
+    await showsPerLine(3);
   },
 };
 

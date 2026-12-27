@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { getRuleFunction } from '../rules';
-import { generateRuleConfig, getEntityGenerator } from './helpers';
+import { generateRuleConfig, getEntityGenerator, readsOf } from './helpers';
 
 const generateEntity = getEntityGenerator();
 
@@ -41,8 +41,8 @@ const getMatchedNames = (matches) =>
   matches.map((node) => node[entityAttributesProperty].name);
 
 const runRuleHelper = (ruleConfig) => {
-  const rule = getRuleFunction(ruleConfig);
-  const results = rule(mockNetwork.nodes, mockNetwork.edges);
+  const rule = getRuleFunction(ruleConfig, readsOf(mockNetwork));
+  const results = rule.run(mockNetwork.nodes, mockNetwork.edges);
   const { nodes, edges } = results;
 
   return {

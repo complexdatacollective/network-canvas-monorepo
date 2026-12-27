@@ -4,7 +4,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
-import { chooseEditingLanguage } from '../testing/chooseEditingLanguage.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import { fixtureStageId } from '../testing/protocolFixture.ts';
@@ -42,20 +41,6 @@ const unnamed = (host: InMemoryHost) => {
     document: { label: _label, ...unlabelled },
   } = host.store.read(STAGE);
   host.store.applyAsCollaborator(STAGE, unlabelled);
-};
-
-const SETTINGS = sectionId({ kind: 'settings' });
-
-/** A protocol written in English and French, with the stage named in both. */
-const inEnglishAndFrench = (host: InMemoryHost) => {
-  host.store.applyAsCollaborator(SETTINGS, {
-    ...host.store.read(SETTINGS).document,
-    localization: { defaultLocale: 'en-US', locales: ['en-US', 'fr'] },
-  });
-  host.store.applyAsCollaborator(STAGE, {
-    ...host.store.read(STAGE).document,
-    label: { 'en-US': 'Sociogram', 'fr': 'Sociogramme' },
-  });
 };
 
 const meta = {
@@ -149,7 +134,7 @@ export const EnterSavesTheStage: Story = {
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('"label":{"en-US":"Sociogram (revised)"}');
+      ).toHaveTextContent('"label":"Sociogram (revised)"');
     });
   },
 };
@@ -220,41 +205,5 @@ export const ANameTheResearcherWroteIsKept: Story = {
     await userEvent.tab();
 
     await expect(box).toHaveValue('Who you turn to');
-  },
-};
-
-/**
- * A protocol written in more than one language names each stage in each of
- * them. The menu beside the name chooses which translation the box edits, and
- * a rename writes that translation alone.
- */
-export const NamedInSeveralLanguages: Story = {
-  args: { seedEdit: inEnglishAndFrench },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const box = await canvas.findByRole('textbox', { name: STAGE_NAME_LABEL });
-    await expect(box).toHaveValue('Sociogram');
-
-    await chooseEditingLanguage(canvasElement, /^français/);
-    await waitFor(async () => {
-      await expect(
-        canvas.getByRole('textbox', { name: STAGE_NAME_LABEL }),
-      ).toHaveValue('Sociogramme');
-    });
-
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: STAGE_NAME_LABEL }),
-      ' des proches',
-    );
-    await userEvent.keyboard('{Enter}');
-    await waitFor(async () => {
-      await expect(
-        canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent(
-        '"label":{"en-US":"Sociogram","fr":"Sociogramme des proches"}',
-      );
-    });
   },
 };

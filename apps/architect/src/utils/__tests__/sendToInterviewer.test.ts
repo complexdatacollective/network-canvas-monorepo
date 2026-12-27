@@ -7,17 +7,17 @@ vi.mock('../interviewerHandoff', () => ({
   deliverToInterviewer: vi.fn(),
 }));
 
-vi.mock('../bundleProtocol', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../bundleProtocol')>()),
-  bundleProtocol: vi.fn(),
+vi.mock('../downloadNetcanvas', () => ({
+  bundleStoredProtocol: vi.fn(),
 }));
 
 vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
 
 const { openInterviewerTab, deliverToInterviewer } =
   await import('../interviewerHandoff');
-const { bundleProtocol, UnresolvedAssetsError } =
-  await import('../bundleProtocol');
+const { UnresolvedAssetsError } =
+  await import('@codaco/protocol-builder-core/download/bundleProtocol');
+const { bundleStoredProtocol } = await import('../downloadNetcanvas');
 const { posthog } = await import('~/analytics');
 const { sendProtocolToInterviewer } = await import('../sendToInterviewer');
 
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.mocked(openInterviewerTab).mockReturnValue(
     tab as unknown as ReturnType<typeof openInterviewerTab>,
   );
-  vi.mocked(bundleProtocol).mockResolvedValue(new Blob(['zip']));
+  vi.mocked(bundleStoredProtocol).mockResolvedValue(new Blob(['zip']));
   // Like the real one, it handles the bundle failing.
   vi.mocked(deliverToInterviewer).mockImplementation((_tab, file) =>
     file.then(
@@ -56,7 +56,7 @@ describe('sendProtocolToInterviewer', () => {
     await expect(sendProtocolToInterviewer(openDialog, read)).resolves.toBe(
       true,
     );
-    expect(bundleProtocol).toHaveBeenCalledWith(PROTOCOL, 'protocol-1');
+    expect(bundleStoredProtocol).toHaveBeenCalledWith(PROTOCOL, 'protocol-1');
     const [toTab, file] = vi.mocked(deliverToInterviewer).mock.calls[0] ?? [];
     expect(toTab).toBe(tab);
     await expect(file).resolves.toEqual({
@@ -76,7 +76,7 @@ describe('sendProtocolToInterviewer', () => {
     expect(openInterviewerTab).toHaveBeenCalledTimes(1);
     // And before the protocol is bundled: the tab only asks for a while.
     expect(deliverToInterviewer).toHaveBeenCalledTimes(1);
-    expect(bundleProtocol).not.toHaveBeenCalled();
+    expect(bundleStoredProtocol).not.toHaveBeenCalled();
   });
 
   it('explains a blocked tab without bundling anything', async () => {
@@ -84,12 +84,12 @@ describe('sendProtocolToInterviewer', () => {
     await expect(sendProtocolToInterviewer(openDialog, read)).resolves.toBe(
       false,
     );
-    expect(bundleProtocol).not.toHaveBeenCalled();
+    expect(bundleStoredProtocol).not.toHaveBeenCalled();
     expect(openDialog).toHaveBeenCalledTimes(1);
   });
 
   it('closes the tab and explains a protocol that cannot be bundled', async () => {
-    vi.mocked(bundleProtocol).mockRejectedValue(
+    vi.mocked(bundleStoredProtocol).mockRejectedValue(
       new UnresolvedAssetsError(['map.png']),
     );
     await expect(sendProtocolToInterviewer(openDialog, read)).resolves.toBe(

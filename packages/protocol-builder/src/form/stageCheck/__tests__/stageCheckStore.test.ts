@@ -67,7 +67,11 @@ function harness({
     if (!manual) done.resolve(VALID);
     return done.promise;
   });
-  const applied: { result: StageCheckResult; reporting: boolean }[] = [];
+  const applied: {
+    result: StageCheckResult;
+    reporting: boolean;
+    refused: boolean;
+  }[] = [];
   const reveal = vi.fn();
   const store = new StageCheckStore({
     reporting,
@@ -85,8 +89,8 @@ function harness({
           },
         };
       },
-      apply: (result, listing) => {
-        applied.push({ result, reporting: listing });
+      apply: (result, listing, refused) => {
+        applied.push({ result, reporting: listing, refused });
       },
       reveal,
     },
@@ -350,6 +354,25 @@ describe('reporting', () => {
     expect(applied.at(-1)?.reporting).toBe(true);
     await vi.advanceTimersByTimeAsync(STAGE_CHECK_DELAY_MS);
     expect(store.getSnapshot().reporting).toBe(true);
+  });
+
+  // A stage that the protocol already contains lists its omissions from the
+  // start, which is not the same as a save having been refused: the editor
+  // shows the error of an empty field only after a refusal.
+  it('says that a save was refused only once one has been', async () => {
+    const { store, draft, verdicts, applied } = harness({ reporting: true });
+    verdicts.set('a', false);
+    await store.settle();
+    expect(applied.at(-1)).toMatchObject({ reporting: true, refused: false });
+
+    store.saveRefused();
+    expect(applied.at(-1)).toMatchObject({ reporting: true, refused: true });
+
+    // And from then on, for every later draft.
+    draft.value = 'b';
+    verdicts.set('b', false);
+    await store.settle();
+    expect(applied.at(-1)).toMatchObject({ reporting: true, refused: true });
   });
 
   it('starts when an exact check is refused', async () => {

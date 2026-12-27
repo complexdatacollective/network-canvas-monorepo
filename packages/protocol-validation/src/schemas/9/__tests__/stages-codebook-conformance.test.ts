@@ -30,7 +30,7 @@ describe('Sociogram background', () => {
   it('rejects a background with an empty-string image', () => {
     const result = sociogramStage.safeParse({
       id: testId('soc1'),
-      label: localized('Sociogram'),
+      label: 'Sociogram',
       type: 'Sociogram' as const,
       subject: { entity: 'node' as const, types: ['person'] },
       layout: 'pos',
@@ -51,7 +51,7 @@ describe('Sociogram background', () => {
 describe('Geospatial targetFeatureProperty (#674)', () => {
   const baseStage = {
     id: testId('geo1'),
-    label: localized('Geospatial'),
+    label: 'Geospatial',
     type: 'Geospatial' as const,
     outsideAreasLabel: localized('Outside Selectable Areas'),
     subject: { entity: 'node' as const, types: ['person'] },
@@ -113,7 +113,7 @@ describe('apikey asset value (#674)', () => {
 describe('Information content', () => {
   const baseStage = {
     id: testId('info1'),
-    label: localized('Information'),
+    label: 'Information',
     type: 'Information' as const,
   };
 
@@ -171,7 +171,7 @@ describe('Information content', () => {
 describe('Anonymisation explanationText non-empty', () => {
   const baseStage = {
     id: testId('anon1'),
-    label: localized('Anonymisation'),
+    label: 'Anonymisation',
     type: 'Anonymisation' as const,
     explanationText: localized(
       '# Why we do this\n\nYour responses are encrypted.',
@@ -215,7 +215,7 @@ describe('Anonymisation explanationText non-empty', () => {
 describe('Narrative preset label non-empty', () => {
   const baseStage = {
     id: testId('narr1'),
-    label: localized('Narrative'),
+    label: 'Narrative',
     type: 'Narrative' as const,
     subject: { entity: 'node' as const, types: ['person'] },
     background: { concentricCircles: 4 },
@@ -329,7 +329,7 @@ describe('Side panel title and dataSource non-empty', () => {
 describe('NameGeneratorRoster dataSource and matchProperties non-empty', () => {
   const baseStage = {
     id: testId('ngr1'),
-    label: localized('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster' as const,
     allAddedNotice: localized('There is nothing left to add from this list.'),
     subject: { entity: 'node' as const, types: ['person'] },

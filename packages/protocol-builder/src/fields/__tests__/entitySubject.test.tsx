@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId } from '../../testing/testId.ts';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { entitySubject } from '../EntityTypePickerField.tsx';
 
 const PERSON = testTypeId('person');

@@ -53,6 +53,16 @@ describe('EnclosingHeadingLevel', () => {
     expect(screen.getByText('h3')).toBeInTheDocument();
   });
 
+  it('puts what is under a page title one level below it', () => {
+    render(
+      <EnclosingHeadingLevel level="h1">
+        <Probe />
+      </EnclosingHeadingLevel>,
+    );
+
+    expect(screen.getByText('h2')).toBeInTheDocument();
+  });
+
   /**
    * Composes, rather than reading only the outermost statement: each heading
    * between here and the top states its own level as it goes, so the count is

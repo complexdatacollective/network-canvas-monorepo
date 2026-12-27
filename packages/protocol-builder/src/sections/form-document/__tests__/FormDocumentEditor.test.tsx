@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   type LocaleTag,
@@ -14,7 +15,6 @@ import type { DynamicMessageSite } from '../../../fields/dynamicText/messageSite
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import type { FieldText } from '../../../localization/messageDocument.ts';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
 import {
   type FormDocumentEditing,
   FormDocumentEditor,

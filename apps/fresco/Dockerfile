@@ -17,6 +17,9 @@ COPY lib/db/schema.prisma ./lib/db/schema.prisma
 # The schema 8 interview Fresco bundles is a local package (`file:./schema-8`),
 # so its manifest has to be present for the install to resolve it.
 COPY schema-8 ./schema-8
+# The packages that scripts/release/mirror-app.mjs copies here because npm does
+# not have them: private ones as workspace members, and any tarballs.
+COPY vendor ./vendor
 
 # Install pnpm and dependencies with cache mount for faster builds
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
@@ -34,6 +37,9 @@ RUN apk add --no-cache git
 
 # Copy node_modules from deps stage
 COPY --from=deps /app/node_modules ./node_modules
+# Each workspace member has a node_modules of its own, with links into the one
+# above. `COPY . .` merges the sources over them.
+COPY --from=deps /app/vendor ./vendor
 
 # Copy source code
 COPY . .
@@ -111,6 +117,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # dev install. The startup scripts' extra deps go in an isolated tree below.
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 COPY --from=builder --chown=nextjs:nodejs /app/lib/db ./lib/db
+COPY --from=builder --chown=nextjs:nodejs /app/lib/storage ./lib/storage
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./
 COPY --from=builder --chown=nextjs:nodejs /app/env.js ./
@@ -132,7 +139,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/tsconfig ./tsconfig
 # pnpm lockfile resolved (LV below), never the manifest's caret range, so the
 # codebook schema the startup scripts read stored protocols with is the one the
 # Next build was made with. A caret install rebuilt after a later release could
-# fetch newer package code than the app it starts.
+# fetch newer package code than the app it starts. `@aws-sdk/client-s3` does too:
+# Next.js leaves it out of its bundles, so the app itself loads this copy.
 COPY --from=builder /app/package.json /tmp/package.json
 COPY --from=builder /app/pnpm-lock.yaml /tmp/pnpm-lock.yaml
 RUN --mount=type=cache,target=/root/.npm \
@@ -154,6 +162,8 @@ RUN --mount=type=cache,target=/root/.npm \
       "zod@$(V zod)" \
       "@t3-oss/env-nextjs@$(V @t3-oss/env-nextjs)" \
       "posthog-node@$(V posthog-node)" \
+      "@aws-sdk/client-s3@$(LV @aws-sdk/client-s3)" \
+      "uploadthing@$(V uploadthing)" \
       "@codaco/protocol-validation@$(LV @codaco/protocol-validation)"; \
     ( cd /tmp/runtime/node_modules && tar cf - . ) | ( cd /app/node_modules && tar xf - ); \
     chown -R nextjs:nodejs /app/node_modules; \

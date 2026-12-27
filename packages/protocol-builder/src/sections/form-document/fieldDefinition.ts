@@ -1,4 +1,5 @@
 import type { ProtocolFieldDefinition } from '@codaco/interview';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   ComponentTypesKeys,
   type LocalizedString,
@@ -6,7 +7,6 @@ import {
 } from '@codaco/protocol-validation';
 
 import { completeRuleValues } from '../../codebook/variableValidation.ts';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import { controlsForType, isCollectableType } from '../collectableTypes.ts';
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>

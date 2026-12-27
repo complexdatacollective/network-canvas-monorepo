@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -5,6 +6,7 @@ import { Provider } from 'react-redux';
 import { expect, screen, userEvent, within } from 'storybook/test';
 
 import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
+import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { BUNDLED_TEMPLATES } from '~/templates';
 import { assetDb } from '~/utils/assetDB';
 
@@ -18,9 +20,13 @@ const StartScreen = () => {
   return (
     <Provider store={store}>
       <AppUpdateProvider>
-        <div className="h-dvh">
-          <Home />
-        </div>
+        <Toast.Provider>
+          <ActionToolbarProvider>
+            <div className="h-dvh">
+              <Home />
+            </div>
+          </ActionToolbarProvider>
+        </Toast.Provider>
       </AppUpdateProvider>
     </Provider>
   );

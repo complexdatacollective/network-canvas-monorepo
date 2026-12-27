@@ -1,4 +1,8 @@
-import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import {
   findRosterCharacterProblems,
   type RosterCharacterProblem,
@@ -45,48 +49,22 @@ const messages = defineMessages({
   },
 });
 
-function problemMessage(problem: RosterCharacterProblem, others: number) {
-  switch (problem.kind) {
-    case 'columnName':
-      return createMessageError(messages.columnName, {
-        column: problem.column,
-        character: problem.character,
-        others,
-      });
-    case 'cell':
-      return createMessageError(messages.cell, {
-        row: problem.row,
-        column: problem.column,
-        character: problem.character,
-        others,
-      });
-    case 'attributeName':
-      return createMessageError(messages.attributeName, {
-        node: problem.node,
-        character: problem.character,
-        others,
-      });
-    case 'attributeValue':
-      return createMessageError(messages.attributeValue, {
-        node: problem.node,
-        attribute: problem.attribute,
-        character: problem.character,
-        others,
-      });
-    case 'line':
-      return createMessageError(messages.line, {
-        line: problem.line,
-        character: problem.character,
-        others,
-      });
-    default: {
-      const unhandled: never = problem;
-      throw new Error('Unhandled roster character problem', {
-        cause: unhandled,
-      });
-    }
-  }
+/** What to say about the first of `total` such characters in a file. */
+export function rosterCharacterText(
+  problem: RosterCharacterProblem,
+  total: number,
+): Readonly<{
+  message: MessageDescriptor;
+  values: Record<string, string | number>;
+}> {
+  const { kind, ...place } = problem;
+  return { message: messages[kind], values: { ...place, others: total - 1 } };
 }
+
+const problemMessage = (problem: RosterCharacterProblem, total: number) => {
+  const { message, values } = rosterCharacterText(problem, total);
+  return createMessageError(message, values);
+};
 
 /**
  * Why a roster cannot be imported because it holds a character no export can
@@ -105,7 +83,7 @@ export async function rosterCharacterRefusal(
     fileExtension(filename) === '.csv' ? 'csv' : 'json',
   );
   const [first] = problems;
-  return first === undefined ? undefined : problemMessage(first, total - 1);
+  return first === undefined ? undefined : problemMessage(first, total);
 }
 
 /**
@@ -121,6 +99,6 @@ export function withRosterCharacterMessage(
   if (detail?.code !== 'roster-characters') return failure;
   return {
     ...failure,
-    message: problemMessage(detail.problem, detail.total - 1),
+    message: problemMessage(detail.problem, detail.total),
   };
 }

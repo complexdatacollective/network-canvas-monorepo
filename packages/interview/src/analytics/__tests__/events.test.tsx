@@ -106,6 +106,7 @@ const buildStore = (tracker: Tracker) =>
         id: 'p1',
         hash: 'protocol-digest',
         schemaVersion: 8,
+        localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: { [NODE_TYPE]: { name: NODE_TYPE, color: 'a', variables: {} } },
           edge: { [EDGE_TYPE]: { name: EDGE_TYPE, color: 'b', variables: {} } },

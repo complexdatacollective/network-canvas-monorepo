@@ -167,6 +167,7 @@ export const mockNetwork: FormattedSession = {
       [testVariableId('mock-uuid-3')]: false,
     },
   },
+  protocolKey: 'protocol',
   sessionVariables: {
     [caseProperty]: '123',
     [protocolName]: 'protocol name',
@@ -220,6 +221,7 @@ export const mockNetwork2: FormattedSession = {
       [testVariableId('mock-uuid-3')]: true,
     },
   },
+  protocolKey: 'protocol',
   sessionVariables: {
     [caseProperty]: '456',
     [protocolName]: 'protocol name',

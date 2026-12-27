@@ -6,7 +6,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 
 import {
   ANOTHER_FIELD,
-  dynamicPill,
+  attributePill,
   useAttributeGroups,
 } from '../testing/attributePickerGroups.ts';
 import VariablePickerList, {
@@ -22,7 +22,7 @@ function ListHarness() {
       <Surface floating spacing="none" noContainer>
         <VariablePickerList
           groups={groups}
-          optionPill={dynamicPill}
+          optionPill={attributePill}
           onSelect={setChosen}
           onOpenChange={(open) => {
             if (!open) setCloseRequests((count) => count + 1);
@@ -44,7 +44,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here stays in its group, dimmed, with the reason beneath it.',
+          'The searchable list of attributes that every attribute picker shows. The attribute picker opens it in its own popup; the Attribute menu of the rich text editor and the field picker of a form draw it in place inside their own popovers. Attributes are listed under headings, and an attribute that cannot be used here is dimmed in its place among the others: choosing it shows the reason beneath it.',
       },
     },
   },
@@ -103,25 +103,27 @@ export const InPlace: Story = {
 };
 
 /**
- * Unavailable attributes keep their place in their group, with the reason
- * shown beneath them before anything is chosen, and choosing one chooses
- * nothing.
+ * An unavailable attribute is dimmed in its place among the others, under its
+ * entity's heading. Choosing it shows the reason beneath it and chooses nothing.
  */
-export const ReasonsInPlace: Story = {
+export const UnavailableAttributes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const row = await canvas.findByRole('option', { name: 'first_name' });
+    const row = await canvas.findByRole('option', { name: /^first_name/ });
     await expect(row).toHaveAttribute('aria-disabled', 'true');
-    await expect(row.closest('[data-attribute-group]')).toHaveAttribute(
-      'data-attribute-group',
-      'ego',
-    );
-    await expect(within(row).getByText(ANOTHER_FIELD)).toBeVisible();
+    await expect(
+      within(canvas.getByRole('group', { name: 'Ego, Attributes' })).getByRole(
+        'option',
+        { name: /^first_name/ },
+      ),
+    ).toBe(row);
+    await expect(row).not.toHaveTextContent(ANOTHER_FIELD);
+    row.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(row);
+    await expect(await within(row).findByText(ANOTHER_FIELD)).toBeVisible();
     await expect(row).toHaveAccessibleDescription(
       expect.stringContaining(ANOTHER_FIELD),
     );
-    row.scrollIntoView({ block: 'nearest' });
-    await userEvent.click(row);
     await expect(canvas.getByTestId('chosen')).toHaveTextContent('nothing');
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
   },
@@ -135,6 +137,12 @@ function EntityGroupsHarness() {
   const node = { id: 'node', label: 'Node', color: 'oklch(0.7 0.15 30)' };
   const groups: VariablePickerGroup[] = [
     {
+      id: 'node-label',
+      entity: node,
+      ordered: true,
+      options: [{ value: 'node_label', label: 'label', type: 'text' }],
+    },
+    {
       id: 'node-attributes',
       label: 'Attributes',
       entity: node,
@@ -142,14 +150,13 @@ function EntityGroupsHarness() {
       options: [
         { value: 'node_name', label: 'name', type: 'text' },
         { value: 'node_age', label: 'age', type: 'number' },
+        {
+          value: 'node_nickname',
+          label: 'Nickname',
+          type: 'text',
+          dynamic: true,
+        },
       ],
-    },
-    {
-      id: 'node-dynamic',
-      label: 'Dynamic attributes',
-      entity: node,
-      ordered: true,
-      options: [{ value: 'node_label', label: 'Label' }],
       action: {
         label: 'Create dynamic attribute',
         description:
@@ -163,13 +170,14 @@ function EntityGroupsHarness() {
       entity: node,
       ordered: true,
       options: [
-        { value: 'node-number', label: 'Node number' },
+        { value: 'number-of-edges', label: 'Number of edges (edge type)' },
         { value: 'find-attribute', label: 'Find attribute (text to look for)' },
       ],
     },
     {
-      id: 'interview',
-      label: 'Interview',
+      id: 'interview-attributes',
+      label: 'Attributes',
+      entity: { id: 'interview', label: 'Interview' },
       ordered: true,
       options: [{ value: 'protocolName', label: 'Protocol name' }],
     },
@@ -180,8 +188,6 @@ function EntityGroupsHarness() {
         <VariablePickerList
           groups={groups}
           onSelect={setChosen}
-          // Find attribute's settings come next, in the same popover.
-          opensStep={(option) => option.value === 'find-attribute'}
           onOpenChange={(open) => {
             if (!open) setCloseRequests((count) => count + 1);
           }}
@@ -199,9 +205,9 @@ function EntityGroupsHarness() {
 
 /**
  * The Insert attribute menu's groups: an entity's heading, in the colour of
- * its type, above all of its groups, each group named with the entity; a
- * row that creates a dynamic attribute; and a function whose parameters come
- * next, which is chosen without closing the list.
+ * its type, above its label, its attributes and its functions, each group named
+ * with the entity; and a row that creates a dynamic attribute. A function that
+ * has parameters is chosen at once, and they are written in its pill.
  */
 export const GroupedByEntity: Story = {
   render: () => <EntityGroupsHarness />,
@@ -210,13 +216,19 @@ export const GroupedByEntity: Story = {
     await canvas.findByRole('combobox', {
       name: 'Find an attribute or function',
     });
-    // One heading for the node, above its three groups.
+    // One heading for the node, above its label, attributes and functions.
     await expect(
       canvasElement.querySelectorAll('[data-entity-heading="node"]'),
     ).toHaveLength(1);
     await expect(
       canvasElement.querySelectorAll('[data-entity="node"]'),
     ).toHaveLength(3);
+    // The label has no heading of its own: its group is named for the node.
+    await expect(
+      within(canvas.getByRole('group', { name: 'Node' })).getAllByRole(
+        'option',
+      ),
+    ).toHaveLength(1);
     await expect(canvas.getByText('Interview')).toBeVisible();
     // Each group is named with its entity, the first (under the entity's
     // heading) as well as the others.
@@ -230,7 +242,11 @@ export const GroupedByEntity: Story = {
     // names the group with all the text in a hidden label, hidden or not.
     // So the label contains the name alone, and not the drawn heading or
     // group name (which the testing library would leave out of the name).
-    for (const name of ['Node, Attributes', 'Node, Functions', 'Interview']) {
+    for (const name of [
+      'Node, Attributes',
+      'Node, Functions',
+      'Interview, Attributes',
+    ]) {
       const labelId = canvas
         .getByRole('group', { name })
         .getAttribute('aria-labelledby');
@@ -240,16 +256,16 @@ export const GroupedByEntity: Story = {
       ).toBe(name);
     }
 
-    // A function whose parameters come next is chosen, and the list stays.
+    // A function that has parameters is chosen at once, like any other row.
     await userEvent.click(
       canvas.getByRole('option', { name: /Find attribute/ }),
     );
     await expect(canvas.getByTestId('chosen')).toHaveTextContent(
       'find-attribute',
     );
-    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('0');
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('1');
 
-    // The row that creates a dynamic attribute closes the list first.
+    // The row that creates a dynamic attribute closes the list too.
     const create = canvas.getByRole('option', {
       name: /Create dynamic attribute/,
     });
@@ -258,13 +274,15 @@ export const GroupedByEntity: Story = {
     );
     await userEvent.click(create);
     await expect(canvas.getByTestId('created')).toHaveTextContent('1');
-    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('1');
-
-    // Any other choice closes it.
-    await userEvent.click(canvas.getByRole('option', { name: /Node number/ }));
-    await waitFor(() =>
-      expect(canvas.getByTestId('chosen')).toHaveTextContent('node-number'),
-    );
     await expect(canvas.getByTestId('close-requests')).toHaveTextContent('2');
+
+    // So does any other choice.
+    await userEvent.click(
+      canvas.getByRole('option', { name: /Number of edges/ }),
+    );
+    await waitFor(() =>
+      expect(canvas.getByTestId('chosen')).toHaveTextContent('number-of-edges'),
+    );
+    await expect(canvas.getByTestId('close-requests')).toHaveTextContent('3');
   },
 };

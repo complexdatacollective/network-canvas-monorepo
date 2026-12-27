@@ -3,13 +3,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
-import { dynamicValueNameFor, type Stage } from '@codaco/protocol-validation';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
-  closeStageDraft,
-  publishStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
+  dynamicValueNameFor,
+  type Stage,
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
+import {
+  attributeName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';
+import { closeStageDraft, publishStageDraft } from '~/test/editorDrafts';
 
 import { getIsUsed } from '../isUsed';
 
@@ -17,7 +23,7 @@ import { getIsUsed } from '../isUsed';
  * The stage an editor is holding, as its chrome publishes it.
  *
  * The unsaved stage is no longer Redux state — it lives in the package's form
- * store and reaches everything else through the beacon — so a test about "a
+ * store and reaches everything else through the open-stage store — so a test about "a
  * variable only the unsaved stage names" says so the way the editor does.
  */
 const openStageDraft = (fields: Record<string, unknown>) => {
@@ -238,11 +244,7 @@ describe('getIsUsed', () => {
         [testVariableId('function')]: {
           function: 'initials',
           from: {
-            value: dynamicValueNameFor({
-              kind: 'attribute',
-              role: 'ego',
-              variableId: variable5,
-            }),
+            value: attributeName('ego', variable5),
           },
         },
       },
@@ -254,7 +256,7 @@ describe('getIsUsed', () => {
     expect(result[variable6]).toBe(false);
   });
 
-  describe('a node type’s Label and dynamic attributes', () => {
+  describe('a node type’s label and dynamic attributes', () => {
     const INITIALS = testVariableId('initials');
     const stateWithPerson = (person: Record<string, unknown>) =>
       asState({
@@ -269,24 +271,23 @@ describe('getIsUsed', () => {
           },
         },
       });
-    const shown = (variableId: string) =>
-      dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
 
-    it('counts the attributes that a custom Label shows, and those that a dynamic attribute reads through a function', () => {
+    it('counts the attributes that a custom label shows, and those that a dynamic attribute reads through a function', () => {
       const result = getIsUsed(
         stateWithPerson({
-          label: { en: `{${shown(variable1)}}` },
+          label: { en: `{${attributeName('node', variable1)}}` },
           functions: {
             [INITIALS]: {
               function: 'initials',
-              from: { value: shown(variable2) },
+              from: { value: attributeName('node', variable2) },
             },
           },
           dynamicAttributes: {
             [testVariableId('initials attribute')]: {
               name: 'Initials',
-              text: {
-                en: `{${dynamicValueNameFor({ kind: 'function', id: INITIALS })}}`,
+              type: 'text',
+              value: {
+                value: functionName(INITIALS),
               },
             },
           },
@@ -298,8 +299,10 @@ describe('getIsUsed', () => {
       expect(result[variable3]).toBe(false);
     });
 
-    it('counts no attribute for the default Label', () => {
-      const result = getIsUsed(stateWithPerson({ label: 'default' }));
+    it('counts no attribute for the starting label', () => {
+      const result = getIsUsed(
+        stateWithPerson(defaultNodeLabel(englishNodeLabelWording())),
+      );
 
       expect(Object.values(result).some(Boolean)).toBe(false);
     });

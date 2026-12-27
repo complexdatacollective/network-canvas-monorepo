@@ -144,7 +144,7 @@ describe('protocol object ids through undo and redo', () => {
       'stage',
       {
         ...document,
-        label: { 'en-US': 'Second roster' },
+        label: 'Second roster',
         prompts: template.prompts.map((prompt) => ({
           ...prompt,
           id: createProtocolObjectId(),

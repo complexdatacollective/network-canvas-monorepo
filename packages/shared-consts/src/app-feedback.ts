@@ -1,7 +1,7 @@
 import { randomUUID } from './random-uuid.ts';
 
 /**
- * The Feedback control in Architect, Interviewer and Fresco answers a PostHog
+ * The Feedback control in Architect and Interviewer answers a PostHog
  * survey of type API, "App feedback". The ids are the survey's and its
  * feedback question's in PostHog, so a change to either there must change
  * here too. The optional email is the survey's second question, answered by

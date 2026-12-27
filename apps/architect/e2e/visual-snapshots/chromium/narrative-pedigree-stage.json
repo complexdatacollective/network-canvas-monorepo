@@ -11,9 +11,7 @@
     }
   ],
   "id": "id-3",
-  "label": {
-    "en": "Family Health History"
-  },
+  "label": "Family Health History",
   "showAtRiskStatuses": false,
   "sourceStageId": "id-4",
   "type": "NarrativePedigree"

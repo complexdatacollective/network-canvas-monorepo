@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { test } from 'vitest';
+import { onTestFinished, test } from 'vitest';
 
-import { waitForRegistryVersions } from './wait-for-npm-versions.mjs';
+import {
+  closureVersions,
+  waitForRegistryVersions,
+} from './wait-for-npm-versions.mjs';
 
 const INTERVIEW = { name: '@codaco/interview', version: '11.0.0' };
 
@@ -94,4 +100,36 @@ test('gives up at the deadline and names what npm still lacks', async () => {
     }),
     /Gave up waiting for npm after 60s: npm does not serve @codaco\/interview@11\.0\.0 yet/,
   );
+});
+
+test('waits for a public package that only a vendored private package uses', () => {
+  const root = mkdtempSync(join(tmpdir(), 'wait-for-npm-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const add = (dir, manifest) => {
+    mkdirSync(join(root, dir), { recursive: true });
+    writeFileSync(join(root, dir, 'package.json'), JSON.stringify(manifest));
+    return { dir: join(root, dir), version: manifest.version };
+  };
+  const wsPackages = {
+    '@x/editor': {
+      private: true,
+      ...add('editor', {
+        name: '@x/editor',
+        version: '0.1.0',
+        dependencies: { '@x/icons': 'workspace:^' },
+      }),
+    },
+    '@x/icons': {
+      private: false,
+      ...add('icons', { name: '@x/icons', version: '6.0.0' }),
+    },
+  };
+  const app = add('app', {
+    name: 'app',
+    version: '1.0.0',
+    dependencies: { '@x/editor': 'workspace:^' },
+  });
+  assert.deepEqual(closureVersions(app.dir, wsPackages), [
+    { name: '@x/icons', version: '6.0.0' },
+  ]);
 });

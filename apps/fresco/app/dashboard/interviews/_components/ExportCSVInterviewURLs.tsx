@@ -7,11 +7,10 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import type { IncompleteInterviewUrlData } from '~/actions/interviews';
-import { useDownload } from '~/hooks/useDownload';
+import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
-
-import type { ProtocolWithInterviews } from '../../_components/ProtocolsTable/ProtocolsTableClient';
 
 const messages = defineMessages({
   copyAnErrorOccurredWhileExportingIncompleteInterview: {
@@ -65,13 +64,12 @@ function ExportCSVInterviewURLs({
   interviews,
   disabled = false,
 }: {
-  protocol?: ProtocolWithInterviews;
+  protocol?: ProtocolOption;
   interviews: IncompleteInterviewUrlData[];
   disabled?: boolean;
 }) {
   const intl = useAppIntl();
 
-  const download = useDownload();
   const [isExporting, setIsExporting] = useState(false);
   const { add } = useToast();
 
@@ -87,15 +85,10 @@ function ExportCSVInterviewURLs({
 
       const csv = stringifyCSV(csvData);
 
-      // Create a download link
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      // trigger the download
-      const protocolNameWithoutExtension = protocol.name.split('.')[0];
-      const fileName = `incomplete_interview_urls_${protocolNameWithoutExtension}.csv`;
-      download(url, fileName);
-      // Clean up the URL object
-      URL.revokeObjectURL(url);
+      downloadBlob(
+        new Blob([csv], { type: 'text/csv' }),
+        `incomplete_interview_urls_${protocol.name}.csv`,
+      );
       add({
         title: <AppMessage message={messages.success} />,
         description: (
@@ -132,7 +125,6 @@ function ExportCSVInterviewURLs({
       disabled={!protocol || isExporting || disabled}
       onClick={handleExport}
       icon={<Download />}
-      color="primary"
     >
       {isExporting
         ? intl.formatMessage(messages.copyExporting)

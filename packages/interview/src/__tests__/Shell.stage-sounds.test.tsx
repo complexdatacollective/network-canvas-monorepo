@@ -66,14 +66,14 @@ const person = (
 const information = (name: string) => ({
   id: testId(name),
   type: 'Information' as const,
-  label: { en: name },
+  label: name,
   content: { en: `# ${name}` },
 });
 
 const egoForm = {
   id: testId('ego-form'),
   type: 'EgoForm',
-  label: { en: 'About you' },
+  label: 'About you',
   form: formOf(
     [
       { id: 'f1', variable: NICKNAME, prompt: { en: 'Your nickname' } },
@@ -86,7 +86,7 @@ const egoForm = {
 const oneToManyCensus = {
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
-  label: { en: 'Who knows whom' },
+  label: 'Who knows whom',
   prompts: [
     {
       id: testId('otm-p1'),
@@ -101,7 +101,7 @@ const oneToManyCensus = {
 const dyadCensus = {
   id: testId('dyad'),
   type: 'DyadCensus',
-  label: { en: 'Pairs' },
+  label: 'Pairs',
   prompts: [
     {
       id: testId('dyad-p1'),
@@ -115,7 +115,7 @@ const dyadCensus = {
 const sociogram = {
   id: testId('sociogram'),
   type: 'Sociogram',
-  label: { en: 'Place people' },
+  label: 'Place people',
   subject: { entity: 'node', types: [PERSON] },
   layout: LAYOUT,
   background: { concentricCircles: 4 },
@@ -138,7 +138,7 @@ const ROSTER = { nodes: [{ attributes: { name: 'Dana' } }] };
 const nameGenerator = {
   id: testId('name-generator'),
   type: 'NameGeneratorQuickAdd',
-  label: { en: 'Name people' },
+  label: 'Name people',
   subject: { entity: 'node', types: [PERSON] },
   quickAdd: asEntityAttributeReference(NAME),
   addNamePlaceholder: { en: 'Type a name, then press Enter' },
@@ -189,7 +189,7 @@ const named = (id: string, name: string) =>
 const ordinalBin = {
   id: testId('ordinal'),
   type: 'OrdinalBin',
-  label: { en: 'Rank people' },
+  label: 'Rank people',
   subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
@@ -204,7 +204,7 @@ const ordinalBin = {
 const categoricalBin = {
   id: testId('categorical'),
   type: 'CategoricalBin',
-  label: { en: 'Group people' },
+  label: 'Group people',
   subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {

@@ -54,7 +54,11 @@ export function useDecryptedScope(
   return decrypted ? scope : undefined;
 }
 
-const outcomesIn =
+/**
+ * The outcome of decrypting each value in `scope`, as far as it is known, and
+ * none without a scope. It decrypts nothing.
+ */
+export const outcomesIn =
   (scope: DecryptionScope | undefined): OutcomeOf =>
   (value) =>
     scope ? readCachedOutcome(scope, value) : undefined;

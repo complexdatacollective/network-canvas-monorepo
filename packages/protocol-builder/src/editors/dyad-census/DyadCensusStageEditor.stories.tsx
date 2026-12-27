@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import StageEditor from '../../StageEditor.tsx';
 import {
@@ -9,7 +10,6 @@ import {
   fixtureTypeId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 import { dyadCensusStageEditor } from './DyadCensusStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -70,7 +70,7 @@ const pairRows = async (dialog: ReturnType<typeof within>) => {
 const twoTypeStage = (createEdge: string) => ({
   type: 'DyadCensus' as const,
   fields: {
-    label: { 'en-US': 'People and family' },
+    label: 'People and family',
     prompts: [
       {
         id: testId(`two-type-dyad-census-prompt-${createEdge}`),
@@ -202,7 +202,7 @@ export const OneTypeDirectedWithRules: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'Advice' },
+        label: 'Advice',
         prompts: [
           {
             id: testId('one-type-directed-rules-dyad-census-prompt'),
@@ -358,7 +358,7 @@ export const AnUnusableEdgeType: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'People' },
+        label: 'People',
         prompts: [
           {
             id: testId('unusable-edge-dyad-census-prompt'),
@@ -427,7 +427,7 @@ export const PromptSummaries: Story = {
     stage: {
       type: 'DyadCensus',
       fields: {
-        label: { 'en-US': 'Support and advice' },
+        label: 'Support and advice',
         prompts: [
           {
             id: testId('prompt-summaries-dyad-census-knows'),

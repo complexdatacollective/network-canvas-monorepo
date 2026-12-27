@@ -1,6 +1,7 @@
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS } from '@codaco/protocol-validation';
 
 import {
@@ -8,7 +9,6 @@ import {
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 

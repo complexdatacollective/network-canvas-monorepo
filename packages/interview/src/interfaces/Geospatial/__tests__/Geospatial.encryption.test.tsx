@@ -115,7 +115,7 @@ const stage: StageProps<'Geospatial'>['stage'] = {
   id: testId('geospatial-stage'),
   type: 'Geospatial',
   outsideAreasLabel: { en: 'Outside Selectable Areas' },
-  label: { en: 'Where people live' },
+  label: 'Where people live',
   subject: { entity: 'node', types: [NODE_TYPE] },
   mapOptions: {
     tokenAssetId: 'mapbox-token',

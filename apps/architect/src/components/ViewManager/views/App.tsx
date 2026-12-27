@@ -4,9 +4,9 @@ import { useLocation } from 'wouter';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import BackgroundLights from '~/components/BackgroundLights';
-import FloatingFeedback from '~/components/FloatingFeedback';
 import InstallBanner from '~/components/InstallBanner';
 import { JsonPreviewOverlay } from '~/components/JsonPreviewOverlay';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
@@ -19,7 +19,6 @@ import Routes from '~/components/Routes';
 import ScrollToTop from '~/components/ScrollToTop';
 import { useAppDispatch } from '~/ducks/hooks';
 import { useProtocolTabLock } from '~/hooks/useProtocolTabLock';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { resetRunOnce } from '~/hooks/useRunOnce';
 import {
   subscribeAutosaveFailures,
@@ -49,12 +48,6 @@ const messages = defineMessages({
       '{failedCount, plural, one {The launched file could not be read. It may have been moved, deleted, or become unavailable since it was opened.} other {# launched files could not be read. They may have been moved, deleted, or become unavailable since they were opened.}}',
     description:
       'Body of the error dialog shown when files the operating system launched Architect with could not be read. failedCount is the number of files that failed.',
-  },
-  oK: {
-    id: 'architect.viewManager.views.app.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an error dialog (launched file unreadable, or autosave failed).',
   },
   autosaveFailed: {
     id: 'architect.viewManager.views.app.autosaveFailed',
@@ -92,12 +85,6 @@ const FileLaunchFailureReporter = () => {
               failedCount: failedCount,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
         });
       }
     };
@@ -123,12 +110,6 @@ const AutosaveFailureReporter = () => {
         description: createElement(AppMessage, {
           message: finalMessages.storageFailure,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     };
 
@@ -226,7 +207,6 @@ const AppContents = () => {
           <Routes />
         </div>
       </div>
-      <FloatingFeedback />
       <JsonPreviewOverlay />
     </>
   );

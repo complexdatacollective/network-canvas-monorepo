@@ -4,11 +4,11 @@ import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { promptSchema } from '@codaco/protocol-validation';
 
 import { censusMessages } from '../editors/dyad-census/sections/censusMessages.ts';
 import type { RowPreviewProps } from '../form/rowDialog.tsx';
-import { asLocalizedString } from '../localization/localizedText.ts';
 import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { markdownTextShapeAt } from '../localization/textShape.ts';
 import { DynamicTextPreview } from './DynamicTextPreview.tsx';
@@ -37,15 +37,9 @@ export type PromptTextFieldProps = Readonly<{
    * three of the five families and the question plus the connection an answer
    * records in the other two, so Architect names and explains it differently
    * in each.
-   *
-   * Both absent where the question is the dialog's ONLY topic: the dialog's
-   * own title names it and its description says what it decides, so a group
-   * around the whole body would restate the title above the only group there
-   * is. The family says it through `PromptsSection`'s `rowDescription`
-   * instead.
    */
-  title?: string;
-  description?: string;
+  title: string;
+  description: string;
   /**
    * Anything else the group holds — the connection type, where the family
    * keeps it inside this group rather than beside it.
@@ -72,8 +66,8 @@ export function PromptTextField({
 }: PromptTextFieldProps) {
   const intl = useAppIntl();
 
-  const fields = (
-    <>
+  return (
+    <Section title={title} description={description}>
       <Field<typeof LocalizedRichTextField>
         name="text"
         component={LocalizedRichTextField}
@@ -86,16 +80,6 @@ export function PromptTextField({
         required={WRITE_THE_QUESTION}
       />
       {children}
-    </>
-  );
-
-  if (title === undefined) return fields;
-  return (
-    <Section
-      title={title}
-      {...(description === undefined ? {} : { description })}
-    >
-      {fields}
     </Section>
   );
 }

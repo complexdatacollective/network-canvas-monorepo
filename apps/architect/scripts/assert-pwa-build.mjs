@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Post-build assertion: a production PWA build must emit the SW + manifest +
-// icons, every emitted JS chunk, and every responsive stage-preview image must
-// be precached. A missing critical asset breaks either the offline boot or the
-// first offline rendering of screen thumbnails. Architect precaches all of its
-// own JS (its `globIgnores` leaves out only the bundled Architect 8 under v8/),
+// icons, and every emitted JS chunk must be precached. A missing critical asset
+// breaks the offline boot. Architect precaches all of its own JS (its
+// `globIgnores` leaves out only the bundled Architect 8 under v8/),
 // so any excluded chunk is a real regression. Nothing of the dev-only
 // Development protocol may be in the build at all. (Sibling of
 // apps/interviewer/scripts/assert-pwa-build.mjs, which instead checks named
@@ -192,22 +191,6 @@ const jsAssets = assetFiles
   .filter((f) => f.endsWith('.js'))
   .map((f) => `assets/${f}`);
 if (jsAssets.length === 0) fail('no JS chunks emitted to dist/assets');
-const stagePreviewAssets = assetFiles
-  .filter((f) => /\.4x3\.\d+-.*\.webp$/.test(f))
-  .map((f) => `assets/${f}`);
-if (stagePreviewAssets.length === 0) {
-  fail('no 4:3 stage-preview assets found');
-}
-
-const missingStagePreviewAssets = stagePreviewAssets.filter(
-  (url) => !precached.has(url),
-);
-if (missingStagePreviewAssets.length > 0) {
-  fail(
-    `stage-preview asset(s) excluded from precache: ${missingStagePreviewAssets.join(', ')}`,
-  );
-}
-
 // The bundled font faces are precached: the installing page is not controlled
 // by the worker, so a runtime cache never sees them before the first offline
 // launch, and a face is not even requested until text needs it.
@@ -425,5 +408,5 @@ if (excluded.length > 0) {
 }
 
 console.log(
-  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyArchitectV8.bundled ? `Architect ${legacyArchitectV8.pin.version} bundled at /v8/ outside the precache` : `no Architect 8 bundled (${legacyArchitectV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and stage-preview handoff; no client claim; lease-gated old-precache cleanup; entry ${entry} + all ${jsAssets.length} JS chunks and ${stagePreviewAssets.length} stage-preview assets and ${fontAssets.length} font faces precached`,
+  `PWA build ok: ${precachePrefix} retained independently; no Development protocol; ${legacyArchitectV8.bundled ? `Architect ${legacyArchitectV8.pin.version} bundled at /v8/ outside the precache` : `no Architect 8 bundled (${legacyArchitectV8.reason})`}, /v8/ left to its own worker; active-precache navigation fallbacks + exact-hash old-bundle JS/CSS and stage-preview handoff; no client claim; lease-gated old-precache cleanup; entry ${entry} + all ${jsAssets.length} JS chunks and ${fontAssets.length} font faces precached`,
 );

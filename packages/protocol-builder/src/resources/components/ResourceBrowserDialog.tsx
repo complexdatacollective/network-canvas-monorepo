@@ -40,20 +40,6 @@ const messages = defineMessages({
     description:
       'Heading over the list of resources — images, audio, video, participant data, API keys — a researcher can choose from. Also the accessible name of that list.',
   },
-  libraryDescription: {
-    id: 'protocolBuilder.resourceBrowser.libraryDescription',
-    defaultMessage:
-      'Resources already saved, and anything imported since this stage was opened.',
-    description:
-      'Description under the heading of the resource list. "Stage" is one step of an interview.',
-  },
-  shapeLibraryDescription: {
-    id: 'protocolBuilder.resourceBrowser.shapeLibraryDescription',
-    defaultMessage:
-      'SVG images already saved in this protocol, and any imported since this node type was opened.',
-    description:
-      'Description under the heading of the resource list when a researcher is choosing an SVG image to use as a node shape, while editing a node type in the codebook.',
-  },
   retryLibrary: {
     id: 'protocolBuilder.resourceBrowser.retryLibrary',
     defaultMessage: 'Try loading the resource list again',
@@ -181,38 +167,18 @@ type ResourceBrowserBodyProps = Readonly<{
 type BrowserGroupProps = Readonly<{
   compact: boolean;
   title: string;
-  description?: string;
   children: ReactNode;
 }>;
 
-function BrowserGroup({
-  compact,
-  title,
-  description,
-  children,
-}: BrowserGroupProps) {
+function BrowserGroup({ compact, title, children }: BrowserGroupProps) {
   if (!compact) {
-    return (
-      <Section
-        title={title}
-        {...(description === undefined ? {} : { description })}
-      >
-        {children}
-      </Section>
-    );
+    return <Section title={title}>{children}</Section>;
   }
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <Heading level="h3" margin="none" className="text-lg">
-          {title}
-        </Heading>
-        {description !== undefined && (
-          <Paragraph margin="none" emphasis="muted">
-            {description}
-          </Paragraph>
-        )}
-      </div>
+      <Heading level="h3" margin="none" className="text-lg">
+        {title}
+      </Heading>
       {children}
     </section>
   );
@@ -289,7 +255,8 @@ export function ResourceBrowserBody({
   }, [readLibrary]);
 
   return (
-    <div className="flex flex-col gap-6">
+    // A `Section` spaces itself; the compact groups do not.
+    <div className={compact ? 'flex flex-col gap-6' : undefined}>
       <BrowserGroup
         compact={compact}
         title={intl.formatMessage(copy.importTitle)}
@@ -315,14 +282,10 @@ export function ResourceBrowserBody({
       <BrowserGroup
         compact={compact}
         title={intl.formatMessage(messages.libraryTitle)}
-        description={intl.formatMessage(
-          kind === 'nodeShape'
-            ? messages.shapeLibraryDescription
-            : messages.libraryDescription,
-        )}
       >
         {library.failure !== undefined && (
           <ResourceFailureNotice
+            margin={compact ? 'none' : 'default'}
             failure={library.failure}
             onRetry={library.retry}
             retryLabel={intl.formatMessage(messages.retryLibrary)}
@@ -351,7 +314,7 @@ export function ResourceBrowserBody({
               'grid',
               compact
                 ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3'
-                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4',
+                : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3',
             )}
           >
             {offered.map((descriptor) => (

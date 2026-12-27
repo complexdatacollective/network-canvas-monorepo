@@ -43,10 +43,10 @@ export const Editing: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('heading', { name: 'Person attributes' }),
+      await canvas.findByRole('heading', { name: 'Person configuration' }),
     ).toBeInTheDocument();
     await expect(
-      canvas.getByRole('heading', { name: 'Relationships' }),
+      canvas.getByRole('heading', { name: 'Relationship configuration' }),
     ).toBeInTheDocument();
     await expect(
       canvas.getByRole('heading', { name: 'Wording' }),
@@ -127,7 +127,7 @@ export const EditingGenderIdentityOptions: Story = {
     await awaitPassiveEffects();
 
     const summary = await canvas.findByRole('table', {
-      name: 'Words for each gender identity',
+      name: 'Gender identity option values',
     });
     await expect(
       within(summary).getByRole('row', { name: /^Woman/ }),
@@ -148,12 +148,16 @@ export const EditingGenderIdentityOptions: Story = {
     await expect(
       dialog.getByRole('textbox', { name: 'Attribute type' }),
     ).toHaveAttribute('readonly');
+    // Each option says its words on its one line, and opens to change them.
     await expect(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByText('Masculine words (father, brother)'),
+    ).toBeVisible();
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Edit option 1' }),
+    );
+    await expect(
+      await dialog.findByRole('combobox', { name: 'Kinship words' }),
     ).toHaveValue('feminine');
-    await expect(
-      dialog.getByRole('combobox', { name: 'Option 2 kinship words' }),
-    ).toHaveValue('masculine');
   },
 };
 
@@ -169,7 +173,7 @@ export const CreatingAGenderIdentityAttribute: Story = {
     const body = within(document.body);
     await awaitPassiveEffects();
 
-    const label = await canvas.findByText('Gender identity', {
+    const label = await canvas.findByText('Gender identity attribute', {
       selector: 'label[id$="-label"]',
     });
     const field = label.closest<HTMLElement>('[data-field-name]');
@@ -213,7 +217,7 @@ export const CreatingAGenderIdentityAttribute: Story = {
 
 /**
  * The person type's symbols: one choice at the end of the person attributes.
- * The fixture's type draws everyone as a circle, so "Set in the codebook" is
+ * The fixture's type draws everyone as a circle, so "Set manually in the codebook" is
  * chosen and says so; choosing sex assigned at birth writes a circle for
  * female, a square for male and a diamond for everyone else to the codebook
  * at once, and the choice then shows it chosen.
@@ -225,13 +229,15 @@ export const Symbols: Story = {
     await awaitPassiveEffects();
 
     const symbols = within(
-      await canvas.findByRole('listbox', { name: 'Symbols' }),
+      await canvas.findByRole('listbox', { name: 'Map node shape' }),
     );
     const codebook = symbols.getByRole('option', {
-      name: /^Set in the codebook/,
+      name: /^Set manually in the codebook/,
     });
     await expect(codebook).toHaveAttribute('aria-selected', 'true');
-    await expect(codebook).toHaveTextContent('Everyone is drawn as a circle.');
+    await expect(codebook).toHaveTextContent(
+      'Everyone is drawn as a circle until you create your own attribute mapping by editing the node type.',
+    );
     await expect(
       symbols.getByRole('option', { name: /^Gender identity/ }),
     ).toBeInTheDocument();
@@ -246,8 +252,12 @@ export const Symbols: Story = {
     await waitFor(
       () =>
         expect(
-          symbols.getByRole('option', { name: /^Set in the codebook/ }),
-        ).toHaveTextContent('Everyone is drawn as a diamond.'),
+          symbols.getByRole('option', {
+            name: /^Set manually in the codebook/,
+          }),
+        ).toHaveTextContent(
+          'Everyone is drawn as a diamond until you create your own attribute mapping by editing the node type.',
+        ),
       { timeout: 5000 },
     );
   },

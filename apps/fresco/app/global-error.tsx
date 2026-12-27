@@ -101,7 +101,7 @@ ${error.stack}`;
   return (
     <div className="flex h-screen items-center justify-center">
       <Surface>
-        <div className="mb-6 flex flex-col items-center justify-center gap-2">
+        <div className="mb-6 flex flex-col items-center justify-center">
           <Image
             src="/images/robot.svg"
             width={80}
@@ -121,7 +121,7 @@ ${error.stack}`;
           })}
         </Paragraph>
         <div className="mt-4 flex flex-col gap-2">
-          <Button onClick={copyDebugInfoToClipboard} variant="text">
+          <Button size="sm" onClick={copyDebugInfoToClipboard} variant="text">
             {copied
               ? intl.formatMessage(messages.copyCopied)
               : intl.formatMessage(messages.copyCopyDebugInformation)}

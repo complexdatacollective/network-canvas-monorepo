@@ -159,7 +159,7 @@ describe('VariableValidationEditor', () => {
       },
       others: {},
       value: { maxSelected: 5 },
-      rule: 'Minimum selection',
+      rule: 'Minimum number selected',
       written: { maxSelected: 5, minSelected: 3 },
     },
     {
@@ -331,7 +331,7 @@ describe('VariableValidationEditor', () => {
       />,
     );
     expect(
-      screen.queryByRole('checkbox', { name: 'Unique value' }),
+      screen.queryByRole('checkbox', { name: 'Must be unique' }),
     ).not.toBeInTheDocument();
   });
 
@@ -441,7 +441,7 @@ describe('VariableValidationEditor', () => {
     },
   );
 
-  it('offers Email address and Text pattern for a text attribute, and writes a whole pattern', async () => {
+  it('offers the email and regular expression rules for a text attribute, and writes a whole pattern', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const { rerender } = render(
@@ -455,10 +455,14 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    await user.click(screen.getByRole('checkbox', { name: 'Email address' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Must be a valid email address' }),
+    );
     expect(onChange).toHaveBeenLastCalledWith({ email: true });
 
-    await user.click(screen.getByRole('checkbox', { name: 'Text pattern' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Must match a regular expression' }),
+    );
     expect(onChange).toHaveBeenLastCalledWith({ pattern: null });
     rerender(
       <VariableValidationEditor
@@ -545,10 +549,10 @@ describe('VariableValidationEditor', () => {
 
     // Said under the box that the expression is typed in, which it marks as
     // invalid: under the rule, it would come after the hint and the error
-    // message, out of view in a field's settings popover.
+    // message, out of view in a field's settings.
     const box = screen.getByRole('textbox', { name: 'Regular expression' });
     expect(
-      screen.getByRole('checkbox', { name: 'Text pattern' }),
+      screen.getByRole('checkbox', { name: 'Must match a regular expression' }),
     ).not.toHaveAccessibleDescription();
     if (refusal === undefined) {
       expect(box).not.toHaveAttribute('aria-invalid');
@@ -567,7 +571,7 @@ describe('VariableValidationEditor', () => {
 
   // What is wrong with the rule as a whole is said under its row, which it
   // describes, before the boxes that the rule asks for: after them, it would
-  // be out of view in a field's settings popover.
+  // be out of view in a field's settings.
   it('says what is wrong with a text pattern rule above its boxes', () => {
     render(
       <VariableValidationEditor
@@ -582,9 +586,9 @@ describe('VariableValidationEditor', () => {
     );
 
     const refusal =
-      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.';
+      'Enter the regular expression, the hint and the error message for "Must match a regular expression", or uncheck the rule.';
     expect(
-      screen.getByRole('checkbox', { name: 'Text pattern' }),
+      screen.getByRole('checkbox', { name: 'Must match a regular expression' }),
     ).toHaveAccessibleDescription(refusal);
     expect(
       screen
@@ -719,7 +723,7 @@ describe('VariableValidationEditor', () => {
       .getAllByRole('checkbox')
       .map((box) => accessibleName(box));
     expect(names.slice(0, 3)).toEqual([
-      'Required answer',
+      'Required',
       'Earliest date',
       'Latest date',
     ]);
@@ -855,11 +859,12 @@ describe('VariableValidationEditor', () => {
   });
 
   /**
-   * Architect names a comparison rule the researcher cannot switch on, and
-   * says which of the two reasons it is: nothing of the same kind to compare
-   * against, or nothing that could satisfy it.
+   * A comparison rule that has no other attribute to name is listed, but its
+   * checkbox and its attribute picker are disabled, with no explanation.
    */
-  it('says once that there is nothing to compare against, in place of the comparison rules', () => {
+  it('lists the comparison rules as disabled when there is no other attribute of the type', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
     render(
       <VariableValidationEditor
         entity="node"
@@ -867,31 +872,31 @@ describe('VariableValidationEditor', () => {
         currentVariableId="nickname"
         allVariables={variables}
         value={{}}
-        onChange={() => undefined}
+        onChange={onChange}
       />,
     );
 
-    expect(
-      screen.queryByRole('checkbox', {
-        name: 'Different from another attribute',
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('checkbox', { name: 'Same as another attribute' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        'No other attribute of this type exists to compare against.',
-      ),
-    ).toHaveLength(1);
+    for (const name of [
+      'Must have a different value than another attribute',
+      'Must have the same value as another attribute',
+    ]) {
+      const checkbox = screen.getByRole('checkbox', { name });
+      expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+      expect(checkbox).not.toHaveAccessibleDescription();
+      await user.click(checkbox);
+      expect(checkbox).not.toBeChecked();
+      expect(
+        screen.getByRole('combobox', { name: new RegExp(`^${name}`) }),
+      ).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   /**
-   * The other of Architect's two reasons: there IS something of the same kind
-   * to compare against, and none of it could satisfy the rule as the rest of
-   * the map stands.
+   * There IS something of the same kind to compare against, and none of it
+   * could satisfy the rule as the rest of the map stands: the rule says so.
    */
-  it('tells the two reasons a comparison cannot be switched on apart', () => {
+  it('says why a comparison cannot be switched on when every attribute would contradict it', () => {
     render(
       <VariableValidationEditor
         entity="node"
@@ -914,7 +919,9 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('checkbox', { name: 'Same as another attribute' }),
+      screen.getByRole('checkbox', {
+        name: 'Must have the same value as another attribute',
+      }),
     ).toHaveAccessibleDescription(
       'Every comparable attribute would make this rule impossible to satisfy.',
     );
@@ -948,7 +955,7 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('checkbox', { name: 'Unique value' }),
+      screen.getByRole('checkbox', { name: 'Must be unique' }),
     ).not.toHaveAccessibleDescription();
 
     rerender(
@@ -972,9 +979,9 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('checkbox', { name: 'Unique value' }),
+      screen.getByRole('checkbox', { name: 'Must be unique' }),
     ).toHaveAccessibleDescription(
-      'This attribute has only 2 possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than 2 nodes or edges could have an answer.',
+      'This attribute has only 2 possible values. While ‘Must be unique’ is checked, the preview cannot generate example data if more than 2 nodes or edges could have an answer.',
     );
   });
 
@@ -1042,7 +1049,7 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    const required = screen.getByRole('checkbox', { name: 'Required answer' });
+    const required = screen.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
       'The stage always records one.',
@@ -1064,7 +1071,7 @@ describe('VariableValidationEditor', () => {
         unavailableRules={unavailableRules}
       />,
     );
-    const standing = screen.getByRole('checkbox', { name: 'Required answer' });
+    const standing = screen.getByRole('checkbox', { name: 'Required' });
     expect(standing).not.toHaveAttribute('aria-disabled');
     expect(standing).toHaveAccessibleDescription(
       'The stage always records one.',
@@ -1096,7 +1103,9 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('checkbox', { name: 'Same as another attribute' }),
+      screen.getByRole('checkbox', {
+        name: 'Must have the same value as another attribute',
+      }),
     ).toHaveAccessibleDescription(
       'Every comparable attribute would make this rule impossible to satisfy.',
     );
@@ -1137,7 +1146,7 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    const required = screen.getByRole('checkbox', { name: 'Required answer' });
+    const required = screen.getByRole('checkbox', { name: 'Required' });
     expect(required).toHaveAttribute('aria-readonly', 'true');
     await user.click(required);
     expect(onChange).not.toHaveBeenCalled();
@@ -1271,7 +1280,7 @@ describe('VariableValidationEditor', () => {
     ).toHaveValue(12);
     // Leaving the box commits it, and then the rule is switched on: neither
     // carries the forty that was typed over the five.
-    await user.click(screen.getByRole('checkbox', { name: 'Required answer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Required' }));
     expect(onChange.mock.calls.map(([map]) => map)).toEqual([
       { maxValue: 12 },
       { maxValue: 12, required: true },

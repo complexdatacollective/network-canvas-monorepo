@@ -23,7 +23,7 @@ import { readWorkspacePackages } from './resolve-manifest.mjs';
 import { collectClosure } from './vendor-workspace-packages.mjs';
 
 // Every non-private workspace package the app reaches, at its current version.
-function closureVersions(appDir, wsPackages = readWorkspacePackages()) {
+export function closureVersions(appDir, wsPackages = readWorkspacePackages()) {
   return collectClosure(wsPackages, appDir).map((name) => ({
     name,
     version: wsPackages[name].version,

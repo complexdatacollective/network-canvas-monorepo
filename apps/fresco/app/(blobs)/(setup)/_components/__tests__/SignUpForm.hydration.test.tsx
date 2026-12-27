@@ -1,4 +1,4 @@
-import { within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { act } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -110,6 +110,27 @@ describe('SignUpForm passkey capability detection', () => {
     expect(authMethodChoice(container)).toBeNull();
 
     await act(async () => root.unmount());
+    mockBrowserSupportsWebAuthn.mockReturnValue(true);
+  });
+});
+
+describe('SignUpForm autocomplete', () => {
+  it('tells the browser which fields contain a new account', async () => {
+    mockBrowserSupportsWebAuthn.mockReturnValue(false);
+    render(view);
+
+    const password = screen.getByLabelText('Password');
+    fireEvent.change(password, { target: { value: 'x' } });
+
+    expect(screen.getByLabelText('Username')).toHaveAttribute(
+      'autocomplete',
+      'username',
+    );
+    expect(password).toHaveAttribute('autocomplete', 'new-password');
+    expect(await screen.findByLabelText('Confirm password')).toHaveAttribute(
+      'autocomplete',
+      'new-password',
+    );
     mockBrowserSupportsWebAuthn.mockReturnValue(true);
   });
 });

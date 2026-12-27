@@ -7,7 +7,6 @@ import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessib
 import { focusRouteTarget } from '~/components/RouteFocus';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { guardState, isProtocolPath } from '~/hooks/useProtocolNavGuard';
-import { ProtocolReadOnlyContext } from '~/hooks/useProtocolReadOnly';
 
 type ProtocolRouteGuardProps = {
   children: ReactNode;
@@ -26,9 +25,8 @@ type ProtocolRouteGuardProps = {
  * and renders nothing on the way.
  *
  * A protocol open in another tab is not gated here. Every page renders as it
- * would anywhere else, and the guard tells each one, through
- * `useProtocolReadOnly`, to offer no editing while the other tab owns the
- * saved copy. The researcher can look through the whole protocol, and is still
+ * would anywhere else, and offers no editing while the other tab owns the
+ * saved copy (`useProtocolAccessMode`). The researcher can look through the whole protocol, and is still
  * on the page they chose when editing comes back. ProtocolLockBanner explains
  * the situation; the persistence gate (`getProtocolOwnedHere`) drops any write
  * a page lets through.
@@ -97,13 +95,7 @@ const ProtocolRouteGuard = ({ children }: ProtocolRouteGuardProps) => {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each navigation while blocked is redirected again, so `location` is a trigger whose value is not needed
   }, [blocked, location]);
 
-  if (!onProtocolRoute) return <>{children}</>;
-  if (mode === 'no-protocol') return null;
-  return (
-    <ProtocolReadOnlyContext value={mode === 'read-only'}>
-      {children}
-    </ProtocolReadOnlyContext>
-  );
+  return blocked ? null : <>{children}</>;
 };
 
 export default ProtocolRouteGuard;

@@ -8,7 +8,7 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import ExternalLink from '~/components/ExternalLink';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { useMediaQuery } from '~/hooks/useMediaQuery';
 
@@ -285,8 +285,8 @@ const StartPanel = ({
           </ScrollArea>
 
           {/* On a laptop the note stays at the bottom of the window, beside
-              the Feedback button that floats there. */}
-          <footer className="laptop:ps-[calc(var(--architect-floating-feedback-width,8.5rem)+2.25rem)] laptop:pe-6 laptop:pt-2 shrink-0 px-5 pt-3">
+              the toolbar with Feedback in it. */}
+          <footer className="laptop:ps-[calc(var(--architect-action-toolbar-width,9.5rem)+2.25rem)] laptop:pe-6 laptop:pt-2 shrink-0 px-5 pt-3">
             <Surface spacing="xs" shadow="sm" noContainer>
               <Paragraph
                 intent="smallText"

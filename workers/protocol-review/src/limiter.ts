@@ -1,10 +1,11 @@
 import {
   type ProviderAvailability,
-  REVIEW_LIMITS,
   REVIEW_PROVIDERS,
   type ReviewProvider,
   type ReviewQuota,
-} from './contract.ts';
+} from '@codaco/protocol-builder-core/review/contract';
+
+import { REVIEW_LIMITS } from './contract.ts';
 import { DAILY_CEILING_MICROS, MONTHLY_CEILING_MICROS } from './pricing.ts';
 
 /**

@@ -25,6 +25,7 @@ import {
   useFormValue,
 } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { protocolBuilderCatalogLoaders } from '../../../locales/catalogs.ts';
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
@@ -33,10 +34,9 @@ import {
   useEditingLanguage,
 } from '../../../localization/ProtocolLocalization.tsx';
 import type {
-  CodebookSubject,
+  AttributeSubject,
   ProtocolBuilderProtocolContext,
 } from '../../../protocol-context.ts';
-import { testVariableId } from '../../../testing/testId.ts';
 
 /**
  * The protocol the pane reads, stated rather than hosted.
@@ -51,7 +51,7 @@ import { testVariableId } from '../../../testing/testId.ts';
  * `vi.hoisted` because `vi.mock`'s factory runs before the module body.
  */
 const mocks = await vi.hoisted(async () => {
-  const testIds = await import('../../../testing/testId.ts');
+  const testIds = await import('@codaco/protocol-builder-core/testing/testId');
   const { withDefaultNodeLabel } =
     await import('@codaco/protocol-validation/testing');
   const ids = {
@@ -120,7 +120,7 @@ const EMPTY_STATE =
   'Select an attribute and input control to preview this field.';
 const REQUIRED_EN = 'You must answer this question before continuing.';
 
-const PERSON: CodebookSubject = { entity: 'node', type: PERSON_TYPE };
+const PERSON: AttributeSubject = { entity: 'node', type: PERSON_TYPE };
 
 const DEPARTED = testVariableId('departed');
 const FAVOURITE_FOOD = testVariableId('favouriteFood');
@@ -212,7 +212,7 @@ function LocaleFrame({
 }
 
 type PreviewOptions = Readonly<{
-  subject?: CodebookSubject | undefined;
+  subject?: AttributeSubject | undefined;
   locale?: string;
   localization?: ProtocolLocalization;
   probe?: boolean;

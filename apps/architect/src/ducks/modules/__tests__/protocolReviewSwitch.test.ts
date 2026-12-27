@@ -1,29 +1,19 @@
 // fake-indexeddb must be installed before Dexie opens a database.
 import 'fake-indexeddb/auto';
-import { type Middleware, type UnknownAction } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   Finding,
   ReviewResult,
-} from '@codaco/protocol-review-worker/contract';
-import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { setProtocolLockState } from '~/ducks/modules/app';
-import {
-  cancelReview,
-  checkFixAvailability,
-  decideFinding,
-  setShareReviews,
-  startReview,
-  undoFix,
-} from '~/ducks/modules/protocolReview';
+} from '@codaco/protocol-builder-core/review/contract';
 import {
   makeFinding,
   makeProtocol,
   op,
   WELCOME_STAGE_ID,
-} from '~/protocolReview/__tests__/fixtures';
-import type { ReviewOutcome } from '~/protocolReview/reviewClient';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import type { ReviewOutcome } from '@codaco/protocol-builder/review/reviewServices';
+import { setProtocolLockState } from '~/ducks/modules/app';
 import {
   readReviewRecord,
   writeReviewRecord,
@@ -35,8 +25,12 @@ import {
  * thunk's awaits open, switches protocols, then lets it finish.
  */
 import {
+  fixesChecked,
   makeReviewStore,
   openProtocol,
+  sessionOf,
+  stateOf,
+  stopReview,
   type ReviewStore,
   switchToProtocol,
 } from './protocolReviewStore';
@@ -88,40 +82,27 @@ vi.mock('~/protocolReview/reviewStore', async (importOriginal) => {
   };
 });
 
-vi.mock('~/protocolReview/protocolFix', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('~/protocolReview/protocolFix')>();
-  return {
-    ...actual,
-    editProtocol: async (
-      ...args: Parameters<typeof actual.editProtocol>
-    ): ReturnType<typeof actual.editProtocol> => {
-      await passGate(gates.edits);
-      return actual.editProtocol(...args);
-    },
-  };
-});
-
-/**
- * Every action dispatched to the store under test, in order, to see what a
- * stale continuation did. Each store logs to its own list: a test's leftover
- * continuations must not show up in the next test's log.
- */
-let log: UnknownAction[] = [];
-
-const makeStore = () => {
-  const own: UnknownAction[] = [];
-  const logger: Middleware = () => (next) => (action) => {
-    own.push(action as UnknownAction);
-    return next(action);
-  };
-  const created = makeReviewStore([logger]);
-  log = own;
-  return created;
-};
+vi.mock(
+  '@codaco/protocol-builder-core/review/protocolFix',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@codaco/protocol-builder-core/review/protocolFix')
+      >();
+    return {
+      ...actual,
+      editProtocol: async (
+        ...args: Parameters<typeof actual.editProtocol>
+      ): ReturnType<typeof actual.editProtocol> => {
+        await passGate(gates.edits);
+        return actual.editProtocol(...args);
+      },
+    };
+  },
+);
 
 const TITLE: Finding = makeFinding('title', [
-  op('set', `/stages/${WELCOME_STAGE_ID}/label/en`, 'Welcome to our study'),
+  op('set', `/stages/${WELCOME_STAGE_ID}/label`, 'Welcome to our study'),
 ]);
 
 const RESULT: ReviewResult = {
@@ -136,8 +117,8 @@ const reviewed = async (target: ReviewStore) => {
     kind: 'result',
     result: RESULT,
   } satisfies ReviewOutcome);
-  await target.dispatch(startReview());
-  await target.dispatch(checkFixAvailability());
+  await sessionOf(target).start();
+  await fixesChecked(target);
   return id;
 };
 
@@ -150,7 +131,7 @@ const protocolOf = (target: ReviewStore) =>
 let store: ReviewStore;
 
 beforeEach(() => {
-  store = makeStore();
+  store = makeReviewStore();
   gates.reads.hold = false;
   gates.edits.hold = false;
   gates.writes.hold = false;
@@ -161,7 +142,7 @@ afterEach(() => {
   release(gates.reads);
   release(gates.edits);
   release(gates.writes);
-  store.dispatch(cancelReview());
+  stopReview(store);
 });
 
 describe('rule G', () => {
@@ -173,7 +154,7 @@ describe('rule G', () => {
     } satisfies ReviewOutcome);
     gates.writes.hold = true;
     // A's answer has arrived and only its save is outstanding.
-    const first = store.dispatch(startReview());
+    const first = sessionOf(store).start();
     await vi.waitFor(() =>
       expect(gates.writes.waiting.length).toBeGreaterThan(0),
     );
@@ -184,25 +165,23 @@ describe('rule G', () => {
     const { promise: answerB, resolve: answerBWith } =
       Promise.withResolvers<ReviewOutcome>();
     client.requestReview.mockReturnValueOnce(answerB);
-    const second = store.dispatch(startReview());
-    await vi.waitFor(() =>
-      expect(store.getState().protocolReview.run.status).toBe('running'),
-    );
+    const second = sessionOf(store).start();
+    await vi.waitFor(() => expect(stateOf(store).run.status).toBe('running'));
 
     for (const resume of savingA) resume();
     await first;
     // B's review is still in flight, so its run must still say so.
-    expect(store.getState().protocolReview.run.status).toBe('running');
+    expect(stateOf(store).run.status).toBe('running');
 
     answerBWith({ kind: 'aborted' });
     await second;
   });
 
-  it('startReview sends nothing when the protocol changes while its record is read', async () => {
-    const a = switchToProtocol(store, makeProtocol());
+  it('a start sends nothing when the protocol changes while its record is read', async () => {
     gates.reads.hold = true;
-    // The record of A is not in the slice yet, so the thunk reads it.
-    const run = store.dispatch(startReview());
+    const a = switchToProtocol(store, makeProtocol());
+    // The record of A has not been read yet, so the start waits for it.
+    const run = sessionOf(store).start();
     await vi.waitFor(() =>
       expect(gates.reads.waiting.length).toBeGreaterThan(0),
     );
@@ -215,10 +194,10 @@ describe('rule G', () => {
     expect((await readReviewRecord(b)).review).toBeNull();
   });
 
-  it('setShareReviews saves nothing when the protocol changes while its record is read', async () => {
-    const a = switchToProtocol(store, makeProtocol());
+  it('a sharing choice saves nothing when the protocol changes while its record is read', async () => {
     gates.reads.hold = true;
-    const choice = store.dispatch(setShareReviews(true));
+    const a = switchToProtocol(store, makeProtocol());
+    const choice = sessionOf(store).setShareReviews(true);
     await vi.waitFor(() =>
       expect(gates.reads.waiting.length).toBeGreaterThan(0),
     );
@@ -228,13 +207,13 @@ describe('rule G', () => {
 
     expect((await readReviewRecord(a)).shareReviews).toBeNull();
     expect((await readReviewRecord(b)).shareReviews).toBeNull();
-    expect(store.getState().protocolReview.record?.shareReviews).toBeNull();
+    expect(stateOf(store).shareReviews).toBeNull();
   });
 
-  it('decideFinding changes nothing when the protocol changes while the fix is checked', async () => {
+  it('a fix changes nothing when the protocol changes while the fix is checked', async () => {
     const a = await reviewed(store);
     gates.edits.hold = true;
-    const decision = store.dispatch(decideFinding('title', 'fix'));
+    const decision = sessionOf(store).decide('title', 'fix');
     await vi.waitFor(() =>
       expect(gates.edits.waiting.length).toBeGreaterThan(0),
     );
@@ -242,33 +221,22 @@ describe('rule G', () => {
     // What the store holds for the other protocol: opening one drops the
     // wording Network Canvas supplies, so it is not the object passed in.
     const other = protocolOf(store);
-    const afterSwitch = log.length;
     release(gates.edits);
 
     expect(await decision).toEqual({ ok: false, reason: 'no_review' });
     expect(protocolOf(store)).toBe(other);
-    expect(
-      log
-        .slice(afterSwitch)
-        .filter((action) =>
-          [
-            'protocolReview/fixChecked',
-            'activeProtocol/updateProtocol',
-          ].includes(action.type),
-        ),
-    ).toEqual([]);
     expect((await readReviewRecord(a)).review?.findings[0]?.decision).toBe(
       'undecided',
     );
   });
 
-  it('undoFix changes nothing when the protocol changes while the undo is checked', async () => {
+  it('an undo changes nothing when the protocol changes while the undo is checked', async () => {
     const a = await reviewed(store);
-    expect(await store.dispatch(decideFinding('title', 'fix'))).toEqual({
+    expect(await sessionOf(store).decide('title', 'fix')).toEqual({
       ok: true,
     });
     gates.edits.hold = true;
-    const undo = store.dispatch(undoFix('title'));
+    const undo = sessionOf(store).undoFix('title');
     await vi.waitFor(() =>
       expect(gates.edits.waiting.length).toBeGreaterThan(0),
     );
@@ -276,72 +244,31 @@ describe('rule G', () => {
     // What the store holds for the other protocol: opening one drops the
     // wording Network Canvas supplies, so it is not the object passed in.
     const other = protocolOf(store);
-    const afterSwitch = log.length;
     release(gates.edits);
 
     expect(await undo).toEqual({ ok: false, reason: 'no_review' });
     expect(protocolOf(store)).toBe(other);
-    expect(
-      log
-        .slice(afterSwitch)
-        .filter((action) =>
-          [
-            'protocolReview/fixChecked',
-            'activeProtocol/updateProtocol',
-          ].includes(action.type),
-        ),
-    ).toEqual([]);
     expect((await readReviewRecord(a)).review?.findings[0]?.decision).toBe(
       'fix',
     );
   });
 
-  it('checkFixAvailability records no answer about a protocol no longer open', async () => {
-    await reviewed(store);
-    // An edit starts a check pass, held while it validates the fix.
-    gates.edits.hold = true;
-    store.dispatch(
-      setActiveProtocol({ ...makeProtocol(), name: 'Edited so a check runs' }),
-    );
-    await vi.waitFor(() =>
-      expect(gates.edits.waiting.length).toBeGreaterThan(0),
-    );
-    const stale = protocolOf(store);
-    switchToProtocol(store, otherProtocol());
-    const afterSwitch = log.length;
-    release(gates.edits);
-    await store.dispatch(checkFixAvailability());
+  it('shows no record of a protocol that is no longer open', async () => {
+    const a = await openProtocol(store);
+    await sessionOf(store).setShareReviews(true);
+    await openProtocol(store, otherProtocol());
 
-    const staleAnswers = log.slice(afterSwitch).filter((action) => {
-      if (action.type !== 'protocolReview/fixChecked') return false;
-      const { payload } = action as UnknownAction & {
-        payload: { check: { protocol: unknown } };
-      };
-      return payload.check.protocol === stale;
-    });
-    expect(staleAnswers).toEqual([]);
-  });
-
-  it('syncProtocolReview installs no record for a protocol no longer open', async () => {
     gates.reads.hold = true;
-    switchToProtocol(store, makeProtocol());
+    switchToProtocol(store, makeProtocol(), a);
     await vi.waitFor(() =>
       expect(gates.reads.waiting.length).toBeGreaterThan(0),
     );
+    const readingA = gates.reads.waiting.splice(0);
     gates.reads.hold = false;
-    const b = switchToProtocol(store, otherProtocol());
-    release(gates.reads);
-    await vi.waitFor(() =>
-      expect(store.getState().protocolReview.record?.protocolId).toBe(b),
-    );
-    expect(
-      log.filter(
-        (action) =>
-          action.type === 'protocolReview/recordReplaced' &&
-          (action as UnknownAction & { payload: { protocolId: string } })
-            .payload.protocolId !== b,
-      ),
-    ).toEqual([]);
+    await openProtocol(store, otherProtocol());
+    for (const resume of readingA) resume();
+    expect((await readReviewRecord(a)).shareReviews).toBe(true);
+    expect(stateOf(store).shareReviews).toBeNull();
   });
 });
 
@@ -353,8 +280,8 @@ describe('rule G', () => {
 describe('tab ownership', () => {
   it('a tab that becomes the owner reads the sharing choice the other tab saved', async () => {
     const a = await openProtocol(store);
-    await store.dispatch(setShareReviews(true));
-    expect(store.getState().protocolReview.record?.shareReviews).toBe(true);
+    await sessionOf(store).setShareReviews(true);
+    expect(stateOf(store).shareReviews).toBe(true);
 
     store.dispatch(setProtocolLockState('open-elsewhere'));
     // The owning tab opts out, then closes.
@@ -364,20 +291,18 @@ describe('tab ownership', () => {
     });
     store.dispatch(setProtocolLockState('owned'));
 
-    await vi.waitFor(() =>
-      expect(store.getState().protocolReview.record?.shareReviews).toBe(false),
-    );
+    await vi.waitFor(() => expect(stateOf(store).shareReviews).toBe(false));
   });
 
   it('a tab that does not own the protocol starts no review and saves no choice', async () => {
     const a = await openProtocol(store);
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
-    expect(await store.dispatch(startReview())).toEqual({
-      status: 'cancelled',
+    expect(await sessionOf(store).start()).toEqual({
+      status: 'notEditing',
     });
     expect(client.requestReview).not.toHaveBeenCalled();
-    await store.dispatch(setShareReviews(true));
+    await sessionOf(store).setShareReviews(true);
     expect((await readReviewRecord(a)).shareReviews).toBeNull();
 
     // The control: the same protocol, owned, does send its review.
@@ -386,7 +311,7 @@ describe('tab ownership', () => {
       kind: 'result',
       result: RESULT,
     } satisfies ReviewOutcome);
-    expect(await store.dispatch(startReview())).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
     expect(client.requestReview).toHaveBeenCalledTimes(1);
@@ -397,28 +322,25 @@ describe('tab ownership', () => {
     const { promise: answer, resolve: answerWith } =
       Promise.withResolvers<ReviewOutcome>();
     client.requestReview.mockReturnValueOnce(answer);
-    const run = store.dispatch(startReview());
-    await vi.waitFor(() =>
-      expect(store.getState().protocolReview.run.status).toBe('running'),
-    );
+    const run = sessionOf(store).start();
+    await vi.waitFor(() => expect(stateOf(store).run.status).toBe('running'));
 
     store.dispatch(setProtocolLockState('open-elsewhere'));
     answerWith({ kind: 'result', result: RESULT });
 
     // Nothing could be saved from here, so nothing completed.
-    expect(await run).toEqual({ status: 'cancelled' });
-    expect(store.getState().protocolReview.run.status).toBe('idle');
-    expect(store.getState().protocolReview.record?.review).toBeNull();
+    expect(await run).toEqual({ status: 'notEditing' });
+    expect(stateOf(store).run.status).toBe('idle');
+    expect(stateOf(store).summary).toBeNull();
     expect((await readReviewRecord(a)).review).toBeNull();
   });
 
   it('a review asked for one protocol does not start for the one opened since', async () => {
-    const a = await openProtocol(store);
-    const b = await openProtocol(store, otherProtocol());
+    await openProtocol(store);
+    const askedFor = sessionOf(store);
+    await openProtocol(store, otherProtocol());
 
-    expect(await store.dispatch(startReview(a))).toEqual({
-      status: 'cancelled',
-    });
+    expect(await askedFor.start()).toEqual({ status: 'cancelled' });
     expect(client.requestReview).not.toHaveBeenCalled();
 
     // The control: asked for the protocol that is open, it is sent.
@@ -426,7 +348,7 @@ describe('tab ownership', () => {
       kind: 'result',
       result: RESULT,
     } satisfies ReviewOutcome);
-    expect(await store.dispatch(startReview(b))).toMatchObject({
+    expect(await sessionOf(store).start()).toMatchObject({
       status: 'completed',
     });
   });

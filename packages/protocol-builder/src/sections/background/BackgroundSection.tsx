@@ -1,10 +1,4 @@
-import {
-  forwardRef,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { forwardRef, type ReactNode, useCallback, useMemo } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -17,13 +11,14 @@ import ToggleField, {
   type ToggleFieldProps,
 } from '@codaco/fresco-ui/form/fields/ToggleField';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
-import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 
+import ExternalLink from '../../display/ExternalLink.tsx';
 import AssetPickerField from '../../fields/AssetPickerField.tsx';
 import { IntegerFieldControl } from '../../fields/IntegerField.tsx';
 import { REQUIRED } from '../../form/requiredField.ts';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useDiscardStageValues } from '../../form/stageFormHooks.ts';
+import { useStageChoice } from '../../form/StageHistoryProvider.tsx';
 import { protocolAuthoringLinks } from '../../interfaces/documentation.ts';
 import BuilderSection from '../BuilderSection.tsx';
 
@@ -147,14 +142,9 @@ const messages = defineMessages({
  * arrow returning JSX is a component defined during render.
  */
 const renderResponsiveSvgLink = (chunks: ReactNode) => (
-  <NativeLink
-    key="responsiveSvgBackgrounds"
-    href={protocolAuthoringLinks.responsiveSvgBackgrounds}
-    target="_blank"
-    rel="noopener noreferrer"
-  >
+  <ExternalLink href={protocolAuthoringLinks.responsiveSvgBackgrounds}>
     {chunks}
-  </NativeLink>
+  </ExternalLink>
 );
 
 /**
@@ -240,9 +230,10 @@ export default function BackgroundSection() {
    * resets it to the interface's circles — and a control left on Image over a
    * ring count saves the next image chosen beside it.
    */
-  const [chosenMode, setChosenMode] = useState<BackgroundMode | null>(null);
+  const [chosenMode, setChosenMode] = useStageChoice('background-mode', null);
   const mode: BackgroundMode =
-    modeOfBackground(committedFields.background) ?? chosenMode ?? 'circles';
+    modeOfBackground(committedFields.background) ??
+    (chosenMode === 'image' ? 'image' : 'circles');
 
   const chooseMode = useCallback(
     (next: string | number | (string | number)[] | undefined) => {
@@ -265,7 +256,7 @@ export default function BackgroundSection() {
       }
       setChosenMode(nextMode);
     },
-    [discardStageValues, mode],
+    [discardStageValues, mode, setChosenMode],
   );
 
   return (
@@ -321,10 +312,6 @@ export default function BackgroundSection() {
             </>
           }
           required={REQUIRED}
-          // The picture is a canvas background, so it is shown as the canvas:
-          // a researcher choosing one is deciding what a participant will see
-          // behind the nodes, not looking at a file.
-          canvasBackgroundPreview
         />
       )}
     </BuilderSection>

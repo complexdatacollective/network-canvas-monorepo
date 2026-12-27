@@ -61,7 +61,7 @@ function makeSession(id: string): InterviewExportInput {
       edges: [],
       ego: { _uid: `ego-${id}`, attributes: {} },
     },
-    protocolHash: 'hash-1',
+    protocolKey: 'hash-1',
   };
 }
 

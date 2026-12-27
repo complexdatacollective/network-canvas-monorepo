@@ -6,14 +6,20 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
+import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
 import type {
   CurrentProtocol,
+  LocaleTag,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
-import { useBaseLanguageOffer } from '~/components/Localization/useBaseLanguageOffer';
-import NewProtocolDialog from '~/components/NewProtocolDialog';
+import {
+  type ActionToolbarProps,
+  useActionToolbar,
+} from '~/components/ProjectNav/ActionToolbar';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -37,18 +43,19 @@ import {
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
-import { documentationLinks } from '~/utils/documentationLinks';
 import {
   describeImportFailure,
   getImportFailureKind,
-  TEMPLATE_OPEN_FAILURE_MESSAGE,
-} from '~/utils/protocolImportErrors';
+} from '~/utils/importFailure';
 import { reportError } from '~/utils/reportError';
 
 import PaperBackground from './PaperBackground';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
 import StartPanel from './StartPanel';
 import TemplatesPanel from './templates/TemplatesPanel';
+
+// The page has no controls of its own: the toolbar contains only Feedback.
+const TOOLBAR: ActionToolbarProps = { fullWidth: true };
 
 const configMessages = defineMessages({
   docs: {
@@ -97,6 +104,7 @@ const NAV_LINKS = [
   },
 ];
 const Home = () => {
+  useActionToolbar(TOOLBAR);
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const { openDialog } = useDialog();
@@ -124,24 +132,29 @@ const Home = () => {
     [],
   );
   const handleCreate = useCallback(
-    (values: {
+    ({
+      name,
+      locales,
+      defaultLocale,
+    }: {
       name: string;
-      localization: CurrentProtocol['localization'];
-    }) => {
+      locales: readonly LocaleTag[];
+      defaultLocale: LocaleTag;
+    }): Promise<void> => {
       setShowNewDialog(false);
       void (async () => {
         // Asked before the loading overlay, which would cover the question.
-        const { defaultLocale, locales } = values.localization;
         const bases = await offerBaseLanguage(locales, [], defaultLocale);
         await runAction(async () => {
           await dispatch(
             createNetcanvas({
-              ...values,
+              name,
               localization: { defaultLocale, locales: [...locales, ...bases] },
             }),
           );
         });
       })();
+      return Promise.resolve();
     },
     [dispatch, offerBaseLanguage, runAction],
   );
@@ -217,10 +230,10 @@ const Home = () => {
     });
   }, []);
   const handleConfirmTemplate = useCallback(
-    ({ name }: { name: string }) => {
+    ({ name }: { name: string }): Promise<void> => {
       const template = pendingTemplate;
       setPendingTemplate(null);
-      if (!template) return;
+      if (!template) return Promise.resolve();
       void (async () => {
         let result: ProtocolOpenResult;
         try {
@@ -252,7 +265,7 @@ const Home = () => {
             result: {
               status: 'error',
               title: createMessageError(messages.protocolImportError),
-              ...describeImportFailure(error, TEMPLATE_OPEN_FAILURE_MESSAGE),
+              ...describeImportFailure(error, 'template'),
             },
             openDialog,
           });
@@ -260,6 +273,7 @@ const Home = () => {
         }
         await showProtocolOpenResultDialog({ result, openDialog });
       })();
+      return Promise.resolve();
     },
     [dispatch, openDialog, pendingTemplate, runAction],
   );
@@ -313,15 +327,15 @@ const Home = () => {
       <NewProtocolDialog
         open={showNewDialog}
         onOpenChange={setShowNewDialog}
-        chooseLanguages
-        onSubmit={handleCreate}
+        onCreate={handleCreate}
       />
       <NewProtocolDialog
         open={pendingTemplate !== null}
         onOpenChange={(open) => {
           if (!open) setPendingTemplate(null);
         }}
-        onSubmit={handleConfirmTemplate}
+        chooseLanguages={false}
+        onCreate={handleConfirmTemplate}
         title={intl.formatMessage(messages.nameYourProtocol)}
         initialName={pendingTemplate?.defaultName}
       />
@@ -370,8 +384,8 @@ const Home = () => {
             onOpenInLegacyArchitect={handleOpenInLegacyArchitect}
           />
           {/* Below the laptop breakpoint the page scrolls, and its end stays
-              clear of the floating Feedback button. */}
-          <div className="laptop:min-h-0 laptop:pt-0 laptop:pb-4 min-w-0 px-4 pt-4 pb-20">
+              clear of the toolbar with Feedback in it. */}
+          <div className="laptop:min-h-0 laptop:pt-0 laptop:pb-4 min-w-0 px-4 pt-4 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
             <TemplatesPanel
               templates={BUNDLED_TEMPLATES}
               onUseTemplate={handleOpenTemplate}

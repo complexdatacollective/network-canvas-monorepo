@@ -209,19 +209,6 @@ const CONTROL_DESCRIPTIONS = defineMessages({
   },
 } satisfies Record<keyof typeof ComponentTypes, MessageDescriptor>);
 
-/**
- * The label of the select in which the input control of a form field is
- * chosen, and the name of the popup that contains it.
- */
-export const inputControlLabel = defineMessages({
-  label: {
-    id: 'protocolBuilder.inputControl.label',
-    defaultMessage: 'Input control',
-    description:
-      'Label of the drop-down list in which the researcher chooses how the participant answers a field of a form: a text box, a slider, a set of buttons.',
-  },
-}).label;
-
 const hasControlLabel = (
   component: string,
 ): component is keyof typeof CONTROL_LABELS =>

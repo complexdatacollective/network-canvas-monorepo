@@ -72,6 +72,8 @@ type BaseDialog = {
   intent?: 'default' | 'destructive' | 'success' | 'info' | 'warning';
   children?: React.ReactNode;
   className?: string;
+  /** See `Dialog`. */
+  contentClassName?: string;
   /**
    * Data attributes for the dialog's popup, so that code which meets focus
    * or an event in the dialog can tell where it came from: for example a
@@ -95,7 +97,8 @@ type BaseDialog = {
 
 export type AcknowledgeDialog = BaseDialog & {
   type: 'acknowledge';
-  actions: {
+  /** The button says “OK” unless a label is given. */
+  actions?: {
     primary: {
       label: React.ReactNode;
       value: true;
@@ -218,7 +221,7 @@ type DialogState = AnyDialog & {
   opener: HTMLElement | null;
 };
 
-type ConfirmOptions = {
+export type ConfirmOptions = {
   /** Localized error guidance rendered while the confirm remains open for retry. */
   describeError?: (error: unknown) => React.ReactNode;
   /**
@@ -361,6 +364,7 @@ function WizardDialogContent({
       dismissible={!wizardProps.isBusy}
       footer={wizardProps.footer}
       className={dialog.className}
+      contentClassName={dialog.contentClassName}
       {...dialog.dataAttributes}
       size={dialog.size ?? 'editor'}
     >
@@ -462,6 +466,7 @@ function FormDialogContent({
         </>
       }
       className={dialog.className}
+      contentClassName={dialog.contentClassName}
       {...dialog.dataAttributes}
       size={dialog.size ?? 'editor'}
     >
@@ -771,11 +776,13 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
       return (
         <Button
           color="primary"
-          onClick={() => closeDialog(dialog.id, dialog.actions.primary.value)}
+          onClick={() => closeDialog(dialog.id, true)}
           autoFocus
           data-testid="dialog-primary"
         >
-          {dialog.actions.primary.label}
+          {dialog.actions?.primary.label ?? (
+            <AppMessage message={commonMessages.ok} />
+          )}
         </Button>
       );
     }
@@ -804,7 +811,7 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
           {dialog.error && (
             <Paragraph
               intent="smallText"
-              className="text-destructive-ink w-full"
+              className="text-destructive-ink min-w-0 flex-1"
             >
               {dialog.error}
             </Paragraph>
@@ -887,6 +894,7 @@ const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
         dismissible={!isConfirmHeldOpen(dialog)}
         footer={footer}
         className={dialog.className}
+        contentClassName={dialog.contentClassName}
 
         {...dialog.dataAttributes}
         size={dialog.size}

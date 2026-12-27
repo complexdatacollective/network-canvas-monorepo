@@ -2,21 +2,13 @@ import { useCallback } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { useField } from '@codaco/fresco-ui/form/hooks/useField';
-import {
-  type LocalizedString,
-  STAGE_LABEL_MAX_LENGTH,
-} from '@codaco/protocol-validation';
+import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
-  asLocalizedString,
-  localeDirection,
-  translationText,
-} from '../localization/localizedText.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
-import {
   LABEL,
   stageNameMessages,
+  useLiveStageLabel,
   useStageNameRegistration,
   useStageNameWriter,
 } from './stageNameInternals.ts';
@@ -40,10 +32,10 @@ export type StageNameFieldProps = Readonly<{
    * save.
    */
   'form': string;
-  /** The editing language, which the name's text is written in. */
-  'lang': string | undefined;
-  'dir': 'ltr' | 'rtl' | undefined;
-  /** The name's translation in the editing language, as plain text. */
+  /**
+   * The name, one plain string that is not translated. Its language is not
+   * known, so the control takes its direction from the name's first letter.
+   */
   'value': string;
   'onChange': (value: string) => void;
   /** `useAutoStageName().onBlur`, for a host that proposes names. */
@@ -70,8 +62,6 @@ export type StageNameField = Readonly<{
    * one.
    */
   error: string | undefined;
-  /** Every translation of the name, for a control that shows which are missing. */
-  translations: LocalizedString | undefined;
   containerProps: StageNameContainerProps;
   fieldProps: StageNameFieldProps;
 }>;
@@ -86,8 +76,8 @@ export type StageNameField = Readonly<{
  */
 export function useStageNameField(): StageNameField {
   const { formId } = useStageEditorForm();
-  const { locale } = useEditingLanguage();
   const intl = useAppIntl();
+  const value = useLiveStageLabel();
   const write = useStageNameWriter();
   const { id, containerProps, fieldProps, meta } = useStageNameRegistration();
 
@@ -108,22 +98,17 @@ export function useStageNameField(): StageNameField {
     id,
     label,
     error,
-    translations: asLocalizedString(fieldProps.value),
     containerProps,
     fieldProps: {
       'id': id,
       'name': LABEL,
       'form': formId,
-      'lang': locale,
-      'dir': locale === undefined ? undefined : localeDirection(locale),
-      'value':
-        locale === undefined ? '' : translationText(fieldProps.value, locale),
+      value,
       onChange,
       placeholder,
       'characterLimit': STAGE_LABEL_MAX_LENGTH,
       'disabled': fieldProps.disabled,
-      // Nothing can be written until the protocol's languages are known.
-      'readOnly': fieldProps.readOnly || locale === undefined,
+      'readOnly': fieldProps.readOnly,
       'aria-required': fieldProps['aria-required'],
       'aria-invalid': fieldProps['aria-invalid'],
       'aria-labelledby': fieldProps['aria-labelledby'],

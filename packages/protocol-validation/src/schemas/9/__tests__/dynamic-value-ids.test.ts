@@ -4,6 +4,7 @@ import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { testId, testVariableId } from '../../../__tests__/testIds.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
+import { conditionName } from '../../../testing/fixtures.ts';
 import { collectProtocolObjectIds } from '../../../utils/collectProtocolObjectIds.ts';
 import { freshenProtocolFragmentIds } from '../../../utils/freshenProtocolFragmentIds.ts';
 import {
@@ -19,9 +20,6 @@ import { completeProtocol } from './complete-localized-protocol.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
 type Stage = Record<string, unknown>;
-
-const conditionName = (conditionId: string) =>
-  dynamicValueNameFor({ kind: 'condition', conditionId });
 
 const CATEGORY = dynamicValueNameFor({
   kind: 'attribute',
@@ -42,7 +40,7 @@ const FRIEND_ID = testId(
   ]),
 );
 
-// Inline logic with a version for one option of the attribute `value`, and
+// Conditional text with a version for one option of the attribute `value`, and
 // "Who?" for any other answer.
 const wordingForOption = (value: string, optionId: string, wording: string) =>
   `{${value}, select, missing {Who?} ${optionCaseKey(optionId)} {${wording}} other {Who?}}`;
@@ -53,7 +51,7 @@ const firstQuestionOf = (stage: Stage | undefined) =>
     | Record<string, string>
     | undefined;
 
-// The case keys that the inline logic of an alter form's first question
+// The case keys that the conditional text of an alter form's first question
 // gives a version for, where it chooses by `value`.
 const answerKeysOf = (stage: Stage | undefined, value: string) =>
   dynamicValueReferencesIn(firstQuestionOf(stage)?.en ?? '').find(
@@ -68,8 +66,8 @@ const egoRule = (id: string) => ({
 
 /**
  * The complete protocol, given its ids, with an Information stage whose
- * text chooses between versions by each of `conditionIds`, and an alter form
- * question whose inline logic chooses between versions by the first option
+ * text chooses between cases by each of `conditionIds`, and an alter form
+ * question whose conditional text chooses between cases by the first option
  * of an attribute.
  */
 const protocolWith = (conditionIds: readonly string[]) => {
@@ -179,7 +177,7 @@ describe('freshenProtocolFragmentIds and the text that names conditions and opti
     expect(issuesOf(withStages([firstCopy!, secondCopy!]))).toEqual([]);
   });
 
-  it('gives the options of a copied codebook new ids, and the inline logic that chooses by them their new keys', () => {
+  it('gives the options of a copied codebook new ids, and the conditional text that chooses by them their new keys', () => {
     const { protocol } = protocolWith([testId('condition')]);
     expect(issuesOf(protocol)).toEqual([]);
     const destination = collectProtocolObjectIds(protocol).map(({ id }) => id);
@@ -228,7 +226,7 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
     ['taken by the destination', true],
     ['free', false],
   ])(
-    'gives the inline logic that chooses by each variable the new id of its own option, when the shared id is %s',
+    'gives the conditional text that chooses by each variable the new id of its own option, when the shared id is %s',
     (_, taken) => {
       const { protocol, alterForm } = protocolWith([testId('condition')]);
       const strengthOptions = (

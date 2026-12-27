@@ -7,8 +7,8 @@ import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
+import type { EdgeArrows } from './edgeGlyph.ts';
 import {
-  type EdgeArrows,
   edgeColorStyle,
   EdgeGlyph,
   EdgeTypeChip,

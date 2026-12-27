@@ -8,7 +8,7 @@ import {
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { informationStage } from '@codaco/protocol-validation';
+import { nameGeneratorStage } from '@codaco/protocol-validation';
 
 import { REQUIRED } from '../form/requiredField.ts';
 import { LanguageNamingProvider } from '../localization/LanguageNaming.tsx';
@@ -23,12 +23,12 @@ import {
   LocalizedRichTextField,
 } from './LocalizedStringField.tsx';
 
-/** The name of an information page's stage, a line of text, and the page's text. */
-const TITLE_FIELD = 'label';
-const TITLE_LABEL = 'Name of the page';
-const BODY_FIELD = 'content';
-const BODY_LABEL = 'Page content';
-const BODY_SHAPE = markdownTextShapeAt(informationStage, ['content']);
+/** The title of a name generator's form, a line of text, and the form's content. */
+const TITLE_FIELD = 'form.title';
+const TITLE_LABEL = 'Title of the form';
+const BODY_FIELD = 'form.content';
+const BODY_LABEL = 'Form content';
+const BODY_SHAPE = markdownTextShapeAt(nameGeneratorStage, ['form', 'content']);
 
 const SETTINGS = sectionId({ kind: 'settings' });
 
@@ -72,7 +72,7 @@ const meta = {
     },
   },
   args: {
-    stageId: fixtureStageId('information-1'),
+    stageId: fixtureStageId('name-generator-1'),
     sectionTitle: 'What the participant is told',
     children: page,
   },
@@ -115,12 +115,14 @@ export const SeveralLanguages: Story = {
     await expect(title).toHaveValue('');
     await expect(title.closest('[lang]')).toHaveAttribute('lang', 'fr');
 
-    await userEvent.type(title, 'Bienvenue');
+    await userEvent.type(title, 'Ajouter une personne');
     await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
     await waitFor(async () => {
       await expect(
         canvas.getByRole('status', { name: 'Save status' }),
-      ).toHaveTextContent('"label":{"en-US":"Information","fr":"Bienvenue"}');
+      ).toHaveTextContent(
+        '"title":{"en-US":"Add a person","fr":"Ajouter une personne"}',
+      );
     });
   },
 };

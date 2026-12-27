@@ -1,8 +1,13 @@
 import {
+  createInterviewReads,
   isStageSkipped,
   resolveSkipLogicDestinationIndex,
 } from '@codaco/network-query';
-import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
+import {
+  namesDynamicAttribute,
+  type Stage,
+  type StructuralCodebook,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,7 +23,16 @@ const EMPTY_NETWORK: NcNetwork = {
   edges: [],
 };
 
+/**
+ * Whether `stage` is skipped in every interview, or in none; undefined where
+ * it depends on the interview. Only rules about the participant's stored
+ * answers can be decided before anything is generated. A dynamic attribute is
+ * worked out as the interview is held, from answers, the network or today's
+ * date, so a rule about one is never decided here, whoever owns it, and
+ * neither is a rule about a function.
+ */
 function skipDecisionWithAbsentEgoAttributes(
+  codebook: StructuralCodebook,
   stage: Stage,
   possibleEgoAttributes: ReadonlySet<string>,
 ): boolean | undefined {
@@ -27,6 +41,9 @@ function skipDecisionWithAbsentEgoAttributes(
 
   for (const rule of skipLogic.filter.rules) {
     if (rule.type !== 'ego') return undefined;
+    if (namesDynamicAttribute(codebook, rule)) {
+      return undefined;
+    }
     const attribute =
       'attribute' in rule.options ? rule.options.attribute : undefined;
     if (attribute !== undefined && possibleEgoAttributes.has(attribute)) {
@@ -34,7 +51,15 @@ function skipDecisionWithAbsentEgoAttributes(
     }
   }
 
-  return isStageSkipped(skipLogic, EMPTY_NETWORK);
+  return isStageSkipped(skipLogic, {
+    interview: createInterviewReads({
+      network: EMPTY_NETWORK,
+      codebook,
+      today: undefined,
+      interviewValues: {},
+    }),
+    functions: stage.functions,
+  });
 }
 
 /**
@@ -59,6 +84,7 @@ export function reachableStagesForFeasibility(
   for (let index = 0; index < stages.length; index++) {
     const stage = stages[index]!;
     const skipped = skipDecisionWithAbsentEgoAttributes(
+      codebook,
       stage,
       possibleEgoAttributes,
     );

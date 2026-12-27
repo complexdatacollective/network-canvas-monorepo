@@ -1,7 +1,7 @@
 /*
- * @codaco/protocol-builder — Tailwind class-scanner glue.
+ * @codaco/protocol-builder — Tailwind class-scanner glue and tokens.
  *
- * This file's only job is to tell Tailwind v4 where this package's module
+ * This file tells Tailwind v4 where this package's module
  * files live, so a host's scanner emits the utility classes the stage editor
  * references. Without it a host gets the components but not their layout —
  * the section outline and the form collapse to the narrow single-column
@@ -14,6 +14,29 @@
  *   1. @codaco/tailwind-config/fresco.css   (Tailwind + theme)
  *   2. @codaco/fresco-ui/styles.css
  *   3. @codaco/protocol-builder/styles.css  (this file)
+ *   4. the host's own theme, if it has one
+ *
+ * Two values are the host's to set, on `:root` in its own theme:
+ *
+ *   --builder-highlight            the colour that marks what is current, for
+ *                                  example in the list of sections. The
+ *                                  shared accent colour, unless it is set.
+ *   --protocol-builder-page-height the height of the part of the window that
+ *                                  the builder's pages scroll in.
  */
 
 @source './**/*.{js,ts,tsx}';
+/* The scenes of the stage walkthroughs are drawn with the art package. */
+@source '../../art/src/illustration/**/*.{ts,tsx}';
+
+/* The default is in the fallback, not a declaration on `:root`, so that it
+   follows `--accent` inside a themed region. */
+@theme inline {
+  --color-builder-highlight: var(--builder-highlight, var(--accent));
+}
+
+@layer base {
+  :root {
+    --protocol-builder-page-height: 100dvh;
+  }
+}

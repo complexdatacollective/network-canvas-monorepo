@@ -36,8 +36,9 @@ type DndActions = {
   updateDragPosition: (x: number, y: number) => void;
   /**
    * Ends the drag. When `drop` is true, the drag is dropped on the active drop
-   * target, if there is one; otherwise it is cancelled. Returns the id of the
-   * target it was dropped on, or null.
+   * target, if there is one; otherwise it is cancelled. A drag dropped on the
+   * target it came from is cancelled too, since nothing moved. Returns the id
+   * of the target it was dropped on, or null.
    */
   endDrag: (drop: boolean) => string | null;
   registerDropTarget: (target: DropTarget) => void;
@@ -81,17 +82,19 @@ export const getSourceDragState = (
   return null;
 };
 
+const isSourceOf = (target: DropTarget, dragItem: DragItem): boolean =>
+  dragItem._sourceZone !== null && target.id === dragItem._sourceZone;
+
 // Helper function to check if target accepts drag item
 function doesTargetAccept(target: DropTarget, dragItem: DragItem): boolean {
-  const dragType = dragItem.type;
-  const sourceZone = dragItem._sourceZone;
-
-  // Prevent dropping back into the same zone
-  if (sourceZone && target.id === sourceZone) {
-    return false;
+  // Nothing is dropped into the zone it came from, unless that zone takes
+  // things back. A keyboard drag is put back with Escape, so the zone is not
+  // one of the places that the arrow keys move between.
+  if (isSourceOf(target, dragItem)) {
+    return target.acceptsReturns === true && dragItem.mode === 'pointer';
   }
 
-  if (!target.accepts.includes(dragType)) {
+  if (!target.accepts.includes(dragItem.type)) {
     return false;
   }
 
@@ -131,13 +134,22 @@ export const createDndStore = (
       startDrag: (item, position, preview) => {
         const currentTargets = get().dropTargets;
         const updatedTargets = updateCanDropStates(currentTargets, item);
+        // The drag starts over the zone it came from.
+        const source =
+          item._sourceZone === null
+            ? undefined
+            : updatedTargets.get(item._sourceZone);
+        const startsOver = source?.canDrop ? source : null;
+        if (startsOver) {
+          updatedTargets.set(startsOver.id, { ...startsOver, isOver: true });
+        }
 
         set({
           dragItem: item,
           dragPosition: position,
           dragPreview: preview ?? null,
           isDragging: true,
-          activeDropTargetId: null,
+          activeDropTargetId: startsOver?.id ?? null,
           dropTargets: updatedTargets,
           landingSourceIds: NO_SOURCES,
         });
@@ -202,9 +214,12 @@ export const createDndStore = (
           activeDropTargetId,
           dropTargets: currentTargets,
         } = get();
-        const droppedOn = drop ? activeDropTargetId : null;
+        const isReturned =
+          activeDropTargetId !== null &&
+          activeDropTargetId === dragItem?._sourceZone;
+        const droppedOn = drop && !isReturned ? activeDropTargetId : null;
         // A cancelled drag must not reach the target it happened to be over.
-        if (!drop) set({ activeDropTargetId: null });
+        if (droppedOn === null) set({ activeDropTargetId: null });
         const landing =
           droppedOn !== null && dragItem?.mode === 'pointer'
             ? new Set(dragItem.sourceIds)

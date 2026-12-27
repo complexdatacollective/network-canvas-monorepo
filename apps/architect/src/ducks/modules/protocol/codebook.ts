@@ -1,47 +1,16 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 const errorMessages = defineMessages({
-  missingName: {
-    id: 'architect.codebook.error.missingName',
-    defaultMessage: 'Enter a name for this attribute.',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  missingType: {
-    id: 'architect.codebook.error.missingType',
-    defaultMessage: 'Choose a type for this attribute.',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  invalidName: {
-    id: 'architect.codebook.error.invalidName',
-    defaultMessage:
-      'An attribute name can’t contain tabs, line breaks or other control characters.',
-    description:
-      'Actionable codebook write refusal for an attribute name that contains an invisible control character. Any script, spaces and punctuation are allowed in an attribute name.',
-  },
-  duplicateName: {
-    id: 'architect.codebook.error.duplicateName',
-    defaultMessage: 'Attribute with name "{name}" already exists',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
-  missingAttribute: {
-    id: 'architect.codebook.error.missingAttribute',
-    defaultMessage: 'Attribute "{id}" does not exist',
-    description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
-  },
   attributeInUse: {
     id: 'architect.codebook.error.attributeInUse',
     defaultMessage:
-      'This attribute is in use and cannot be deleted. Remove it from the stages listed under "Used In" first.',
+      'This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.',
     description:
-      'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
+      'Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places.',
   },
   typeInUse: {
     id: 'architect.codebook.error.typeInUse',
     defaultMessage:
-      'This type is in use and cannot be deleted. Remove it from the stages listed under "used in" first.',
+      'This type is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.',
     description:
       'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
   },
@@ -52,56 +21,34 @@ const errorMessages = defineMessages({
     description:
       'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it.',
   },
-  layoutInUse: {
-    id: 'architect.codebook.error.layoutInUse',
-    defaultMessage:
-      'This layout is in use and cannot be deleted. Remove it from the stages and rules listed with it first.',
-    description:
-      'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a layout (a set of node positions on a Sociogram) that a stage or a rule (a filter, skip logic or a condition) still uses. The stages and rules are listed with the layout on the same page.',
-  },
 });
-import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
-import { find, get, has, omit, size } from 'es-toolkit/compat';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { get, omit, size } from 'es-toolkit/compat';
 
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { clearEncryptedAttributes } from '@codaco/protocol-builder-core/stages/encryptedAttributes';
 import {
   createEntityTypeId,
-  createVariableId,
   type Codebook,
   type EdgeDefinition,
   type EntityDefinition,
+  type InterviewDefinition,
   type LayoutDefinition,
-  type Variable,
-  type VariablePropertyKey,
   withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
-import {
-  CodebookNameSchema,
-  normalizeCodebookName,
-  normalizeForComparison,
-} from '@codaco/shared-consts';
+import { getEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import type { RootState } from '~/ducks/store';
-import {
-  getAllVariableUUIDsByEntity,
-  getVariablesForSubject,
-} from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
-import { getLayoutEntries } from '~/selectors/codebook/layouts';
-import {
-  getEdgeIndex,
-  getEntityTypeUsageHitsById,
-  getNodeIndex,
-  utils,
-} from '~/selectors/indexes';
+import { getEntityTypeUsageHitsById } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
-import prune from '~/utils/prune';
 
 import { deleteStage } from './deleteStage';
 import {
   setEdgeTypeDirection,
   setEdgeTypeDirectionInCodebook,
 } from './setEdgeTypeDirection';
-import { definitionAsStored, normalizedName } from './utils/helpers';
+import { definitionAsStored } from './utils/helpers';
 
 type Entity = 'node' | 'edge' | 'ego';
 
@@ -122,19 +69,6 @@ type DeleteTypePayload = {
   type: string;
 };
 
-type CreateVariablePayload = {
-  entity: Entity;
-  type?: string;
-  variable: string;
-  configuration: Variable;
-};
-
-type UpdateVariablePayload = {
-  variable: string;
-  configuration: Partial<Variable>;
-  replaceProperties?: readonly VariablePropertyKey[];
-};
-
 type SetLayoutPayload = {
   layoutId: string;
   definition: LayoutDefinition;
@@ -150,26 +84,6 @@ type DeleteVariablePayload = {
 const initialState: Codebook = {
   edge: {},
   node: {},
-};
-
-// Only categorical and ordinal options carry text a researcher typed; a boolean
-// variable's options are true and false. It runs on the variable as stored,
-// because an edit sends only what changed and so may not say the type.
-const withNormalizedOptionValues = (variable: Variable): Variable => {
-  if (
-    (variable.type !== 'categorical' && variable.type !== 'ordinal') ||
-    !Array.isArray(variable.options)
-  ) {
-    return variable;
-  }
-  return {
-    ...variable,
-    options: variable.options.map((option) =>
-      typeof option.value === 'string'
-        ? { ...option, value: normalizeCodebookName(option.value) }
-        : option,
-    ),
-  };
 };
 
 // Async thunks
@@ -190,6 +104,7 @@ export const createTypeAsync = createAppAsyncThunk(
         entity,
         configuration,
         size(get(getProtocol(getState()), ['codebook', entity], {})),
+        getProtocol(getState())?.localization.locales,
       ),
     };
 
@@ -243,117 +158,6 @@ export const createEdgeAsync = createAppAsyncThunk(
   },
 );
 
-export const createVariableAsync = createAppAsyncThunk(
-  'codebook/createVariableAsync',
-  async (
-    {
-      entity,
-      type,
-      configuration,
-    }: { entity: Entity; type?: string; configuration: Partial<Variable> },
-    { dispatch, getState },
-  ) => {
-    const name = normalizeCodebookName(configuration.name ?? '');
-
-    if (name === '') {
-      throw new Error(createMessageError(errorMessages.missingName));
-    }
-
-    if (!configuration.type) {
-      throw new Error(createMessageError(errorMessages.missingType));
-    }
-
-    if (!CodebookNameSchema.safeParse(name).success) {
-      throw new Error(createMessageError(errorMessages.invalidName));
-    }
-
-    const state = getState();
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- name and type are required above; the rest is the variable editor's configuration, which the protocol validation following every codebook change checks
-    const safeConfiguration = prune({
-      ...configuration,
-      name,
-    }) as Variable;
-
-    const variables = getVariablesForSubject(state, { entity, type });
-    const variableNameExists = Object.values(variables).some(
-      (existing) =>
-        normalizeForComparison(existing.name) === normalizeForComparison(name),
-    );
-
-    // We can't use same variable name twice.
-    if (variableNameExists) {
-      throw new Error(
-        createMessageError(errorMessages.duplicateName, { name }),
-      );
-    }
-
-    const variable = createVariableId();
-    const payload: CreateVariablePayload = {
-      entity,
-      type,
-      variable,
-      configuration: safeConfiguration,
-    };
-
-    dispatch(codebookSlice.actions.createVariable(payload));
-    return { entity, type, variable };
-  },
-);
-
-const updateVariableAsync = createAppAsyncThunk(
-  'codebook/updateVariableAsync',
-  async (
-    {
-      entity,
-      type,
-      variable,
-      configuration,
-      replaceProperties = [],
-    }: {
-      entity?: Entity;
-      type?: string;
-      variable: string;
-      configuration: Partial<Variable>;
-      replaceProperties?: readonly VariablePropertyKey[];
-    },
-    { dispatch, getState },
-  ) => {
-    if (!variable) {
-      throw new Error(
-        createMessageError(errorMessages.missingAttribute, { id: variable }),
-      );
-    }
-
-    const state = getState();
-
-    // If entity and type are provided, validate the variable exists
-    if (entity && type) {
-      const variableExists = has(
-        getVariablesForSubject(state, { entity, type }),
-        variable,
-      );
-
-      if (!variableExists) {
-        throw new Error(
-          createMessageError(errorMessages.missingAttribute, { id: variable }),
-        );
-      }
-    }
-
-    const payload: UpdateVariablePayload = {
-      variable,
-      configuration: prune({
-        ...configuration,
-        ...normalizedName(get(configuration, 'name')),
-      }),
-      replaceProperties,
-    };
-
-    dispatch(codebookSlice.actions.updateVariable(payload));
-    return payload;
-  },
-);
-
 export const deleteVariableAsync = createAppAsyncThunk(
   'codebook/deleteVariableAsync',
   async (
@@ -382,8 +186,8 @@ export const deleteVariableAsync = createAppAsyncThunk(
 );
 
 /**
- * Whether the protocol references this entity type anywhere — the same indexes
- * the Codebook's "used in" tags are built from (`makeGetEntityWithUsage`), read
+ * Whether the protocol references this entity type anywhere — the same hits
+ * the Codebook's "used in" tags are built from (`entityWithUsageOf`), read
  * again here at the moment of the write.
  *
  * Asked twice on purpose: a row's `inUse` prop is a render-time snapshot, so a
@@ -394,12 +198,7 @@ const getEntityTypeIsUsed = (
   state: RootState,
   entity: Entity,
   type: string,
-): boolean => {
-  if (entity === 'ego') return false;
-  const typeIndex =
-    entity === 'node' ? getNodeIndex(state) : getEdgeIndex(state);
-  return utils.buildSearch([typeIndex]).has(type);
-};
+): boolean => entity !== 'ego' && getEntityTypeUsageHitsById(state).has(type);
 
 /**
  * The name of the first edge type whose allowed connections name this node
@@ -411,17 +210,17 @@ const edgeTypeNamingNodeTypeInRule = (
   entity: Entity,
   type: string,
 ): string | undefined => {
-  if (entity !== 'node') return undefined;
-  const hit = (getEntityTypeUsageHitsById(state).get(type) ?? []).find(
-    ({ entity: hitEntity, path }) =>
-      hitEntity === 'node' &&
-      path[0] === 'codebook' &&
-      // An edge type names a node type only in its allowed connections.
-      path[1] === 'edge',
+  const codebook = getProtocol(state)?.codebook;
+  if (entity !== 'node' || !codebook) return undefined;
+  const edgeType = Object.entries(codebook.edge ?? {}).find(([edgeTypeId]) =>
+    getEndpointRules(codebook, edgeTypeId)?.some(
+      ({ sourceType, targetType }) =>
+        sourceType === type || targetType === type,
+    ),
   );
-  const edgeTypeId = hit?.path[2];
-  if (typeof edgeTypeId !== 'string') return undefined;
-  return getProtocol(state)?.codebook.edge?.[edgeTypeId]?.name ?? edgeTypeId;
+  if (edgeType === undefined) return undefined;
+  const [edgeTypeId, { name }] = edgeType;
+  return name ?? edgeTypeId;
 };
 
 export const deleteTypeAsync = createAppAsyncThunk(
@@ -456,22 +255,24 @@ export const deleteTypeAsync = createAppAsyncThunk(
   },
 );
 
-export const deleteLayoutAsync = createAppAsyncThunk(
-  'codebook/deleteLayoutAsync',
-  async ({ layoutId }: { layoutId: string }, { dispatch, getState }) => {
-    // Rejects for the same reason as `deleteTypeAsync`: the row's Delete
-    // control is a render-time snapshot of whether anything names the layout.
-    const entry = getLayoutEntries(getState()).find(
-      (layout) => layout.id === layoutId,
-    );
-    if (entry?.inUse) {
-      throw new Error(createMessageError(errorMessages.layoutInUse));
-    }
-    dispatch(codebookSlice.actions.deleteLayout({ layoutId }));
-  },
-);
-
 // Reducer helpers
+
+/**
+ * Writes `definition` as what the codebook draft has of the interview. A
+ * codebook contains `interview` only while the interview has definitions, so
+ * an empty definition removes it.
+ */
+export const writeInterview = (
+  codebook: Codebook,
+  definition: InterviewDefinition,
+): void => {
+  if (isEmptyInterviewSection(definition)) {
+    delete codebook.interview;
+  } else {
+    codebook.interview = definition;
+  }
+};
+
 const getStateWithUpdatedType = (
   state: Codebook,
   entity: Entity,
@@ -494,46 +295,6 @@ const getStateWithUpdatedType = (
     ...state,
     [entity]: entityConfiguration,
   };
-};
-
-const getStateWithUpdatedVariable = (
-  state: Codebook,
-  entity: Entity,
-  type: string | undefined,
-  variable: string,
-  configuration: Partial<Variable>,
-  replaceProperties: readonly VariablePropertyKey[] = [],
-): Codebook => {
-  if (entity !== 'ego' && !type) {
-    throw Error('Type must be specified for non ego nodes');
-  }
-
-  const existingTypeConfig =
-    entity === 'ego' || type === undefined ? state.ego : state[entity]?.[type];
-  const typeConfiguration: Partial<EntityDefinition> = existingTypeConfig ?? {};
-
-  const existingVariables = existingTypeConfig?.variables;
-  const existingVariable = existingVariables?.[variable];
-  const preservedProperties = existingVariable
-    ? omit(existingVariable, replaceProperties)
-    : {};
-  const variableConfiguration = withNormalizedOptionValues(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the committed variable minus the replaced properties, overlaid with the update, is a complete Variable; TypeScript cannot see that through the Partial spreads
-    {
-      ...preservedProperties,
-      ...configuration,
-    } as Variable,
-  );
-
-  const newVariables: Record<string, Variable> = {
-    ...existingVariables,
-    [variable]: variableConfiguration,
-  };
-
-  return getStateWithUpdatedType(state, entity, type, {
-    ...typeConfiguration,
-    variables: newVariables,
-  });
 };
 
 // Codebook slice
@@ -561,41 +322,11 @@ const codebookSlice = createSlice({
         },
       };
     },
-    createVariable: (state, action: PayloadAction<CreateVariablePayload>) => {
-      const { entity, type, variable, configuration } = action.payload;
-      return getStateWithUpdatedVariable(
-        state,
-        entity,
-        type,
-        variable,
-        configuration,
-      );
-    },
-    updateVariable: (state, action: PayloadAction<UpdateVariablePayload>) => {
-      const {
-        variable,
-        configuration,
-        replaceProperties = [],
-      } = action.payload;
-
-      // Use current() to get a non-draft version of state for the selector
-      const currentState = current(state);
-      const variables = getAllVariableUUIDsByEntity(currentState);
-      const variableInfo = find(variables, ['uuid', variable]);
-
-      if (!variableInfo) {
-        return state;
-      }
-
-      const { entity, entityType } = variableInfo;
-      return getStateWithUpdatedVariable(
-        state,
-        entity,
-        entityType ?? undefined,
-        variable,
-        configuration,
-        replaceProperties,
-      );
+    setInterview: (
+      state,
+      action: PayloadAction<{ definition: InterviewDefinition }>,
+    ) => {
+      writeInterview(state, action.payload.definition);
     },
     setLayout: (state, action: PayloadAction<SetLayoutPayload>) => {
       const { layoutId, definition } = action.payload;
@@ -645,11 +376,7 @@ const codebookSlice = createSlice({
       .addCase(deleteStage, (state, action) => {
         if (!action.payload.clearEncryptedVariables) return;
 
-        for (const nodeType of Object.values(state.node ?? {})) {
-          for (const variable of Object.values(nodeType.variables ?? {})) {
-            delete variable.encrypted;
-          }
-        }
+        Object.values(state.node ?? {}).forEach(clearEncryptedAttributes);
       })
       .addCase(setEdgeTypeDirection, (state, action) => {
         setEdgeTypeDirectionInCodebook(state, action.payload);
@@ -657,24 +384,7 @@ const codebookSlice = createSlice({
   },
 });
 
-export const { deleteLayout, setLayout } = codebookSlice.actions;
-
-// Export convenience wrapper for updateVariableAsync with cleaner API
-export const updateVariableByUUID = (
-  variable: string,
-  properties: Partial<Variable>,
-  replaceProperties: readonly VariablePropertyKey[] = [],
-) =>
-  updateVariableAsync({
-    variable,
-    configuration: properties,
-    replaceProperties,
-  });
-
-export const test = {
-  updateVariable: (payload: UpdateVariablePayload) =>
-    codebookSlice.actions.updateVariable(payload),
-};
+export const { deleteLayout, setInterview, setLayout } = codebookSlice.actions;
 
 // Export the reducer as default
 export default codebookSlice.reducer;

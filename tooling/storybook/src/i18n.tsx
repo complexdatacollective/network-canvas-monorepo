@@ -183,7 +183,9 @@ async function stableLayout(limit = 30): Promise<LayoutSnapshot> {
 /**
  * Waits for a change of direction to reach the page: React's commit, the
  * popups Base UI positions (which recompute on a resize, not on a change of
- * direction), and any finite animation or transition the change started.
+ * direction), any finite animation or transition the change started, and the
+ * web fonts, which are requested only once text uses them: a render measured
+ * in the fallback font has other widths than the one measured after it.
  * The time limit bounds one that never ends; it is not a pause.
  */
 async function settleLayout() {
@@ -197,7 +199,10 @@ async function settleLayout() {
       (animation) => animation.effect?.getComputedTiming().endTime !== Infinity,
     );
   await Promise.race([
-    Promise.allSettled(finite.map((animation) => animation.finished)),
+    Promise.allSettled([
+      ...finite.map((animation) => animation.finished),
+      document.fonts.ready,
+    ]),
     new Promise((resolve) => setTimeout(resolve, 2000)),
   ]);
   await nextFrame();

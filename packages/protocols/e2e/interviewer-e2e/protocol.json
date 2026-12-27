@@ -44,7 +44,53 @@
             ]
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -75,9 +121,7 @@
     {
       "id": "f62aed0d-b6a3-5c12-9864-f28ea9b3cca6",
       "type": "Information",
-      "label": {
-        "en-US": "Welcome"
-      },
+      "label": "Welcome",
       "content": {
         "en-US": "# Welcome\n\n# Welcome\n\nThanks for taking part."
       }
@@ -85,9 +129,7 @@
     {
       "id": "f11f8918-b324-55c7-80ca-4f473bceb34f",
       "type": "EgoForm",
-      "label": {
-        "en-US": "About you"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en-US": "# Introduction\n\nTell us about **you**.\n\n![](field:6c796996-4804-5e39-a916-76c2f4b9125f)"
@@ -112,9 +154,7 @@
         "en-US": "You have completed this task. Click the next arrow to continue."
       },
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en-US": "Name people"
-      },
+      "label": "Name people",
       "subject": {
         "entity": "node",
         "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
@@ -139,9 +179,7 @@
     {
       "id": "1710422d-2b59-5d80-8c4d-9b6520529c46",
       "type": "Sociogram",
-      "label": {
-        "en-US": "Connect people"
-      },
+      "label": "Connect people",
       "subject": {
         "entity": "node",
         "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
@@ -183,9 +221,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

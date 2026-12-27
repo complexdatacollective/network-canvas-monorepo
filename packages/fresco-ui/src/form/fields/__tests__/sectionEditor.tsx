@@ -14,6 +14,13 @@ import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { BlockDeleteButton } from '../richText/blockButtons';
 import { blockActionProps, BlockTab } from '../richText/blockFrames';
 import type {
+  RichTextConditionalSections,
+  RichTextConditionalSectionViewProps,
+  RichTextConditionalSectionCaseLabelProps,
+  RichTextConditionalSectionCaseSettingsProps,
+} from '../richText/conditionalSectionNode';
+import { ConditionalSectionSettingsRow } from '../richText/conditionalSectionSettings';
+import type {
   RichTextFieldBlocks,
   RichTextFieldBlockViewProps,
 } from '../richText/fieldBlockNode';
@@ -21,11 +28,6 @@ import type {
   RichTextCommands,
   RichTextInsertState,
 } from '../richText/insertTools';
-import type {
-  RichTextLogicBlocks,
-  RichTextLogicBlockViewProps,
-  RichTextLogicBranchLabelProps,
-} from '../richText/logicBlockNode';
 import RichTextEditorField from '../RichTextEditor';
 
 type FieldProps = ComponentProps<typeof RichTextEditorField>;
@@ -68,19 +70,19 @@ export const field = (
   ],
 });
 
-export const branch = (
+export const sectionCase = (
   key: string,
   ...content: JSONContent[]
 ): JSONContent => ({
-  type: 'logicBranch',
+  type: 'conditionalSectionCase',
   attrs: { key, meta: null },
   content: content.length === 0 ? [paragraph()] : content,
 });
 
-export const logic = (meta: unknown, ...branches: JSONContent[]) => ({
-  type: 'logicBlock',
+export const conditionalSection = (meta: unknown, ...cases: JSONContent[]) => ({
+  type: 'conditionalSection',
   attrs: { meta },
-  content: branches,
+  content: cases,
 });
 
 export const value = (id: string): JSONContent => ({
@@ -105,11 +107,11 @@ function FieldView({
       data-view-selected={String(selected)}
       data-view-empty={String(empty)}
     >
-      {/* The field's tab, at the end of its line, as a form editor's field
-          draws it: the settings button, then the delete button, drawn
-          while the field shows its chrome. Above the question, the
-          attribute's pill, kept out of the Tab order. */}
-      <BlockTab>
+      {/* The field's tab, on the top edge of its box, as a form editor's
+          field draws it: the attribute, the settings button, then the
+          delete button, drawn while the field shows its chrome. */}
+      <BlockTab place="top-edge">
+        <span>{attributes.variable}</span>
         <button
           type="button"
           {...blockActionProps}
@@ -119,15 +121,6 @@ function FieldView({
         </button>
         <BlockDeleteButton name="Delete field" onClick={() => remove()} />
       </BlockTab>
-      <div contentEditable={false}>
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => openSettings(attributes.fieldId)}
-        >
-          {attributes.variable}
-        </button>
-      </div>
       {content}
       <div data-testid="control">Answer here</div>
       {/* What a consumer's control that removes the field calls. */}
@@ -145,18 +138,23 @@ function FieldView({
 function LogicView({
   content,
   meta,
+  open,
   fieldScope,
-  branchesWithContent,
+  casesWithContent,
   takeBack,
-}: RichTextLogicBlockViewProps) {
+}: RichTextConditionalSectionViewProps) {
   return (
     <div
       data-testid="logic"
       data-meta={JSON.stringify(meta)}
       data-field-scope={JSON.stringify(fieldScope())}
-      data-branches-with-content={JSON.stringify(branchesWithContent())}
+      data-cases-with-content={JSON.stringify(casesWithContent())}
     >
-      <div>Logic block</div>
+      {open && (
+        <ConditionalSectionSettingsRow place="start" name="Section settings">
+          <button type="button">Cases depend on</button>
+        </ConditionalSectionSettingsRow>
+      )}
       {content}
       {/* What a consumer's control that takes back a block just put in calls. */}
       <button
@@ -174,15 +172,27 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
   return <div data-testid="asset">{attributes.assetId}</div>;
 }
 
-function BranchLabel({ branch: { key } }: RichTextLogicBranchLabelProps) {
-  return <span data-testid="branch-label">{key}</span>;
+function CaseLabel({
+  sectionCase: { key },
+}: RichTextConditionalSectionCaseLabelProps) {
+  return <span data-testid="case-label">{key}</span>;
+}
+
+function CaseSettings({
+  sectionCase: { key },
+}: RichTextConditionalSectionCaseSettingsProps) {
+  return (
+    <ConditionalSectionSettingsRow place="case" name="Case settings">
+      <button type="button">Rules of {key}</button>
+    </ConditionalSectionSettingsRow>
+  );
 }
 
 const hasEditor = (element: HTMLElement): element is TiptapEditorHTMLElement =>
   'editor' in element && element.editor instanceof Editor;
 
 /** The TipTap editor behind an editor's text box. */
-const editorOf = (element: HTMLElement): Editor => {
+export const editorOf = (element: HTMLElement): Editor => {
   if (!hasEditor(element) || element.editor === undefined) {
     throw new Error('not a rich text editor');
   }
@@ -190,17 +200,17 @@ const editorOf = (element: HTMLElement): Editor => {
 };
 
 /**
- * A multi-line field labelled "Content" that holds fields, logic blocks and
+ * A multi-line field labelled "Content" that holds fields, conditional sections and
  * inline values, saying every change as it is made. New fields are numbered
  * `new-1`, `new-2`…
  */
 export const renderSections = ({
   fieldBlocks: fieldBlocksProp,
-  logicBlocks: logicBlocksProp,
+  conditionalSections: conditionalSectionsProp,
   ...props
-}: Omit<Partial<FieldProps>, 'fieldBlocks' | 'logicBlocks'> & {
+}: Omit<Partial<FieldProps>, 'fieldBlocks' | 'conditionalSections'> & {
   fieldBlocks?: Partial<RichTextFieldBlocks> | null;
-  logicBlocks?: Partial<RichTextLogicBlocks> | null;
+  conditionalSections?: Partial<RichTextConditionalSections> | null;
 } = {}) => {
   const onChange = vi.fn<(value: JSONContent | undefined) => void>();
   const onInsert = vi.fn<RichTextFieldBlocks['onInsert']>();
@@ -224,14 +234,15 @@ export const renderSections = ({
           hintPlaceholder: 'Add a hint (optional)',
           ...fieldBlocksProp,
         };
-  const logicBlocks: RichTextLogicBlocks | undefined =
-    logicBlocksProp === null
+  const conditionalSections: RichTextConditionalSections | undefined =
+    conditionalSectionsProp === null
       ? undefined
       : {
           View: LogicView,
-          BranchLabel,
-          emptyBranchText: 'Nothing is shown.',
-          ...logicBlocksProp,
+          CaseLabel,
+          CaseSettings,
+          emptyCaseText: 'Nothing is shown.',
+          ...conditionalSectionsProp,
         };
   const element = (changed: Partial<FieldProps> = {}) => (
     <OpenSettings value={onActivate}>
@@ -245,11 +256,11 @@ export const renderSections = ({
         onChange={onChange}
         inlineValues={inlineValuesFor({ name: 'Name', age: 'Age' })}
         fieldBlocks={fieldBlocks}
-        logicBlocks={logicBlocks}
+        conditionalSections={conditionalSections}
         assetBlocks={{ View: AssetView }}
         insertTools={{
-          label: 'Insert',
-          render: (given) => {
+          items: () => [],
+          list: (given) => {
             insert = given;
             return null;
           },

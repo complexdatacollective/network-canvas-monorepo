@@ -5,9 +5,10 @@ import { useCallback } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import type { ParticipantExportRow } from '~/actions/participants';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
-import { useDownload } from '~/hooks/useDownload';
+import { participantPath } from '~/lib/protocol-editing/paths';
+import type { ProtocolOption } from '~/queries/protocols';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
@@ -37,13 +38,22 @@ const messages = defineMessages({
   },
 });
 
-export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
-  const download = useDownload();
+export function useExportParticipants(protocols: ProtocolOption[]) {
   const { add } = useToast();
 
   return useCallback(
     (participants: ParticipantExportRow[]) => {
       try {
+        const columns = protocols.map((protocol) => {
+          const { id, name } = protocol;
+          const isShared = protocols.some(
+            (other) => other.id !== id && other.name === name,
+          );
+          return {
+            protocolId: id,
+            title: `interview_url_${name}${isShared ? `_${id}` : ''}`,
+          };
+        });
         const csvData = participants.map((participant) => {
           const row: Record<string, string> = {
             id: participant.id,
@@ -51,24 +61,17 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
             label: participant.label ?? '',
           };
 
-          for (const protocol of protocols) {
-            const name = protocol.name.split('.')[0] ?? protocol.id;
-            // The onboard route only reads `participantIdentifier`; this must
-            // match the URL built by GenerateParticipantURLButton.
-            row[`interview_url_${name}`] =
-              `${window.location.origin}/onboard/${protocol.id}/?participantIdentifier=${encodeURIComponent(
-                participant.identifier,
-              )}`;
+          for (const { protocolId, title } of columns) {
+            row[title] =
+              window.location.origin +
+              participantPath(protocolId, participant.identifier);
           }
 
           return row;
         });
 
         const csv = stringifyCSV(csvData);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        download(url, 'participants.csv');
-        URL.revokeObjectURL(url);
+        downloadBlob(new Blob([csv], { type: 'text/csv' }), 'participants.csv');
 
         add({
           title: <AppMessage message={messages.success} />,
@@ -89,6 +92,6 @@ export function useExportParticipants(protocols: ProtocolWithInterviews[]) {
         });
       }
     },
-    [protocols, download, add],
+    [protocols, add],
   );
 }

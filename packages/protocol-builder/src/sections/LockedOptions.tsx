@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 
 import type { LockedOptionList } from '../codebook/variableRoles.ts';
@@ -41,7 +42,7 @@ export default function LockedOptions({
   const localize = useLocalizedText();
 
   return (
-    <div className="bg-surface-2 text-text relative mb-8 rounded p-4">
+    <Surface noContainer spacing="none" shadow="none" className="mb-8 p-4">
       <Lock aria-hidden className="absolute inset-e-4 top-4 h-4 w-4" />
       <table className="w-full text-sm">
         <caption className="pe-8 pb-2 text-start text-sm">
@@ -74,6 +75,6 @@ export default function LockedOptions({
           })}
         </tbody>
       </table>
-    </div>
+    </Surface>
   );
 }

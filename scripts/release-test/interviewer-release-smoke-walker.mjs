@@ -593,7 +593,7 @@ try {
   await nextStage();
 
   // Stage 1 — Information: protocol text back in English, with today's date
-  // inserted by a dynamic value ({now}).
+  // inserted by the function Today's date.
   await expectStep(STEP.information);
   await expect(
     page.getByRole('heading', { name: 'Release smoke' }),
@@ -612,7 +612,7 @@ try {
   record(
     'stage-information',
     todayRendered,
-    `dynamic {now} rendered as ${JSON.stringify(todayText)} (inserted ${JSON.stringify(todayValues)}, expected ${JSON.stringify(todayExpected)})`,
+    `today's date rendered as ${JSON.stringify(todayText)} (inserted ${JSON.stringify(todayValues)}, expected ${JSON.stringify(todayExpected)})`,
   );
   await nextStage();
 

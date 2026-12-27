@@ -13,14 +13,14 @@ describe('calculateImportProgress', () => {
     expect(calculateImportProgress('validating')).toBeCloseTo(PHASE_SIZE);
   });
 
-  it('returns 2/7 for checking-duplicates phase', () => {
-    expect(calculateImportProgress('checking-duplicates')).toBeCloseTo(
+  it('returns 2/7 for extracting-assets phase', () => {
+    expect(calculateImportProgress('extracting-assets')).toBeCloseTo(
       PHASE_SIZE * 2,
     );
   });
 
-  it('returns 3/7 for extracting-assets phase', () => {
-    expect(calculateImportProgress('extracting-assets')).toBeCloseTo(
+  it('returns 3/7 for checking-duplicates phase', () => {
+    expect(calculateImportProgress('checking-duplicates')).toBeCloseTo(
       PHASE_SIZE * 3,
     );
   });

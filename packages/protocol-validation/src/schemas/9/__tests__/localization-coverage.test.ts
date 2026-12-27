@@ -147,6 +147,9 @@ const stage = (index: number, ...rest: (string | number)[]) => [
 ];
 
 const EXPECTED_SITES: readonly ExpectedSite[] = [
+  // Each node type's label.
+  site([...person, 'label'], MARKDOWN_LINE),
+  site(['codebook', 'node', testTypeId('relative'), 'label'], MARKDOWN_LINE),
   // Codebook variable option copy.
   site([...personVariable('category'), 'options', 0, 'label'], MARKDOWN_LINE),
   site([...personVariable('category'), 'options', 1, 'label'], MARKDOWN_LINE),
@@ -209,16 +212,6 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
         'label',
       ],
       MARKDOWN_LINE,
-    ),
-  ),
-
-  // Every stage's label.
-  ...Array.from({ length: 21 }, (_, index) =>
-    site(
-      stage(index, 'label'),
-      PLAIN_LINE,
-      false,
-      index === FINISH_STAGE_INDEX,
     ),
   ),
 
@@ -626,6 +619,20 @@ describe('declared text shapes', () => {
   });
 });
 
+describe('stage names', () => {
+  // A stage's name is for the researcher and the interviewer, so it is one
+  // plain string and is not among the strings that a protocol translates.
+  it.each(Array.from({ length: FINISH_STAGE_INDEX + 1 }, (_, index) => index))(
+    'refuses a translated name for stage %i',
+    (index) => {
+      const path = stage(index, 'label');
+      expect(failurePaths(withValueAt(path, { en: 'Name' }))).toEqual([
+        pathKey(path),
+      ]);
+    },
+  );
+});
+
 describe('codebook labels', () => {
   // Participants never read an attribute's name, so it has no label beside it.
   it('refuses a label beside an attribute', () => {
@@ -635,9 +642,9 @@ describe('codebook labels', () => {
     );
   });
 
-  // A node type's `label` is its Label, the dynamic attribute that names each
-  // node, not a translation of the type's name.
-  it('refuses a node type label that is not a Label', () => {
+  // A node type’s `label` is its Label, the translatable string that names each
+  // node, not a translation of the type’s name.
+  it('refuses a node type label that is not a label', () => {
     const path = [...person, 'label'];
     expect(failurePaths(withValueAt(path, 'Full name'))).toContain(
       pathKey(path),
@@ -706,6 +713,9 @@ describe('Network Composer scale end labels', () => {
 });
 
 describe('analyzeProtocolLocalization', () => {
+  // Text that Network Canvas supplies no wording for.
+  const PAGE = stage(1, 'content');
+
   const bilingual = () => {
     const protocol = completeProtocol();
     protocol.localization = { defaultLocale: 'en', locales: ['en', 'fr'] };
@@ -725,10 +735,10 @@ describe('analyzeProtocolLocalization', () => {
     expect(ProtocolSchemaV9.safeParse(withFinishStage(protocol)).success).toBe(
       true,
     );
-    expect(warningsAt(protocol, stage(0, 'label'))).toEqual([
+    expect(warningsAt(protocol, PAGE)).toEqual([
       {
         code: 'missing-translation',
-        path: stage(0, 'label'),
+        path: PAGE,
         locale: 'fr',
         isDefaultLocale: false,
         fallbackLocale: 'en',
@@ -738,14 +748,14 @@ describe('analyzeProtocolLocalization', () => {
 
   it('warns about a missing default-language translation', () => {
     const protocol = bilingual();
-    setAt(protocol, stage(0, 'label'), { fr: 'Langue' });
+    setAt(protocol, PAGE, { fr: 'Langue' });
     expect(ProtocolSchemaV9.safeParse(withFinishStage(protocol)).success).toBe(
       true,
     );
-    expect(warningsAt(protocol, stage(0, 'label'))).toEqual([
+    expect(warningsAt(protocol, PAGE)).toEqual([
       {
         code: 'missing-translation',
-        path: stage(0, 'label'),
+        path: PAGE,
         locale: 'en',
         isDefaultLocale: true,
         fallbackLocale: 'fr',
@@ -762,8 +772,8 @@ describe('analyzeProtocolLocalization', () => {
       locales: ['en', 'es', 'es-MX'],
     };
     const label = { en: 'Language', es: 'Idioma' };
-    setAt(protocol, stage(0, 'label'), label);
-    const warnings = warningsAt(protocol, stage(0, 'label'));
+    setAt(protocol, PAGE, label);
+    const warnings = warningsAt(protocol, PAGE);
     expect(warnings).toEqual([
       expect.objectContaining({ locale: 'es-MX', fallbackLocale: 'es' }),
     ]);
@@ -779,8 +789,8 @@ describe('analyzeProtocolLocalization', () => {
     ({ locales }) => {
       const protocol = completeProtocol();
       protocol.localization = { defaultLocale: 'en', locales };
-      setAt(protocol, stage(0, 'label'), { es: 'Idioma', fr: 'Langue' });
-      expect(warningsAt(protocol, stage(0, 'label'))).toEqual([
+      setAt(protocol, PAGE, { es: 'Idioma', fr: 'Langue' });
+      expect(warningsAt(protocol, PAGE)).toEqual([
         expect.objectContaining({ locale: 'en', fallbackLocale: 'es' }),
       ]);
     },
@@ -788,8 +798,8 @@ describe('analyzeProtocolLocalization', () => {
 
   it('reports nothing for a fully translated string', () => {
     const protocol = bilingual();
-    setAt(protocol, stage(0, 'label'), { en: 'Language', fr: 'Langue' });
-    expect(warningsAt(protocol, stage(0, 'label'))).toEqual([]);
+    setAt(protocol, PAGE, { en: 'Language', fr: 'Langue' });
+    expect(warningsAt(protocol, PAGE)).toEqual([]);
   });
 
   // A stored protocol holds only its own wording for a text Network Canvas

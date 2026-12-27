@@ -32,11 +32,11 @@ const COUNT = dynamicValueNameFor({
 
 const blockOf = (message: string): ContentLogic => {
   const [block] = readContentDocument(message).nodes;
-  if (block?.kind !== 'logic') throw new Error('Not a logic block');
+  if (block?.kind !== 'logic') throw new Error('Not a conditional section');
   return block.logic;
 };
 
-/** Each version of a logic block: its role, key and text. */
+/** Each version of a conditional section: its role, key and text. */
 const blockVersions = (message: string) =>
   logicVersions(blockOf(message)).map(({ role, key, content }) => [
     role,

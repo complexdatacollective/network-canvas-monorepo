@@ -29,7 +29,7 @@ const urlBySource = new Map(
   ]),
 );
 
-// The bundled URL of one of the Development protocol's assets, for AssetCard's
+// The bundled URL of one of the Development protocol's assets, for the resource card's
 // preview fallback (see bundled-asset-url.ts).
 export const getDevelopmentAssetUrl = (source: string): string | null =>
   urlBySource.get(source) ?? null;

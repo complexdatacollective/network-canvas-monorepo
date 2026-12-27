@@ -1,7 +1,11 @@
+import type { ProtocolValidationFailure } from '@codaco/protocol-builder/issues/ProtocolValidationFailedDetails';
+
 type InvalidProtocolDialogOpenEvent = {
   type: 'open';
   id: string;
-  errorMessage: string;
+  failure: ProtocolValidationFailure;
+  /** What went wrong, in English, for the researcher to copy. */
+  technicalDetails: string;
   onRevert: () => void;
   onReturnToStart: () => void;
   onClose: () => void;

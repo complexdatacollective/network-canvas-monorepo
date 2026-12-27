@@ -109,6 +109,36 @@ export const UnequalPanels: Story = {
 };
 
 /**
+ * A panel with nobody in it is hidden, and leaves no gap where it was: the
+ * open panel fills the whole column.
+ */
+export const HiddenPanelsLeaveNoGap: Story = {
+  render: () => (
+    <Panels>
+      <Panel title="Nobody" panelNumber={0} minimize>
+        {null}
+      </Panel>
+      <Panel title="in progress interview" panelNumber={1} testId="open-panel">
+        <FillerList count={12} />
+      </Panel>
+      <Panel title="Nobody either" panelNumber={2} minimize>
+        {null}
+      </Panel>
+    </Panels>
+  ),
+  play: async ({ canvasElement }) => {
+    const open = within(canvasElement).getByTestId('open-panel');
+    const column = open.parentElement!;
+    await waitFor(async () => {
+      const panel = open.getBoundingClientRect();
+      const { top, bottom } = column.getBoundingClientRect();
+      await expect(panel.top).toBeCloseTo(top, 0);
+      await expect(panel.bottom).toBeCloseTo(bottom, 0);
+    });
+  },
+};
+
+/**
  * Clicking a panel's title bar collapses it. The collapsed panel must shrink to
  * just its title bar — the whole title stays visible — rather than collapsing to
  * zero height and clipping the title behind `overflow-hidden`. Regression guard

@@ -11,14 +11,16 @@
     "./accessible-name-audit": "./src/accessible-name-audit.ts",
     "./announcements": "./src/announcements.ts",
     "./arabic-page-audit": "./src/arabic-page-audit.ts",
-    "./direction-audit": "./src/direction-audit.ts"
+    "./direction-audit": "./src/direction-audit.ts",
+    "./pending-translations": "./src/pending-translations.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --build --noEmit"
   },
   "dependencies": {
-    "@codaco/app-i18n": "workspace:^"
+    "@codaco/app-i18n": "workspace:^",
+    "@formatjs/icu-messageformat-parser": "catalog:"
   },
   "devDependencies": {
     "@codaco/tsconfig": "workspace:^",

@@ -111,9 +111,9 @@ function composerEntriesOf(
 /**
  * The form that a creating stage asks about each node it creates, read as the
  * interview's language reads it (`readAskedForm`). With `writes`, a field
- * inside a logic block that every interview shows is read as always shown
- * (`alwaysMissingOn`). A Network Composer asks the form of each node entry of
- * `nodeType` (of every entry, without one).
+ * inside a conditional section that every interview shows is read as always
+ * shown (`alwaysMissingOn`). A Network Composer asks the form of each node
+ * entry of `nodeType` (of every entry, without one).
  */
 function creationFormFields(
   stage: Stage,
@@ -159,9 +159,9 @@ function rosterMappedVariables(
 /**
  * The node variables that a creating stage draws on every node it creates,
  * as both the draw and the feasibility count read them. A field of its form
- * inside a logic block is answered only when the block shows it, so it is not
- * among them (`answerForm`). Nor is a variable that a rule ties to one of
- * them: the stage does not ask it, so it is absent, and its rules do not
+ * inside a conditional section is answered only when the section shows it, so
+ * it is not among them (`answerForm`). Nor is a variable that a rule ties to
+ * one of them: the stage does not ask it, so it is absent, and its rules do not
  * apply (`presentConstraints`).
  *
  * For a roster, these are the attributes of its mapping and its prompt's
@@ -302,8 +302,8 @@ function nodeWritesOnExisting(
         given: setOf(stage.prompts.map((prompt) => prompt.variable)),
       });
     case 'AlterForm': {
-      // A field inside a logic block is answered only where the block shows
-      // it, so it is not written onto every node (`answerForm`).
+      // A field inside a conditional section is answered only where the section
+      // shows it, so it is not written onto every node (`answerForm`).
       const asked = askedFieldsOf(
         readAskedForm(stage.form),
         alwaysMissingOn(writes, getSingleStageNodeType(stage)),
@@ -391,7 +391,7 @@ export function lastExistingAskerByType(
  * The node variables that a creating stage asks on each node it creates,
  * through a field of its form or its quick-add field (`StageWrite`): `always`,
  * those that it asks of every node, and `whenShown`, those that only a field
- * inside a logic block asks.
+ * inside a conditional section asks.
  *
  * A person added from a data file's panel is asked nothing, so on a stage
  * with such a panel no field is asked of every person. With `throughForm`,
@@ -586,8 +586,8 @@ type WriteScope =
 
 /**
  * What a stage writes onto entities that existed before it ran, for each
- * scope (`StageWrite`): the fields that its form asks, inside a logic block
- * or not, and the values that it gives without a form.
+ * scope (`StageWrite`): the fields that its form asks, inside a conditional
+ * section or not, and the values that it gives without a form.
  */
 function writesOnExisting(
   stage: Stage,
@@ -883,9 +883,9 @@ export function edgeAskersByType(
  * The variables that each of the stages after each one may ask on an entity
  * of a scope that exists by then, in interview order, read for the stage at
  * `index` of `stages`: one set for each form that asks on the scope, with its
- * fields inside a logic block. A value that a later stage gives without a form
- * is not among them: no rule is checked when it is written. Only the stages
- * of `reachable` are read: one that no route reaches writes nothing.
+ * fields inside a conditional section. A value that a later stage gives without
+ * a form is not among them: no rule is checked when it is written. Only the
+ * stages of `reachable` are read: one that no route reaches writes nothing.
  */
 export function writtenAfter(
   stages: readonly Stage[],
@@ -937,7 +937,7 @@ type VariablesByType = Map<string, ReadonlySet<string>>;
 
 /**
  * The variables of each node and edge type that no form of the protocol
- * asks, not even inside a logic block (`StageWrite`): those that only a
+ * asks, not even inside a conditional section (`StageWrite`): those that only a
  * prompt, a roster, a bin, a map, a highlight or a Tie Strength Census
  * gives, and those that no stage writes. The interview never checks their
  * rules, so the values that a stage gives them are given without their

@@ -99,8 +99,8 @@ export function BaseField({
       )}
     >
       {/*
-        Only `inline` fields query this element (see the `@min-md:`
-        utilities below), so only they make it a query container. Every other
+        Only `inline` fields query this element (see
+        `fieldLayoutClasses`), so only they make it a query container. Every other
         container-query consumer in the design system establishes its own
         container, so nothing else is scoped to this one.
 

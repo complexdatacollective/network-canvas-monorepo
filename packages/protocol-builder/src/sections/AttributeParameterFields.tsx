@@ -18,7 +18,7 @@ import RevealWhenChosen from '../form/RevealWhenChosen.tsx';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
@@ -30,17 +30,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export type AttributeParameterFieldsProps = Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   variableId: string | undefined;
   rowComponent: unknown;
   invented?: string;
   revealWhenChosenIn?: string;
-  /**
-   * How much room the section takes round the settings: `compact` inside a
-   * popover, such as the input control popup of a field in a form. Defaults
-   * to `default`.
-   */
-  density?: 'default' | 'compact';
 }>;
 
 export default function AttributeParameterFields({
@@ -49,7 +43,6 @@ export default function AttributeParameterFields({
   rowComponent,
   invented,
   revealWhenChosenIn,
-  density = 'default',
 }: AttributeParameterFieldsProps) {
   const intl = useAppIntl();
   const { readOnly } = useStageEditorForm();
@@ -108,7 +101,6 @@ export default function AttributeParameterFields({
   return (
     <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey={shape}>
       <Section
-        density={density}
         title={intl.formatMessage(variableParametersMessages.parametersLegend)}
         description={intl.formatMessage(
           variableParametersMessages.parametersHint,

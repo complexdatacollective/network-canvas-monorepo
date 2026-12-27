@@ -5,20 +5,25 @@ import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 
-import { getSortOrderOptionGetter } from '../../../fields/sortOrderOptions.ts';
+import SortRulesField from '../../../fields/SortRulesField.tsx';
 import {
+  emptyListMessage,
   makeMultiSelectValidation,
   type PropertyField,
 } from '../../../form/arrayFields/MultiSelect.tsx';
 import OptionalList from '../../../form/arrayFields/OptionalList.tsx';
+import { useStageValue } from '../../../form/stageFormHooks.ts';
 import BuilderSection, {
   type SectionCapability,
 } from '../../../sections/BuilderSection.tsx';
+import { useSortRules } from '../../../sections/prompts/useSortRules.ts';
+import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import {
   useColumnOptionGetter,
   useColumnSectionShell,
   useOrphanedColumns,
   useRosterColumns,
+  useUnmappedSortAttribute,
 } from './rosterColumns.ts';
 
 /** Where a roster stage records how its people are ordered. */
@@ -28,7 +33,7 @@ const SORTABLE_PROPERTIES = 'sortOptions.sortableProperties';
 export const sortOptionsMessages = defineMessages({
   title: {
     id: 'protocolBuilder.sortOptions.title',
-    defaultMessage: 'Roster sorting',
+    defaultMessage: 'Sort behavior',
     description:
       'Heading of the section deciding the order a roster’s people appear in and what a participant may reorder them by. A roster is a list of people imported from a data file.',
   },
@@ -86,13 +91,7 @@ export const sortOptionsMessages = defineMessages({
     id: 'protocolBuilder.sortOptions.attributeColumn',
     defaultMessage: 'Attribute',
     description:
-      'Heading of the column of either roster-order list holding which attribute of the data file a row is about.',
-  },
-  directionColumn: {
-    id: 'protocolBuilder.sortOptions.directionColumn',
-    defaultMessage: 'Direction',
-    description:
-      'Heading of the column of the starting-order rule holding whether the roster is sorted upwards or downwards by the chosen attribute.',
+      'Heading of the column of the list of sortable attributes that contains the attribute that a row is about.',
   },
   labelColumn: {
     id: 'protocolBuilder.sortOptions.labelColumn',
@@ -128,26 +127,16 @@ export const sortOptionsMessages = defineMessages({
 });
 
 /**
- * The columns of the two lists, in the reader's own language.
+ * The columns of the sortable attributes, in the reader's own language.
  *
  * Built from a formatter rather than kept as module constants, because a
  * `PropertyField` carries the words the researcher reads on the column heading
  * and in the empty cell beneath it.
  */
-const sortOrderColumns = (intl: IntlShape): PropertyField[] => [
-  {
-    fieldName: 'property',
-    label: intl.formatMessage(sortOptionsMessages.attributeColumn),
-  },
-  {
-    fieldName: 'direction',
-    label: intl.formatMessage(sortOptionsMessages.directionColumn),
-  },
-];
-
 const sortableColumns = (intl: IntlShape): PropertyField[] => [
   {
     fieldName: 'variable',
+    control: 'attribute',
     label: intl.formatMessage(sortOptionsMessages.attributeColumn),
   },
   {
@@ -176,21 +165,28 @@ const SORT_CAPABILITY: SectionCapability = {
  * needs neither — and switching it off destroys both, which is why the switch
  * asks first.
  *
- * The starting order is ONE rule. A roster is a flat list of people, and a
+ * The starting order is ONE rule, by an attribute that a column of the file is
+ * mapped to or by Existing order, which is the order of the rows
+ * in the file. A roster is a flat list of people, and a
  * second rule could only ever break ties inside the first, which is not a
  * thing a participant scanning a list can perceive.
  */
 export default function SortOptionsSection() {
   const intl = useAppIntl();
   const columns = useRosterColumns();
-
-  // Two lists, two columns holding attributes, so the same unmapped attribute
-  // can strand a row in either — each is asked about its own.
-  const orderOrphans = useOrphanedColumns(
-    'property',
-    SORT_ORDER,
-    columns.attributes,
-  );
+  const nodeTypes = useStageNodeTypes();
+  const rules = useStageValue(SORT_ORDER);
+  const { validation: orderValidation, ...order } = useSortRules({
+    site: 'dataFile',
+    nodeTypes,
+    typed: false,
+    rules: useMemo(() => (Array.isArray(rules) ? rules : []), [rules]),
+    provided: useMemo(
+      () => columns.attributes?.map(({ value }) => value),
+      [columns.attributes],
+    ),
+    attributeOf: useUnmappedSortAttribute(),
+  });
   const sortableOrphans = useOrphanedColumns(
     'variable',
     SORTABLE_PROPERTIES,
@@ -201,26 +197,13 @@ export default function SortOptionsSection() {
     columns.attributes,
     sortableOrphans.options,
   );
-  const orderOptions = useMemo(
-    () =>
-      getSortOrderOptionGetter(
-        [...(columns.attributes ?? []), ...orderOrphans.options],
-        intl,
-      ),
-    [columns.attributes, intl, orderOrphans.options],
-  );
 
   const shell = useColumnSectionShell(
     columns,
     sortOptionsMessages.description,
     sortOptionsMessages.waitingDescription,
   );
-  const orderProperties = useMemo(() => sortOrderColumns(intl), [intl]);
   const sortableProperties = useMemo(() => sortableColumns(intl), [intl]);
-  const orderValidation = useMemo(
-    () => makeMultiSelectValidation(orderProperties, orderOrphans.dangling),
-    [orderOrphans.dangling, orderProperties],
-  );
   const sortableValidation = useMemo(
     () =>
       makeMultiSelectValidation(sortableProperties, sortableOrphans.dangling),
@@ -233,27 +216,27 @@ export default function SortOptionsSection() {
       title={intl.formatMessage(sortOptionsMessages.title)}
       description={shell.description}
       disabled={shell.disabled}
-      // Not reset when another data file is chosen. See `CardDisplaySection`,
+      // Not reset when another data file is chosen. See `RosterCardProperties`,
       // which keeps its rows for the same reason.
       capability={SORT_CAPABILITY}
     >
       {/*
-        Both lists are `OptionalList`s, so deleting the last row of either
-        writes what the empty state on screen already says: a roster in the data
+        Deleting the last row of either list removes its key, which says
+        what the empty state on screen already says: a roster in the data
         file's own order, and a participant who cannot reorder it. An emptied
         `sortOrder` beside sortable attributes still keeps `sortOptions` — the
         researcher chose what participants may sort by, and only the starting
         order went — while emptying both leaves the capability absent, which is
         what the switch then reads on reopening.
       */}
-      <Field<typeof OptionalList>
+      <Field<typeof SortRulesField>
         name={SORT_ORDER}
         label={intl.formatMessage(sortOptionsMessages.orderLabel)}
         hint={intl.formatMessage(sortOptionsMessages.orderHint)}
-        component={OptionalList}
+        component={SortRulesField}
         addButtonLabel={intl.formatMessage(sortOptionsMessages.orderAddLabel)}
-        properties={orderProperties}
-        options={orderOptions}
+        emptyStateMessage={intl.formatMessage(emptyListMessage)}
+        {...order}
         maxItems={1}
         {...orderValidation}
       />

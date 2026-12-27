@@ -13,8 +13,70 @@
  */
 @import '@codaco/fresco-ui/styles.css';
 @import '@codaco/interview/styles.css';
+@import '@codaco/protocol-builder/styles.css';
+@import '@codaco/protocol-builder/summary/protocol-summary.css';
 /* The schema 8 interview Fresco bundles for protocols kept at schema 8. */
 @import 'fresco-schema-8/styles.css';
+
+@layer theme {
+  :root {
+    /* The second button color. The theme's own is almost the same purple as
+       --primary, so the two could not be told apart side by side. */
+    --secondary: var(--accent);
+    /* A draft of a protocol, wherever one is marked. Orange is for problems,
+       green for the live version, and blue for information. */
+    --draft: var(--accent);
+  }
+}
+
+@theme inline {
+  --color-draft: var(--draft);
+}
+
+@layer base {
+  :root {
+    /* What the navigation bar covers: the space above it, the bar, and a small
+       space below it. */
+    --top-bar-height: --spacing(20);
+    /* What the bars cover of a page of a protocol. It is declared here because
+       the walkthrough of a stage is drawn outside the page. */
+    --protocol-covered-top: calc(var(--top-bar-height) + 4rem);
+    --protocol-bar-height: 4rem;
+    --protocol-covered-bottom: calc(var(--protocol-bar-height) + 1rem);
+    /* What is between the end of a page and the bottom of the window. */
+    --protocol-below-page: 0px;
+
+    /* On a wide screen the editor of a protocol is in a frame below the
+       navigation bar. A page scrolls inside the frame, above the bottom bar,
+       where nothing covers it. The frame ends 1rem above the bottom of the
+       window. */
+    @variant tablet-landscape {
+      --protocol-covered-top: 0px;
+      --protocol-covered-bottom: 0px;
+      --protocol-below-page: calc(var(--protocol-bar-height) + 1rem);
+      --protocol-builder-page-height: calc(
+        100dvh - var(--top-bar-height) - 0.5rem - var(--protocol-below-page)
+      );
+    }
+  }
+
+  /* The cards on the pages are white on a pale tint. A line around each card
+     shows its edge, where a shadow alone leaves out the top. */
+  [data-protocol-workspace] {
+    @variant tablet-landscape {
+      --shadow-sm-base: 0 0 0 1px var(--outline), var(--shadow-base);
+      --shadow-md-base: 0 0 0 1px var(--outline), var(--shadow-base);
+    }
+  }
+}
+
+/* The summary of a protocol colors the page behind its sheets. In Fresco the
+   page keeps its color, which the area around the navigation bar also has. */
+@media screen {
+  :root.summary-view body {
+    background: var(--background);
+  }
+}
 
 /* Autodocs renders each story in a `.sbdocs-preview` wrapper that lives
    outside the canvas iframe, so the body rule above doesn't reach it.

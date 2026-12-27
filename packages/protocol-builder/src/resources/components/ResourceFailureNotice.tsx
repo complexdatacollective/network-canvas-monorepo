@@ -18,6 +18,8 @@ export type ResourceFailureNoticeProps = Readonly<{
    */
   retryLabel?: string;
   busy?: boolean;
+  /** `none` where the container already spaces its children with a gap. */
+  margin?: 'default' | 'none';
 }>;
 
 /**
@@ -39,6 +41,7 @@ export default function ResourceFailureNotice({
   onRetry,
   retryLabel,
   busy = false,
+  margin = 'default',
 }: ResourceFailureNoticeProps) {
   const intl = useAppIntl();
   // The interface's words, wherever the notice is drawn: a file that cannot
@@ -48,7 +51,11 @@ export default function ResourceFailureNotice({
   const message = formatMessageError(failure.message, intl) ?? failure.message;
 
   return (
-    <Alert {...interfaceLanguage} variant="destructive" className="my-2">
+    <Alert
+      {...interfaceLanguage}
+      variant="destructive"
+      className={margin === 'none' ? 'my-0' : 'my-2'}
+    >
       <div className="flex flex-wrap items-center gap-3">
         <AlertDescription>{message}</AlertDescription>
         {canRetry && (

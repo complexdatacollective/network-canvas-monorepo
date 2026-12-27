@@ -32,10 +32,8 @@ vi.mock('~/hooks/useProtocolNavGuard', () => ({
   isProtocolPath: (path: string) => path.startsWith('/protocol'),
   promptLeaveEditor: mocks.promptLeaveEditor,
 }));
-vi.mock('~/components/StageEditor/stageDraftBeacon', () => ({
-  readStageDraft: () => ({ dirty: false }),
-}));
-vi.mock('~/components/DialogForm/nestedDraftRegistry', () => ({
+vi.mock('~/protocolBuilder/editorDrafts', () => ({
+  openStage: { getSnapshot: () => ({ dirty: false }) },
   hasDirtyNestedDraft: () => false,
 }));
 vi.mock('~/utils/legacyArchitect', async (importOriginal) => ({

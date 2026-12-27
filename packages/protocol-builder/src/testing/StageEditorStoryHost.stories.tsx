@@ -5,10 +5,13 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import {
   blockChromeProblems,
   CHROME_BLOCK_SELECTOR,
+  handleOfPointedSection,
   pointAtBlock,
   settledAt,
+  tabOfPointedBlock,
 } from '@codaco/fresco-ui/storybook-support/blockChrome';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   dynamicValueNameFor,
   fieldBlockMarkdown,
@@ -26,7 +29,6 @@ import {
   loadFixtureStage,
 } from './protocolFixture.ts';
 import { StageEditorStoryHost } from './StageEditorStoryHost.tsx';
-import { testId } from './testId.ts';
 
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 
@@ -90,9 +92,7 @@ export const Editing: Story = {
     const committed = canvas.getByRole('region', {
       name: 'What the host was asked to commit',
     });
-    await expect(committed).toHaveTextContent(
-      '"label": { "en-US": "Welcome screen" }',
-    );
+    await expect(committed).toHaveTextContent('"label": "Welcome screen"');
     // A stage with a long line makes this box scroll sideways, and the end of
     // that line is only reachable by scrolling it. So it has to take focus: a
     // reader who cannot use a pointer has no other way there.
@@ -124,7 +124,7 @@ export const Spectating: Story = {
     // when the host does not say who, and this host does.
     await expect(
       await canvas.findByText(
-        'Robin is editing this stage, so you can read it but not change it.',
+        'Robin is editing this protocol, so you can read this stage but not change it.',
       ),
     ).toBeInTheDocument();
 
@@ -169,10 +169,9 @@ export const Spectating: Story = {
  * editor that reloaded the stage from the protocol on every revision would
  * pass the first half and silently discard an afternoon's work.
  *
- * The revision renames the attribute as well. The attribute's pill, at the
- * top of the field's box, shows the new name, and
- * what proves the rename was not echoed back into this researcher's edit is
- * the save at the end.
+ * The revision renames the attribute as well. The attribute's pill, in
+ * the field's tab, shows the new name, and what proves the rename was not
+ * echoed back into this researcher's edit is the save at the end.
  *
  * The revision is a codebook one rather than a change to this stage, because a
  * collaborator cannot revise a stage this editor holds the lock on: that is
@@ -213,22 +212,25 @@ export const ACollaboratorRevisesTheCodebook: Story = {
     });
     const form = await canvas.findByRole('textbox', { name: 'Form content' });
 
-    // A field's attribute is named on its pill, inside its box, at its top.
-    const fieldActions = () =>
-      waitFor(() => {
-        const row = form.querySelector<HTMLElement>(
-          '[data-field-id] [data-field-attribute]',
-        );
-        if (row === null) throw new Error('The field shows no attribute.');
-        return row;
+    // A field's attribute is named in its tab, which the pointer over the
+    // field shows.
+    const fieldTab = () => {
+      const field = form.querySelector<HTMLElement>('[data-field-id]');
+      if (field === null) throw new Error('The form has no field.');
+      pointAtBlock(field);
+      return waitFor(() => {
+        const tab = field.querySelector<HTMLElement>('[data-block-tab]');
+        if (tab === null) throw new Error('The field shows no tab.');
+        return tab;
       });
+    };
 
     await waitFor(async () => {
       await expect(
         form.querySelector('[data-field-control] input'),
       ).not.toBeNull();
     });
-    await expect(await fieldActions()).toHaveTextContent('ego_name');
+    await expect(await fieldTab()).toHaveTextContent('ego_name');
 
     // The researcher's draft: typed, not saved. Nothing has been committed, so
     // the only place this value exists is the open edit.
@@ -242,13 +244,13 @@ export const ACollaboratorRevisesTheCodebook: Story = {
     );
 
     // Their change, on screen, without this editor having asked for it: the
-    // new control at once, and the new name on the attribute's pill.
+    // new control at once, and the new name in the field's tab.
     await waitFor(async () => {
       await expect(
         form.querySelector('[data-field-control] textarea'),
       ).not.toBeNull();
     });
-    await expect(await fieldActions()).toHaveTextContent('given_name');
+    await expect(await fieldTab()).toHaveTextContent('given_name');
 
     // And the draft is still the researcher's. Read after the revision landed
     // rather than before, which is the whole point: a re-read of the stage
@@ -306,10 +308,10 @@ const CHROME_SQUARE = `<svg xmlns="http://www.w3.org/2000/svg" width="400" heigh
 
 /**
  * Every kind of block that shows a tab, among a heading and paragraphs: a
- * field at the top level and one in a branch of a logic block, the logic
- * block, audio as the last block of the branch, a picture with its corner
- * at full size and small, a video, a file that the protocol does not have,
- * and audio as the last block of the form.
+ * field at the top level and one in a case of a conditional section, audio as
+ * the last block of the case, a picture with its corner at full size and
+ * small, a video, a file that the protocol does not have, and audio as the
+ * last block of the form; and the section, which shows only its handle.
  */
 const CHROME_FORM = {
   type: 'AlterForm' as const,
@@ -349,9 +351,10 @@ const CHROME_FORM = {
 /**
  * No block's tab, shelf, handle or picture corner covers what the form
  * shows: another block's line, the block's own question, file or heading,
- * or the edge of the branch or the text that the block is in. Each block
- * is pointed at, and then has its settings opened where it has any. Audio
- * at the end of a branch or of the form has its tab moved up beside it.
+ * or the edge of the case or the text that the block is in. Each block
+ * is pointed at, and then has its settings opened in its shelf, where it has
+ * any. Audio at the end of a case or of the form has its tab moved up
+ * beside it.
  */
 export const BlockChromeNeverCoversContent: Story = {
   args: {
@@ -398,9 +401,15 @@ export const BlockChromeNeverCoversContent: Story = {
       const found = [
         ...editor.querySelectorAll<HTMLElement>(CHROME_BLOCK_SELECTOR),
       ];
-      expect(found).toHaveLength(9);
+      expect(found).toHaveLength(8);
       return found;
     });
+    const section = editor.querySelector<HTMLElement>(
+      '[data-conditional-section-view]',
+    );
+    if (section === null) throw new Error('No conditional section');
+    await handleOfPointedSection(editor, section);
+    await expect(blockChromeProblems(editor, section).problems).toEqual([]);
     const host = editor.closest('[data-block-frames-host]');
     if (host === null) throw new Error('No frames');
     const checked: string[] = [];
@@ -415,38 +424,31 @@ export const BlockChromeNeverCoversContent: Story = {
     };
     for (const block of blocks) {
       block.scrollIntoView({ block: 'center' });
-      pointAtBlock(block);
-      const tab = await waitFor(() => {
-        const shown = host.querySelectorAll<HTMLElement>('[data-block-tab]');
-        expect(shown).toHaveLength(1);
-        const [only] = shown;
-        if (only === undefined || !block.contains(only)) {
-          throw new Error('The tab is another block’s');
-        }
-        return only;
-      });
-      await settledAt(tab);
+      await tabOfPointedBlock(host, block);
       await check(block, 'pointed at');
+      const tab = await tabOfPointedBlock(host, block);
       const settings = tab.querySelector<HTMLElement>('[data-block-action]');
       if (settings === null) continue;
       await userEvent.click(settings);
-      const shelf = await waitFor(() => {
+      const opened = await waitFor(() => {
         const found = block.querySelector('[data-block-shelf]');
-        if (found === null) throw new Error('No shelf');
+        if (found === null) throw new Error('No settings');
         return found;
       });
-      await settledAt(shelf);
+      await settledAt(opened);
       await settledAt(tab);
       await check(block, 'settings open');
       await userEvent.keyboard('{Escape}');
-      await waitFor(() =>
-        expect(block.querySelector('[data-block-shelf]')).toBeNull(),
-      );
+      await waitFor(() => expect(opened).not.toBeInTheDocument());
       editor.focus();
+      // The selection that comes back can show or hide a field's empty hint,
+      // which moves the blocks after it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settledAt(editor);
     }
-    // Every block pointed at, and the eight that have settings opened too:
+    // Every block pointed at, and the seven that have settings opened too:
     // the file that the protocol does not have has none.
-    await expect(checked).toHaveLength(blocks.length + 8);
+    await expect(checked).toHaveLength(blocks.length + 7);
     await expect(measured.chrome).toBeGreaterThan(0);
     await expect(measured.own).toBeGreaterThan(0);
     await expect(measured.others).toBeGreaterThan(0);

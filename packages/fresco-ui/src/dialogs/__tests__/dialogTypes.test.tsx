@@ -220,9 +220,6 @@ describe('Dialog button actions', () => {
         type: 'acknowledge',
         title: 'Acknowledge Test',
         description: 'Click OK to continue',
-        actions: {
-          primary: { label: 'OK', value: true },
-        },
       });
       setLastResult(result);
       onResult(result);

@@ -101,7 +101,7 @@ const stageFor = (kind: Kind) => {
       return {
         id: 'stage',
         type: 'AlterForm',
-        label: { en: 'Form' },
+        label: 'Form',
         subject: { entity: 'node', types: [PERSON_TYPE] },
         form,
       };
@@ -109,7 +109,7 @@ const stageFor = (kind: Kind) => {
       return {
         id: 'stage',
         type: 'AlterEdgeForm',
-        label: { en: 'Form' },
+        label: 'Form',
         subject: { entity: 'edge', type: FRIEND_TYPE },
         form,
       };
@@ -117,7 +117,7 @@ const stageFor = (kind: Kind) => {
       return {
         id: 'stage',
         type: 'EgoForm',
-        label: { en: 'Form' },
+        label: 'Form',
         form: formOf(fields, { before: '# About you' }),
       };
     default: {

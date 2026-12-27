@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, Ref } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const openFileDialogMock = vi.hoisted(() => vi.fn());
@@ -33,12 +33,23 @@ type NewProtocolDialogProps = { open: boolean; initialName?: string };
 const openNameDialog = vi.hoisted(() => ({
   current: undefined as NewProtocolDialogProps | undefined,
 }));
-vi.mock('~/components/NewProtocolDialog', () => ({
+vi.mock('@codaco/protocol-builder/protocolFile/NewProtocolDialog', () => ({
   default: (props: NewProtocolDialogProps) => {
     if (props.open) openNameDialog.current = props;
     return null;
   },
 }));
+
+// Feedback, the only control in the toolbar here, reports to analytics.
+vi.mock('~/components/ProjectNav/FeedbackAction', async () => {
+  const { defineToolbarChild } =
+    await import('@codaco/fresco-ui/SegmentedToolbar');
+  return {
+    default: defineToolbarChild(
+      (_props: { ref?: Ref<HTMLButtonElement> }) => null,
+    ),
+  };
+});
 
 // The items are `NavLink`s, which need the navigation menu around them.
 vi.mock('~/components/ProjectNav/NavShell', async () => {
@@ -140,6 +151,7 @@ vi.mock('../ProtocolLoadingOverlay', () => ({
   default: ({ open }: { open: boolean }) =>
     open ? <div data-testid="protocol-loading-overlay" /> : null,
 }));
+import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import type { BundledTemplate } from '~/templates';
 import { sampleProtocol } from '~/templates/sample-protocol';
 
@@ -149,7 +161,7 @@ describe('<Home />', () => {
   it('asks for a name before a template or the Sample Protocol opens', async () => {
     const { openBundledTemplate } =
       await import('~/ducks/modules/userActions/userActions');
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     const template: BundledTemplate = {
       id: 'care',
@@ -173,7 +185,7 @@ describe('<Home />', () => {
 
   it('opens the file picker from the panel', () => {
     openFileDialogMock.mockReset();
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
     act(() => {
       libraryProps.current?.onOpenFile();
     });
@@ -202,7 +214,7 @@ describe('<Home />', () => {
       },
     );
 
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     await act(async () => {
       dropzoneRef.onDrop?.([new File(['{}'], 'protocol.netcanvas')], []);
@@ -223,7 +235,7 @@ describe('<Home />', () => {
     vi.mocked(openLocalNetcanvas).mockClear();
     dispatchMock.mockReset();
 
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     // The shape react-dropzone (>= 19) reports for a two-file drop with
     // `multiple: false`: the first file accepted, the surplus rejected.
@@ -260,7 +272,7 @@ describe('<Home />', () => {
         }),
     );
 
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     await act(async () => {
       dropzoneRef.onDrop?.([new File(['{}'], 'protocol.netcanvas')], []);
@@ -281,7 +293,7 @@ describe('<Home />', () => {
     dispatchMock.mockReturnValue({
       unwrap: () => Promise.resolve({ status: 'migration-required' }),
     });
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     const drop = async () =>
       act(async () => {
@@ -323,7 +335,7 @@ describe('<Home />', () => {
           resolveDialog = resolve;
         }),
     );
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
     const finalFocus = () => null;
 
     await act(async () => {
@@ -344,7 +356,7 @@ describe('<Home />', () => {
   it('opens an Architect 8 protocol in Architect 8 from its menu', async () => {
     bundledLegacyArchitect.current = { version: '8.5.0', path: '/v8/' };
     goToLegacyArchitectMock.mockReset();
-    render(<Home />);
+    render(<Home />, { wrapper: ActionToolbarProvider });
 
     await act(async () => {
       libraryProps.current?.onOpenInLegacyArchitect('legacy-1');

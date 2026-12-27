@@ -29,7 +29,7 @@ export default function SettingsCard({
       id={id}
       data-testid={id ? `${id}-card` : undefined}
       className={cx(
-        'w-full max-w-3xl scroll-mt-32',
+        'w-full max-w-3xl scroll-mt-6',
         controlArea && 'tablet-landscape:gap-10 flex gap-6',
         className,
         variant === 'destructive' && 'border-destructive border',
@@ -77,7 +77,7 @@ export function SettingsCardSkeleton({
     return (
       <Surface
         className={cx(
-          'w-3xl max-w-3xl scroll-mt-32',
+          'w-3xl max-w-3xl scroll-mt-6',
           'tablet-landscape:gap-10 flex gap-6',
           className,
           'tablet-landscape:flex-row flex-col rounded',
@@ -100,7 +100,7 @@ export function SettingsCardSkeleton({
   return (
     <Surface
       className={cx(
-        'w-3xl max-w-3xl scroll-mt-32',
+        'w-3xl max-w-3xl scroll-mt-6',
         className,
         'tablet-landscape:flex-row flex-col rounded',
       )}

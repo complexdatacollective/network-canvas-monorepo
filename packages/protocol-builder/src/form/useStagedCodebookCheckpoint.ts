@@ -5,6 +5,7 @@ import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider
 
 import { STAGED_CODEBOOK_PATH } from '../stageDocument.ts';
 import { StagedCodebookContext } from '../state/stagedCodebook.ts';
+import { useStageHistory } from './StageHistoryProvider.tsx';
 
 /**
  * The open stage editor's codebook changes as they stood when a dialog
@@ -29,6 +30,7 @@ export function useStagedCodebookCheckpoint(
 ): (keep: boolean) => void {
   const stage = useContext(StagedCodebookContext);
   const dialogStore = useContext(FormStoreContext);
+  const history = useStageHistory();
   const kept = useRef(false);
 
   useEffect(() => {
@@ -52,6 +54,12 @@ export function useStagedCodebookCheckpoint(
       if (!kept.current) stage.restore(taken);
     };
   }, [dialogStore, open, stage]);
+
+  // Everything done in the dialog, a dialog over it included, is one step for
+  // the stage's Undo, taken as the dialog closes: after the effect above has
+  // taken back the changes of a cancelled one, as effects are cleaned up in the
+  // order they were declared.
+  useEffect(() => (open ? history?.hold() : undefined), [history, open]);
 
   return useCallback((keep: boolean) => {
     kept.current = keep;

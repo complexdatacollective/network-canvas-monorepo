@@ -370,6 +370,22 @@ describe('a line break beside a block', () => {
     expect(roundTrip(written)).toBe(written);
   });
 
+  it('is kept as a blank line where the researcher left one', () => {
+    const document: RichTextContent = {
+      type: 'doc',
+      content: [
+        paragraph('One'),
+        paragraph(),
+        blockNode({ description: 'A' }),
+        paragraph(),
+        paragraph('Two'),
+      ],
+    };
+    const written = write(document);
+    expect(written).toBe('One\n\n&nbsp;\n\n![A](asset:a1)\n\n&nbsp;\n\nTwo');
+    expect(read(written)).toEqual(document);
+  });
+
   it('inside a paragraph is kept', () => {
     expect(settles('One  \nTwo\n\n![A](asset:a1)')).toBe(
       'One  \nTwo\n\n![A](asset:a1)',

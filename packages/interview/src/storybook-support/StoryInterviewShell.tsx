@@ -154,10 +154,8 @@ function buildPayload(
 
 const StoryInterviewShell = (props: {
   rawPayload: string;
-  hideNavigation?: boolean;
   allowStageNavigation?: boolean;
-  /** Set for capture stories so dev-only UI (e.g. FamilyPedigree's
-   * Dump/Load buttons) never appears in screenshots. */
+  /** Turns on the store's logging and Redux DevTools. Defaults to true. */
   isDevelopment?: boolean;
   /** Adds an Exit button to the navigation when provided, so
    * stories can demonstrate the exit-confirmation flow. */
@@ -231,7 +229,6 @@ const StoryInterviewShell = (props: {
       flags={{ isDevelopment: props.isDevelopment ?? true }}
       analytics={{ installationId: 'storybook', hostApp: 'storybook' }}
       disableAnalytics={true}
-      hideNavigation={props.hideNavigation}
       allowStageNavigation={props.allowStageNavigation}
       allowUserScaling={props.allowUserScaling}
       onExit={props.onExit}

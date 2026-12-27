@@ -34,7 +34,7 @@ const finish = (id = 'finish', outcome = 'completed') => ({
   id: testId(id),
   type: 'FinishSession',
   mode: 'confirmation',
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# All done\n\nPress Finish to end the interview.' },
   finishedContent: { en: '# Finished\n\nThank you.' },
   ...englishSettings('en'),
@@ -56,7 +56,7 @@ const englishSettings = (locale: string) => ({
 const information = (id: string) => ({
   id: testId(id),
   type: 'Information',
-  label: { en: id },
+  label: id,
   content: { en: `# ${id}\n\nText` },
 });
 
@@ -235,7 +235,7 @@ describe('v8 to v9 migration', () => {
       id: expect.any(String),
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { [defaultLocale]: DEFAULT_FINISH_SESSION_TEXT.en.label },
+      label: DEFAULT_FINISH_SESSION_TEXT.en.label,
       content: { [defaultLocale]: DEFAULT_FINISH_SESSION_TEXT.en.content },
       finishedContent: {
         [defaultLocale]: DEFAULT_FINISH_SESSION_TEXT.en.finishedContent,
@@ -351,7 +351,7 @@ describe('supplied finish text', () => {
       id: testId('end'),
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { en: DEFAULT_FINISH_SESSION_TEXT.en.label },
+      label: DEFAULT_FINISH_SESSION_TEXT.en.label,
       content: { en: DEFAULT_FINISH_SESSION_TEXT.en.content },
       finishedContent: { en: DEFAULT_FINISH_SESSION_TEXT.en.finishedContent },
       // The settings Network Canvas words are not held: the interview shows them.
@@ -369,7 +369,7 @@ describe('supplied finish text', () => {
       id: testId('end'),
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { es: DEFAULT_FINISH_SESSION_TEXT.es.label },
+      label: DEFAULT_FINISH_SESSION_TEXT.es.label,
       content: { es: DEFAULT_FINISH_SESSION_TEXT.es.content },
       finishedContent: { es: DEFAULT_FINISH_SESSION_TEXT.es.finishedContent },
       outcome: 'completed',
@@ -416,7 +416,6 @@ describe('supplied finish text', () => {
     it('fills in the new language', () => {
       expect(afterChange(stage, addingFrench)).toEqual({
         ...stage,
-        label: { ...stage.label, fr: DEFAULT_FINISH_SESSION_TEXT.fr.label },
         content: {
           ...stage.content,
           fr: DEFAULT_FINISH_SESSION_TEXT.fr.content,
@@ -456,13 +455,12 @@ describe('supplied finish text', () => {
     it('fills in the new language even where the researcher has changed the text, and renamed the stage, in the default language', () => {
       const edited = {
         ...stage,
-        label: { en: 'End' },
+        label: 'End',
         content: { en: 'Thanks for taking part.' },
         finishedContent: { en: 'All done.' },
       };
       expect(afterChange(edited, addingFrench)).toEqual({
         ...edited,
-        label: { en: 'End', fr: DEFAULT_FINISH_SESSION_TEXT.fr.label },
         content: {
           en: 'Thanks for taking part.',
           fr: DEFAULT_FINISH_SESSION_TEXT.fr.content,
@@ -532,10 +530,9 @@ describe('supplied finish text', () => {
       renamed: { en: 'de' },
     };
 
-    it('gives the corrected language its own supplied text', () => {
+    it('gives the corrected language its own supplied text, and keeps the stage’s name', () => {
       expect(afterChange(stage, correctedToGerman)).toEqual({
         ...stage,
-        label: { de: DEFAULT_FINISH_SESSION_TEXT.de.label },
         content: { de: DEFAULT_FINISH_SESSION_TEXT.de.content },
         finishedContent: { de: DEFAULT_FINISH_SESSION_TEXT.de.finishedContent },
       });
@@ -548,7 +545,7 @@ describe('supplied finish text', () => {
           after: { defaultLocale: 'ja', locales: ['ja'] },
           renamed: { en: 'ja' },
         }),
-      ).toEqual({ ...stage, label: {}, content: {}, finishedContent: {} });
+      ).toEqual({ ...stage, content: {}, finishedContent: {} });
     });
   });
 });
@@ -572,7 +569,7 @@ describe('closing text missing in the default language', () => {
 
   // Network Canvas has no wording in this language, so the settings are
   // left for the researcher to write (see the built-in wording problems).
-  it('creates the stage with no text, rather than text in another language', () => {
+  it('creates the stage with no name or text, rather than text in another language', () => {
     expect(
       createDefaultFinishSessionStage({
         id: testId('end'),
@@ -582,7 +579,7 @@ describe('closing text missing in the default language', () => {
       id: testId('end'),
       type: 'FinishSession',
       mode: 'confirmation',
-      label: {},
+      label: '',
       content: {},
       finishedContent: {},
       outcome: 'completed',
@@ -728,7 +725,7 @@ describe('closing text missing in the default language', () => {
     ).toBe(true);
   });
 
-  it.each(['label', 'content', 'finishedContent'] as const)(
+  it.each(['content', 'finishedContent'] as const)(
     'refuses a blank %s translation in any language, not only the default',
     (field) => {
       const localization = { defaultLocale: 'en', locales: ['en', 'fr'] };

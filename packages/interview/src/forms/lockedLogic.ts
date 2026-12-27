@@ -1,28 +1,28 @@
 import type { FormDocumentReading } from '@codaco/network-query';
 import {
-  attributesReadByFunction,
+  attributesReadBy,
   type Conditions,
   type ContentLogic,
   type ContentNode,
   type ContentNodes,
+  dynamicValueNameFor,
   fieldIdsIn,
   type Functions,
   type Logic,
   logicReads,
   logicVersions,
-  parseDynamicValueName,
-  type Variable,
+  type ResolvedSubject,
+  type ValuesCodebook,
 } from '@codaco/protocol-validation';
-import { readOwnProperty } from '@codaco/shared-consts';
 
 /**
- * What a form's logic is read with: the role of the entity that the form
- * describes, the variables of its entity type, and the conditions and
+ * What a form's logic is read with: what the form describes (the participant,
+ * or a node or edge of one type), the codebook, and the conditions and
  * functions of the stage that the form is on.
  */
 export type FormLogicPlace = Readonly<{
-  role: 'ego' | 'node' | 'edge';
-  variables: Readonly<Record<string, Variable>>;
+  subject: ResolvedSubject;
+  codebook: ValuesCodebook | undefined;
   conditions?: Conditions | undefined;
   functions?: Functions | undefined;
 }>;
@@ -33,12 +33,12 @@ export type FormLogicPlace = Readonly<{
  */
 export type SettledFormDocument = Readonly<{
   /**
-   * The document, with each logic block that cannot be decided showing every
+   * The document, with each conditional section that cannot be decided showing every
    * one of its versions.
    */
   reading: FormDocumentReading;
   /**
-   * The ids of the fields inside a logic block that cannot be decided, at
+   * The ids of the fields inside a conditional section that cannot be decided, at
    * any depth and in any of its versions. Each is a locked question.
    */
   undecided: ReadonlySet<string>;
@@ -47,71 +47,42 @@ export type SettledFormDocument = Readonly<{
 const NO_FIELDS: ReadonlySet<string> = new Set();
 
 /**
- * The variables of the form's entity that `logic` chooses by: those that
- * the rules of its conditions compare, those that the functions those rules
- * compare read (`attributesReadByFunction`), and the attribute whose answers
- * or number it reads, directly or through a function. An edge rule about a
- * node asks about the node's edges, not its answers, so it reads none.
+ * The variables of the form's entity that `logic` chooses by: every attribute
+ * of it that the conditions and values of the logic depend on, through
+ * functions, dynamic attributes and other conditions at any depth
+ * (`attributesReadBy`), including one of which only the presence is tested. An
+ * edge rule about a node asks about the node's edges, not its answers, so it
+ * reads none.
  */
 const variablesReadBy = (
   logic: ContentLogic,
-  place: FormLogicPlace,
+  { subject, codebook, conditions, functions }: FormLogicPlace,
 ): ReadonlySet<string> => {
-  const read = new Set<string>();
-  const functions = place.functions ?? {};
-  const variablesFor = (role: string) =>
-    role === place.role ? [place.variables] : [];
-  const readFunction = (functionId: string) => {
-    for (const attribute of attributesReadByFunction(
-      functionId,
-      functions,
-      variablesFor,
-    )) {
-      if (attribute.role === place.role) read.add(attribute.variableId);
-    }
-  };
-  const readConditions = new Set<string>();
-  const readCondition = (conditionId: string) => {
-    if (readConditions.has(conditionId)) return;
-    readConditions.add(conditionId);
-    const condition =
-      place.conditions === undefined
-        ? undefined
-        : readOwnProperty(place.conditions, conditionId);
-    if (condition === undefined) return;
-    for (const rule of condition.rules) {
-      if (rule.type === 'function') {
-        readFunction(rule.options.function);
-        continue;
-      }
-      if (rule.type === 'participant') continue;
-      const attribute =
-        'attribute' in rule.options ? rule.options.attribute : undefined;
-      if (typeof attribute !== 'string') continue;
-      const about =
-        rule.type === 'ego'
-          ? 'ego'
-          : rule.type === 'edge'
-            ? condition.about === 'edge'
-              ? 'edge'
-              : undefined
-            : condition.about;
-      if (about === place.role) read.add(attribute);
-    }
-  };
+  const role = subject.entity;
+  const place = {
+    kind: 'stage',
+    conditions,
+    functions,
+    // Only what is read of the form's own entity is kept below, so only its
+    // type decides anything.
+    typesOf: (asked: string) =>
+      subject.entity !== 'ego' && asked === role ? [subject.type] : undefined,
+  } as const;
   const { conditionIds, values } = logicReads(logic);
-  conditionIds.forEach(readCondition);
-  for (const { name } of values) {
-    const parsed = parseDynamicValueName(name);
-    if (parsed?.kind === 'attribute' && parsed.role === place.role) {
-      read.add(parsed.variableId);
-    } else if (parsed?.kind === 'function') {
-      readFunction(parsed.id);
-    } else if (parsed?.kind === 'condition') {
-      readCondition(parsed.conditionId);
-    }
-  }
-  return read;
+  const names = [
+    ...conditionIds.map((conditionId) =>
+      dynamicValueNameFor({ kind: 'condition', conditionId }),
+    ),
+    ...values.map(({ name }) => name),
+  ];
+  return new Set(
+    attributesReadBy(
+      names.map((name) => ({ name, place })),
+      codebook,
+    )
+      .filter((read) => read.role === role)
+      .map(({ variableId }) => variableId),
+  );
 };
 
 /** `logic` with the content of each of its versions replaced by `map`'s. */
@@ -158,8 +129,9 @@ const mapVersions = <T>(logic: Logic<T>, map: (content: T) => T): Logic<T> => {
  *
  * Logic that reads a locked answer cannot be decided: the answer may be
  * anything, and the form leaves it out. So nothing that such logic shows or
- * hides may change. A logic block that reads a locked answer, through its
- * conditions, the functions they compare or the value it chooses by, even
+ * hides may change. A conditional section that reads a locked answer, through its
+ * conditions, the functions and dynamic attributes they compare, or the value
+ * it chooses by, even
  * beside answers that are not locked, shows every one of its versions, and
  * every field inside it, at any depth and in any version, is a locked
  * question (`undecided`): shown as a locked answer, never checked, and never

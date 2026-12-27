@@ -7,7 +7,6 @@ import type {
 } from '../../localization/localeTag.ts';
 import { isDirectedEdgeTypeInRawCodebook } from '../../utils/edgeTypeRules.ts';
 import type { ContextualBinding } from './contextual-values.ts';
-import { isDefaultNodeLabel } from './dynamic-attributes.ts';
 import {
   BUTTONS_INTERFACE_TEXT,
   CATEGORICAL_BIN_INTERFACE_TEXT,
@@ -452,18 +451,8 @@ const showsAFile = (stage: Readonly<Record<string, unknown>>) =>
   );
 
 /**
- * Whether a node type of the protocol uses the default Label, whose wording
- * is Network Canvas's (`defaultNodeLabel`, see `default-node-label.ts`).
- */
-const showsDefaultNodeLabel = (protocol: ProtocolDocument): boolean => {
-  const codebook = isRecord(protocol.codebook) ? protocol.codebook : {};
-  return recordsIn(codebook.node).some(isDefaultNodeLabel);
-};
-
-/**
  * Which messages the protocol shows: the errors any interview may show, the
- * default Label where a node type uses it, the notice
- * that a file could not be shown on an Information stage that shows one, and
+ * notice that a file could not be shown on an Information stage that shows one, and
  * the loading notice and the external data error on a stage that loads
  * people from a file.
  */
@@ -471,7 +460,6 @@ const messagesUsed = (protocol: ProtocolDocument): ReadonlySet<string> =>
   new Set([
     'stageError',
     'error',
-    ...(showsDefaultNodeLabel(protocol) ? ['defaultNodeLabel'] : []),
     ...(hasStage(protocol, showsAFile) ? ['itemUnavailable'] : []),
     ...(hasStage(protocol, showsExternalData)
       ? ['loading', 'externalDataError']

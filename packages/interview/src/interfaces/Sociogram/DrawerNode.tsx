@@ -48,6 +48,11 @@ function DraggableDrawerNode({
       nodeId={nodeId}
       type={node.type}
       {...dragProps}
+      // A layout animation clears the inline `visibility` that hides a person
+      // who is being dragged or has just been placed, so a class hides them too.
+      className={
+        dragProps.style?.visibility === 'hidden' ? 'invisible!' : undefined
+      }
       size="sm"
       selected={selected}
     />

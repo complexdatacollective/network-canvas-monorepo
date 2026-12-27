@@ -1,23 +1,25 @@
-import { Pencil, Trash2 } from 'lucide-react';
-import { createContext, useContext, useId, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { IconButton } from '@codaco/fresco-ui/Button';
-import ArrayField, {
+import {
   ArrayFieldDragHandle,
   stripManagedProperties,
-  type ArrayFieldDensity,
   type ArrayFieldEditorProps,
   type ArrayFieldItemProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { Codebook } from '@codaco/protocol-validation';
 
-import { shapeAssetIds } from '../codebook/customShapes.ts';
-import NodeShapeSvgs from '../codebook/NodeShapeSvgs.tsx';
 import { rowTemplate } from '../form/rowDialog.tsx';
 import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
-import { unmappedRuleProblem } from './dataFileRuleAttributes.ts';
+import JoinedList from './JoinedList.tsx';
 import type { RuleDraft } from './rule.ts';
 import type { RuleTargetType } from './ruleCodebook.ts';
 import {
@@ -26,8 +28,10 @@ import {
   useFunctionRules,
 } from './ruleCodebookSource.ts';
 import { describeRule, duplicateRuleIds } from './ruleDescription.ts';
-import RuleEditorDialog, { type RuleTypeOption } from './RuleEditorDialog.tsx';
-import RulePreview from './RulePreview.tsx';
+import RuleEditorDialog from './RuleEditorDialog.tsx';
+import type { RuleTypeOption } from './ruleMessages.ts';
+import RuleRow from './RuleRow.tsx';
+import { ruleProblems, type RuleSetJoin } from './ruleSet.ts';
 
 const messages = defineMessages({
   emptyState: {
@@ -65,10 +69,12 @@ const asRule = (item: Record<string, unknown> | undefined): RuleDraft => {
 type RuleListBinding = Readonly<{
   codebook: Readonly<Codebook>;
   allowedTargets: readonly RuleTargetType[];
-  allowEncryptedAttributes: boolean;
   duplicateIds: ReadonlySet<string>;
-  shapeSvgs: Readonly<Record<string, string>>;
-  density: ArrayFieldDensity;
+  /**
+   * Whether the rules are numbered. A rule that is still being added does not
+   * count, as it does not for the sentence above the rules.
+   */
+  isNumbered: boolean;
 }>;
 
 const RuleListBindingContext = createContext<RuleListBinding | null>(null);
@@ -96,19 +102,12 @@ function RuleListItem({
   disabled,
   readOnly,
 }: ArrayFieldItemProps<RuleDraft>) {
-  const {
-    codebook,
-    allowedTargets,
-    allowEncryptedAttributes,
-    duplicateIds,
-    shapeSvgs,
-    density,
-  } = useRuleListBinding();
+  const { codebook, allowedTargets, duplicateIds, isNumbered } =
+    useRuleListBinding();
   const rule = asRule(item);
   const intl = useAppIntl();
   const { localization, locale } = useEditingLanguage();
   const functionRules = useFunctionRules();
-  const dataFileRows = useDataFileRowAttributes();
   const functions = useMemo(
     () =>
       functionRules === undefined
@@ -116,9 +115,6 @@ function RuleListItem({
         : functionRuleReadingOf(functionRules),
     [functionRules],
   );
-  const textId = useId();
-  const editActionId = useId();
-  const deleteActionId = useId();
   const interactionDisabled = disabled || readOnly;
   const description = useMemo(
     () =>
@@ -127,15 +123,12 @@ function RuleListItem({
         codebook,
         targets: allowedTargets,
         duplicateIds,
-        shapeSvgs,
-        allowEncryptedAttributes,
         intl,
         localization,
         locale,
         ...(functions !== undefined && { functions }),
       }),
     [
-      allowEncryptedAttributes,
       allowedTargets,
       codebook,
       duplicateIds,
@@ -144,49 +137,7 @@ function RuleListItem({
       locale,
       localization,
       rule,
-      shapeSvgs,
     ],
-  );
-
-  // A rule that reads the rows of a data file and is about an attribute that
-  // they do not carry. The rule set's validation refuses the same rule
-  // (`ruleSetIssues`' `dataFileRows`).
-  const unmappedProblem = unmappedRuleProblem(
-    rule,
-    dataFileRows,
-    codebook,
-    intl,
-  );
-
-  // The rule as a sentence, with everything wrong with it under it.
-  const sentence = (
-    <>
-      <RulePreview id={textId} description={description} />
-      {/*
-        Everything wrong with a rule is reported on the row itself, where
-        the researcher can act on it, rather than only as a field-level
-        error that names a position in a list. Every problem, not a chosen
-        few: the row and the rule set's own field validation read the same
-        list, so a rule the field refuses is exactly a rule the row marks.
-      */}
-      {description.problems.map((problem) => (
-        <p
-          key={problem.code}
-          className="text-destructive-ink text-sm"
-          data-rule-problem={problem.code}
-        >
-          {problem.message}
-        </p>
-      ))}
-      {unmappedProblem !== undefined && (
-        <p
-          className="text-destructive-ink text-sm"
-          data-rule-problem="unmappedAttribute"
-        >
-          {unmappedProblem}
-        </p>
-      )}
-    </>
   );
 
   // External editors own the active row while their dialog is open. Hiding it
@@ -204,102 +155,32 @@ function RuleListItem({
   if (isBeingEdited) return null;
 
   return (
-    <>
-      {/*
-        Both controls act on this one rule, so both are named from the rule's
-        sentence instead of repeating one generic name down the list. The
-        action words remain hidden because `aria-labelledby` can compose them
-        with the visible preview without duplicating content visually.
-      */}
-      <span id={editActionId} hidden lang="en">
-        Edit rule:
-      </span>
-      <span id={deleteActionId} hidden lang="en">
-        Delete rule:
-      </span>
-      {density === 'compact' ? (
-        // One line: the handle (only where there is an order to change),
-        // the rule, and small icon buttons to edit and delete it.
-        <div className="flex w-full min-w-0 items-center gap-2">
-          {isSortable && itemCount > 1 && (
-            <ArrayFieldDragHandle
-              dragControls={dragControls}
-              index={index}
-              itemCount={itemCount}
-              onMove={onMove}
-              disabled={interactionDisabled}
-              size="sm"
-              className="shrink-0"
-            />
-          )}
-          <div className="min-w-0 flex-1 py-1">{sentence}</div>
-          <div className="flex shrink-0 items-center gap-1">
-            <IconButton
-              ref={editTriggerRef}
-              icon={<Pencil />}
-              aria-labelledby={`${editActionId} ${textId}`}
-              variant="text"
-              size="sm"
-              disabled={interactionDisabled}
-              onClick={onEdit}
-            />
-            <IconButton
-              ref={deleteTriggerRef}
-              icon={<Trash2 />}
-              aria-labelledby={`${deleteActionId} ${textId}`}
-              variant="text"
-              size="sm"
-              disabled={interactionDisabled}
-              onClick={onDelete}
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="@container w-full">
-          <div className="flex w-full min-w-0 flex-col gap-3 @min-[34rem]:flex-row @min-[34rem]:items-center">
-            {/*
-            The list owns reordering; the row owns where the handle sits. The
-            handle carries its own arrow-key equivalent, so the order of a rule
-            set is changeable without a pointer.
-          */}
-            {isSortable && (
-              <ArrayFieldDragHandle
-                dragControls={dragControls}
-                index={index}
-                itemCount={itemCount}
-                onMove={onMove}
-                disabled={interactionDisabled}
-                className="shrink-0 self-start @min-[34rem]:self-center"
-              />
-            )}
-            <div className="min-w-0 flex-1">{sentence}</div>
-            <div className="flex shrink-0 items-center justify-end gap-3">
-              <IconButton
-                ref={editTriggerRef}
-                icon={<Pencil />}
-                aria-labelledby={`${editActionId} ${textId}`}
-                variant="default"
-                className="shrink-0 text-current"
-                disabled={interactionDisabled}
-                onClick={onEdit}
-              />
-              <IconButton
-                // Found by the list as this row is deleted, so that focus goes
-                // to the Delete button of the rule that takes its place.
-                ref={deleteTriggerRef}
-                icon={<Trash2 />}
-                aria-labelledby={`${deleteActionId} ${textId}`}
-                color="destructive"
-                variant="default"
-                className="shrink-0"
-                disabled={interactionDisabled}
-                onClick={onDelete}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+    <RuleRow
+      rule={{ description, codebook }}
+      disabled={interactionDisabled}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      editRef={editTriggerRef}
+      // Found by the list as this row is deleted, so that focus goes to the
+      // Delete button of the rule that takes its place.
+      deleteRef={deleteTriggerRef}
+      {...(isNumbered && { position: intl.formatNumber(index + 1) })}
+      handle={
+        // The list owns reordering; the row owns where the handle sits. The
+        // handle carries its own arrow-key equivalent, so the order of a rule
+        // set is changeable without a pointer.
+        isSortable && (
+          <ArrayFieldDragHandle
+            dragControls={dragControls}
+            index={index}
+            itemCount={itemCount}
+            onMove={onMove}
+            disabled={interactionDisabled}
+            className="shrink-0"
+          />
+        )
+      }
+    />
   );
 }
 
@@ -363,8 +244,7 @@ function RuleListEditor({
   onCancel,
   getEditorTrigger,
 }: ArrayFieldEditorProps<RuleDraft>) {
-  const { allowedTargets, allowEncryptedAttributes, duplicateIds } =
-    useRuleListBinding();
+  const { allowedTargets, duplicateIds } = useRuleListBinding();
   const ruleTypes = useContext(RuleTypesContext);
   const [session, setSession] = useState<RuleEditorSession | null>(null);
 
@@ -377,13 +257,7 @@ function RuleListEditor({
   const nextSession = nextEditorSession(session, item, isNewItem, duplicateIds);
   if (nextSession !== session) setSession(nextSession);
 
-  // `ArrayField` withdraws its save handler while the list is not accepting
-  // changes, and there is no editor to render then: a disabled or read-only
-  // list offers neither Add nor Edit, and neither state can arrive while a
-  // dialog is open — the dialog is modal, so the controls that disable a list
-  // are out of reach, and a stage somebody else holds is read-only from the
-  // moment it opens.
-  if (session === null || onSave === undefined) return null;
+  if (session === null) return null;
 
   return (
     <RuleEditorDialog
@@ -392,7 +266,6 @@ function RuleListEditor({
       seed={session.seed}
       ruleTypes={ruleTypes}
       allowedTargets={allowedTargets}
-      allowEncryptedAttributes={allowEncryptedAttributes}
       idIsShared={session.idIsShared}
       onSave={onSave}
       onCancel={onCancel}
@@ -408,32 +281,20 @@ export type RuleListProps = Readonly<{
   ruleTypes: readonly RuleTypeOption[];
   /**
    * What a rule in this set may be about, which is narrower than what a rule
-   * can BE: a rule the set cannot hold is marked on its own row rather than
+   * can BE: a rule the set cannot hold is reported by the field rather than
    * left for the protocol schema to refuse.
    */
   allowedTargets: readonly RuleTargetType[];
-  /**
-   * Whether a rule in this set may compare an encrypted attribute's answers.
-   * Off unless the set says so; see `ruleSetAllowsEncryptedAttributes`.
-   */
-  allowEncryptedAttributes?: boolean;
   addButtonLabel: string;
+  /** How the rules combine; `undefined` where that is not chosen. */
+  join: RuleSetJoin | undefined;
+  onJoinChange: (join: RuleSetJoin) => void;
+  /** See `JoinedList`. */
+  sentence: (choice: ReactNode) => ReactNode;
   onChange: (rules: RuleDraft[]) => void;
   hasError?: boolean;
   disabled?: boolean;
   readOnly?: boolean;
-  /**
-   * `'compact'`: each rule is one line on a neutral surface, with small
-   * edit and delete buttons, and a handle only where there is more than one
-   * rule to order. For the rules of logic, inside its settings.
-   */
-  density?: ArrayFieldDensity;
-  /**
-   * Whether a rule is deleted only once the researcher confirms it. Off
-   * where Undo takes the deletion back, such as the rules of logic in a
-   * text editor, whose deletion is a step of the editor's undo history.
-   */
-  confirmDelete?: boolean;
 }>;
 
 const createEmptyRule = rowTemplate<RuleDraft>();
@@ -450,14 +311,14 @@ const createEmptyRule = rowTemplate<RuleDraft>();
  * Answering `undefined` hands those rows back to `ArrayField`'s own per-object
  * identity, which is what every list without a `getId` uses and is unique by
  * construction. An id that is not a string answers `undefined` for the same
- * reason: the protocol schema requires a string, the row is already reported
+ * reason: the protocol schema requires a string, the rule is already reported
  * as having none, and two rules holding the same non-string would collide
  * exactly as two rules holding the same string do.
  *
  * The alternative — writing a fresh id onto the second rule as it is read —
  * was rejected: it edits a stored protocol nobody asked to edit, and it does
  * it silently, resolving the very thing the researcher has to be told about.
- * The duplicate is reported on both rows instead (`duplicateId`), and the id
+ * The duplicate is reported for both rules instead (`duplicateId`), and the id
  * is only rewritten by the editor, on a rule the researcher opened and saved.
  */
 const ruleRowId =
@@ -494,58 +355,55 @@ function useDuplicateRuleIds(rules: readonly RuleDraft[]): ReadonlySet<string> {
  *
  * Fresco's `ArrayField` owns row identity, list semantics, reordering with a
  * keyboard equivalent, focus return, deletion, animation and the standard add
- * affordance; this adapter supplies only the rule-specific preview and editor.
+ * affordance, and `JoinedList` draws how the rules combine; this adapter
+ * supplies only the rule-specific preview and editor.
  */
-export default function RuleList(props: RuleListProps) {
-  return (
-    <NodeShapeSvgs
-      assets={Object.values(props.codebook.node ?? {}).flatMap((definition) =>
-        shapeAssetIds(definition.customShapes),
-      )}
-    >
-      {(shapeSvgs) => <RuleListBody {...props} shapeSvgs={shapeSvgs} />}
-    </NodeShapeSvgs>
-  );
-}
-
-function RuleListBody({
+export default function RuleList({
   rules,
   codebook,
   ruleTypes,
   allowedTargets,
-  allowEncryptedAttributes = false,
   addButtonLabel,
+  join,
+  onJoinChange,
+  sentence,
   onChange,
   hasError = false,
   disabled = false,
   readOnly = false,
-  density = 'default',
-  confirmDelete = true,
-  shapeSvgs,
-}: RuleListProps & Readonly<{ shapeSvgs: RuleListBinding['shapeSvgs'] }>) {
+}: RuleListProps) {
   const intl = useAppIntl();
   const duplicateIds = useDuplicateRuleIds(rules);
+  const functionRules = useFunctionRules();
+  const dataFileRows = useDataFileRowAttributes();
+  const reading = {
+    intl,
+    ...(functionRules !== undefined && {
+      functions: functionRuleReadingOf(functionRules),
+    }),
+    ...(dataFileRows !== undefined && { dataFileRows }),
+  };
+  const isBroken = (rule: RuleDraft) =>
+    ruleProblems(rule, codebook, allowedTargets, duplicateIds, reading).length >
+    0;
+  // What is wrong is said in the field's own error, which names each broken
+  // rule. The rows of a compact list have the border that shows an error, as
+  // the list has no frame: the broken rules where the error is about them, and
+  // otherwise all of them.
+  const namesRules = hasError && rules.some(isBroken);
 
   // Bound through a context rather than closed over: the item and editor
   // components are identified by reference, so rebuilding them with the
   // bindings would remount every row. Memoised on exactly what they read.
+  const isNumbered = rules.length > 1;
   const binding = useMemo<RuleListBinding>(
     () => ({
       codebook,
       allowedTargets,
-      allowEncryptedAttributes,
       duplicateIds,
-      shapeSvgs,
-      density,
+      isNumbered,
     }),
-    [
-      allowEncryptedAttributes,
-      allowedTargets,
-      codebook,
-      density,
-      duplicateIds,
-      shapeSvgs,
-    ],
+    [allowedTargets, codebook, duplicateIds, isNumbered],
   );
 
   const getId = useMemo(() => ruleRowId(duplicateIds), [duplicateIds]);
@@ -553,7 +411,10 @@ function RuleListBody({
   return (
     <RuleTypesContext value={ruleTypes}>
       <RuleListBindingContext value={binding}>
-        <ArrayField<RuleDraft>
+        <JoinedList<RuleDraft>
+          join={join}
+          onJoinChange={onJoinChange}
+          sentence={sentence}
           value={[...rules]}
           onChange={(nextRules) => onChange(nextRules ?? [])}
           getId={getId}
@@ -562,11 +423,16 @@ function RuleListBody({
           editorComponent={RuleListEditor}
           addButtonLabel={addButtonLabel}
           emptyStateMessage={intl.formatMessage(messages.emptyState)}
-          {...(density === 'compact'
-            ? { density }
-            : { itemClasses: 'elevation-low' })}
+          itemClasses={(item) =>
+            cx(
+              'border-2 border-transparent py-0 transition-colors duration-300 ease-in-out',
+              hasError &&
+                (!namesRules || isBroken(asRule(item))) &&
+                'border-destructive',
+            )
+          }
           sortable
-          confirmDelete={confirmDelete}
+          confirmDelete
           disabled={disabled}
           readOnly={readOnly}
           aria-invalid={hasError}

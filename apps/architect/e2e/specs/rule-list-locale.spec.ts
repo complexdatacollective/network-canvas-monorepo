@@ -7,7 +7,10 @@ import {
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { typeIdNamed, variableIdNamed } from '../helpers/codebook-ids.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
-import { readProtocolJson } from '../helpers/read-store.js';
+import {
+  readProtocolJson,
+  waitForActiveProtocol,
+} from '../helpers/read-store.js';
 
 test.use({ locale: 'es-MX' });
 
@@ -106,6 +109,7 @@ for (const { kind, label, shown, conjunction, emphasised } of [
     await summary.goto('/');
     await summary.getByText('Authored_Rule_List', { exact: true }).click();
     await expect(summary).toHaveURL(/\/protocol$/);
+    await waitForActiveProtocol(summary);
     await summary.goto('/protocol/summary');
     const settings = await page.context().newPage();
     await settings.goto('/');

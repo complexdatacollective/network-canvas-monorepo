@@ -12,6 +12,7 @@ import {
   ncTypeProperty,
   ncUUIDProperty,
   nodeExportIDProperty,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type {
@@ -20,7 +21,7 @@ import type {
   ExportCodebook,
 } from '../../input';
 import type { ExportOptions } from '../../options';
-import { getOwn } from '../../utils/general';
+import type { ColumnCodebook } from '../../utils/columnCodebook';
 import { createDataElement, createDocumentFragment } from './helpers';
 import type { GraphMLKeyIds } from './keyIds';
 import processAttributes from './processAttributes';
@@ -30,10 +31,12 @@ export type NodeLabeller = (node: NodeWithResequencedID) => string | undefined;
 
 /**
  * Function that returns a function that generates <data> elements for a given
- * entity. Each node is labelled by `labelNode` (see `nodeLabeller`).
+ * entity. `columns` is derived from `codebook`, and is the object that `keyIds`
+ * were made from. Each node is labelled by `labelNode` (see `nodeLabeller`).
  */
 export default function getDataElementGenerator(
   codebook: ExportCodebook,
+  columns: ColumnCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
   labelNode: NodeLabeller,
@@ -49,6 +52,7 @@ export default function getDataElementGenerator(
         generateDataElementsForEntity(
           entities,
           codebook,
+          columns,
           exportOptions,
           keyIds,
           labelNode,
@@ -60,6 +64,7 @@ export default function getDataElementGenerator(
           generateDataElementsForEntity(
             entity,
             codebook,
+            columns,
             exportOptions,
             keyIds,
             labelNode,
@@ -75,6 +80,7 @@ export default function getDataElementGenerator(
 function generateDataElementsForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
   codebook: ExportCodebook,
+  columns: ColumnCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
   labelNode: NodeLabeller,
@@ -91,7 +97,7 @@ function generateDataElementsForEntity(
     fragment.appendChild(keyDataElement);
     const dataElements = processAttributes(
       entity,
-      codebook,
+      columns,
       exportOptions,
       keyIds,
     );
@@ -109,7 +115,8 @@ function generateDataElementsForEntity(
         edge[entityPrimaryKeyProperty],
       ),
     );
-    const entityTypeName = getOwn(codebook.edge, edge.type)?.name ?? edge.type;
+    const entityTypeName =
+      readOwnProperty(codebook.edge, edge.type)?.name ?? edge.type;
     domElement.appendChild(
       createDataElement({ key: ncTypeProperty }, entityTypeName),
     );
@@ -127,7 +134,7 @@ function generateDataElementsForEntity(
     );
     const dataElements = processAttributes(
       edge,
-      codebook,
+      columns,
       exportOptions,
       keyIds,
     );
@@ -142,7 +149,8 @@ function generateDataElementsForEntity(
   domElement.appendChild(
     createDataElement({ key: ncUUIDProperty }, node[entityPrimaryKeyProperty]),
   );
-  const entityTypeName = getOwn(codebook.node, node.type)?.name ?? node.type;
+  const entityTypeName =
+    readOwnProperty(codebook.node, node.type)?.name ?? node.type;
   domElement.appendChild(
     createDataElement({ key: ncTypeProperty }, entityTypeName),
   );
@@ -153,7 +161,7 @@ function generateDataElementsForEntity(
     domElement.appendChild(createDataElement({ key: 'label' }, label));
   }
 
-  const dataElements = processAttributes(node, codebook, exportOptions, keyIds);
+  const dataElements = processAttributes(node, columns, exportOptions, keyIds);
   domElement.appendChild(dataElements);
   fragment.appendChild(domElement);
   return fragment;

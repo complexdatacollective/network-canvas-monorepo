@@ -7,8 +7,10 @@ import {
   datePickerMovedEnds,
   datePickerWindows,
   dateWithinPickerRange,
+  formatYmd,
   relativeDatePickerWindow,
   todayYmd,
+  utcDate,
 } from '../date-fields.ts';
 
 /**
@@ -44,6 +46,19 @@ describe('todayYmd', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('0099-01-05T12:00:00Z'));
     expect(todayYmd()).toBe('0099-01-05');
+  });
+});
+
+describe('formatYmd', () => {
+  it('writes a year of four digits, and a month and a day of two', () => {
+    expect(formatYmd(2026, 12, 25)).toBe('2026-12-25');
+    expect(formatYmd(7, 3, 5)).toBe('0007-03-05');
+  });
+});
+
+describe('utcDate', () => {
+  it('reads a year before 100 as it is written', () => {
+    expect(utcDate(99, 1, 1).toISOString()).toBe('0099-01-01T00:00:00.000Z');
   });
 });
 

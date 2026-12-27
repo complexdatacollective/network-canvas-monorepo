@@ -23,11 +23,11 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import type { Variables } from '@codaco/protocol-validation';
 
 import { markListed } from '../../codebook/attributeAvailability.ts';
+import { booleanValueOptions } from '../../codebook/booleanValue.ts';
 import {
   buildVariableRoleMap,
   hasValidatedUse,
 } from '../../codebook/variableRoles.ts';
-import { variableNameScope } from '../../fields/variableNameRules.ts';
 // The contract the picker's `onCreateOption` prop is written in, taken from
 // where that prop is declared. A type, so nothing about which picker a host
 // injects is decided here — see `variablePickerComponent`.
@@ -35,8 +35,9 @@ import type {
   CreateOptionOutcome,
   VariablePickerOption,
 } from '../../fields/VariablePickerField.tsx';
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
+import { useSubjectVariableScope } from '../../sections/canvas/codebookChoices.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { useLatest } from '../../state/useLatest.ts';
 import { rowsOf } from '../rowDialog.tsx';
@@ -85,7 +86,7 @@ export type CreateAttributeVariable = (
 export type AssignAttributesContextValue = {
   /** Resolved name of the array field these rows belong to. */
   arrayName: string;
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /**
    * The shared pool, with every attribute the host's rules rule out already
    * marked. Each row also marks the attributes the OTHER rows assign.
@@ -136,18 +137,6 @@ const messages = defineMessages({
       'Another row in this list already assigns a value to this attribute.',
     description:
       'Shown under an attribute in the attribute list of one row of the list of attributes that a prompt sets on every node it creates, when another row of the same list already sets this attribute. A prompt is the question a participant reads.',
-  },
-  booleanTrue: {
-    id: 'protocolBuilder.assignAttributes.booleanTrue',
-    defaultMessage: 'True',
-    description:
-      'One of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer. A prompt is the question a participant reads.',
-  },
-  booleanFalse: {
-    id: 'protocolBuilder.assignAttributes.booleanFalse',
-    defaultMessage: 'False',
-    description:
-      'The other of the two values a prompt can stamp onto every node it creates, for an attribute that records a yes/no answer.',
   },
   unassignedTitle: {
     id: 'protocolBuilder.assignAttributes.unassignedTitle',
@@ -335,13 +324,7 @@ export default function Attribute({
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const { openDialog } = useDialog();
-  const booleanOptions = useMemo(
-    () => [
-      { label: intl.formatMessage(messages.booleanTrue), value: true },
-      { label: intl.formatMessage(messages.booleanFalse), value: false },
-    ],
-    [intl],
-  );
+  const booleanOptions = useMemo(() => booleanValueOptions(intl), [intl]);
   // Read when the creation COMPLETES, not when the row was drawn: the whole
   // point is that the two are different moments. The handler is read the same
   // way and for the same reason — `ArrayField` withdraws it while the list is
@@ -387,15 +370,7 @@ export default function Attribute({
   // What the picker's create row checks a typed name against. Every attribute
   // this type holds, not just the ones a row may bind: the codebook refuses a
   // duplicate whatever kind of answer the attribute wearing it records.
-  const nameScope = useMemo(
-    () =>
-      variableNameScope(
-        subject.entity,
-        allVariables,
-        protocolContext.codebook.layouts,
-      ),
-    [allVariables, protocolContext.codebook.layouts, subject.entity],
-  );
+  const nameScope = useSubjectVariableScope(subject);
 
   const crossClassValidate = useCallback(
     (value: unknown) =>
@@ -504,7 +479,7 @@ export default function Attribute({
     : undefined;
 
   return (
-    <Surface className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-8">
+    <Surface className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-8">
       {/* Fields carry their own bottom margin, so this column just stacks. */}
       <div>
         <UnconnectedField
@@ -548,6 +523,9 @@ export default function Attribute({
       </div>
       <IconButton
         icon={<Trash2 />}
+        // As tall as the attribute picker, and level with it, below its label.
+        size="md"
+        className="mt-9"
         aria-label="Delete attribute"
         lang="en"
         color="destructive"

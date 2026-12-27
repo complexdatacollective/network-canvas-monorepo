@@ -20,10 +20,9 @@ import {
   type ShapeMappingDraft,
 } from '../../../codebook/shapeMapping.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';
-import { READ_ONLY_MESSAGE } from '../../../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../../../form/stageEditorContext.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
 import { familyPedigreeMessages as messages } from './pedigreeMessages.ts';
@@ -69,7 +68,7 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  * One choice whose selected answer is what the codebook's shape amounts to
  * (`personSymbolState`), read every render, so a change made in the codebook
  * editor or by a collaborator moves it without anything of this control's
- * own. "Set in the codebook" is the answer for no mapping, a mapping of
+ * own. "Set manually in the codebook" is the answer for no mapping, a mapping of
  * either attribute set differently by hand, and a mapping of another
  * attribute, and its description says which.
  *
@@ -82,7 +81,7 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  *
  * - Sex assigned at birth, or gender identity, writes a mapping of every
  *   option of that attribute with a diamond default.
- * - Set in the codebook, chosen over one of those, removes the mapping and
+ * - Set manually in the codebook, chosen over one of those, removes the mapping and
  *   keeps the default. Over anything else it is already the answer.
  * - Replacing a mapping someone set by hand asks first.
  * - Gender identity symbols left behind by changed options or words stay
@@ -91,9 +90,9 @@ const choiceFor = (state: PersonSymbolState): SymbolChoice => {
  */
 export default function PersonSymbolsControl({
   personSubject,
-}: Readonly<{ personSubject: Extract<CodebookSubject, { entity: 'node' }> }>) {
+}: Readonly<{ personSubject: Extract<AttributeSubject, { entity: 'node' }> }>) {
   const intl = useAppIntl();
-  const { readOnly, savedFields } = useStageEditorForm();
+  const { readOnly, writeRefusal: refusal, savedFields } = useStageEditorForm();
   const protocolContext = useProtocolContext();
   const writeCodebookSection = useCodebookSectionWrite();
   const { confirm } = useDialog();
@@ -127,6 +126,7 @@ export default function PersonSymbolsControl({
   >(undefined);
   /** Read when a confirmed choice is acted on, not when it was asked for. */
   const writable = useLatest(!readOnly);
+  const writeRefusal = useLatest(refusal);
 
   const definition = protocolContext.codebook.node?.[personSubject.type];
   const variables = shapeMappingVariables(definition?.variables);
@@ -152,7 +152,7 @@ export default function PersonSymbolsControl({
   });
   const detected = choiceFor(state);
 
-  // What "Set in the codebook" draws: the mapping that is not one of the
+  // What "Set manually in the codebook" draws: the mapping that is not one of the
   // other two answers, or — over one of them — the default that choosing it
   // leaves everyone with.
   const codebookDescription = (() => {
@@ -271,7 +271,7 @@ export default function PersonSymbolsControl({
       if (confirmed !== true) return;
     }
     if (!writable()) {
-      setFailure({ message: READ_ONLY_MESSAGE, held: true });
+      setFailure({ message: writeRefusal(), held: true });
       return;
     }
     await write(choice);
@@ -287,7 +287,6 @@ export default function PersonSymbolsControl({
               type="button"
               variant="link"
               className="text-current"
-              size="sm"
               onClick={() => void write('genderIdentity')}
             >
               {intl.formatMessage(messages.symbolsUpdateGenderIdentity)}

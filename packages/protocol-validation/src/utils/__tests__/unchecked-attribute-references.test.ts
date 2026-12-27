@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '../../__tests__/testIds.ts';
 import type { Protocol } from '../../schemas/index.ts';
 import { collectEntityAttributeReferences } from '../collectEntityAttributeReferences.ts';
 import { localized } from '../test-utils.ts';
@@ -48,11 +49,14 @@ const withStages = (stages: unknown[]) =>
   }) as unknown as Protocol<9>;
 
 const ordinalBinWithSort = (property: string) =>
+  ordinalBinWithRule({ property, direction: 'asc' });
+
+const ordinalBinWithRule = (rule: Record<string, string>) =>
   withStages([
     {
       id: 's1',
       type: 'OrdinalBin',
-      label: localized('Bin'),
+      label: 'Bin',
       subject,
       prompts: [
         {
@@ -60,7 +64,7 @@ const ordinalBinWithSort = (property: string) =>
           text: localized('prompt'),
           variable: AGE,
           color: 'ord-color-seq-1',
-          binSortOrder: [{ property, direction: 'asc' }],
+          binSortOrder: [rule],
         },
       ],
     },
@@ -72,7 +76,7 @@ const rosterStage = (matchProperty: string) =>
       id: 's1',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      label: localized('Roster'),
+      label: 'Roster',
       subject,
       dataSource: 'roster_data',
       columnMapping: [
@@ -107,23 +111,22 @@ describe('prompt sort keys', () => {
     );
   });
 
-  it('does not collect the nomination-order key as a variable', () => {
-    const sortPath = 'stages.0.prompts.0.binSortOrder.0.property';
-    const pathsFor = (property: string) =>
-      collectEntityAttributeReferences(ordinalBinWithSort(property)).map(
-        (hit) => hit.path.join('.'),
+  it('does not collect the function of a sort rule as a variable', () => {
+    const variablesFor = (rule: Record<string, string>) =>
+      collectEntityAttributeReferences(ordinalBinWithRule(rule)).map(
+        (hit) => hit.variableId,
       );
 
-    // The site collects a real id, and stays silent for the magic key — the
-    // pair is the assertion. Checking only the absence of `'*'` would pass on
-    // an untagged site that collects nothing at all, which is exactly the
-    // pre-#1392 source.
-    expect(pathsFor(NAME)).toContain(sortPath);
-    expect(pathsFor('*')).not.toContain(sortPath);
+    // The site collects a real id, and stays silent for a function — the
+    // pair is the assertion. Checking only the absence of the function would
+    // pass on an untagged site that collects nothing at all, which is exactly
+    // the pre-#1392 source.
+    expect(variablesFor({ property: NAME, direction: 'asc' })).toEqual([
+      AGE,
+      NAME,
+    ]);
     expect(
-      collectEntityAttributeReferences(ordinalBinWithSort('*')).map(
-        (hit) => hit.variableId,
-      ),
+      variablesFor({ function: testId('order'), direction: 'asc' }),
     ).toEqual([AGE]);
   });
 
@@ -188,7 +191,7 @@ describe('checked references are unaffected', () => {
       {
         id: 's1',
         type: 'OrdinalBin',
-        label: localized('Bin'),
+        label: 'Bin',
         subject,
         prompts: [
           {

@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
 import AlterLimitsSection from '../../../sections/alter-limits/AlterLimitsSection.tsx';
 import NameGeneratorPromptsSection from '../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
@@ -11,7 +12,6 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
 import {
   alreadyProtecting,
   personRule,
@@ -44,7 +44,7 @@ const nameGeneratorWith = (panels: SectionDoc[]) => ({
   id: 'name-generator-with-panels',
   type: 'NameGenerator' as const,
   fields: {
-    label: { 'en-US': 'Name Generator' },
+    label: 'Name Generator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
       title: { 'en-US': 'Add a person' },
@@ -88,7 +88,7 @@ describe('the name-generator sections, read in Spanish', () => {
         id: 'name-generator-with-stamps',
         type: 'NameGenerator',
         fields: {
-          label: { 'en-US': 'Name Generator' },
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
@@ -191,7 +191,7 @@ describe('the name-generator sections, read in Spanish', () => {
 
     expect(
       await dialog.findByText(
-        'La regla 1 no se puede usar tal como está. Ábrela para corregirla o elimínala.',
+        /^Esta regla compara las respuestas de un atributo cifrado\./,
       ),
     ).toBeInTheDocument();
   });

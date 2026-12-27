@@ -39,28 +39,6 @@
     "es": "Añadir nueva propiedad de visualización",
     "from": "74a07e626 architect.additional.sections.cardDisplayOptions.cardDisplayOptions.addNewDisplayProperty"
   },
-  "protocolBuilder.cardDisplay.description": {
-    "en": "Configure how roster cards are displayed to participants.",
-    "es": "Configura cómo se muestran las tarjetas de la lista a quienes participan.",
-    "from": "74a07e626 architect.sections.cardDisplayOptions.cardDisplayOptions.configureHowRosterCardsAreDisplayed",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.cardDisplay.fieldHint": {
-    "en": "Choose any additional roster attributes that will help participants recognize an alter.",
-    "es": "Elige los atributos adicionales de la lista que ayuden a quienes participan a reconocer a un álter.",
-    "from": "74a07e626 architect.sections.cardDisplayOptions.cardDisplayOptions.chooseAnyAdditionalRosterAttributesThat",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.cardDisplay.fieldLabel": {
-    "en": "Additional display properties",
-    "es": "Propiedades adicionales de visualización",
-    "from": "74a07e626 architect.sections.cardDisplayOptions.cardDisplayOptions.additionalDisplayProperties"
-  },
-  "protocolBuilder.cardDisplay.title": {
-    "en": "Card display",
-    "es": "Visualización de tarjetas",
-    "from": "74a07e626 architect.sections.cardDisplayOptions.cardDisplayOptions.cardDisplay"
-  },
   "protocolBuilder.censusPrompts.attributeLabel": {
     "en": "Attribute",
     "es": "Atributo",
@@ -300,25 +278,10 @@
     "es": "Atributo de respuesta",
     "from": "74a07e626 architect.sections.tieStrengthCensusPrompts.promptFields.responseAttribute"
   },
-  "protocolBuilder.externalDataSource.description": {
-    "en": "Select the network data file that supplies nodes for this roster.",
-    "es": "Selecciona el archivo de datos de red que proporciona los nodos de esta lista.",
-    "from": "74a07e626 architect.sections.externalDataSource.selectTheNetworkDataFileThat"
-  },
-  "protocolBuilder.externalDataSource.fieldHint": {
-    "en": "This stage needs a source of nodes to populate the roster. Select a network data file to use.",
-    "es": "Esta etapa necesita una fuente de nodos para completar la lista. Selecciona un archivo de datos de red.",
-    "from": "74a07e626 architect.sections.externalDataSource.thisStageNeedsASourceOf"
-  },
   "protocolBuilder.externalDataSource.fieldLabel": {
     "en": "Roster data source",
     "es": "Fuente de datos de la lista",
     "from": "74a07e626 architect.sections.externalDataSource.rosterDataSource"
-  },
-  "protocolBuilder.externalDataSource.title": {
-    "en": "Roster source",
-    "es": "Fuente de la lista",
-    "from": "74a07e626 architect.sections.externalDataSource.rosterSource"
   },
   "protocolBuilder.nameGeneratorPrompts.assignmentsHint": {
     "en": "Use assigned values in skip logic or stage filtering rules.",
@@ -367,20 +330,10 @@
     "es": "Añadir nuevo panel",
     "from": "74a07e626 architect.additional.sections.nodePanels.nodePanels.addNewPanel"
   },
-  "protocolBuilder.nodePanels.description": {
-    "en": "Configure up to two side panels for this name generator.",
-    "es": "Configura hasta dos paneles laterales para este generador de nombres.",
-    "from": "74a07e626 architect.sections.nodePanels.nodePanels.configureUpToTwoSidePanels"
-  },
   "protocolBuilder.nodePanels.emptyState": {
     "en": "No side panels configured.",
     "es": "No hay paneles laterales configurados.",
     "from": "74a07e626 architect.additional.sections.nodePanels.nodePanels.noSidePanelsConfigured"
-  },
-  "protocolBuilder.nodePanels.fieldLabel": {
-    "en": "Panels",
-    "es": "Paneles",
-    "from": "74a07e626 architect.sections.nodePanels.nodePanels.panels"
   },
   "protocolBuilder.nodePanels.filterGroupDescription": {
     "en": "Filter the nodes and edges displayed to participants in this panel.",
@@ -439,30 +392,10 @@
     "es": "Crear nueva pregunta",
     "from": "74a07e626 architect.additional.sections.nameGeneratorPrompts.nameGeneratorPrompts.createNewPrompt"
   },
-  "protocolBuilder.promptsSection.description": {
-    "en": "Create and reorder the prompts shown in this stage.",
-    "es": "Crea y ordena las preguntas que se muestran en esta etapa.",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.createAndReorderThePromptsShown"
-  },
   "protocolBuilder.promptsSection.emptyState": {
     "en": "No items have been created yet.",
     "es": "Todavía no se ha creado ningún elemento.",
     "from": "74a07e626 architect.defaults.components.Form.arrayFields.DialogArrayField.emptyStateMessage"
-  },
-  "protocolBuilder.promptsSection.fieldHint": {
-    "en": "Add at least one prompt and drag prompts to reorder them.",
-    "es": "Añade al menos una pregunta y arrastra las preguntas para cambiar su orden.",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.addAtLeastOnePromptAnd"
-  },
-  "protocolBuilder.promptsSection.fieldLabel": {
-    "en": "Prompts",
-    "es": "Preguntas",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.prompts"
-  },
-  "protocolBuilder.promptsSection.title": {
-    "en": "Prompt collection",
-    "es": "Conjunto de preguntas",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.promptCollection"
   },
   "protocolBuilder.searchOptions.description": {
     "en": "Configure how participants find and select nodes from the roster.",
@@ -470,42 +403,10 @@
     "from": "74a07e626 architect.sections.searchOptionsForExternalData.configureHowParticipantsFindAndSelect",
     "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
-  "protocolBuilder.searchOptions.matchHint": {
-    "en": "You can configure which attributes are considered when matching roster nodes to the user's query.",
-    "es": "Puedes configurar qué atributos se consideran al comparar los nodos de la lista con la consulta del usuario.",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.youCanConfigureWhichAttributesAre"
-  },
   "protocolBuilder.searchOptions.matchLabel": {
     "en": "Searchable attributes",
     "es": "Atributos de búsqueda",
     "from": "74a07e626 architect.sections.searchOptionsForExternalData.searchableAttributes"
-  },
-  "protocolBuilder.searchOptions.matchToleranceDescription": {
-    "en": "Choose how closely a participant's search must match roster text.",
-    "es": "Elige cuánto debe coincidir la búsqueda de la persona participante con el texto de la lista.",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.chooseHowCloselyAParticipantSSearch",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.searchOptions.matchToleranceTitle": {
-    "en": "Match tolerance",
-    "es": "Tolerancia de coincidencia",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.matchTolerance"
-  },
-  "protocolBuilder.searchOptions.searchMatchingDescription": {
-    "en": "Choose the roster attributes considered when matching a participant's search.",
-    "es": "Elige los atributos de la lista que se consideran al buscar coincidencias con la búsqueda de la persona participante.",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.chooseTheRosterAttributesConsideredWhen",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.searchOptions.searchMatchingTitle": {
-    "en": "Search matching",
-    "es": "Coincidencias de búsqueda",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.searchMatching"
-  },
-  "protocolBuilder.searchOptions.title": {
-    "en": "Roster search",
-    "es": "Búsqueda en la lista",
-    "from": "74a07e626 architect.sections.searchOptionsForExternalData.rosterSearch"
   },
   "protocolBuilder.searchOptions.toleranceClose": {
     "en": "High accuracy",
@@ -584,11 +485,6 @@
     "en": "Sortable properties",
     "es": "Propiedades ordenables",
     "from": "74a07e626 architect.sections.sortOptionsForExternalData.sortOptionsForExternalData.sortableProperties"
-  },
-  "protocolBuilder.sortOptions.title": {
-    "en": "Roster sorting",
-    "es": "Orden de la lista",
-    "from": "74a07e626 architect.sections.sortOptionsForExternalData.sortOptionsForExternalData.rosterSorting"
   },
   "protocolBuilder.sortOptions.waitingDescription": {
     "en": "Select a roster data source before configuring sorting.",

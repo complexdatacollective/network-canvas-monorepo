@@ -7,6 +7,7 @@ import { ResourceClientProvider } from '../../resources/client.tsx';
 import PageContentSection from '../../sections/page-content/PageContentSection.tsx';
 import { STAGE_TYPES } from '../../stage-types.ts';
 import { StageEditSession } from '../../stageEdit.tsx';
+import { chooseFromInsertMenu } from '../insertMenu.ts';
 import {
   fixtureStageId,
   fixtureStageIds,
@@ -109,9 +110,8 @@ describe('what a family’s story tells the host', () => {
     const user = userEvent.setup();
     renderPageHost();
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Insert image' }),
-    );
+    await screen.findByRole('button', { name: 'Insert' });
+    await chooseFromInsertMenu(user, /^Image/);
 
     // The manifest half: the story's own entry is offered beside the
     // fixture's.

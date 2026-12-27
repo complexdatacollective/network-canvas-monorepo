@@ -1,6 +1,7 @@
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
   createProtocolObjectId,
+  dynamicValueNameFor,
   type FilterOperator,
 } from '@codaco/protocol-validation';
 
@@ -465,6 +466,211 @@ const filterScenarios: ScenarioDefinition[] = [
   },
 ];
 
+// --- when skip logic is read ----------------------------------------------------
+//
+// Skip logic is read when the participant is about to reach a stage, never
+// while they are on it, so a stage can change an answer that its own skip
+// logic uses.
+
+const readOnNavigationScenario: ScenarioDefinition = {
+  id: 'skip-logic-read-on-navigation',
+  covers: [],
+  build: () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const name = person.addVariable({ type: 'text', name: 'fullName' });
+    synth.addInformationStage({ title: 'Start', text: 'Begin.' });
+    const add = synth.addStage('NameGeneratorQuickAdd', {
+      label: 'Add contacts',
+      subject: { entity: 'node', types: [person.id] },
+      quickAdd: name.id,
+    });
+    add.addPrompt({ text: 'Who do you know?' });
+    // Skipped once anybody has been added, which this stage itself does.
+    add.stageEntry.skipLogic = {
+      action: 'SKIP',
+      filter: {
+        join: 'OR',
+        rules: [
+          {
+            id: createProtocolObjectId(),
+            type: 'node',
+            options: { type: person.id, operator: 'EXISTS' },
+          },
+        ],
+      },
+    };
+    synth.addInformationStage({ title: 'End', text: 'You reached the end.' });
+    return synth;
+  },
+  run: async ({ page, interview, stage }) => {
+    await interview.next();
+    await expect(page).toHaveURL(/step=1/);
+
+    // The first person meets the stage's own skip logic. The stage stays, so
+    // that a second person can be added.
+    await stage.quickAdd.addNode('Alice');
+    await expect(stage.getNode('Alice')).toBeVisible();
+    await stage.quickAdd.addNode('Bob');
+    await expect(stage.getNode('Bob')).toBeVisible();
+    await expect(page).toHaveURL(/step=1/);
+
+    await interview.next();
+    await expect(page).toHaveURL(/step=2/);
+
+    // The stage is passed from now on.
+    await page.getByTestId('previous-button').click();
+    await expect(page).toHaveURL(/step=0/);
+    await expect(page.getByRole('heading', { name: 'Start' })).toBeVisible();
+  },
+};
+
+// --- dynamic attributes in skip logic and filters ---------------------------------
+
+const interviewAttributeScenario: ScenarioDefinition = {
+  id: 'skip-logic-dynamic-attribute-current-value',
+  covers: [],
+  build: () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const name = person.addVariable({ type: 'text', name: 'fullName' });
+    // A dynamic attribute of the interview: how many people there are.
+    const interview = { entity: 'interview' } as const;
+    const people = synth.addFunction(interview, {
+      function: 'numberOfNodes',
+      nodeType: person.id,
+    });
+    const size = synth.addDynamicAttribute(interview, {
+      name: 'network_size',
+      type: 'number',
+      value: {
+        value: dynamicValueNameFor({ kind: 'function', id: people.id }),
+      },
+    });
+    const add = synth.addStage('NameGeneratorQuickAdd', {
+      label: 'Add contacts',
+      subject: { entity: 'node', types: [person.id] },
+      quickAdd: name.id,
+    });
+    add.addPrompt({ text: 'Who do you know?' });
+    synth.addInformationStage({
+      title: 'One person',
+      text: 'Shown while fewer than two people have been added.',
+      skipLogic: {
+        action: 'SKIP',
+        filter: {
+          rules: [
+            {
+              id: createProtocolObjectId(),
+              type: 'interview',
+              options: {
+                attribute: size.id,
+                operator: 'GREATER_THAN',
+                value: 1,
+              },
+            },
+          ],
+        },
+      },
+    });
+    synth.addInformationStage({ title: 'End', text: 'You reached the end.' });
+    return synth;
+  },
+  run: async ({ page, interview, stage }) => {
+    await stage.quickAdd.addNode('Alice');
+    await expect(stage.getNode('Alice')).toBeVisible();
+    await interview.next();
+    await expect(page).toHaveURL(/step=1/);
+    await expect(
+      page.getByRole('heading', { name: 'One person' }),
+    ).toBeVisible();
+
+    await page.getByTestId('previous-button').click();
+    await expect(page).toHaveURL(/step=0/);
+    await stage.quickAdd.addNode('Bob');
+    await expect(stage.getNode('Bob')).toBeVisible();
+    await interview.next();
+    await expect(page).toHaveURL(/step=2/);
+  },
+};
+
+const filterByDynamicAttributeScenario: ScenarioDefinition = {
+  id: 'stage-filter-dynamic-attribute',
+  covers: [],
+  seedNetwork: true,
+  build: () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const name = person.addVariable({ type: 'text', name: 'name' });
+    const age = person.addVariable({ type: 'number', name: 'age' });
+    const layout = synth.addLayout({ name: 'sociogramLayout' });
+    // A dynamic attribute of each person: whether they are an adult.
+    const owner = { entity: 'node', type: person.id } as const;
+    const isAdult = synth.addCondition(owner, {
+      about: 'node',
+      rules: [
+        {
+          id: createProtocolObjectId(),
+          type: 'node',
+          options: {
+            type: person.id,
+            attribute: age.id,
+            operator: 'GREATER_THAN_OR_EQUAL',
+            value: 18,
+          },
+        },
+      ],
+    });
+    const adult = synth.addDynamicAttribute(owner, {
+      name: 'adult',
+      type: 'boolean',
+      conditionId: isAdult.id,
+    });
+    const stage = synth.addStage('Sociogram', {
+      layout: layout.id,
+      label: 'Adults',
+      filter: {
+        rules: [
+          {
+            id: createProtocolObjectId(),
+            type: 'node',
+            options: {
+              type: person.id,
+              attribute: adult.id,
+              operator: 'EXACTLY',
+              value: true,
+            },
+          },
+        ],
+      },
+    });
+    stage.addPrompt({ text: 'Position each adult.' });
+    const seed = (uid: string, called: string, years: number, x: number) => {
+      synth.addManualNode(stage.id, person.id, uid, {
+        [name.id]: called,
+        [age.id]: years,
+        [layout.id]: { x, y: 0.5 },
+      });
+    };
+    seed('a1', 'Ada', 40, 0.2);
+    seed('a2', 'Ari', 18, 0.4);
+    seed('c1', 'Ben', 17, 0.6);
+    return synth;
+  },
+  run: async ({ page, interview, protocol }) => {
+    const shown = page
+      .getByTestId('sociogram')
+      .locator('[data-zone-id="sociogram-canvas"] button[aria-label]');
+    await expect(shown).toHaveCount(2);
+    await expect(
+      page.getByTestId('sociogram').getByRole('button', { name: 'Ben' }),
+    ).toHaveCount(0);
+    // The filter changes only what the stage shows, not what is stored.
+    const state = await protocol.getNetworkState(interview.interviewId);
+    expect(state?.nodes).toHaveLength(3);
+  },
+};
+
 export const crossCuttingScenarios: InterfaceScenarios = {
   interfaceType: 'CrossCutting',
   scenarios: [
@@ -472,5 +678,8 @@ export const crossCuttingScenarios: InterfaceScenarios = {
     ...operatorScenarios,
     ...destinationScenarios,
     ...filterScenarios,
+    readOnNavigationScenario,
+    interviewAttributeScenario,
+    filterByDynamicAttributeScenario,
   ],
 };

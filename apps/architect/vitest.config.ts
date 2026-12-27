@@ -147,6 +147,7 @@ export default defineConfig({
             '@codaco/fresco-ui > @tiptap/pm/view',
             '@codaco/fresco-ui > @tiptap/react',
             '@codaco/fresco-ui > @tiptap/starter-kit',
+            '@codaco/fresco-ui > @use-gesture/react',
             '@codaco/fresco-ui > chromatic/isChromatic',
             '@codaco/fresco-ui > comlink',
             '@codaco/fresco-ui > fuse.js',
@@ -177,7 +178,6 @@ export default defineConfig({
             '@codaco/protocol-validation > mdast-util-to-markdown',
             '@codaco/protocol-validation > micromark-extension-gfm-autolink-literal',
             '@codaco/protocol-validation > micromark-util-decode-numeric-character-reference',
-            '@codaco/interview > @use-gesture/react',
             '@codaco/interview > concaveman',
             '@codaco/interview > html-to-image',
             '@codaco/interview > intl-messageformat',
@@ -188,6 +188,7 @@ export default defineConfig({
             'cva',
             'cva/config',
             'jszip',
+            'motion/react',
             // The app's own analytics entrypoints; @codaco/interview's
             // resolveClient lazily imports the no-external build too.
             'posthog-js/dist/exception-autocapture',

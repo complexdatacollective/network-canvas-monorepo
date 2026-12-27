@@ -9,6 +9,7 @@ import {
 import { memo, useContext, useMemo } from 'react';
 
 import { useAnimationsDisabled } from '../../hooks/useSafeAnimate';
+import { ItemsContainControlsContext } from '../contexts';
 import { useStaggerAnimation } from '../hooks/useStaggerAnimation';
 import type { Layout } from '../layout/Layout';
 import type { Collection, CollectionProps, ItemRenderer, Key } from '../types';
@@ -57,6 +58,8 @@ function StaticRendererComponent<T>({
     animationKey,
   );
 
+  const rowRole = useContext(ItemsContainControlsContext) ? 'row' : undefined;
+
   const effectiveLayoutGroupId =
     layoutGroupId === undefined ? collectionId : (layoutGroupId ?? undefined);
 
@@ -83,7 +86,11 @@ function StaticRendererComponent<T>({
       <div ref={scope} style={containerStyle}>
         {Array.from(collection).map((node) => (
           <div key={node.key} style={layoutItemStyle}>
-            <div data-stagger-item data-stagger-key={animationKey}>
+            <div
+              role={rowRole}
+              data-stagger-item
+              data-stagger-key={animationKey}
+            >
               <CollectionItem
                 node={node}
                 renderItem={renderItem}
@@ -123,7 +130,11 @@ function StaticRendererComponent<T>({
                   movingInKeys?.has(node.key) ? carried : switchLayoutGroup
                 }
               >
-                <div data-stagger-item data-stagger-key={animationKey}>
+                <div
+                  role={rowRole}
+                  data-stagger-item
+                  data-stagger-key={animationKey}
+                >
                   <CollectionItem
                     node={node}
                     renderItem={renderItem}

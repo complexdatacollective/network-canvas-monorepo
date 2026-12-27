@@ -4,13 +4,15 @@ import {
   type ArabicPageAuditOptions,
   auditArabicPage,
 } from '@codaco/e2e-helpers/arabic-page-audit';
-
-import ar from '../../src/locales/ar.json' with { type: 'json' };
-import en from '../../src/locales/en.json' with { type: 'json' };
 import {
   messagePattern,
-  pendingArabicTranslations,
-} from '../helpers/pending-translations.js';
+  pendingTranslations,
+} from '@codaco/e2e-helpers/pending-translations';
+
+import builderAr from '../../../../packages/protocol-builder/src/locales/ar.json' with { type: 'json' };
+import builderEn from '../../../../packages/protocol-builder/src/locales/en.json' with { type: 'json' };
+import architectAr from '../../src/locales/ar.json' with { type: 'json' };
+import architectEn from '../../src/locales/en.json' with { type: 'json' };
 
 /**
  * The audit `arabic.spec.ts` runs, checked on pages written out by hand. It
@@ -31,6 +33,28 @@ const audit = async (
 
 test('accepts a page in Arabic', async ({ page }) => {
   expect(await audit(page, '<h1>البروتوكول</h1><p>المراحل</p>')).toEqual([]);
+});
+
+test('accepts a message that has no Arabic yet, and only as the whole of a text', async ({
+  page,
+}) => {
+  const pending = { pending: ['Create a field'] };
+  expect(await audit(page, '<p>Create a field</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>Create a field</p>')).toHaveLength(1);
+  expect(await audit(page, '<p>Create a field now</p>', pending)).toHaveLength(
+    1,
+  );
+});
+
+test('accepts a count that has no Arabic yet, whatever the number', async ({
+  page,
+}) => {
+  const pending = {
+    pending: [messagePattern('{n, plural, one {# issue} other {# issues}}')],
+  };
+  expect(await audit(page, '<p>1 issue</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>12 issues</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>some issues</p>', pending)).toHaveLength(1);
 });
 
 test('reports a page that is not marked Arabic or not right to left', async ({
@@ -103,7 +127,7 @@ test('accepts the listed untranslated words, and only those', async ({
 test('accepts a message that is not translated yet, but not its words elsewhere', async ({
   page,
 }) => {
-  const untranslatedMessages = [
+  const pending = [
     'Create a blank protocol',
     'Edited {updated}, {count, plural, one {# stage} other {# stages}}',
     'Find protocols in the <ExternalLink>Protocol Gallery</ExternalLink>.',
@@ -118,7 +142,7 @@ test('accepts a message that is not translated yet, but not its words elsewhere'
         '<p>Find protocols in the <a href="#">Protocol Gallery</a>.</p>',
         '<button title="Close the preview">×</button>',
       ].join(''),
-      { untranslatedMessages },
+      { pending },
     ),
   ).toEqual([]);
 
@@ -134,18 +158,17 @@ test('accepts a message that is not translated yet, but not its words elsewhere'
     '<button title="Close">×</button>',
   ];
   for (const fault of faults) {
-    expect(
-      await audit(page, fault, { untranslatedMessages }),
-      fault,
-    ).not.toEqual([]);
+    expect(await audit(page, fault, { pending }), fault).not.toEqual([]);
   }
 });
 
 test('accepts none of Architect’s translated messages in English', async ({
   page,
 }) => {
-  const pending = pendingArabicTranslations();
-  const translated = Object.entries(en)
+  const pending = pendingTranslations('ar');
+  const ar = { ...architectAr, ...builderAr };
+  // Most of Architect's messages are in the pages that it shares.
+  const translated = Object.entries({ ...architectEn, ...builderEn })
     .filter(([id]) => id in ar)
     .map(([, { defaultMessage }]) => defaultMessage)
     // Messages without values or tags, that the audit reports by themselves
@@ -155,16 +178,20 @@ test('accepts none of Architect’s translated messages in English', async ({
         !/[{<'«“]/.test(message) &&
         /[A-Za-z]{2}/.test(message) &&
         !pending.some((source) =>
-          new RegExp(`^(?:${source})$`, 'su').test(message),
+          // As in the audit, English in the values of a message still counts.
+          new RegExp(`^(?:${source})$`, 'su')
+            .exec(message)
+            ?.slice(1)
+            .every((value) => !/[A-Za-z]{2}/.test(value ?? '')),
         ),
-    );
+    )
+    // A sample: the time that the audit takes grows with the square of these.
+    .filter((_, index) => index % 4 === 0);
   expect(translated.length).toBeGreaterThan(500);
 
   const body = translated.map((message) => `<p>${message}</p>`).join('');
   const strict = await audit(page, body);
-  expect(await audit(page, body, { untranslatedMessages: pending })).toEqual(
-    strict,
-  );
+  expect(await audit(page, body, { pending })).toEqual(strict);
   expect(strict.length).toBeGreaterThan(500);
 });
 

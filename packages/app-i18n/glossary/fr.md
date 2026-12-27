@@ -200,7 +200,7 @@ each of an attribute's answers. The terms are the ones the editors ship.
 | Else if / Else if not      | Sinon, si / Sinon, sauf si |                                                                                                                    |
 | Otherwise                  | Sinon                      | The row shown when no rule set is met.                                                                             |
 | wording                    | formulation                | One version of a text: "une formulation différente pour chaque réponse".                                           |
-| number of edges            | nombre de liens            | The rule that counts a node's edges.                                                                               |
+| number of edges            | nombre de liens            | The function that counts a node's edges.                                                                           |
 | pill                       | pastille                   | The chip an inserted value or piece of logic is shown as.                                                          |
 | emoji                      | emoji (emojis)             |                                                                                                                    |
 | syringe button             | bouton seringue            | The toolbar button that opens the menu of values.                                                                  |

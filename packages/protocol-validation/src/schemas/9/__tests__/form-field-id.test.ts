@@ -66,7 +66,7 @@ describe('form field id retention', () => {
     });
     const result = networkComposerStage.safeParse({
       id: testId('nc1'),
-      label: localized('Build the network'),
+      label: 'Build the network',
       type: 'NetworkComposer',
       nodes: [
         {

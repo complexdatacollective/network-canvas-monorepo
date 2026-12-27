@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Group These"
-  },
+  "label": "Group These",
   "prompts": [
     {
       "id": "id-2",

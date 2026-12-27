@@ -55,6 +55,14 @@ export type SelectOption = {
    */
   color?: string;
   /**
+   * A small mark of what the option stands for, such as the glyph of a node
+   * type, drawn before the label in the styled select's list and trigger.
+   * Decoration only: hidden from assistive technology and not part of the
+   * option's name. It must contain no control. The native select shows no
+   * glyph.
+   */
+  glyph?: ReactNode;
+  /**
    * A picture of what the option makes, such as the control that a field is
    * drawn with, drawn before the label in the styled select's list while it
    * is open. Decoration only: hidden from assistive technology, out of the

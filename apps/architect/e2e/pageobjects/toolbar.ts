@@ -1,9 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 
 // Accessible names follow the composed toolbar controls: text buttons such as
-// Return, Export, Print, and Finished Editing derive their names from their
+// Close protocol, Export, Print, and Finished Editing derive their names from their
 // visible content; icon-only Undo/Redo buttons provide explicit aria-labels.
-// Download and Send to Interviewer are items of the Export menu.
+// Download and Send to Interviewer are items of the Export menu, which only
+// `/protocol` has.
 // `print` only renders on `/protocol/summary` (ProjectLayout.tsx passes it as
 // an additional action gated on that route); `finished-editing` only
 // renders in the stage editor once there are unsaved changes.
@@ -16,8 +17,11 @@ export class Toolbar {
 
   button(id: string) {
     // Target either an icon button's aria-label or a text button's content.
+    // The rich text editors of a stage have an Undo and a Redo in toolbars of
+    // their own, so those two are looked for among the navigation.
+    const history = id === 'undo' || id === 'redo';
     return this.page
-      .getByRole('toolbar')
+      .getByRole('toolbar', history ? { name: 'Navigation', exact: true } : {})
       .getByRole('button', { name: this.labelFor(id) });
   }
 
@@ -26,7 +30,7 @@ export class Toolbar {
       'export': 'Export',
       'undo': 'Undo',
       'redo': 'Redo',
-      'return-to-start': 'Return to Start Screen',
+      'close-protocol': 'Close protocol',
       'return-to-timeline': 'Return to Stages',
       'print': 'Print',
       'finished-editing': 'Finished Editing',
@@ -47,8 +51,8 @@ export class Toolbar {
     await this.button('redo').click();
   }
 
-  async returnToStart() {
-    await this.button('return-to-start').click();
+  async closeProtocol() {
+    await this.button('close-protocol').click();
   }
 
   async returnToTimeline() {

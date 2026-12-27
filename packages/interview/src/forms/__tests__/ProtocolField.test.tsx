@@ -230,7 +230,7 @@ describe('an inline protocol field', () => {
   const besideAnswer = () =>
     screen
       .getByRole('textbox', { name: /What should we call you\?/ })
-      .closest('[class*="@min-md:flex-row"]');
+      .closest('[class*="@min-2xs:flex-row"]');
 
   it('shows its question beside the answer', () => {
     render(

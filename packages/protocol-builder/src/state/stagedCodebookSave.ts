@@ -7,6 +7,7 @@ import {
   contentHash,
   type SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   parseSectionId,
   sectionId,
@@ -22,7 +23,12 @@ import { attempt } from './attempt.ts';
 import { readWrittenSection } from './channel.ts';
 import type { CodebookRefusal } from './codebookRefusal.ts';
 import type { ProtocolBuilderAdapter } from './context.ts';
-import { mergeSection, type StagedCodebook } from './stagedCodebook.ts';
+import {
+  mergeSection,
+  overlaySection,
+  sectionUnderEdit,
+  type StagedCodebook,
+} from './stagedCodebook.ts';
 
 /** One codebook section as a stage's save will leave it. */
 export type CodebookSectionWrite = Readonly<{
@@ -230,8 +236,8 @@ const NOTHING_HELD: HeldCodebook = Object.freeze({
  * editor was looking at.
  *
  * A section the protocol does not hold any more is passed over unless the
- * stage created it: the edits made to a type a collaborator deleted go with
- * it. A section somebody else is editing refuses the save, naming them, and
+ * stage created it, or it is the interview's, which is only absent while it is
+ * empty: the edits made to a type a collaborator deleted go with it. A section somebody else is editing refuses the save, naming them, and
  * the stage keeps every change for the researcher to save again.
  */
 async function holdStagedCodebook(
@@ -262,8 +268,18 @@ async function holdStagedCodebook(
     });
     if (!acquired.isSuccess) {
       if (acquired.refusal?._tag === 'SectionNotFound') {
-        if (entry.base === null) {
-          sections.push({ sectionId: id, document: entry.edited });
+        const created = overlaySection(
+          entry,
+          sectionUnderEdit(id, entry, undefined),
+        );
+        if (
+          created !== undefined &&
+          !(
+            id === sectionId({ kind: 'codebookInterview' }) &&
+            isEmptyInterviewSection(created)
+          )
+        ) {
+          sections.push({ sectionId: id, document: created });
         }
         continue;
       }

@@ -47,7 +47,7 @@ const protocolWithNarrative = () => {
         {
           id: 'composer',
           type: 'NetworkComposer',
-          label: localized('Composer'),
+          label: 'Composer',
           nodes: [
             {
               id: testId('colleagueEntry'),
@@ -62,7 +62,7 @@ const protocolWithNarrative = () => {
         {
           id: 'narrative',
           type: 'Narrative',
-          label: localized('Narrative'),
+          label: 'Narrative',
           subject: { entity: 'node', types: ['colleague'] },
           background: { concentricCircles: 3 },
           presets: [

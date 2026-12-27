@@ -123,15 +123,30 @@ export type ToolbarButtonProps = MotionSafeButtonProps &
      * Drawn as its `icon` alone while the toolbar is crowded: while its
      * controls, drawn with their labels, are wider than the room that the
      * toolbar has. The label is then the control's accessible name, and it is
-     * shown in a tooltip. A control without an `icon` keeps its label.
+     * shown in a tooltip. A control without an `icon` keeps its label. All of
+     * a toolbar's collapsible controls collapse together, but for one that is
+     * `last`, which keeps its label until collapsing the others has not made
+     * enough room.
      */
-    collapsible?: boolean;
+    collapsible?: boolean | 'last';
     /**
      * Drawn after the label, and beside the icon while the control is
      * collapsed (`collapsible`): a count, say. Hidden from screen readers:
      * the label says what it shows.
      */
     badge?: React.ReactNode;
+    /**
+     * An icon drawn after the label, such as the chevron of a button that
+     * opens a menu. It is left out while the control is collapsed.
+     */
+    trailingIcon?: React.ReactNode;
+    /**
+     * More about the control than its label says, such as why it is
+     * unavailable now. Shown in a tooltip, and read as the control's
+     * description, so that a keyboard or screen-reader user who reaches it
+     * hears it too.
+     */
+    tooltip?: React.ReactNode;
   };
 
 type FrescoIconButtonProps = DistributiveOmit<
@@ -156,6 +171,12 @@ export type ToolbarGroupProps = Omit<
   'aria-label': string;
   'children'?: React.ReactNode;
   'className'?: string;
+  /**
+   * Draws the group's buttons as the parts of one button, as `SplitButton`
+   * does: an action, and the button beside it that opens its options.
+   * @default false
+   */
+  'joined'?: boolean;
   'ref'?: React.Ref<HTMLDivElement>;
 };
 
@@ -264,14 +285,24 @@ export type SegmentedToolbarProps = Omit<
   /** Accessible name for the drag handle. @default 'Move toolbar' */
   'dragHandleLabel'?: string;
   'restAt'?: ToolbarRestPosition;
+  /**
+   * Inside a `ToolbarRow`, this toolbar's place in the order in which the
+   * toolbars of the row draw their collapsible controls as icons: the
+   * toolbars with 1 go first.
+   * @default 1
+   */
+  'collapseOrder'?: number;
 };
 
 type ToolbarContextValue = {
   orientation: ToolbarOrientation;
   size: SegmentSize;
   reduceMotion: boolean;
-  /** Whether the collapsible controls are drawn as their icons alone. */
-  crowded: boolean;
+  /**
+   * How crowded the toolbar is: from 1 its collapsible controls are drawn as
+   * their icons alone, and from 2 so are those that collapse last.
+   */
+  crowding: number;
 };
 
 const ToolbarContext = React.createContext<ToolbarContextValue | null>(null);
@@ -409,62 +440,102 @@ function useHorizontalOverflow(
 }
 
 /**
- * Whether a horizontal toolbar is crowded (`ToolbarButtonProps['collapsible']`):
- * whether its controls, drawn with their labels, are wider than its lane can
- * be, while one of them can be drawn as its icon alone. It is measured with
- * the labels drawn, before anything is painted: as the controls change, and
- * as the room around the toolbar (`room`, the element that the toolbar is
- * placed in) grows. The width is read from the controls' layout boxes
+ * How far the toolbars inside `scopeRef` have to collapse for their controls
+ * to fit: 0 while all of them fit with their labels, and then one more for
+ * each set of controls that has to be drawn as icons
+ * (`ToolbarButtonProps['collapsible']`, `SegmentedToolbarProps['collapseOrder']`).
+ * It stops where the controls fit, or where none that can collapse is left.
+ *
+ * It is measured with the labels drawn, before anything is painted: as the
+ * controls change, and as the size of the toolbars or of the room around them
+ * does. The widths are read from the controls' layout boxes
  * (`measureRestingScrollWidth`), which their animations never move.
  */
 function useCrowding(
   enabled: boolean,
-  laneRef: React.RefObject<HTMLDivElement | null>,
-  roomRef: React.RefObject<HTMLElement | null>,
+  scopeRef: React.RefObject<HTMLElement | null>,
+  /** The element whose width is the room that the toolbars have. */
+  roomOf: (scope: HTMLElement) => HTMLElement | null,
   children: React.ReactNode,
 ) {
-  const [crowded, setCrowded] = React.useState(false);
-  const overflows = React.useCallback(() => {
-    const lane = laneRef.current;
+  const [crowding, setCrowding] = React.useState(0);
+  const mustCollapse = React.useCallback(() => {
+    const scope = scopeRef.current;
     return (
-      lane !== null &&
-      lane.querySelector('[data-toolbar-collapsible]') !== null &&
-      measureRestingScrollWidth(lane) > lane.clientWidth + 1
+      scope !== null &&
+      scope.querySelector(
+        '[data-toolbar-collapsible]:not([data-toolbar-collapsed])',
+      ) !== null &&
+      [...scope.querySelectorAll<HTMLElement>('[data-toolbar-lane]')].some(
+        (lane) => measureRestingScrollWidth(lane) > lane.clientWidth + 1,
+      )
     );
-  }, [laneRef]);
+  }, [scopeRef]);
 
   // A new set of controls is measured with its labels first.
   const [measuredFor, setMeasuredFor] = React.useState(children);
   if (measuredFor !== children) {
     setMeasuredFor(children);
-    setCrowded(false);
+    setCrowding(0);
   }
 
   React.useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- whether the controls fit is known only once they are drawn, and is measured before they are painted
-    if (enabled && !crowded && overflows()) setCrowded(true);
+    if (enabled && mustCollapse()) setCrowding((level) => level + 1);
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `children` is a re-run trigger, read through the DOM
-  }, [enabled, crowded, overflows, children]);
+  }, [enabled, crowding, mustCollapse, children]);
 
   React.useEffect(() => {
-    const lane = laneRef.current;
-    const room = roomRef.current?.parentElement;
-    if (!enabled || !lane || !room || typeof ResizeObserver === 'undefined') {
+    const scope = scopeRef.current;
+    const room = scope === null ? null : roomOf(scope);
+    if (!enabled || !scope || !room || typeof ResizeObserver === 'undefined') {
       return undefined;
     }
-    let roomWidth = room.clientWidth;
     const observer = new ResizeObserver(() => {
-      // More room: the labels are drawn again, and measured.
-      if (room.clientWidth > roomWidth) flushSync(() => setCrowded(false));
-      roomWidth = room.clientWidth;
-      if (overflows()) setCrowded(true);
+      // Drawn with the labels again, which the layout effect above then
+      // measures, all before the browser paints. Where they were drawn
+      // already, nothing changes and the effect does not run.
+      flushSync(() => setCrowding(0));
+      if (mustCollapse()) flushSync(() => setCrowding((level) => level + 1));
     });
     observer.observe(room);
-    observer.observe(lane);
+    for (const lane of scope.querySelectorAll('[data-toolbar-lane]')) {
+      observer.observe(lane);
+    }
     return () => observer.disconnect();
-  }, [enabled, laneRef, roomRef, overflows]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `children` is a re-run trigger: they bring the lanes that are observed
+  }, [enabled, scopeRef, roomOf, mustCollapse, children]);
 
-  return crowded;
+  return crowding;
+}
+
+const parentOf = (element: HTMLElement) => element.parentElement;
+const itself = (element: HTMLElement) => element;
+
+/** How far the toolbars of a `ToolbarRow` have collapsed. */
+const ToolbarRowContext = React.createContext<number | null>(null);
+
+export type ToolbarRowProps = {
+  children?: React.ReactNode;
+  className?: string;
+};
+
+/**
+ * A row of horizontal toolbars that share its width. When their controls do
+ * not fit beside each other with their labels, the toolbars draw their
+ * collapsible controls as icons one toolbar at a time, in the order of their
+ * `collapseOrder`, and only as many of them as it takes.
+ */
+export function ToolbarRow({ children, className }: ToolbarRowProps) {
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  const crowding = useCrowding(true, rowRef, itself, children);
+  return (
+    <ToolbarRowContext.Provider value={crowding}>
+      <div ref={rowRef} className={cx('flex min-w-0 items-end', className)}>
+        {children}
+      </div>
+    </ToolbarRowContext.Provider>
+  );
 }
 
 /**
@@ -637,10 +708,13 @@ export function ToolbarButton({
   variant = 'text',
   collapsible = false,
   badge,
+  trailingIcon,
+  tooltip,
   children,
   ...props
 }: ToolbarButtonProps) {
-  const { orientation, size, reduceMotion, crowded } =
+  const descriptionId = React.useId();
+  const { orientation, size, reduceMotion, crowding } =
     useToolbarContext('ToolbarButton');
   const behavior = useToolbarControlBehavior({
     disabled,
@@ -651,14 +725,17 @@ export function ToolbarButton({
     onPressedChange,
   });
   const resolvedSize = sizeProp ?? size;
-  const canCollapse = collapsible && props.icon !== undefined;
-  const collapsed = canCollapse && crowded;
+  const canCollapse = collapsible !== false && props.icon !== undefined;
+  const collapsed = canCollapse && crowding >= (collapsible === 'last' ? 2 : 1);
 
   const control = renderToolbarControl(
     <MotionToolbarButtonControl
       ref={ref}
       {...motionItemProps(reduceMotion)}
       {...props}
+      aria-describedby={
+        tooltip === undefined ? props['aria-describedby'] : descriptionId
+      }
       data-toolbar-collapsible={canCollapse || undefined}
       data-toolbar-collapsed={collapsed || undefined}
       disabled={behavior.effectiveDisabled}
@@ -679,19 +756,35 @@ export function ToolbarButton({
     >
       {collapsed ? <span className="sr-only">{children}</span> : children}
       {badge !== undefined && <span aria-hidden>{badge}</span>}
+      {!collapsed && trailingIcon}
+      {/* The description only: a hidden element is left out of the name. */}
+      {tooltip !== undefined && (
+        <span hidden id={descriptionId}>
+          {tooltip}
+        </span>
+      )}
     </MotionToolbarButtonControl>,
     behavior,
   );
-  if (!canCollapse) return control;
+  if (!canCollapse && tooltip === undefined) return control;
 
-  // The tooltip is there whether or not the control is collapsed, and only
-  // shown while it is: a control that collapses keeps its element, and with
-  // it focus and whatever it is the trigger of.
+  // The tooltip is there whether or not it has anything to show: a control
+  // that collapses keeps its element, and with it focus and whatever it is the
+  // trigger of.
   return (
-    <Tooltip disabled={!collapsed}>
+    <Tooltip disabled={!collapsed && tooltip === undefined}>
       <TooltipTrigger render={control} />
-      <TooltipContent side={orientation === 'vertical' ? 'right' : undefined}>
-        {children}
+      <TooltipContent
+        side={orientation === 'vertical' ? 'inline-end' : undefined}
+      >
+        {collapsed && tooltip !== undefined ? (
+          <span className="flex flex-col gap-0.5">
+            <span className="font-heading font-bold">{children}</span>
+            <span>{tooltip}</span>
+          </span>
+        ) : (
+          (tooltip ?? children)
+        )}
       </TooltipContent>
     </Tooltip>
   );
@@ -862,6 +955,7 @@ export function ToolbarGroup({
   children,
   className,
   disabled = false,
+  joined = false,
   ...props
 }: ToolbarGroupProps) {
   const { orientation, reduceMotion } = useToolbarContext('ToolbarGroup');
@@ -879,6 +973,8 @@ export function ToolbarGroup({
           className={cx(
             'relative flex items-center gap-1',
             orientation === 'vertical' && 'flex-col',
+            joined &&
+              'gap-[0.16em] [&>button]:relative [&>button]:focus-visible:z-10 [&>button:not(:first-of-type)]:rounded-s-none [&>button:not(:last-of-type)]:rounded-e-none',
             className,
           )}
         />
@@ -1043,6 +1139,7 @@ export function SegmentedToolbar({
   dragConstraints,
   dragHandleLabel,
   restAt = 'start',
+  collapseOrder = 1,
   className,
   disabled = false,
   ref,
@@ -1118,16 +1215,21 @@ export function SegmentedToolbar({
     restAt,
     children,
   );
-  const crowded = useCrowding(
-    orientation === 'horizontal',
-    laneRef,
+  const rowCrowding = React.useContext(ToolbarRowContext);
+  const ownCrowding = useCrowding(
+    orientation === 'horizontal' && rowCrowding === null,
     surfaceRef,
+    parentOf,
     children,
   );
+  const crowding =
+    rowCrowding === null
+      ? ownCrowding
+      : Math.max(0, rowCrowding - collapseOrder + 1);
 
   const context = React.useMemo<ToolbarContextValue>(
-    () => ({ orientation, size, reduceMotion, crowded }),
-    [orientation, reduceMotion, size, crowded],
+    () => ({ orientation, size, reduceMotion, crowding }),
+    [orientation, reduceMotion, size, crowding],
   );
   const laneRefs = useMergeRefs({ laneRef, ref });
 
@@ -1142,6 +1244,7 @@ export function SegmentedToolbar({
       >
         <Toolbar.Root
           {...props}
+          data-toolbar-lane=""
           ref={laneRefs}
           disabled={disabled}
           orientation={orientation}

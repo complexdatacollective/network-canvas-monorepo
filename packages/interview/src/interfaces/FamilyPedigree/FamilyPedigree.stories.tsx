@@ -5,6 +5,8 @@ import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
+  asEntityAttributeReference,
+  createProtocolObjectId,
   dynamicValueNameFor,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
   type FramingSetting,
@@ -130,7 +132,6 @@ type StoryOptions = {
 
 /** Whether the person a form describes is the participant. */
 const IS_PARTICIPANT = '3f6b2a1c-5d4e-4c8b-9a7f-2e1d0c9b8a76';
-const IS_PARTICIPANT_RULE = '4a7c3b2d-6e5f-4d9c-8b0a-3f2e1d0c9b87';
 
 /** What only the story's shell takes: how the interview is hosted. */
 type ShellOptions = {
@@ -291,9 +292,14 @@ export function buildInterview({
           about: 'node',
           rules: [
             {
-              type: 'participant',
-              id: IS_PARTICIPANT_RULE,
-              options: { is: true },
+              type: 'node',
+              id: createProtocolObjectId(),
+              options: {
+                type: people.id,
+                attribute: asEntityAttributeReference(stage.ego),
+                operator: 'EXACTLY',
+                value: true,
+              },
             },
           ],
         },
@@ -472,8 +478,8 @@ type StoryArgs = {
 
 const meta: Meta<StoryArgs> = {
   title: 'Interfaces/FamilyPedigree',
-  // The interview builder is shared with the capture story, and the waits
-  // for the canvas with the canvas stories.
+  // The interview builder and the waits for the canvas are shared with the
+  // canvas stories.
   excludeStories: ['buildInterview', 'nextFrame', 'settled'],
   parameters: { layout: 'fullscreen' },
   // Protocol settings for the stage, each story starting from the ones that
@@ -554,7 +560,7 @@ const FRAMING_TITLE = 'How should we describe your family?';
  * framing's words. */
 const unnamedParents: Family = {
   people: [
-    { id: 'ego', name: 'Ari', gender: 'nonBinary', ego: true },
+    { id: 'ego', gender: 'nonBinary', ego: true },
     { id: 'mum', gender: 'woman', sex: 'female' },
     { id: 'dad', gender: 'man', sex: 'male' },
   ],
@@ -570,7 +576,7 @@ const unnamedParents: Family = {
 const describedFamily: Family = {
   ...unnamedParents,
   people: [
-    { id: 'ego', name: 'Ari', gender: 'nonBinary', sex: 'intersex', ego: true },
+    { id: 'ego', gender: 'nonBinary', sex: 'intersex', ego: true },
     { id: 'mum', gender: 'woman', sex: 'female' },
     { id: 'dad', gender: 'man', sex: 'male' },
   ],
@@ -900,7 +906,6 @@ const fatherWithAnotherDaughter: Family = {
   people: [
     {
       id: 'ego',
-      name: 'Ella',
       gender: 'woman',
       sex: 'female',
       ego: true,
@@ -1107,7 +1112,6 @@ export const AddingASiblingAsksWhoCarriedThePregnancy: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -1221,7 +1225,6 @@ export const AParentNotYetShownCanHaveCarriedASibling: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -1290,7 +1293,7 @@ export const ABirthParentIsNotAssumedToBeAnAdoptiveParentsPartner: Story = {
       onSync={recordSession}
       family={{
         people: [
-          { id: 'ego', name: 'Jun', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'clare', name: 'Clare', gender: 'woman', sex: 'female' },
           { id: 'lucy', name: 'Lucy', gender: 'woman', sex: 'female' },
         ],
@@ -1393,7 +1396,7 @@ export const ChoosingTheAnswerFilledInKeepsIt: Story = {
       {...settings(args)}
       family={{
         people: [
-          { id: 'ego', name: 'Jun', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'clare', name: 'Clare', gender: 'woman', sex: 'female' },
         ],
         links: [{ from: 'clare', to: 'ego', kind: 'adoptive' }],
@@ -1572,7 +1575,7 @@ export const ANewParentIsAskedAboutCarryingSiblings: Story = {
       onSync={recordSession}
       family={{
         people: [
-          { id: 'ego', name: 'Jun', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'dad', name: 'Dev', gender: 'man', sex: 'male' },
           { id: 'surrogate', name: 'Asha', gender: 'woman', sex: 'female' },
           { id: 'sam', name: 'Sam', gender: 'man', sex: 'male' },
@@ -1661,10 +1664,10 @@ export const ANewParentIsAskedAboutCarryingSiblings: Story = {
 };
 
 /**
- * Ella's birth mother Rachel is recorded. Her father, added as a parent, is
- * not assumed to be Rachel's partner, whatever the kind of parent chosen
- * (ruling 25: a partnership is never assumed): not as a biological parent,
- * nor as a stepfather who raised Ella with her.
+ * The participant's birth mother Rachel is recorded. Her father, added as a
+ * parent, is not assumed to be Rachel's partner, whatever the kind of parent
+ * chosen (ruling 25: a partnership is never assumed): not as a biological
+ * parent, nor as a stepfather who raised the participant with her.
  */
 export const AStepParentIsNotAssumedToBeTheirCoParentsPartner: Story = {
   args: { requirement: 'none' },
@@ -1675,7 +1678,6 @@ export const AStepParentIsNotAssumedToBeTheirCoParentsPartner: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -1715,10 +1717,10 @@ export const AStepParentIsNotAssumedToBeTheirCoParentsPartner: Story = {
 };
 
 /**
- * Maya already has her two biological parents, so a third parent cannot be
- * biological, and the kind of parent starts unanswered. Until it is chosen,
- * the new parent drawn is called her parent, by no kind: not her stepmother,
- * which the participant has not said.
+ * The participant already has her two biological parents, so a third parent
+ * cannot be biological, and the kind of parent starts unanswered. Until it is
+ * chosen, the new parent drawn is called her parent, by no kind: not her
+ * stepmother, which the participant has not said.
  */
 export const AParentOfNoKindYetIsCalledAParent: Story = {
   args: { requirement: 'none' },
@@ -1729,7 +1731,6 @@ export const AParentOfNoKindYetIsCalledAParent: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Maya',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -1769,8 +1770,8 @@ export const AParentOfNoKindYetIsCalledAParent: Story = {
     await expect(drawn().some((label) => /step/i.test(label))).toBe(false);
     await expect(drawn().some((label) => /^Parent\b/.test(label))).toBe(true);
 
-    // Chosen, the kind names them: raising Maya, and no parent's partner,
-    // she is called her mother.
+    // Chosen, the kind names them: raising the participant, and no parent's
+    // partner, she is called her mother.
     await userEvent.click(
       within(kind).getByRole('radio', { name: 'Step or social parent' }),
     );
@@ -2022,7 +2023,6 @@ export const FamilyInProgress: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Sarietha',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2077,7 +2077,6 @@ export const EachChildNeedsTheirOtherBiologicalParent: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Sarietha',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2136,7 +2135,6 @@ export const SayingYouHaveSiblingsGoesOnToAddingOne: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Sarietha',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2216,7 +2214,6 @@ export const EggDonorAndGestationalCarrier: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Maya',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2253,7 +2250,6 @@ export const SpermDonorWithTwoMothers: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Iris',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2289,7 +2285,7 @@ export const GestationalSurrogacy: Story = {
       {...settings(args)}
       family={{
         people: [
-          { id: 'ego', name: 'Noah', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'mother', name: 'Priya', gender: 'woman', sex: 'female' },
           { id: 'father', name: 'Dev', gender: 'man', sex: 'male' },
           {
@@ -2323,7 +2319,7 @@ export const Adoption: Story = {
       {...settings(args)}
       family={{
         people: [
-          { id: 'ego', name: 'Jun', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'adoptiveMum', name: 'Clare', gender: 'woman', sex: 'female' },
           { id: 'adoptiveDad', name: 'Martin', gender: 'man', sex: 'male' },
           { id: 'sister', name: 'Lucy', gender: 'woman', sex: 'female' },
@@ -2363,9 +2359,9 @@ export const Adoption: Story = {
  */
 /**
  * Connecting people already shown. Tom is recorded only as Rachel's partner;
- * the connect tool makes him Ella's father as well. Until it does, the
- * partnership is all that connects him to Ella, so it cannot be removed: he
- * would leave the family tree.
+ * the connect tool makes him the participant's father as well. Until it does,
+ * the partnership is all that connects him to the participant, so it cannot be
+ * removed: he would leave the family tree.
  */
 export const ConnectingExistingPeople: Story = {
   args: { requirement: 'parents', enforcement: 'required' },
@@ -2376,7 +2372,6 @@ export const ConnectingExistingPeople: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2403,8 +2398,8 @@ export const ConnectingExistingPeople: Story = {
     };
     await waitFor(() => expect(person('dad')).toBeVisible());
 
-    // The partnership is Tom's only connection to Ella, so it is not removed
-    // and nothing is asked.
+    // The partnership is Tom's only connection to the participant, so it is not
+    // removed and nothing is asked.
     await userEvent.click(canvas.getByTestId('pedigree-tool-disconnect'));
     await userEvent.click(person('dad'));
     await userEvent.click(person('mum'));
@@ -2502,7 +2497,6 @@ export const OnlyTheFamilyIsDrawn: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2520,8 +2514,8 @@ export const OnlyTheFamilyIsDrawn: Story = {
     />
   ),
   play: async (context) => {
-    // Ella, Rachel, and a stand-in for Ella's other genetic parent, given
-    // on opening the stage.
+    // The participant, Rachel, and a stand-in for the participant's other
+    // genetic parent, given on opening the stage.
     await expectPeople(3)(context);
     const canvas = within(context.canvasElement);
     await expect(canvas.getByRole('button', { name: /^Rachel/ })).toBeVisible();
@@ -2534,8 +2528,9 @@ export const OnlyTheFamilyIsDrawn: Story = {
 /**
  * Removing someone who is the only link between the participant and other
  * people removes those people too, as the confirmation says: they would
- * otherwise vanish from the tree. Margaret is connected to Ella only through
- * her daughter Rachel; Tom stays, connected to Ella as her father.
+ * otherwise vanish from the tree. Margaret is connected to the participant only
+ * through her daughter Rachel; Tom stays, connected to the participant as her
+ * father.
  */
 export const RemovingSomeoneRemovesThoseConnectedOnlyThroughThem: Story = {
   args: { requirement: 'none' },
@@ -2546,7 +2541,6 @@ export const RemovingSomeoneRemovesThoseConnectedOnlyThroughThem: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2581,8 +2575,8 @@ export const RemovingSomeoneRemovesThoseConnectedOnlyThroughThem: Story = {
       within(dialog).getByRole('button', { name: 'Delete' }),
     );
 
-    // Rachel's place is taken by an unnamed stand-in for Ella's other
-    // genetic parent (rulings 22 and 25).
+    // Rachel's place is taken by an unnamed stand-in for the participant's
+    // other genetic parent (rulings 22 and 25).
     await expectPeople(3)(context);
     await expect(canvas.getByRole('button', { name: /^Tom/ })).toBeVisible();
     await expect(
@@ -2601,7 +2595,6 @@ export const BlendedFamily: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -2648,7 +2641,7 @@ export const ConsanguineousParents: Story = {
       {...settings(args)}
       family={{
         people: [
-          { id: 'ego', name: 'Amir', gender: 'man', sex: 'male', ego: true },
+          { id: 'ego', gender: 'man', sex: 'male', ego: true },
           { id: 'gm', name: 'Fatima', gender: 'woman', sex: 'female' },
           { id: 'gf', name: 'Yusuf', gender: 'man', sex: 'male' },
           { id: 'aunt', name: 'Leila', gender: 'woman', sex: 'female' },
@@ -2692,7 +2685,7 @@ export const ConsanguineousParents: Story = {
 
 const genderDiverseFamily: Family = {
   people: [
-    { id: 'ego', name: 'Eli', gender: 'man', sex: 'female', ego: true },
+    { id: 'ego', gender: 'man', sex: 'female', ego: true },
     { id: 'partner', name: 'Robin', gender: 'nonBinary', sex: 'male' },
     { id: 'child', name: 'Wren', gender: 'unknown', sex: 'intersex' },
     { id: 'sibling', name: 'Mara', gender: 'woman', sex: 'male' },
@@ -2828,7 +2821,7 @@ const researcherGenderIdentities: GenderIdentities = [
 
 const unnamedFamilyOfResearcherOptions: Family = {
   people: [
-    { id: 'ego', name: 'Ari', gender: 'man', sex: 'female', ego: true },
+    { id: 'ego', gender: 'man', sex: 'female', ego: true },
     { id: 'mum', gender: 'transWoman', sex: 'male' },
     { id: 'dad', gender: 'man', sex: 'male' },
     { id: 'sister', gender: 'transWoman', sex: 'male' },
@@ -2887,7 +2880,7 @@ export const ResearcherDefinedGenderIdentities: Story = {
 
 const familyWithoutGenderIdentity: Family = {
   people: [
-    { id: 'ego', name: 'Ari', sex: 'intersex', ego: true },
+    { id: 'ego', sex: 'intersex', ego: true },
     { id: 'mum', sex: 'female' },
     { id: 'dad', sex: 'male' },
     { id: 'sibling', sex: 'intersex' },
@@ -2952,7 +2945,6 @@ export const MultiplePartners: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Dana',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -3091,7 +3083,6 @@ export const RecommendsThreeGenerations: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Sarietha',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -3133,7 +3124,6 @@ export const ARecommendationIsShownAgainWhenItGrows: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -3205,7 +3195,6 @@ export const RemovingTheOnlyParentShowsTheRecommendationAgain: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ella',
             gender: 'woman',
             sex: 'female',
             ego: true,
@@ -3272,7 +3261,7 @@ async function returnToPedigree(canvasElement: HTMLElement) {
 /** Two unnamed sisters, each with a named partner, and unnamed parents. */
 const sistersWithPartners: Family = {
   people: [
-    { id: 'ego', name: 'Ari', gender: 'nonBinary', sex: 'intersex', ego: true },
+    { id: 'ego', gender: 'nonBinary', sex: 'intersex', ego: true },
     { id: 'mum', gender: 'woman', sex: 'female' },
     { id: 'dad', gender: 'man', sex: 'male' },
     { id: 'sis1', gender: 'woman', sex: 'female' },
@@ -3480,7 +3469,12 @@ export const TheParticipantIsNotAskedTheirName: Story = {
   render: (args) => (
     <PedigreeStory
       {...settings(args)}
-      family={sistersWithPartners}
+      family={{
+        ...sistersWithPartners,
+        people: sistersWithPartners.people.map((person) =>
+          person.ego ? { ...person, name: 'Ari' } : person,
+        ),
+      }}
       withFormFields
       followedByPeopleList
     />
@@ -3551,7 +3545,6 @@ export const LabelsAreGivenAfreshAfterAddingARelative: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ari',
             gender: 'nonBinary',
             sex: 'intersex',
             ego: true,
@@ -3639,7 +3632,6 @@ export const RelationshipsAreRecordedOnLeaving: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ari',
             gender: 'nonBinary',
             sex: 'intersex',
             ego: true,
@@ -3716,7 +3708,6 @@ export const RequiredNamesMayBeLeftBlankButMustBeUnique: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ari',
             gender: 'nonBinary',
             sex: 'intersex',
             ego: true,
@@ -3797,7 +3788,6 @@ export const NameIsOptionalByDefault: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ari',
             gender: 'nonBinary',
             sex: 'intersex',
             ego: true,
@@ -4275,7 +4265,6 @@ export const RecordingAnswersKeepsTheFamily: Story = {
         people: [
           {
             id: 'ego',
-            name: 'Ari',
             gender: 'nonBinary',
             sex: 'intersex',
             ego: true,

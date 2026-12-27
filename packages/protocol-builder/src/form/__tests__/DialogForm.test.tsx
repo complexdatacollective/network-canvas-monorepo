@@ -10,8 +10,8 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Form from '@codaco/fresco-ui/form/Form';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 
-import { testVariableId } from '../../testing/testId.ts';
 import { DialogDraftRegistrarContext } from '../dialogDraftRegistrar.ts';
 import DialogForm, {
   type DialogFormErrors,
@@ -113,6 +113,30 @@ describe('DialogForm', () => {
     // value, so the field above is winning a contest rather than the dialog's
     // values going unread.
     expect(screen.getByRole('textbox', { name: 'Attribute' })).toHaveValue(AGE);
+  });
+
+  it('keeps the draft while it is unavailable, and submits it afterwards', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const editor = (unavailable?: string) => (
+      <DialogProvider>
+        <Editor onSubmit={onSubmit} unavailable={unavailable} />
+      </DialogProvider>
+    );
+    const { rerender } = render(editor());
+    await user.type(ruleLabel(), 'Older than 65');
+
+    rerender(editor('Robin is editing.'));
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveAccessibleDescription(/Robin is editing\./);
+    await user.type(ruleLabel(), '{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(ruleLabel()).toHaveValue('Older than 65');
+
+    rerender(editor());
+    await user.click(save);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({ label: 'Older than 65' });
   });
 
   it('hands the dialog the shared-element identity it was opened with', async () => {

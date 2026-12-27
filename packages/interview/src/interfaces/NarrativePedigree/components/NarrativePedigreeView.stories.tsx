@@ -45,7 +45,7 @@ type Attrs = Record<string, VariableValue>;
 
 function person(
   id: string,
-  name: string,
+  name: string | undefined,
   sex: PedigreeSexAssignedAtBirth,
   attributes: Attrs = {},
 ): NcNode {
@@ -53,7 +53,7 @@ function person(
     [entityPrimaryKeyProperty]: id,
     type: NODE_TYPE,
     [entityAttributesProperty]: {
-      [NAME_VAR]: name,
+      ...(name === undefined ? {} : { [NAME_VAR]: name }),
       [SEX_VAR]: [sex],
       ...attributes,
     },
@@ -94,7 +94,7 @@ const nodes: NcNode[] = [
   person('grandfather', 'Grandfather', 'male'),
   person('mother', 'Mother', 'female'),
   person('father', 'Father', 'male', { [HAEMOPHILIA_VAR]: true }),
-  person('ego', 'Jo', 'female', { [EGO_VAR]: true }),
+  person('ego', undefined, 'female', { [EGO_VAR]: true }),
   person('partner', 'Partner', 'male'),
   person('child', 'Child', 'male'),
   person('colleague', 'Colleague', 'female'),
@@ -115,7 +115,7 @@ const edges: NcEdge[] = [
 const sourceStage = {
   id: SOURCE_STAGE_ID,
   type: 'FamilyPedigree' as const,
-  label: { en: 'Family Pedigree' },
+  label: 'Family Pedigree',
   subject: { entity: 'node' as const, types: [NODE_TYPE] },
   prompt: { en: 'Build your pedigree.' },
   nodeConfiguration: {
@@ -136,7 +136,7 @@ type NarrativeStage = StageProps<'NarrativePedigree'>['stage'];
 const narrativeStage: NarrativeStage = {
   id: testId('np-1'),
   type: 'NarrativePedigree',
-  label: { en: 'Disease Pedigree' },
+  label: 'Disease Pedigree',
   sourceStageId: SOURCE_STAGE_ID,
   showAtRiskStatuses: false,
   ...narrativePedigreeWords(),
@@ -174,7 +174,9 @@ const codebook = {
           ],
         },
       },
-      variables: {},
+      variables: {
+        [NAME_VAR]: { name: 'name', type: 'text', component: 'Text' },
+      },
     }),
   },
   edge: {

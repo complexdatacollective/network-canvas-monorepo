@@ -1,4 +1,5 @@
 import {
+  createContext,
   type ReactNode,
   useCallback,
   useContext,
@@ -18,6 +19,7 @@ import {
   useDiscardStageValues,
   useStageHasAnyValue,
 } from '../form/stageFormHooks.ts';
+import { useStageChoice } from '../form/StageHistoryProvider.tsx';
 import { useOutlineSection } from '../form/useOutlineSection.ts';
 import { useOnResearcherChange } from './researcherChange.ts';
 import type { SectionKey } from './sectionKeys.ts';
@@ -141,6 +143,9 @@ export type BuilderSectionProps = Readonly<{
 
 const NO_FIELDS: readonly string[] = Object.freeze([]);
 
+/** Whether what is being rendered is inside another section. */
+const InsideSectionContext = createContext(false);
+
 /**
  * One semantic section of a stage editor.
  *
@@ -152,6 +157,11 @@ const NO_FIELDS: readonly string[] = Object.freeze([]);
  * rather than sections using it directly — the outline is built from the
  * sections and fields actually mounted, so it can never list a section the
  * editor is not showing.
+ *
+ * A section rendered inside another one is a subsection of it. It has its own
+ * switch, its own header action and its own `data-section-key`, but it is not
+ * registered with the outline: its fields and their problems are reported by
+ * the section around it.
  */
 export default function BuilderSection({
   sectionKey,
@@ -165,13 +175,18 @@ export default function BuilderSection({
   children,
 }: BuilderSectionProps) {
   const { readOnly } = useStageEditorForm();
+  const isSubsection = useContext(InsideSectionContext);
   const intl = useAppIntl();
   const { confirm } = useDialog();
   const discardStageValues = useDiscardStageValues();
   const configured = useStageHasAnyValue(capability?.fields ?? NO_FIELDS);
-  const [switchedOn, setSwitchedOn] = useState(
+  // Undone and redone with the rest of the stage: a section switched on and
+  // still empty says so nowhere in the stage itself.
+  const [recordedSwitch, setSwitchedOn] = useStageChoice(
+    `section:${sectionKey}`,
     configured || startOn || optional?.startOn === true,
   );
+  const switchedOn = recordedSwitch === true;
   // Holding a value is itself proof the capability is on, which is what keeps
   // this mirror of Fresco's Section in step with it rather than drifting.
   const enabled = switchedOn || configured;
@@ -192,6 +207,7 @@ export default function BuilderSection({
       : (capability !== undefined || optional !== undefined) && !enabled
         ? 'switchedOff'
         : 'available',
+    !isSubsection,
   );
 
   const requestOpenChange = useCallback(
@@ -251,7 +267,15 @@ export default function BuilderSection({
       setSwitchedOn(false);
       return true;
     },
-    [capability, configured, confirm, discardStageValues, intl, optional],
+    [
+      capability,
+      configured,
+      confirm,
+      discardStageValues,
+      intl,
+      optional,
+      setSwitchedOn,
+    ],
   );
 
   // Only on the RESEARCHER changing it — `useOnResearcherChange` is what tells
@@ -280,7 +304,7 @@ export default function BuilderSection({
     setResetGeneration((generation) => generation + 1);
   });
 
-  const body = children;
+  const body = <InsideSectionContext value>{children}</InsideSectionContext>;
   const headerAction = useContext(SectionHeaderActionContext)?.({
     key: sectionKey,
     title,

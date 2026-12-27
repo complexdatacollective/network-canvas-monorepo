@@ -3071,7 +3071,7 @@ describe('Migration V7 to V8', () => {
         'content',
         en('# Information\n\nWelcome'),
       );
-      expect(parsed.stages[0]).toHaveProperty('label', en('Stage 1'));
+      expect(parsed.stages[0]).toHaveProperty('label', 'Stage 1');
     });
 
     it('leaves an authored title untouched', () => {

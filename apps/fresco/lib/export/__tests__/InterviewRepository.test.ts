@@ -40,13 +40,14 @@ const row = (
     finishTime: Date | null;
     finishOutcome: 'completed' | 'ineligible' | 'terminated' | null;
   } = { finishTime: null, finishOutcome: null },
+  versionNumber: number | null = null,
 ) => ({
   id: 'interview-1',
   participant,
   startTime: new Date('2026-01-01'),
   ...finish,
   network: networkValue,
-  protocol: { hash: 'protocol-hash' },
+  protocol: { id: 'version-2', hash: 'protocol-hash', versionNumber },
 });
 
 const getForExport = (ids: string[]) =>
@@ -88,6 +89,25 @@ describe('PrismaInterviewRepository', () => {
 
     expect(inputs[0]?.participantIdentifier).toBe('P002');
   });
+
+  it.each([
+    ['the number of the version', 2, 2],
+    ['1 for a row stored before versions existed', null, 1],
+  ])(
+    'refers to the row of the version, with %s',
+    async (_case, stored, given) => {
+      mockGetInterviewsForExport.mockResolvedValue([
+        row({ identifier: 'P005', label: null }, network, undefined, stored),
+      ]);
+
+      const inputs = await getForExport(['interview-1']);
+
+      expect(inputs[0]).toMatchObject({
+        protocolKey: 'version-2',
+        protocolVersion: given,
+      });
+    },
+  );
 
   it('exports the outcome a finished interview recorded', async () => {
     mockGetInterviewsForExport.mockResolvedValue([

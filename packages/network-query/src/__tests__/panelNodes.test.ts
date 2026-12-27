@@ -11,6 +11,7 @@ import {
 
 import { networkPanelNodes } from '../panelNodes';
 import { operators } from '../predicate';
+import { readsOf } from './helpers';
 
 const person = (
   id: string,
@@ -43,8 +44,27 @@ const nodes = [
 ];
 const edges = [edge('b', 'c')];
 
-const ids = (listed: readonly NcNode[]) =>
-  listed.map((node) => node[entityPrimaryKeyProperty]);
+const noAnswers: NcEgo = {
+  [entityPrimaryKeyProperty]: 'ego',
+  [entityAttributesProperty]: {},
+};
+
+const listed = (
+  network: { nodes: NcNode[]; edges: NcEdge[]; ego?: NcEgo },
+  promptId: string | null,
+  panelFilter?: Filter,
+) =>
+  ids(
+    networkPanelNodes(
+      network,
+      promptId,
+      panelFilter,
+      readsOf({ ego: noAnswers, ...network }),
+    ),
+  );
+
+const ids = (people: readonly NcNode[]) =>
+  people.map((node) => node[entityPrimaryKeyProperty]);
 
 const onlyClose: Filter = {
   rules: [
@@ -63,21 +83,15 @@ const onlyClose: Filter = {
 
 describe('networkPanelNodes', () => {
   it('lists the people who are not on the prompt', () => {
-    expect(
-      ids(networkPanelNodes({ nodes, edges, ego: null }, 'p1', undefined)),
-    ).toEqual(['b', 'c']);
+    expect(listed({ nodes, edges }, 'p1')).toEqual(['b', 'c']);
   });
 
   it('lists everyone where there is no prompt', () => {
-    expect(
-      ids(networkPanelNodes({ nodes, edges, ego: null }, null, undefined)),
-    ).toEqual(['a', 'b', 'c']);
+    expect(listed({ nodes, edges }, null)).toEqual(['a', 'b', 'c']);
   });
 
   it('keeps only the people whom the filter keeps', () => {
-    expect(
-      ids(networkPanelNodes({ nodes, edges, ego: null }, 'p1', onlyClose)),
-    ).toEqual(['b']);
+    expect(listed({ nodes, edges }, 'p1', onlyClose)).toEqual(['b']);
   });
 
   it('reads the network’s edges', () => {
@@ -91,11 +105,16 @@ describe('networkPanelNodes', () => {
       ],
     } as Filter;
 
+    expect(listed({ nodes, edges }, 'p1', withFriend)).toEqual(['b', 'c']);
+    expect(listed({ nodes, edges: [] }, 'p1', withFriend)).toEqual([]);
+    // Only the edges that the panel is given, not every edge of the interview.
     expect(
-      ids(networkPanelNodes({ nodes, edges, ego: null }, 'p1', withFriend)),
-    ).toEqual(['b', 'c']);
-    expect(
-      ids(networkPanelNodes({ nodes, edges: [], ego: null }, 'p1', withFriend)),
+      networkPanelNodes(
+        { nodes, edges: [] },
+        'p1',
+        withFriend,
+        readsOf({ nodes, edges, ego: noAnswers }),
+      ),
     ).toEqual([]);
   });
 
@@ -114,16 +133,13 @@ describe('networkPanelNodes', () => {
       ],
     } as Filter;
 
-    expect(
-      ids(networkPanelNodes({ nodes, edges, ego: ego(true) }, 'p1', consented)),
-    ).toEqual(['b', 'c']);
-    expect(
-      ids(
-        networkPanelNodes({ nodes, edges, ego: ego(false) }, 'p1', consented),
-      ),
-    ).toEqual([]);
-    expect(
-      ids(networkPanelNodes({ nodes, edges, ego: null }, 'p1', consented)),
-    ).toEqual([]);
+    expect(listed({ nodes, edges, ego: ego(true) }, 'p1', consented)).toEqual([
+      'b',
+      'c',
+    ]);
+    expect(listed({ nodes, edges, ego: ego(false) }, 'p1', consented)).toEqual(
+      [],
+    );
+    expect(listed({ nodes, edges }, 'p1', consented)).toEqual([]);
   });
 });

@@ -67,7 +67,7 @@ describe('renameFieldBlocks', () => {
     ).toBe(`![](field:${FIELD_2})\n\n![](field:${FIELD_1})`);
   });
 
-  it('renames a field inside a version of a logic block', () => {
+  it('renames a field inside a version of a conditional section', () => {
     expect(
       renameFieldBlocks(
         `{condition_x, select, true {![](field:${FIELD_1})} other {}}`,

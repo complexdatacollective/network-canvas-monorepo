@@ -97,6 +97,7 @@ export default function StorageProviderSelector({
       )}
 
       <RichSelectGroupField
+        aria-label={intl.formatMessage(storageMessages.storageProvider)}
         options={options}
         value={selected}
         onChange={(value) => {

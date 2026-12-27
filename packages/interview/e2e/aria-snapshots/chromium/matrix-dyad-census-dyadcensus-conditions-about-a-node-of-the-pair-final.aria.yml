@@ -1,10 +1,10 @@
 - main:
   - status:
-    - heading "Second is Sam. First has no ties. Do they know each other?" [level=2]
-  - text: Alex and Sam
+    - heading "Second is someone else. First has ties. Do they know each other?" [level=2]
+  - text: Alex and Kim
   - button "Alex"
-  - button "Sam"
-  - radiogroup "Alex and Sam Second is Sam. First has no ties. Do they know each other?":
+  - button "Kim"
+  - radiogroup "Alex and Kim Second is someone else. First has ties. Do they know each other?":
     - radio "Yes"
     - radio "No"
   - progressbar "Progress indicator": x
@@ -12,7 +12,7 @@
   - navigation "Interview navigation":
     - toolbar "Interview controls":
       - group "Move through the interview":
-        - button "Previous Step" [disabled]
+        - button "Previous Step"
         - button "Next Step"
     - status
   - region "Interview notifications"

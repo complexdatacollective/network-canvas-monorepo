@@ -5,17 +5,11 @@
     {
       "id": "659deb69-9c75-5256-a411-8bed162cd7bb",
       "type": "LanguageChooser",
-      "label": {
-        "en": "Language",
-        "es": "Idioma"
-      }
+      "label": "Language"
     },
     {
       "id": "bbfd72b2-d248-587e-adb3-d3c5f59aa8df",
-      "label": {
-        "en": "Anonymisation Interface",
-        "es": "Interfaz de anonimización"
-      },
+      "label": "Anonymisation Interface",
       "type": "Anonymisation",
       "explanationText": {
         "en": "# This interview uses enhanced privacy protection\n\nThis interview allows you to encrypt the names of the people you mention so that they cannot be seen by anyone but you - even the researchers running this study. \n\nTo use this feature, enter a passphrase below, and click the button.",
@@ -30,10 +24,7 @@
       "id": "3d6e6710-9221-5ea6-bd2d-30ae1e853b30",
       "interviewScript": "This is a **markdown field** that contains notes for the interviewer that are printed with the codebook, and can be reviewed during the interview.\n\nFor now it will only support rich text, but not images or audio.",
       "type": "EgoForm",
-      "label": {
-        "en": "Ego Form",
-        "es": "Formulario de ego"
-      },
+      "label": "Ego Form",
       "conditions": {
         "79fecbfc-ecb6-5def-b2aa-ec763df73022": {
           "rules": [
@@ -155,10 +146,7 @@
     },
     {
       "id": "f95c31be-fb8d-5a7b-bab1-6515c7e5c0f1",
-      "label": {
-        "en": "Quick Add NG with Encryption",
-        "es": "GN de adición rápida con cifrado"
-      },
+      "label": "Quick Add NG with Encryption",
       "type": "NameGeneratorQuickAdd",
       "subject": {
         "entity": "node",
@@ -177,10 +165,7 @@
     },
     {
       "id": "c34971a5-e8bb-5897-b430-7053ba7c3b8b",
-      "label": {
-        "en": "One to Many Dyad Census",
-        "es": "Censo de díadas de uno a muchos"
-      },
+      "label": "One to Many Dyad Census",
       "type": "OneToManyDyadCensus",
       "prompts": [
         {
@@ -195,7 +180,7 @@
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
-              "property": "*",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ],
@@ -234,10 +219,7 @@
       ]
     },
     {
-      "label": {
-        "en": "Ego name contains",
-        "es": "El nombre de ego contiene"
-      },
+      "label": "Ego name contains",
       "conditions": {
         "1404edf1-8e38-5f6f-8d6a-82af6c2e0130": {
           "rules": [
@@ -279,10 +261,7 @@
       "id": "bc89e559-f02c-5632-9431-7f4ac4e93faf",
       "interviewScript": "This is an example of interview script on a name generator.",
       "type": "NameGenerator",
-      "label": {
-        "en": "NG with external data",
-        "es": "GN con datos externos"
-      },
+      "label": "NG with external data",
       "form": {
         "title": {
           "en": "Add A Person",
@@ -427,10 +406,7 @@
     {
       "id": "ff5874a0-12ad-5108-b081-6eae95a04526",
       "type": "NameGenerator",
-      "label": {
-        "en": "NG CSV File",
-        "es": "GN con archivo CSV"
-      },
+      "label": "NG CSV File",
       "form": {
         "title": {
           "en": "Add A Person",
@@ -504,10 +480,7 @@
     {
       "id": "691573df-43ef-5f00-a397-b14c38819341",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "NG Quick add",
-        "es": "GN de adición rápida"
-      },
+      "label": "NG Quick add",
       "quickAdd": "1a9a393a-10c8-50e6-87ca-4b602fcebcff",
       "subject": {
         "entity": "node",
@@ -554,10 +527,7 @@
     {
       "id": "a444c565-c6ce-5619-9cdd-33863511a0b3",
       "type": "Information",
-      "label": {
-        "en": "Introduction to the Dyad Census",
-        "es": "Introducción al censo de díadas"
-      },
+      "label": "Introduction to the Dyad Census",
       "content": {
         "en": "# Introduction to the Dyad Census\n\nThis section will go through all possible node pairs and ask you how they are connected.",
         "es": "# Introducción al censo de díadas\n\nEsta sección recorrerá todos los pares de nodos posibles y te preguntará cómo están conectados."
@@ -566,10 +536,7 @@
     {
       "id": "51035a9f-2e7a-5fb4-a118-6051052f7ae7",
       "type": "DyadCensus",
-      "label": {
-        "en": "Dyad Census",
-        "es": "Censo de díadas"
-      },
+      "label": "Dyad Census",
       "prompts": [
         {
           "id": "e74b1ca7-84de-5f05-b723-e1fffec36624",
@@ -603,10 +570,7 @@
     {
       "id": "4957e1f2-6f3f-5002-b2b4-aa4babaaed43",
       "type": "Information",
-      "label": {
-        "en": "Introduction to the Tie-Strength Census",
-        "es": "Introducción al censo de intensidad de vínculos"
-      },
+      "label": "Introduction to the Tie-Strength Census",
       "content": {
         "en": "# Introduction to the Tie-Strength Census\n\nThis interface both creates an edge and assigns an ordinal value to it.",
         "es": "# Introducción al censo de intensidad de vínculos\n\nEsta interfaz crea un vínculo y además le asigna un valor ordinal."
@@ -615,10 +579,7 @@
     {
       "id": "a1b3a07c-f61b-596e-a8b1-1c8118091d90",
       "type": "TieStrengthCensus",
-      "label": {
-        "en": "Tie-Strength Census",
-        "es": "Censo de intensidad de vínculos"
-      },
+      "label": "Tie-Strength Census",
       "prompts": [
         {
           "id": "b24bb6a8-1ff3-580f-b44d-b1a54c2c9bad",
@@ -653,10 +614,7 @@
     {
       "id": "223e9e7e-42cf-5e4d-ab58-6aea24665731",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Contact Freq for close ties",
-        "es": "Frecuencia de contacto para vínculos cercanos"
-      },
+      "label": "Contact Freq for close ties",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -719,10 +677,7 @@
     {
       "id": "9860cf3c-3e7b-512a-82c7-0ba098b54551",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Contact Freq.",
-        "es": "Frec. de contacto"
-      },
+      "label": "Contact Freq.",
       "subject": {
         "entity": "node",
         "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
@@ -742,10 +697,7 @@
     {
       "id": "7ad2f55f-6d6b-54bf-bc9c-6e205efb2ba2",
       "type": "NameGeneratorRoster",
-      "label": {
-        "en": "NG HIV Services",
-        "es": "GN de servicios de VIH"
-      },
+      "label": "NG HIV Services",
       "subject": {
         "entity": "node",
         "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
@@ -806,10 +758,7 @@
     {
       "id": "c565814c-3722-524e-98fd-d2489426e046",
       "type": "NameGeneratorRoster",
-      "label": {
-        "en": "NG Classmates",
-        "es": "GN de compañeros de clase"
-      },
+      "label": "NG Classmates",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -900,10 +849,7 @@
     {
       "id": "12b96898-1b8f-5f4b-82eb-abba40b4eb9c",
       "type": "NameGenerator",
-      "label": {
-        "en": "NG Inputs",
-        "es": "GN de campos"
-      },
+      "label": "NG Inputs",
       "form": {
         "title": {
           "en": "Test for form input controls",
@@ -1005,10 +951,7 @@
     {
       "id": "72f260ee-3b85-5434-b20b-00860c02e544",
       "type": "Sociogram",
-      "label": {
-        "en": "Sociogram",
-        "es": "Sociograma"
-      },
+      "label": "Sociogram",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -1030,7 +973,7 @@
           "sortOrder": [
             {
               "id": "5c1200a6-8b5b-5162-903c-cff604ca6295",
-              "property": "*",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ],
@@ -1112,10 +1055,7 @@
     {
       "id": "0f0347ee-0dec-5ad5-87db-08aeb130fd2c",
       "type": "Sociogram",
-      "label": {
-        "en": "Sociogram with background image",
-        "es": "Sociograma con imagen de fondo"
-      },
+      "label": "Sociogram with background image",
       "subject": {
         "entity": "node",
         "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
@@ -1134,7 +1074,7 @@
           "sortOrder": [
             {
               "id": "5e5faa44-52eb-5121-b841-990a6a5b7774",
-              "property": "*",
+              "contextual": "existingOrder",
               "direction": "desc"
             }
           ]
@@ -1145,10 +1085,7 @@
     {
       "id": "aa938b67-b087-4cc4-bd47-055601b38232",
       "type": "Sociogram",
-      "label": {
-        "en": "Sociogram with people and venues",
-        "es": "Sociograma con personas y lugares"
-      },
+      "label": "Sociogram with people and venues",
       "subject": {
         "entity": "node",
         "types": [
@@ -1170,7 +1107,7 @@
           "sortOrder": [
             {
               "id": "5b0d6c1e-2f4a-4d8e-9c3b-7a1e6f2d8c40",
-              "property": "@type",
+              "contextual": "nodeType",
               "order": [
                 "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
                 "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
@@ -1219,10 +1156,7 @@
     {
       "id": "fafa24ad-d1d7-51f1-b795-ff13d0015709",
       "type": "NameGeneratorRoster",
-      "label": {
-        "en": "NG Classmates",
-        "es": "GN de compañeros de clase"
-      },
+      "label": "NG Classmates",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -1308,10 +1242,7 @@
     {
       "id": "efb68fc8-bb16-585b-85f7-f572e9afed3b",
       "type": "NameGeneratorRoster",
-      "label": {
-        "en": "Roster Autocomplete HIV",
-        "es": "Lista de autocompletado de VIH"
-      },
+      "label": "Roster Autocomplete HIV",
       "subject": {
         "entity": "node",
         "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
@@ -1399,10 +1330,7 @@
     {
       "id": "da4f42f6-b4d2-5efe-b6a0-8bc2d32fb369",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Contact Types",
-        "es": "Tipos de contacto"
-      },
+      "label": "Contact Types",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -1486,10 +1414,7 @@
     {
       "id": "9d8acaf6-b784-518c-8890-c1fed34f6a6b",
       "type": "Information",
-      "label": {
-        "en": "Introduction to the alter form",
-        "es": "Introducción al formulario de alter"
-      },
+      "label": "Introduction to the alter form",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -1516,10 +1441,7 @@
     {
       "id": "28fbc780-449a-5ad5-b534-5950499de74a",
       "type": "AlterForm",
-      "label": {
-        "en": "Alter Form",
-        "es": "Formulario de alter"
-      },
+      "label": "Alter Form",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -1578,10 +1500,7 @@
     {
       "id": "b03799a2-74c0-5c99-814b-14f8e43edce8",
       "type": "Information",
-      "label": {
-        "en": "Introduction to the alter edge form",
-        "es": "Introducción al formulario de vínculos de alter"
-      },
+      "label": "Introduction to the alter edge form",
       "content": {
         "en": "# Introduction to the alter edge form\n\nThis per alter edge form shows friend edges, but filters\n\n\n- Any edges where either node also also has a professional edge\n- Any nodes where contact frequency is over two years ago, or last two years\n\n",
         "es": "# Introducción al formulario de vínculos de alter\n\nEste formulario de vínculos por alter muestra los vínculos de amistad, pero filtra\n\n\n- Los vínculos en los que cualquiera de los nodos también tiene un vínculo profesional\n- Los nodos cuya frecuencia de contacto es de hace más de dos años, o de los últimos dos años\n\n"
@@ -1590,10 +1509,7 @@
     {
       "id": "43f47803-da34-5029-96ec-2770efc28696",
       "type": "AlterEdgeForm",
-      "label": {
-        "en": "Alter Edge Form (friends)",
-        "es": "Formulario de vínculos de alter (amigos)"
-      },
+      "label": "Alter Edge Form (friends)",
       "subject": {
         "entity": "edge",
         "type": "70b691ec-912f-5207-a0ef-63c78d7d3df9"
@@ -1657,10 +1573,7 @@
     {
       "id": "6227920b-4d4a-5ac8-becb-206dc80f3ed3",
       "type": "Information",
-      "label": {
-        "en": "An alternative alter edge interface",
-        "es": "Una interfaz alternativa de vínculos de alter"
-      },
+      "label": "An alternative alter edge interface",
       "content": {
         "en": "# An alternative alter edge interface\n\nThis interface acts on professional edges.",
         "es": "# Una interfaz alternativa de vínculos de alter\n\nEsta interfaz actúa sobre los vínculos profesionales."
@@ -1669,10 +1582,7 @@
     {
       "id": "1632d58f-23d6-5e5c-8a48-231a26d53b56",
       "type": "AlterEdgeForm",
-      "label": {
-        "en": "Alter Edge Form (professional)",
-        "es": "Formulario de vínculos de alter (profesional)"
-      },
+      "label": "Alter Edge Form (professional)",
       "subject": {
         "entity": "edge",
         "type": "01e58147-1429-5f19-93fc-52b08cd0685a"
@@ -1697,10 +1607,7 @@
     {
       "id": "1a38659b-f2ec-5fc1-9718-36a9de0b3ce8",
       "type": "Narrative",
-      "label": {
-        "en": "Narrative",
-        "es": "Narrativa"
-      },
+      "label": "Narrative",
       "subject": {
         "entity": "node",
         "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
@@ -1815,10 +1722,7 @@
     {
       "id": "1c01b17b-c36b-4964-9c4a-1a6637f7d7ed",
       "type": "Narrative",
-      "label": {
-        "en": "Narrative with people and venues",
-        "es": "Narrativa con personas y lugares"
-      },
+      "label": "Narrative with people and venues",
       "subject": {
         "entity": "node",
         "types": [
@@ -1875,10 +1779,7 @@
     },
     {
       "id": "68d57907-cee7-5d9c-9c5f-ff636caa6f51",
-      "label": {
-        "en": "Audio test",
-        "es": "Prueba de audio"
-      },
+      "label": "Audio test",
       "type": "Information",
       "content": {
         "en": "# Title for the screen\n\n![](asset:click_the_thing?loop=false)\n\n![](asset:rubberduck?size=small)\n\n![](asset:rubberduck?size=medium)",
@@ -1887,10 +1788,7 @@
     },
     {
       "id": "5d4bc103-7759-50cd-90e3-af31fa6b9a81",
-      "label": {
-        "en": "InfoSound",
-        "es": "Información con sonido"
-      },
+      "label": "InfoSound",
       "type": "Information",
       "content": {
         "en": "# This interface has a video with sound.\n\nThe video below has sound. Some arbitrary text content that can _contain_ **formatting**.\n\n![](asset:withSound?size=medium)",
@@ -1899,10 +1797,7 @@
     },
     {
       "id": "1e429309-e5fa-5e60-a8e1-3749db1d381d",
-      "label": {
-        "en": "Markdown",
-        "es": "Markdown"
-      },
+      "label": "Markdown",
       "type": "Information",
       "content": {
         "en": "# Testing markdown\n\n# h1 Heading 8-)\n## h2 Heading\n### h3 Heading\n#### h4 Heading\n##### h5 Heading\n###### h6 Heading\n\n## Emphasis\n\n**This is bold text**\n\n__This is bold text__\n\n*This is italic text* \n\n_This is italic text_ \n# Emoji \n😊 💗 👋",
@@ -1911,10 +1806,7 @@
     },
     {
       "id": "fc867cb0-53d0-5693-a15d-c60204df9b35",
-      "label": {
-        "en": "Skip or Show",
-        "es": "Omitir o mostrar"
-      },
+      "label": "Skip or Show",
       "type": "Information",
       "skipLogic": {
         "action": "SHOW",
@@ -1941,10 +1833,7 @@
     {
       "id": "94c27099-3f3d-5f4e-a56e-7679d7b7b3c3",
       "type": "NetworkComposer",
-      "label": {
-        "en": "Network Composer",
-        "es": "Compositor de redes"
-      },
+      "label": "Network Composer",
       "nodes": [
         {
           "id": "28b15261-3c80-4d21-ad25-016070dea4d0",
@@ -1992,10 +1881,7 @@
     {
       "id": "ceabf87a-65c2-580a-86e2-402a9ad08c5f",
       "type": "Geospatial",
-      "label": {
-        "en": "Geospatial",
-        "es": "Geoespacial"
-      },
+      "label": "Geospatial",
       "subject": {
         "entity": "node",
         "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
@@ -2101,10 +1987,7 @@
         }
       },
       "type": "FamilyPedigree",
-      "label": {
-        "en": "Family Pedigree",
-        "es": "Árbol genealógico familiar"
-      },
+      "label": "Family Pedigree",
       "subject": {
         "entity": "node",
         "types": ["26ee7973-6f8c-5f79-a732-fce25931e0f2"]
@@ -2167,10 +2050,7 @@
     {
       "id": "f66ce8a5-c3c3-59b3-9c63-4a522073acca",
       "type": "NarrativePedigree",
-      "label": {
-        "en": "Narrative Pedigree",
-        "es": "Árbol genealógico narrativo"
-      },
+      "label": "Narrative Pedigree",
       "sourceStageId": "bc11f7ae-a719-54c9-950c-9577588468ec",
       "diseases": [
         {
@@ -2189,10 +2069,7 @@
       "id": "bc9eb737-f362-5e9e-b8f6-c7187c907e20",
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en": "Finish Interview",
-        "es": "Finalizar entrevista"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora."
@@ -2622,7 +2499,54 @@
             "type": "text"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "bdf1e3c5-8e25-5b1a-a185-1494b149a039": {
         "name": "dummytype",
@@ -2938,7 +2862,54 @@
             "name": "visualAnalogScale"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "9d747cc7-dda5-5ac9-957d-52d3cbba197f": {
         "name": "venue",
@@ -3042,7 +3013,54 @@
             "type": "text"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "26ee7973-6f8c-5f79-a732-fce25931e0f2": {
         "name": "family member",
@@ -3171,7 +3189,54 @@
             "component": "Toggle"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "ego": {

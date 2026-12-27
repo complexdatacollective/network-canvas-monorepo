@@ -93,7 +93,7 @@ const payload: InterviewPayload = {
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { 'en': 'Original stage label', 'fr-CA': 'Étape originale' },
+        label: 'Original stage label',
         content: {
           'en': '# Original question',
           'fr-CA': '# Question originale',

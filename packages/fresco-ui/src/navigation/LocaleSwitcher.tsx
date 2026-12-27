@@ -426,7 +426,7 @@ export default function LocaleSwitcher({
                 shadow="lg"
                 spacing="none"
                 animation="none"
-                className="flex w-96 flex-col"
+                className="flex max-h-(--available-height) w-96 flex-col"
                 arrow={
                   <Combobox.Arrow className={POPOVER_ARROW_CLASS_NAME}>
                     <ArrowSvg />

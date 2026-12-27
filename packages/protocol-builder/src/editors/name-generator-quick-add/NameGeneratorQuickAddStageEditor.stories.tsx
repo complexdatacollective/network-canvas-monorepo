@@ -116,7 +116,7 @@ export const RulesForTheAttribute: Story = {
 
     // The fixture's `name` already carries a rule, which is checked.
     await expect(
-      await canvas.findByRole('checkbox', { name: 'Unique value' }),
+      await canvas.findByRole('checkbox', { name: 'Must be unique' }),
     ).toBeChecked();
     await userEvent.click(
       await canvas.findByRole('checkbox', { name: 'Minimum text length' }),

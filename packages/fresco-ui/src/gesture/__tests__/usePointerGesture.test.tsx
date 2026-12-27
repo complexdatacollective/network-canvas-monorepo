@@ -1,7 +1,15 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 import { DELIBERATE_PRESS_DELAY, HOLD_DURATION } from '../constants';
 import {
@@ -553,6 +561,35 @@ describe('a drag', () => {
     fireEvent.pointerCancel(window, { pointerId: 1 });
     expect(onEnd).toHaveBeenCalledTimes(2);
     expect(onEnd.mock.calls[1]![1]).toEqual({ cancelled: true });
+  });
+
+  it('listens for Escape only until it has ended', () => {
+    const added = vi.spyOn(window, 'addEventListener');
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const keyListeners = (calls: typeof added.mock.calls) =>
+      calls.filter(([type]) => type === 'keydown');
+    const heard = vi.fn();
+    document.addEventListener('keydown', heard);
+    onTestFinished(() => {
+      document.removeEventListener('keydown', heard);
+      added.mockRestore();
+      removed.mockRestore();
+    });
+    const { onEnd } = dragProbe();
+
+    press(100, 100);
+    move(140, 100);
+    expect(keyListeners(added.mock.calls)).toHaveLength(1);
+    release();
+    expect(onEnd).toHaveBeenCalledOnce();
+
+    expect(keyListeners(removed.mock.calls)).toEqual(
+      keyListeners(added.mock.calls),
+    );
+    // `fireEvent` answers false when the event was prevented.
+    expect(fireEvent.keyDown(target(), { key: 'Escape' })).toBe(true);
+    expect(heard).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledOnce();
   });
 
   it('is never also a tap', () => {

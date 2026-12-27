@@ -2,14 +2,21 @@ import { createContext, useContext } from 'react';
 
 import type { RpcAdapter } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
-import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
+import type {
+  Presence,
+  ReadOnlyReason,
+} from '@codaco/protocol-builder-core/contract/schemas';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+
+import type { EditorAccess } from '../host/editorHost.ts';
 
 export type ProtocolBuilderAdapter = RpcAdapter<ProtocolBuilderRpcs>;
 
 export type ProtocolBuilderContextValue = Readonly<{
   adapter: ProtocolBuilderAdapter;
   protocolId: string;
+  /** What the host lets this person do, whatever a stage's own lock says. */
+  access?: EditorAccess;
 }>;
 
 const ProtocolBuilderContext = createContext<
@@ -50,8 +57,14 @@ export function useHasProtocolBuilderHost(): boolean {
   return useContext(ProtocolBuilderContext) !== undefined;
 }
 
-/** Cache entry for who holds one section's lock; empty when nobody is known to. */
-export type LockState = Readonly<{ holder?: Presence }>;
+/**
+ * Cache entry for who holds one section's lock, empty when nobody is known
+ * to, and for why the host opened the section read-only when it did.
+ */
+export type LockState = Readonly<{
+  holder?: Presence;
+  reason?: ReadOnlyReason;
+}>;
 
 export function lockQueryKey(
   protocolId: string,

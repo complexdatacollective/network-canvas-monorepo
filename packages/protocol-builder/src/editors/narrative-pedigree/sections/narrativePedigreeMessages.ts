@@ -61,12 +61,6 @@ export const narrativePedigreeMessages = defineMessages({
     description:
       'Heading of the warning shown when the stage this one was pointed at can no longer be used. The sentence under it says which of the three things went wrong.',
   },
-  sourceStageOption: {
-    id: 'protocolBuilder.narrativePedigree.sourceStageOption',
-    defaultMessage: 'Stage {position, number} \u2014 {stageLabel}',
-    description:
-      'One Family Pedigree stage offered as the one this stage draws its family from. position is where that stage will sit in the finished interview, counting from one; stageLabel is the researcher\u2019s own name for it and is not translated. The number is shown because two stages may carry the same name.',
-  },
   sourceUnusableOption: {
     id: 'protocolBuilder.narrativePedigree.sourceUnusableOption',
     defaultMessage: '{stageName} — this stage can no longer be used',
@@ -216,12 +210,31 @@ export const narrativePedigreeMessages = defineMessages({
   },
 
   // ── One disease: name, colour, attribute, inheritance ─────────────────────
-  diseaseDetailsDescription: {
-    id: 'protocolBuilder.narrativePedigree.diseaseDetailsDescription',
-    defaultMessage:
-      "Define how this disease appears, map it to the source pedigree's affected-status attribute, and choose how its inheritance is interpreted.",
+  diseaseAppearanceTitle: {
+    id: 'protocolBuilder.narrativePedigree.diseaseAppearanceTitle',
+    defaultMessage: 'Label and color',
     description:
-      'Said under the title of a disease’s own dialog. The source pedigree is the family-pedigree stage this one draws its family from; the affected-status attribute is the yes-or-no attribute that pedigree records the condition in.',
+      'Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the family tree.',
+  },
+  diseaseAppearanceDescription: {
+    id: 'protocolBuilder.narrativePedigree.diseaseAppearanceDescription',
+    defaultMessage:
+      'Choose how this disease is shown on the pedigree and in its key.',
+    description:
+      'Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the family tree.',
+  },
+  diseaseAffectedTitle: {
+    id: 'protocolBuilder.narrativePedigree.diseaseAffectedTitle',
+    defaultMessage: 'Affected people',
+    description:
+      'Heading of the group in a disease’s dialog that says which attribute records who has the disease and how the disease is inherited.',
+  },
+  diseaseAffectedDescription: {
+    id: 'protocolBuilder.narrativePedigree.diseaseAffectedDescription',
+    defaultMessage:
+      'Choose the attribute from the source pedigree that records who has this disease, and how the disease is inherited.',
+    description:
+      'Description of the group in a disease’s dialog that says which attribute records who has the disease and how it is inherited. The source pedigree is the Family Pedigree stage that this one draws its family from. An attribute is one field of data recorded about a person.',
   },
   diseaseNameLabel: {
     id: 'protocolBuilder.narrativePedigree.diseaseNameLabel',

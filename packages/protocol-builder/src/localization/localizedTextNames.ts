@@ -24,7 +24,7 @@ import { familyPedigreeMessages } from '../editors/family-pedigree/sections/pedi
 import { finishSessionMessages } from '../editors/finish-session/sections/finishSessionMessages.ts';
 import { geospatialWordingMessages } from '../editors/geospatial/sections/geospatialWording.tsx';
 import { languageChooserMessages } from '../editors/language-chooser/sections/languageChooserMessages.ts';
-import { cardDisplayMessages } from '../editors/name-generator-roster/sections/CardDisplaySection.tsx';
+import { cardPropertiesMessages } from '../editors/name-generator-roster/sections/RosterCardProperties.tsx';
 import { sortOptionsMessages } from '../editors/name-generator-roster/sections/SortOptionsSection.tsx';
 import { narrativePedigreeMessages } from '../editors/narrative-pedigree/sections/narrativePedigreeMessages.ts';
 import { narrativePresetMessages } from '../editors/narrative/sections/presets/narrativePresetMessages.ts';
@@ -33,7 +33,6 @@ import { composerMessages } from '../editors/network-composer/sections/composerM
 import { sociogramPromptMessages } from '../editors/sociogram/sections/prompts/sociogramPromptMessages.ts';
 import { tieStrengthPromptMessages } from '../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';
 import { geospatialMessages } from '../fields/geospatial/geospatialMessages.ts';
-import { stageNameMessages } from '../naming/stageNameInternals.ts';
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
 import { formDocumentMessages } from '../sections/form-document/formDocumentMessages.ts';
 import { composerFormFieldMessages } from '../sections/form-fields/composerFormFieldMessages.ts';
@@ -54,19 +53,19 @@ const messages = defineMessages({
     id: 'protocolBuilder.localizedTextNames.dynamicAttribute',
     defaultMessage: 'Dynamic attribute',
     description:
-      'Begins the name of a dynamic attribute’s translatable string where it is listed without its translation, such as in the translation table. The dynamic attribute’s name follows it, as in “Dynamic attribute › Preferred name”. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a preferred name.',
+      'Begins the name of the label of an option of a dynamic attribute where it is listed without its translation, such as in the translation table. The dynamic attribute’s name and the option follow it, as in “Dynamic attribute › Age group › Option 1 label”. A dynamic attribute is an attribute whose value is calculated from other values.',
   },
   untitledDynamicAttribute: {
     id: 'protocolBuilder.localizedTextNames.untitledDynamicAttribute',
     defaultMessage: 'Untitled',
     description:
-      'Shown in place of the name of a dynamic attribute that has no name, where its translatable string is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”.',
+      'Shown in place of the name of a dynamic attribute that has no name, where the label of one of its options is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”.',
   },
   nodeTypeLabel: {
     id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
     defaultMessage: 'Label',
     description:
-      'Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what is shown on every node of the type during the interview, such as the person’s name.',
+      'Names the label of a node type where it is listed without its translation, such as in the translation table. The label is what is shown on every node of the type during the interview, such as the person’s name.',
   },
   promptPosition: {
     id: 'protocolBuilder.localizedTextNames.promptPosition',
@@ -126,6 +125,7 @@ type Segment = string | number;
 type Path = readonly Segment[];
 type Codebook = CurrentProtocol['codebook'];
 
+/** Whose attributes a stage's text names; the interview has none. */
 type Subject = Readonly<
   { entity: 'ego' } | { entity: 'node' | 'edge'; type: string }
 >;
@@ -271,8 +271,6 @@ const columnOr =
   (context) =>
     textAt(context.place, [...context.at, 'variable']) ??
     numbered(fallback)(context);
-
-const STAGE_NAME = rule('label', [1, words(stageNameMessages.stageName)]);
 
 const PROMPTS: Step = [1, words(promptsSectionMessages.title)];
 const PROMPT: Step = [2, numbered(messages.promptPosition)];
@@ -601,9 +599,9 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     wordingRule('allAddedNotice', nameGeneratorWordingMessages.allAddedLabel),
     rule(
       'cardOptions.additionalProperties.#.label',
-      [1, words(cardDisplayMessages.title)],
+      [1, words(cardPropertiesMessages.fieldLabel)],
       [3, columnOr(messages.itemPosition)],
-      [4, words(cardDisplayMessages.labelColumn)],
+      [4, words(cardPropertiesMessages.labelColumn)],
     ),
     rule(
       'sortOptions.sortableProperties.#.label',
@@ -706,6 +704,7 @@ export function stageWordingSettings(
 const variableName: Label = ({ place, at }) =>
   textAt(place, [...at, 'name']) ?? keyOf(at.at(-1));
 
+/** Names an option of an attribute or of a Categorical dynamic attribute. */
 const optionLabel: Label = ({ intl, place, at }) => {
   const variable = valueAt(place, at.slice(0, 2));
   const value = valueAt(place, [...at.slice(0, 4), 'value']);
@@ -727,8 +726,8 @@ const optionLabel: Label = ({ intl, place, at }) => {
 const VARIABLE: Step = [2, variableName];
 
 /**
- * Names a dynamic attribute of a codebook entity type by its name, or as
- * untitled where it has none.
+ * Names a dynamic attribute of a codebook owner by its name, or as untitled
+ * where it has none.
  */
 const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
   const named = textAt(place, [...at, 'name']);
@@ -738,14 +737,16 @@ const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
 };
 
 /**
- * The text of each dynamic attribute of a codebook entity type: one
- * translatable string, named "Dynamic attribute › <its name>".
+ * The only strings of a dynamic attribute that a participant can read: the
+ * labels of the options of a Categorical one, each named "Dynamic attribute ›
+ * <its name> › <the option>".
  */
 const CODEBOOK_DYNAMIC_ATTRIBUTE_RULES: readonly Rule[] = [
   rule(
-    'dynamicAttributes.*.text',
+    'dynamicAttributes.*.options.#.label',
     [1, words(messages.dynamicAttribute)],
     [2, codebookDynamicAttributeName],
+    [5, optionLabel],
   ),
 ];
 
@@ -760,7 +761,7 @@ const VARIABLE_RULES: readonly Rule[] = [
     words(parameterFieldMessages.maxLabelLabel),
   ]),
   // The two sentences of a text pattern rule, named as the rule's row names
-  // its fields: "<attribute> › Text pattern › Hint".
+  // its fields: "<attribute> › Must match a regular expression › Hint".
   rule(
     'variables.*.validation.pattern.hint',
     VARIABLE,
@@ -775,17 +776,19 @@ const VARIABLE_RULES: readonly Rule[] = [
   ),
 ];
 
-const ENTITY_RULES: Readonly<Record<'node' | 'edge' | 'ego', readonly Rule[]>> =
-  {
-    node: [
-      ...VARIABLE_RULES,
-      ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
-      // A node type's own Label: one translatable string.
-      rule('label', [1, words(messages.nodeTypeLabel)]),
-    ],
-    edge: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
-    ego: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
-  };
+const OWNER_RULES: Readonly<
+  Record<'node' | 'edge' | 'ego' | 'interview', readonly Rule[]>
+> = {
+  node: [
+    ...VARIABLE_RULES,
+    ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
+    // A node type's own Label: one translatable string.
+    rule('label', [1, words(messages.nodeTypeLabel)]),
+  ],
+  edge: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+  ego: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+  interview: CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
+};
 
 type Located = Readonly<{
   place: unknown;
@@ -819,22 +822,22 @@ const locate = (protocol: CurrentProtocol, path: Path): Located | undefined => {
     if (!stage || !isStageType(stage.type)) return undefined;
     return {
       place: stage,
-      rules: [STAGE_NAME, ...STAGE_RULES[stage.type]],
+      rules: STAGE_RULES[stage.type],
       rest: inScope,
     };
   }
   if (root !== 'codebook') return undefined;
-  if (scope === 'ego') {
-    const ego = protocol.codebook.ego;
-    if (!ego) return undefined;
-    return { place: ego, rules: ENTITY_RULES.ego, rest: inScope };
+  if (scope === 'ego' || scope === 'interview') {
+    const place = protocol.codebook[scope];
+    if (!place) return undefined;
+    return { place, rules: OWNER_RULES[scope], rest: inScope };
   }
   if (scope !== 'node' && scope !== 'edge') return undefined;
   const [type, ...rest] = inScope;
   const definition =
     typeof type === 'string' ? protocol.codebook[scope]?.[type] : undefined;
   if (!definition) return undefined;
-  return { place: definition, rules: ENTITY_RULES[scope], rest };
+  return { place: definition, rules: OWNER_RULES[scope], rest };
 };
 
 /**

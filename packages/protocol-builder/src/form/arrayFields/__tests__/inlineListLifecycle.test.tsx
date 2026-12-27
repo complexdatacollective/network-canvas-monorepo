@@ -16,7 +16,7 @@ import Options from '../Options.tsx';
  *
  * One options list bound to a stage document key and an unrelated text field,
  * inside the real stage editor. The researcher's own writes — add, expand a
- * row and type in it, remove, keyboard reorder, and typing into a key the list
+ * row and type in it, cancel it, remove, keyboard reorder, and typing into a key the list
  * has nothing to do with — are interleaved at random.
  *
  * Each of those has been fixed on its own, and the fixes interact: an option
@@ -88,14 +88,17 @@ const addButton = () =>
 
 /**
  * The rows themselves, told apart from the list's own empty-state item by the
- * Remove control every row carries and the empty state does not.
+ * controls every row carries and the empty state does not: Remove on its one
+ * line, and Cancel while it is open.
  */
 const rowText = () =>
   [...(document.querySelector('[role="list"]')?.children ?? [])]
     .filter(
       (node) =>
         node.tagName === 'LI' &&
-        node.querySelector('button[aria-label^="Remove option "]') !== null,
+        node.querySelector(
+          'button[aria-label^="Remove option "], button[aria-label="Cancel editing option"]',
+        ) !== null,
     )
     .map((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim());
 
@@ -225,7 +228,14 @@ async function runLifecycleSequence(
             fireEvent.click(edits[index]!);
           });
         }
-      } else if (pick < 0.58) {
+      } else if (pick < 0.46) {
+        const [cancel] = buttonsMatching('Cancel editing option');
+        if (cancel) {
+          act(() => {
+            fireEvent.click(cancel);
+          });
+        }
+      } else if (pick < 0.6) {
         const inputs = valueInputs();
         if (inputs.length > 0) {
           const index = Math.floor(random() * inputs.length);

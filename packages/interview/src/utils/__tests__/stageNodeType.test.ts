@@ -14,7 +14,7 @@ const PET = testTypeId('pet');
 const quickAddStage = (types: string[]): Stage => ({
   id: testId('people'),
   type: 'NameGeneratorQuickAdd',
-  label: { en: 'People' },
+  label: 'People',
   subject: { entity: 'node', types },
   quickAdd: asEntityAttributeReference(testVariableId('name')),
   prompts: [{ id: testId('people-prompt'), text: { en: 'People' } }],

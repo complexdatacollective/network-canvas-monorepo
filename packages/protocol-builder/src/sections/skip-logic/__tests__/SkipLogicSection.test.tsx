@@ -5,7 +5,12 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
+import { findRuleEditor } from '../../../rules/__tests__/ruleEditorSteps.ts';
 import type { RuleDraft } from '../../../rules/rule.ts';
 import {
   loadFixtureStage,
@@ -18,7 +23,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import InterviewerGuidanceSection from '../../interviewer-guidance/InterviewerGuidanceSection.tsx';
 import SkipLogicSection from '../SkipLogicSection.tsx';
@@ -278,9 +282,7 @@ describe('a stage editor composing the skip-logic section', () => {
       screen.getByRole('button', { name: 'Add new skip logic rule' }),
     );
 
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Construct a Rule',
-    });
+    const dialog = await findRuleEditor();
     // Opened on a new rule rather than on one of the set's own: it asks what
     // the rule is about, which a rule that already had an answer would not.
     expect(
@@ -516,12 +518,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   /**
@@ -595,12 +591,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule whose attribute a collaborator has deleted', async () => {
@@ -614,8 +604,8 @@ describe('a rule set the researcher cannot save', () => {
 
     harness.receiveCodebookUpdate(personWith(harness, {}));
 
-    // On the row, where the researcher can act on it, and in the outline, so
-    // the section stops claiming to be finished.
+    // As the field's error, and in the outline, so the section stops claiming
+    // to be finished.
     expect(
       await screen.findByText(
         'This rule refers to an attribute that is no longer in the codebook. Edit or delete the rule.',
@@ -626,12 +616,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule whose operator the attribute’s new type does not allow', async () => {
@@ -661,12 +645,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('refuses a rule naming an option a collaborator has renamed', async () => {
@@ -729,12 +707,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it('opens a stage whose stored rule already names a missing option', async () => {
@@ -771,7 +743,7 @@ describe('a rule set the researcher cannot save', () => {
     const row = await screen.findByRole('button', { name: /^Edit rule:/ });
     expect(row).toHaveAccessibleName(/contactType.*includes.*retired/s);
     expect(
-      screen.getByText(
+      await screen.findByText(
         'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
       ),
     ).toBeInTheDocument();
@@ -780,12 +752,39 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
+  });
+
+  // The section after it adds a field while the rules are first checked.
+  it('shows the problem of a stored rule when a later section has a field', async () => {
+    renderStageEditor({
+      stage: stageHolding({
+        interviewScript: { en: 'Read this aloud.' },
+        skipLogic: {
+          action: 'SHOW',
+          filter: {
+            rules: [
+              {
+                id: testId('rule-a'),
+                type: 'node',
+                options: {
+                  type: PERSON,
+                  attribute: CONTACT_TYPE,
+                  operator: 'INCLUDES',
+                  value: ['retired'],
+                },
+              },
+            ],
+          },
+        },
+      }),
+      sections: editorSections,
+    });
 
     expect(
       await screen.findByText(
-        "Rule 1 no longer works with this protocol's codebook. Open it to fix it, or delete it.",
+        'This rule compares its attribute against an option that is no longer one of that attribute’s choices. Edit or delete the rule.',
       ),
-    ).toBeInTheDocument();
+    ).toBeVisible();
   });
 
   /**
@@ -825,26 +824,22 @@ describe('a rule set the researcher cannot save', () => {
       sections: editorSections,
     });
 
-    // Both rows are there, and both are marked: neither is the wrong one.
+    // Both rows are there, and both are reported: neither is the wrong one.
     expect(
       await screen.findAllByRole('button', { name: /^Edit rule:/ }),
     ).toHaveLength(2);
-    expect(
-      screen.getAllByText(
-        'Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.',
-      ),
-    ).toHaveLength(2);
+    for (const position of [1, 2]) {
+      expect(
+        await screen.findByText(
+          `Rule ${position}: Another rule in this set has the same identifier, so this protocol cannot be saved with both. Edit or delete the rule.`,
+        ),
+      ).toBeInTheDocument();
+    }
     await waitFor(() =>
       expect(skipLogicOutline(harness)?.state).toBe('Has a problem'),
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        '2 of these rules cannot be used as they stand. Open each marked rule to fix it, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   /**
@@ -878,8 +873,8 @@ describe('a rule set the researcher cannot save', () => {
       sections: editorSections,
     });
 
-    // On the row, where the researcher can act on it, and in the outline, so
-    // the section stops claiming to be finished.
+    // As the field's error, and in the outline, so the section stops claiming
+    // to be finished.
     expect(
       await screen.findByText(
         'This rule is not complete. Edit it to fill in every part, or delete it.',
@@ -890,12 +885,6 @@ describe('a rule set the researcher cannot save', () => {
     );
 
     expect(await harness.submit()).toBeNull();
-
-    expect(
-      await screen.findByText(
-        'Rule 1 is not finished. Open it to fill in every part, or delete it.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('asks for the rules a switched-on skip logic has none of', async () => {
@@ -943,15 +932,14 @@ describe('choosing where the interview continues', () => {
       sections: skipLogicOnly,
     });
 
-    // The fourteen stages before this one are not among them, and each of the
-    // five that are is numbered where the researcher will find it.
+    // The fourteen stages before this one are not among them.
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      'Stage 16 — Family Pedigree',
-      'Stage 17 — Narrative Pedigree',
-      'Stage 18 — Network Composer',
-      'Stage 19 — Geospatial',
-      'Stage 20 — Language Chooser',
+      'Family Pedigree',
+      'Narrative Pedigree',
+      'Network Composer',
+      'Geospatial',
+      'Language Chooser',
       'End the interview',
     ]);
   });
@@ -959,8 +947,7 @@ describe('choosing where the interview continues', () => {
   /**
    * A stage the interview does not contain yet is not in the stage order, so
    * only the host knows where it is about to be inserted — and that is what
-   * decides which stages count as later than it, and what they will be
-   * numbered once it exists.
+   * decides which stages count as later than it.
    */
   it('offers a stage being created the stages it will be inserted before', () => {
     renderStageEditor({
@@ -975,11 +962,10 @@ describe('choosing where the interview continues', () => {
 
     expect(destinationOptions()).toEqual([
       'Next available stage',
-      // The stage this one displaces comes after it, and it and the stages
-      // beyond it are all numbered one higher than they are today.
-      'Stage 19 — Network Composer',
-      'Stage 20 — Geospatial',
-      'Stage 21 — Language Chooser',
+      // The stage this one displaces comes after it.
+      'Network Composer',
+      'Geospatial',
+      'Language Chooser',
       'End the interview',
     ]);
   });

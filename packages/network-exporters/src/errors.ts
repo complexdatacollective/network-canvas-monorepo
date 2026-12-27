@@ -26,7 +26,7 @@ export class ExportGenerationError extends Data.TaggedError(
 export class ProtocolNotFoundError extends Data.TaggedError(
   'NetworkExporters/ProtocolNotFoundError',
 )<{
-  readonly hash: string;
+  readonly key: string;
   readonly sessionId: string;
 }> {}
 
@@ -101,7 +101,7 @@ export function describeExportError(error: unknown, stage?: string): string {
   }
 
   if (error instanceof ProtocolNotFoundError) {
-    return `Protocol ${error.hash} not found for session ${error.sessionId}`;
+    return `Protocol ${error.key} not found for session ${error.sessionId}`;
   }
 
   if (error instanceof SessionProcessingError) {

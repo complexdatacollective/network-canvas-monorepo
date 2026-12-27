@@ -15,7 +15,7 @@ import {
 import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
   variablesForSubject,
-  type CodebookSubject,
+  type AttributeSubject,
 } from '../../../protocol-context.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import {
@@ -28,7 +28,7 @@ import { useCreateAttributeForSlot } from '../useCreateAttributeForSlot.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
 const SLOT = 'highlight';
 const LABEL = 'Attribute that marks a person';
 

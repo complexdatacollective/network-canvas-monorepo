@@ -1,7 +1,9 @@
 import { useCallback, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
 import { useField } from '@codaco/fresco-ui/form/hooks/useField';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type FinishMode,
   FinishModeSchema,
@@ -12,20 +14,12 @@ import {
   type StageSubject,
 } from '@codaco/protocol-validation';
 
-import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { REQUIRED } from '../form/requiredField.ts';
 import {
   type StageFormStoreApi,
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
-import {
-  asLocalizedString,
-  resolveTranslation,
-  translationText,
-  withTranslation,
-} from '../localization/localizedText.ts';
-import { useEditingLanguage } from '../localization/ProtocolLocalization.tsx';
 import {
   draftComposerNodeTypes,
   draftSubjectNodeTypes,
@@ -35,6 +29,7 @@ import {
   proposeStageLabel,
   type StageLabelPanel,
 } from './proposeStageLabel.ts';
+import { stageNameLanguageOf } from './stageNameLanguage.ts';
 
 /** What the three stage-name hooks share, and nothing a host calls. */
 
@@ -75,15 +70,12 @@ export const stageNameMessages = defineMessages({
 export type StageNameOwnership = {
   /** The name on the stage now is the researcher's, not this editor's. */
   isCustom: boolean;
-  /**
-   * The last value this editor wrote as a proposal, if any: default-language
-   * text, the only translation a proposal writes.
-   */
+  /** The last value this editor wrote as a proposal, if any. */
   lastGenerated: string | undefined;
   /**
-   * The default language `lastGenerated` was written in. A proposal is in the
-   * protocol's default language, so one written before that language changed
-   * is no longer the proposal for this stage (see `generatedProposal`).
+   * The language `lastGenerated` was written in (`useStageNameLocale`). One
+   * written before the language that names stages changed is no longer the
+   * proposal for this stage (see `generatedProposal`).
    */
   lastGeneratedIn: LocaleTag | undefined;
 };
@@ -105,56 +97,48 @@ export function stageNameOwnership(
 }
 
 /**
- * What this editor last proposed, if that was in `defaultLocale`: the only
- * language a name it proposed is compared in. After the protocol's default
- * language changes mid-edit there is nothing it has proposed in the new one,
- * so the name still waiting to be saved is proposed afresh instead of being
- * mistaken for the researcher's.
+ * What this editor last proposed, if that was in `namingLocale`, the language
+ * that names stages now (`useStageNameLocale`). After that language changes
+ * mid-edit there is nothing it has proposed in the new one, so the name
+ * still waiting to be saved is proposed afresh instead of being mistaken for
+ * the researcher's.
  */
 export function generatedProposal(
   ownership: StageNameOwnership,
-  defaultLocale: LocaleTag | undefined,
+  namingLocale: LocaleTag | undefined,
 ): string | undefined {
-  return ownership.lastGeneratedIn === defaultLocale
+  return ownership.lastGeneratedIn === namingLocale
     ? ownership.lastGenerated
     : undefined;
 }
 
 /**
  * Takes back a proposal made in a language that has since stopped being the
- * protocol's default, while the stage is still being created. The old
- * proposal is this editor's own text, not the researcher's, so it goes and
- * the stage is named afresh: in the new default language, or not at all when
- * Network Canvas has no wording in it.
+ * language that names stages (`namingLocale`), while the stage is still being
+ * created: for example after the researcher changes the language of
+ * Architect's interface. The old proposal is this editor's own name, not the
+ * researcher's, so it goes and the stage is named afresh: in the new
+ * language, or not at all when Network Canvas has no wording in it.
  *
- * Only when the old text is still exactly the proposal and the researcher has
- * written nothing in the new default language. Anything else in the name,
- * in any language, is theirs and stays, and a name they have taken over is
- * never touched. Returns whether it removed one.
+ * Only when the name is still exactly the proposal. A name the researcher
+ * typed or has taken over is never touched. Returns whether it removed one.
  */
 export function releaseSupersededProposal(
   storeApi: StageFormStoreApi,
-  defaultLocale: LocaleTag,
+  namingLocale: LocaleTag | undefined,
 ): boolean {
   const ownership = stageNameOwnership(storeApi);
   const { lastGenerated, lastGeneratedIn } = ownership;
   if (
     ownership.isCustom ||
     lastGenerated === undefined ||
-    lastGeneratedIn === undefined ||
-    lastGeneratedIn === defaultLocale
+    lastGeneratedIn === namingLocale
   ) {
     return false;
   }
   const state = storeApi.getState();
-  const label = state.getValue(LABEL);
-  if (
-    translationText(label, lastGeneratedIn) !== lastGenerated ||
-    translationText(label, defaultLocale) !== ''
-  ) {
-    return false;
-  }
-  state.setFieldValue(LABEL, withTranslation(label, lastGeneratedIn, ''));
+  if (state.getValue(LABEL) !== lastGenerated) return false;
+  state.setFieldValue(LABEL, '');
   ownership.lastGenerated = undefined;
   ownership.lastGeneratedIn = undefined;
   return true;
@@ -173,46 +157,46 @@ export function forgetStageNameOwnership(storeApi: StageFormStoreApi): void {
  * `as` says whose the resulting name is: a `proposed` write may be replaced by
  * the next recomputation, a `chosen` one never is.
  *
- * Either way `next` is plain text and only one translation is written, so the
- * name's other translations survive. A chosen name is written in the editing
- * language. A proposal is written in the default language, the one every
- * other language falls back to, and is in that language
- * (`stageNameLanguageOf`). Once the researcher keeps it, it is theirs like a
- * name they typed.
+ * Either way `next` is the whole name, one plain string that is not
+ * translated, whatever language the researcher is editing the protocol in. A
+ * proposal is in the language that names stages (`useStageNameLocale`). Once
+ * the researcher keeps it, it is theirs like a name they typed.
  */
 export type StageNameWriter = (next: string, as: 'proposed' | 'chosen') => void;
 
 export function useStageNameWriter(): StageNameWriter {
-  const { storeApi, readOnly, reportRefusedWrite } = useStageEditorForm();
-  const { localization, locale } = useEditingLanguage();
+  const { storeApi, readOnly, writeRefusal, reportRefusedWrite } =
+    useStageEditorForm();
+  const namingLocale = useStageNameLocale();
 
   return useCallback(
     (next, as) => {
       if (readOnly) {
-        reportRefusedWrite(READ_ONLY_MESSAGE);
+        reportRefusedWrite(writeRefusal);
         return;
       }
-      // No translation can be addressed before the protocol's languages are
-      // known; the control is read-only until then and nothing is proposed.
-      if (localization === undefined || locale === undefined) return;
-      const ownership = stageNameOwnership(storeApi);
       if (as === 'proposed') {
+        const ownership = stageNameOwnership(storeApi);
         ownership.lastGenerated = next;
-        ownership.lastGeneratedIn = localization.defaultLocale;
+        ownership.lastGeneratedIn = namingLocale;
         ownership.isCustom = false;
       }
-      const state = storeApi.getState();
-      state.setFieldValue(
-        LABEL,
-        withTranslation(
-          state.getValue(LABEL),
-          as === 'proposed' ? localization.defaultLocale : locale,
-          next,
-        ),
-      );
+      storeApi.getState().setFieldValue(LABEL, next);
     },
-    [locale, localization, readOnly, reportRefusedWrite, storeApi],
+    [namingLocale, readOnly, reportRefusedWrite, storeApi, writeRefusal],
   );
+}
+
+/**
+ * The language that a stage's proposed name is written in now: the language
+ * of Architect's interface, or the protocol's default language where Network
+ * Canvas supplies no wording in that one (`stageNameLanguageOf`). `undefined`
+ * when nothing is proposed.
+ */
+export function useStageNameLocale(): LocaleTag | undefined {
+  const { locale } = useAppIntl();
+  const { localization } = useProtocolContext();
+  return stageNameLanguageOf(localization, locale)?.locale;
 }
 
 /**
@@ -239,12 +223,14 @@ export function useStageNameRegistration(): ReturnType<typeof useField> {
 }
 
 /**
- * What this stage would be called if nobody had named it, right now; undefined
- * when the protocol's default language is one Network Canvas supplies no
- * wording for, in which case the researcher names the stage.
+ * What this stage would be called if nobody had named it, right now, in the
+ * language that names stages (`useStageNameLocale`); undefined when Network
+ * Canvas supplies no wording in either language that may name it, in which
+ * case the researcher names the stage.
  */
 export function useProposedStageLabel(): string | undefined {
   const { identity } = useStageEditorForm();
+  const { locale: appLocale } = useAppIntl();
   const protocolContext = useProtocolContext();
   const draft = useStageNameSources();
 
@@ -261,31 +247,16 @@ export function useProposedStageLabel(): string | undefined {
           outcome: draft.outcome,
         },
         protocolContext,
+        appLocale,
       ),
-    [draft, identity, protocolContext],
+    [appLocale, draft, identity, protocolContext],
   );
 }
 
-/**
- * The name as the form holds it right now, in the default language: the
- * translation a proposal is written into and compared with.
- */
+/** The name as the form holds it right now. */
 export function useLiveStageLabel(): string {
-  const { localization } = useEditingLanguage();
-  return resolveTranslation(
-    useStageValue(LABEL),
-    localization,
-    localization?.defaultLocale,
-  ).text;
-}
-
-/** The name's translation in the editing language, as plain text. */
-export function useEditingStageLabel(): string {
-  const { localization, locale } = useEditingLanguage();
   const value = useStageValue(LABEL);
-  return locale === undefined
-    ? resolveTranslation(value, localization, locale).text
-    : translationText(value, locale);
+  return typeof value === 'string' ? value : '';
 }
 
 /** Everything about the stage being edited that its proposed name reads. */

@@ -41,8 +41,6 @@ export type StageCheckInput = StageDraftParts &
      */
     fieldVerdicts: Readonly<Record<string, readonly string[]>>;
     localization: LocalizationDeclaration | undefined;
-    /** The language being edited, which names another stage by its label. */
-    locale?: LocaleTag | undefined;
     /** The name of a language, for a problem in the wording of one language. */
     languageName?: ((locale: LocaleTag) => string) | undefined;
   }>;
@@ -130,7 +128,7 @@ export async function checkStageDraft(
   } catch {
     return { ...UNCHECKED, uncheckedReason: UNCHECKED_MESSAGE };
   }
-  const { protocol, stageIndex, inserted } = candidate;
+  const { protocol, stageIndex } = candidate;
   const result = await validate(protocol);
   const issues: readonly ProtocolValidationIssue[] = result.success
     ? []
@@ -142,7 +140,11 @@ export async function checkStageDraft(
   const editorWording =
     localization === undefined
       ? []
-      : sharedWordingIssues(wording, localization.defaultLocale);
+      : sharedWordingIssues(
+          wording,
+          localization.defaultLocale,
+          protocol.codebook,
+        );
   const wordingWithEditorProblem = new Set(
     editorWording.map(({ path: [, group, key] }) =>
       wordingKey(String(group), String(key)),
@@ -163,10 +165,7 @@ export async function checkStageDraft(
     const anchor = anchorOf(issue.path, {
       protocol,
       stageIndex,
-      inserted,
       wording: wordingKeys,
-      localization,
-      locale: input.locale,
     });
     switch (anchor.kind) {
       case 'stage': {

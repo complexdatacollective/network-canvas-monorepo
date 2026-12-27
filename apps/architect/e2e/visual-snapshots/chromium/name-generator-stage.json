@@ -17,9 +17,7 @@
     }
   },
   "id": "id-3",
-  "label": {
-    "en": "Friends"
-  },
+  "label": "Friends",
   "prompts": [
     {
       "id": "id-4",

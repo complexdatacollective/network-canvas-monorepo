@@ -1,14 +1,14 @@
 /*
  * fresco-ui is consumed as built `dist` (kept fresh by its `dev` watcher), so we
  * import its compiled stylesheet — the documented consumption pattern — rather
- * than @source-ing its source. Interview's own components are part of the root
- * tailwind scans, so they need no @source here; the tailwind foundation/theme
- * comes from tailwind-config.
+ * than @source-ing its source. Interview's own stylesheet is imported as a host
+ * imports it; the tailwind foundation/theme comes from tailwind-config.
  *
  * Fonts are imported in JS so that url() paths resolve correctly.
  */
 @import '@codaco/tailwind-config/fresco.css';
 @import '@codaco/fresco-ui/styles.css';
+@import '../src/styles.css';
 
 @layer base {
   /* Autodocs renders each story in a `.sbdocs-preview` wrapper that lives

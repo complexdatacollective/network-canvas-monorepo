@@ -13,6 +13,7 @@ import ComboboxField from '../form/fields/Combobox/Combobox';
 import SelectField from '../form/fields/Select/Styled';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
 import { PortalContainerProvider } from '../PortalContainer';
+import { ScrollArea } from '../ScrollArea';
 import Paragraph from '../typography/Paragraph';
 import Dialog, { type DialogProps, STATE_VARIANTS } from './Dialog';
 import { DIALOG_SIZES } from './DialogPopup';
@@ -165,6 +166,43 @@ export const Info: Story = {
   render: (args) => <DialogTemplate {...args} />,
 };
 
+/**
+ * A dialog with a scrolling region of its own. `contentClassName` lays the
+ * content out as a column, so the list shrinks to the space that is left and
+ * the paragraphs around it stay in view.
+ */
+export const ScrollingRegion: Story = {
+  args: {
+    title: 'Import participants',
+    description: 'The following participants will be added to the study:',
+    contentClassName: 'flex flex-col',
+  },
+  render: (args) => (
+    <Dialog
+      {...args}
+      open
+      footer={<Button onClick={args.closeDialog}>Cancel</Button>}
+    >
+      <ScrollArea
+        aria-label="Participants"
+        className="bg-surface-1 mb-4 h-auto max-h-80 min-h-24 flex-initial rounded-sm"
+        viewportClassName="px-5"
+      >
+        <ul>
+          {Array.from({ length: 40 }, (_, index) => (
+            <li key={index}>Participant {index + 1}</li>
+          ))}
+        </ul>
+      </ScrollArea>
+      <Paragraph>Participants who are already in the study are kept.</Paragraph>
+    </Dialog>
+  ),
+  play: async () => {
+    const list = await screen.findByRole('region', { name: 'Participants' });
+    await expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  },
+};
+
 function DialogWithinADialogExample() {
   const [inner, setInner] = useState(false);
 
@@ -232,6 +270,61 @@ export const DialogWithinADialog: Story = {
     await waitFor(async () => {
       await expect(backdrops()).toBe(2);
     });
+  },
+};
+
+/**
+ * A page as tall as the window with a dialog over it. Opening a list in the
+ * dialog must not scroll that page.
+ *
+ * The dialog's portal node comes after the page in `<body>`. When it was in the
+ * document flow, a list was first placed relative to the bottom of the page.
+ * That made the document taller than the window, and focusing the list's search
+ * box scrolled the document to it.
+ */
+export const ListInADialogLeavesThePageStill: Story = {
+  render: () => (
+    <div className="h-dvh">
+      <Paragraph>The page behind the dialog.</Paragraph>
+      <Dialog open title="Create links" closeDialog={fn()}>
+        <ComboboxField
+          name="participants"
+          aria-label="Participants"
+          placeholder="Choose participants"
+          options={[
+            { value: 'p1', label: 'Alice Johnson' },
+            { value: 'p2', label: 'Bob Smith' },
+          ]}
+        />
+      </Dialog>
+    </div>
+  ),
+  play: async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Create links' });
+    const page = document.documentElement;
+    let furthest = 0;
+    const record = () => {
+      furthest = Math.max(furthest, page.scrollTop);
+    };
+    // The page used to scroll back by itself, so a check at the end alone
+    // would miss the movement.
+    document.addEventListener('scroll', record);
+    try {
+      await userEvent.click(
+        within(dialog).getByRole('combobox', { name: 'Participants' }),
+      );
+      const search = await screen.findByPlaceholderText('Search...');
+      await waitFor(async () => {
+        await expect(search).toHaveFocus();
+      });
+      record();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+    } finally {
+      document.removeEventListener('scroll', record);
+    }
+    await expect(furthest).toBe(0);
   },
 };
 

@@ -21,6 +21,38 @@ const messages = defineMessages({
       'Protocol Uninstalled' +
       ' activity event type. Never persist the translated label.',
   },
+  ProtocolCreated: {
+    id: 'fresco.activity.ProtocolCreated',
+    defaultMessage: 'Protocol Created',
+    description:
+      'Localized display label for the stable ' +
+      'Protocol Created' +
+      ' activity event type. Never persist the translated label.',
+  },
+  ProtocolPublished: {
+    id: 'fresco.activity.ProtocolPublished',
+    defaultMessage: 'Protocol Published',
+    description:
+      'Localized display label for the stable ' +
+      'Protocol Published' +
+      ' activity event type. Never persist the translated label.',
+  },
+  ProtocolVersionMadeLive: {
+    id: 'fresco.activity.ProtocolVersionMadeLive',
+    defaultMessage: 'Protocol Version Made Live',
+    description:
+      'Localized display label for the stable ' +
+      'Protocol Version Made Live' +
+      ' activity event type. Never persist the translated label.',
+  },
+  ProtocolDraftDiscarded: {
+    id: 'fresco.activity.ProtocolDraftDiscarded',
+    defaultMessage: 'Protocol Draft Discarded',
+    description:
+      'Localized display label for the stable ' +
+      'Protocol Draft Discarded' +
+      ' activity event type. Never persist the translated label.',
+  },
   ParticipantsAdded: {
     id: 'fresco.activity.ParticipantsAdded',
     defaultMessage: 'Participants Added',
@@ -281,6 +313,10 @@ const messages = defineMessages({
 const eventMessages: Readonly<Record<string, MessageDescriptor>> = {
   'Protocol Installed': messages.ProtocolInstalled,
   'Protocol Uninstalled': messages.ProtocolUninstalled,
+  'Protocol Created': messages.ProtocolCreated,
+  'Protocol Published': messages.ProtocolPublished,
+  'Protocol Version Made Live': messages.ProtocolVersionMadeLive,
+  'Protocol Draft Discarded': messages.ProtocolDraftDiscarded,
   'Participant(s) Added': messages.ParticipantsAdded,
   'Participant(s) Removed': messages.ParticipantsRemoved,
   'Interview Started': messages.InterviewStarted,

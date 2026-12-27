@@ -6,6 +6,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Surface from '@codaco/fresco-ui/layout/Surface';
+import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { completeSetup } from '~/actions/appSettings';
@@ -77,7 +78,7 @@ export default function Documentation() {
   return (
     <div className="w-full">
       <div className="mb-12">
-        <Heading level="h2">
+        <Heading level="h2" {...routeFocusTargetProps}>
           {intl.formatMessage(messages.documentation)}
         </Heading>
         <Paragraph>

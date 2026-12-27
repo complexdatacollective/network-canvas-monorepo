@@ -1,5 +1,6 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   asEntityAttributeReference,
   type LocalizedString,
@@ -11,7 +12,6 @@ import {
   VariableTypes,
 } from '@codaco/protocol-validation';
 
-import { asLocalizedString } from '../localization/localizedText.ts';
 import { typeNameOf } from './attributeAvailability.ts';
 import { isNodeShapeReference } from './customShapes.ts';
 
@@ -57,7 +57,6 @@ export type ShapeMappingVariableOption = Readonly<{
   label: string;
   type: VariableType;
   unavailableReason?: string;
-  unavailableForType?: boolean;
 }>;
 
 const messages = defineMessages({
@@ -242,7 +241,6 @@ export const eligibleShapeVariables = (
             messages.attributeNotForShapes,
             { typeName: typeNameOf(intl, variable.type) },
           ),
-          unavailableForType: true,
         },
   );
 

@@ -3,8 +3,8 @@ import { NodeColorSequence } from '@codaco/protocol-validation';
 import { protocolColor } from '../protocolColor.ts';
 import { codebookLabel, DEFAULT_NODE_COLOR } from '../rules/ruleCodebook.ts';
 import { useEntityTypes } from '../state/hooks.ts';
+import type { EdgeArrows } from './edgeGlyph.ts';
 import {
-  type EdgeArrows,
   edgeColorStyle,
   EdgeGlyph,
   useEdgeTypeColor,

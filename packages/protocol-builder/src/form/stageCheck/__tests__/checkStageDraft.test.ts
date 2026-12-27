@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
-  dynamicValueNameFor,
   type InterfaceTextUpdate,
   type LocalizationDeclaration,
   optionCaseKey,
   validateProtocol,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+} from '@codaco/protocol-validation/testing';
 import base from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { newStageFields } from '../../../interfaces/templates.ts';
@@ -168,9 +172,6 @@ const refused = (verdict: StageCheckVerdict) => {
   expect(verdict.preview).toBeUndefined();
 };
 
-const nodeValue = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
-
 /** `count` options shaped like `first`, each with an id from `prefix`. */
 const optionsLike = (first: unknown, count: number, prefix: string) =>
   Array.from({ length: count }, (_, i) => ({
@@ -287,11 +288,11 @@ describe('a rule only the whole protocol states refuses the open stage', () => {
         put(p, stage(NAME_GENERATOR, 'functions'), {
           [FN]: {
             function: 'initials',
-            from: { value: nodeValue(MISSING(94)) },
+            from: { value: attributeName('node', MISSING(94)) },
           },
         });
         put(p, stage(NAME_GENERATOR, 'form', 'fields', 0, 'prompt'), {
-          'en-US': `Name of person {${dynamicValueNameFor({ kind: 'function', id: FN })}}?`,
+          'en-US': `Name of person {${functionName(FN)}}?`,
         });
       },
       `functions.${FN}.from.value`,
@@ -392,7 +393,7 @@ describe('a rule only the whole protocol states refuses the open stage', () => {
         },
       });
       put(p, stage(INFORMATION, 'content'), {
-        'en-US': `Welcome. {${dynamicValueNameFor({ kind: 'condition', conditionId: COND })}, select, true {Hi} other {Hello}}`,
+        'en-US': `Welcome. {${conditionName(COND)}, select, true {Hi} other {Hello}}`,
       });
     });
     refused(verdict);
@@ -476,7 +477,7 @@ describe('a problem the draft causes in another part of the protocol', () => {
     expect(verdict.elsewhere[0]?.place).toEqual({
       kind: 'stage',
       stageId: at(stored, stage(CATEGORICAL_BIN, 'id')),
-      position: CATEGORICAL_BIN + 1,
+      index: CATEGORICAL_BIN,
       label: 'Categorical Bin',
     });
     expect(readMessage(verdict.elsewhere[0]?.problem ?? '')).toMatch(
@@ -581,7 +582,7 @@ describe('an option that the draft deletes', () => {
     const deleted = isJson(first) ? String(first.id) : '';
     // The family member type's label has a version for the option.
     put(stored, ['codebook', 'node', FAMILY_MEMBER, 'label'], {
-      'en-US': `{${nodeValue(GENDER_IDENTITY)}, select, missing {Someone} ${optionCaseKey(deleted)} {A woman} other {Someone}}`,
+      'en-US': `{${attributeName('node', GENDER_IDENTITY)}, select, missing {Someone} ${optionCaseKey(deleted)} {A woman} other {Someone}}`,
     });
     expect((await validateProtocol(stored, { draft: true })).success).toBe(
       true,
@@ -691,7 +692,7 @@ describe('a new stage as the editor opens it', () => {
           identity,
           {
             ...newStageFields(type, localization),
-            label: { 'en-US': 'A new stage' },
+            label: 'A new stage',
           },
           { localization, staged: NOTHING_STAGED },
         ),
@@ -746,7 +747,7 @@ describe('the editor’s own field rules', () => {
 });
 
 describe('the name of another stage', () => {
-  it('reads as the stage’s place and its name', async () => {
+  it('says that it is a stage and gives its name', async () => {
     const stored = clone();
     withBinOverGender(stored);
     const verdict = await check(stored, FAMILY_PEDIGREE, {
@@ -754,13 +755,13 @@ describe('the name of another stage', () => {
       staged: stagedGenderOptions(stored, 11),
     });
     expect(readMessage(verdict.elsewhere[0]?.placeName ?? '')).toBe(
-      `Stage ${CATEGORICAL_BIN + 1}: Categorical Bin`,
+      'Stage “Categorical Bin”',
     );
   });
 });
 
-describe('the number of another stage, for a stage being created', () => {
-  it('is its number in the stored order, which does not count the new stage', async () => {
+describe('a problem in another stage, for a stage being created', () => {
+  it('is found in the stage that comes after the new one', async () => {
     const stored = clone();
     withBinOverGender(stored);
     const draft = structuredClone(stored);
@@ -782,7 +783,8 @@ describe('the number of another stage, for a stage being created', () => {
       {
         kind: 'stage',
         stageId: at(stored, stage(CATEGORICAL_BIN, 'id')),
-        position: CATEGORICAL_BIN + 1,
+        // The new stage comes before it in the protocol that is checked.
+        index: CATEGORICAL_BIN + 1,
         label: 'Categorical Bin',
       },
     ]);

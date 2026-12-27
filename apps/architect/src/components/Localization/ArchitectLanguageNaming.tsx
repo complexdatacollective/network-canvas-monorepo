@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { useLanguageName } from '@codaco/protocol-builder/display/useLanguageName';
 import { LanguageNamingProvider } from '@codaco/protocol-builder/localization/LanguageNaming';
-
-import { useLanguageName } from './useLanguageName';
 
 /**
  * Has every builder field Architect mounts name the protocol's languages in

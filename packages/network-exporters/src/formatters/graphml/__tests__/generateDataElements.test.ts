@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type Codebook,
+  DEFAULT_NODE_LABEL_WORDING,
   dynamicValueNameFor,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
-import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  nodeTypeFixture,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   egoProperty,
   entityAttributesProperty,
@@ -15,27 +20,19 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
-import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testObjectId,
   testTypeId,
   testVariableId,
 } from '../../../__tests__/testIds';
 import type { NodeWithResequencedID } from '../../../input';
-import type { ExportOptions } from '../../../options';
+import { columnCodebook } from '../../../utils/columnCodebook';
+import { exportOptions } from '../../__tests__/namesFixture';
 import getDataElementGenerator from '../generateDataElements';
 import getKeyElementGenerator from '../generateKeyElements';
 import { type LabelledProtocol, nodeLabeller } from '../nodeLabel';
 
-const exportOptions: ExportOptions = {
-  exportGraphML: true,
-  exportCSV: false,
-  globalOptions: {
-    useScreenLayoutCoordinates: false,
-    screenLayoutHeight: 1080,
-    screenLayoutWidth: 1920,
-  },
-};
+const options = exportOptions(false);
 
 const PERSON = testTypeId('person');
 const NAME = testVariableId('name-uuid');
@@ -77,15 +74,27 @@ const labelsOf = async (
   nodes: NodeWithResequencedID[],
   protocol: LabelledProtocol,
 ) => {
+  const columns = columnCodebook(protocol.codebook);
   const { keyIds } = await getKeyElementGenerator(
     protocol.codebook,
-    exportOptions,
+    columns,
+    options,
   )({ ego: [], node: nodes, edge: [] });
   const fragment = getDataElementGenerator(
     protocol.codebook,
-    exportOptions,
+    columns,
+    options,
     keyIds,
-    nodeLabeller(protocol, { nodes, edges: [] }),
+    nodeLabeller(protocol, {
+      nodes,
+      edges: [],
+      ego: {
+        [entityPrimaryKeyProperty]: 'ego-1',
+        [entityAttributesProperty]: {},
+      },
+      date: undefined,
+      interviewValues: {},
+    }),
   )(nodes);
   return Array.from(fragment.children).map((nodeElement) => {
     const labels = Array.from(nodeElement.getElementsByTagName('data')).filter(
@@ -97,11 +106,11 @@ const labelsOf = async (
 };
 
 describe('GraphML node labels', () => {
-  it("writes the node type's default Label: a name, else 'Node' and the node's number among the nodes of its type", async () => {
+  it("writes the starting Label: a name, else 'Node' and the node's number among the nodes of its type", async () => {
     expect(
       await labelsOf(
         [node('1', { [NAME]: 'Alice' }), node('2', {}), node('3', {})],
-        { codebook: personCodebook(), suppliedWording },
+        { codebook: personCodebook() },
       ),
     ).toEqual(['Alice', 'Node 2', 'Node 3']);
   });
@@ -120,7 +129,7 @@ describe('GraphML node labels', () => {
           node('2', { [NICKNAME]: 'Bee' }),
           node('3', {}),
         ],
-        { codebook, suppliedWording },
+        { codebook },
       ),
     ).toEqual(['Bea', 'Bee', 'Node 3']);
     expect(
@@ -128,7 +137,6 @@ describe('GraphML node labels', () => {
         codebook: personCodebook({
           variables: { [NICKNAME]: { name: 'alias', type: 'text' } },
         }),
-        suppliedWording,
       }),
     ).toEqual(['Node 1']);
   });
@@ -152,7 +160,7 @@ describe('GraphML node labels', () => {
           node('3', { [NICKNAME]: 'Bee' }),
           node('4', { [NAME]: 'Ada', [LABEL]: 'Cousin' }),
         ],
-        { codebook, suppliedWording },
+        { codebook },
       ),
     ).toEqual(['Cousin', 'Partner', 'Node 3', 'Ada']);
   });
@@ -161,8 +169,8 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `Person {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
-        fr: `Personne {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `Person {${attributeName('node', NICKNAME)}}`,
+        fr: `Personne {${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
@@ -173,25 +181,31 @@ describe('GraphML node labels', () => {
     ).toEqual(['Personne Bee']);
     expect(
       await labelsOf([node('1', {}), node('2', {})], {
-        codebook: personCodebook(),
+        codebook: codebookWith(
+          withDefaultNodeLabel(
+            nodeTypeFixture({ variables: personVariables() }),
+            {
+              en: DEFAULT_NODE_LABEL_WORDING.en,
+              fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Nœud {number}}}}}',
+            },
+          ),
+        ),
         localization: { defaultLocale: 'fr', locales: ['en', 'fr'] },
-        suppliedWording,
       }),
     ).toEqual(['Nœud 1', 'Nœud 2']);
   });
 
-  it("writes the protocol's own wording of the default Label, without its bold and italics", async () => {
+  it("writes the node type's own wording of the starting Label, without its bold and italics", async () => {
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
-        codebook: personCodebook(),
-        interfaceText: {
-          messages: {
-            defaultNodeLabel: {
+        codebook: codebookWith(
+          withDefaultNodeLabel(
+            nodeTypeFixture({ variables: personVariables() }),
+            {
               en: '{hasName, select, true {*{name}*} other {{hasLabel, select, true {{label}} other {Person **{number}**}}}}',
             },
-          },
-        },
-        suppliedWording,
+          ),
+        ),
       }),
     ).toEqual(['Alice', 'Person 2']);
   });
@@ -204,7 +218,7 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       { variables: { [AGE]: { name: 'age', type: 'number' } } },
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: AGE })}}`,
+        en: `{${attributeName('node', AGE)}}`,
       },
     );
     expect(
@@ -219,9 +233,9 @@ describe('GraphML node labels', () => {
     ).toEqual(['1,234.5', '1E-7', '2.5E21']);
   });
 
-  it("writes a researcher's Label, choosing its words by its inline logic", async () => {
+  it("writes a researcher's Label, choosing its words by its conditional text", async () => {
     const HAS_NICKNAME = testObjectId('has-nickname-condition');
-    const nickname = `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`;
+    const nickname = `{${attributeName('node', NICKNAME)}}`;
     const hasNickname = dynamicValueNameFor({
       kind: 'condition',
       conditionId: HAS_NICKNAME,
@@ -260,20 +274,14 @@ describe('GraphML node labels', () => {
     const codebook = personCodebook(
       {},
       {
-        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NICKNAME })}}`,
+        en: `{${attributeName('node', NICKNAME)}}`,
       },
     );
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' }), node('2', {})], {
         codebook,
-        suppliedWording,
       }),
     ).toEqual([null, null]);
-    // Without Network Canvas's wording, the default Label has no words
-    // either.
-    expect(
-      await labelsOf([node('1', {})], { codebook: personCodebook() }),
-    ).toEqual([null]);
   });
 
   describe('of a schema 8 node type, which has no Label, as before schema 9', () => {
@@ -350,14 +358,13 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([encrypted], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Encrypted']);
   });
 
   it('labels a node only "Encrypted" when its Label shows an encrypted answer beside others', async () => {
     const attribute = (variableId: string) =>
-      `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId })}}`;
+      `{${attributeName('node', variableId)}}`;
     const codebook = personCodebook(
       { variables: personVariables(true) },
       { en: `${attribute(NAME)} ${attribute(NICKNAME)}` },
@@ -382,7 +389,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([encrypted], {
         codebook: personCodebook(),
-        suppliedWording,
       }),
     ).toEqual(['Encrypted']);
   });
@@ -391,7 +397,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([node('1', { [NAME]: 'Alice' })], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Alice']);
   });
@@ -405,7 +410,6 @@ describe('GraphML node labels', () => {
     expect(
       await labelsOf([plaintext], {
         codebook: personCodebook({ variables: personVariables(true) }),
-        suppliedWording,
       }),
     ).toEqual(['Alice']);
   });

@@ -232,7 +232,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     ).toBe('email');
     expect(valueAt(migratedRoster, ['sortOptions', 'sortOrder'])).toMatchObject(
       [
-        { property: '*', direction: 'desc' },
+        { contextual: 'existingOrder', direction: 'desc' },
         { property: 'nickname', direction: 'asc' },
       ],
     );
@@ -310,7 +310,7 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
       ).toEqual([]);
       expect(
         valueAt(migratedRoster, ['sortOptions', 'sortOrder']),
-      ).toMatchObject([{ property: '*', direction: 'desc' }]);
+      ).toMatchObject([{ contextual: 'existingOrder', direction: 'desc' }]);
     },
   );
 
@@ -1608,6 +1608,27 @@ describe('columns that gave the options of a categorical attribute in schema 8',
     const later = mapping.find(({ column }) => column === 'category_friend');
     expect(later?.option).toBeUndefined();
     expect(later?.variable).not.toBe('category');
+  });
+
+  it('removes an attribute that is not a Text or Number attribute from the roster’s search, and a search that is left with nothing', async () => {
+    const csv = 'name,Category,joined\nAda,friend,2020-01-02\n';
+    const searchedBy = async (matchProperties: string[]) =>
+      roster(
+        await migrateWithRoster(csv, (document) => {
+          stageNamed(document, 'roster').searchOptions = {
+            fuzziness: 0.5,
+            matchProperties,
+          };
+        }),
+      );
+
+    const mixed = await searchedBy(['name', 'Category', 'joined']);
+    expect(valueAt(mixed, ['searchOptions', 'matchProperties'])).toEqual([
+      mappingOf(mixed).find(({ column }) => column === 'name')?.variable,
+    ]);
+    expect(
+      (await searchedBy(['Category', 'joined'])).searchOptions,
+    ).toBeUndefined();
   });
 
   it('points a roster setting that names the attribute at it without mapping the missing column, and removes a setting that names an option column', async () => {

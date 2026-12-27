@@ -9,14 +9,13 @@ import {
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
-import { getStorageUnavailable } from '~/ducks/modules/app';
-import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
-
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from './DefaultLanguageTextAlert';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
+import { getStorageUnavailable } from '~/ducks/modules/app';
+import { exportNetcanvas } from '~/ducks/modules/userActions/userActions';
 const messages = defineMessages({
   thisProtocolIsnTBeingSavedOn: {
     id: 'architect.storageUnavailableBanner.thisProtocolIsnTBeingSavedOn',
@@ -36,12 +35,6 @@ const messages = defineMessages({
     defaultMessage: 'Some resources could not be read',
     description:
       'Title of the dialog shown when downloading the protocol was stopped because some resources (uploaded files such as images, video or audio) could not be read.',
-  },
-  oK: {
-    id: 'architect.storageUnavailableBanner.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses the dialogs shown after a failed attempt to download the protocol from the storage-unavailable banner.',
   },
   downloadFailed: {
     id: 'architect.storageUnavailableBanner.downloadFailed',
@@ -100,14 +93,6 @@ const StorageUnavailableBanner = () => {
                     description: createElement(DownloadRefusalMessage, {
                       problem: result.problem,
                     }),
-                    actions: {
-                      primary: {
-                        label: createElement(AppMessage, {
-                          message: messages.oK,
-                        }),
-                        value: true,
-                      },
-                    },
                   });
                   return undefined;
                 }
@@ -123,14 +108,6 @@ const StorageUnavailableBanner = () => {
                       assetList: { list: result.assetNames },
                     }),
                   }),
-                  actions: {
-                    primary: {
-                      label: createElement(AppMessage, {
-                        message: messages.oK,
-                      }),
-                      value: true,
-                    },
-                  },
                 });
                 return undefined;
               })
@@ -144,14 +121,6 @@ const StorageUnavailableBanner = () => {
                   description: createElement(AppMessage, {
                     message: messages.yourProtocolCouldnTBeDownloadedPlease,
                   }),
-                  actions: {
-                    primary: {
-                      label: createElement(AppMessage, {
-                        message: messages.oK,
-                      }),
-                      value: true,
-                    },
-                  },
                 });
               });
           }}

@@ -98,8 +98,8 @@ jobs:
     # Architect's closure reaches through protocol-builder. Its conformance
     # suites need a Postgres on 127.0.0.1:54318 and refuse to skip under CI,
     # so without this service the verify step aborts before anything is
-    # released (run 34223425194 did exactly that). main's own CI starts no
-    # database, because no suite on main needs one.
+    # released (run 34223425194 did exactly that). No `test` script on main
+    # needs a database.
     services:
       postgres:
         image: postgres:18

@@ -3,7 +3,6 @@ import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
 import { FieldLabel } from '@codaco/fresco-ui/form/FieldLabel';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import { EditingLanguageSwitcher } from '../localization/EditingLanguageSwitcher.tsx';
 import { useAutoStageName } from '../naming/useAutoStageName.ts';
 import { useStageNameField } from '../naming/useStageNameField.ts';
 import { useStandingStageNameProposal } from '../naming/useStandingStageNameProposal.ts';
@@ -77,8 +76,7 @@ function StageNameControl({
   onBlur,
   selectOnFocus,
 }: StageNameControlProps) {
-  const { id, label, error, translations, containerProps, fieldProps } =
-    useStageNameField();
+  const { id, label, error, containerProps, fieldProps } = useStageNameField();
   const elementIds = fieldElementIds(id);
 
   return (
@@ -91,7 +89,6 @@ function StageNameControl({
         onFieldBlur={onBlur}
         selectOnFocus={selectOnFocus}
       />
-      <EditingLanguageSwitcher values={[translations]} className="mt-1" />
       {/*
         Mounted whether or not it holds anything: the control already describes
         it, and a region that appeared with its message would not be there to

@@ -6,7 +6,7 @@ import {
   type NodeColorSequence,
   type NodeShapeProp,
 } from '@codaco/fresco-ui/Node';
-import { filter as customFilter } from '@codaco/network-query';
+import { filteredNetwork, type RuleReads } from '@codaco/network-query';
 import {
   type Codebook,
   type EdgeColor,
@@ -35,6 +35,7 @@ import {
 
 import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getInterviewReads } from './interviewReads';
 import { calculateProgress, progressStepCount } from './utils';
 
 type NavigationInfo = {
@@ -327,6 +328,22 @@ const getStageFilter = createSelector(getCurrentStage, (stage) => {
   return null;
 });
 
+/** The uses of functions that the current stage's rules name. */
+const getStageFunctions = createSelector(
+  getCurrentStage,
+  (stage) => stage?.functions,
+);
+
+/** What the current stage's rules read. Explicit signature, as below. */
+export const getStageRuleReads: (
+  state: RootState,
+  currentStep: number,
+) => RuleReads = createSelector(
+  getInterviewReads,
+  getStageFunctions,
+  (interview, functions) => ({ interview, functions }),
+);
+
 // Filtered network. Explicit signature: the enlarged stage union makes the
 // inferred type of every selector built on this one too large for TS to
 // serialize (TS7056).
@@ -336,17 +353,9 @@ const getFilteredNetwork: (
 ) => NcNetwork | null = createSelector(
   getNetwork,
   getStageFilter,
-  (network, nodeFilter) => {
-    if (!network) {
-      return null;
-    }
-
-    if (nodeFilter) {
-      return customFilter(nodeFilter)(network);
-    }
-
-    return network;
-  },
+  getStageRuleReads,
+  (network, nodeFilter, reads) =>
+    network ? filteredNetwork(network, nodeFilter, reads) : null,
 );
 
 export const getNetworkNodes = createSelector(
@@ -354,7 +363,7 @@ export const getNetworkNodes = createSelector(
   (network) => network?.nodes ?? [],
 );
 
-export const getNetworkEgo = createSelector(
+const getNetworkEgo = createSelector(
   getFilteredNetwork,
   (network) => network?.ego ?? null,
 );

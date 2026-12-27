@@ -64,7 +64,7 @@ const dynamicValuesClaims = [
  * `conditions` (what a stage's text tests to choose its wording) is shared as
  * `dynamicValues` is, and by the same path: the Shell gives every stage its
  * conditions with its values (`StageDynamicValues`), and the one text
- * resolver asks `conditionHolds` whatever the stage's type. The EgoForm suite
+ * resolver asks `conditionMet` whatever the stage's type. The EgoForm suite
  * proves a rule about the participant following a live answer, and the
  * DyadCensus suite a rule about one node of the pair on screen and about how
  * many edges it has; every other interface reuses that path unchanged.

@@ -98,6 +98,8 @@ export default function PasswordField({
         placeholder={intl.formatMessage(messages.placeholder)}
         suffixComponent={
           <IconButton
+            // Fits the input it is drawn in, whatever that is mounted in.
+            size="md"
             variant="text"
             onClick={() => setShowPassword(!showPassword)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}

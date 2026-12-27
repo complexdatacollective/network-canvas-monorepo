@@ -4,9 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { createInitialNetwork } from '@codaco/interview/contract';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
-  dynamicValueNameFor,
   validateProtocol,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
+import {
+  attributeName,
+  conditionName,
+  dynamicAttributeName,
+  functionName,
+  interviewDynamicAttributeName,
+} from '@codaco/protocol-validation/testing';
 import {
   encryptedNetwork,
   schema8EncryptedNetwork,
@@ -66,8 +74,7 @@ function makeSource(
       localization: { defaultLocale: 'en', locales: ['en'] },
       interfaceText: null,
       experiments: {},
-      originalFileKey: null,
-      originalFileUrl: null,
+      lineageId: null,
       assets: [],
       ...storedProtocol,
     },
@@ -109,12 +116,10 @@ describe('mapInterviewPayload', () => {
     const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
     source.protocol.assets = [
       {
-        key: 'asset-key-1',
         assetId: '__proto__',
         name: 'Photo',
         type: 'image',
         url: 'https://files.example/photo.jpg',
-        size: 10,
         value: null,
       },
     ];
@@ -123,6 +128,21 @@ describe('mapInterviewPayload', () => {
 
     expect(Object.keys(assetUrls)).toEqual(['__proto__']);
     expect(assetUrls['__proto__']).toBe('https://files.example/photo.jpg');
+  });
+
+  it('gives no address for an API key, even when its row has one', () => {
+    const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
+    source.protocol.assets = ['image', 'apikey'].map((type) => ({
+      assetId: type,
+      name: 'Resource',
+      type,
+      url: `/api/assets/${type}`,
+      value: null,
+    }));
+
+    const { assetUrls } = mapReady(source);
+
+    expect(assetUrls).toEqual({ image: '/api/assets/image' });
   });
 
   it('offers every declared locale, with its text direction', () => {
@@ -320,7 +340,7 @@ describe('mapInterviewPayload', () => {
             {
               id: '5e2d8c41-7a9b-4f3e-8d1c-0b6a4e2f9c73',
               type: 'Information',
-              label: { fr: 'Introduction' },
+              label: 'Introduction',
               content: { fr: '# Bienvenue' },
             },
           ],
@@ -408,6 +428,14 @@ describe('mapInterviewPayload', () => {
 const FINISH_STAGE_ID = 'a3f6c2d1-8e4b-4c7a-9f2e-1d5b7c9e0a48';
 const OTHER_FINISH_STAGE_ID = 'd7b1e9a4-2c6f-4e8d-a3b5-6f0c8e2d4a17';
 
+// The original upload, which the asset route serves without authentication. The
+// query does not select it, and no view may carry where it is stored if a row
+// has it all the same.
+const ORIGINAL_FILE = {
+  originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
+  originalFileUrl: 'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+};
+
 function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
   const source = makeSource(COMPATIBLE_PROTOCOL_SCHEMA_VERSION);
   return {
@@ -416,28 +444,20 @@ function makeFinishedSource(): NonNullable<GetInterviewByIdQuery> {
     // key's value, and the URL that opens a file.
     protocol: {
       ...source.protocol,
-      // The original upload, which the asset route serves without
-      // authentication: no view may carry where it is stored.
-      originalFileKey: 'ORIGINAL_FILE_KEY_SECRET',
-      originalFileUrl:
-        'https://files.example/ORIGINAL_FILE_URL_SECRET.netcanvas',
+      ...ORIGINAL_FILE,
       assets: [
         {
-          key: 'asset-key-1',
           assetId: 'mapbox',
           name: 'Mapbox key',
           type: 'apikey',
           url: '',
-          size: 0,
           value: 'APIKEY_SECRET',
         },
         {
-          key: 'asset-key-2',
           assetId: 'roster',
           name: 'Roster',
           type: 'network',
           url: 'https://files.example/ASSET_URL_SECRET.csv',
-          size: 10,
           value: null,
         },
       ],
@@ -577,13 +597,12 @@ describe('mapInterviewForViewer', () => {
     const CLOSING = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c03';
     const OTHER = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c04';
     const NODE_NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c05';
-    const ego = (variableId: string) =>
-      `{${dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId })}}`;
+    const ego = (variableId: string) => `{${attributeName('ego', variableId)}}`;
     const finishStage = (id: string, finishedText: string) => ({
       id,
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { en: 'Finish' },
+      label: 'Finish',
       // The closing screen, which the completed state never shows.
       content: { en: `# Thank you, ${ego(CLOSING)}` },
       finishedContent: { en: finishedText, fr: `# Merci ${ego(TOWN)}` },
@@ -600,7 +619,7 @@ describe('mapInterviewForViewer', () => {
         stages: [
           finishStage(
             FINISH_STAGE_ID,
-            `# Done at ${ego(AGE)}, {${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: NODE_NAME })}} {ego_constructor}`,
+            `# Done at ${ego(AGE)}, {${attributeName('node', NODE_NAME)}} {ego_constructor}`,
           ),
           finishStage(OTHER_FINISH_STAGE_ID, `# Done ${ego(OTHER)}`),
         ],
@@ -650,7 +669,7 @@ describe('mapInterviewForViewer', () => {
     id: FINISH_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Finish' },
+    label: 'Finish',
     content: { en: '# Thank you' },
     finishedContent: { en: finishedText },
     finishLabel: { en: 'Finish' },
@@ -689,14 +708,7 @@ describe('mapInterviewForViewer', () => {
     }).payload.session.network.ego.attributes;
   };
 
-  const egoName = (variableId: string) =>
-    dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
-  const egoDynamic = (id: string) =>
-    `{${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'ego', id })}}`;
-  const conditionName = (conditionId: string) =>
-    dynamicValueNameFor({ kind: 'condition', conditionId });
-  const functionName = (id: string) =>
-    dynamicValueNameFor({ kind: 'function', id });
+  const egoDynamic = (id: string) => `{${dynamicAttributeName('ego', id)}}`;
   const egoRule = (attribute: string, ruleId: string) => ({
     rules: [
       {
@@ -729,7 +741,7 @@ describe('mapInterviewForViewer', () => {
     const kept = keptEgoValues(
       finishStageShowing(
         [
-          `{${egoName(STATUS)}, select, missing {} other {Thanks.}}`,
+          `{${attributeName('ego', STATUS)}, select, missing {} other {Thanks.}}`,
           `{${conditionName(ADULT)}, select, true {You have ${egoDynamic(KIDS)}.} other {}}`,
         ].join('\n\n'),
         {
@@ -751,15 +763,15 @@ describe('mapInterviewForViewer', () => {
         },
         dynamicAttributes: {
           [KIDS]: {
-            name: 'children phrase',
-            text: {
-              en: `{${egoName(CHILDREN)}, select, missing {children} other {{${egoName(CHILDREN)}, plural, one {# child} other {# children}}}}`,
-            },
+            name: 'number of children',
+            type: 'number',
+            value: { value: attributeName('ego', CHILDREN) },
           },
           // Not shown on the finished screen.
           [UNSHOWN]: {
-            name: 'unread phrase',
-            text: { en: `{${egoName(UNREAD)}}` },
+            name: 'unread copy',
+            type: 'text',
+            value: { value: attributeName('ego', UNREAD) },
           },
         },
       },
@@ -771,8 +783,8 @@ describe('mapInterviewForViewer', () => {
       },
     );
 
-    // The value inline logic reads, the one a condition's rule reads, and the
-    // one the participant's dynamic attribute reads; not one only an unused
+    // The value conditional text reads, the one a condition's rule reads, and
+    // the one the participant's dynamic attribute reads; not one only an unused
     // condition or an unshown dynamic attribute reads.
     expect(kept).toStrictEqual({
       [STATUS]: 'STATUS_ANSWER',
@@ -781,13 +793,14 @@ describe('mapInterviewForViewer', () => {
     });
   });
 
-  it('keeps the ego values that the text of a dynamic attribute shows, through the dynamic attributes it shows in turn', () => {
+  it('keeps the ego values that the cases of a dynamic attribute read, through the dynamic attributes they read in turn', () => {
     const CHILDREN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c61';
     const NAME = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c62';
     const CITY = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c63';
     const UNREAD = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c64';
     const KIDS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c71';
     const NAMED = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c72';
+    const HAS_CHILDREN = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c73';
 
     const kept = keptEgoValues(
       finishStageShowing(`Thanks for telling us about ${egoDynamic(KIDS)}.`),
@@ -798,16 +811,31 @@ describe('mapInterviewForViewer', () => {
           [CITY]: { name: 'city', type: 'text' },
           [UNREAD]: { name: 'unread', type: 'text' },
         },
+        conditions: {
+          [HAS_CHILDREN]: egoRule(
+            CHILDREN,
+            '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c74',
+          ),
+        },
         dynamicAttributes: {
           [KIDS]: {
-            name: 'children phrase',
-            text: {
-              en: `{${egoName(CHILDREN)}, select, missing {the children of ${egoDynamic(NAMED)}} other {{${egoName(CHILDREN)}, plural, one {# child of {${egoName(NAME)}}} other {# children}}}}`,
+            name: 'who',
+            type: 'text',
+            value: {
+              cases: [
+                {
+                  conditionId: HAS_CHILDREN,
+                  when: 'met',
+                  value: { value: attributeName('ego', NAME) },
+                },
+              ],
+              otherwise: { value: dynamicAttributeName('ego', NAMED) },
             },
           },
           [NAMED]: {
             name: 'named',
-            text: { en: `**{${egoName(CITY)}}** 🏙️` },
+            type: 'text',
+            value: { value: attributeName('ego', CITY) },
           },
         },
       },
@@ -841,7 +869,7 @@ describe('mapInterviewForViewer', () => {
 
     const kept = keptEgoValues(
       finishStageShowing(
-        `Thanks, {${functionName(INITIALS)}}. {${conditionName(HAS_CITY)}, select, true {${egoDynamic(GREETING)}} other {}}`,
+        `Thanks, {${functionName(INITIALS)}}. {${conditionName(HAS_CITY)}, select, true {{${dynamicAttributeName('ego', GREETING)}, select, missing {} true {See you soon.} false {Goodbye.} other {}}} other {}}`,
         {
           conditions: {
             [HAS_CITY]: functionRule(
@@ -852,16 +880,16 @@ describe('mapInterviewForViewer', () => {
           functions: {
             [INITIALS]: {
               function: 'initials',
-              from: { value: egoName(NAME) },
+              from: { value: attributeName('ego', NAME) },
             },
             [FIRST]: {
               function: 'firstLetters',
-              from: { value: egoName(CITY) },
+              from: { value: attributeName('ego', CITY) },
               count: { number: 1 },
             },
             [UNUSED_FUNCTION]: {
               function: 'initials',
-              from: { value: egoName(UNREAD) },
+              from: { value: attributeName('ego', UNREAD) },
             },
           },
         },
@@ -882,15 +910,14 @@ describe('mapInterviewForViewer', () => {
         functions: {
           [NICK_INITIALS]: {
             function: 'initials',
-            from: { value: egoName(NICKNAME) },
+            from: { value: attributeName('ego', NICKNAME) },
           },
         },
         dynamicAttributes: {
           [GREETING]: {
-            name: 'greeting',
-            text: {
-              en: `{${conditionName(HAS_NICKNAME)}, select, true {See you soon.} other {Goodbye.}}`,
-            },
+            name: 'has a nickname',
+            type: 'boolean',
+            conditionId: HAS_NICKNAME,
           },
         },
       },
@@ -937,13 +964,13 @@ describe('mapInterviewForViewer', () => {
           node: {
             [PERSON]: {
               name: 'person',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
             [PLACE]: {
               name: 'place',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
@@ -956,7 +983,8 @@ describe('mapInterviewForViewer', () => {
             dynamicAttributes: {
               [PLACES]: {
                 name: 'places',
-                text: { en: `{${functionName(EGO_COUNT)}} places` },
+                type: 'number',
+                value: { value: functionName(EGO_COUNT) },
               },
             },
           },
@@ -996,6 +1024,129 @@ describe('mapInterviewForViewer', () => {
     }
   });
 
+  // The nodes and answers that a finished interview keeps, whose protocol has
+  // `stage`, `interfaceText` and dynamic attributes of the interview: the
+  // number of people, and whether there are any.
+  const keptOf = (
+    stage: ReturnType<typeof finishStageShowing>,
+    interfaceText: Source['protocol']['interfaceText'],
+  ) => {
+    const finished = makeFinishedSource();
+    const nodeType = (name: string) => ({
+      name,
+      ...defaultNodeLabel(englishNodeLabelWording()),
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+    });
+    const source: Source = {
+      ...finished,
+      protocol: {
+        ...finished.protocol,
+        localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
+        interfaceText,
+        stages: [stage],
+        codebook: {
+          node: {
+            [INTERVIEW_PERSON]: nodeType('person'),
+            [INTERVIEW_PLACE]: nodeType('place'),
+          },
+          edge: {},
+          interview: {
+            dynamicAttributes: {
+              [PEOPLE]: {
+                name: 'people',
+                type: 'number',
+                value: { value: functionName(PEOPLE_COUNT) },
+              },
+              [ANYONE]: {
+                name: 'anyone',
+                type: 'boolean',
+                conditionId: HAS_PEOPLE,
+              },
+            },
+            conditions: {
+              [HAS_PEOPLE]: {
+                rules: [
+                  {
+                    type: 'interview',
+                    id: '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d07',
+                    options: {
+                      attribute: PEOPLE,
+                      operator: 'GREATER_THAN',
+                      value: 0,
+                    },
+                  },
+                ],
+              },
+            },
+            functions: {
+              [PEOPLE_COUNT]: {
+                function: 'numberOfNodes',
+                nodeType: INTERVIEW_PERSON,
+              },
+            },
+          },
+        },
+      },
+      network: {
+        edges: [],
+        ego: { _uid: 'ego-1', attributes: {} },
+        nodes: [
+          {
+            _uid: 'person-1',
+            type: INTERVIEW_PERSON,
+            attributes: { name: 'NODE_ANSWER' },
+          },
+          { _uid: 'person-2', type: INTERVIEW_PERSON, attributes: {} },
+          { _uid: 'place-1', type: INTERVIEW_PLACE, attributes: {} },
+        ],
+      },
+    };
+    const { nodes } = viewReady(source, {
+      researcher: false,
+      freezeCompletedInterviews: true,
+    }).payload.session.network;
+    return nodes.map(({ type, attributes }) => ({ type, attributes }));
+  };
+  const INTERVIEW_PERSON = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d01';
+  const INTERVIEW_PLACE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d02';
+  const PEOPLE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d03';
+  const ANYONE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d04';
+  const HAS_PEOPLE = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d05';
+  const PEOPLE_COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9d06';
+  const TWO_PEOPLE = [
+    { type: INTERVIEW_PERSON, attributes: {} },
+    { type: INTERVIEW_PERSON, attributes: {} },
+  ];
+  const count = `{${interviewDynamicAttributeName(PEOPLE)}}`;
+  const whetherAnyone = `{${interviewDynamicAttributeName(ANYONE)}, select, missing {} true {Some} false {None} other {}}`;
+
+  it.each([
+    ['a number that the interview counts', count],
+    ['a dynamic attribute of the interview that depends on it', whetherAnyone],
+  ])(
+    'keeps the nodes counted by %s, on the finished screen and in interface text',
+    (_, text) => {
+      expect(keptOf(finishStageShowing(`People: ${text}`), null)).toEqual(
+        TWO_PEOPLE,
+      );
+      // In a language that is not the protocol's default one.
+      expect(
+        keptOf(finishStageShowing('Thank you.'), {
+          navigation: { back: { en: 'Back', fr: `Retour ${text}` } },
+        }),
+      ).toEqual(TWO_PEOPLE);
+    },
+  );
+
+  it('keeps no nodes for a dynamic attribute of the interview that nothing shows', () => {
+    expect(
+      keptOf(finishStageShowing('Thank you.'), {
+        navigation: { back: { en: 'Back' } },
+      }),
+    ).toEqual([]);
+  });
+
   it('keeps the nodes that a function counts when another function takes the count as a parameter', () => {
     const LETTERS = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf1';
     const COUNT = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9cf2';
@@ -1021,7 +1172,7 @@ describe('mapInterviewForViewer', () => {
           node: {
             [PERSON]: {
               name: 'person',
-              label: 'default',
+              ...defaultNodeLabel(englishNodeLabelWording()),
               color: 'node-color-seq-1',
               shape: { default: 'circle' },
             },
@@ -1063,7 +1214,7 @@ describe('mapInterviewForViewer', () => {
     });
     const nodeType = (name: string) => ({
       name,
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
     });
@@ -1109,18 +1260,39 @@ describe('mapInterviewForViewer', () => {
   // about the network (a node's edges, say) must be about a node or edge on
   // screen, and a finish stage shows none: validation refuses it. Should
   // that change, the server must judge such conditions on the stored network.
+  const EDGES = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c53';
   it.each([
     {
-      about: 'node',
-      rule: { type: 'edge', options: { count: 'GREATER_THAN', value: 0 } },
+      reads: 'the edges of a node',
+      about: { about: 'node' },
+      functions: {},
+      rule: { type: 'edge', options: { operator: 'EXISTS' } },
+      problem:
+        'This condition is about a node, but the wording that uses it does not refer to a node.',
     },
     {
-      about: 'edge',
+      reads: 'an answer of an edge',
+      about: { about: 'edge' },
+      functions: {},
       rule: { type: 'edge', options: { attribute: 'x', operator: 'EXISTS' } },
+      problem:
+        'This condition is about an edge, but the wording that uses it does not refer to an edge.',
+    },
+    {
+      reads: 'how many edges a node has',
+      // The function names the node, not the condition.
+      about: {},
+      functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
+      rule: {
+        type: 'function',
+        options: { function: EDGES, operator: 'GREATER_THAN', value: 0 },
+      },
+      problem:
+        'This wording has conditional text whose rules use a function that is about the node this stage is about, which this wording does not refer to.',
     },
   ])(
-    'relies on a finish stage holding no condition about the network ($about)',
-    async ({ about, rule }) => {
+    'relies on a finish stage having no condition that reads $reads',
+    async ({ about, functions, rule, problem }) => {
       const condition = '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c51';
       const result = await validateProtocol(
         {
@@ -1133,18 +1305,19 @@ describe('mapInterviewForViewer', () => {
               id: FINISH_STAGE_ID,
               type: 'FinishSession',
               mode: 'confirmation',
-              label: { en: 'Finish' },
+              label: 'Finish',
               content: { en: '# Thank you' },
               finishedContent: {
-                en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: condition })}, select, true {You named someone.} other {Thanks.}}`,
+                en: `{${conditionName(condition)}, select, true {You named someone.} other {Thanks.}}`,
               },
               finishLabel: { en: 'Finish' },
               finishConfirmation: { en: 'Finish this interview?' },
               finishFailed: { en: 'The interview could not be finished.' },
               outcome: 'completed',
+              functions,
               conditions: {
                 [condition]: {
-                  about,
+                  ...about,
                   rules: [
                     { id: '7f3c1a52-0d4e-4b8a-9c21-5e6f7a8b9c52', ...rule },
                   ],
@@ -1159,9 +1332,7 @@ describe('mapInterviewForViewer', () => {
       expect(result.success).toBe(false);
       expect(
         result.success ? [] : result.error.issues.map(({ message }) => message),
-      ).toContain(
-        `This condition is about ${about === 'node' ? 'a node' : 'an edge'}, but the wording that uses it does not refer to ${about === 'node' ? 'a node' : 'an edge'}.`,
-      );
+      ).toContain(problem);
     },
   );
 
