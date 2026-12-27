@@ -59,11 +59,13 @@ describe('<TemplatesPanel />', () => {
     expect(heading).toHaveFocus();
     const card = screen.getByRole('region', { name: first.name });
     expect(within(card).getByText('Example question')).toBeInTheDocument();
-    expect(
-      within(within(card).getByRole('list', { name: 'Stages' })).getAllByRole(
-        'listitem',
-      ),
-    ).toHaveLength(first.protocol.stages.length);
+    const stages = within(
+      within(card).getByRole('list', { name: 'Stages' }),
+    ).getAllByRole('listitem');
+    expect(stages).toHaveLength(first.protocol.stages.length);
+    for (const [index, { label }] of first.protocol.stages.entries()) {
+      expect(within(stages[index]!).getByText(label)).toBeInTheDocument();
+    }
     expect(onUseTemplate).not.toHaveBeenCalled();
 
     await userEvent.click(

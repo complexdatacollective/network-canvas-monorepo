@@ -51,7 +51,10 @@ const TemplateCard = ({
     ...style,
     '--card-delay': `${entranceDelay}s`,
     '--art-max': `${placement?.max ?? 80}%`,
-    '--art-clear': placement?.clear ?? 0.5,
+    '--art-clear':
+      (mode === 'open' ? placement?.clearWhenOpen : undefined) ??
+      placement?.clear ??
+      0.5,
     '--band-height': placement?.band.height ?? 310,
     '--band-offset': placement?.band.offset ?? 0,
     '--tall-width': placement?.tall.width ?? 330,

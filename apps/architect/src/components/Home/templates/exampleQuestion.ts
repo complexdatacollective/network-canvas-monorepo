@@ -2,7 +2,10 @@ import {
   type ResolvedTranslation,
   resolveDeclaredTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  LocalizedString,
+} from '@codaco/protocol-validation';
 
 /**
  * Where a template's example question is in its protocol. The question is read
@@ -19,7 +22,7 @@ export type ExampleQuestionSource = {
 const localizedSource = (
   { stages }: CurrentProtocol,
   { stageId, promptId }: ExampleQuestionSource,
-): unknown => {
+): LocalizedString | undefined => {
   const stage = stages.find(({ id }) => id === stageId);
   if (stage === undefined) return undefined;
   if (promptId === undefined) {

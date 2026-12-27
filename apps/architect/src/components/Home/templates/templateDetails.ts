@@ -21,6 +21,11 @@ type ArtworkPlacement = {
   max: number;
   /** The part of the drawing's height that has to stay below the text. */
   clear: number;
+  /**
+   * The same in an open card, whose question is wider than the summary and so
+   * reaches the high part of some drawings. `clear`, unless it is given.
+   */
+  clearWhenOpen?: number;
   /** In a slim card above or below the open one: height and offset, in percent. */
   band: { height: number; offset: number };
   /** In a slim card beside the open one: width and offset, in percent. */
@@ -118,6 +123,7 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     artwork: {
       max: 80,
       clear: 0.48,
+      clearWhenOpen: 0.8,
       band: { height: 310, offset: -17 },
       tall: { width: 330, offset: -57 },
       mirrors: true,
@@ -172,6 +178,7 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     artwork: {
       max: 78,
       clear: 0.28,
+      clearWhenOpen: 0.75,
       band: { height: 310, offset: -17 },
       tall: { width: 380, offset: -6 },
       mirrors: true,
