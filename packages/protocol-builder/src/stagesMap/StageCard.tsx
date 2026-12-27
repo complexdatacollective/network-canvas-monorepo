@@ -76,11 +76,11 @@ export function StageFace({
   return (
     <span
       className={cx(
-        'bg-surface text-text outline-primary pointer-events-none relative block rounded-[16px] outline-offset-5 [content-visibility:auto] group-focus-visible/main:outline-3 group-data-far/map:outline-offset-8 group-data-far/map:group-focus-visible/main:outline-8 motion-safe:transition-shadow',
+        'bg-surface text-text outline-primary-ink pointer-events-none relative block rounded-[16px] outline-offset-5 [content-visibility:auto] group-focus-visible/main:outline-3 group-data-far/map:outline-offset-8 group-data-far/map:group-focus-visible/main:outline-8 motion-safe:transition-shadow',
         look === 'hidden' && 'invisible',
         look === 'plain' || look === 'hidden'
           ? 'ring-text/15 group-hover/item:ring-text/45 shadow-sm ring-1 group-hover/item:shadow-lg group-hover/item:ring-2 group-data-far/map:group-hover/item:ring-6'
-          : 'ring-primary ring-3 group-data-far/map:ring-8',
+          : 'ring-primary-ink ring-3 group-data-far/map:ring-8',
         look === 'open' && 'shadow-lg',
         look === 'lifted' && 'shadow-2xl',
       )}
@@ -209,7 +209,7 @@ function StageCard({
         className="group/main relative block size-full cursor-pointer text-start outline-none"
       >
         {isMoving && (
-          <span className="border-text/45 outline-primary absolute inset-0 rounded-[16px] border-2 border-dashed outline-offset-5 group-focus-visible/main:outline-3" />
+          <span className="border-text/45 outline-primary-ink absolute inset-0 rounded-[16px] border-2 border-dashed outline-offset-5 group-focus-visible/main:outline-3" />
         )}
         <StageFace
           stage={stage}

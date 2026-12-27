@@ -61,11 +61,10 @@ const buttonSpecificVariants = cva({
         'ui-enabled:hover:elevation-medium ui-enabled:hover:-translate-y-0.5 ui-enabled:active:border-b-transparent border-(--component-raised-edge) bg-(--component-text) tracking-widest text-(--component-bg) uppercase [--component-raised-edge:color-mix(in_oklab,var(--component-text)_78%,var(--color-black)_22%)]',
       // The hover repaint these three share is NOT here: it is a compound
       // variant below, so a selected control can be given it by omission.
-      'text': 'text-(--component-text)',
+      'text': 'text-(--component-ink)',
       'dashed':
-        'border-2 border-dashed border-(--component-text) text-(--component-text)',
-      'glass':
-        'control-glass border-(--component-text) text-(--component-text)',
+        'border-2 border-dashed border-(--component-ink) text-(--component-ink)',
+      'glass': 'control-glass border-(--component-ink) text-(--component-ink)',
       // A pale tint of the colour under dark text: a state that is worth
       // noticing, beside the buttons that act.
       'soft':
@@ -96,18 +95,18 @@ const buttonSpecificVariants = cva({
       default:
         'text-current [--component-bg:currentColor] [--component-text:color-mix(in_oklab,var(--published-bg,var(--background)),currentColor_8%)]',
       primary:
-        'focus:outline-primary [--component-bg:var(--primary-contrast)] [--component-text:var(--primary)]',
+        'focus:outline-primary-ink [--component-bg:var(--primary-contrast)] [--component-ink:var(--primary-ink)] [--component-text:var(--primary)]',
       secondary:
-        'focus:outline-secondary [--component-bg:var(--secondary-contrast)] [--component-text:var(--secondary)]',
+        'focus:outline-secondary [--component-bg:var(--secondary-contrast)] [--component-ink:var(--secondary)] [--component-text:var(--secondary)]',
       warning:
-        'focus:outline-warning [--component-bg:var(--warning-contrast)] [--component-text:var(--warning)]',
-      info: 'focus:outline-info [--component-bg:var(--info-contrast)] [--component-text:var(--info)]',
+        'focus:outline-warning [--component-bg:var(--warning-contrast)] [--component-ink:var(--warning)] [--component-text:var(--warning)]',
+      info: 'focus:outline-info [--component-bg:var(--info-contrast)] [--component-ink:var(--info)] [--component-text:var(--info)]',
       destructive:
-        'focus:outline-destructive [--component-bg:var(--destructive-contrast)] [--component-text:var(--destructive)]',
+        'focus:outline-destructive [--component-bg:var(--destructive-contrast)] [--component-ink:var(--destructive)] [--component-text:var(--destructive)]',
       success:
-        'focus:outline-success [--component-bg:var(--success-contrast)] [--component-text:var(--success)]',
+        'focus:outline-success-ink [--component-bg:var(--success-contrast)] [--component-ink:var(--success-ink)] [--component-text:var(--success)]',
       accent:
-        'focus:outline-accent [--component-bg:var(--accent-contrast)] [--component-text:var(--accent)]',
+        'focus:outline-accent [--component-bg:var(--accent-contrast)] [--component-ink:var(--accent)] [--component-text:var(--accent)]',
     },
     iconPosition: {
       left: 'flex-row',

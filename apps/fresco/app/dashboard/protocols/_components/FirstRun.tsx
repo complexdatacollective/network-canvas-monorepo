@@ -227,7 +227,7 @@ const Choice = ({
   <li className="flex flex-1 flex-wrap items-center gap-x-5 gap-y-4 px-6 py-6">
     <span
       aria-hidden
-      className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-full [&>svg]:size-6"
+      className="bg-primary/10 text-primary-ink flex size-12 shrink-0 items-center justify-center rounded-full [&>svg]:size-6"
     >
       {icon}
     </span>

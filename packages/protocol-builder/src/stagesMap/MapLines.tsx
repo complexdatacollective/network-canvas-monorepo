@@ -49,7 +49,7 @@ function MapLines({ drawing, lit, open, delays }: MapLinesProps) {
               strokeLinejoin="round"
               className={cx(
                 'stroke-6',
-                id === lit ? 'stroke-primary' : 'stroke-neon-coral',
+                id === lit ? 'stroke-primary-ink' : 'stroke-neon-coral',
               )}
             />
             {open.has(id) && (

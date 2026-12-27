@@ -21,7 +21,7 @@ import { acceptsFiles, getRejectedExtensions } from './acceptedFiles.ts';
 // Rich-text tag renderers live at module scope so they keep one identity across
 // renders (an inline arrow returning JSX is a component defined during render).
 const renderSelectFileSpan = (chunks: ReactNode[]) => (
-  <span className="border-primary inline-block cursor-pointer border-b-2">
+  <span className="border-primary-ink inline-block cursor-pointer border-b-2">
     {chunks}
   </span>
 );
@@ -87,7 +87,7 @@ const dropzoneVariants = cva({
     state: {
       idle: '',
       active: 'cursor-default',
-      hover: 'border-primary bg-primary/10 duration-150',
+      hover: 'border-primary-ink bg-primary/10 duration-150',
       loading: 'cursor-wait',
       error: 'border-destructive duration-150',
       disabled: 'cursor-not-allowed opacity-50',

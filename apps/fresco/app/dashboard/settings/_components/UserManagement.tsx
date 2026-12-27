@@ -1172,7 +1172,7 @@ export default function UserManagement({
           }
         >
           {passwordChangeSuccess ? (
-            <div className="text-success text-center">
+            <div className="text-success-ink text-center">
               {intl.formatMessage(messages.passwordUpdatedSuccessfully)}
             </div>
           ) : (

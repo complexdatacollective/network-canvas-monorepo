@@ -30,7 +30,7 @@ const checkboxRootVariants = cva({
 });
 
 const checkboxIndicatorVariants = cva({
-  base: 'text-primary flex p-[0.1em]',
+  base: 'text-primary-ink flex p-[0.1em]',
   variants: {
     size: {
       sm: 'size-4',
@@ -133,7 +133,7 @@ const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(
         //   />
         // }
       >
-        <BaseCheckbox.Indicator className="text-primary flex" keepMounted>
+        <BaseCheckbox.Indicator className="text-primary-ink flex" keepMounted>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"

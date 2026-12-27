@@ -161,9 +161,9 @@ export const SLOT_BUTTON_ATTRIBUTE = 'data-inline-slot-button';
 // inside the line wherever its text sits. Its width follows its content
 // (`size`), as `field-sizing` is not in every browser.
 const INPUT_CLASSES =
-  'mx-0 -my-px inline-block h-lh border-0 bg-transparent p-0 font-[inherit] text-[length:inherit] leading-[inherit] text-current outline-none placeholder:text-current/50 placeholder:italic aria-invalid:rounded-sm aria-invalid:ring-2 aria-invalid:ring-destructive focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary';
+  'mx-0 -my-px inline-block h-lh border-0 bg-transparent p-0 font-[inherit] text-[length:inherit] leading-[inherit] text-current outline-none placeholder:text-current/50 placeholder:italic aria-invalid:rounded-sm aria-invalid:ring-2 aria-invalid:ring-destructive focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-primary-ink';
 const CHIP_CLASSES =
-  'inline-flex cursor-pointer items-baseline rounded-full outline-none aria-invalid:ring-2 aria-invalid:ring-destructive focus-visible:ring-2 focus-visible:ring-primary';
+  'inline-flex cursor-pointer items-baseline rounded-full outline-none aria-invalid:ring-2 aria-invalid:ring-destructive focus-visible:ring-2 focus-visible:ring-primary-ink';
 const PLACEHOLDER_CLASSES = 'text-current/50 italic';
 const MUTED_CLASSES = 'text-current/50';
 // The menu button: an icon the size of the text it sits in, with instant

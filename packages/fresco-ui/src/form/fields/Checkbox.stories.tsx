@@ -153,7 +153,7 @@ export const Interactive: Story = {
         </div>
         <button
           onClick={() => setChecked(!checked)}
-          className="text-primary text-sm underline"
+          className="text-primary-ink text-sm underline"
           type="button"
         >
           Toggle programmatically

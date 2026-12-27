@@ -53,7 +53,7 @@ export const ActionRow = ({
   children: ReactNode;
 }>) => (
   <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 px-6 py-4 @min-[32rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
-    <Icon aria-hidden className="text-primary size-5 shrink-0" />
+    <Icon aria-hidden className="text-primary-ink size-5 shrink-0" />
     <div className="min-w-0">
       <p className="font-heading font-bold">{title}</p>
       <p className="text-text/75 text-sm">{text}</p>

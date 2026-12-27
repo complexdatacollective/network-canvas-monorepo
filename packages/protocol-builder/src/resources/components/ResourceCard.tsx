@@ -154,9 +154,9 @@ export default function ResourceCard({
         shadow="sm"
         data-current={current || undefined}
         className={cx(
-          'data-current:border-primary relative flex w-full max-w-lg min-w-0 items-center gap-3 rounded-sm border-2 border-transparent p-1.5 pe-3',
+          'data-current:border-primary-ink relative flex w-full max-w-lg min-w-0 items-center gap-3 rounded-sm border-2 border-transparent p-1.5 pe-3',
           onSelect !== undefined &&
-            'focusable-within has-[button:enabled]:hover:border-primary',
+            'focusable-within has-[button:enabled]:hover:border-primary-ink',
         )}
       >
         {shownPicture}
@@ -180,7 +180,7 @@ export default function ResourceCard({
       className={cx(
         'focusable relative flex w-full min-w-0 flex-col gap-3 border-3 border-transparent p-2.5',
         'transition-[border-color,background-color,box-shadow,translate] duration-200 motion-reduce:transition-none',
-        'data-current:border-primary data-focused:border-primary data-selected:border-primary data-selected:bg-selected',
+        'data-current:border-primary-ink data-focused:border-primary-ink data-selected:border-primary-ink data-selected:bg-selected',
       )}
     >
       {shownPicture}

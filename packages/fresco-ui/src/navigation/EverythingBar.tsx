@@ -227,7 +227,7 @@ const iconVariants = cva({
   ),
   variants: {
     tone: {
-      'go-to': 'text-primary',
+      'go-to': 'text-primary-ink',
       'commands': 'text-sea-green',
       'documentation': 'text-mustard-dark',
       'neutral': 'text-current/60',
@@ -517,7 +517,7 @@ export default function EverythingBar({
                     // Underlined rather than filled: a highlight block fights
                     // the row's own selected wash, and the accent rule reads
                     // the same in both states.
-                    <mark className="border-primary border-b-2 bg-transparent text-inherit">
+                    <mark className="border-primary-ink border-b-2 bg-transparent text-inherit">
                       {segment.text}
                     </mark>
                   ) : (

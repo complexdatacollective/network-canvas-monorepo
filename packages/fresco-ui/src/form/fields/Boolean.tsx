@@ -67,7 +67,7 @@ const optionCardOwnVariants = cva({
   ),
   variants: {
     selected: {
-      true: 'border-primary',
+      true: 'border-primary-ink',
       false: 'hover:border-current/40',
     },
     state: {
@@ -154,7 +154,7 @@ function BooleanIndicator({
         fill="currentColor"
         className={cx(
           'size-full overflow-hidden rounded-full p-[0.1em]',
-          negative && isSelected ? 'text-destructive' : 'text-primary',
+          negative && isSelected ? 'text-destructive' : 'text-primary-ink',
         )}
       >
         <motion.circle

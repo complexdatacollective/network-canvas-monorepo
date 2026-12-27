@@ -536,7 +536,10 @@ export default function LocaleSwitcher({
               )}
               {notice?.state === 'saved' && (
                 <>
-                  <Check aria-hidden className="text-success size-4 shrink-0" />
+                  <Check
+                    aria-hidden
+                    className="text-success-ink size-4 shrink-0"
+                  />
                   <span>
                     {intl.formatMessage(
                       persistence === 'account'

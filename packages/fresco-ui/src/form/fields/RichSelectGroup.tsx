@@ -62,7 +62,7 @@ const optionCardOwnVariants = cva({
   ),
   variants: {
     selected: {
-      true: 'border-primary',
+      true: 'border-primary-ink',
       false: 'hover:border-current/40',
     },
     state: {
@@ -472,7 +472,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="currentColor"
-                className="text-primary size-full overflow-hidden rounded-full p-[0.1em]"
+                className="text-primary-ink size-full overflow-hidden rounded-full p-[0.1em]"
               >
                 <motion.circle
                   cx="12"
@@ -488,7 +488,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="none"
-                className="text-primary size-full p-[0.1em]"
+                className="text-primary-ink size-full p-[0.1em]"
                 stroke="currentColor"
                 strokeWidth="3"
               >

@@ -147,12 +147,13 @@ export default function Dialog({
           // substitutes the --color-* aliases at compile time — consumers like Button read
           // the primitives directly, so an alias override wouldn't propagate.
           accent === 'success' &&
-            '[--primary-contrast:var(--success-contrast)] [--primary:var(--success)]',
-          accent === 'info' && '[--primary:var(--info)]',
+            '[--primary-contrast:var(--success-contrast)] [--primary-ink:var(--success-ink)] [--primary:var(--success)]',
+          accent === 'info' &&
+            '[--primary-ink:var(--info)] [--primary:var(--info)]',
           accent === 'destructive' &&
-            '[--primary-contrast:var(--destructive-contrast)] [--primary:var(--destructive)]',
+            '[--primary-contrast:var(--destructive-contrast)] [--primary-ink:var(--destructive)] [--primary:var(--destructive)]',
           accent === 'warning' &&
-            '[--primary-contrast:var(--warning-contrast)] [--primary:var(--warning)]',
+            '[--primary-contrast:var(--warning-contrast)] [--primary-ink:var(--warning)] [--primary:var(--warning)]',
           className,
         )}
         {...rest}

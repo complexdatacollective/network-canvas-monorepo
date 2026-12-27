@@ -387,7 +387,7 @@ export function StatusRowView({
           ) : (
             <StatusChipPopover
               testId="encryption-status-trigger"
-              className={`${statusTriggerClassName} text-primary`}
+              className={`${statusTriggerClassName} text-primary-ink`}
               chip={
                 <>
                   <ShieldCheck className={statusIconClassName} />
@@ -413,7 +413,7 @@ export function StatusRowView({
             className={statusTriggerClassName}
             chip={
               durability.persisted ? (
-                <span className="text-primary inline-flex items-center gap-1.5">
+                <span className="text-primary-ink inline-flex items-center gap-1.5">
                   <HardDrive className={statusIconClassName} />
                   <span className={compactLabelClassName}>
                     {intl.formatMessage(messages.storagePersistent)}
@@ -489,7 +489,7 @@ export function StatusRowView({
           <StatusChipPopover
             testId="offline-status-trigger"
             className={`${statusTriggerClassName} ${
-              offline === 'ready' ? 'text-primary' : 'text-warning'
+              offline === 'ready' ? 'text-primary-ink' : 'text-warning'
             }`}
             chip={
               <>

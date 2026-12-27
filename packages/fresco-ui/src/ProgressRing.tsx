@@ -74,10 +74,10 @@ export default function ProgressRing({
           className={cx(
             'transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none',
             complete
-              ? 'stroke-success'
+              ? 'stroke-success-ink'
               : tone === 'current'
                 ? 'stroke-current'
-                : 'stroke-primary',
+                : 'stroke-primary-ink',
           )}
         />
       </svg>

@@ -214,7 +214,7 @@ function AcceptedToast({ k }: { k: number }) {
         width={width}
         height={height}
         rx={height / 2}
-        className="fill-cyber-grape stroke-success"
+        className="fill-cyber-grape stroke-success-ink"
         strokeWidth={2.5}
       />
       <circle

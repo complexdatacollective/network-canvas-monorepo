@@ -180,7 +180,7 @@ describe('server-safe components', () => {
 
     expect(paragraph).toMatch(/^<p[^>]*>Featured<\/p>$/);
     expect(paragraph).toContain('uppercase');
-    expect(paragraph).toContain('text-primary');
+    expect(paragraph).toContain('text-primary-ink');
     expect(term).toMatch(/^<dt[^>]*>Field<\/dt>$/);
   });
 

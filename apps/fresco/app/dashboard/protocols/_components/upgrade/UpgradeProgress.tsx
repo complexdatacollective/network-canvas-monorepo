@@ -93,7 +93,7 @@ export type CheckedFile = Readonly<DataFile & { state: FileState }>;
 const icons = {
   waiting: <CircleDashed aria-hidden className="size-5 shrink-0 opacity-70" />,
   reading: <Spinner size="xs" />,
-  ok: <CircleCheck aria-hidden className="text-success size-5 shrink-0" />,
+  ok: <CircleCheck aria-hidden className="text-success-ink size-5 shrink-0" />,
   failed: (
     <CircleAlert aria-hidden className="text-destructive size-5 shrink-0" />
   ),

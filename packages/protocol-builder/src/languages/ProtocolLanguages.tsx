@@ -442,7 +442,10 @@ const LanguageRow = ({
             </div>
             <span className="flex items-center gap-1 text-sm">
               {isComplete && (
-                <Check aria-hidden className="text-success size-4 shrink-0" />
+                <Check
+                  aria-hidden
+                  className="text-success-ink size-4 shrink-0"
+                />
               )}
               {intl.formatMessage(messages.coverage, { translated, total })}
             </span>

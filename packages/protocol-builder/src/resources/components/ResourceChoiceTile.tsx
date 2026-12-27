@@ -24,7 +24,7 @@ export default function ResourceChoiceTile({
       className={cx(
         'focusable flex w-full min-w-0 cursor-pointer flex-col items-center gap-2 rounded border-2 border-current/15 p-3 text-sm',
         'transition-[border-color,background-color] duration-200 motion-reduce:transition-none',
-        'aria-current:border-primary enabled:hover:border-current/40 enabled:hover:bg-current/5',
+        'aria-current:border-primary-ink enabled:hover:border-current/40 enabled:hover:bg-current/5',
         'disabled:cursor-not-allowed disabled:opacity-50',
       )}
     >

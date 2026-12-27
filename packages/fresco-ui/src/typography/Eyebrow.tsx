@@ -9,7 +9,7 @@ export const eyebrowVariants = cva({
     tone: {
       default: 'text-current',
       muted: 'text-current/60',
-      primary: 'text-primary',
+      primary: 'text-primary-ink',
       subtle: 'font-normal text-current/60',
     },
   },

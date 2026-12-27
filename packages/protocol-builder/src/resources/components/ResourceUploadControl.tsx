@@ -342,7 +342,7 @@ export default function ResourceUploadControl({
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
         data-dragging={dragging ? '' : undefined}
-        className="bg-input text-input-contrast border-input-contrast/30 data-dragging:border-primary data-dragging:bg-primary/10 flex min-h-36 flex-col items-center justify-center gap-3 rounded border-2 border-dashed p-6 text-center transition-[border-color,background-color] duration-150 motion-reduce:transition-none"
+        className="bg-input text-input-contrast border-input-contrast/30 data-dragging:border-primary-ink data-dragging:bg-primary/10 flex min-h-36 flex-col items-center justify-center gap-3 rounded border-2 border-dashed p-6 text-center transition-[border-color,background-color] duration-150 motion-reduce:transition-none"
       >
         <Paragraph margin="none">
           {intl.formatMessage(messages.dropHint)}
@@ -364,7 +364,7 @@ export default function ResourceUploadControl({
         <Button asChild color="primary" icon={<Upload aria-hidden="true" />}>
           <label
             htmlFor={inputId}
-            className="peer-focus-visible:focus-styles peer-focus-visible:outline-primary peer-disabled:active:elevation-low! peer-disabled:cursor-not-allowed peer-disabled:opacity-50 peer-disabled:active:translate-y-0!"
+            className="peer-focus-visible:focus-styles peer-focus-visible:outline-primary-ink peer-disabled:active:elevation-low! peer-disabled:cursor-not-allowed peer-disabled:opacity-50 peer-disabled:active:translate-y-0!"
           >
             {intl.formatMessage(messages.chooseFile)}
           </label>

@@ -418,7 +418,7 @@ export function useSetupWizard({
               <div className="my-6 grid gap-4">
                 <Surface spacing="sm" shadow="sm">
                   <div className="mb-2 flex items-center gap-3">
-                    <span className="text-primary bg-primary/15 flex size-10 shrink-0 items-center justify-center rounded-full">
+                    <span className="text-primary-ink bg-primary/15 flex size-10 shrink-0 items-center justify-center rounded-full">
                       <SecureDataGlyph />
                     </span>
                     <Heading level="h4" margin="none">

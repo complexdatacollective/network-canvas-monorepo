@@ -463,7 +463,7 @@ export const WithCustomColors: Story = {
         <Heading level="h3" margin="none" className="text-sm">
           Custom Color (via CSS variable)
         </Heading>
-        <div className="text-success w-96">
+        <div className="text-success-ink w-96">
           <ProgressBar
             orientation="horizontal"
             percentProgress={60}

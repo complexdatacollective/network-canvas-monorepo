@@ -727,7 +727,7 @@ function AsyncValidationStep() {
       {status === 'success' && (
         <Paragraph
           margin="none"
-          className="text-success text-sm"
+          className="text-success-ink text-sm"
           data-testid="validation-success"
         >
           Validation passed!
@@ -775,7 +775,7 @@ function DeterministicValidationStep({ shouldPass }: { shouldPass: boolean }) {
       {status === 'success' && (
         <Paragraph
           margin="none"
-          className="text-success text-sm"
+          className="text-success-ink text-sm"
           data-testid="validation-success"
         >
           Validation passed!

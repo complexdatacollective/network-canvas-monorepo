@@ -107,7 +107,7 @@ function ValidatedInputField(props: React.ComponentProps<typeof InputField>) {
     // Show valid/invalid indicators only after validation has run
     if (hasValue && hasBeenValidated) {
       if (isValid) {
-        return <Check className={cx('text-success')} aria-label="Valid" />;
+        return <Check className={cx('text-success-ink')} aria-label="Valid" />;
       }
       return <X className={cx('text-destructive')} aria-label="Invalid" />;
     }
@@ -452,7 +452,7 @@ export const MultiFieldCondition: Story = {
           values.role === 'researcher' && values.experienceLevel === 'advanced'
         }
       >
-        <div className="bg-success/10 text-success rounded-sm p-3 text-sm">
+        <div className="bg-success/10 text-success-ink rounded-sm p-3 text-sm">
           Advanced researcher fields unlocked!
         </div>
         <Field

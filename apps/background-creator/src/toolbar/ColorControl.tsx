@@ -71,7 +71,7 @@ const swatchContainer = cx(
 
 function selectedRing(selected: boolean): string {
   return selected
-    ? 'ring-2 ring-primary ring-offset-1 ring-offset-surface'
+    ? 'ring-2 ring-primary-ink ring-offset-1 ring-offset-surface'
     : '';
 }
 

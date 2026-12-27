@@ -449,7 +449,7 @@ function TagInlineItem({
                 className={cx(
                   'size-8 rounded-full transition-all',
                   color === c
-                    ? 'ring-primary ring-2 ring-offset-2'
+                    ? 'ring-primary-ink ring-2 ring-offset-2'
                     : 'opacity-50 hover:opacity-100',
                 )}
                 aria-label={c}

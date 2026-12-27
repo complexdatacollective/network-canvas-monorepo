@@ -1429,7 +1429,7 @@ function ItemsWithControlsStoryRender() {
       renderItem={(item, itemProps) => (
         <div
           {...itemProps}
-          className="focusable bg-surface text-surface-contrast data-selected:border-primary flex items-center justify-between gap-2 rounded border-2 border-transparent p-4"
+          className="focusable bg-surface text-surface-contrast data-selected:border-primary-ink flex items-center justify-between gap-2 rounded border-2 border-transparent p-4"
         >
           <Heading level="label" margin="none">
             {item.name}

@@ -132,7 +132,7 @@ export function ResumePillView({
         </div>
         <div
           aria-hidden
-          className="bg-sea-green text-primary-contrast me-3.5 inline-flex size-14 shrink-0 items-center justify-center rounded-full"
+          className="bg-primary text-primary-contrast me-3.5 inline-flex size-14 shrink-0 items-center justify-center rounded-full"
         >
           <Play size={14} />
         </div>

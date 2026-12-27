@@ -201,7 +201,7 @@ export default function ProtocolMenu({
                     className={cx(
                       'focusable font-heading relative flex shrink-0 items-center gap-3 rounded-sm px-3 py-2 font-bold focus-visible:-outline-offset-2 [@media(max-height:800px)]:py-1.5 [@media(max-height:800px)]:text-sm',
                       isCurrent && !showsStages
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-primary/10 text-primary-ink'
                         : 'hover:bg-text/5',
                     )}
                   >

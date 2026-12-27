@@ -81,6 +81,8 @@ describe('the Architect theme', () => {
   it.each([
     ['--primary-contrast', '--primary'],
     ['--success-contrast', '--success'],
+    ['--primary-ink', '--background'],
+    ['--primary-ink', '--surface-1'],
     ['--destructive-ink', '--background'],
     ['--destructive-ink', '--surface'],
     ['--destructive-ink', '--surface-1'],

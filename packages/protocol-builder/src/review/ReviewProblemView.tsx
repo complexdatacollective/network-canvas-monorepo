@@ -324,7 +324,9 @@ const AfterFixBox = ({
       <div
         className={
           // The editor draws its own field, so it is not boxed again.
-          editing ? undefined : 'bg-surface border-primary rounded border-2 p-4'
+          editing
+            ? undefined
+            : 'bg-surface border-primary-ink rounded border-2 p-4'
         }
       >
         {editing ? (

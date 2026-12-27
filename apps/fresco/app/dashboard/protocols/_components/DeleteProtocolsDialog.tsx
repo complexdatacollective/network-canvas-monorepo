@@ -511,7 +511,7 @@ function VersionItem({
               className="text-warning size-4 shrink-0"
             />
           ) : (
-            <Check aria-hidden className="text-success size-4 shrink-0" />
+            <Check aria-hidden className="text-success-ink size-4 shrink-0" />
           )}
           {notes.length > 0
             ? intl.formatList(notes, { type: 'unit' })

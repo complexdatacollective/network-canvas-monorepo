@@ -36,7 +36,7 @@ export default function ChangeList({
           className={
             isProblem
               ? 'text-destructive size-5 shrink-0'
-              : 'text-primary size-5 shrink-0'
+              : 'text-primary-ink size-5 shrink-0'
           }
         />
         {title}

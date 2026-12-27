@@ -81,7 +81,7 @@ export const Complete: Story = {
   args: { value: 1, complete: true },
   render: (args) => (
     <ProgressRing {...args}>
-      <Check aria-hidden className="text-success size-8 stroke-[4px]" />
+      <Check aria-hidden className="text-success-ink size-8 stroke-[4px]" />
     </ProgressRing>
   ),
 };

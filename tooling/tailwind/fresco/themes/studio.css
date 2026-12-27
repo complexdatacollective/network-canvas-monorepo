@@ -350,6 +350,8 @@
     --surface-link: var(--link);
     --surface-accent-link: var(--link);
     --destructive-ink: var(--destructive);
+    --primary-ink: var(--primary);
+    --success-ink: var(--success);
     --surface-destructive: var(--destructive);
     --surface-accent-destructive: var(--destructive-strong);
 
@@ -597,6 +599,8 @@
     --surface-link: var(--link);
     --surface-accent-link: var(--link);
     --destructive-ink: var(--destructive);
+    --primary-ink: var(--primary);
+    --success-ink: var(--success);
     --surface-destructive: var(--destructive);
     --surface-accent-destructive: var(--destructive-strong);
 

@@ -117,7 +117,7 @@ export default function JoinedList<T extends Record<string, unknown>>({
           !isOne && 'ms-2 border-s-3 ps-3',
           !isOne && join === undefined && 'border-outline',
           !isOne && join === 'AND' && 'border-accent',
-          !isOne && join === 'OR' && 'border-primary border-dotted',
+          !isOne && join === 'OR' && 'border-primary-ink border-dotted',
         )}
       >
         <ArrayField<T>

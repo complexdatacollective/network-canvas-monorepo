@@ -74,9 +74,9 @@ const ProgressBar = ({
             tone === 'neutral' &&
               '[background-color:color-mix(in_oklch,currentColor_20%,transparent)]',
             tone === 'info' && 'bg-info',
-            tone === 'success' && 'bg-success',
+            tone === 'success' && 'bg-success-ink',
             // Complete state
-            'data-complete:bg-sea-green',
+            'data-complete:bg-success-ink',
             // Orientation-specific sizing and transitions
             // Base UI automatically sets width for horizontal, so we need to override for vertical
             orientation === 'vertical' && [

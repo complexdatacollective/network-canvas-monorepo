@@ -382,7 +382,10 @@ export const PasteSupport: Story = {
           Try pasting &ldquo;123456&rdquo; into any segment
         </Paragraph>
         {completed && (
-          <Paragraph margin="none" className="text-success text-sm font-medium">
+          <Paragraph
+            margin="none"
+            className="text-success-ink text-sm font-medium"
+          >
             Code complete!
           </Paragraph>
         )}

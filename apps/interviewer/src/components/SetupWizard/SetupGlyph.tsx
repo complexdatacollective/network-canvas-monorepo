@@ -70,7 +70,7 @@ export default function SetupGlyph() {
         animate={settled}
         transition={spring(0)}
         style={fillBox}
-        className="text-primary"
+        className="text-primary-ink"
         fill="currentColor"
         fillOpacity={0.07}
         d="M115 16 C160 14 198 38 196 70 C194 100 158 118 112 118 C66 118 32 100 32 68 C32 36 70 18 115 16 Z"
@@ -106,7 +106,7 @@ export default function SetupGlyph() {
         style={{ transformBox: 'fill-box', transformOrigin: 'center bottom' }}
       >
         <g
-          className="text-primary transition-colors duration-700"
+          className="text-primary-ink transition-colors duration-700"
           style={activated ? undefined : { color: PLATINUM }}
           transform="rotate(4 142 70)"
         >
@@ -292,7 +292,7 @@ export default function SetupGlyph() {
         initial={reduceMotion ? false : { y: 8, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={spring(1.65)}
-        className="text-primary"
+        className="text-primary-ink"
         fill="currentColor"
       >
         <path d="M58 28.8 C58.3 31.2 58.8 31.7 61.2 32 C58.8 32.3 58.3 32.8 58 35.2 C57.7 32.8 57.2 32.3 54.8 32 C57.2 31.7 57.7 31.2 58 28.8 Z" />

@@ -2,7 +2,11 @@ export type PasswordStrength = {
   score: 0 | 1 | 2 | 3 | 4;
   label: 'Weak' | 'Fair' | 'Good' | 'Strong' | null;
   percent: number;
-  colorClass: 'text-destructive-ink' | 'text-warning' | 'text-success' | null;
+  colorClass:
+    | 'text-destructive-ink'
+    | 'text-warning'
+    | 'text-success-ink'
+    | null;
 };
 
 const SCORE_MAP: Record<
@@ -11,8 +15,8 @@ const SCORE_MAP: Record<
 > = {
   1: { label: 'Weak', colorClass: 'text-destructive-ink' },
   2: { label: 'Fair', colorClass: 'text-warning' },
-  3: { label: 'Good', colorClass: 'text-success' },
-  4: { label: 'Strong', colorClass: 'text-success' },
+  3: { label: 'Good', colorClass: 'text-success-ink' },
+  4: { label: 'Strong', colorClass: 'text-success-ink' },
 };
 
 function countCharacterClasses(password: string): number {

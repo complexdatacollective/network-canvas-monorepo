@@ -21,7 +21,7 @@ export default function NotFound() {
 
   return (
     <div className="bg-surface flex h-screen flex-col items-center justify-center">
-      <FileWarning className="text-primary mb-4 size-12" />
+      <FileWarning className="text-primary-ink mb-4 size-12" />
       <Heading level="h1">{String(404)}</Heading>
       <Paragraph intent="lead">
         {intl.formatMessage(messages.pageNotFound)}

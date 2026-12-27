@@ -67,13 +67,13 @@ const sliderThumbOwnVariants = cva({
     // Appearance
     'block rounded-full',
     // focusable-within: the nested <input type="range"> receives focus, not the div
-    'focusable-within [--focus-color:var(--primary)]',
+    'focusable-within [--focus-color:var(--primary-ink)]',
     'transition-colors duration-200',
   ),
   variants: {
     state: {
-      normal: 'bg-primary cursor-grab active:cursor-grabbing',
-      pristine: 'bg-primary cursor-grab opacity-40 active:cursor-grabbing',
+      normal: 'bg-primary-ink cursor-grab active:cursor-grabbing',
+      pristine: 'bg-primary-ink cursor-grab opacity-40 active:cursor-grabbing',
       disabled:
         'pointer-events-none bg-[color-mix(in_oklch,var(--input-contrast)_30%,currentColor)]',
       readOnly:
@@ -112,8 +112,8 @@ export const sliderThumbSurfaceVariants = cva({
   ),
   variants: {
     state: {
-      normal: 'bg-primary',
-      pristine: 'bg-primary',
+      normal: 'bg-primary-ink',
+      pristine: 'bg-primary-ink',
       disabled:
         'bg-[color-mix(in_oklch,var(--input-contrast)_30%,currentColor)]',
       readOnly:

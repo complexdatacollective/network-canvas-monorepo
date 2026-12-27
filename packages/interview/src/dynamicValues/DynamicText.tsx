@@ -43,7 +43,7 @@ function DynamicValue({ text }: { text: string }) {
   return (
     <span
       data-dynamic-value=""
-      className="text-[color-mix(in_oklab,currentColor_50%,var(--primary))]"
+      className="text-[color-mix(in_oklab,currentColor_50%,var(--primary-ink))]"
     >
       <bdi dir={isolateDirection(text, direction)}>{text}</bdi>
     </span>

@@ -120,7 +120,7 @@ function NameGeneratorPromptItem({
                   className={cx(
                     'rounded p-2 text-xs',
                     attr.value
-                      ? 'bg-success/10 text-success'
+                      ? 'bg-success/10 text-success-ink'
                       : 'bg-destructive/20 text-destructive',
                   )}
                 >
@@ -389,7 +389,7 @@ function AdditionalAttributeItem({
                 className={cx(
                   'rounded px-2 py-0.5 text-sm font-medium',
                   item.value
-                    ? 'bg-success/20 text-success'
+                    ? 'bg-success/20 text-success-ink'
                     : 'bg-destructive/20 text-destructive',
                 )}
               >

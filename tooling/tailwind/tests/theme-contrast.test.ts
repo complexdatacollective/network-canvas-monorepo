@@ -408,6 +408,27 @@ describe('the destructive ink of nested surfaces', () => {
   });
 });
 
+// Where the fill is a green that is dark enough for white text, the ink is what
+// is drawn as text on a page, a surface or the first nested surface. The purple
+// `--primary` of the dark themes is a fill only.
+describe('the green inks', () => {
+  test.each(
+    [
+      ...ASSERTED_SCOPES.map((name) => ({ name, ink: '--success-ink' })),
+      { name: 'interview' as const, ink: '--primary-ink' },
+    ].flatMap((row) =>
+      ['--background', '--surface', '--surface-1'].map((ground) => ({
+        ...row,
+        ground,
+      })),
+    ),
+  )('$name: $ink reaches AA on $ground', ({ name, ink, ground }) => {
+    expect(
+      contrastRatio(scopes[name].token(ink), scopes[name].token(ground)),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
 describe('claims the theme files make beyond the pairs', () => {
   test('each interview node fill reaches 3:1 against the interview background', () => {
     // default.css: "each node reaches 3:1 against the interview background".

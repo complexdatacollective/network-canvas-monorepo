@@ -438,7 +438,7 @@ export const WithIcons: Story = {
         {...args}
         defaultValue="Valid input"
         aria-label="Valid input"
-        suffixComponent={<Check className="text-success size-4" />}
+        suffixComponent={<Check className="text-success-ink size-4" />}
       />
       <InputField
         {...args}

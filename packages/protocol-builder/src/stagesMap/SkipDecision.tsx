@@ -111,7 +111,7 @@ function SkipDecision({
           <g className="opacity-0 group-focus-visible/main:opacity-100">
             <path
               d={outline}
-              className="stroke-primary stroke-16 group-data-far/map:stroke-32"
+              className="stroke-primary-ink stroke-16 group-data-far/map:stroke-32"
             />
             <path
               d={outline}
@@ -122,7 +122,7 @@ function SkipDecision({
             <>
               <path
                 d={outline}
-                className="stroke-primary stroke-11 group-data-far/map:stroke-22"
+                className="stroke-primary-ink stroke-11 group-data-far/map:stroke-22"
               />
               <path d={outline} className="stroke-surface stroke-5" />
             </>

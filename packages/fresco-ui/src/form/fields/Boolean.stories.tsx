@@ -169,7 +169,7 @@ export const NegativeOption: Story = {
       return svg;
     };
     const destructive = themeColor('text-destructive');
-    const primary = themeColor('text-primary');
+    const primary = themeColor('text-primary-ink');
     await expect(destructive).not.toBe(primary);
 
     const no = canvas.getByRole('radio', { name: 'No' });

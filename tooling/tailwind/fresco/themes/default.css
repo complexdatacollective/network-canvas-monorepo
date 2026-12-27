@@ -192,10 +192,13 @@
     --warning-contrast: oklch(var(--white));
 
     /* Sea green made darker, as studio.css does: at its own lightness, white
-       on it is 2.28:1. Darker, it is 5.62:1, and `text-success` is readable on
-       the page too. */
+       on it is 2.28:1. Darker, it is 5.62:1, and it is readable as text on the
+       page too. */
     --success: oklch(from oklch(var(--sea-green)) calc(l - 0.24) c h);
     --success-contrast: oklch(var(--white));
+
+    --primary-ink: var(--primary);
+    --success-ink: var(--success);
 
     --info: oklch(
       from oklch(var(--cerulean-blue)) calc(l - 0.05) calc(c + 0.05) h
@@ -364,10 +367,13 @@
     --warning: oklch(from oklch(var(--neon-carrot)) calc(l + 0.04) c h);
     --warning-contrast: oklch(0.2 0.03 var(--base-hue));
 
-    /* Bright, so that `text-success` is readable on a dark surface, with dark
-       ink on the fill. */
-    --success: oklch(from oklch(var(--sea-green)) calc(l + 0.03) c h);
-    --success-contrast: oklch(0.16 0.03 var(--base-hue));
+    /* The fill is dark enough for white text, and the ink is bright enough to
+       be read on a dark surface. */
+    --success: oklch(from oklch(var(--sea-green)) calc(l - 0.19) c h);
+    --success-contrast: oklch(var(--white));
+
+    --primary-ink: var(--primary);
+    --success-ink: oklch(from oklch(var(--sea-green)) calc(l + 0.03) c h);
 
     --info: oklch(from oklch(var(--cerulean-blue)) calc(l + 0.1) c h);
     --info-contrast: oklch(var(--white));

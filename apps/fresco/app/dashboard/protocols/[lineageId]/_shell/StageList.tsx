@@ -107,7 +107,7 @@ export default function StageList({
                   entry,
                   'focusable focus-visible:-outline-offset-2',
                   isOpen
-                    ? 'bg-primary/10 text-primary font-bold'
+                    ? 'bg-primary/10 text-primary-ink font-bold'
                     : 'hover:bg-text/5',
                 )}
               >

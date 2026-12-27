@@ -138,7 +138,7 @@ export function RadioItem({
                 aria-hidden="true"
                 viewBox="0 0 24 24"
                 fill="currentColor"
-                className="text-primary size-full overflow-hidden rounded-full p-[0.1em]"
+                className="text-primary-ink size-full overflow-hidden rounded-full p-[0.1em]"
               >
                 <motion.circle
                   cx="12"

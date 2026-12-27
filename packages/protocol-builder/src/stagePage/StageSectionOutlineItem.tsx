@@ -51,7 +51,7 @@ const STATUS_PRESENTATION: Record<
   complete: {
     label: STATUS_LABELS.complete,
     icon: Check,
-    className: 'text-success',
+    className: 'text-success-ink',
   },
   switchedOff: {
     label: STATUS_LABELS.switchedOff,

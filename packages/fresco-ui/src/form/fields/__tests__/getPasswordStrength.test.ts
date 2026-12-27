@@ -43,7 +43,7 @@ describe('getPasswordStrength', () => {
     expect(result.score).toBe(3);
     expect(result.label).toBe('Good');
     expect(result.percent).toBe(75);
-    expect(result.colorClass).toBe('text-success');
+    expect(result.colorClass).toBe('text-success-ink');
   });
 
   it('returns score 4 (Strong) for 12+ chars with all 4 character classes', () => {
@@ -51,7 +51,7 @@ describe('getPasswordStrength', () => {
     expect(result.score).toBe(4);
     expect(result.label).toBe('Strong');
     expect(result.percent).toBe(100);
-    expect(result.colorClass).toBe('text-success');
+    expect(result.colorClass).toBe('text-success-ink');
   });
 
   it('returns score 2 when 12+ chars but only 2 classes', () => {

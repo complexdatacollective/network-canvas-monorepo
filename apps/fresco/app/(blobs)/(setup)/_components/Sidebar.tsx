@@ -28,7 +28,7 @@ function OnboardSteps({ steps }: { steps: string[] }) {
         >
           <span
             className={cx(
-              'border-primary/6 laptop:size-10 flex size-8 items-center justify-center rounded-full border text-sm font-bold',
+              'border-primary-ink/6 laptop:size-10 flex size-8 items-center justify-center rounded-full border text-sm font-bold',
               index < currentStep - 1 &&
                 'bg-success border-success text-success-contrast',
               index === currentStep - 1 &&

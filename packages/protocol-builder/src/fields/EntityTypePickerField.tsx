@@ -808,7 +808,7 @@ function EntityOption({
           {...popupProps}
         />
       )}
-      <span className="peer-focus-visible:outline-primary rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
+      <span className="peer-focus-visible:outline-primary-ink rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
         {/* Faded inside the focus ring, so that the ring keeps its contrast. */}
         <span className={cx('flex', isUnavailable && 'opacity-50')}>
           {entityType === 'edge' ? (

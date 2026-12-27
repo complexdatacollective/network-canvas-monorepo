@@ -285,6 +285,13 @@
    */
   --color-destructive-strong: var(--destructive-strong);
   --color-destructive-ink: var(--destructive-ink);
+  /*
+   * The primary and success colors as text, icons and lines on a surface.
+   * On a dark page, a green that is dark enough for white text on it is too
+   * dark to be read as text itself, so the fill and the ink differ there.
+   */
+  --color-primary-ink: var(--primary-ink);
+  --color-success-ink: var(--success-ink);
 
   --color-warning: var(--warning);
   --color-warning-contrast: var(--warning-contrast);

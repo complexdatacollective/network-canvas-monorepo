@@ -22,7 +22,7 @@ function StageGroup({ node, group, metrics, text }: StageGroupProps) {
   return (
     <div
       data-map-group={group.id}
-      className="bg-primary/6 ring-primary/25 absolute z-0 rounded-[24px] ring-1"
+      className="bg-primary/6 ring-primary-ink/25 absolute z-0 rounded-[24px] ring-1"
       style={{ left: x, top: y, width, height }}
     >
       <div
@@ -31,7 +31,7 @@ function StageGroup({ node, group, metrics, text }: StageGroupProps) {
       >
         <Group
           aria-hidden
-          className="text-primary size-5 shrink-0 group-data-far/map:size-7"
+          className="text-primary-ink size-5 shrink-0 group-data-far/map:size-7"
         />
         <span
           lang={text.lang}

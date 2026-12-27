@@ -67,7 +67,7 @@ function CompletenessRing({ fraction }: { fraction: number }) {
   return (
     <ProgressRing value={fraction} complete={complete}>
       {complete ? (
-        <Check aria-hidden className="text-success size-8 stroke-[4px]" />
+        <Check aria-hidden className="text-success-ink size-8 stroke-[4px]" />
       ) : (
         <span aria-hidden className="text-sm font-semibold tabular-nums">
           {contentFormat.formatPercent(fraction)}
@@ -86,7 +86,7 @@ function ItemMark({ done }: { done: boolean }) {
       className="flex w-4 shrink-0 translate-y-0.5 justify-center self-start"
     >
       {done ? (
-        <Check className="text-success size-4 stroke-[3px]" />
+        <Check className="text-success-ink size-4 stroke-[3px]" />
       ) : (
         <span className="mt-1.5 size-1.5 rounded-full bg-current" />
       )}
