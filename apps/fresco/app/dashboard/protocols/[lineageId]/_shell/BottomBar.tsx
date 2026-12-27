@@ -30,6 +30,7 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { useProtocolIssues } from '@codaco/protocol-builder/issues/useProtocolIssues';
 import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
+import { useAnnounceNewLabel } from '@codaco/protocol-builder/stagePage/useAnnounceNewLabel';
 import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
 import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
 import { useGuardedRouter } from '~/components/navigation/LeaveGuard';
@@ -188,15 +189,18 @@ const StageControls = defineToolbarChild(function StageControls({
     if (finish === null) return name;
     return intl.formatMessage(commonMessages.cancel);
   };
+  const label = leaveLabel();
+  const announceNewLabel = useAnnounceNewLabel(label);
   return (
     <ToolbarGroup ref={ref} aria-label={name} inert={inert}>
       <ToolbarButton
         key="leave"
+        {...announceNewLabel}
         collapsible={canFinish || 'last'}
         icon={isReturn ? <ArrowLeft className="rtl:-scale-x-100" /> : <X />}
         onClick={onCancel}
       >
-        {leaveLabel()}
+        {label}
       </ToolbarButton>
       {canFinish && (
         <ToolbarButton

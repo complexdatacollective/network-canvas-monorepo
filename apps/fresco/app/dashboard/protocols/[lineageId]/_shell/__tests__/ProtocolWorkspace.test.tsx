@@ -794,8 +794,13 @@ describe('an open stage', () => {
     for (const name of ['Cancel', 'Finished Editing']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+    act(() => leave.focus());
     show(<OpenStage changed />);
     expect(editing().getByRole('button', { name: 'Cancel' })).toBe(leave);
+    expect(leave).toHaveFocus();
+    expect(
+      screen.getAllByRole('status').map((status) => status.textContent),
+    ).toContain('Cancel');
     expect(
       editing().getByRole('button', { name: 'Finished Editing' }),
     ).not.toHaveAttribute('aria-disabled');

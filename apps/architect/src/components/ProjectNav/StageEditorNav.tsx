@@ -4,11 +4,7 @@ import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import {
-  defineMessages,
-  formatMessageError,
-  type IntlShape,
-} from '@codaco/app-i18n/messages';
+import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
@@ -29,6 +25,7 @@ import type {
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
 import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
+import { useAnnounceNewLabel } from '@codaco/protocol-builder/stagePage/useAnnounceNewLabel';
 import { useStageUndoRedo } from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
@@ -160,26 +157,38 @@ const FinishedEditingControl = defineToolbarChild(
  * there is something to save, and so only beside Finished Editing. One button
  * under one key, so that it keeps focus when an undo changes what it is called.
  */
-const leaveButton = (
-  intl: IntlShape,
-  hasSomethingToSave: boolean,
-  onLeave: () => void,
-) => (
-  <ToolbarButton
-    key="leave"
-    icon={
-      hasSomethingToSave ? <X /> : <ArrowLeft className="rtl:-scale-x-100" />
-    }
-    collapsible
-    onClick={onLeave}
-  >
-    {intl.formatMessage(
-      hasSomethingToSave
-        ? commonMessages.cancel
-        : returnToStagesMessages.returnToStages,
-    )}
-  </ToolbarButton>
-);
+type LeaveControlProps = {
+  hasSomethingToSave: boolean;
+  onLeave: () => void;
+  ref?: ToolbarButtonProps['ref'];
+};
+
+const LeaveControl = defineToolbarChild(function LeaveControl({
+  hasSomethingToSave,
+  onLeave,
+  ref,
+}: LeaveControlProps) {
+  const intl = useAppIntl();
+  const label = intl.formatMessage(
+    hasSomethingToSave
+      ? commonMessages.cancel
+      : returnToStagesMessages.returnToStages,
+  );
+  const announceNewLabel = useAnnounceNewLabel(label);
+  return (
+    <ToolbarButton
+      ref={ref}
+      {...announceNewLabel}
+      icon={
+        hasSomethingToSave ? <X /> : <ArrowLeft className="rtl:-scale-x-100" />
+      }
+      collapsible
+      onClick={onLeave}
+    >
+      {label}
+    </ToolbarButton>
+  );
+});
 
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
@@ -313,7 +322,11 @@ export const StageEditorToolbar = ({
         showHistoryActions ? (
           <ToolbarSeparator key="history-separator" />
         ) : null,
-        leaveButton(intl, hasSomethingToSave, onCancel),
+        <LeaveControl
+          key="leave"
+          hasSomethingToSave={hasSomethingToSave}
+          onLeave={onCancel}
+        />,
         hasSomethingToSave ? (
           <FinishedEditingControl
             key="finished-editing"
@@ -345,7 +358,6 @@ export const StageEditorToolbar = ({
       reviewControl,
       showHistoryActions,
       undo,
-      intl,
     ],
   );
 
@@ -388,7 +400,13 @@ export const StageEditorOpeningToolbar = ({
         />,
         reviewControl,
       ],
-      navigation: [leaveButton(intl, isNewStage, onCancel)],
+      navigation: [
+        <LeaveControl
+          key="leave"
+          hasSomethingToSave={isNewStage}
+          onLeave={onCancel}
+        />,
+      ],
     }),
     [intl, isNewStage, onCancel, preview, reviewControl],
   );

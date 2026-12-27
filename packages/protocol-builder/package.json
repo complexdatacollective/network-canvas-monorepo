@@ -107,6 +107,7 @@
     "./stagePage/stageFormId": "./src/stagePage/stageFormId.ts",
     "./stagePage/StageSectionOutlineItem": "./src/stagePage/StageSectionOutlineItem.tsx",
     "./stagePage/StageTitle": "./src/stagePage/StageTitle.tsx",
+    "./stagePage/useAnnounceNewLabel": "./src/stagePage/useAnnounceNewLabel.ts",
     "./stagePage/usePublishedBlockHeight": "./src/stagePage/usePublishedBlockHeight.ts",
     "./stagePage/useSingleFlight": "./src/stagePage/useSingleFlight.ts",
     "./stagePage/useSkipLogicAddress": "./src/stagePage/useSkipLogicAddress.ts",

@@ -172,6 +172,10 @@ describe('the stage editor’s page', () => {
     await user.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(returnToStages()).toBe(leave));
     expect(leave).toHaveFocus();
+    const announced = () =>
+      screen.getAllByRole('status').map((status) => status.textContent);
+    expect(announced()).toContain('Change undone.');
+    expect(announced()).toContain('Return to Stages');
   });
 
   it('asks before Cancel discards changes, and stays when it is refused', async () => {
