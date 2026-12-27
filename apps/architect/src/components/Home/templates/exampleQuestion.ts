@@ -1,5 +1,6 @@
 import {
-  type ResolvedTranslation,
+  type DeclaredTranslation,
+  localeDirection,
   resolveDeclaredTranslation,
 } from '@codaco/protocol-builder/localization/localizedText';
 import type {
@@ -51,7 +52,7 @@ export const exampleQuestion = (
   protocol: CurrentProtocol,
   source: ExampleQuestionSource,
   locale: string,
-): ResolvedTranslation | undefined => {
+): (DeclaredTranslation & { dir: 'ltr' | 'rtl' }) | undefined => {
   const resolved = resolveDeclaredTranslation(
     localizedSource(protocol, source),
     protocol.localization,
@@ -65,5 +66,7 @@ export const exampleQuestion = (
     ({ segment }) => segment.trim(),
   );
   const text = sentences[source.sentence ?? 0];
-  return text === undefined ? undefined : { ...resolved, text };
+  return text === undefined
+    ? undefined
+    : { ...resolved, text, dir: localeDirection(resolved.lang) };
 };

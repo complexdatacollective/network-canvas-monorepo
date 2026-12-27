@@ -49,6 +49,9 @@ describe('templateDetails', () => {
       questionOf('transnational-networks', locale),
     );
     expect(questions.map((question) => question?.lang)).toEqual(locales);
+    expect(questions.map((question) => question?.dir)).toEqual(
+      locales.map(() => 'ltr'),
+    );
     for (const question of questions) {
       expect(question?.text).toMatch(/\?$/);
     }

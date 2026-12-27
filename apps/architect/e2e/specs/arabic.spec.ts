@@ -54,6 +54,19 @@ const PAGES: PageCase[] = [
     },
   },
   {
+    name: 'open template',
+    open: async (page) => {
+      await page.goto('/');
+      // The template's name is in English in every language.
+      await page
+        .getByRole('button', { name: /^Care & Support Networks/ })
+        .click();
+      await expect(
+        page.getByRole('region', { name: 'Care & Support Networks' }),
+      ).toBeVisible();
+    },
+  },
+  {
     name: 'protocol',
     open: async (page) => {
       await gotoProtocol(page);

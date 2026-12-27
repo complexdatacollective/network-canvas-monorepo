@@ -107,7 +107,7 @@ export const templateDescriptions = defineMessages({
   sexualInjectionRisk: {
     id: 'architect.home.templates.description.sexualInjectionRisk',
     defaultMessage:
-      'This template records when each partnership started and ended, so that you can identify partnerships that overlap. The labels for partners are encrypted, and only the participant can read them.',
+      'This template records when each partnership started and ended, so that you can identify partnerships that overlap. The labels for partners are encrypted with the participant’s own passphrase.',
     description:
       'Description of the template “Sexual & Injection Risk Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
   },
