@@ -21,7 +21,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.sourceTitle',
     defaultMessage: 'Pedigree source',
     description:
-      'Heading of the section where a researcher chooses which earlier step of the interview collected the family this step draws on. A pedigree is a diagram that shows how the members of a family are related and which conditions they have.',
+      'Heading of the section where a researcher chooses which earlier step of the interview collected the family that this step shows. A pedigree is a diagram that shows how the members of a family are related and which conditions they have.',
   },
   sourceLabel: {
     id: 'protocolBuilder.narrativePedigree.sourceLabel',
@@ -79,7 +79,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       'The stage this one reads is no longer a Family Pedigree, so there is no family for it to visualize. Choose a Family Pedigree stage instead.',
     description:
-      'Shown when the stage this one draws its family from has been changed to a different kind of interview step, so the participant no longer draws a pedigree in it.',
+      'Shown when the stage from which this stage takes its family has been changed to a different kind of interview step, so the participant no longer draws a pedigree in it.',
   },
   sourceAfterThisStage: {
     id: 'protocolBuilder.narrativePedigree.sourceAfterThisStage',
@@ -114,7 +114,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseasesTitle',
     defaultMessage: 'Disease mappings',
     description:
-      'Heading of the section listing the conditions this step of the interview draws onto the pedigree.',
+      'Heading of the section listing the conditions that this step of the interview marks on the pedigree.',
   },
   diseasesWaitingDescription: {
     id: 'protocolBuilder.narrativePedigree.diseasesWaitingDescription',
@@ -158,7 +158,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseaseNoun',
     defaultMessage: 'disease',
     description:
-      'What one row of the disease list is called inside things said ABOUT it — "Edit disease", "Delete this disease?" — so it is lower case and singular. A disease here is a condition the stage draws on the pedigree.',
+      'What one row of the disease list is called inside things said ABOUT it — "Edit disease", "Delete this disease?" — so it is lower case and singular. A disease here is a condition that the stage marks on the pedigree.',
   },
   diseasesEmptyState: {
     id: 'protocolBuilder.narrativePedigree.diseasesEmptyState',
@@ -206,7 +206,7 @@ export const narrativePedigreeMessages = defineMessages({
     defaultMessage:
       'Another disease already uses this name. Give this one a name participants can tell apart.',
     description:
-      'Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the pedigree, so two the same are indistinguishable on screen.',
+      'Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the pedigree, so the participant could not tell apart two diseases that have the same name.',
   },
 
   // ── One disease: name, colour, attribute, inheritance ─────────────────────
@@ -265,7 +265,7 @@ export const narrativePedigreeMessages = defineMessages({
     id: 'protocolBuilder.narrativePedigree.diseaseColorLabel',
     defaultMessage: 'Color',
     description:
-      'Label of the control choosing which colour one condition is drawn in on the pedigree.',
+      'Label of the control that sets the colour in which one condition is marked on the pedigree.',
   },
   diseaseColorHint: {
     id: 'protocolBuilder.narrativePedigree.diseaseColorHint',

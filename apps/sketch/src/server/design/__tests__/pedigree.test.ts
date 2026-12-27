@@ -420,7 +420,7 @@ describe('family and narrative pedigrees', () => {
       JSON.stringify(result.validation.error?.issues),
     ).toBe(true);
     expect(JSON.stringify(result.protocol.stages[0])).toContain(
-      'Text Sketch adds in English.',
+      'Strings that Sketch adds in English.',
     );
   });
 

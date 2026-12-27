@@ -32,7 +32,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.symbolsLabel',
     defaultMessage: 'Map node shape',
     description:
-      'Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) each family member is drawn with on the pedigree.',
+      'Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) with which each family member is drawn on the pedigree.',
   },
   symbolsHint: {
     id: 'protocolBuilder.pedigree.symbolsHint',
@@ -1368,7 +1368,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.wording.changeWouldCutOff',
     defaultMessage: 'Change that would leave someone out',
     description:
-      'Label of the warning that a change, or a new connection, would leave people outside the pedigree, so is not made.',
+      'Label of the warning that a change, or a new connection, would leave people outside the pedigree. The change or connection is not made.',
   },
   wordingChildKindDonor: {
     id: 'protocolBuilder.pedigree.wording.childKindDonor',

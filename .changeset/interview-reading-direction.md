@@ -6,8 +6,8 @@
 ---
 
 An interview in a right-to-left language, such as Arabic, now lays out its
-stages from the right. The panel a relative is added in on a pedigree, and
-the panel for a person's details in the Network Composer, open from the left
+stages from the right. The panel for adding a relative to a pedigree, and the
+panel for a person's details in the Network Composer, open from the left
 and are swiped away to the left; the arrow keys and the drag that resize the
 composer's panel follow. The button that adds a person, the preset controls on
 a Narrative stage and the controls over a map sit on the mirrored side, and

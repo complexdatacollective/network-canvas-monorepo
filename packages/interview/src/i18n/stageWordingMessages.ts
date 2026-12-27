@@ -138,7 +138,7 @@ export const stageWordingMessages = defineMessages({
     defaultMessage:
       '{count, plural, one {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.}}',
     description:
-      'The notice shown when a change made in the panel, or a connection, would leave people outside the pedigree, so is not made.',
+      'The notice shown when a change made in the panel, or a connection, would leave people outside the pedigree. The change or connection is not made.',
   },
   'familyPedigree.wording.childKindAdoptive': {
     id: 'interview.stageWording.familyPedigree.wording.childKindAdoptive',
