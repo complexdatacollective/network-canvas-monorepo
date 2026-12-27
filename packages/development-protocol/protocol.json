@@ -12,7 +12,7 @@
       "label": "Anonymisation Interface",
       "type": "Anonymisation",
       "explanationText": {
-        "en": "# This interview uses enhanced privacy protection\n\nWhen you add a person to this interview, their name is encrypted with your passphrase before it is saved. Without your passphrase, nobody can read these names in the study's data, including the researchers running this study. Nicknames and the names in the family tree are not encrypted.\n\nThe names still appear on the screen during the interview, so anyone who can see the screen can read them.\n\nTo use this feature, enter a passphrase below, and click the button.",
+        "en": "# This interview uses enhanced privacy protection\n\nWhen you add a person to this interview, their name is encrypted with your passphrase before it is saved. Without your passphrase, nobody can read these names in the study's data, including the researchers running this study. Nicknames, and the names of the people in your pedigree, are not encrypted.\n\nThe names still appear on the screen during the interview, so anyone who can see the screen can read them.\n\nTo use this feature, enter a passphrase below, and click the button.",
         "es": "# Esta entrevista usa protección reforzada de la privacidad\n\nEsta entrevista te permite cifrar los nombres de las personas que menciones para que nadie más que tú pueda verlos, ni siquiera el equipo de investigación que realiza este estudio. \n\nPara usar esta función, introduce una frase de contraseña abajo y pulsa el botón."
       },
       "validation": {
