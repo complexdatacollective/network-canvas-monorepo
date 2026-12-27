@@ -333,7 +333,10 @@ const StageEditorRoute = () => {
     >
       <StageEditorNav stageName={stageName} onCancel={cancel} />
       {/* Before the editor, whose own controls take these ones' place. */}
-      <StageEditorOpeningToolbar onCancel={cancel} />
+      <StageEditorOpeningToolbar
+        isNewStage={stageId === null}
+        onCancel={cancel}
+      />
       <StageDraftConflictDialog
         stageId={stageId}
         insertAtIndex={insertAtIndex}

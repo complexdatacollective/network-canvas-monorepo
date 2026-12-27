@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,6 +56,8 @@ const openPage = async () => {
     name,
     user: userEvent.setup(),
     cancel: () => screen.getByRole('button', { name: 'Cancel' }),
+    returnToStages: () =>
+      screen.getByRole('button', { name: 'Return to Stages' }),
   };
 };
 
@@ -136,13 +138,40 @@ describe('the stage editor’s page', () => {
     expect(page?.style.scrollPaddingBlockEnd).toBe(toolbar);
   });
 
-  it('leaves at once when Cancel has nothing to lose', async () => {
-    const { user, cancel } = await openPage();
+  it('offers a return to the stages, which leaves at once, while nothing has changed', async () => {
+    const { user, returnToStages } = await openPage();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Finished Editing' }),
+    ).toBeNull();
 
-    await user.click(cancel());
+    await user.click(returnToStages());
 
     await waitFor(() => expect(window.location.pathname).toBe('/protocol'));
     expect(openDialog).not.toHaveBeenCalled();
+  });
+
+  it('offers Cancel, before Finished Editing, only while there are changes', async () => {
+    const { user, name, cancel, returnToStages } = await openPage();
+    const leave = returnToStages();
+
+    await user.type(name, '2');
+    const finish = await screen.findByRole('button', {
+      name: 'Finished Editing',
+    });
+    expect(cancel()).toBe(leave);
+    expect(
+      cancel().compareDocumentPosition(finish) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Return to Stages' }),
+    ).toBeNull();
+
+    act(() => leave.focus());
+    await user.keyboard('{Control>}z{/Control}');
+    await waitFor(() => expect(returnToStages()).toBe(leave));
+    expect(leave).toHaveFocus();
   });
 
   it('asks before Cancel discards changes, and stays when it is refused', async () => {

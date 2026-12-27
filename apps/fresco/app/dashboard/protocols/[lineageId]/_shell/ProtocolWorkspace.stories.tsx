@@ -354,7 +354,7 @@ export const StageOpen: Story = {
     // Nothing has changed, so there is nothing to finish or to undo.
     const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      editing.getByRole('button', { name: 'Cancel' }).offsetHeight,
+      editing.getByRole('button', { name: 'Return to Stages' }).offsetHeight,
     ).toBe(40);
     await expect(
       editing.queryByRole('button', { name: 'Finished Editing' }),
@@ -378,7 +378,7 @@ export const StageOpen: Story = {
         canvasElement.querySelector('[data-testid="protocol-page"]')?.scrollTop,
       ).toBeGreaterThan(0),
     );
-    const cancel = editing.getByRole('button', { name: 'Cancel' });
+    const leave = editing.getByRole('button', { name: 'Return to Stages' });
     await waitFor(async () => {
       const focused = document.activeElement?.getBoundingClientRect();
       const bar = canvas
@@ -386,7 +386,7 @@ export const StageOpen: Story = {
         .getBoundingClientRect();
       await expect(focused?.top).toBeGreaterThanOrEqual(bar.bottom);
       await expect(focused?.top).toBeLessThan(
-        cancel.getBoundingClientRect().top,
+        leave.getBoundingClientRect().top,
       );
     });
     await waitFor(() => expect(marked(outline)).toEqual([[last, 'location']]));
@@ -415,6 +415,7 @@ export const StageWithChanges: Story = {
     await userEvent.click(undo);
     await waitFor(() => expect(field).not.toHaveValue(changed));
     await waitFor(() => expect(finish).not.toBeInTheDocument());
+    await expect(cancel).toHaveAccessibleName('Return to Stages');
     await expect(undo).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(editing.getByRole('button', { name: 'Redo' }));
@@ -432,7 +433,7 @@ export const StageOpenForAFollower: Story = {
     await nameField(canvasElement);
     const editing = await toolbarOf(canvasElement, 'Editing');
     await expect(
-      await editing.findByRole('button', { name: 'Close the stage' }),
+      await editing.findByRole('button', { name: 'Return to Stages' }),
     ).toBeVisible();
     await expect(
       editing.queryByRole('button', { name: 'Finished Editing' }),

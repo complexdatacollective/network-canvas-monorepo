@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Printer, Rocket, X } from 'lucide-react';
+import { ArrowLeft, Check, Printer, Rocket, X } from 'lucide-react';
 import {
   AnimatePresence,
   motion,
@@ -65,7 +65,13 @@ const messages = defineMessages({
     id: 'fresco.BottomBar.close',
     defaultMessage: 'Close the stage',
     description:
-      'Accessible name of the group with the buttons that close the open stage. Also the label of the only button in it when the stage can only be read.',
+      'Accessible name of the group with the buttons that close the open stage. Also the label of the only button in it when the stage can no longer be edited but still has unsaved changes.',
+  },
+  returnToStages: {
+    id: 'fresco.BottomBar.returnToStages',
+    defaultMessage: 'Return to Stages',
+    description:
+      'Button that closes the open stage and goes back to the Stages page. It is shown while the stage has no unsaved changes.',
   },
   finish: {
     id: 'fresco.BottomBar.finish',
@@ -165,7 +171,7 @@ const PrintControl = defineToolbarChild(function PrintControl({
 });
 
 const StageControls = defineToolbarChild(function StageControls({
-  slot: { finish, onCancel },
+  slot: { finish, isUnchanged, onCancel },
   ref,
 }: {
   slot: StageToolbarSlot;
@@ -175,15 +181,22 @@ const StageControls = defineToolbarChild(function StageControls({
   const inert = useInertOnExit();
   const name = intl.formatMessage(messages.close);
   const canFinish = finish !== null && (finish.pending || !finish.disabled);
+  // Cancel is only for a stage that has something to save.
+  const isReturn = isUnchanged && !canFinish;
+  const leaveLabel = () => {
+    if (isReturn) return intl.formatMessage(messages.returnToStages);
+    if (finish === null) return name;
+    return intl.formatMessage(commonMessages.cancel);
+  };
   return (
     <ToolbarGroup ref={ref} aria-label={name} inert={inert}>
       <ToolbarButton
-        key="cancel"
-        collapsible={canFinish}
-        icon={<X />}
+        key="leave"
+        collapsible={canFinish || 'last'}
+        icon={isReturn ? <ArrowLeft className="rtl:-scale-x-100" /> : <X />}
         onClick={onCancel}
       >
-        {finish === null ? name : intl.formatMessage(commonMessages.cancel)}
+        {leaveLabel()}
       </ToolbarButton>
       {canFinish && (
         <ToolbarButton

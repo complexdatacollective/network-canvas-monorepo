@@ -53,13 +53,8 @@ import { reportError } from '~/utils/reportError';
 import { sendProtocolToInterviewer } from '~/utils/sendToInterviewer';
 
 import { useActionToolbar } from './ActionToolbar';
+import { returnToStagesMessages } from './returnToStagesMessages';
 const chromeMessages = defineMessages({
-  returnToStages: {
-    id: 'architect.chrome.projectNav.projectActions.returnToStages',
-    defaultMessage: 'Return to Stages',
-    description:
-      'Label of the toolbar button, shown on the Resources, Codebook, Languages and Summary pages, that goes back to the Stages page.',
-  },
   closeProtocol: {
     id: 'architect.projectNav.projectActions.closeProtocol',
     defaultMessage: 'Close protocol',
@@ -575,7 +570,7 @@ const ProjectActions = ({
             collapsible
             onClick={handleReturn}
           >
-            {intl.formatMessage(chromeMessages.returnToStages)}
+            {intl.formatMessage(returnToStagesMessages.returnToStages)}
           </ToolbarButton>
         ) : (
           <ToolbarButton

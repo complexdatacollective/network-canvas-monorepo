@@ -140,6 +140,7 @@ const OpenStage = ({
     () => ({
       history: stageHistory,
       finish: { disabled: !changed, pending, formId: 'stage', save },
+      isUnchanged: !changed,
       onCancel,
     }),
     [changed, pending],
@@ -783,16 +784,18 @@ describe('an open stage', () => {
     expect(onCancel).toHaveBeenCalledOnce();
   });
 
-  it('has Finished Editing only when something changed', async () => {
+  it('has Cancel and Finished Editing only when something changed', async () => {
     const { show } = await open({
       page: stagePage,
       children: <OpenStage changed={false} />,
     });
-    expect(editing().getByRole('button', { name: 'Cancel' })).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: 'Finished Editing' }),
-    ).not.toBeInTheDocument();
+    const leave = editing().getByRole('button', { name: 'Return to Stages' });
+    expect(leave).toBeVisible();
+    for (const name of ['Cancel', 'Finished Editing']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
     show(<OpenStage changed />);
+    expect(editing().getByRole('button', { name: 'Cancel' })).toBe(leave);
     expect(
       editing().getByRole('button', { name: 'Finished Editing' }),
     ).not.toHaveAttribute('aria-disabled');

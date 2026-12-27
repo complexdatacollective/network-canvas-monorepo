@@ -183,7 +183,9 @@ describe('an open stage', () => {
     const client = open({ stageId });
     const name = await nameField();
     const bar = await editingBar();
-    expect(await bar.findByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(
+      await bar.findByRole('button', { name: 'Return to Stages' }),
+    ).toBeVisible();
     expect(
       bar.queryByRole('button', { name: 'Finished Editing' }),
     ).not.toBeInTheDocument();
@@ -228,7 +230,9 @@ describe('an open stage', () => {
   it('closes without a question when nothing changed', async () => {
     open({ stageId });
     await nameField();
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Return to Stages' }),
+    );
     await waitFor(() => expect(destinations()).toHaveLength(1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -249,7 +253,9 @@ describe('an open stage', () => {
       expect(await nameField()).toHaveValue('Saved since'),
     );
     const bar = await editingBar();
-    expect(await bar.findByRole('button', { name: 'Cancel' })).toBeVisible();
+    expect(
+      await bar.findByRole('button', { name: 'Return to Stages' }),
+    ).toBeVisible();
     await waitFor(() =>
       expect(
         bar.queryByRole('button', { name: 'Finished Editing' }),
@@ -536,7 +542,7 @@ describe('a stage that cannot be edited', () => {
     await nameField();
     const bar = await editingBar();
     expect(
-      await bar.findByRole('button', { name: 'Close the stage' }),
+      await bar.findByRole('button', { name: 'Return to Stages' }),
     ).toBeVisible();
     expect(
       bar.queryByRole('button', { name: 'Finished Editing' }),

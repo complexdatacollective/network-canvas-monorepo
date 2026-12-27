@@ -642,7 +642,7 @@ test('changes the protocol’s languages from the language chooser stage, and th
   await expect(
     page.getByRole('button', { name: 'Finished Editing' }),
   ).toBeHidden();
-  await page.getByRole('button', { name: 'Cancel' }).first().click();
+  await page.getByRole('button', { name: 'Return to Stages' }).click();
   await page.waitForURL(/\/protocol$/);
 
   // A stage with unsaved changes keeps them, and saves without the language.

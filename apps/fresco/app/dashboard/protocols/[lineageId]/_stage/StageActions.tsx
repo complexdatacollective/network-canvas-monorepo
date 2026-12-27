@@ -143,6 +143,7 @@ export default function StageActions({
     [formId, onStaySaved, storeApi],
   );
   const hasChanges = canFinish && dirty;
+  const isUnchanged = !dirty && !isNew && !isKept;
   useStageToolbar(
     useMemo(
       () => ({
@@ -155,6 +156,7 @@ export default function StageActions({
               formId,
               save: hasChanges ? save : null,
             },
+        isUnchanged,
         onCancel,
       }),
       [
@@ -164,6 +166,7 @@ export default function StageActions({
         isSubmitting,
         formId,
         hasChanges,
+        isUnchanged,
         save,
         onCancel,
       ],
