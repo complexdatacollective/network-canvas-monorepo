@@ -25,9 +25,10 @@ import {
 import { reportError } from '~/utils/reportError';
 
 import { legacyProtocolMessages } from '../../legacyProtocolMessages';
+import type { ResolveFocus } from '../useLeaving';
 import { formatTimestamp } from './formatTimestamp';
 import type { ProtocolInfo } from './ProtocolInfoDialog';
-import type { ProtocolRowFields, ResolveFocus } from './ProtocolRow';
+import type { ProtocolRowFields } from './ProtocolRow';
 import { useProtocolDownload } from './useProtocolDownload';
 
 const messages = defineMessages({
@@ -109,8 +110,7 @@ export type ProtocolLibraryActions = {
 
 /**
  * The saved protocols of both libraries as rows, most recently edited first,
- * with everything that a row's menu does. Every list on the start screen shows
- * these rows, so a download that is started in one shows as busy in the other.
+ * with everything that a row's menu does.
  */
 export const useProtocolRows = ({
   onOpenProtocol,

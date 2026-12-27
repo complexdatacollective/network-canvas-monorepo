@@ -1,4 +1,5 @@
 import { BookOpen, CodeXml, Users } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
@@ -6,6 +7,8 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
@@ -16,10 +19,6 @@ import type {
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
-import {
-  type ActionToolbarProps,
-  useActionToolbar,
-} from '~/components/ProjectNav/ActionToolbar';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -49,13 +48,11 @@ import {
 } from '~/utils/importFailure';
 import { reportError } from '~/utils/reportError';
 
-import PaperBackground from './PaperBackground';
+import ProtocolInfoDialog from './library/ProtocolInfoDialog';
+import { useProtocolRows } from './library/useProtocolRows';
+import MainPanel from './MainPanel';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
 import StartPanel from './StartPanel';
-import TemplatesPanel from './templates/TemplatesPanel';
-
-// The page has no controls of its own: the toolbar contains only Feedback.
-const TOOLBAR: ActionToolbarProps = { fullWidth: true };
 
 const configMessages = defineMessages({
   docs: {
@@ -104,9 +101,9 @@ const NAV_LINKS = [
   },
 ];
 const Home = () => {
-  useActionToolbar(TOOLBAR);
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
+  const reduceMotion = usePrefersReducedMotion() ?? false;
   const { openDialog } = useDialog();
   const offerBaseLanguage = useBaseLanguageOffer();
   const [isLoading, setIsLoading] = useState(false);
@@ -320,9 +317,15 @@ const Home = () => {
     },
     [dispatch, openDialog],
   );
+  const { rows, isLoaded, infoDialog } = useProtocolRows({
+    onOpenProtocol: handleOpenLibraryProtocol,
+    onOpenLegacyProtocol: handleOpenLegacyProtocol,
+    onUpgradeLegacyProtocol: handleUpgradeLegacyProtocol,
+    onOpenInLegacyArchitect: handleOpenInLegacyArchitect,
+  });
+
   return (
     <>
-      <PaperBackground />
       <ProtocolLoadingOverlay open={isLoading} />
       <NewProtocolDialog
         open={showNewDialog}
@@ -339,6 +342,7 @@ const Home = () => {
         title={intl.formatMessage(messages.nameYourProtocol)}
         initialName={pendingTemplate?.defaultName}
       />
+      <ProtocolInfoDialog {...infoDialog} />
 
       <div
         {...getRootProps()}
@@ -347,12 +351,25 @@ const Home = () => {
         <input {...getInputProps()} aria-hidden="true" tabIndex={-1} />
 
         {/* Dropzone */}
-        {isDragActive && (
-          <div
-            aria-hidden
-            className="border-action bg-action/10 fixed inset-3 z-20 rounded-2xl border-4 border-dashed"
-          />
-        )}
+        <AnimatePresence>
+          {isDragActive && (
+            <motion.div
+              key="drop-zone"
+              aria-hidden
+              initial={{ opacity: 0, scale: 1.02 }}
+              animate={{
+                opacity: 1,
+                scale: 1,
+                transition: reduced(springs.snap, reduceMotion),
+              }}
+              exit={{
+                opacity: 0,
+                transition: reduced(exitTween, reduceMotion),
+              }}
+              className="border-action bg-action/10 pointer-events-none fixed inset-3 z-20 rounded-2xl border-4 border-dashed"
+            />
+          )}
+        </AnimatePresence>
 
         <NavShell
           items={formatConfig(NAV_LINKS, intl).map(({ href, label, Icon }) => (
@@ -369,28 +386,34 @@ const Home = () => {
             </NavLink>
           ))}
           end={<AppUpdatePill />}
-          fullWidth
         />
 
-        <main className="laptop:grid laptop:grid-rows-[minmax(0,1fr)] laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <StartPanel
-            onCreate={() => setShowNewDialog(true)}
-            onOpenFile={openFileDialog}
-            onOpenSample={handleOpenSample}
-            onOpenDevProtocol={handleOpenDevProtocol}
-            onOpenProtocol={handleOpenLibraryProtocol}
-            onOpenLegacyProtocol={handleOpenLegacyProtocol}
-            onUpgradeLegacyProtocol={handleUpgradeLegacyProtocol}
-            onOpenInLegacyArchitect={handleOpenInLegacyArchitect}
-          />
-          {/* Below the laptop breakpoint the page scrolls, and its end stays
-              clear of the toolbar with Feedback in it. */}
-          <div className="laptop:min-h-0 laptop:pt-0 laptop:pb-4 min-w-0 px-4 pt-4 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
-            <TemplatesPanel
-              templates={BUNDLED_TEMPLATES}
-              onUseTemplate={handleOpenTemplate}
-            />
-          </div>
+        {/* As wide as the navigation bar above it. Below the laptop breakpoint
+            the page scrolls, and its end stays clear of the toolbar with
+            Feedback in it. */}
+        <main className="phone-landscape:px-6 laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4">
+          {/* Nothing is shown until the library counts as loaded, because the
+              heading and the tab that is open depend on it. */}
+          {isLoaded && (
+            <div className="laptop:grid laptop:h-full laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:grid-rows-[minmax(0,1fr)] laptop:pb-5 mx-auto flex max-w-7xl flex-col gap-8 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
+              <div className="laptop:min-h-0 laptop:pb-[calc(var(--architect-action-toolbar-reach,4.25rem)-1.25rem)] min-w-0">
+                <StartPanel
+                  returning={rows.length > 0}
+                  onCreate={() => setShowNewDialog(true)}
+                  onOpenFile={openFileDialog}
+                  onOpenSample={handleOpenSample}
+                  onOpenDevProtocol={handleOpenDevProtocol}
+                />
+              </div>
+              <div className="laptop:min-h-0 min-w-0">
+                <MainPanel
+                  rows={rows}
+                  templates={BUNDLED_TEMPLATES}
+                  onUseTemplate={handleOpenTemplate}
+                />
+              </div>
+            </div>
+          )}
         </main>
       </div>
     </>

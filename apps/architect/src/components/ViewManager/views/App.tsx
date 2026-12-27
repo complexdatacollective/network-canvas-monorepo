@@ -180,7 +180,7 @@ const AppContents = () => {
 
   return (
     <>
-      {/* The start screen has a background of its own. */}
+      {/* The start screen has a plain background. */}
       {location !== '/' && <BackgroundLights intensity={lightsIntensity} />}
       <FileLaunchFailureReporter />
       <AutosaveFailureReporter />

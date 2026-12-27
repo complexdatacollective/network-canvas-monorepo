@@ -256,9 +256,7 @@ test('clears all stored protocols', async ({ architectPage, seed }) => {
 
   await expect(architectPage.getByText('To Be Cleared')).toBeVisible();
 
-  await architectPage.getByRole('button', { name: 'Manage protocols' }).click();
   await architectPage
-    .getByRole('dialog', { name: 'Your protocols' })
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
   // `useClearLibrary` opens a `type: 'choice'` dialog titled

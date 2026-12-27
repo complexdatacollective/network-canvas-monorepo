@@ -9,30 +9,10 @@ import { type PointerEvent, type RefObject, useEffect } from 'react';
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
-import type { CardMode } from './wallLayout';
-
-/** The most that a card tilts, in degrees. */
-const TILT = 7.5;
 /** The most that the nearest level of the artwork slides, in pixels. */
 const SLIDE = 14;
 
-/**
- * How much of the movement a card shows. An open card does not tilt, because
- * the researcher is reading and scrolling in it. A slim card tilts little
- * along its long side, whose ends would otherwise move far.
- */
-const STRENGTH: Record<
-  CardMode | 'closed',
-  { tiltX: number; tiltY: number; slide: number; raise: number }
-> = {
-  closed: { tiltX: 0.85, tiltY: 1, slide: 1, raise: 1 },
-  open: { tiltX: 0, tiltY: 0, slide: 0.85, raise: 0.6 },
-  band: { tiltX: 0.5, tiltY: 0.18, slide: 0.55, raise: 0.6 },
-  tall: { tiltX: 0.2, tiltY: 0.6, slide: 0.55, raise: 0.6 },
-  corner: { tiltX: 0.5, tiltY: 0.6, slide: 0.55, raise: 0.6 },
-};
-
-/** The pose of a card that has keyboard focus: tilted towards its text. */
+/** The pose of a card that has keyboard focus. */
 const FOCUS_POSE = { x: -0.5, y: -0.6, up: 0.8 };
 const REST_POSE = { x: 0, y: 0, up: 0 };
 
@@ -48,7 +28,7 @@ type Pose = typeof REST_POSE;
 
 type CardParallax = {
   style: Record<
-    '--px' | '--py' | '--rx' | '--ry' | '--nx' | '--ny' | '--up',
+    '--px' | '--py' | '--nx' | '--ny' | '--up',
     MotionValue<number> | MotionValue<string>
   >;
   onPointerMove: (event: PointerEvent<HTMLElement>) => void;
@@ -58,17 +38,17 @@ type CardParallax = {
 };
 
 /**
- * Tilts a card towards the cursor and slides the levels of its artwork past
- * each other. The movement is a set of springs, so nothing runs while the card
- * is at rest. There is none for touch, nor for a researcher who prefers
- * reduced motion.
+ * Slides what is on a card with the cursor: the levels of its artwork, past
+ * each other, and its text. The card itself stays still. The movement is a set
+ * of springs, so nothing runs while the card is at rest. There is none for
+ * touch, nor for a researcher who prefers reduced motion.
  */
 export const useCardParallax = (
   card: RefObject<HTMLElement | null>,
-  mode: CardMode | undefined,
+  /** The sheet of paper, over which the cursor moves. */
+  paper: RefObject<HTMLElement | null>,
 ): CardParallax => {
   const reduceMotion = usePrefersReducedMotion();
-  const strength = STRENGTH[mode ?? 'closed'];
 
   const targetX = useMotionValue(0);
   const targetY = useMotionValue(0);
@@ -77,14 +57,10 @@ export const useCardParallax = (
   const y = useSpring(targetY, springs.snap);
   const up = useSpring(targetUp, springs.snap);
 
-  const px = useTransform(() => x.get() * SLIDE * strength.slide);
-  const py = useTransform(() => y.get() * SLIDE * strength.slide * 0.85);
-  const rx = useTransform(() => `${-y.get() * TILT * strength.tiltX}deg`);
-  const ry = useTransform(() => `${x.get() * TILT * strength.tiltY}deg`);
-  const raise = useTransform(() => up.get() * strength.raise);
-  const isOpen = mode === 'open';
-  const nx = useTransform(() => toDevicePixels(isOpen ? 0 : px.get()));
-  const ny = useTransform(() => toDevicePixels(isOpen ? 0 : py.get()));
+  const px = useTransform(() => x.get() * SLIDE);
+  const py = useTransform(() => y.get() * SLIDE * 0.85);
+  const nx = useTransform(() => toDevicePixels(px.get()));
+  const ny = useTransform(() => toDevicePixels(py.get()));
 
   const moveTo = (pose: Pose) => {
     // `data-live` puts the levels on layers of their own while they move.
@@ -107,7 +83,7 @@ export const useCardParallax = (
     [card, targetUp, up],
   );
 
-  // The preference can change while a card is raised.
+  // The preference can change while the levels are raised.
   useEffect(() => {
     if (!reduceMotion) return;
     for (const value of [targetX, targetY, targetUp]) value.set(0);
@@ -116,18 +92,11 @@ export const useCardParallax = (
   }, [card, reduceMotion, targetUp, targetX, targetY, up, x, y]);
 
   return {
-    style: {
-      '--px': px,
-      '--py': py,
-      '--rx': rx,
-      '--ry': ry,
-      '--nx': nx,
-      '--ny': ny,
-      '--up': raise,
-    },
+    style: { '--px': px, '--py': py, '--nx': nx, '--ny': ny, '--up': up },
     onPointerMove: (event) => {
       if (reduceMotion || event.pointerType === 'touch') return;
-      const box = event.currentTarget.getBoundingClientRect();
+      const box = paper.current?.getBoundingClientRect();
+      if (!box) return;
       moveTo({
         x: clamp(((event.clientX - box.left) / box.width) * 2 - 1),
         y: clamp(((event.clientY - box.top) / box.height) * 2 - 1),

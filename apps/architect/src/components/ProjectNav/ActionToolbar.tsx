@@ -20,10 +20,7 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
-import {
-  ACTION_TOOLBAR_REACH_VARIABLE,
-  ACTION_TOOLBAR_WIDTH_VARIABLE,
-} from '~/utils/actionToolbarReach';
+import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
 
 import FeedbackAction from './FeedbackAction';
@@ -43,12 +40,6 @@ export type ActionToolbarProps = {
    * which is drawn only for a page that has some.
    */
   navigation?: ReactNode;
-  /**
-   * Puts the toolbars at the edges of the window, as `NavShell`'s `fullWidth`
-   * does with the navigation bar. Otherwise they are at the edges of the
-   * content of a project page.
-   */
-  fullWidth?: boolean;
 };
 
 type ToolbarRegistration = {
@@ -161,9 +152,6 @@ const reachOfToolbar = (toolbar: HTMLElement, height: number): number => {
   return height + (Number.isFinite(held) ? held : 0);
 };
 
-// The layout box, which the animations of the toolbar never move.
-const ownWidth = (toolbar: HTMLElement): number => toolbar.offsetWidth;
-
 /**
  * The toolbar surfaces themselves. Deliberately module-private: they are
  * `fixed`, and a second pair on one screen would overlap the first. Every route
@@ -176,16 +164,11 @@ const ActionToolbar = ({
   developerActions,
   issues,
   navigation,
-  fullWidth = false,
 }: ActionToolbarProps) => {
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
   const reach = usePublishedBlockHeight<HTMLDivElement>(
     ACTION_TOOLBAR_REACH_VARIABLE,
     reachOfToolbar,
-  );
-  const actionsWidth = usePublishedBlockHeight<HTMLDivElement>(
-    ACTION_TOOLBAR_WIDTH_VARIABLE,
-    ownWidth,
   );
   const toolbarTransition = reduced(springs.pop, shouldReduceMotion);
   // Below the tablet-landscape breakpoint the controls are drawn smaller, with
@@ -209,9 +192,8 @@ const ActionToolbar = ({
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <ToolbarRow className={cx('gap-2', !fullWidth && 'mx-auto max-w-7xl')}>
+      <ToolbarRow className="mx-auto max-w-7xl gap-2">
         <SegmentedToolbar
-          ref={actionsWidth}
           aria-label="Actions"
           size={size}
           className={toolbarClassName}

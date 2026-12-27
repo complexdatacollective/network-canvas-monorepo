@@ -14,7 +14,7 @@ import {
 import { beginExport } from '~/utils/criticalOperation';
 import { reportError } from '~/utils/reportError';
 
-import type { ResolveFocus } from './ProtocolRow';
+import type { ResolveFocus } from '../useLeaving';
 
 const messages = defineMessages({
   someAssetsCouldNotBeIncluded: {

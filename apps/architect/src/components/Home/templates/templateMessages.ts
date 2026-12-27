@@ -74,62 +74,62 @@ export const templateDescriptions = defineMessages({
     defaultMessage:
       'This template asks separately about people in the country where the participant lives now, in their country of origin and elsewhere abroad. Each person is then placed on a world map. It is available in English, Hungarian and Spanish.',
     description:
-      'Description of the template “Transnational Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Transnational Networks” on the start screen, shown when the researcher opens its card.',
   },
   mentalHealth: {
     id: 'architect.home.templates.description.mentalHealth',
     defaultMessage:
       'This template asks separately about people who give support and people who are difficult or draining. One person can be both. It also records who knows about the participant’s mental health.',
     description:
-      'Description of the template “Mental Health Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Mental Health Networks” on the start screen, shown when the researcher opens its card.',
   },
   socialConnection: {
     id: 'architect.home.templates.description.socialConnection',
     defaultMessage:
       'This template includes three validated scales: UCLA-3, De Jong Gierveld and Lubben LSNS-6. It is designed for studies of older adults.',
     description:
-      'Description of the template “Social Connection & Isolation” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Social Connection & Isolation” on the start screen, shown when the researcher opens its card.',
   },
   behaviouralInfluence: {
     id: 'architect.home.templates.description.behaviouralInfluence',
     defaultMessage:
       'This template asks who the participant exercises, eats, smokes or vapes, and drinks with. It also asks about the participant’s own behaviour.',
     description:
-      'Description of the template “Behavioural Influence Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Behavioural Influence Networks” on the start screen, shown when the researcher opens its card.',
   },
   careSupport: {
     id: 'architect.home.templates.description.careSupport',
     defaultMessage:
       'This template asks separately about emotional support, information and advice, practical help, and financial help. It is written for studies of pregnancy and new parenthood.',
     description:
-      'Description of the template “Care & Support Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Care & Support Networks” on the start screen, shown when the researcher opens its card.',
   },
   sexualInjectionRisk: {
     id: 'architect.home.templates.description.sexualInjectionRisk',
     defaultMessage:
       'This template records when each partnership started and ended, so that you can identify partnerships that overlap. The labels for partners are encrypted with the participant’s own passphrase.',
     description:
-      'Description of the template “Sexual & Injection Risk Networks” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Sexual & Injection Risk Networks” on the start screen, shown when the researcher opens its card.',
   },
   helpSeeking: {
     id: 'architect.home.templates.description.helpSeeking',
     defaultMessage:
       'This template records services as well as people, and asks who helped the participant to reach each service. The names of people and the private notes about them are encrypted with the participant’s own passphrase.',
     description:
-      'Description of the template “Help-Seeking After Intimate Partner Violence” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Help-Seeking After Intimate Partner Violence” on the start screen, shown when the researcher opens its card.',
   },
   lifeTransitions: {
     id: 'architect.home.templates.description.lifeTransitions',
     defaultMessage:
       'The interviewer builds a network map while the participant tells their story. The map shows who was there before the change, who has joined since, and how close each person was before and is now.',
     description:
-      'Description of the template “Life Transitions & Turning Points” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Life Transitions & Turning Points” on the start screen, shown when the researcher opens its card.',
   },
   ecoGenetic: {
     id: 'architect.home.templates.description.ecoGenetic',
     defaultMessage:
       'This template adds friends, colleagues, groups and health contacts to a family pedigree. It ends with a view of how the condition runs in the family.',
     description:
-      'Description of the template “Colored Eco-Genetic Relationship Map (CEGRM)” on the start screen, shown above the list of its stages when the researcher opens its card.',
+      'Description of the template “Colored Eco-Genetic Relationship Map (CEGRM)” on the start screen, shown when the researcher opens its card.',
   },
 });

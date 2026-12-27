@@ -4,14 +4,15 @@
 
 Architect has a new start screen.
 
-- The templates are always visible, as illustrated cards. Select a card to see
-  a description of the template, an example question, and a list of its stages
-  before you decide to use it. **Filter by feature** highlights the templates
-  that have a particular feature, such as encrypted names or a family pedigree.
-- **Your protocols** lists up to four of the protocols that you edited most
-  recently. The button beside the list opens the complete list, where you can
-  also read about where your protocols are stored and clear all locally saved
-  protocols.
+- The tabs are now **Your protocols** and **Templates**. **Your protocols**,
+  which was called **Recent**, opens first if you have saved protocols.
+  Otherwise, **Templates** opens first.
+- Each template has an illustrated card. Select a card to read a description of
+  the template and an example question before you decide to use it.
+- **Filter by feature** highlights the templates that have a particular feature,
+  such as encrypted names or a family pedigree.
+- The explanation of where your protocols are stored, and the button that clears
+  all of them, are now below the list of your protocols.
 - Screen readers can find the button for the actions of each protocol in the
   list.
 - **Create a new protocol** is now **Create a blank protocol**, and **Open
@@ -19,4 +20,4 @@ Architect has a new start screen.
   `.netcanvas` file anywhere on the page.
 - The Sample Protocol has its own card below these buttons, and the link to the
   Protocol Gallery is always shown.
-- The Recent and Templates tabs and the animated timeline are gone.
+- The animated timeline has been removed.

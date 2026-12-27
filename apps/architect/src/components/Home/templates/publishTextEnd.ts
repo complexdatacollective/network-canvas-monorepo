@@ -1,27 +1,32 @@
 /**
- * Publishes where a card's text ends, as `--text-end` on the card, so that the
- * artwork keeps to the space below it (see `paper-card` in `cut-paper.css`).
- * A translated or a long name takes more lines than the drawing was made for.
- *
- * Give it as the `ref` of the element that contains the text.
+ * Publishes where a part of an open card's text ends, as a custom property of
+ * the card, so that the artwork keeps to the space below it (see `paper-card`
+ * in `cut-paper.css`).
  */
-export const publishTextEnd = (text: HTMLElement | null) => {
-  const card = text?.closest<HTMLElement>('[data-template]');
-  if (!text || !card || typeof ResizeObserver === 'undefined') {
-    return undefined;
-  }
-  const publish = () => {
-    // Offsets do not include the slide of the text, which is a transform.
-    let end = text.offsetHeight;
-    let element: HTMLElement | null = text;
-    while (element && element !== card) {
-      end += element.offsetTop;
-      const parent: Element | null = element.offsetParent;
-      element = parent instanceof HTMLElement ? parent : null;
+const publishTextEnd =
+  (property: '--open-text-end' | '--question-end') =>
+  (text: HTMLElement | null) => {
+    const card = text?.closest<HTMLElement>('[data-template]');
+    const side = text?.closest<HTMLElement>('[data-card-text]');
+    if (!text || !card || !side || typeof ResizeObserver === 'undefined') {
+      return undefined;
     }
-    card.style.setProperty('--text-end', `${end}px`);
+    const publish = () => {
+      // Offsets do not include the slide of the text, which is a transform.
+      let end = text.offsetHeight;
+      let element: HTMLElement | null = text;
+      while (element && element !== side) {
+        end += element.offsetTop;
+        const parent: Element | null = element.offsetParent;
+        element = parent instanceof HTMLElement ? parent : null;
+      }
+      card.style.setProperty(property, `${end}px`);
+    };
+    const observer = new ResizeObserver(publish);
+    observer.observe(text);
+    return () => observer.disconnect();
   };
-  const observer = new ResizeObserver(publish);
-  observer.observe(text);
-  return () => observer.disconnect();
-};
+
+/** Give these as the `ref` of the element that contains the text. */
+export const publishOpenTextEnd = publishTextEnd('--open-text-end');
+export const publishQuestionEnd = publishTextEnd('--question-end');

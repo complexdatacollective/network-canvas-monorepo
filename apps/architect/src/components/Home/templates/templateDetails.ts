@@ -16,20 +16,21 @@ import type { TaggedFeature } from './templateFeatures';
 import { templateDescriptions, templateSummaries } from './templateMessages';
 
 /** How a drawing is placed in a card. `cut-paper.css` explains the values. */
-type ArtworkPlacement = {
+export type ArtworkPlacement = {
   /** The most of the card's height that the drawing takes, in percent. */
   max: number;
-  /** The part of the drawing's height that has to stay below the text. */
-  clear: number;
   /**
-   * The same in an open card, whose question is wider than the summary and so
-   * reaches the high part of some drawings. `clear`, unless it is given.
+   * The outline of what no text may lie on, as steps. Each is a width, counted
+   * from the end of the drawing, and the height that its pieces reach up to
+   * there, both as parts of the size of the drawing. Hills in a quiet colour do
+   * not count.
    */
-  clearWhenOpen?: number;
-  /** In a slim card above or below the open one: height and offset, in percent. */
-  band: { height: number; offset: number };
-  /** In a slim card beside the open one: width and offset, in percent. */
-  tall: { width: number; offset: number };
+  outline: (readonly [width: number, height: number])[];
+  /**
+   * The part of the drawing's width that has to stay beside the question on an
+   * open card, counted from the end. What reaches further lies below it.
+   */
+  beside: number;
   /**
    * Whether the drawing is mirrored in a right-to-left language. A world map
    * and a pedigree have a direction of their own, so they are not.
@@ -39,8 +40,6 @@ type ArtworkPlacement = {
 
 type TemplateDetails = {
   summary: MessageDescriptor;
-  /** How much of the card's width the summary takes, in percent. */
-  summaryWidth: { wall: number; stacked: number };
   description: MessageDescriptor;
   question: ExampleQuestionSource;
   /** Features that cannot be read from the protocol (see `templateFeatures`). */
@@ -57,7 +56,6 @@ type TemplateDetails = {
 export const templateDetails: Record<string, TemplateDetails | undefined> = {
   'transnational-networks': {
     summary: templateSummaries.transnational,
-    summaryWidth: { wall: 98, stacked: 74 },
     description: templateDescriptions.transnational,
     question: {
       stageId: 'c7c259c8-eccd-51ce-9dc6-39b2f2a3b4d5',
@@ -68,15 +66,13 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: TransnationalNetworks,
     artwork: {
       max: 88,
-      clear: 0.5,
-      band: { height: 310, offset: -2.5 },
-      tall: { width: 400, offset: -25 },
+      outline: [[1, 0.48]],
+      beside: 0.93,
       mirrors: false,
     },
   },
   'mental-health-networks': {
     summary: templateSummaries.mentalHealth,
-    summaryWidth: { wall: 78, stacked: 74 },
     description: templateDescriptions.mentalHealth,
     question: {
       stageId: '4451e2a9-3925-540e-b067-8188777de961',
@@ -86,15 +82,17 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: MentalHealthNetworks,
     artwork: {
       max: 80,
-      clear: 0.4,
-      band: { height: 310, offset: -2.5 },
-      tall: { width: 330, offset: -76 },
+      outline: [
+        [0.11, 0.95],
+        [0.26, 0.75],
+        [1, 0.46],
+      ],
+      beside: 0.76,
       mirrors: true,
     },
   },
   'social-connection-isolation': {
     summary: templateSummaries.socialConnection,
-    summaryWidth: { wall: 71, stacked: 52 },
     description: templateDescriptions.socialConnection,
     question: {
       stageId: '7c48a912-1080-56e4-a7f1-aa5340f19428',
@@ -104,15 +102,18 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: SocialConnectionIsolation,
     artwork: {
       max: 88,
-      clear: 0.36,
-      band: { height: 310, offset: -15 },
-      tall: { width: 360, offset: -10 },
+      outline: [
+        [0.2, 1],
+        [0.29, 0.8],
+        [0.44, 0.6],
+        [0.9, 0.24],
+      ],
+      beside: 0.72,
       mirrors: true,
     },
   },
   'behavioural-influence-networks': {
     summary: templateSummaries.behaviouralInfluence,
-    summaryWidth: { wall: 76, stacked: 48 },
     description: templateDescriptions.behaviouralInfluence,
     question: {
       stageId: '75f2298b-89aa-58c7-bb16-4e1ad7707fbb',
@@ -122,16 +123,17 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: BehaviouralInfluenceNetworks,
     artwork: {
       max: 80,
-      clear: 0.48,
-      clearWhenOpen: 0.8,
-      band: { height: 310, offset: -17 },
-      tall: { width: 330, offset: -57 },
+      outline: [
+        [0.36, 0.74],
+        [0.46, 0.55],
+        [0.98, 0.43],
+      ],
+      beside: 0.72,
       mirrors: true,
     },
   },
   'care-support-networks': {
     summary: templateSummaries.careSupport,
-    summaryWidth: { wall: 98, stacked: 74 },
     description: templateDescriptions.careSupport,
     question: {
       stageId: '74f0c369-3d21-5171-847b-4c8c992cee2a',
@@ -141,15 +143,16 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: CareSupportNetworks,
     artwork: {
       max: 88,
-      clear: 0.54,
-      band: { height: 310, offset: -5 },
-      tall: { width: 330, offset: -70 },
+      outline: [
+        [0.58, 0.57],
+        [0.73, 0.35],
+      ],
+      beside: 0.72,
       mirrors: true,
     },
   },
   'sexual-injection-risk-networks': {
     summary: templateSummaries.sexualInjectionRisk,
-    summaryWidth: { wall: 90, stacked: 74 },
     description: templateDescriptions.sexualInjectionRisk,
     question: {
       stageId: '6aaa0321-18f5-5412-80fe-a313b547d127',
@@ -159,15 +162,18 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: SexualInjectionRiskNetworks,
     artwork: {
       max: 66,
-      clear: 0.6,
-      band: { height: 310, offset: -46 },
-      tall: { width: 400, offset: -4 },
+      outline: [
+        [0.28, 0.68],
+        [0.42, 0.55],
+        [0.91, 0.44],
+        [1, 0.19],
+      ],
+      beside: 0.8,
       mirrors: true,
     },
   },
   'ipv-help-seeking-networks': {
     summary: templateSummaries.helpSeeking,
-    summaryWidth: { wall: 75, stacked: 74 },
     description: templateDescriptions.helpSeeking,
     question: {
       stageId: 'efea833d-1d16-5e25-95a9-87b833f5fc39',
@@ -177,16 +183,17 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: IpvHelpSeekingNetworks,
     artwork: {
       max: 78,
-      clear: 0.28,
-      clearWhenOpen: 0.75,
-      band: { height: 310, offset: -17 },
-      tall: { width: 380, offset: -6 },
+      outline: [
+        [0.33, 0.68],
+        [0.76, 0.31],
+        [1, 0.19],
+      ],
+      beside: 0.72,
       mirrors: true,
     },
   },
   'life-transition-networks': {
     summary: templateSummaries.lifeTransitions,
-    summaryWidth: { wall: 98, stacked: 74 },
     description: templateDescriptions.lifeTransitions,
     question: {
       stageId: '14499150-b419-56f9-b160-63ea966c3be4',
@@ -195,15 +202,18 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: LifeTransitionNetworks,
     artwork: {
       max: 84,
-      clear: 0.56,
-      band: { height: 310, offset: -5 },
-      tall: { width: 272, offset: -54 },
+      outline: [
+        [0.1, 0.8],
+        [0.25, 0.6],
+        [0.56, 0.5],
+        [1, 0.42],
+      ],
+      beside: 0.76,
       mirrors: true,
     },
   },
   'eco-genetic-relationship-maps': {
     summary: templateSummaries.ecoGenetic,
-    summaryWidth: { wall: 90, stacked: 74 },
     description: templateDescriptions.ecoGenetic,
     question: {
       stageId: '8da19c98-4b25-576b-8a59-f5a86fd277aa',
@@ -213,9 +223,11 @@ export const templateDetails: Record<string, TemplateDetails | undefined> = {
     Artwork: EcoGeneticRelationshipMaps,
     artwork: {
       max: 70,
-      clear: 0.65,
-      band: { height: 298, offset: 1 },
-      tall: { width: 380, offset: -146 },
+      outline: [
+        [0.36, 0.7],
+        [0.9, 0.38],
+      ],
+      beside: 0.72,
       mirrors: false,
     },
   },

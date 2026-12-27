@@ -1,6 +1,5 @@
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import { cx } from '~/utils/cva';
 
 const LINE =
   'M25.5 29.6C37.6 41.3 48.6 51.5 64.4 66.7L67.6 63.3C54.5 51.1 43.7 40.5 28.4 26.5Z';
@@ -41,8 +40,7 @@ const SampleArtwork = ({ className }: { className: string }) => (
 
 type SampleCardProps = {
   name: string;
-  /** Left out where there is little room. */
-  description?: string;
+  description: string;
   onOpen: () => void;
 };
 
@@ -51,17 +49,9 @@ const SampleCard = ({ name, description, onOpen }: SampleCardProps) => (
   <button
     type="button"
     onClick={onOpen}
-    className={cx(
-      'paper-note focusable flex w-full cursor-pointer items-center gap-3.5 bg-white px-4 text-start hover:bg-[color-mix(in_oklab,var(--color-slate-blue)_9%,white)]',
-      description === undefined ? 'py-2' : 'py-3.5',
-    )}
+    className="paper-note focusable flex w-full cursor-pointer items-center gap-3.5 bg-white px-4 py-3.5 text-start hover:bg-[color-mix(in_oklab,var(--color-slate-blue)_9%,white)]"
   >
-    <SampleArtwork
-      className={cx(
-        'h-auto shrink-0',
-        description === undefined ? 'w-12' : 'w-17',
-      )}
-    />
+    <SampleArtwork className="h-auto w-17 shrink-0" />
     <span className="flex min-w-0 flex-col gap-0.5">
       <Heading
         level="label"
@@ -74,17 +64,15 @@ const SampleCard = ({ name, description, onOpen }: SampleCardProps) => (
       >
         {name}
       </Heading>
-      {description !== undefined && (
-        <Paragraph
-          intent="smallText"
-          emphasis="muted"
-          margin="none"
-          render={<span />}
-          className="text-balance"
-        >
-          {description}
-        </Paragraph>
-      )}
+      <Paragraph
+        intent="smallText"
+        emphasis="muted"
+        margin="none"
+        render={<span />}
+        className="text-balance"
+      >
+        {description}
+      </Paragraph>
     </span>
   </button>
 );

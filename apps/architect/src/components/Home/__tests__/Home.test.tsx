@@ -110,31 +110,57 @@ type LegacyHandler = (
   id: string,
   finalFocus?: () => HTMLElement | null,
 ) => void;
-const libraryProps = vi.hoisted(() => ({
-  current: undefined as
-    | {
-        onOpenFile: () => void;
-        onOpenSample: () => void;
-        onOpenLegacyProtocol: LegacyHandler;
-        onUpgradeLegacyProtocol: LegacyHandler;
-        onOpenInLegacyArchitect: (id: string) => void;
-      }
-    | undefined,
+type LibraryActions = {
+  onOpenLegacyProtocol: LegacyHandler;
+  onUpgradeLegacyProtocol: LegacyHandler;
+  onOpenInLegacyArchitect: (id: string) => void;
+};
+const library = vi.hoisted(() => ({
+  rows: [] as { id: string }[],
+  isLoaded: true,
+  actions: undefined as LibraryActions | undefined,
 }));
-type TemplatesProps = { onUseTemplate: (template: BundledTemplate) => void };
-const templatesProps = vi.hoisted(() => ({
-  current: undefined as TemplatesProps | undefined,
-}));
-vi.mock('../templates/TemplatesPanel', () => ({
-  default: (props: TemplatesProps) => {
-    templatesProps.current = props;
-    return null;
+vi.mock('../library/useProtocolRows', () => ({
+  useProtocolRows: (actions: LibraryActions) => {
+    library.actions = actions;
+    return {
+      rows: library.rows,
+      isLoaded: library.isLoaded,
+      infoDialog: {
+        open: false,
+        info: null,
+        onClose: () => undefined,
+        finalFocus: () => null,
+      },
+    };
   },
 }));
+
+type StartProps = {
+  returning: boolean;
+  onOpenFile: () => void;
+  onOpenSample: () => void;
+};
+const startProps = vi.hoisted(() => ({
+  current: undefined as StartProps | undefined,
+}));
 vi.mock('../StartPanel', () => ({
-  default: (props: NonNullable<typeof libraryProps.current>) => {
-    libraryProps.current = props;
-    return null;
+  default: (props: StartProps) => {
+    startProps.current = props;
+    return <div>Start</div>;
+  },
+}));
+type MainProps = {
+  rows: { id: string }[];
+  onUseTemplate: (template: BundledTemplate) => void;
+};
+const mainProps = vi.hoisted(() => ({
+  current: undefined as MainProps | undefined,
+}));
+vi.mock('../MainPanel', () => ({
+  default: (props: MainProps) => {
+    mainProps.current = props;
+    return <div>Tabs</div>;
   },
 }));
 
@@ -158,6 +184,25 @@ import { sampleProtocol } from '~/templates/sample-protocol';
 import Home from '../Home';
 
 describe('<Home />', () => {
+  it('shows neither panel until the library has loaded, and then gives both what is in it', () => {
+    library.isLoaded = false;
+    const { rerender } = render(<Home />, { wrapper: ActionToolbarProvider });
+    expect(screen.queryByText('Start')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tabs')).not.toBeInTheDocument();
+
+    library.isLoaded = true;
+    library.rows = [{ id: 'legacy:one' }];
+    rerender(<Home />);
+    expect(screen.getByText('Start')).toBeInTheDocument();
+    expect(screen.getByText('Tabs')).toBeInTheDocument();
+    expect(startProps.current?.returning).toBe(true);
+    expect(mainProps.current?.rows).toEqual([{ id: 'legacy:one' }]);
+
+    library.rows = [];
+    rerender(<Home />);
+    expect(startProps.current?.returning).toBe(false);
+  });
+
   it('asks for a name before a template or the Sample Protocol opens', async () => {
     const { openBundledTemplate } =
       await import('~/ducks/modules/userActions/userActions');
@@ -172,12 +217,12 @@ describe('<Home />', () => {
     };
 
     act(() => {
-      templatesProps.current?.onUseTemplate(template);
+      mainProps.current?.onUseTemplate(template);
     });
     expect(openNameDialog.current?.initialName).toBe('Care study');
 
     act(() => {
-      libraryProps.current?.onOpenSample();
+      startProps.current?.onOpenSample();
     });
     expect(openNameDialog.current?.initialName).toBe('Sample Protocol');
     expect(openBundledTemplate).not.toHaveBeenCalled();
@@ -187,7 +232,7 @@ describe('<Home />', () => {
     openFileDialogMock.mockReset();
     render(<Home />, { wrapper: ActionToolbarProvider });
     act(() => {
-      libraryProps.current?.onOpenFile();
+      startProps.current?.onOpenFile();
     });
     expect(openFileDialogMock).toHaveBeenCalledOnce();
   });
@@ -339,7 +384,7 @@ describe('<Home />', () => {
     const finalFocus = () => null;
 
     await act(async () => {
-      libraryProps.current?.onOpenLegacyProtocol('legacy-1', finalFocus);
+      library.actions?.onOpenLegacyProtocol('legacy-1', finalFocus);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
@@ -359,7 +404,7 @@ describe('<Home />', () => {
     render(<Home />, { wrapper: ActionToolbarProvider });
 
     await act(async () => {
-      libraryProps.current?.onOpenInLegacyArchitect('legacy-1');
+      library.actions?.onOpenInLegacyArchitect('legacy-1');
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 

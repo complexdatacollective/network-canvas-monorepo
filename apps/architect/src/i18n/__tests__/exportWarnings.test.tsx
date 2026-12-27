@@ -13,9 +13,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import StartPanel from '~/components/Home/StartPanel';
 import StorageUnavailableBanner from '~/components/StorageUnavailableBanner';
 import { useAppDispatch } from '~/ducks/hooks';
+import SavedProtocols from '~/test/SavedProtocols';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
@@ -136,15 +136,11 @@ const renderSurface = (surface: Surface) => {
           ) : surface === 'unsaved' ? (
             <StorageUnavailableBanner />
           ) : (
-            <StartPanel
-              onCreate={vi.fn()}
-              onOpenFile={vi.fn()}
+            <SavedProtocols
               onOpenProtocol={vi.fn()}
               onOpenLegacyProtocol={vi.fn()}
               onUpgradeLegacyProtocol={vi.fn()}
               onOpenInLegacyArchitect={vi.fn()}
-              onOpenSample={vi.fn()}
-              onOpenDevProtocol={vi.fn()}
             />
           )}
         </DialogProvider>

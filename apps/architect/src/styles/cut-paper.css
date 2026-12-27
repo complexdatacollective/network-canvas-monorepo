@@ -3,12 +3,80 @@
  * of their artwork and the movement of those levels. Everything that a
  * utility can express is written as utilities in the components in
  * `src/components/Home`; this file has only what depends on `calc()` with
- * several variables, on 3D transforms, on elliptical corners or on keyframes.
+ * several variables, on elliptical corners or on keyframes.
  *
  * `useCardParallax` sets --px, --py (pixels that the nearest level slides),
- * --rx, --ry (tilt), --nx, --ny (pixels that the text slides) and --up (how
- * far the card is raised, 0 to 1) on each card.
+ * --nx, --ny (pixels that the text slides) and --up (how far the levels are
+ * raised, 0 to 1) on each card. `useWallGrowth` sets --grow and --from-*.
  */
+
+/* The colours of a card, registered so that they can be animated when the
+   filter changes. */
+@property --cut-ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-d {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-near {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-e {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-f {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-rim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-inside {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --shadow-strength {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.26;
+}
 
 :root {
   --paper-shade: color-mix(
@@ -19,59 +87,65 @@
   --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* A wall, from the laptop breakpoint, on which an open card between slim ones
-   would show less than 240px of its sheet's scrolling area. The open card then
-   covers the wall. The height is that of the wall itself, because banners above
-   the page take room from it too. */
-@custom-variant low-wall (@container template-wall (height < 620px));
-
-/* The list of templates. Below the laptop breakpoint it is an ordinary grid;
-   from there the open card takes the room of the others, which become slim. */
+/* The list of templates. From the laptop breakpoint it fills the window with
+   equal cells, which an open card lies over. */
 @utility paper-wall {
+  --grow: 0;
   --wall-gap: 14px;
   --card-name: clamp(24px, 3.7vw, 32px);
   --card-text: clamp(14px, 1.8vw, 16px);
+  --card-leading: 1.375;
+  --card-space: 8px;
+  /* What an open card leaves out to stay in view (`fitOpenCard`). */
+  --cut-top: 0px;
+  --cut-bottom: 0px;
   gap: var(--wall-gap);
 
   @variant laptop {
     --wall-gap: 16px;
-    --slim-w: clamp(98px, 12.7cqw, 154px);
-    --slim-h: clamp(44px, 14cqh - 22px, 112px);
-    --open-w: calc(
-      100cqw - (var(--wall-columns) - 1) * (var(--slim-w) + var(--wall-gap))
-    );
-    @variant low-wall {
-      --open-w: 100cqw;
-    }
-    --sheet-w: clamp(236px, calc(var(--open-w) * 0.42), 420px);
     --card-name: clamp(15px, min(2.85cqw, 3.7cqh), 36px);
     --card-text: clamp(12.5px, min(1.4cqw, 1.82cqh), 16px);
-    transition:
-      grid-template-columns 0.6s var(--paper-ease),
-      grid-template-rows 0.6s var(--paper-ease);
+
+    /* On a low wall the text is set closer, to leave room for the drawings. */
+    @container template-wall (height < 560px) {
+      --card-name: clamp(15px, min(2.85cqw, 3.4cqh), 36px);
+      --card-leading: 1.25;
+      --card-space: 4px;
+    }
   }
 }
 
 @utility paper-card {
   --px: 0;
   --py: 0;
-  --rx: 0deg;
-  --ry: 0deg;
   --nx: 0px;
   --ny: 0px;
   --up: 0;
-  --text-end: 0px;
+  --open-text-end: 0px;
+  --question-end: 100%;
   --shadow-strength: 0.26;
 
-  /* The artwork's place in the card. A drawing is as high as the space under
-     the text allows: --art-clear is the part of the drawing's height that has
-     to stay below the text. */
-  --art-fit: calc((100% - var(--text-end) - 8px) / var(--art-clear));
-  --art-height: max(20%, min(100%, var(--art-fit)));
-  --art-x: 0px;
-  --art-y: 0px;
-  /* Towards the end of the line, as a part of the drawing's own width. */
-  --art-shift: 0%;
+  /* How far the paper reaches beyond the card's own cell while it is open. The
+     percentages are those of the cell. */
+  --beyond-start: 0px;
+  --beyond-end: 0px;
+  --beyond-top: 0px;
+  --beyond-bottom: 0px;
+  /* The distance that is left while it grows or shrinks, times --grow. */
+  --from-start: 0px;
+  --from-end: 0px;
+  --from-top: 0px;
+  --from-bottom: 0px;
+
+  /* The height of the artwork, whose place is the last lower corner. On a
+     closed card it is the height that the text leaves (`artworkFit.ts`). */
+  --art-fit: 100%;
+  --art-height: min(100%, var(--art-fit));
+
+  /* An open card's question and button take the first part of its lower half:
+     --art-beside is the part of the drawing's width that has to stay beside
+     them, unless the whole drawing fits below the question. */
+  --art-beside-text: calc(42cqw / var(--art-beside) * 510 / 600);
 
   --cut-paper: oklch(var(--white));
   --cut-table: oklch(var(--platinum));
@@ -82,7 +156,15 @@
   --cut-lavender-2: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
   --cut-lavender-3: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
 
+  /* What the components of Fresco UI on the card read. */
+  --published-bg: var(--cut-ground);
+  --text: var(--cut-text);
+
   color: var(--cut-text);
+  transition: 0.25s ease-out;
+  transition-property:
+    --cut-ground, --cut-text, --cut-a, --cut-b, --cut-c, --cut-d, --cut-deep,
+    --cut-near, --cut-e, --cut-f, --cut-rim, --cut-inside, --shadow-strength;
 
   &:nth-child(3n + 1) {
     border-radius: 160px 5px 240px 4px / 4px 130px 5px 170px;
@@ -94,43 +176,39 @@
     border-radius: 4px 180px 6px 260px / 110px 5px 160px 4px;
   }
 
-  /* In a stacked wall the artwork of the open card has a place of its own. */
-  &[data-mode='open'] {
-    --art-height: 100%;
+  /* An open card with a row of its own: a band of artwork below the text, or
+     beside it where there is room, below the button that closes the card. */
+  &[data-open] {
+    --art-height: 11rem;
+    @variant tablet-portrait {
+      --art-height: min(100% - 6rem, var(--art-beside-text));
+    }
   }
 
   @variant laptop {
-    --art-height: max(20%, min(var(--art-max), var(--art-fit)));
+    --art-height: min(var(--art-max), var(--art-fit));
+    &[data-open] {
+      --art-height: max(
+        24%,
+        min((100% - var(--open-text-end) - 8px) / 0.85, var(--art-beside-text)),
+        min(100% - var(--question-end) - 8px, 52cqw)
+      );
+      --beyond-start: calc(var(--cells-before) * (100% + var(--wall-gap)));
+      --beyond-end: calc(var(--cells-after) * (100% + var(--wall-gap)));
+      --beyond-top: calc(
+        var(--cells-above) * (100% + var(--wall-gap)) - var(--cut-top)
+      );
+      --beyond-bottom: calc(
+        var(--cells-below) * (100% + var(--wall-gap)) - var(--cut-bottom)
+      );
+    }
 
     /* The lower corners of the wall follow the corners of its container. */
-    &[data-corner='start'] {
+    &[data-corner-start] {
       border-end-start-radius: 14px;
     }
-    &[data-corner='end'] {
+    &[data-corner-end] {
       border-end-end-radius: 14px;
-    }
-
-    &[data-mode='open'] {
-      --art-height: max(24%, min(55%, var(--art-fit)));
-      --art-x: var(--sheet-w);
-      @variant low-wall {
-        border-end-start-radius: 14px;
-        border-end-end-radius: 14px;
-      }
-    }
-    &[data-mode='band'] {
-      --art-height: calc(var(--band-height) * 1%);
-      --art-y: calc(var(--band-offset) * 1%);
-    }
-    &[data-mode='tall'] {
-      --art-height: max(
-        20%,
-        min(var(--slim-w) * var(--tall-width) * 0.0085, var(--art-fit))
-      );
-      --art-shift: calc(var(--tall-offset) / var(--tall-width) * -100%);
-    }
-    &[data-mode='corner'] {
-      --art-height: max(22%, min(72%, var(--art-fit)));
     }
   }
 
@@ -264,16 +342,21 @@
   }
 }
 
-/* The card itself, which tilts. Its text lies outside it, because text on a
-   tilted layer is drawn blurred. */
+/* The sheet of paper and its shadow. They stay still under the cursor, and
+   change their size and place only when a card opens or closes. */
+@utility paper-box {
+  position: absolute;
+  inset-inline-start: calc(
+    var(--grow) * var(--from-start) - var(--beyond-start)
+  );
+  inset-inline-end: calc(var(--grow) * var(--from-end) - var(--beyond-end));
+  top: calc(var(--grow) * var(--from-top) - var(--beyond-top));
+  bottom: calc(var(--grow) * var(--from-bottom) - var(--beyond-bottom));
+}
+
 @utility paper-ground {
   background: var(--cut-ground);
-  transform: perspective(950px) rotateX(var(--rx)) rotateY(var(--ry))
-    scale(calc(1 + var(--up) * 0.018));
 
-  [data-live] > & {
-    will-change: transform;
-  }
   /* The focus indicator of the card's button follows the shape of the card. */
   :has(> button:focus-visible) > &::after {
     content: '';
@@ -288,14 +371,63 @@
 @utility paper-ground-shadow {
   background: var(--paper-shade);
   opacity: 0.24;
-  transform: translate(
-      calc(2px + var(--up) * 5px - var(--px) * 0.3px),
-      calc(4px + var(--up) * 9px - var(--py) * 0.3px)
-    )
-    perspective(950px) rotateX(var(--rx)) rotateY(var(--ry));
+  translate: 2px 4px;
+  transition: translate 0.35s var(--paper-ease);
 
-  [data-live] > & {
-    will-change: transform;
+  /* An open card lies higher, on top of the others. */
+  [data-open] > * > & {
+    translate: 5px 9px;
+  }
+}
+
+/* The text of a card. It has the size that it has at rest from the start, so
+   that its lines stay as they are, goes along with the first corner of the
+   paper while that grows or shrinks, and shows only where there is paper. Text
+   that leaves keeps its former size, which `useWallGrowth` sets, with the
+   difference in --over-x and --over-y. */
+@utility paper-card-text {
+  --line: 1;
+  --along-x: calc(var(--grow) * var(--from-start));
+  --along-y: calc(var(--grow) * var(--from-top));
+  --over-x: 0px;
+  --over-y: 0px;
+  --hidden-x: calc(
+    var(--grow) * (var(--from-start) + var(--from-end)) + var(--over-x)
+  );
+  --hidden-y: calc(
+    var(--grow) * (var(--from-top) + var(--from-bottom)) + var(--over-y)
+  );
+  @variant rtl {
+    --line: -1;
+  }
+  /* The text of a closed card lies in the card's own cell, and that of an open
+     card where the paper is. */
+  &:not([data-open-text]) {
+    --along-x: calc(var(--grow) * var(--from-start) - var(--beyond-start));
+    --along-y: calc(var(--grow) * var(--from-top) - var(--beyond-top));
+  }
+
+  [data-growing] & {
+    translate: calc(var(--along-x) * var(--line)) var(--along-y);
+    clip-path: inset(0 var(--hidden-x) var(--hidden-y) 0);
+    @variant rtl {
+      clip-path: inset(0 0 var(--hidden-y) var(--hidden-x));
+    }
+  }
+}
+
+@utility paper-open-text {
+  position: relative;
+
+  @variant laptop {
+    position: absolute;
+    inset-inline: calc(-1 * var(--beyond-start)) calc(-1 * var(--beyond-end));
+    inset-block: calc(-1 * var(--beyond-top)) calc(-1 * var(--beyond-bottom));
+  }
+  &[inert] {
+    position: absolute;
+    inset-inline: 0 auto;
+    inset-block: 0 auto;
   }
 }
 
@@ -305,16 +437,12 @@
    its own direction and only changes its place. */
 @utility paper-art {
   --mirror: 1;
-  --art-end: 1;
+  container-type: size;
 
-  @variant rtl {
-    --art-end: -1;
-  }
   &[data-mirrors] {
     direction: ltr;
     @variant rtl {
       --mirror: -1;
-      --art-end: 1;
       transform: scaleX(-1);
     }
   }
@@ -322,18 +450,13 @@
 
 @utility paper-level {
   position: absolute;
-  bottom: var(--art-y);
-  inset-inline-end: var(--art-x);
-  translate: calc(var(--art-shift) * var(--art-end));
+  bottom: 0;
+  inset-inline-end: 0;
   height: var(--art-height);
   aspect-ratio: 600 / 510;
   max-width: none;
   overflow: visible;
-  transition:
-    height 0.6s var(--paper-ease),
-    bottom 0.6s var(--paper-ease),
-    inset-inline-end 0.6s var(--paper-ease),
-    translate 0.6s var(--paper-ease);
+  transition: height 0.5s var(--paper-ease);
 
   [data-live] & {
     will-change: transform;
@@ -349,7 +472,7 @@
 }
 
 /* The shadow of a level moves less than the level, and lies further away from
-   it when the card is raised. */
+   it when the levels are raised. */
 @utility paper-level-shadow {
   opacity: var(--shadow-strength);
   fill: var(--paper-shade);
@@ -369,25 +492,22 @@
   );
 }
 
-@utility paper-part {
-  transform-box: view-box;
-  transition:
-    scale 0.6s var(--paper-ease),
-    translate 0.6s var(--paper-ease);
-}
-
 /* The text slides a little too, by whole device pixels, so that it stays
    sharp. */
 @utility paper-text {
   transform: translate(var(--nx), var(--ny));
 }
 
-/* The entrance of the pieces, once, when the start screen opens. */
+/* The entrance of the pieces, once, when the wall appears. */
 @utility paper-enter {
   transform-box: view-box;
   transform-origin: 300px 420px;
-  animation: 0.75s var(--paper-ease)
-    calc(var(--card-delay) + var(--enter-delay)) backwards;
+  animation: 0.75s var(--paper-ease) var(--enter-delay) backwards;
+
+  /* Until the card itself comes in. */
+  [data-waiting] & {
+    animation-play-state: paused;
+  }
 
   &[data-from='left'] {
     animation-name: paper-from-left;
@@ -413,42 +533,6 @@
   &[data-from='nowhere'] {
     animation-name: paper-appear-last;
   }
-}
-
-/* The opened card's text grows out of the closed card's, and back. */
-@utility paper-name-opens {
-  transform-origin: 0 0;
-  animation: paper-name-from-small 0.6s var(--paper-ease);
-  @variant rtl {
-    transform-origin: 100% 0;
-  }
-}
-
-@utility paper-name-closes {
-  @variant laptop {
-    transform-origin: 0 0;
-    animation: paper-name-from-large 0.6s var(--paper-ease);
-    @variant rtl {
-      transform-origin: 100% 0;
-    }
-  }
-}
-
-@utility paper-rises {
-  animation: paper-rise 0.5s var(--paper-ease) backwards;
-}
-
-@utility paper-sheet-slides {
-  --slide-from: 100%;
-  animation: paper-slide 0.6s var(--paper-ease) backwards;
-  @variant rtl {
-    --slide-from: -100%;
-  }
-}
-
-/* The summary returns when a slim card becomes wide enough for it again. */
-@utility paper-summary {
-  animation: paper-fade 0.25s 0.28s backwards;
 }
 
 @keyframes paper-from-left {
@@ -487,33 +571,6 @@
     opacity: 0;
   }
 }
-@keyframes paper-name-from-small {
-  from {
-    transform: scale(0.75);
-  }
-}
-@keyframes paper-name-from-large {
-  from {
-    transform: scale(1.4);
-  }
-}
-@keyframes paper-rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-@keyframes paper-slide {
-  from {
-    transform: translateX(var(--slide-from));
-  }
-}
-@keyframes paper-fade {
-  from {
-    opacity: 0;
-  }
-}
-
 /* A small loose piece of paper, such as the Sample Protocol's card. */
 @utility paper-note {
   border-radius: 5px 90px 4px 110px / 60px 4px 70px 5px;

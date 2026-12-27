@@ -40,23 +40,57 @@ const { protocol, assets } = loadAllInterfacesFixture();
 
 type PageCase = {
   name: string;
+  /** Whether the researcher has no protocols. */
+  firstVisit?: boolean;
   /** Opens the page and waits until everything it shows has loaded. */
   open: (page: Page) => Promise<void>;
+};
+
+/** Opens the start screen, whose two tabs are the protocols and the templates. */
+const openStartScreen = async (page: Page) => {
+  await page.goto('/');
+  await expect(page.locator('#boot-loader')).toBeHidden();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab')).toHaveCount(2);
+};
+
+const openTemplates = async (page: Page) => {
+  await openStartScreen(page);
+  await page.getByRole('tab').last().click();
+  // The name of the list is only for screen readers, so it is in English.
+  await expect(
+    page
+      .getByRole('list', { name: 'Protocol templates' })
+      .getByRole('button', { expanded: false }),
+  ).toHaveCount(9);
 };
 
 const PAGES: PageCase[] = [
   {
     name: 'home',
     open: async (page) => {
-      await page.goto('/');
-      await expect(page.locator('#boot-loader')).toBeHidden();
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await openStartScreen(page);
+      await expect(
+        page.getByRole('gridcell').filter({ hasText: protocol.name }),
+      ).toBeVisible();
     },
   },
   {
+    name: 'empty list of protocols',
+    firstVisit: true,
+    open: async (page) => {
+      await openStartScreen(page);
+      await page.getByRole('tab').first().click();
+      await expect(
+        page.getByRole('tabpanel').getByRole('heading', { level: 2 }),
+      ).toBeVisible();
+    },
+  },
+  { name: 'templates', open: openTemplates },
+  {
     name: 'open template',
     open: async (page) => {
-      await page.goto('/');
+      await openTemplates(page);
       // The template's name is in English in every language.
       await page
         .getByRole('button', { name: /^Care & Support Networks/ })
@@ -124,14 +158,14 @@ const PAGES: PageCase[] = [
   })),
 ];
 
-for (const { name, open } of PAGES) {
+for (const { name, firstVisit = false, open } of PAGES) {
   test(`the ${name} page reads right to left in Arabic`, async ({
     architectPage: page,
     seed,
   }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    await seed(protocol, { assets });
+    if (!firstVisit) await seed(protocol, { assets });
 
     await open(page);
     // Boxes are measured in the Arabic typeface, not a fallback.

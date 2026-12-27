@@ -451,23 +451,25 @@ const startScreen = `
 - A panel on the left holds "Create a blank protocol", "Open a protocol file"
   and a "Sample Protocol" card. It is headed "Design your network interview"
   while no protocol is saved in this browser, and "Welcome back" once one is.
-- Saved protocols are in the panel's "Your protocols" list, which appears only
-  when there is at least one. It shows at most the FOUR most recently edited,
-  so a protocol missing from it is not necessarily gone: the button beside the
-  list's heading ("See all N protocols", or "Manage protocols" when the list
-  already shows them all) opens a dialog with the complete list. Look there
-  before concluding that a protocol is missing or was deleted.
-- Each protocol, in the panel and in the dialog, has an actions menu ("Open",
-  "See more info", "Download", "Delete"; one with a "Schema" badge has no
-  "Delete"). To delete one, find it in the panel or the dialog by its exact
-  name, choose "Delete" from its own menu and confirm. The dialog
-  also holds "Clear all locally saved protocols", which you must never press.
-- The "Templates" area on the right is always visible. Selecting a template's
-  card opens it in place, showing its description, an example question, its
-  stages and "Use this template", which asks for a name for the copy. "Close
-  the preview" or Escape closes it again. "Filter by feature" turns the cards
-  that do not match gray: leave it on "All features" unless a check says
-  otherwise.
+- The area on the right has two tabs, "Your protocols" and "Templates". When
+  the page loads, "Your protocols" is open if a protocol is saved in this
+  browser, and "Templates" if none is. After that only a click on a tab
+  changes it, so select the tab that you need.
+- "Your protocols" lists EVERY saved protocol, the most recently edited first.
+  The list scrolls: read it to its end before concluding that a protocol is
+  missing or was deleted. With no saved protocol the tab says "You have no
+  saved protocols yet" instead.
+- Each protocol has an actions menu ("Open", "See more info", "Download",
+  "Delete"; one with a "Schema" badge has no "Delete"). To delete one, find it
+  by its exact name, choose "Delete" from its own menu and confirm. Below the
+  list is "Clear all locally saved protocols", which you must never press.
+- "Templates" shows nine cards. Selecting a card makes it larger, showing a
+  description, an example question and "Use this template", which asks for a
+  name for the copy. In a wide window it covers some of the other cards, which
+  are then out of the accessibility tree: that is expected. "Close the
+  preview" or Escape closes it again. "Filter by feature", which is on this
+  tab only, turns the cards that do not match gray: leave it on "All features"
+  unless a check says otherwise.
 `;
 
 // How every checklist slice reports, whichever browser it drives.
@@ -569,12 +571,13 @@ const SLICES = [
    Confirm the "Undo" button in the Navigation toolbar becomes enabled,
    Undo restores the old name, and Redo re-applies the new one.
 3. "templates": Return to the start screen ("Close protocol") and
-   confirm the "Templates" area shows template cards. Select one card and
-   confirm it opens in place with a description, an example question, a list
-   of stages and "Use this template". Do not use it: press "Close the
-   preview" and confirm the cards are available again.
-4. "reopen": Open your protocol again from "Your protocols" (its actions
-   menu > Open) and confirm the editor shows it. Return to the start screen.
+   confirm the "Your protocols" tab is open and lists your protocol. Select
+   the "Templates" tab and confirm it shows nine template cards. Select one
+   card and confirm it becomes larger and shows a description, an example
+   question and "Use this template". Do not use it: press "Close the preview"
+   and confirm all nine cards are available again.
+4. "reopen": Select the "Your protocols" tab, open your protocol again (its
+   actions menu > Open) and confirm the editor shows it. Return to the start screen.
 5. "export": Open your protocol and choose "Download" from the "Export"
    menu in the toolbar of the stage timeline, with the download hook
    installed first. Pass requires
@@ -585,9 +588,9 @@ const SLICES = [
    "*.netcanvas" whose blob is non-empty and starts with "PK" (a zip). The
    file never reaches disk in this pane; do not mark blocked for that —
    reserve blocked for the Download item being unreachable.
-6. "delete": Delete your protocol from the start screen and confirm it is in
-   neither the "Your protocols" list nor the dialog that lists every
-   protocol. When it was the only protocol, the whole list disappears.`,
+6. "delete": Delete your protocol from the start screen and confirm it is
+   no longer in the "Your protocols" tab. When it was the only protocol, the
+   tab says "You have no saved protocols yet".`,
   },
   {
     key: 'stages-and-timeline',
@@ -1204,7 +1207,7 @@ stage's "Form Configuration" section is one text editor (its text box is named "
 content") in which each question is a field block among the text. On the Per
 Alter Form, Per Alter Edge Form, Dyad Census and Tie-Strength Census those
 panels are now Information stages.
-1. "open-template": In the start screen's "Templates" area select the card
+1. "open-template": In the start screen's "Templates" tab select the card
    "Colored Eco-Genetic Relationship Map (CEGRM)", then press "Use this
    template" in the preview that opens. It asks for a name first: enter
    "${name}" exactly and confirm. Confirm the editor opens under that name
@@ -1346,10 +1349,11 @@ limitation, and take the console verdict from the Playwright load too.
     : ''
 }## Your checklist
 1. "load": Confirm the Architect start screen renders — the create-protocol
-   button ("Create a blank protocol"), "Open a protocol file" and the
-   "Templates" area with its template cards are visible. The "Your protocols"
-   list appears only when this browser has a saved protocol. Not just a
-   paint: the controls must be in the accessibility tree.
+   button ("Create a blank protocol"), "Open a protocol file" and the tabs
+   "Your protocols" and "Templates" are visible, and that the tab that is open
+   is "Your protocols" when this browser has a saved protocol and "Templates",
+   with its nine cards, when it has none. Not just a paint: the controls must
+   be in the accessibility tree.
 2. "console": Read console errors for the post-purge load. Pass when there
    are no errors indicating broken functionality; report anything you dismiss
    as benign.
@@ -1628,7 +1632,7 @@ badge.
    in this tab (reading state, as allowed) and confirm its commit is
    ${editor.commit}, the commit of that release.
 3. "schema${n}-library": Navigate to ${startUrl}. In the start screen's
-   "Your protocols" list, or the dialog that lists every protocol, confirm
+   "Your protocols" tab, confirm
    "${editor.protocolName}" is listed with a "Schema ${n}"
    badge and ${editor.stageCount} stages, and that its actions menu ("Actions
    for ${editor.protocolName}") offers "Open in Architect ${n}" and "Upgrade

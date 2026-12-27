@@ -2,4 +2,4 @@
 '@codaco/documentation': patch
 ---
 
-The Getting Started, Saving and Backing Up, Architect FAQ, Implementing CEGRM and Translating Your Protocol pages describe Architect's new start screen: the **Create a blank protocol** and **Open a protocol file** buttons, the **Your protocols** list and the dialog that lists every protocol, and the **Templates** area, where you can preview a template before you use it. Updated in English only for now.
+The Getting Started, Saving and Backing Up, Architect FAQ, Implementing CEGRM and Translating Your Protocol pages describe Architect's new home screen. They explain the **Your protocols** and **Templates** tabs, how to preview a template before you use it, and how to filter the templates by feature. These changes are in the English pages only for now.

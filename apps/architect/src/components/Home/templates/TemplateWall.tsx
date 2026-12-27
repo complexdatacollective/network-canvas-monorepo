@@ -1,38 +1,96 @@
 import { useDirection } from '@base-ui/react/direction-provider';
+import { motion, type Variants } from 'motion/react';
 import {
   type CSSProperties,
   type KeyboardEvent,
+  useCallback,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 
+import { stagger } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { useMediaQuery } from '~/hooks/useMediaQuery';
 import type { BundledTemplate } from '~/templates';
 
-import ClosedTemplate from './ClosedTemplate';
-import OpenTemplate from './OpenTemplate';
 import TemplateCard from './TemplateCard';
 import type { TemplateFeature } from './templateFeatures';
 import { templateHasFeature } from './templateHasFeature';
+import { useWallGrowth } from './useWallGrowth';
 import {
   cardBeside,
-  cardMode,
-  lowerCorner,
+  covers,
+  homeCell,
+  keepInView,
+  openBlock,
   placeCards,
   wallShape,
-  wallTracks,
+  type WallBlock,
   wideCards,
 } from './wallLayout';
-
-/** In seconds, between the entrances of neighbouring cards. */
-const ENTRANCE_STEP = 0.05;
 
 /** The `laptop` breakpoint, from which the wall fills the window. */
 const FILLS_WINDOW = '(min-width: 1280px)';
 
-/** A dialog, or the button of a menu or a list that is open. */
+/** The rows that an open card lies over, if its text fits in them. */
+const OPEN_ROWS = 2;
+
+/**
+ * A dialog, or the button of a menu or a list that is open. A dialog that has
+ * been closed is still in the page while it leaves.
+ */
 const OPEN_POPUP =
-  '[role="dialog"], [role="alertdialog"], [aria-haspopup][aria-expanded="true"]';
+  '[role="dialog"]:not([data-closed]), [role="alertdialog"]:not([data-closed]), [aria-haspopup][aria-expanded="true"]';
+
+/** Whether the open card needs more height for its text than `OPEN_ROWS`. */
+const needsWholeHeight = (wall: HTMLElement): boolean => {
+  const text = wall.querySelector<HTMLElement>('[data-open-text]:not([inert])');
+  const card = text?.closest('li');
+  if (!text || !card) return false;
+  const { height } = text.style;
+  text.style.height = 'max-content';
+  const needed = text.offsetHeight;
+  text.style.height = height;
+  const gap = Number.parseFloat(getComputedStyle(wall).rowGap) || 0;
+  return needed > OPEN_ROWS * card.offsetHeight + (OPEN_ROWS - 1) * gap;
+};
+
+/**
+ * Keeps the open card within the part of the wall that is in view, where the
+ * closed cards need more height than there is. Returns where the wall has to be
+ * scrolled to for that.
+ */
+const fitOpenCard = (
+  wall: HTMLElement,
+  block: Pick<WallBlock, 'row' | 'rows'>,
+) => {
+  const container = wall.parentElement;
+  const cell = wall.querySelector<HTMLElement>('li[data-open]');
+  if (!container || !cell) return undefined;
+  const gap = Number.parseFloat(getComputedStyle(wall).rowGap) || 0;
+  const { paddingTop, paddingBottom } = getComputedStyle(container);
+  const { cutTop, cutBottom, scrollTop } = keepInView(
+    {
+      top: block.row * (cell.offsetHeight + gap),
+      height: block.rows * (cell.offsetHeight + gap) - gap,
+    },
+    {
+      top: container.scrollTop,
+      height:
+        container.clientHeight -
+        Number.parseFloat(paddingTop) -
+        Number.parseFloat(paddingBottom),
+    },
+  );
+  wall.style.setProperty('--cut-top', `${cutTop}px`);
+  wall.style.setProperty('--cut-bottom', `${cutBottom}px`);
+  return scrollTop;
+};
+
+/** The seconds between the cards when the wall leaves. */
+const EXIT_STAGGER = 0.02;
 
 type TemplateWallProps = {
   templates: BundledTemplate[];
@@ -42,34 +100,117 @@ type TemplateWallProps = {
 };
 
 /**
- * All the bundled templates as cards. Opening one gives it most of the room;
- * from the `laptop` breakpoint the others stay beside it as slim cards, unless
- * the wall is too low for that (`low-wall`): then the open card covers it.
+ * All the bundled templates as cards. From the `laptop` breakpoint an open card
+ * lies over four cells of the wall, like a sheet of paper that is laid on it,
+ * and the cards that it covers leave until it is closed. In a smaller window it
+ * has a row of its own.
+ *
+ * The wall enters and leaves with a Motion element around it that uses the
+ * labels `hidden`, `visible` and `exit`. Without one it is there at once.
  */
 const TemplateWall = ({
   templates,
   feature,
   onUseTemplate,
 }: TemplateWallProps) => {
+  const wall = useRef<HTMLUListElement>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   // The card that was closed last, which takes the focus back.
   const [closedIndex, setClosedIndex] = useState<number | null>(null);
+  // Whether the open card takes the whole height of a wall that is too low.
+  const [wholeHeight, setWholeHeight] = useState(false);
+  // The card that was open when the wall was last drawn.
+  const shownIndex = useRef<number | null>(null);
+  const reduceMotion = usePrefersReducedMotion();
+  const { remember, grow } = useWallGrowth(wall);
 
   const open = (index: number) => {
+    remember();
     setOpenIndex(index);
     setClosedIndex(null);
   };
-  const close = () => {
+  const close = useCallback(() => {
+    remember();
     setClosedIndex(openIndex);
     setOpenIndex(null);
-  };
+  }, [openIndex, remember]);
 
   const rightToLeft = useDirection() === 'rtl';
   const fillsWindow = useMediaQuery(FILLS_WINDOW, true);
   const wide = wideCards(templates.length, openIndex);
-  const { columns, rows } = wallShape(templates.length);
-  const openColumn = openIndex === null ? null : openIndex % columns;
-  const openRow = openIndex === null ? null : Math.floor(openIndex / columns);
+  const shape = wallShape(templates.length);
+  const block =
+    openIndex === null
+      ? null
+      : openBlock(openIndex, shape, wholeHeight ? shape.rows : OPEN_ROWS);
+
+  // Before the browser draws a change: first how high the open card is, and
+  // then the way there from where it was. Not only when the open card changes,
+  // because its text also changes with the language.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- how much height the text needs does not depend on `wholeHeight`, so the state is set once at most
+  useLayoutEffect(() => {
+    if (!wall.current) return;
+    const needed = needsWholeHeight(wall.current);
+    if (openIndex !== null && needed !== wholeHeight) setWholeHeight(needed);
+    else {
+      // Only when a card opens, so that the wall can still be scrolled.
+      if (block && fillsWindow && openIndex !== shownIndex.current) {
+        const scrollTop = fitOpenCard(wall.current, block);
+        const container = wall.current.parentElement;
+        if (container && scrollTop !== undefined) {
+          container.scrollTop = scrollTop;
+        }
+      }
+      shownIndex.current = openIndex;
+      grow();
+    }
+  });
+
+  // The open card stays in view while the wall is scrolled behind it, and when
+  // the container changes its height.
+  const blockRow = block?.row;
+  const blockRows = block?.rows;
+  useLayoutEffect(() => {
+    const element = wall.current;
+    const container = element?.parentElement;
+    if (
+      !element ||
+      !container ||
+      !fillsWindow ||
+      blockRow === undefined ||
+      blockRows === undefined ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return undefined;
+    }
+    const fit = () => {
+      fitOpenCard(element, { row: blockRow, rows: blockRows });
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    observer.observe(element);
+    container.addEventListener('scroll', fit, { passive: true });
+    return () => {
+      observer.disconnect();
+      container.removeEventListener('scroll', fit);
+    };
+  }, [blockRow, blockRows, fillsWindow]);
+
+  useEffect(() => {
+    if (!wall.current || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (
+        entry?.target instanceof HTMLElement &&
+        entry.target.querySelector('[data-open-text]:not([inert])')
+      ) {
+        setWholeHeight(needsWholeHeight(entry.target));
+      }
+    });
+    observer.observe(wall.current);
+    return () => observer.disconnect();
+  }, []);
 
   // Escape closes the open card wherever the focus is on the page, unless an
   // open menu, list or dialog uses the key. That is asked before any of them
@@ -78,13 +219,12 @@ const TemplateWall = ({
     if (openIndex === null) return undefined;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || document.querySelector(OPEN_POPUP)) return;
-      setClosedIndex(openIndex);
-      setOpenIndex(null);
+      close();
     };
     document.addEventListener('keydown', onKeyDown, { capture: true });
     return () =>
       document.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [openIndex]);
+  }, [close, openIndex]);
 
   const handleArrowKeys = (event: KeyboardEvent<HTMLUListElement>) => {
     const { target, currentTarget } = event;
@@ -98,10 +238,10 @@ const TemplateWall = ({
     const cards = Array.from(currentTarget.children);
     const index = cards.findIndex((card) => card.contains(target));
     if (index === -1) return;
-    // A wall that fills the window has a place for each card, also while the
-    // open card covers it. In a smaller window it has two columns or one.
+    // On a wall that fills the window each card keeps its place, also while
+    // one is open. In a smaller window it has two columns or one.
     const drawnColumns = fillsWindow
-      ? columns
+      ? shape.columns
       : getComputedStyle(currentTarget).gridTemplateColumns.split(' ').length;
     const next = cardBeside({
       index,
@@ -117,67 +257,74 @@ const TemplateWall = ({
     event.preventDefault();
     if (next === undefined) return;
     if (openIndex === null || next === openIndex) {
-      // The button of a closed card, or the heading of the open one.
       cards[next]
-        ?.querySelector<HTMLElement>('button, [tabindex="-1"]')
+        ?.querySelector<HTMLElement>(
+          next === openIndex ? '[data-open-text] [tabindex="-1"]' : 'button',
+        )
         ?.focus();
     } else {
       open(next);
     }
   };
 
-  const layout: CSSProperties & Record<`--${string}`, string | number> = {
-    '--wall-columns': columns,
-    '--wall-grid-columns': wallTracks(columns, openColumn, '--slim-w'),
-    '--wall-grid-rows': wallTracks(rows, openRow, '--slim-h'),
+  const columns: CSSProperties & { '--wall-columns': string } = {
+    '--wall-columns': `repeat(${shape.columns}, minmax(0, 1fr))`,
+  };
+
+  /** From the first corner of the wall to the last. */
+  const inTurn = (step: number) => ({
+    transition: {
+      delayChildren: (index: number) => {
+        const { column, row } = homeCell(index, shape.columns);
+        return reduceMotion ? 0 : (column + row) * step;
+      },
+    },
+  });
+  const presence: Variants = {
+    hidden: {},
+    visible: inTurn(stagger.tight),
+    exit: inTurn(EXIT_STAGGER),
   };
 
   return (
-    // The margin and padding leave room for a card's shadow and its tilt.
+    // The margin and padding leave room for the shadows of the cards.
     <div className="laptop:@container-size/template-wall laptop:-m-4 laptop:min-h-0 laptop:flex-1 laptop:overflow-x-hidden laptop:overflow-y-auto laptop:p-4">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move between the buttons in the list, which Tab reaches too */}
-      <ul
+      <motion.ul
+        variants={presence}
+        ref={wall}
         aria-label="Protocol templates"
         lang="en"
         onKeyDown={handleArrowKeys}
-        style={layout}
-        className="paper-wall tablet-portrait:grid-cols-2 laptop:h-full laptop:grid-cols-(--wall-grid-columns) laptop:grid-rows-(--wall-grid-rows) relative grid grid-flow-dense grid-cols-1"
+        style={columns}
+        // Equal rows: an open card is measured in them.
+        className="paper-wall tablet-portrait:grid-cols-2 laptop:auto-rows-fr laptop:min-h-full laptop:grid-cols-(--wall-columns) relative isolate grid grid-flow-dense grid-cols-1"
       >
         {templates.map((template, index) => {
-          const matches =
-            feature === null ? null : templateHasFeature(template, feature);
+          const home = homeCell(index, shape.columns);
+          const isOpen = index === openIndex;
           return (
             <TemplateCard
               key={template.id}
               template={template}
-              mode={cardMode(index, openIndex, columns)}
-              matches={matches}
-              alone={index !== openIndex && wide.includes(index)}
-              corner={lowerCorner(index, { columns, rows })}
-              entranceDelay={
-                ((index % columns) + Math.floor(index / columns)) *
-                ENTRANCE_STEP
+              wall={shape}
+              home={home}
+              openOver={isOpen ? block : null}
+              covered={
+                fillsWindow && !isOpen && block !== null && covers(block, home)
               }
-            >
-              {index === openIndex ? (
-                <OpenTemplate
-                  template={template}
-                  matches={matches}
-                  onClose={close}
-                  onUse={() => onUseTemplate(template)}
-                />
-              ) : (
-                <ClosedTemplate
-                  template={template}
-                  matches={matches}
-                  onOpen={() => open(index)}
-                  closed={index === closedIndex}
-                />
-              )}
-            </TemplateCard>
+              matches={
+                feature === null ? null : templateHasFeature(template, feature)
+              }
+              alone={!isOpen && wide.includes(index)}
+              takesFocus={index === closedIndex}
+              onOpen={() => open(index)}
+              onClose={close}
+              onUse={() => onUseTemplate(template)}
+            />
           );
         })}
-      </ul>
+      </motion.ul>
     </div>
   );
 };

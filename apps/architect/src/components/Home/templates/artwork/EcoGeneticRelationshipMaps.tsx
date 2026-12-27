@@ -1,4 +1,4 @@
-import { Clip, Clipped, Disc, Enter, PaperLevel, Part, Sheet } from './paper';
+import { Clip, Clipped, Disc, Enter, PaperLevel, Sheet } from './paper';
 
 const SQUARE =
   'M466 379C481 379 496 379 514 379C534 380 552 380 569 380C568 397 566 415 564 435C563 453 563 469 562 484C545 482 527 480 506 479C492 478 479 478 468 478C468 463 469 446 469 427C468 409 467 393 466 379Z';
@@ -18,18 +18,16 @@ const EcoGeneticRelationshipMaps = () => (
     {/* the lines of the pedigree */}
     <PaperLevel z={0.1} lift={1}>
       <Enter from="below" delay={0.12}>
-        <Part className="laptop:group-data-[mode=corner]/card:scale-0 origin-[500px_330px]">
-          <Sheet
-            d="M440.2 210.1C457 209.8 475.5 209.6 496.2 209C517 208.4 535.4 207.5 552.2 206.9C552.1 202.9 551.9 197.7 551.8 193.8C535 194.2 516.5 194.5 495.8 195.2C475 195.9 456.6 196.9 439.8 197.7C439.9 201.4 440.1 206.4 440.2 210.1Z"
-            className="fill-(--cut-a)"
-            casts
-          />
-          <Sheet
-            d="M492.6 204.1C492.6 223 492.5 243.7 492.7 267.1C492.8 290.4 493.1 311.2 493.3 330.1C497.4 330 502.8 330 506.9 329.9C506.6 311 506.2 290.3 505.9 266.9C505.7 243.6 505.6 222.8 505.5 203.9C501.6 204 496.5 204 492.6 204.1Z"
-            className="fill-(--cut-a)"
-            casts
-          />
-        </Part>
+        <Sheet
+          d="M440.2 210.1C457 209.8 475.5 209.6 496.2 209C517 208.4 535.4 207.5 552.2 206.9C552.1 202.9 551.9 197.7 551.8 193.8C535 194.2 516.5 194.5 495.8 195.2C475 195.9 456.6 196.9 439.8 197.7C439.9 201.4 440.1 206.4 440.2 210.1Z"
+          className="fill-(--cut-a)"
+          casts
+        />
+        <Sheet
+          d="M492.6 204.1C492.6 223 492.5 243.7 492.7 267.1C492.8 290.4 493.1 311.2 493.3 330.1C497.4 330 502.8 330 506.9 329.9C506.6 311 506.2 290.3 505.9 266.9C505.7 243.6 505.6 222.8 505.5 203.9C501.6 204 496.5 204 492.6 204.1Z"
+          className="fill-(--cut-a)"
+          casts
+        />
         <Sheet
           d="M509.7 328.1C509.8 341.9 509.8 357.1 510 374.1C510.3 391.1 510.7 406.3 511 420.1C514.6 420 519.5 420 523.1 419.9C523 406.1 522.9 391 522.8 373.9C522.7 356.9 522.6 341.7 522.5 327.9C518.6 328 513.5 328 509.7 328.1Z"
           className="fill-(--cut-a)"
@@ -58,14 +56,12 @@ const EcoGeneticRelationshipMaps = () => (
         <path d="M517 330L600 330L600 500L514 500Z" />
       </Clip>
       <Enter from="below" delay={0.2}>
-        <Part className="laptop:group-data-[mode=corner]/card:scale-0 origin-[500px_330px]">
-          <Sheet
-            d="M395 165C410 164 425 161 443 161C457 160 469 162 480 163C481 176 482 190 482 205C483 220 483 234 484 246C472 247 459 249 445 250C427 252 411 253 397 254C397 241 397 228 396 213C396 195 396 179 395 165Z"
-            className="fill-(--cut-a)"
-            casts
-          />
-          <Disc x={553} y={202} r={45} className="fill-(--cut-b)" casts />
-        </Part>
+        <Sheet
+          d="M395 165C410 164 425 161 443 161C457 160 469 162 480 163C481 176 482 190 482 205C483 220 483 234 484 246C472 247 459 249 445 250C427 252 411 253 397 254C397 241 397 228 396 213C396 195 396 179 395 165Z"
+          className="fill-(--cut-a)"
+          casts
+        />
+        <Disc x={553} y={202} r={45} className="fill-(--cut-b)" casts />
         <Disc x={80} y={432} r={50} className="fill-(--cut-a)" casts />
         <Sheet d={SQUARE} className="fill-(--cut-a)" casts />
         <Clipped by="cut-square-half">

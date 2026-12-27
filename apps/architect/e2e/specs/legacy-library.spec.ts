@@ -207,9 +207,7 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   });
   await expect(libraryRow(architectPage, 'To Be Cleared')).toBeVisible();
 
-  await architectPage.getByRole('button', { name: 'Manage protocols' }).click();
   await architectPage
-    .getByRole('dialog', { name: 'Your protocols' })
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
   const dialog = architectPage.getByRole('dialog', {

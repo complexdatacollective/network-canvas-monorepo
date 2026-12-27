@@ -173,12 +173,3 @@ export const Enter = ({ from, delay = 0, children }: EnterProps) => {
     </g>
   );
 };
-
-/** Pieces that move when the card changes its proportions. */
-export const Part = ({
-  className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) => <g className={cx('paper-part', className)}>{children}</g>;

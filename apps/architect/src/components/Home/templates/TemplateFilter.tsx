@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useId } from 'react';
 
 import {
   defineMessages,
@@ -7,28 +8,21 @@ import {
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import Select from '@codaco/fresco-ui/form/fields/Select/Styled';
-import Surface from '@codaco/fresco-ui/layout/Surface';
-import Heading from '@codaco/fresco-ui/typography/Heading';
+import { popupPresence, reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { BundledTemplate } from '~/templates';
 
 import { TEMPLATE_FEATURES, type TemplateFeature } from './templateFeatures';
 import { templateHasFeature } from './templateHasFeature';
-import TemplateWall from './TemplateWall';
 
 const messages = defineMessages({
-  templates: {
-    id: 'architect.home.templates.title',
-    defaultMessage: 'Templates',
-    description:
-      'Heading on the start screen above the cards of the protocol templates that a researcher can start from.',
-  },
   matchingTemplates: {
     id: 'architect.home.templates.matchingTemplates',
     defaultMessage:
       '{matching, number} of {total, plural, one {# template} other {# templates}}',
     description:
-      'Badge beside the heading “Templates” on the start screen while the templates are filtered. matching is the number of templates that have the chosen feature; total is the number of all templates.',
+      'Badge beside the list “Filter by feature” on the start screen while the templates are filtered. matching is the number of templates that have the chosen feature; total is the number of all templates.',
   },
   filterByFeature: {
     id: 'architect.home.templates.filterByFeature',
@@ -95,93 +89,78 @@ const FEATURE_LABELS: Record<TemplateFeature, MessageDescriptor> = {
 /** The value of the option that removes the filter. */
 const ALL_FEATURES = 'all';
 
-type TemplatesPanelProps = {
+type TemplateFilterProps = {
   templates: BundledTemplate[];
-  onUseTemplate: (template: BundledTemplate) => void;
+  feature: TemplateFeature | null;
+  onFeatureChange: (feature: TemplateFeature | null) => void;
 };
 
-/** The bundled templates, in a container with a heading and a filter. */
-const TemplatesPanel = ({ templates, onUseTemplate }: TemplatesPanelProps) => {
+/** Chooses a feature, and counts the templates that have it. */
+const TemplateFilter = ({
+  templates,
+  feature,
+  onFeatureChange,
+}: TemplateFilterProps) => {
   const intl = useAppIntl();
-  const headingId = useId();
-  const filterId = useId();
-  const [feature, setFeature] = useState<TemplateFeature | null>(null);
-  const matching =
-    feature === null
-      ? null
-      : templates.filter((template) => templateHasFeature(template, feature))
-          .length;
+  const labelId = useId();
+  const reduceMotion = usePrefersReducedMotion() ?? false;
 
   return (
-    <Surface
-      as="section"
-      aria-labelledby={headingId}
-      spacing="none"
-      noContainer
-      className="laptop:h-full flex flex-col gap-4 p-4"
-    >
-      <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-2.5 ps-2.5 pe-0.5">
-        <div className="flex items-center gap-3">
-          <Heading
-            id={headingId}
-            level="h3"
-            // oxlint-disable-next-line jsx-a11y/heading-has-content -- Heading renders its children into this element
-            render={<h2 />}
-            margin="none"
-          >
-            {intl.formatMessage(messages.templates)}
-          </Heading>
-          <span aria-live="polite">
-            {matching !== null && (
+    <div className="flex flex-wrap items-center gap-y-1">
+      <span aria-live="polite">
+        <AnimatePresence initial={false}>
+          {feature !== null && (
+            <motion.span
+              key="count"
+              {...popupPresence}
+              transition={reduced(springs.pop, reduceMotion)}
+              className="me-3 inline-block"
+            >
               <Badge color="platinum">
                 {intl.formatMessage(messages.matchingTemplates, {
-                  matching,
+                  matching: templates.filter((template) =>
+                    templateHasFeature(template, feature),
+                  ).length,
                   total: templates.length,
                 })}
               </Badge>
-            )}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Paragraph
-            id={filterId}
-            intent="smallText"
-            margin="none"
-            render={<span />}
-          >
-            {intl.formatMessage(messages.filterByFeature)}
-          </Paragraph>
-          <div className="w-52">
-            <Select
-              size="sm"
-              aria-labelledby={filterId}
-              value={feature ?? ALL_FEATURES}
-              onChange={(value) =>
-                setFeature(
-                  TEMPLATE_FEATURES.find((option) => option === value) ?? null,
-                )
-              }
-              options={[
-                {
-                  value: ALL_FEATURES,
-                  label: intl.formatMessage(messages.allFeatures),
-                },
-                ...TEMPLATE_FEATURES.map((option) => ({
-                  value: option,
-                  label: intl.formatMessage(FEATURE_LABELS[option]),
-                })),
-              ]}
-            />
-          </div>
-        </div>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
+      <Paragraph
+        id={labelId}
+        intent="smallText"
+        margin="none"
+        render={<span />}
+        className="me-3"
+      >
+        {intl.formatMessage(messages.filterByFeature)}
+      </Paragraph>
+      <div className="w-52">
+        <Select
+          size="sm"
+          aria-labelledby={labelId}
+          value={feature ?? ALL_FEATURES}
+          onChange={(value) =>
+            onFeatureChange(
+              TEMPLATE_FEATURES.find((option) => option === value) ?? null,
+            )
+          }
+          options={[
+            {
+              value: ALL_FEATURES,
+              label: intl.formatMessage(messages.allFeatures),
+            },
+            ...TEMPLATE_FEATURES.map((option) => ({
+              value: option,
+              label: intl.formatMessage(FEATURE_LABELS[option]),
+            })),
+          ]}
+        />
       </div>
-      <TemplateWall
-        templates={templates}
-        feature={feature}
-        onUseTemplate={onUseTemplate}
-      />
-    </Surface>
+    </div>
   );
 };
 
-export default TemplatesPanel;
+export default TemplateFilter;

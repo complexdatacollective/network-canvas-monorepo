@@ -7,6 +7,8 @@ import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { clearAllStorage } from '~/utils/assetDB';
 import { reportError } from '~/utils/reportError';
 
+import type { ResolveFocus } from '../useLeaving';
+
 const messages = defineMessages({
   removeAllData: {
     id: 'architect.home.libraryPanel.removeAllData',
@@ -47,42 +49,49 @@ const messages = defineMessages({
  */
 export const useClearLibrary = () => {
   const { openDialog } = useDialog();
-  return useCallback(async () => {
-    const confirmed = await openDialog({
-      type: 'choice',
-      intent: 'destructive',
-      title: createElement(AppMessage, { message: messages.removeAllData }),
-      description: createElement(AppMessage, {
-        message: messages.clearAllKeepsSchema8Protocols,
-      }),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: messages.removeAll }),
-          value: true,
-        },
-        cancel: {
-          label: createElement(AppMessage, { message: commonMessages.cancel }),
-          value: false,
-        },
-      },
-    });
-    if (!confirmed) {
-      return;
-    }
-    try {
-      await clearAllStorage();
-    } catch (error) {
-      reportError(error);
-      void openDialog({
-        type: 'acknowledge',
+  return useCallback(
+    async (finalFocus: ResolveFocus) => {
+      const confirmed = await openDialog({
+        type: 'choice',
         intent: 'destructive',
-        title: createElement(AppMessage, {
-          message: messages.couldNotRemoveData,
-        }),
+        title: createElement(AppMessage, { message: messages.removeAllData }),
         description: createElement(AppMessage, {
-          message: messages.architectSStoredDataCouldNotBe,
+          message: messages.clearAllKeepsSchema8Protocols,
         }),
+        actions: {
+          primary: {
+            label: createElement(AppMessage, { message: messages.removeAll }),
+            value: true,
+          },
+          cancel: {
+            label: createElement(AppMessage, {
+              message: commonMessages.cancel,
+            }),
+            value: false,
+          },
+        },
+        finalFocus,
       });
-    }
-  }, [openDialog]);
+      if (!confirmed) {
+        return;
+      }
+      try {
+        await clearAllStorage();
+      } catch (error) {
+        reportError(error);
+        void openDialog({
+          type: 'acknowledge',
+          intent: 'destructive',
+          title: createElement(AppMessage, {
+            message: messages.couldNotRemoveData,
+          }),
+          description: createElement(AppMessage, {
+            message: messages.architectSStoredDataCouldNotBe,
+          }),
+          finalFocus,
+        });
+      }
+    },
+    [openDialog],
+  );
 };

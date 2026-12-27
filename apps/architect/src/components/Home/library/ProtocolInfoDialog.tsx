@@ -9,8 +9,8 @@ import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import Table from '@codaco/protocol-builder/resourcesPage/Table';
 
+import type { ResolveFocus } from '../useLeaving';
 import { formatTimestamp } from './formatTimestamp';
-import type { ResolveFocus } from './ProtocolRow';
 
 const messages = defineMessages({
   property: {

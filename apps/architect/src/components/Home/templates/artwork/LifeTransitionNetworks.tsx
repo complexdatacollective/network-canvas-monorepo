@@ -1,4 +1,4 @@
-import { Disc, Enter, PaperLevel, Part, Sheet } from './paper';
+import { Disc, Enter, PaperLevel, Sheet } from './paper';
 
 /** The sheet of the time before is torn and folded back, and the sheet of the time after lies under it. */
 const LifeTransitionNetworks = () => (
@@ -6,12 +6,10 @@ const LifeTransitionNetworks = () => (
     {/* the hills at the back */}
     <PaperLevel z={-0.35} lift={0}>
       <Enter from="horizon">
-        <Part className="laptop:group-data-[mode=band]/card:translate-y-[180px]">
-          <Sheet
-            d="M-2600 340C-2470 294 -2330 372 -2180 334C-2040 298 -1920 368 -1770 338C-1630 310 -1520 372 -1380 346C-1250 322 -1046 321 -1000 328C-954 335 -903 355 -846 351C-782 347 -743 310 -680 306C-613 302 -567 334 -499 330C-438 327 -401 290 -340 286C-268 281 -218 311 -147 305C-77 300 -35 261 35 256C106 251 156 284 227 279C294 275 335 236 402 231C462 227 503 259 564 256C631 253 674 220 742 215C806 211 863 227 914 232C928 403 946 630 960 800C372 800 -412 800 -1000 800C-1530 800 -2070 800 -2600 800C-2600 690 -2600 560 -2600 340Z"
-            className="fill-(--cut-d)"
-          />
-        </Part>
+        <Sheet
+          d="M-2600 340C-2470 294 -2330 372 -2180 334C-2040 298 -1920 368 -1770 338C-1630 310 -1520 372 -1380 346C-1250 322 -1046 321 -1000 328C-954 335 -903 355 -846 351C-782 347 -743 310 -680 306C-613 302 -567 334 -499 330C-438 327 -401 290 -340 286C-268 281 -218 311 -147 305C-77 300 -35 261 35 256C106 251 156 284 227 279C294 275 335 236 402 231C462 227 503 259 564 256C631 253 674 220 742 215C806 211 863 227 914 232C928 403 946 630 960 800C372 800 -412 800 -1000 800C-1530 800 -2070 800 -2600 800C-2600 690 -2600 560 -2600 340Z"
+          className="fill-(--cut-d)"
+        />
       </Enter>
     </PaperLevel>
     {/* the time after */}

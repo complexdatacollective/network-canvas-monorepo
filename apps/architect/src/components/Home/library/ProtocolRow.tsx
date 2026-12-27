@@ -12,6 +12,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
+  useCallback,
   useRef,
   useState,
 } from 'react';
@@ -32,6 +33,8 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '~/utils/cva';
 import { reportError } from '~/utils/reportError';
+
+import { captureFocus, type ResolveFocus, useLeaving } from '../useLeaving';
 
 const messages = defineMessages({
   open: {
@@ -54,19 +57,6 @@ const messages = defineMessages({
   },
 });
 
-/**
- * Where focus belongs once a row action's dialog closes.
- *
- * Resolved lazily, at focus-return, rather than captured as a single element:
- * which control still exists depends on what the action did. Cancelling a
- * delete, or closing the info dialog, leaves the row's Actions button exactly
- * where it was; confirming the delete removes the row and that button with it.
- * The enclosing list is the next choice because it outlives its items and is
- * itself focusable, so the researcher lands back in the list they were working
- * in. When the last item goes, the list goes too, and the page's heading is
- * what remains.
- */
-export type ResolveFocus = () => HTMLElement | null;
 export type RowMenuAction = {
   label: string;
   onSelect: (resolveFocus: ResolveFocus) => void;
@@ -94,17 +84,6 @@ type ProtocolRowProps = ProtocolRowFields & {
   itemProps: ItemProps;
   /** Whether a line separates the row from the one above it. */
   divided?: boolean;
-  showDescription?: boolean;
-};
-
-// Read while the row is still mounted: after a confirmed delete neither the
-// row nor its button is in the document, and `closest` would have nothing to
-// walk up from.
-const captureFocus = (origin: HTMLElement | null): ResolveFocus => {
-  const list = origin?.closest<HTMLElement>('[role="grid"]') ?? null;
-  return () =>
-    [origin, list].find((element) => element?.isConnected) ??
-    document.querySelector<HTMLElement>('[data-route-focus-target]');
 };
 
 /** One saved protocol: opens on a click or Enter, with its actions in a menu. */
@@ -115,7 +94,6 @@ const ProtocolRow = ({
   meta,
   badges,
   divided = false,
-  showDescription = false,
   downloading = false,
   onOpen,
   openItem,
@@ -126,6 +104,16 @@ const ProtocolRow = ({
 }: ProtocolRowProps) => {
   const intl = useAppIntl();
   const [menuOpen, setMenuOpen] = useState(false);
+  const row = useRef<HTMLElement>(null);
+  const leaving = useLeaving(row);
+  const { ref: itemRef } = itemProps;
+  const setRow = useCallback(
+    (element: HTMLElement | null) => {
+      row.current = element;
+      itemRef(element);
+    },
+    [itemRef],
+  );
   const triggerRef = useRef<HTMLButtonElement>(null);
   // True while the pointer is held down on the Actions button.
   const pressingTrigger = useRef(false);
@@ -186,11 +174,13 @@ const ProtocolRow = ({
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- itemProps carries Collection's gridcell role and roving tabIndex, which the rule cannot see through the spread.
     <div
       {...itemProps}
+      {...leaving}
+      ref={setRow}
       onFocus={handleFocus}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       className={cx(
-        'focusable short:py-0.5 flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start hover:bg-current/8 data-focused:bg-current/8',
+        'focusable short:py-1.5 flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2.5 text-start hover:bg-current/8 data-focused:bg-current/8',
         divided &&
           'relative before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-current/15',
       )}
@@ -234,10 +224,10 @@ const ProtocolRow = ({
           </Paragraph>
         )}
 
-        {showDescription && description && (
+        {description && (
           <span
             dir="auto"
-            className="text-match-parent line-clamp-3 text-sm text-current/70"
+            className="text-match-parent line-clamp-2 text-sm text-current/70"
           >
             {description}
           </span>

@@ -112,23 +112,14 @@ test('closing See more info returns focus to the row Actions button', async ({
   }).toPass();
 });
 
-test('closing the list of all protocols, and the dialog on top of it, restores their exact trigger', async ({
+test('closing a dialog of the start screen restores its exact trigger', async ({
   architectPage,
   seed,
 }) => {
   await seedOneProtocol(seed, 'Dialog Study');
   await architectPage.goto('/');
 
-  const manage = architectPage.getByRole('button', {
-    name: 'Manage protocols',
-  });
-  const allProtocols = architectPage.getByRole('dialog', {
-    name: 'Your protocols',
-  });
-  await manage.click();
-  await expect(allProtocols).toBeVisible();
-
-  const clearAll = allProtocols.getByRole('button', {
+  const clearAll = architectPage.getByRole('button', {
     name: 'Clear all locally saved protocols',
   });
   const clearAllDialog = architectPage.getByRole('dialog', {
@@ -137,12 +128,9 @@ test('closing the list of all protocols, and the dialog on top of it, restores t
   await clearAll.click();
   await expect(clearAllDialog).toBeVisible();
   await clearAllDialog.getByTestId('dialog-cancel').click();
-  await expect(clearAllDialog).toBeHidden();
+  await expect(clearAllDialog).toHaveCount(0);
   await expect(clearAll).toBeFocused();
-
-  await architectPage.keyboard.press('Escape');
-  await expect(allProtocols).toBeHidden();
-  await expect(manage).toBeFocused();
+  await expect(architectPage.getByText('Dialog Study')).toBeVisible();
 
   // "Every Home dialog restores its exact trigger" includes the ones that are
   // not row actions at all.

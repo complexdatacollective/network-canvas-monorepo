@@ -1,9 +1,6 @@
 /** The most cards that a row of the wall has, at any width. */
 const MAX_COLUMNS = 3;
 
-/** How a card is drawn while a template is open. */
-export type CardMode = 'open' | 'band' | 'tall' | 'corner';
-
 /** The columns and rows of a wall of `count` cards that fills its container. */
 export const wallShape = (count: number): { columns: number; rows: number } => {
   const columns = Math.min(
@@ -13,52 +10,95 @@ export const wallShape = (count: number): { columns: number; rows: number } => {
   return { columns, rows: Math.max(1, Math.ceil(count / columns)) };
 };
 
+/** A rectangle of the wall's cells: its first cell and its size. */
+export type WallBlock = {
+  column: number;
+  row: number;
+  columns: number;
+  rows: number;
+};
+
+/** The first of the `size` tracks that a card in `track` of `count` grows over. */
+const growTowardsMiddle = (track: number, count: number, size: number) => {
+  const inFirstHalf = track * 2 <= count - 1;
+  const first = inFirstHalf ? track : track - size + 1;
+  return Math.max(0, Math.min(first, count - size));
+};
+
 /**
- * One axis of the wall as a `grid-template` list. The open track takes what
- * the slim ones leave. A track can grow for text that needs more room, which
- * the other tracks give up; if they cannot, the wall scrolls.
- *
- * Every list for one wall has the same tracks in the same units, because the
- * browser can animate only between such lists.
+ * The cells that a card lies over while it is open: two columns and `rows`
+ * rows, its own cell among them. It grows from its cell towards the middle of
+ * the wall, and a card in the middle grows downwards and to the end.
  */
-export const wallTracks = (
-  tracks: number,
-  openTrack: number | null,
-  slimSize: '--slim-w' | '--slim-h',
-): string => {
-  const gaps = `${tracks - 1} * var(--wall-gap)`;
-  const minimum = slimSize === '--slim-h' ? 'min-content' : '0px';
-  return Array.from({ length: tracks }, (_, track) => {
-    const size =
-      openTrack === null
-        ? `(100% - ${gaps}) / ${tracks}`
-        : track === openTrack
-          ? `100% - ${tracks - 1} * var(${slimSize}) - ${gaps}`
-          : `0% + var(${slimSize})`;
-    return `minmax(${minimum}, calc(${size}))`;
-  }).join(' ');
+export const openBlock = (
+  index: number,
+  wall: { columns: number; rows: number },
+  rows: number,
+): WallBlock => {
+  const block = {
+    columns: Math.min(2, wall.columns),
+    rows: Math.min(rows, wall.rows),
+  };
+  return {
+    ...block,
+    column: growTowardsMiddle(
+      index % wall.columns,
+      wall.columns,
+      block.columns,
+    ),
+    row: growTowardsMiddle(
+      Math.floor(index / wall.columns),
+      wall.rows,
+      block.rows,
+    ),
+  };
 };
 
-/** How the card at `index` is drawn while the card at `open` is open. */
-export const cardMode = (
-  index: number,
-  open: number | null,
-  columns: number,
-): CardMode | undefined => {
-  if (open === null) return undefined;
-  if (index === open) return 'open';
-  if (index % columns === open % columns) return 'band';
-  if (Math.floor(index / columns) === Math.floor(open / columns)) return 'tall';
-  return 'corner';
+/** The cell of the card at `index`. */
+export const homeCell = (index: number, columns: number): WallBlock => ({
+  column: index % columns,
+  row: Math.floor(index / columns),
+  columns: 1,
+  rows: 1,
+});
+
+/** Whether a block lies over a cell. */
+export const covers = (block: WallBlock, cell: WallBlock): boolean =>
+  cell.column >= block.column &&
+  cell.column < block.column + block.columns &&
+  cell.row >= block.row &&
+  cell.row < block.row + block.rows;
+
+/**
+ * How an open card is kept in view on a wall that is higher than its container.
+ * A card that is higher than what is in view is cut at its top and bottom, so
+ * that it fills the view exactly. A lower one keeps its height, and `scrollTop`
+ * is the nearest place of the wall in which all of it is in view.
+ */
+export const keepInView = (
+  card: { top: number; height: number },
+  view: { top: number; height: number },
+): { cutTop: number; cutBottom: number; scrollTop: number } => {
+  const excess = card.height - view.height;
+  const scrollTop = Math.max(
+    card.top + Math.min(0, excess),
+    Math.min(view.top, card.top + Math.max(0, excess)),
+  );
+  if (excess <= 0) return { cutTop: 0, cutBottom: 0, scrollTop };
+  const cutTop = scrollTop - card.top;
+  return { cutTop, cutBottom: excess - cutTop, scrollTop };
 };
 
-/** Which of the wall's two lower corners the card at `index` is in. */
-export const lowerCorner = (
-  index: number,
-  { columns, rows }: { columns: number; rows: number },
-): 'start' | 'end' | undefined => {
-  if (index === columns * rows - 1 && columns > 1) return 'end';
-  return index === columns * (rows - 1) ? 'start' : undefined;
+/** Which of the wall's two lower corners a block is in. */
+export const lowerCorners = (
+  block: WallBlock,
+  wall: { columns: number; rows: number },
+): { start: boolean; end: boolean } => {
+  const isLowest = block.row + block.rows === wall.rows;
+  return {
+    start: isLowest && block.column === 0,
+    end: isLowest && block.column + block.columns === wall.columns,
+  };
 };
 
 /** Where a card is drawn: its first column, its row, and how many columns. */

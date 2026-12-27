@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import {
   cardBeside,
-  cardMode,
-  lowerCorner,
+  covers,
+  homeCell,
+  lowerCorners,
+  openBlock,
   placeCards,
   wallShape,
-  wallTracks,
   wideCards,
+  keepInView,
 } from '../wallLayout';
 
 describe('wallShape', () => {
@@ -23,34 +25,84 @@ describe('wallShape', () => {
   });
 });
 
-describe('wallTracks', () => {
-  it('has as many tracks with an open card as without, so that the change can be animated', () => {
-    const tracks = (open: number | null) =>
-      wallTracks(3, open, '--slim-w').match(/minmax\(/g);
-    expect(tracks(null)).toHaveLength(3);
-    expect(tracks(1)).toHaveLength(3);
+/** The cells that the card at `index` lies over while it is open. */
+const cellsUnder = (count: number, index: number, rows = 2) => {
+  const wall = wallShape(count);
+  const block = openBlock(index, wall, rows);
+  return Array.from({ length: wall.columns * wall.rows }, (_, cell) => cell)
+    .filter((cell) => covers(block, homeCell(cell, wall.columns)))
+    .join(' ');
+};
+
+describe('openBlock', () => {
+  it.each([
+    [0, '0 1 3 4'],
+    [1, '1 2 4 5'],
+    [2, '1 2 4 5'],
+    [3, '3 4 6 7'],
+    [4, '4 5 7 8'],
+    [5, '4 5 7 8'],
+    [6, '3 4 6 7'],
+    [7, '4 5 7 8'],
+    [8, '4 5 7 8'],
+  ])('lays card %i of nine over the cells %s', (index, cells) => {
+    expect(cellsUnder(9, index)).toBe(cells);
+  });
+
+  it.each([
+    [1, ['0']],
+    [2, ['0 1', '0 1']],
+    [3, ['0 1 2 3', '0 1 2 3', '0 1 2 3']],
+    [5, ['0 1 3 4', '1 2 4 5', '1 2 4 5', '0 1 3 4', '1 2 4 5']],
+  ])('stays on a wall of %i cards', (count, blocks) => {
+    expect(blocks).toHaveLength(count);
+    expect(blocks.map((_, index) => cellsUnder(count, index))).toEqual(blocks);
+  });
+
+  it('grows towards the middle of four rows', () => {
+    expect([0, 3, 6, 9].map((index) => cellsUnder(10, index))).toEqual([
+      '0 1 3 4',
+      '3 4 6 7',
+      '3 4 6 7',
+      '6 7 9 10',
+    ]);
+  });
+
+  it('takes the whole height of two columns when it is given all the rows', () => {
+    expect(cellsUnder(9, 0, 3)).toBe('0 1 3 4 6 7');
+    expect(cellsUnder(9, 5, 3)).toBe('1 2 4 5 7 8');
+  });
+
+  it('always lies over the card’s own cell', () => {
+    for (let count = 1; count <= 12; count += 1) {
+      for (let index = 0; index < count; index += 1) {
+        expect(cellsUnder(count, index).split(' ')).toContain(String(index));
+      }
+    }
   });
 });
 
-describe('cardMode', () => {
-  it('makes the other cards slim along the open card’s row and column', () => {
-    const row = (cards: number[]) =>
-      cards.map((card) => cardMode(card, 4, 3)).join(' ');
-    expect(row([0, 1, 2])).toBe('corner band corner');
-    expect(row([3, 4, 5])).toBe('tall open tall');
-    expect(row([6, 7, 8])).toBe('corner band corner');
-    expect(cardMode(4, null, 3)).toBeUndefined();
-  });
-});
+describe('lowerCorners', () => {
+  const corners = (count: number, index: number) =>
+    lowerCorners(homeCell(index, wallShape(count).columns), wallShape(count));
 
-describe('lowerCorner', () => {
   it('finds the corners of a full wall, and leaves a gap without one', () => {
-    const corners = (count: number) =>
-      Array.from({ length: count }, (_, card) =>
-        lowerCorner(card, wallShape(count)),
-      );
-    expect(corners(9).slice(6)).toEqual(['start', undefined, 'end']);
-    expect(corners(5).slice(3)).toEqual(['start', undefined]);
+    expect([5, 6, 7, 8].map((index) => corners(9, index))).toEqual([
+      { start: false, end: false },
+      { start: true, end: false },
+      { start: false, end: false },
+      { start: false, end: true },
+    ]);
+    expect(corners(5, 4)).toEqual({ start: false, end: false });
+  });
+
+  it('finds the corners that an open card reaches', () => {
+    const wall = wallShape(9);
+    const open = (index: number) =>
+      lowerCorners(openBlock(index, wall, 2), wall);
+    expect(open(0)).toEqual({ start: false, end: false });
+    expect(open(3)).toEqual({ start: true, end: false });
+    expect(open(4)).toEqual({ start: false, end: true });
   });
 });
 
@@ -177,4 +229,46 @@ describe('cardBeside', () => {
       }
     },
   );
+});
+
+describe('keepInView', () => {
+  /** Where the card is drawn, after the wall has been scrolled. */
+  const drawnInView = (
+    card: { top: number; height: number },
+    view: { top: number; height: number },
+  ) => {
+    const { cutTop, cutBottom, scrollTop } = keepInView(card, view);
+    return {
+      top: card.top + cutTop - scrollTop,
+      height: card.height - cutTop - cutBottom,
+      scrollTop,
+    };
+  };
+
+  it.each([0, 20, 51])(
+    'fills the view with a card that is too high, scrolled by %i',
+    (top) => {
+      expect(
+        drawnInView({ top: 0, height: 416 }, { top, height: 365 }),
+      ).toEqual({
+        top: 0,
+        height: 365,
+        scrollTop: top,
+      });
+    },
+  );
+
+  it.each([
+    { name: 'above', top: 144, from: 200, to: 144, at: 0 },
+    { name: 'below', top: 144, from: 0, to: 44, at: 100 },
+    { name: 'in', top: 144, from: 100, to: 100, at: 44 },
+  ])('shows all of a card that is $name the view', ({ top, from, to, at }) => {
+    expect(
+      drawnInView({ top, height: 272 }, { top: from, height: 372 }),
+    ).toEqual({
+      top: at,
+      height: 272,
+      scrollTop: to,
+    });
+  });
 });

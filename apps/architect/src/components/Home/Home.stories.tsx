@@ -3,7 +3,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { Provider } from 'react-redux';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
@@ -72,26 +72,46 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A researcher who has not saved a protocol yet. */
+/** A researcher who has not saved a protocol yet starts at the templates. */
 export const FirstVisit: Story = {
-  play: async () => {
-    await screen.findByRole('heading', {
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', {
       name: 'Design your network interview',
     });
+    await expect(
+      canvas.getByRole('tab', { name: 'Templates', selected: true }),
+    ).toBeVisible();
+    await canvas.findByRole('list', { name: 'Protocol templates' });
   },
 };
 
-/** A researcher who has more protocols than the panel lists. */
+/** A researcher who has saved protocols starts at the list of them. */
 export const Returning: Story = {
   beforeEach: async () => {
     await saveProtocols(PROTOCOL_NAMES.length);
     return () => saveProtocols(0);
   },
-  play: async () => {
-    await screen.findByRole('heading', { name: 'Welcome back' });
-    await expect(
-      screen.getByRole('button', { name: 'See all 5 protocols' }),
-    ).toBeVisible();
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: 'Welcome back' });
+    const list = await canvas.findByRole('grid', { name: 'Your protocols' });
+    await expect(within(list).getAllByRole('gridcell')).toHaveLength(
+      PROTOCOL_NAMES.length,
+    );
+  },
+};
+
+/** The tab “Your protocols” before there are any. */
+export const NoProtocols: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole('tab', { name: 'Your protocols' }),
+    );
+    await canvas.findByText('You have no saved protocols yet');
+    await waitFor(() =>
+      expect(
+        canvas.queryByRole('list', { name: 'Protocol templates' }),
+      ).not.toBeInTheDocument(),
+    );
   },
 };
 
