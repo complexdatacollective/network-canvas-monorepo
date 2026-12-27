@@ -19,22 +19,28 @@ const STORED: OptionValue[] = [
 ];
 
 const WORDS = [
-  { value: 'feminine', label: 'Feminine words' },
-  { value: 'masculine', label: 'Masculine words' },
-  { value: 'neutral', label: 'Neutral words' },
+  { value: 'feminine', label: 'Feminine words (mother, sister)' },
+  { value: 'masculine', label: 'Masculine words (father, brother)' },
+  { value: 'neutral', label: 'Neutral words (parent, sibling)' },
+  {
+    value: 'unknown',
+    label:
+      'Not known (neutral words; biological mother or father for a biological parent)',
+  },
 ];
 
 /** The list in a box of a given width, which is what its rows are laid out by. */
 function OptionList({
   width,
   withChoice = false,
-}: Readonly<{ width: string; withChoice?: boolean }>) {
+  chosen = 'neutral',
+}: Readonly<{ width: string; withChoice?: boolean; chosen?: string }>) {
   const [options, setOptions] = useState(STORED);
   const [words, setWords] = useState<Record<string, string>>({});
   const rowChoice: OptionsRowChoice = {
     label: 'Kinship words',
     choices: WORDS,
-    chosenFor: ({ id }) => words[id ?? ''] ?? 'neutral',
+    chosenFor: ({ id }) => words[id ?? ''] ?? chosen,
     choose: ({ id }, choice) =>
       setWords((current) => ({ ...current, [id ?? '']: choice })),
   };
@@ -218,6 +224,34 @@ export const TwoLinesWithAChoice: Story = {
     await expect(
       Math.abs(boxOf(label).right - boxOf(choice).right),
     ).toBeLessThan(2);
+  },
+};
+
+/**
+ * The menu shows a long answer in full at every width, from a phone to the
+ * widest dialog, on as many lines as it needs.
+ */
+export const LongChoiceInFullAtEveryWidth: Story = {
+  args: {
+    children: <OptionList width="18rem" withChoice chosen="unknown" />,
+  },
+  play: async ({ canvasElement }) => {
+    await openRow(canvasElement, true);
+    const menu = within(canvasElement).getByRole('combobox', {
+      name: 'Kinship words',
+    });
+    const answer = within(menu).getByText(/^Not known/);
+    for (let width = 18; width <= 60; width += 1) {
+      await resizeList(canvasElement, `${width}rem`);
+      const text = document.createRange();
+      text.selectNodeContents(answer);
+      const drawn = text.getBoundingClientRect();
+      const room = boxOf(menu);
+      await expect(getComputedStyle(answer).textOverflow).toBe('clip');
+      await expect(answer.scrollWidth).toBeLessThanOrEqual(answer.clientWidth);
+      await expect(drawn.top).toBeGreaterThanOrEqual(room.top);
+      await expect(drawn.bottom).toBeLessThanOrEqual(room.bottom);
+    }
   },
 };
 
