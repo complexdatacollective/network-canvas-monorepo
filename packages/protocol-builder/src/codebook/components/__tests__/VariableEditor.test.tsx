@@ -22,6 +22,7 @@ import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../../protocol-context.ts';
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import {
   MINTED_ID,
   MINTED_OPTION_ID,
@@ -493,8 +494,8 @@ describe('VariableEditor', () => {
       expect(optionRow(1)).toHaveTextContent('Feminine');
       expect(optionRow(2)).toHaveTextContent('Masculine');
       await user.click(screen.getByRole('button', { name: 'Edit option 1' }));
-      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveValue(
-        'feminine',
+      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveTextContent(
+        'Feminine',
       );
     });
 
@@ -523,9 +524,10 @@ describe('VariableEditor', () => {
       openWithChoice(submitting(), vi.fn());
 
       await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
-      await user.selectOptions(
+      await chooseSelectOption(
+        user,
         screen.getByRole('combobox', { name: 'Words' }),
-        'neutral',
+        'Neutral',
       );
       expect(
         screen.getByRole('button', { name: 'Save attribute' }),
@@ -549,9 +551,10 @@ describe('VariableEditor', () => {
       const save = screen.getByRole('button', { name: 'Save attribute' });
       expect(save).toBeDisabled();
       await user.click(screen.getByRole('button', { name: 'Edit option 2' }));
-      await user.selectOptions(
+      await chooseSelectOption(
+        user,
         screen.getByRole('combobox', { name: 'Words' }),
-        'neutral',
+        'Neutral',
       );
       expect(save).toBeEnabled();
       await user.click(save);
@@ -577,8 +580,8 @@ describe('VariableEditor', () => {
       await user.click(
         screen.getByRole('button', { name: 'Create new option' }),
       );
-      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveValue(
-        'neutral',
+      expect(screen.getByRole('combobox', { name: 'Words' })).toHaveTextContent(
+        'Neutral',
       );
       await user.type(
         screen.getByRole('textbox', { name: 'Label' }),

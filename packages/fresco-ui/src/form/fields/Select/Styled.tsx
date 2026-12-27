@@ -35,6 +35,14 @@ import {
   selectWrapperVariants,
 } from './shared';
 
+/** The height of each size (`heightVariants`), as the least height. */
+const minHeightClass = {
+  sm: 'min-h-10',
+  md: 'min-h-12',
+  lg: 'min-h-16',
+  xl: 'min-h-20',
+} as const;
+
 type SelectProps = FieldValueProps<string | number> &
   InjectedFieldProps & {
     'placeholder'?: string;
@@ -45,6 +53,11 @@ type SelectProps = FieldValueProps<string | number> &
      */
     'options': SelectOptionOrGroup[];
     'className'?: string;
+    /**
+     * Shows a chosen label that is wider than the trigger in full, on as many
+     * lines as it needs, instead of cutting it off.
+     */
+    'wrapsValue'?: boolean;
     /** Names the trigger as where a refused save sends focus (`focusFirstError`). */
     'data-field-focus-target'?: string;
   } & Omit<
@@ -65,6 +78,7 @@ function SelectField(props: SelectProps) {
     placeholder,
     size,
     className,
+    wrapsValue = false,
     onChange,
     value,
     id,
@@ -206,11 +220,21 @@ function SelectField(props: SelectProps) {
         data-field-focus-target={focusTarget}
         className={selectWrapperVariants({
           size,
-          className: cx('w-full', className),
+          className: cx(
+            'w-full',
+            wrapsValue && 'h-auto py-2 text-wrap',
+            wrapsValue && minHeightClass[size ?? 'md'],
+            className,
+          ),
           state: getInputState(props),
         })}
       >
-        <Select.Value className="min-w-0 flex-1 truncate text-start">
+        <Select.Value
+          className={cx(
+            'min-w-0 flex-1 text-start',
+            wrapsValue ? 'leading-snug wrap-break-word' : 'truncate',
+          )}
+        >
           {(currentValue: string | number | null) => {
             if (
               currentValue === null ||
@@ -247,7 +271,9 @@ function SelectField(props: SelectProps) {
                 {option.glyph !== undefined && (
                   <OptionGlyph>{option.glyph}</OptionGlyph>
                 )}
-                <span className="min-w-0 truncate">{label}</span>
+                <span className={cx('min-w-0', !wrapsValue && 'truncate')}>
+                  {label}
+                </span>
               </span>
             );
           }}

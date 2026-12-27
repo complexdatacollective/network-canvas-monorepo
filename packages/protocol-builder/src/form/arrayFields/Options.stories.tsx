@@ -22,24 +22,25 @@ const WORDS = [
   { value: 'feminine', label: 'Feminine words (mother, sister)' },
   { value: 'masculine', label: 'Masculine words (father, brother)' },
   { value: 'neutral', label: 'Neutral words (parent, sibling)' },
+  {
+    value: 'unknown',
+    label:
+      'Not known (neutral words; biological mother or father for a biological parent)',
+  },
 ];
 
 /** The list in a box of a given width, which is what its rows are laid out by. */
 function OptionList({
   width,
   withChoice = false,
-  choices = WORDS,
-}: Readonly<{
-  width: string;
-  withChoice?: boolean;
-  choices?: OptionsRowChoice['choices'];
-}>) {
+  chosen = 'neutral',
+}: Readonly<{ width: string; withChoice?: boolean; chosen?: string }>) {
   const [options, setOptions] = useState(STORED);
   const [words, setWords] = useState<Record<string, string>>({});
   const rowChoice: OptionsRowChoice = {
     label: 'Kinship words',
-    choices,
-    chosenFor: ({ id }) => words[id ?? ''] ?? 'neutral',
+    choices: WORDS,
+    chosenFor: ({ id }) => words[id ?? ''] ?? chosen,
     choose: ({ id }, choice) =>
       setWords((current) => ({ ...current, [id ?? '']: choice })),
   };
@@ -151,25 +152,6 @@ const expectToolbarOnOneLine = async (label: HTMLElement) => {
   await expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
 };
 
-/** The menu is wide enough to show the longest of its choices in full. */
-const expectChoiceInFull = async (canvasElement: HTMLElement) => {
-  const menu = within(canvasElement).getByRole<HTMLSelectElement>('combobox', {
-    name: 'Kinship words',
-  });
-  const style = getComputedStyle(menu);
-  const context = document.createElement('canvas').getContext('2d');
-  if (context === null) throw new Error('text cannot be measured');
-  context.font = style.font;
-  const longest = Math.max(
-    ...[...menu.options].map(({ text }) => context.measureText(text).width),
-  );
-  const room =
-    menu.clientWidth -
-    Number.parseFloat(style.paddingInlineStart) -
-    Number.parseFloat(style.paddingInlineEnd);
-  await expect(room).toBeGreaterThanOrEqual(longest);
-};
-
 const resizeList = async (canvasElement: HTMLElement, width: string) => {
   const box = within(canvasElement).getByTestId('list-box');
   box.style.width = width;
@@ -211,12 +193,11 @@ export const Stacked: Story = {
 
 /** With one more choice on each row, the line needs a wider list. */
 export const OneLineWithAChoice: Story = {
-  args: { children: <OptionList width="60rem" withChoice /> },
+  args: { children: <OptionList width="48rem" withChoice /> },
   play: async ({ canvasElement }) => {
     const { label, parts } = await openRow(canvasElement, true);
     await expectOneLine(parts);
     await expectToolbarOnOneLine(label);
-    await expectChoiceInFull(canvasElement);
   },
 };
 
@@ -247,46 +228,29 @@ export const TwoLinesWithAChoice: Story = {
 };
 
 /**
- * The menu shows its longest choice in full at every width, from a list on a
- * phone to the widest dialog, and nothing reaches past the row.
+ * The menu shows a long answer in full at every width, from a phone to the
+ * widest dialog, on as many lines as it needs.
  */
-export const ChoiceInFullAtEveryWidth: Story = {
-  args: { children: <OptionList width="22rem" withChoice /> },
-  play: async ({ canvasElement }) => {
-    const { parts } = await openRow(canvasElement, true);
-    for (let width = 22; width <= 64; width += 1) {
-      await resizeList(canvasElement, `${width}rem`);
-      await expectChoiceInFull(canvasElement);
-      const list = boxOf(within(canvasElement).getByTestId('list-box'));
-      for (const part of parts) {
-        await expect(boxOf(part).right).toBeLessThanOrEqual(list.right);
-      }
-    }
-  },
-};
-
-/** The same with longer answers, as other languages have. */
-export const LongerChoiceInFullAtEveryWidth: Story = {
+export const LongChoiceInFullAtEveryWidth: Story = {
   args: {
-    children: (
-      <OptionList
-        width="28rem"
-        withChoice
-        choices={[
-          ...WORDS,
-          {
-            value: 'long',
-            label: 'Words with no gender (parent, brother or sister)',
-          },
-        ]}
-      />
-    ),
+    children: <OptionList width="18rem" withChoice chosen="unknown" />,
   },
   play: async ({ canvasElement }) => {
     await openRow(canvasElement, true);
-    for (let width = 28; width <= 64; width += 1) {
+    const menu = within(canvasElement).getByRole('combobox', {
+      name: 'Kinship words',
+    });
+    const answer = within(menu).getByText(/^Not known/);
+    for (let width = 18; width <= 60; width += 1) {
       await resizeList(canvasElement, `${width}rem`);
-      await expectChoiceInFull(canvasElement);
+      const text = document.createRange();
+      text.selectNodeContents(answer);
+      const drawn = text.getBoundingClientRect();
+      const room = boxOf(menu);
+      await expect(getComputedStyle(answer).textOverflow).toBe('clip');
+      await expect(answer.scrollWidth).toBeLessThanOrEqual(answer.clientWidth);
+      await expect(drawn.top).toBeGreaterThanOrEqual(room.top);
+      await expect(drawn.bottom).toBeLessThanOrEqual(room.bottom);
     }
   },
 };

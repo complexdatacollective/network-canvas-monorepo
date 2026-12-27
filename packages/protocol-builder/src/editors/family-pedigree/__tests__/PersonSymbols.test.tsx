@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
+import { chooseSelectOption } from '../../../testing/chooseSelectOption.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
@@ -325,9 +326,10 @@ describe('the pedigree symbols choice', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 1' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       dialog.getByRole('combobox', { name: 'Kinship words' }),
-      'neutral',
+      'Neutral words (parent, sibling)',
     );
     await harness.user.click(
       dialog.getByRole('button', { name: 'Save attribute' }),

@@ -3,4 +3,4 @@
 'fresco': patch
 ---
 
-The menu of kinship words for each gender identity option is now wide enough to show the whole answer, including in languages in which the answers are longer.
+The menu of kinship words for each gender identity option now shows a long answer on more than one line instead of cutting it off.

@@ -157,7 +157,7 @@ export const EditingGenderIdentityOptions: Story = {
     );
     await expect(
       await dialog.findByRole('combobox', { name: 'Kinship words' }),
-    ).toHaveValue('feminine');
+    ).toHaveTextContent('Feminine words (mother, sister)');
   },
 };
 
