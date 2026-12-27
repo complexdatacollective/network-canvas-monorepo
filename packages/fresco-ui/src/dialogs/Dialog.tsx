@@ -149,7 +149,7 @@ export default function Dialog({
           accent === 'success' &&
             '[--primary-contrast:var(--success-contrast)] [--primary-ink:var(--success-ink)] [--primary:var(--success)]',
           accent === 'info' &&
-            '[--primary-ink:var(--info)] [--primary:var(--info)]',
+            '[--primary-contrast:var(--info-contrast)] [--primary-ink:var(--info)] [--primary:var(--info)]',
           accent === 'destructive' &&
             '[--primary-contrast:var(--destructive-contrast)] [--primary-ink:var(--destructive)] [--primary:var(--destructive)]',
           accent === 'warning' &&

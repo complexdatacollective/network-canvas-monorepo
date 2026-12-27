@@ -27,6 +27,28 @@ describe('Dialog', () => {
     },
   );
 
+  it.each([
+    ['success', '--success-ink'],
+    ['info', '--info'],
+    ['destructive', '--destructive'],
+    ['warning', '--warning'],
+  ] as const)(
+    'gives nested primary controls the fill, contrast and ink of the %s accent',
+    (accent, ink) => {
+      render(
+        <Dialog open title="Test dialog" accent={accent}>
+          Content
+        </Dialog>,
+      );
+
+      expect(screen.getByRole('dialog')).toHaveClass(
+        `[--primary:var(--${accent})]`,
+        `[--primary-contrast:var(--${accent}-contrast)]`,
+        `[--primary-ink:var(${ink})]`,
+      );
+    },
+  );
+
   it('defaults to the readable size', () => {
     render(
       <Dialog open title="Test dialog">
