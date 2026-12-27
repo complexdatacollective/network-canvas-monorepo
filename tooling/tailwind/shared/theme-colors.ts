@@ -197,6 +197,16 @@ export class Scope {
     }
   }
 
+  /**
+   * The same element with a later stylesheet that also matches it. Every token
+   * is computed again, so a token that is derived from one that `layer` changes
+   * follows it. A scope with this one as its `parent` is a nested element, and
+   * inherits the values that are already computed here.
+   */
+  withLayer(name: string, layer: ReadonlyMap<string, string>): Scope {
+    return new Scope(name, [this.declared, layer], this.parent);
+  }
+
   /** Every custom property visible on this element, own or inherited. */
   propertyNames(): string[] {
     return [

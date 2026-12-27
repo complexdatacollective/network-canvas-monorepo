@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   buildScopes,
   contrastRatio,
-  Scope,
 } from '@codaco/tailwind-config/theme-colors';
 
 // Vitest runs from the app root.
@@ -63,19 +62,22 @@ describe('the Architect theme', () => {
   const overrides = /:root \{([^}]*)\}/.exec(
     theme.replace(/\/\*[\s\S]*?\*\//g, ''),
   )?.[1];
-  const scope = new Scope(
+  // They apply to the same element as the shared theme.
+  const scope = buildScopes()['default-light'].withLayer(
     'architect',
-    [
-      new Map(
-        [...(overrides ?? '').matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map(
-          ([, name = '', value = '']) => [name, value.replace(/\s+/g, ' ')],
-        ),
+    new Map(
+      [...(overrides ?? '').matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)].map(
+        ([, name = '', value = '']) => [name, value.replace(/\s+/g, ' ')],
       ),
-    ],
-    buildScopes()['default-light'],
+    ),
   );
   const ratio = (ink: string, fill: string) =>
     contrastRatio(scope.token(ink), scope.token(fill));
+
+  it('derives the shared tokens from the colours of Architect', () => {
+    expect(scope.computed('--primary-ink')).toBe(scope.computed('--primary'));
+    expect(scope.computed('--primary-ink')).toBe(scope.computed('--success'));
+  });
 
   // WCAG 2.2 AA for text of a normal size.
   it.each([

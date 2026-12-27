@@ -429,6 +429,35 @@ describe('the green inks', () => {
   });
 });
 
+// `Alert` in fresco-ui mixes its colour into the surface that it sits on, and
+// draws the links of a success alert in `--success-ink`. The interview theme is
+// not here, because an alert has a solid fill there.
+describe('a link in a success alert', () => {
+  test.each(
+    (['default-light', 'default-dark', 'studio-light', 'studio-dark'] as const)
+      .map((name) =>
+        ['--background', '--surface', '--surface-1'].map((ground) => ({
+          name,
+          ground,
+        })),
+      )
+      .flat(),
+  )('$name: reaches AA on the tint over $ground', ({ name, ground }) => {
+    const alert = scopes[name].withLayer(
+      `${name} alert`,
+      new Map([
+        [
+          '--alert-bg',
+          `color-mix(in oklab, var(--success) var(--alert-tint, 9%), var(${ground}))`,
+        ],
+      ]),
+    );
+    expect(
+      contrastRatio(alert.token('--success-ink'), alert.token('--alert-bg')),
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
 describe('claims the theme files make beyond the pairs', () => {
   test('each interview node fill reaches 3:1 against the interview background', () => {
     // default.css: "each node reaches 3:1 against the interview background".
