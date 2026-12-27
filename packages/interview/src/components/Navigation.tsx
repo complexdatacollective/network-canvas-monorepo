@@ -345,7 +345,7 @@ const Navigation = ({
       variant="default"
       className={cx(
         pulseNext &&
-          'bg-success text-success-contrast ui-enabled:hover:bg-success outline-success',
+          'bg-success text-success-contrast ui-enabled:hover:bg-success outline-success-ink',
         pulseNext && !shouldReduceMotion && 'animate-pulse-glow',
       )}
       onClick={moveForward}

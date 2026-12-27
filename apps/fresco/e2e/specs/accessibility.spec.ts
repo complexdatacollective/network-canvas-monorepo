@@ -37,9 +37,6 @@ test('the pages of a protocol are accessible', async ({ page }) => {
   await expect(
     page.getByRole('link', { name: 'All Interfaces (e2e)', exact: true }),
   ).toBeVisible();
-  // Without the notice of success: the theme shows it in white on green, at
-  // 2.28:1.
-  await protocols.open();
   await protocols.choose('All Interfaces (e2e)', 'Edit');
   const shell = new ProtocolShell(page);
   await shell.expectEditing();

@@ -160,7 +160,7 @@ function ContinueButton({
         text={TEXT.continue}
         size={17}
         width={140}
-        fill="fill-sea-green"
+        fill="fill-success"
         ink="fill-white"
       />
     </g>
@@ -214,7 +214,7 @@ function AcceptedToast({ k }: { k: number }) {
         width={width}
         height={height}
         rx={height / 2}
-        className="fill-cyber-grape stroke-success-ink"
+        className="fill-cyber-grape stroke-sea-green"
         strokeWidth={2.5}
       />
       <circle

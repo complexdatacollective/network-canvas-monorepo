@@ -60,7 +60,7 @@ const BLOOM_SPAN = 0.35;
 const accents = {
   'sea-green': {
     text: 'text-sea-green',
-    button: 'bg-sea-green text-white',
+    button: 'bg-success text-success-contrast',
   },
   'neon-coral': {
     text: 'text-neon-coral',

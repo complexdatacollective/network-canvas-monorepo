@@ -408,8 +408,19 @@ export const Variants: Story = {
       await expect(style(notice).backgroundColor).not.toBe(
         style(levels[0]!).backgroundColor,
       );
-      // The border is the variant's colour, at full strength.
-      await expect(style(notice).borderTopColor).toBe(variantColour);
+      // The border is the variant's colour, at full strength. The green behind
+      // the white icon is darker than the green of the border.
+      if (VARIANTS[index] === 'success') {
+        const probe = notice.ownerDocument.createElement('span');
+        probe.className = 'text-success-ink';
+        notice.append(probe);
+        const inkColour = style(probe).color;
+        probe.remove();
+        await expect(inkColour).not.toBe(variantColour);
+        await expect(style(notice).borderTopColor).toBe(inkColour);
+      } else {
+        await expect(style(notice).borderTopColor).toBe(variantColour);
+      }
     }
   },
 };

@@ -150,7 +150,7 @@ export const NameGeneratorFormScene = defineScene(4.4, ({ t }) => {
             text={chip}
             size={18}
             width={100}
-            fill={t >= 2.45 && i === 1 ? 'fill-sea-green' : 'fill-white/15'}
+            fill={t >= 2.45 && i === 1 ? 'fill-success' : 'fill-white/15'}
             ink="fill-white"
           />
         ))}

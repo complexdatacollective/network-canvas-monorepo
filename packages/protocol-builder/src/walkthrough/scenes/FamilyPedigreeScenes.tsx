@@ -450,7 +450,7 @@ function PanelSave() {
         width={68}
         height={30}
         rx={8}
-        className="fill-sea-green"
+        className="fill-success"
       />
       <text
         x={SAVE_AT[0]}

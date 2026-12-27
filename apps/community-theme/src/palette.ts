@@ -32,7 +32,7 @@ const DISCOURSE_SLOTS = {
   selected: 'var(--neutral)',
   hover: 'var(--surface-2)',
   danger: 'var(--destructive)',
-  success: 'var(--success)',
+  success: 'var(--success-ink)',
   love: 'oklch(var(--paradise-pink))',
 } as const;
 

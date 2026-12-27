@@ -73,7 +73,7 @@ const noticeOwnVariants = cva({
   variants: {
     variant: {
       info: '[--notice-color:var(--info)]',
-      success: '[--notice-color:var(--success)]',
+      success: '[--notice-color:var(--success-ink)]',
       warning: '[--notice-color:var(--warning)]',
       destructive: '[--notice-color:var(--destructive)]',
     },

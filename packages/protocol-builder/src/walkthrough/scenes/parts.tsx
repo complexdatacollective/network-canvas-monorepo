@@ -394,7 +394,7 @@ function Navigation({
         y={CONTENT.y}
         width={(CONTENT.right - CONTENT.x) * progress}
         height={STRIP}
-        className="fill-success"
+        className="fill-sea-green"
       />
       <SessionButton at={EXIT_BUTTON}>
         <Icon
@@ -461,7 +461,7 @@ function Navigation({
         {pulse ? (
           <circle
             r={NEXT_R + glow * 22}
-            className="fill-success"
+            className="fill-sea-green"
             opacity={0.8 * (1 - Math.min(1, glow / 0.7))}
           />
         ) : null}
@@ -540,7 +540,7 @@ export function CalloutPin({
         />
       ) : null}
       <g transform={pivot(at[0], at[1], scale)}>
-        <circle cx={at[0]} cy={at[1]} r={14} className="fill-sea-green" />
+        <circle cx={at[0]} cy={at[1]} r={14} className="fill-success" />
         <text
           x={at[0]}
           y={at[1] + 4.5}
@@ -559,7 +559,7 @@ export function CalloutPin({
           align={labelSide === 'right' ? 'start' : 'middle'}
           text={label}
           size={labelSize}
-          fill="fill-sea-green"
+          fill="fill-success"
           ink="fill-white"
           k={lit}
         />
@@ -776,7 +776,7 @@ function AddButton({
       <clipPath id={clip}>
         <circle r={32} />
       </clipPath>
-      <circle r={32} className="fill-sea-green" />
+      <circle r={32} className="fill-success" />
       {/* The node type's "add a person" icon: a figure on the disc. */}
       <g clipPath={`url(#${clip})`} className="fill-white">
         <circle cy={-6} r={11} />
@@ -1017,7 +1017,7 @@ export function FormCard({
           text={DONE_TEXT}
           size={19}
           width={132}
-          fill="fill-sea-green"
+          fill="fill-success"
           ink="fill-white"
         />
       ) : null}

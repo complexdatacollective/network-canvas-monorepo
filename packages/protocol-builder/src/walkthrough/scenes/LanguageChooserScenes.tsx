@@ -225,7 +225,7 @@ export const LanguageChooserIntroScene = defineScene(6.2, ({ t }) => {
           y={SURFACE.y + nextHeight + 44}
           text={TEXT.later}
           size={15}
-          fill="fill-sea-green"
+          fill="fill-success"
           ink="fill-white"
           k={backOut(segment(t, 4.4, 0.4))}
         />
@@ -282,7 +282,7 @@ export const LanguageChooserOrderScene = defineScene(
             y={CONTENT.y + 34}
             text={TEXT.chosenFirst}
             size={17}
-            fill="fill-sea-green"
+            fill="fill-success"
             ink="fill-white"
             k={backOut(segment(t, 1.0, 0.4))}
           />
@@ -458,7 +458,7 @@ export const LanguageChooserLanguagesScene = defineScene(
                     text={TEXT.defaultBadge}
                     size={12}
                     align="start"
-                    fill="fill-sea-green"
+                    fill="fill-success"
                     ink="fill-white"
                   />
                 ) : null}

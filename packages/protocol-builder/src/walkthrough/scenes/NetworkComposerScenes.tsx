@@ -994,7 +994,7 @@ export const NetworkComposerInspectorScene = defineScene(5.4, ({ t }) => {
           y={nicknameY + 48}
           text={TEXT.savedAsYouGo}
           size={13}
-          fill="fill-sea-green"
+          fill="fill-success"
           ink="fill-white"
           k={backOut(segment(t, 3.6, 0.35))}
         />

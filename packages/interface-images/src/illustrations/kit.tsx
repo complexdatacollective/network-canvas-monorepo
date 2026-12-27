@@ -27,6 +27,8 @@ export const color = {
   input: 'var(--input)',
   ink: 'var(--text)',
   primary: 'var(--primary)',
+  /** The primary colour as a line or a mark, and not as a fill under white. */
+  primaryInk: 'var(--primary-ink)',
   accent: 'var(--accent)',
   destructive: 'var(--destructive)',
   selected: 'var(--selected)',
@@ -274,7 +276,7 @@ export const Control = ({
       height={height - 3}
       rx={radius - 1.5}
       fill={color.input}
-      stroke={active ? color.primary : color.ink}
+      stroke={active ? color.primaryInk : color.ink}
       strokeOpacity={active ? 1 : 0.28}
       strokeWidth={3}
     />
@@ -295,11 +297,11 @@ export const Radio = ({
       cy={y}
       r={r}
       fill={color.input}
-      stroke={checked ? color.primary : color.ink}
+      stroke={checked ? color.primaryInk : color.ink}
       strokeOpacity={checked ? 1 : 0.4}
       strokeWidth={3}
     />
-    {checked && <circle cx={x} cy={y} r={r * 0.5} fill={color.primary} />}
+    {checked && <circle cx={x} cy={y} r={r * 0.5} fill={color.primaryInk} />}
   </g>
 );
 

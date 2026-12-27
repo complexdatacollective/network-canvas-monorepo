@@ -69,7 +69,7 @@ export const NameGeneratorSkipLogicScene = defineScene(
             y={CONTENT.y + 34}
             text={run?.label ?? ''}
             size={17}
-            fill={second ? 'fill-slate-blue' : 'fill-sea-green'}
+            fill={second ? 'fill-slate-blue' : 'fill-success'}
             ink="fill-white"
             k={backOut(segment(t, second ? 3.0 : 0.2, 0.4))}
           />

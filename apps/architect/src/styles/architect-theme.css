@@ -77,7 +77,7 @@
   :root {
     --rules-assert: oklch(var(--sea-green));
     --sortable-contrast: oklch(var(--white));
-    --action: oklch(var(--sea-green));
+    --action: var(--primary);
     --active: oklch(var(--sea-green));
     --builder-highlight: var(--action);
     --fresco-purple: oklch(10% 0.4 290);

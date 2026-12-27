@@ -21,9 +21,9 @@ export const TieStrengthCensus = () => (
               width={answer.width - 5}
               height={answer.height - 5}
               rx={answer.radius - 2.5}
-              fill={color.primary}
+              fill={color.primaryInk}
               fillOpacity={0.24}
-              stroke={color.primary}
+              stroke={color.primaryInk}
               strokeWidth={5}
             />
           )}

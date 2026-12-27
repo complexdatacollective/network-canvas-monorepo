@@ -570,7 +570,7 @@ export const EdgeFormSourceScene = defineScene(
               y={CONTENT.y + 190}
               text={TEXT.ofThree[current] ?? ''}
               size={18}
-              fill="fill-sea-green"
+              fill="fill-success"
               ink="fill-white"
               k={1}
             />

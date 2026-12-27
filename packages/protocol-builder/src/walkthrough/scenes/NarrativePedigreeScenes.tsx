@@ -582,7 +582,7 @@ export const NarrativePedigreeAtRiskScene = defineScene(6.4, ({ t }) => {
           width={34}
           height={18}
           rx={9}
-          className={knob > 0.5 ? 'fill-sea-green' : 'fill-navy-taupe/25'}
+          className={knob > 0.5 ? 'fill-success' : 'fill-navy-taupe/25'}
         />
         <circle
           cx={lerp(SWITCH[0] - 3, SWITCH[0] + 13, knob)}

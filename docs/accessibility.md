@@ -76,7 +76,7 @@ The repository runs several automated accessibility checks:
 - committed ARIA-tree snapshots and accessible-name audits in the end-to-end
   suites
 
-Not all of these block a merge yet. The fresco-ui and art Storybook projects
+Not all of these block a merge yet. The fresco-ui, art and protocol-builder Storybook projects
 fail a story on any axe violation (`a11y.test: 'error'`); the other Storybook
 projects still report violations without failing (`a11y.test: 'todo'`), and the
 end-to-end suites do not yet scan pages with axe. #1318 turns all of them into
@@ -91,7 +91,7 @@ panel as needing review.
 
 These catch a minority of WCAG failures by construction. They verify structure
 and a limited set of programmatic properties: that a control has a name, that
-an attribute is valid. Contrast is surfaced for review, not enforced.
+an attribute is valid. A story in fresco-ui does not fail on contrast, so check new colour pairs there.
 They do not verify that a task can actually be done with a screen reader, with
 a switch, at 400% zoom, or by someone who cannot see the screen.
 

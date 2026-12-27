@@ -291,7 +291,7 @@ function PromptPanel({
           y={OUTSIDE_BUTTON[1]}
           text={TEXT.outside}
           size={11}
-          fill="fill-sea-green"
+          fill="fill-success"
           ink="fill-white"
         />
       </g>
@@ -414,7 +414,7 @@ export const GeospatialPropertyScene = defineScene(
             text={TEXT.property}
             size={12}
             align="start"
-            fill="fill-sea-green"
+            fill="fill-success"
             ink="fill-white"
             k={pick}
           />

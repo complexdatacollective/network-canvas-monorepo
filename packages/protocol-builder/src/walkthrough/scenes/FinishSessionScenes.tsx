@@ -92,7 +92,7 @@ function Screen({
             text={TEXT.finish}
             size={18}
             width={BUTTON_WIDTH}
-            fill="fill-sea-green"
+            fill="fill-success"
             ink="fill-white"
           />
         </g>
@@ -169,7 +169,7 @@ function ConfirmDialog({ k, press = 0 }: { k: number; press?: number }) {
             text={TEXT.finish}
             size={16}
             width={BUTTON_WIDTH}
-            fill="fill-sea-green"
+            fill="fill-success"
             ink="fill-white"
           />
         </g>
@@ -336,7 +336,7 @@ export const FinishSessionOutcomesScene = defineScene(
             y={CONTENT.y + 34}
             text={run?.label ?? ''}
             size={17}
-            fill={second ? 'fill-slate-blue' : 'fill-sea-green'}
+            fill={second ? 'fill-slate-blue' : 'fill-success'}
             ink="fill-white"
             k={backOut(segment(t, second ? 3.2 : 0.2, 0.4))}
           />
@@ -429,7 +429,7 @@ export const FinishSessionOutcomesScene = defineScene(
                 y={cardY - 22}
                 text={outcome}
                 size={13}
-                fill="fill-sea-green"
+                fill="fill-success"
                 ink="fill-white"
                 k={visits.includes(stage) ? reached(stage) : 0}
               />

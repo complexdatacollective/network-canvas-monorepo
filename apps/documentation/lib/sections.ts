@@ -37,7 +37,7 @@ export const SECTIONS: SectionConfig[] = [
 
 export const sectionColorClasses: Record<SectionColor, string> = {
   'slate-blue': 'bg-slate-blue theme-dark:bg-slate-blue-dark',
-  'sea-green': 'bg-sea-green theme-dark:bg-sea-green-dark',
+  'sea-green': 'bg-success theme-dark:bg-sea-green-dark',
   'neon-coral': 'bg-neon-coral theme-dark:bg-neon-coral-dark',
   'cerulean-blue': 'bg-cerulean-blue theme-dark:bg-cerulean-blue-dark',
 };
