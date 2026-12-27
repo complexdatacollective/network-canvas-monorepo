@@ -368,6 +368,8 @@ const editorLayout = {
   label:
     'mb-8 min-w-0 @min-[34rem]:mb-0 @min-[34rem]:min-w-70 @min-[34rem]:flex-3',
   value: 'mb-8 min-w-0 @min-[34rem]:mb-0 @min-[34rem]:flex-2',
+  fields: 'contents',
+  valueAndChoice: 'contents',
   choice: '',
   buttons: 'flex shrink-0 items-center gap-1 self-end @min-[34rem]:self-start',
 };
@@ -376,17 +378,22 @@ const editorLayout = {
  * The same with the host's choice, which needs a wider row. In between, the
  * label is on a line of its own, above the value and the choice, and the
  * buttons are in a column of their own beside both lines, where they are when
- * there is one line. The choice is at least as wide as its longest answer
- * there.
+ * there is one line.
+ *
+ * The choice is as wide as its longest answer, which depends on the language,
+ * so the fields wrap where they no longer fit and not at a set width: first
+ * the value and the choice go under the label, then the choice goes under the
+ * value.
  */
 const editorWithChoiceLayout = {
-  row: 'flex flex-col @min-[35rem]:grid @min-[35rem]:grid-cols-[minmax(9rem,1fr)_minmax(18.5rem,2fr)_auto] @min-[35rem]:items-start @min-[35rem]:gap-x-3 @min-[46rem]:grid-cols-[minmax(17.5rem,4fr)_minmax(9rem,2fr)_minmax(11rem,3fr)_auto]',
-  label:
-    'mb-8 min-w-0 @min-[35rem]:col-span-2 @min-[46rem]:col-span-1 @min-[46rem]:mb-0',
-  value: 'mb-8 min-w-0 @min-[35rem]:mb-0',
-  choice: 'mb-8 min-w-0 @min-[35rem]:mb-0',
-  buttons:
-    'flex shrink-0 items-center gap-1 self-end @min-[35rem]:-col-start-2 @min-[35rem]:row-start-1 @min-[35rem]:self-start',
+  row: 'flex flex-col gap-y-8 @min-[35rem]:flex-row @min-[35rem]:items-start @min-[35rem]:gap-x-3',
+  fields: 'flex min-w-0 flex-wrap gap-x-3 gap-y-8 @min-[35rem]:flex-1',
+  label: 'min-w-0 flex-[4_1_17.5rem]',
+  valueAndChoice:
+    'flex max-w-full min-w-0 flex-[5_1_auto] flex-wrap gap-x-3 gap-y-8',
+  value: 'w-36 min-w-0 flex-[2_1_auto]',
+  choice: 'max-w-full min-w-0 flex-[3_1_auto]',
+  buttons: 'flex shrink-0 items-center gap-1 self-end @min-[35rem]:self-start',
 };
 
 /**
@@ -491,65 +498,70 @@ function OptionEditor({
       }}
     >
       <div className={layout.row}>
-        <div className={layout.label}>
-          <UnconnectedField
-            name={`${rowFieldName}.label`}
-            label={intl.formatMessage(messages.labelLabel)}
-            component={LocalizedOptionLabelField}
-            placeholder={intl.formatMessage(messages.labelPlaceholder)}
-            value={asLocalizedString(item.label)}
-            onChange={(label: LocalizedString | undefined) => {
-              // Canonical, escaped and single-line already: `OptionLabelField`
-              // owns all three, and withholds the change the editor emits as it
-              // mounts — so anything arriving here is an edit the researcher made.
-              markEdited('label', label, item.label);
-              onUpdate?.({ label });
-            }}
-            // The button that opened the row went with its one line.
-            autoFocus
-            errors={labelErrors}
-            showErrors={showLabelErrors}
-            aria-invalid={showLabelErrors}
-            disabled={interactionDisabled}
-          />
-        </div>
-        <div className={layout.value}>
-          <UnconnectedField
-            name={`${rowFieldName}.value`}
-            label={intl.formatMessage(messages.valueLabel)}
-            component={FrescoInputField}
-            placeholder={intl.formatMessage(messages.valuePlaceholder)}
-            value={item.value}
-            onChange={(value: unknown) => {
-              const next = parseOptionValue(
-                typeof value === 'string' || typeof value === 'number'
-                  ? String(value)
-                  : '',
-              );
-              markEdited('value', next, item.value);
-              onUpdate?.({ value: next } as Partial<OptionValue>);
-            }}
-            errors={valueErrors}
-            showErrors={showValueErrors}
-            aria-invalid={showValueErrors}
-            disabled={interactionDisabled}
-          />
-        </div>
-        {rowChoice !== undefined && (
-          <div className={layout.choice}>
+        <div className={layout.fields}>
+          <div className={layout.label}>
             <UnconnectedField
-              name={`${rowFieldName}.choice`}
-              label={rowChoice.label}
-              component={NativeSelectField}
-              options={[...rowChoice.choices]}
-              value={rowChoice.chosenFor(item)}
-              onChange={(choice) => {
-                if (typeof choice === 'string') rowChoice.choose(item, choice);
+              name={`${rowFieldName}.label`}
+              label={intl.formatMessage(messages.labelLabel)}
+              component={LocalizedOptionLabelField}
+              placeholder={intl.formatMessage(messages.labelPlaceholder)}
+              value={asLocalizedString(item.label)}
+              onChange={(label: LocalizedString | undefined) => {
+                // Canonical, escaped and single-line already: `OptionLabelField`
+                // owns all three, and withholds the change the editor emits as it
+                // mounts — so anything arriving here is an edit the researcher made.
+                markEdited('label', label, item.label);
+                onUpdate?.({ label });
               }}
+              // The button that opened the row went with its one line.
+              autoFocus
+              errors={labelErrors}
+              showErrors={showLabelErrors}
+              aria-invalid={showLabelErrors}
               disabled={interactionDisabled}
             />
           </div>
-        )}
+          <div className={layout.valueAndChoice}>
+            <div className={layout.value}>
+              <UnconnectedField
+                name={`${rowFieldName}.value`}
+                label={intl.formatMessage(messages.valueLabel)}
+                component={FrescoInputField}
+                placeholder={intl.formatMessage(messages.valuePlaceholder)}
+                value={item.value}
+                onChange={(value: unknown) => {
+                  const next = parseOptionValue(
+                    typeof value === 'string' || typeof value === 'number'
+                      ? String(value)
+                      : '',
+                  );
+                  markEdited('value', next, item.value);
+                  onUpdate?.({ value: next } as Partial<OptionValue>);
+                }}
+                errors={valueErrors}
+                showErrors={showValueErrors}
+                aria-invalid={showValueErrors}
+                disabled={interactionDisabled}
+              />
+            </div>
+            {rowChoice !== undefined && (
+              <div className={layout.choice}>
+                <UnconnectedField
+                  name={`${rowFieldName}.choice`}
+                  label={rowChoice.label}
+                  component={NativeSelectField}
+                  options={[...rowChoice.choices]}
+                  value={rowChoice.chosenFor(item)}
+                  onChange={(choice) => {
+                    if (typeof choice === 'string')
+                      rowChoice.choose(item, choice);
+                  }}
+                  disabled={interactionDisabled}
+                />
+              </div>
+            )}
+          </div>
+        </div>
         <div className={layout.buttons}>
           <IconButton
             icon={<X />}
