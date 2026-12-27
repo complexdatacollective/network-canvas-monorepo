@@ -1,6 +1,6 @@
 {
   "name": "Sexual & Injection Risk Networks",
-  "description": "An example template for studying the sexual and injection partnerships through which HIV and other infections spread. It records partner attributes and partnership start and end dates so that overlapping partnerships can be identified, and encrypts partner labels so that only the participant can read them.",
+  "description": "An example template for studying the sexual and injection partnerships through which HIV and other infections spread. It records partner attributes and partnership start and end dates so that overlapping partnerships can be identified, and encrypts the labels that participants give their partners with the participant's own passphrase before they are saved, so they cannot be read from the study's data.",
   "schemaVersion": 9,
   "localization": {
     "defaultLocale": "en",
@@ -419,7 +419,7 @@
       "type": "Information",
       "label": "Welcome & Confidentiality",
       "content": {
-        "en": "# About this interview\n\nThank you for taking part. In this interview we will ask about people you have had **sexual contact** with, and (if relevant) people you have **injected drugs** with. These questions help researchers understand how HIV, other sexually transmitted infections, and bloodborne infections can spread through networks of partners.\n\nYour answers are **confidential**. You will never have to give anyone's real name: you can use initials or a code that only makes sense to you. In the next step you will create a private passphrase that encrypts these labels, so that **only you** can read them — not even the research team.\n\n## Reference period\n\nUnless we say otherwise, please think about the **past 6 months** (the last half-year up to today). When we ask you to list partners, include everyone you had sexual contact with, or injected drugs with, during that time — whether the relationship was serious, casual, one-time, or anything else.\n\nThere are no right or wrong answers, and you can skip any question you would prefer not to answer."
+        "en": "# About this interview\n\nThank you for taking part. In this interview we will ask about people you have had **sexual contact** with, and (if relevant) people you have **injected drugs** with. These questions help researchers understand how HIV, other sexually transmitted infections, and bloodborne infections can spread through networks of partners.\n\nYour answers are **confidential**. You will never have to give anyone's real name: you can use initials or a code that only makes sense to you. In the next step you will create a **private passphrase**. The initials or codes that you enter will be **encrypted** with it before they are saved. Without your passphrase, nobody can read them in the study's data, including the research team.\n\nThey will still appear on the screen during this interview, so anyone who can see the screen can read them.\n\n## Reference period\n\nUnless we say otherwise, please think about the **past 6 months** (the last half-year up to today). When we ask you to list partners, include everyone you had sexual contact with, or injected drugs with, during that time — whether the relationship was serious, casual, one-time, or anything else.\n\nThere are no right or wrong answers, and you can skip any question you would prefer not to answer."
       }
     },
     {
@@ -427,7 +427,7 @@
       "type": "Anonymisation",
       "label": "Create your private passphrase",
       "explanationText": {
-        "en": "# Protect the identities of the people you mention\n\nBecause the people you will describe are sensitive, this interview lets you **encrypt** the labels you give them so that they cannot be read by anyone but you — not even the researchers running this study.\n\nTo turn this on, choose a passphrase below and enter it. You will need the same passphrase if you ever return to this interview, so pick something you will remember. Do not share it with the interviewer."
+        "en": "# Protect the identities of the people you mention\n\nChoose a passphrase that only you know. The **initials or codes** that you give to the people you mention will be **encrypted** with it before they are saved. Without your passphrase, nobody can read them in the study's data, including the researchers running this study.\n\nThey will still appear on the screen during this interview, so anyone who can see the screen can read them.\n\nYou will need the same passphrase if you ever return to this interview, so pick something you will remember. It **cannot be recovered** if it is forgotten. Do not share it with the interviewer."
       },
       "validation": {
         "minLength": 8,
