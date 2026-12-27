@@ -69,17 +69,17 @@ dialog, and a **Summary** tab stage listing a text in every language.
 ## Architect start screen (December 2026)
 
 Architect's start screen was redesigned. The three images that show it were
-recaptured on 26 December 2026 from a production build in English, with
-headless Chromium, after the notice about installing Architect was dismissed.
-The design has changed since then, so all three are outstanding again. The
-English pages already describe the final design:
+recaptured on 27 December 2026 from a production build in English, with
+headless Chromium, after the notice about installing Architect was dismissed:
 
-- `architect/home-screen.png`: a first visit, with the **Templates** tab open.
-- `architect/library-tabs.png`: the **Your protocols** tab with several saved
-  protocols, the text below the list, and the button that clears them.
-- `cegrm-tutorial/template-library.jpg`: the CEGRM template open.
+- `architect/home-screen.png`: a first visit, with the **Templates** tab open
+  (window of 1540 by 866, scale 1).
+- `architect/library-tabs.png`: the **Your protocols** tab with five saved
+  protocols (window of 1540 by 866, scale 1).
+- `cegrm-tutorial/template-library.jpg`: the CEGRM template open (window of 1440
+  by 987, scale 2).
 
-Also outstanding: the Spanish and French pages use the same files, and their text and
+The Spanish and French pages use the same files, and are outstanding: their text and
 descriptions still describe the old screen. They are updated in the next
 translation pass: `getting-started.es.mdx`, `getting-started.fr.mdx`,
 `implementing-cegrm.es.mdx` and `implementing-cegrm.fr.mdx`.
