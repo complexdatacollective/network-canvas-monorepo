@@ -343,6 +343,36 @@ test('in two columns the arrow keys go to the card that is drawn there', async (
   }
 });
 
+test('the drawings have the same size after a change of the language as after a fresh start in it', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const cards = wall(page).getByRole('listitem');
+  const drawingHeights = () =>
+    cards.evaluateAll((items) =>
+      items.map((item) => {
+        const drawing = item.querySelector('.paper-art svg');
+        return drawing ? Math.round(drawing.clientHeight) : null;
+      }),
+    );
+  await expect(cards).toHaveCount(TEMPLATES.length);
+  await expect.poll(drawingHeights).not.toContain(0);
+  const leftToRight = await drawingHeights();
+  expect(leftToRight).not.toContain(null);
+
+  await page.getByRole('combobox', { name: /^Interface language:/ }).click();
+  await page.getByRole('option', { name: /^العربية/ }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  // The CEGRM drawing is not mirrored, so it has another height in Arabic.
+  await expect.poll(drawingHeights).not.toEqual(leftToRight);
+  const switched = await drawingHeights();
+
+  await page.reload();
+  await expect(cards).toHaveCount(TEMPLATES.length);
+  await expect.poll(drawingHeights).toEqual(switched);
+});
+
 test('Escape closes a template from the other side of the page, but not from under a dialog', async ({
   architectPage: page,
 }) => {

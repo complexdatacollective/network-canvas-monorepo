@@ -120,15 +120,11 @@ export const publishArtworkFit = (
   const observer = new ResizeObserver(publish);
   observer.observe(text);
   observer.observe(button);
-  // Another font has lines of another width in a box of the same size.
-  let isCurrent = true;
-  const publishAgain = async () => {
-    await document.fonts.ready;
-    if (isCurrent) publish();
-  };
-  void publishAgain();
+  // Another font has lines of another width in a box of the same size. The font
+  // of another language is loaded only when its text is first shown.
+  document.fonts.addEventListener('loadingdone', publish);
   return () => {
-    isCurrent = false;
+    document.fonts.removeEventListener('loadingdone', publish);
     observer.disconnect();
   };
 };

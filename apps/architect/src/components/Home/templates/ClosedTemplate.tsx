@@ -50,13 +50,15 @@ const ClosedTemplate = ({
   }, [takesFocus]);
 
   const placement = details?.artwork;
+  const { locale } = intl;
   // Not while the card is open: its size is then not that of a closed one.
   useLayoutEffect(
     () =>
       text.current && summary.current && placement && !isOpen
         ? publishArtworkFit(text.current, summary.current, placement)
         : undefined,
-    [isOpen, placement],
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another language can turn the card round without a change of its size, so the drawing is fitted afresh
+    [isOpen, placement, locale],
   );
 
   return (

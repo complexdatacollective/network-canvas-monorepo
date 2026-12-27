@@ -24,6 +24,18 @@ const publishTextEnd =
     };
     const observer = new ResizeObserver(publish);
     observer.observe(text);
+    // What stands above the text moves its end without a change of its size.
+    for (
+      let element: HTMLElement | null = text;
+      element && element !== side;
+      element = element.parentElement
+    ) {
+      let above = element.previousElementSibling;
+      while (above) {
+        observer.observe(above);
+        above = above.previousElementSibling;
+      }
+    }
     return () => observer.disconnect();
   };
 

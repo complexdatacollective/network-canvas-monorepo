@@ -198,7 +198,7 @@ if (!Reflect.has(document, 'elementFromPoint')) {
 if (!Reflect.has(document, 'fonts')) {
   Object.defineProperty(document, 'fonts', {
     configurable: true,
-    value: { ready: Promise.resolve() },
+    value: Object.assign(new EventTarget(), { ready: Promise.resolve() }),
   });
 }
 
