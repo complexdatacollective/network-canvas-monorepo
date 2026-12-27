@@ -68,7 +68,7 @@ function useEdgeTypeChange(): () => EntityTypeChangeConfirmation | undefined {
  * current. All three are written by the interface itself and exclusive to
  * their slots.
  *
- * A family tree's relationships have no direction and join two people, so
+ * A pedigree's relationships have no direction and join two people, so
  * only undirected types whose endpoint rules allow the stage's node type at
  * both ends can be chosen.
  */

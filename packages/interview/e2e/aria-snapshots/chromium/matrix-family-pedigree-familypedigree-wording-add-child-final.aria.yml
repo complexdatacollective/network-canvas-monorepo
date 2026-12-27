@@ -9,8 +9,8 @@
     - radiogroup "The other parent is - matrix check":
       - radio "Pam" [checked]
       - text: Pam
-      - radio "Not in the tree yet - matrix check"
-      - text: Not in the tree yet - matrix check
+      - radio "Not in the pedigree yet - matrix check"
+      - text: Not in the pedigree yet - matrix check
       - radio "Nobody else - matrix check"
       - text: Nobody else - matrix check
     - text: Kind of child - matrix check Required

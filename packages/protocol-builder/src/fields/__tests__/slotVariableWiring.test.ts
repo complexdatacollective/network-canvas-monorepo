@@ -76,13 +76,13 @@ describe('the attributes a slot picker lists', () => {
         source: 'protocol',
         slot: 'pedigree.sex',
         owner: 'Family Pedigree',
-        stageLabel: 'Family tree',
+        stageLabel: 'Pedigree',
       },
     } as const;
     expect(
       slotReasons({ slotMap, draftBoundElsewhere: [SEX, GENDER] }),
     ).toEqual([
-      'The "Family tree" stage sets this attribute for its own use, so it cannot be used here.',
+      'The "Pedigree" stage sets this attribute for its own use, so it cannot be used here.',
       'Another field on this stage already uses this attribute.',
       undefined,
     ]);
@@ -93,7 +93,7 @@ describe('the attributes a slot picker lists', () => {
         currentValue: GENDER,
       }),
     ).toEqual([
-      'The "Family tree" stage sets this attribute for its own use, so it cannot be used here.',
+      'The "Pedigree" stage sets this attribute for its own use, so it cannot be used here.',
       undefined,
       undefined,
     ]);
@@ -123,10 +123,10 @@ describe('the attributes a slot that owns its values lists', () => {
       reasons(
         ruleOutOptionsManagedElsewhere(
           withValues,
-          (id) => (id === SEX ? ['Family tree'] : []),
+          (id) => (id === SEX ? ['Pedigree'] : []),
           (stageLabels) => `Managed by ${stageLabels.join(', ')}.`,
         ),
       ),
-    ).toEqual(['Managed by Family tree.', undefined]);
+    ).toEqual(['Managed by Pedigree.', undefined]);
   });
 });

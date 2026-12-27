@@ -5,7 +5,7 @@
   - dialog "Add your sibling":
     - heading "Add your sibling" [level=2]
     - button "Close"
-    - text: Which parents do they share with you? Required A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.
+    - text: Which parents do they share with you? Required A biological mother and a biological father will be added for you to fill in later, so that the pedigree can show these siblings together.
     - radiogroup "Which parents do they share with you?":
       - radio "Both parents" [checked]
       - text: Both parents

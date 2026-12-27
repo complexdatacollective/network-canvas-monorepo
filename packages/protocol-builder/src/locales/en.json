@@ -1853,7 +1853,7 @@
   },
   "protocolBuilder.codebookEntity.directionLockedByPedigree": {
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected.",
-    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree."
+    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a pedigree."
   },
   "protocolBuilder.codebookEntity.directionLockedInStageEdit": {
     "defaultMessage": "While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.",
@@ -2121,7 +2121,7 @@
   },
   "protocolBuilder.codebookVariable.stageManagedOptions": {
     "defaultMessage": "{count, plural, one {These options are managed by the {stageLabels} stage, which decides the kinship words each one takes. Edit them there.} other {These options are managed by the stages {stageLabels}, which decide the kinship words each one takes. Edit them in any of those stages.}}",
-    "description": "Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
+    "description": "Shown in place of the editable list of allowed answers of an attribute (a codebook variable) whose answers belong to one or more interview steps, and as the refusal when a change to them is attempted anywhere else. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a Family Pedigree step uses for each answer."
   },
   "protocolBuilder.codebookVariable.typeBoolean": {
     "defaultMessage": "Boolean",
@@ -2253,7 +2253,7 @@
   },
   "protocolBuilder.compoundFailure.edgeTypeBoundToPedigree": {
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.",
-    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another."
+    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a pedigree; directed and undirected say whether edges of the type go from one node to another."
   },
   "protocolBuilder.compoundFailure.endpointRulesLeaveOneToManyTypesUnworkable": {
     "defaultMessage": "{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of those prompts first, or allow the connections that they need.}}",
@@ -2513,7 +2513,7 @@
   },
   "protocolBuilder.contextualValues.conditionName": {
     "defaultMessage": "Condition name",
-    "description": "Name of a contextual attribute: the name of the health condition that a family tree shows, such as “Diabetes”."
+    "description": "Name of a contextual attribute: the name of the health condition that a pedigree shows, such as “Diabetes”."
   },
   "protocolBuilder.contextualValues.earliestDate": {
     "defaultMessage": "Earliest date",
@@ -2537,7 +2537,7 @@
   },
   "protocolBuilder.contextualValues.focusedPersonName": {
     "defaultMessage": "Name of the person in focus",
-    "description": "Name of a contextual attribute: the name of the family member that a family tree is centred on when a snapshot of it is saved."
+    "description": "Name of a contextual attribute: the name of the family member that a pedigree is centred on when a snapshot of it is saved."
   },
   "protocolBuilder.contextualValues.latestDate": {
     "defaultMessage": "Latest date",
@@ -2581,7 +2581,7 @@
   },
   "protocolBuilder.contextualValues.numberOfAnswers": {
     "defaultMessage": "Number of unavailable answers",
-    "description": "Name of a contextual attribute: how many answers to a question cannot be chosen, given what the family tree already records."
+    "description": "Name of a contextual attribute: how many answers to a question cannot be chosen, given what the pedigree already records."
   },
   "protocolBuilder.contextualValues.numberOfPeople": {
     "defaultMessage": "Number of people",
@@ -2621,7 +2621,7 @@
   },
   "protocolBuilder.contextualValues.parentWording": {
     "defaultMessage": "Words used for parents",
-    "description": "Name of a contextual attribute with two cases: whether the family tree calls parents “mother” and “father” or “egg parent” and “sperm parent”."
+    "description": "Name of a contextual attribute with two cases: whether the pedigree calls parents “mother” and “father” or “egg parent” and “sperm parent”."
   },
   "protocolBuilder.contextualValues.parentsChosen": {
     "defaultMessage": "Parents that the participant chose",
@@ -2657,7 +2657,7 @@
   },
   "protocolBuilder.contextualValues.relation": {
     "defaultMessage": "Relation to another family member",
-    "description": "Name of a contextual attribute with several cases: how the family member that a piece of wording is about is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. Two cases are not relations: one is used when the participant is editing the details of a family member who is already in the family tree, and one is used when a generated label names the person whose relative it describes."
+    "description": "Name of a contextual attribute with several cases: how the family member that a piece of wording is about is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. Two cases are not relations: one is used when the participant is editing the details of a family member who is already in the pedigree, and one is used when a generated label names the person whose relative it describes."
   },
   "protocolBuilder.contextualValues.relationshipWord": {
     "defaultMessage": "Relationship word",
@@ -2677,7 +2677,7 @@
   },
   "protocolBuilder.contextualValues.sexAtBirth": {
     "defaultMessage": "Sex assigned at birth",
-    "description": "Name of a contextual attribute: the sex assigned at birth that the family tree records for a family member."
+    "description": "Name of a contextual attribute: the sex assigned at birth that the pedigree records for a family member."
   },
   "protocolBuilder.contextualValues.sharedParents": {
     "defaultMessage": "Parents that the siblings share",
@@ -2689,15 +2689,15 @@
   },
   "protocolBuilder.contextualValues.stageName": {
     "defaultMessage": "Stage name",
-    "description": "Name of a contextual attribute: the name of the stage, as the participant sees it in the title of a saved family tree snapshot."
+    "description": "Name of a contextual attribute: the name of the stage, as the participant sees it in the title of a saved pedigree snapshot."
   },
   "protocolBuilder.contextualValues.standInLabel": {
     "defaultMessage": "Stand-in parent’s label",
-    "description": "Name of a contextual attribute: the label of a parent whom the family tree adds in place of one who is not known yet."
+    "description": "Name of a contextual attribute: the label of a parent whom the pedigree adds in place of one who is not known yet."
   },
   "protocolBuilder.contextualValues.surrogateRecorded": {
     "defaultMessage": "A surrogate is recorded",
-    "description": "Name of a Boolean contextual attribute: whether the family tree records a surrogate who carried the pregnancy."
+    "description": "Name of a Boolean contextual attribute: whether the pedigree records a surrogate who carried the pregnancy."
   },
   "protocolBuilder.contextualValues.targetNodeLabel": {
     "defaultMessage": "Label of the target node",
@@ -2709,11 +2709,11 @@
   },
   "protocolBuilder.contextualValues.unavailableAnswer": {
     "defaultMessage": "Unavailable answer",
-    "description": "Name of a contextual attribute: one answer to a question that cannot be chosen, given what the family tree already records."
+    "description": "Name of a contextual attribute: one answer to a question that cannot be chosen, given what the pedigree already records."
   },
   "protocolBuilder.contextualValues.unavailableAnswers": {
     "defaultMessage": "Unavailable answers",
-    "description": "Name of a contextual attribute: the answers to a question that cannot be chosen, given what the family tree already records, shown as a list."
+    "description": "Name of a contextual attribute: the answers to a question that cannot be chosen, given what the pedigree already records, shown as a list."
   },
   "protocolBuilder.contextualValues.whoIsParticipant": {
     "defaultMessage": "Who is the participant",
@@ -5845,11 +5845,11 @@
   },
   "protocolBuilder.localizedMessage.caseGameteWording": {
     "defaultMessage": "When using egg and sperm parent wording",
-    "description": "Label of the case of conditional text that applies when the family tree calls parents “egg parent” and “sperm parent”."
+    "description": "Label of the case of conditional text that applies when the pedigree calls parents “egg parent” and “sperm parent”."
   },
   "protocolBuilder.localizedMessage.caseMotherFatherWording": {
     "defaultMessage": "When using mother and father wording",
-    "description": "Label of the case of conditional text that applies when the family tree calls parents “mother” and “father”."
+    "description": "Label of the case of conditional text that applies when the pedigree calls parents “mother” and “father”."
   },
   "protocolBuilder.localizedMessage.caseNamesOtherQuestion": {
     "defaultMessage": "When it names the other question",
@@ -5857,7 +5857,7 @@
   },
   "protocolBuilder.localizedMessage.caseNoSurrogateRecorded": {
     "defaultMessage": "When no surrogate is recorded",
-    "description": "Label of the case of conditional text that applies when the family tree records no surrogate."
+    "description": "Label of the case of conditional text that applies when the pedigree records no surrogate."
   },
   "protocolBuilder.localizedMessage.caseNobodyElseRemoved": {
     "defaultMessage": "When nobody else would be removed",
@@ -5933,7 +5933,7 @@
   },
   "protocolBuilder.localizedMessage.caseRelationEdit": {
     "defaultMessage": "When the participant is editing a family member’s details",
-    "description": "Label of the case of conditional text that applies when the participant is editing the details of a family member who is already in the family tree, rather than adding a new family member."
+    "description": "Label of the case of conditional text that applies when the participant is editing the details of a family member who is already in the pedigree, rather than adding a new family member."
   },
   "protocolBuilder.localizedMessage.caseRelationFormerPartner": {
     "defaultMessage": "When the relation is a former partner",
@@ -5985,7 +5985,7 @@
   },
   "protocolBuilder.localizedMessage.caseSurrogateRecorded": {
     "defaultMessage": "When a surrogate is recorded as having carried them",
-    "description": "Label of the case of conditional text that applies when the family tree records a surrogate who carried the pregnancy."
+    "description": "Label of the case of conditional text that applies when the pedigree records a surrogate who carried the pregnancy."
   },
   "protocolBuilder.localizedMessage.caseTwinIsParticipant": {
     "defaultMessage": "When the twin is the participant",
@@ -6016,8 +6016,8 @@
     "description": "Names the label of one highlight of a narrative preset where it is listed without its translation, such as in the translation table and the printable summary that the researcher reads. attributes lists the names, from the protocol’s codebook, of the true-or-false attributes the highlight reads, one for each node type it covers; the names are not translated."
   },
   "protocolBuilder.localizedTextNames.interfaceTextGroup": {
-    "defaultMessage": "{group, select, navigation {Interview navigation} interviewer {Interviewer controls} buttons {Buttons} messages {Messages} search {Search} passphrase {Passphrase} forms {Forms} validation {Validation messages} familyTreeView {Family tree view} familyPedigree {Family Pedigree} narrativePedigree {Narrative Pedigree} categoricalBin {Categorical Bin} quickAdd {Name Generator (quick add)} networkComposer {Network Composer} narrative {Narrative} geospatial {Geospatial} other {{group}}}",
-    "description": "Names a group of the words the interview itself shows, such as its buttons and messages, where they are listed for translation. group is which: those for moving through the interview and leaving it, those only an interviewer uses (leaving a review, showing a hidden screen), the labels of its buttons, its error messages, those of a search box, those shown when answers are protected by a passphrase, those shown with forms, or the messages that say an answer breaks one of its rules. The rest are named for the kind of stage whose every stage shows them: familyTreeView is the controls for viewing a family tree, shared by the Family Pedigree and Narrative Pedigree stages; the others are the stage types Family Pedigree, Narrative Pedigree, Categorical Bin, Name Generator (quick add), Network Composer, Narrative and Geospatial, named as the stage type menu names them."
+    "defaultMessage": "{group, select, navigation {Interview navigation} interviewer {Interviewer controls} buttons {Buttons} messages {Messages} search {Search} passphrase {Passphrase} forms {Forms} validation {Validation messages} familyTreeView {Pedigree view} familyPedigree {Family Pedigree} narrativePedigree {Narrative Pedigree} categoricalBin {Categorical Bin} quickAdd {Name Generator (quick add)} networkComposer {Network Composer} narrative {Narrative} geospatial {Geospatial} other {{group}}}",
+    "description": "Names a group of the words the interview itself shows, such as its buttons and messages, where they are listed for translation. group is which: those for moving through the interview and leaving it, those only an interviewer uses (leaving a review, showing a hidden screen), the labels of its buttons, its error messages, those of a search box, those shown when answers are protected by a passphrase, those shown with forms, or the messages that say an answer breaks one of its rules. The rest are named for the kind of stage whose every stage shows them: familyTreeView is the controls for viewing a pedigree, shared by the Family Pedigree and Narrative Pedigree stages; the others are the stage types Family Pedigree, Narrative Pedigree, Categorical Bin, Name Generator (quick add), Network Composer, Narrative and Geospatial, named as the stage type menu names them."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.addNamePlaceholder": {
     "defaultMessage": "Placeholder in the box where the interviewer types a new node’s name, shown until they start typing.",
@@ -6032,11 +6032,11 @@
     "description": "Hint under the setting that contains the carries key entry, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.clearFocus": {
-    "defaultMessage": "Tooltip for the button that stops focusing the family tree on one family member.",
+    "defaultMessage": "Tooltip for the button that stops focusing the pedigree on one family member.",
     "description": "Hint under the setting that contains the stop focusing on one family member tooltip, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.connectHint": {
-    "defaultMessage": "Instruction shown on the family tree while the connect tool is in use.",
+    "defaultMessage": "Instruction shown on the pedigree while the connect tool is in use.",
     "description": "Hint under the setting that contains the connect hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.connectTool": {
@@ -6044,7 +6044,7 @@
     "description": "Hint under the setting that contains the connect tool button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.connectToolDescription": {
-    "defaultMessage": "Tooltip text for the connect tool in the family tree toolbar.",
+    "defaultMessage": "Tooltip text for the connect tool in the pedigree toolbar.",
     "description": "Hint under the setting that contains the connect tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.connection": {
@@ -6060,7 +6060,7 @@
     "description": "Hint under the setting holding the delete both question, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.disconnectHint": {
-    "defaultMessage": "Instruction shown on the family tree while the disconnect tool is in use.",
+    "defaultMessage": "Instruction shown on the pedigree while the disconnect tool is in use.",
     "description": "Hint under the setting that contains the disconnect hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.disconnectTool": {
@@ -6068,7 +6068,7 @@
     "description": "Hint under the setting that contains the disconnect tool button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.disconnectToolDescription": {
-    "defaultMessage": "Tooltip text for the disconnect tool in the family tree toolbar.",
+    "defaultMessage": "Tooltip text for the disconnect tool in the pedigree toolbar.",
     "description": "Hint under the setting that contains the disconnect tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.drawEdgeTooltip": {
@@ -6140,7 +6140,7 @@
     "description": "Hint under the setting that contains the Add and edit tool button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.pointerToolDescription": {
-    "defaultMessage": "Tooltip text for the Add and edit tool in the family tree toolbar.",
+    "defaultMessage": "Tooltip text for the Add and edit tool in the pedigree toolbar.",
     "description": "Hint under the setting that contains the Add and edit tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.quickAddHint": {
@@ -6148,7 +6148,7 @@
     "description": "Hint under the setting that contains the quick-add hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.redoDescription": {
-    "defaultMessage": "Tooltip text for the redo button in the family tree toolbar.",
+    "defaultMessage": "Tooltip text for the redo button in the pedigree toolbar.",
     "description": "Hint under the setting that contains the redo explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.resetAnnotations": {
@@ -6164,11 +6164,11 @@
     "description": "Hint under the setting that contains the search failed message, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.showWholeFamily": {
-    "defaultMessage": "Name of the toolbar button that fits the whole family tree on the screen. Shown in its tooltip.",
+    "defaultMessage": "Name of the toolbar button that fits the whole pedigree on the screen. Shown in its tooltip.",
     "description": "Hint under the setting that contains the whole family button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.showWholeFamilyDescription": {
-    "defaultMessage": "Tooltip text for the button that fits the whole family tree on the screen.",
+    "defaultMessage": "Tooltip text for the button that fits the whole pedigree on the screen.",
     "description": "Hint under the setting that contains the whole family explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.toggleDrawing": {
@@ -6184,7 +6184,7 @@
     "description": "Hint under the setting that contains the all details checklist item, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.undoDescription": {
-    "defaultMessage": "Tooltip text for the undo button in the family tree toolbar.",
+    "defaultMessage": "Tooltip text for the undo button in the pedigree toolbar.",
     "description": "Hint under the setting that contains the undo explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.willDevelop": {
@@ -6192,11 +6192,11 @@
     "description": "Hint under the setting that contains the will develop key entry, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.zoomInDescription": {
-    "defaultMessage": "Tooltip text for the zoom in button on the family tree.",
+    "defaultMessage": "Tooltip text for the zoom in button on the pedigree.",
     "description": "Hint under the setting that contains the zoom in explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.zoomOutDescription": {
-    "defaultMessage": "Tooltip text for the zoom out button on the family tree.",
+    "defaultMessage": "Tooltip text for the zoom out button on the pedigree.",
     "description": "Hint under the setting that contains the zoom out explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextName": {
@@ -6481,11 +6481,11 @@
   },
   "protocolBuilder.narrativePedigree.atRiskFieldHint": {
     "defaultMessage": "Optionally show <strong>possible</strong> (at-risk) statuses alongside the certain ones, inferred from family structure and inheritance patterns.",
-    "description": "Guidance under the at-risk switch, saying what turning it on adds to the family tree. The <strong> tag marks the word separating an inferred status from a recorded one."
+    "description": "Guidance under the at-risk switch, saying what turning it on adds to the pedigree. The <strong> tag marks the word separating an inferred status from a recorded one."
   },
   "protocolBuilder.narrativePedigree.atRiskFieldLabel": {
     "defaultMessage": "Show possible (at-risk) statuses",
-    "description": "Label of the switch turning inferred risk on. The bracketed words name what these are called on the family tree itself."
+    "description": "Label of the switch turning inferred risk on. The bracketed words name what these are called on the pedigree itself."
   },
   "protocolBuilder.narrativePedigree.atRiskHowConstrained": {
     "defaultMessage": "Two rules constrain how risk travels through a family. Only <em>biological</em> and <em>donor</em> relationships pass conditions on; social, adoptive, surrogate and partner links do not. And where a person’s biological sex is not known, sex-linked inheritance through that person is left uncertain rather than guessed.",
@@ -6501,15 +6501,15 @@
   },
   "protocolBuilder.narrativePedigree.atRiskMeaning": {
     "defaultMessage": "When this is on, the pedigree also shows a person who <em>may develop</em> a condition or <em>may carry</em> it. These are drawn as the usual status symbol with a question mark (“?”) added. A solid, filled symbol always means a clinically <em>affected</em> individual (per Bennett et al., 2022 nomenclature), so at-risk relatives always appear as unfilled symbols marked with a “?”.",
-    "description": "First paragraph of the prose explaining at-risk statuses to a researcher. The <em> tags mark the three phrases drawn from standard pedigree nomenclature; the quoted question mark is the symbol drawn on the family tree, so it stays a question mark whatever quotation marks the language uses around it. The bracketed citation names the published nomenclature and is not translated."
+    "description": "First paragraph of the prose explaining at-risk statuses to a researcher. The <em> tags mark the three phrases drawn from standard pedigree nomenclature; the quoted question mark is the symbol drawn on the pedigree, so it stays a question mark whatever quotation marks the language uses around it. The bracketed citation names the published nomenclature and is not translated."
   },
   "protocolBuilder.narrativePedigree.atRiskTitle": {
     "defaultMessage": "At-risk statuses",
-    "description": "Heading of the section deciding whether the family tree also marks people who MIGHT develop or carry a condition, as well as those recorded as having it."
+    "description": "Heading of the section deciding whether the pedigree also marks people who MIGHT develop or carry a condition, as well as those recorded as having it."
   },
   "protocolBuilder.narrativePedigree.atRiskWhyOff": {
     "defaultMessage": "At-risk symbols are a strong visual signal that can be read as established fact rather than inferred risk. They are intended for <strong>clinician-directed use</strong>, where the result is interpreted in context. Standard pedigree nomenclature (Bennett et al., 2022) deliberately does not encode probabilistic risk, so leave this off unless a clinician is guiding interpretation.",
-    "description": "The argument for leaving inferred risk off. The <strong> tag marks the condition under which showing it is appropriate: a clinician deciding to, and reading the result. \"Standard pedigree nomenclature\" is the published convention for drawing family trees in clinical genetics, and the bracketed citation naming it is not translated."
+    "description": "The argument for leaving inferred risk off. The <strong> tag marks the condition under which showing it is appropriate: a clinician deciding to, and reading the result. \"Standard pedigree nomenclature\" is the published convention for drawing pedigrees in clinical genetics, and the bracketed citation naming it is not translated."
   },
   "protocolBuilder.narrativePedigree.atRiskWhyOffHeading": {
     "defaultMessage": "Why this is off by default",
@@ -6525,19 +6525,19 @@
   },
   "protocolBuilder.narrativePedigree.diseaseAppearanceDescription": {
     "defaultMessage": "Choose how this disease is shown on the pedigree and in its key.",
-    "description": "Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the family tree."
+    "description": "Description of the group in a disease’s dialog that says what the disease is called and which color marks it. The key is the legend drawn beside the pedigree."
   },
   "protocolBuilder.narrativePedigree.diseaseAppearanceTitle": {
     "defaultMessage": "Label and color",
-    "description": "Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the family tree."
+    "description": "Heading of the group in a disease’s dialog that says what the disease is called and which color marks it on the pedigree."
   },
   "protocolBuilder.narrativePedigree.diseaseColorHint": {
     "defaultMessage": "Select a color for this disease.",
-    "description": "Guidance under the disease-colour control. A pedigree is a family tree."
+    "description": "Guidance under the disease-colour control. The colour marks the disease on the pedigree, which is a diagram that shows how the members of a family are related and which conditions they have."
   },
   "protocolBuilder.narrativePedigree.diseaseColorLabel": {
     "defaultMessage": "Color",
-    "description": "Label of the control choosing which colour one condition is drawn in on the family tree."
+    "description": "Label of the control that sets the colour in which one condition is marked on the pedigree."
   },
   "protocolBuilder.narrativePedigree.diseaseColorRequired": {
     "defaultMessage": "Choose a color for this disease.",
@@ -6565,7 +6565,7 @@
   },
   "protocolBuilder.narrativePedigree.diseaseNameHint": {
     "defaultMessage": "Shown to the participant in the pedigree's key, so it should be a name they recognize.",
-    "description": "Guidance under the disease-name field. The key is the legend drawn beside the family tree, naming what each colour means."
+    "description": "Guidance under the disease-name field. The key is the legend drawn beside the pedigree, naming what each colour means."
   },
   "protocolBuilder.narrativePedigree.diseaseNameLabel": {
     "defaultMessage": "Disease label",
@@ -6581,7 +6581,7 @@
   },
   "protocolBuilder.narrativePedigree.diseaseNoun": {
     "defaultMessage": "disease",
-    "description": "What one row of the disease list is called inside things said ABOUT it — \"Edit disease\", \"Delete this disease?\" — so it is lower case and singular. A disease here is a condition the stage draws on the family tree."
+    "description": "What one row of the disease list is called inside things said ABOUT it — \"Edit disease\", \"Delete this disease?\" — so it is lower case and singular. A disease here is a condition that the stage marks on the pedigree."
   },
   "protocolBuilder.narrativePedigree.diseaseUnnamed": {
     "defaultMessage": "Unnamed disease",
@@ -6629,7 +6629,7 @@
   },
   "protocolBuilder.narrativePedigree.diseasesDuplicateLabel": {
     "defaultMessage": "Another disease already uses this name. Give this one a name participants can tell apart.",
-    "description": "Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the family tree, so two the same are indistinguishable on screen."
+    "description": "Refusal shown under the name control in the disease dialog when a sibling disease already carries that name. The name is what the participant reads in the key beside the pedigree, so the participant could not tell apart two diseases that have the same name."
   },
   "protocolBuilder.narrativePedigree.diseasesDuplicateVariable": {
     "defaultMessage": "This attribute is already mapped by another disease. Choose a different one, or edit the existing disease instead.",
@@ -6661,7 +6661,7 @@
   },
   "protocolBuilder.narrativePedigree.diseasesTitle": {
     "defaultMessage": "Disease mappings",
-    "description": "Heading of the section listing the conditions this step of the interview draws onto the family tree."
+    "description": "Heading of the section listing the conditions that this step of the interview marks on the pedigree."
   },
   "protocolBuilder.narrativePedigree.diseasesWaitingDescription": {
     "defaultMessage": "Choose the Family Pedigree stage this one reads before defining its diseases.",
@@ -6681,7 +6681,7 @@
   },
   "protocolBuilder.narrativePedigree.inheritanceMultifactorial": {
     "defaultMessage": "Multifactorial",
-    "description": "One choice in the inheritance-pattern list: a condition arising from several genes and the environment together, so nothing can be inferred from the family tree alone."
+    "description": "One choice in the inheritance-pattern list: a condition arising from several genes and the environment together, so nothing can be inferred from the pedigree alone."
   },
   "protocolBuilder.narrativePedigree.inheritanceUnknown": {
     "defaultMessage": "Unknown",
@@ -6749,11 +6749,11 @@
   },
   "protocolBuilder.narrativePedigree.sourceEmptyMessage": {
     "defaultMessage": "This interview has no Family Pedigree stage before this one. Add one, or move this stage later, before configuring it.",
-    "description": "Body of the notice shown above the source-stage control when nothing in the interview qualifies; the control itself stays on screen, disabled. \"Family Pedigree\" names the kind of interview step that collects a family tree."
+    "description": "Body of the notice shown above the source-stage control when nothing in the interview qualifies; the control itself stays on screen, disabled. \"Family Pedigree\" names the kind of interview step in which the participant draws a pedigree."
   },
   "protocolBuilder.narrativePedigree.sourceEmptyTitle": {
     "defaultMessage": "No pedigree to read",
-    "description": "Heading of the notice shown above the source-stage control when the interview holds no family tree this stage could draw. The control itself stays on screen, disabled."
+    "description": "Heading of the notice shown above the source-stage control when the interview has no pedigree that this stage could draw. The control itself stays on screen, disabled."
   },
   "protocolBuilder.narrativePedigree.sourceGone": {
     "defaultMessage": "The pedigree you chose is no longer one of the options here, so nothing has changed and no disease has been removed. Choose again.",
@@ -6761,7 +6761,7 @@
   },
   "protocolBuilder.narrativePedigree.sourceGoneTitle": {
     "defaultMessage": "That pedigree is no longer available",
-    "description": "Title of the message shown when a researcher agrees to change which family tree this step draws, and the stage they picked stopped being one this control offers while the question was open — a collaborator deleted it, changed what kind of step it is, or moved it later in the interview. The change is refused."
+    "description": "Title of the message shown when a researcher agrees to change which pedigree this step draws, and the stage they picked stopped being one this control offers while the question was open — a collaborator deleted it, changed what kind of step it is, or moved it later in the interview. The change is refused."
   },
   "protocolBuilder.narrativePedigree.sourceHint": {
     "defaultMessage": "Select the Family Pedigree stage whose network data this Narrative Pedigree will visualize. Only Family Pedigree stages are listed here.",
@@ -6777,7 +6777,7 @@
   },
   "protocolBuilder.narrativePedigree.sourceNotAPedigree": {
     "defaultMessage": "The stage this one reads is no longer a Family Pedigree, so there is no family for it to visualize. Choose a Family Pedigree stage instead.",
-    "description": "Shown when the stage this one draws its family from has been changed to a different kind of interview step, so it no longer collects a family tree."
+    "description": "Shown when the stage from which this stage takes its family has been changed to a different kind of interview step, so the participant no longer draws a pedigree in it."
   },
   "protocolBuilder.narrativePedigree.sourcePlaceholder": {
     "defaultMessage": "Select a Family Pedigree stage...",
@@ -6789,7 +6789,7 @@
   },
   "protocolBuilder.narrativePedigree.sourceTitle": {
     "defaultMessage": "Pedigree source",
-    "description": "Heading of the section where a researcher chooses which earlier step of the interview collected the family this step draws on. A pedigree is a family tree."
+    "description": "Heading of the section where a researcher chooses which earlier step of the interview collected the family that this step shows. A pedigree is a diagram that shows how the members of a family are related and which conditions they have."
   },
   "protocolBuilder.narrativePedigree.sourceUnusableOption": {
     "defaultMessage": "{stageName} — this stage can no longer be used",
@@ -8293,7 +8293,7 @@
   },
   "protocolBuilder.pedigree.completenessScopeThirdDegreeDescription": {
     "defaultMessage": "Adds first cousins: the clinical three-generation pedigree.",
-    "description": "Says what the to-first-cousins choice adds. A clinical pedigree is the family tree health professionals draw to assess inherited conditions."
+    "description": "Says what the to-first-cousins choice adds. A clinical pedigree is the diagram of a family that health professionals draw to assess inherited conditions."
   },
   "protocolBuilder.pedigree.completenessTitle": {
     "defaultMessage": "Completeness",
@@ -8833,7 +8833,7 @@
   },
   "protocolBuilder.pedigree.symbolsLabel": {
     "defaultMessage": "Map node shape",
-    "description": "Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) each family member is drawn with on the family tree."
+    "description": "Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) with which each family member is drawn on the pedigree."
   },
   "protocolBuilder.pedigree.symbolsNoSource": {
     "defaultMessage": "Choose the sex assigned at birth or gender identity attribute above to draw symbols from it.",
@@ -8865,7 +8865,7 @@
   },
   "protocolBuilder.pedigree.symbolsSexAssignedAtBirthLabel": {
     "defaultMessage": "Sex assigned at birth",
-    "description": "Option of the symbols choice that draws each family member’s symbol from their sex assigned at birth, the standard way family trees are drawn."
+    "description": "Option of the symbols choice that draws each family member’s symbol from their sex assigned at birth, the standard way in which pedigrees are drawn."
   },
   "protocolBuilder.pedigree.symbolsUpdateGenderIdentity": {
     "defaultMessage": "Update symbols",
@@ -8941,7 +8941,7 @@
   },
   "protocolBuilder.pedigree.wording.changeWouldCutOff": {
     "defaultMessage": "Change that would leave someone out",
-    "description": "Label of the warning that a change, or a new connection, would leave people outside the family tree, so is not made."
+    "description": "Label of the warning that a change, or a new connection, would leave people outside the pedigree. The change or connection is not made."
   },
   "protocolBuilder.pedigree.wording.childKindAdoptive": {
     "defaultMessage": "Adopted child option",
@@ -8981,7 +8981,7 @@
   },
   "protocolBuilder.pedigree.wording.disconnectConfirmDescription": {
     "defaultMessage": "Remove connection explanation",
-    "description": "Label of the explanation that both people stay in the family tree when a connection is removed."
+    "description": "Label of the explanation that both people stay in the pedigree when a connection is removed."
   },
   "protocolBuilder.pedigree.wording.disconnectConfirmTitle": {
     "defaultMessage": "Remove connection question",
@@ -8993,7 +8993,7 @@
   },
   "protocolBuilder.pedigree.wording.disconnectWouldCutOff": {
     "defaultMessage": "Connection that would leave someone out",
-    "description": "Label of the warning that removing a connection would leave people outside the family tree."
+    "description": "Label of the warning that removing a connection would leave people outside the pedigree."
   },
   "protocolBuilder.pedigree.wording.genderIdentityLabel": {
     "defaultMessage": "Gender identity question",
@@ -9025,7 +9025,7 @@
   },
   "protocolBuilder.pedigree.wording.otherParentUnknown": {
     "defaultMessage": "Other parent not shown option",
-    "description": "Label of the option for an other parent who is not yet shown on the family tree."
+    "description": "Label of the option for an other parent who is not yet shown on the pedigree."
   },
   "protocolBuilder.pedigree.wording.panelTitle": {
     "defaultMessage": "Panel title",
@@ -9201,331 +9201,331 @@
   },
   "protocolBuilder.pedigree.wordingHint.alsoParentOfLabel": {
     "defaultMessage": "Question asking whether a new parent is also the parent of the family member’s siblings.",
-    "description": "Hint under the setting holding the also parent of question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the also parent of question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.biologicalParentBoth": {
     "defaultMessage": "Answer that both parents are the child’s biological parents. Their names are filled in.",
-    "description": "Hint under the setting holding the both biological parents answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the both biological parents answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.biologicalParentHint": {
     "defaultMessage": "Hint under the question about the child’s biological parent.",
-    "description": "Hint under the setting holding the biological parent hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the biological parent hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.biologicalParentLabel": {
     "defaultMessage": "Question asking which parent is the child’s biological parent.",
-    "description": "Hint under the setting holding the biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.carriedSiblingsPregnancyLabel": {
     "defaultMessage": "Question shown while adding a parent to a family member, when the participant has also chosen some of the family member’s siblings as this parent’s children. It asks whether this parent was pregnant with those siblings, and only about the ones nobody is yet recorded as having carried.",
-    "description": "Hint under the setting holding the siblings’ pregnancy question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the siblings’ pregnancy question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.carrierLabel": {
     "defaultMessage": "Question asking who carried the pregnancy.",
-    "description": "Hint under the setting holding the carrier question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the carrier question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.carrierReplaced": {
     "defaultMessage": "Note explaining that choosing this answer replaces the family member recorded as having carried the pregnancy.",
-    "description": "Hint under the setting holding the note on a new answer about carrying, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note on a new answer about carrying, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.carrierUnknown": {
     "defaultMessage": "Answer to the question about who carried the pregnancy, for someone else or for not knowing.",
-    "description": "Hint under the setting holding the other or unknown carrier answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the other or unknown carrier answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.changeWouldCutOff": {
-    "defaultMessage": "Warning shown when a change would leave family members outside the family tree. The change is not made.",
-    "description": "Hint under the setting holding the warning about a change that would leave someone out, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "defaultMessage": "Warning shown when a change would leave family members outside the pedigree. The change is not made.",
+    "description": "Hint under the setting holding the warning about a change that would leave someone out, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindAdoptive": {
     "defaultMessage": "Answer for an adopted child.",
-    "description": "Hint under the setting holding the adopted child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the adopted child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindBiological": {
     "defaultMessage": "Answer for a biological child.",
-    "description": "Hint under the setting holding the biological child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the biological child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindDonor": {
     "defaultMessage": "Answer for a child conceived with an egg or sperm the family member donated.",
-    "description": "Hint under the setting holding the child from a donation answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the child from a donation answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindLabel": {
     "defaultMessage": "Question asking what kind of child a new child is.",
-    "description": "Hint under the setting holding the kind of child question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the kind of child question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindSocial": {
     "defaultMessage": "Answer for a step-child or other child the family member raises.",
-    "description": "Hint under the setting holding the step or other raised child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the step or other raised child answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childKindSurrogate": {
     "defaultMessage": "Answer for a child the family member carried as a surrogate.",
-    "description": "Hint under the setting holding the child carried as a surrogate answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the child carried as a surrogate answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childrenListItem": {
     "defaultMessage": "Item in the completeness checklist asking for a family member’s biological children, or an answer that they have none.",
-    "description": "Hint under the setting holding the children item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the children item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childrenNoneButton": {
     "defaultMessage": "Button under the children checklist item, for answering that the family member has no biological children.",
-    "description": "Hint under the setting holding the no children button, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the no children button, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.childrenQuestion": {
     "defaultMessage": "Question in the side panel about a family member’s biological children, asked while the checklist still needs them.",
-    "description": "Hint under the setting holding the children question in the side panel, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the children question in the side panel, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.connectParent": {
     "defaultMessage": "Sentence describing a parent connection between the two family members being connected.",
-    "description": "Hint under the setting holding the parent connection sentence, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the parent connection sentence, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.connectPartners": {
     "defaultMessage": "Sentence describing a current or past partnership between the two family members being connected.",
-    "description": "Hint under the setting holding the partner connection sentence, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the partner connection sentence, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.connectQuestion": {
     "defaultMessage": "Question asking how the two family members being connected are related.",
-    "description": "Hint under the setting holding the connect question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the connect question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.detailsListItem": {
     "defaultMessage": "Item in the completeness checklist saying details are still missing for a family member, such as their sex assigned at birth.",
-    "description": "Hint under the setting holding the missing details item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the missing details item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.disconnectConfirmDescription": {
     "defaultMessage": "Explanation under the question about removing a connection.",
-    "description": "Hint under the setting holding the explanation under the remove connection question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the explanation under the remove connection question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.disconnectConfirmTitle": {
     "defaultMessage": "Question asked before a connection between two family members is removed.",
-    "description": "Hint under the setting holding the remove connection question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the remove connection question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.disconnectStandIn": {
     "defaultMessage": "Shown when a connection cannot be removed because an unnamed parent stands in for a parent who has not been added yet.",
-    "description": "Hint under the setting holding the stand-in parent connection notice, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the stand-in parent connection notice, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.disconnectWouldCutOff": {
-    "defaultMessage": "Warning shown when removing a connection would leave family members outside the family tree. The connection is not removed.",
-    "description": "Hint under the setting holding the warning about a connection that would leave someone out, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "defaultMessage": "Warning shown when removing a connection would leave family members outside the pedigree. The connection is not removed.",
+    "description": "Hint under the setting holding the warning about a connection that would leave someone out, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.genderIdentityLabel": {
     "defaultMessage": "Label of the gender identity question in the side panel. Only used when the stage asks about gender identity.",
-    "description": "Hint under the setting holding the gender identity question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the gender identity question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.generatedLabelOf": {
     "defaultMessage": "Label shown for a family member who has no name, saying how they are related to the participant or to another family member.",
-    "description": "Hint under the setting holding the label for a relative, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the label for a relative, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.geneticParentReplaced": {
     "defaultMessage": "Note explaining that choosing a genetic kind of parent replaces the biological parent already recorded with the same sex at birth.",
-    "description": "Hint under the setting holding the note on a new genetic parent, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note on a new genetic parent, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.identicalTwinSharesParents": {
     "defaultMessage": "Note explaining that recording twins as identical records the same biological parents and donors for both.",
-    "description": "Hint under the setting holding the note on identical twins, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note on identical twins, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.otherParentBiologicalLabel": {
     "defaultMessage": "Yes or no question asking whether the other parent of a new step-child or adopted child is their biological parent.",
-    "description": "Hint under the setting holding the question asking whether the other parent is biological, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the question asking whether the other parent is biological, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.otherParentLabel": {
     "defaultMessage": "Question asking who the child’s other parent is.",
-    "description": "Hint under the setting holding the other parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the other parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.otherParentNone": {
     "defaultMessage": "Answer that the child has no other parent.",
-    "description": "Hint under the setting holding the no other parent answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the no other parent answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.otherParentUnknown": {
-    "defaultMessage": "Answer for an other parent who is not on the family tree yet.",
-    "description": "Hint under the setting holding the other parent not shown answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "defaultMessage": "Answer for an other parent who is not on the pedigree yet.",
+    "description": "Hint under the setting holding the other parent not shown answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.panelTitle": {
     "defaultMessage": "Title of the side panel for adding or editing a family member.",
-    "description": "Hint under the setting holding the panel title, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the panel title, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentCarriedLabel": {
     "defaultMessage": "Question asking whether a parent carried the pregnancy.",
-    "description": "Hint under the setting holding the carried the pregnancy question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the carried the pregnancy question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentKindCarrier": {
     "defaultMessage": "Answer for a parent who carried the pregnancy. The kind of parent is filled in.",
-    "description": "Hint under the setting holding the answer for a parent who carried the pregnancy, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the answer for a parent who carried the pregnancy, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentKindLabel": {
     "defaultMessage": "Question in the side panel asking what kind of parent a new parent is.",
-    "description": "Hint under the setting holding the kind of parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the kind of parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentLinkKindLabel": {
     "defaultMessage": "Question asking what kind of parent one family member is to another.",
-    "description": "Hint under the setting holding the kind of relationship question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the kind of relationship question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentPartnerLabel": {
     "defaultMessage": "Question asking whether a new parent is the partner of another parent.",
-    "description": "Hint under the setting holding the parent partner question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the parent partner question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.parentsListItem": {
     "defaultMessage": "Item in the completeness checklist asking for a family member’s biological parents.",
-    "description": "Hint under the setting holding the missing parents item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the missing parents item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.placeholderParentsNote": {
     "defaultMessage": "Note shown when adding a sibling, explaining the unnamed parents that are added and which one the sibling shares.",
-    "description": "Hint under the setting holding the note about added parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note about added parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.recommendedNote": {
     "defaultMessage": "Note under the checklist saying the participant can continue without finishing it. Only used when completeness is recommended, not required.",
-    "description": "Hint under the setting holding the note about continuing anyway, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note about continuing anyway, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.relativeTerm": {
     "defaultMessage": "Words for each kind of relative, such as Mother or Egg parent. Used on the buttons that add a relative, in the labels of family members who have no name, and in the choice of words for family members.",
-    "description": "Hint under the setting holding the relative terms, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the relative terms, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.removeConfirmDescription": {
     "defaultMessage": "Explanation under the question about removing a family member, saying what else is removed with them.",
-    "description": "Hint under the setting holding the explanation under the remove question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the explanation under the remove question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.removeConfirmTitle": {
     "defaultMessage": "Question asked before a family member is removed.",
-    "description": "Hint under the setting holding the remove question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the remove question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sexAssignedAtBirthLabel": {
     "defaultMessage": "Label of the sex assigned at birth question in the side panel.",
-    "description": "Hint under the setting holding the sex assigned at birth question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the sex assigned at birth question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sexChangeClearsCoParentSex": {
     "defaultMessage": "Note explaining that saving this sex at birth clears the same answer for the other genetic parent of their children.",
-    "description": "Hint under the setting holding the note on a new sex at birth answer clearing the other parent’s, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note on a new sex at birth answer clearing the other parent’s, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sexChangeEndsCarrying": {
     "defaultMessage": "Note explaining that saving this sex at birth means the family member is no longer recorded as having carried their children.",
-    "description": "Hint under the setting holding the note on a new sex at birth answer ending carrying, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the note on a new sex at birth answer ending carrying, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedDonorsLabel": {
     "defaultMessage": "Question asking which donors a new sibling shares, and the surrogate if one is recorded. Used when the family member’s only parents are donors.",
-    "description": "Hint under the setting holding the shared donors question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the shared donors question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedParentCountBoth": {
     "defaultMessage": "Answer that a new sibling shares both parents.",
-    "description": "Hint under the setting holding the both shared parents answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the both shared parents answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedParentCountLabel": {
     "defaultMessage": "Question asking which parents a new sibling shares.",
-    "description": "Hint under the setting holding the shared parents question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the shared parents question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedParentEggOnly": {
     "defaultMessage": "Answer that a new sibling shares only one parent. The kind of parent is filled in.",
-    "description": "Hint under the setting holding the one shared parent answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the one shared parent answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedParentsNotSibling": {
     "defaultMessage": "Error shown when the parents chosen for a new sibling do not make them a sibling, such as only a step parent.",
-    "description": "Hint under the setting holding the error about shared parents that do not make a sibling, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the error about shared parents that do not make a sibling, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.sharedSurrogateLabel": {
     "defaultMessage": "Question asking whether the surrogate who carried a family member also carried a new sibling. Used when no parents are recorded yet.",
-    "description": "Hint under the setting holding the shared surrogate question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the shared surrogate question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingBiologicalParentLabel": {
     "defaultMessage": "Question asking which shared parent is a new sibling’s biological parent, when only one of them can be.",
-    "description": "Hint under the setting holding the sibling’s biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the sibling’s biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingKindLabel": {
     "defaultMessage": "Question asking how a new sibling is related to the parents they share.",
-    "description": "Hint under the setting holding the question about siblings’ shared parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the question about siblings’ shared parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingOtherBiologicalParentLabel": {
     "defaultMessage": "Question asking which shared parent is a new sibling’s other biological parent, when more than one could be.",
-    "description": "Hint under the setting holding the sibling’s other biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the sibling’s other biological parent question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinFraternal": {
     "defaultMessage": "Answer that a new sibling is a fraternal twin.",
-    "description": "Hint under the setting holding the fraternal twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the fraternal twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinHint": {
     "defaultMessage": "Hint under the question asking whether a new sibling is a twin.",
-    "description": "Hint under the setting holding the twin question hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the twin question hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinIdentical": {
     "defaultMessage": "Answer that a new sibling is an identical twin.",
-    "description": "Hint under the setting holding the identical twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the identical twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinLabel": {
     "defaultMessage": "Question asking whether a new sibling is a twin.",
-    "description": "Hint under the setting holding the twin question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the twin question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinNo": {
     "defaultMessage": "Answer that a new sibling is not a twin.",
-    "description": "Hint under the setting holding the not a twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the not a twin answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingTwinUnknown": {
     "defaultMessage": "Answer that a new sibling is a twin, without knowing whether they are identical.",
-    "description": "Hint under the setting holding the twin, not known if identical, answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the twin, not known if identical, answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingsListItem": {
     "defaultMessage": "Item in the completeness checklist asking for a family member’s biological siblings, or an answer that they have none.",
-    "description": "Hint under the setting holding the brothers and sisters item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the brothers and sisters item, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingsNoneButton": {
     "defaultMessage": "Button under the siblings checklist item, for answering that the family member has no biological siblings.",
-    "description": "Hint under the setting holding the no brothers or sisters button, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the no brothers or sisters button, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.siblingsQuestion": {
     "defaultMessage": "Question in the side panel about a family member’s biological siblings, asked while the checklist still needs them.",
-    "description": "Hint under the setting holding the brothers and sisters question in the side panel, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the brothers and sisters question in the side panel, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.standInPlaceTaken": {
     "defaultMessage": "Hint under the also parent of question when a new parent takes the place of an unnamed parent. It names the siblings who become their children too.",
-    "description": "Hint under the setting holding the hint about taking an unnamed parent’s place, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about taking an unnamed parent’s place, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.stillTogetherLabel": {
     "defaultMessage": "Question in the side panel asking whether two partners are still together.",
-    "description": "Hint under the setting holding the still together question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the still together question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.twinZygosityLabel": {
     "defaultMessage": "Question asking whether two twins are identical.",
-    "description": "Hint under the setting holding the identical twins question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the identical twins question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.twinsHint": {
     "defaultMessage": "Hint under the question about which siblings are twins.",
-    "description": "Hint under the setting holding the twins hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the twins hint, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.twinsLabel": {
     "defaultMessage": "Question in the side panel asking which siblings are twins of the family member.",
-    "description": "Hint under the setting holding the twins question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the twins question, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableAncestor": {
     "defaultMessage": "Reason shown under a choice that would make a family member a parent of their own ancestor.",
-    "description": "Hint under the setting holding the unavailable-choice reason about an ancestor, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the unavailable-choice reason about an ancestor, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableBothSameSex": {
     "defaultMessage": "Shown under the question when both parents cannot be a new child’s genetic parents, because they have the same sex at birth.",
-    "description": "Hint under the setting holding the hint about both parents having the same sex at birth, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about both parents having the same sex at birth, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableCannotCarry": {
     "defaultMessage": "Shown under the question when some answers are unavailable because the family member’s sex at birth means they cannot have carried a pregnancy.",
-    "description": "Hint under the setting holding the hint about not being able to have carried, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about not being able to have carried, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableCarried": {
     "defaultMessage": "Shown under the question when an answer for sex at birth is unavailable because the family member is recorded as having carried a pregnancy.",
-    "description": "Hint under the setting holding the hint about having carried a child, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about having carried a child, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableCarrierRecorded": {
     "defaultMessage": "Shown under the question, and under the unavailable choice in the connect menu, when some answers are unavailable because someone else is recorded as having carried the child.",
-    "description": "Hint under the setting holding the hint about someone else having carried, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about someone else having carried, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableGeneticParentsFull": {
     "defaultMessage": "Shown under the question, and under the unavailable choice in the connect menu, when some answers are unavailable because the child already has two genetic parents recorded.",
-    "description": "Hint under the setting holding the hint about two genetic parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about two genetic parents, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.unavailableSameSexGeneticParent": {
     "defaultMessage": "Shown under the question, and under the unavailable choice in the connect menu, when some answers are unavailable because the child’s other genetic parent has the same sex at birth as this family member.",
-    "description": "Hint under the setting holding the hint about the other genetic parent’s sex at birth, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the hint about the other genetic parent’s sex at birth, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.you": {
-    "defaultMessage": "Used as the participant’s name in the family tree when no name has been given for them. It can use an ego attribute, such as a name from an earlier form.",
-    "description": "Hint under the setting “Participant without a name”, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "defaultMessage": "Used as the participant’s name in the pedigree when no name has been given for them. It can use an ego attribute, such as a name from an earlier form.",
+    "description": "Hint under the setting “Participant without a name”, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.zygosityFraternal": {
     "defaultMessage": "Answer that two twins are fraternal.",
-    "description": "Hint under the setting holding the fraternal answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the fraternal answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.pedigree.wordingHint.zygosityIdentical": {
     "defaultMessage": "Answer that two twins are identical.",
-    "description": "Hint under the setting holding the identical answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their family tree; the side panel is where the participant adds or edits one."
+    "description": "Hint under the setting holding the identical answer, in the Customize built-in wording section of the Family Pedigree stage editor. It tells the researcher where the participant sees this text and what it is for. A family member is someone the participant adds to their pedigree; the side panel is where the participant adds or edits one."
   },
   "protocolBuilder.presentation.sortOrder": {
     "defaultMessage": "<property></property> <direction>({directionLabel})</direction>",
@@ -9941,11 +9941,11 @@
   },
   "protocolBuilder.protocolSummary.stage.nameGenerationStep.formFields": {
     "defaultMessage": "Form Fields",
-    "description": "Sub-heading in the printable protocol summary of a family tree census stage, above the table of form fields in its name generation step."
+    "description": "Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the table of form fields in its name generation step."
   },
   "protocolBuilder.protocolSummary.stage.nameGenerationStep.nameGenerationStepInstructions": {
     "defaultMessage": "Name Generation Step Instructions",
-    "description": "Sub-heading in the printable protocol summary of a family tree census stage, above the instructions shown to participants for its name generation step."
+    "description": "Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the instructions shown to participants for its name generation step."
   },
   "protocolBuilder.protocolSummary.stage.narrativePedigree.atRiskStatusesShown": {
     "defaultMessage": "{shown, select, true {Shown} other {Not shown}}",
@@ -10033,7 +10033,7 @@
   },
   "protocolBuilder.protocolSummary.stage.scaffoldingStep.scaffoldingStepInstructions": {
     "defaultMessage": "Scaffolding Step Instructions",
-    "description": "Sub-heading in the printable protocol summary of a family tree census stage, above the instructions shown to participants for its scaffolding step."
+    "description": "Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the instructions shown to participants for its scaffolding step."
   },
   "protocolBuilder.protocolSummary.stage.stage.networkFiltering": {
     "defaultMessage": "Network Filtering",
@@ -12765,7 +12765,7 @@
   },
   "protocolBuilder.slotVariable.managedElsewhereNote": {
     "defaultMessage": "{count, plural, one {Its options are managed by the {stageLabels} stage, which decides the kinship words each one takes, and only one stage may manage them. Choose another attribute, or stop asking about gender identity here.} other {Its options are managed by the stages {stageLabels}, which decide the kinship words each one takes, and only one stage may manage them. Choose another attribute, or stop asking about gender identity here.}}",
-    "description": "Shown under the gender identity attribute control of a Family Pedigree stage when the attribute that it is set to already has its list of answers managed by another stage, and under that attribute in the control’s list, where it cannot be chosen. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a family-tree step uses for each answer."
+    "description": "Shown under the gender identity attribute control of a Family Pedigree stage when the attribute that it is set to already has its list of answers managed by another stage, and under that attribute in the control’s list, where it cannot be chosen. A stage is one step of an interview. stageLabels is a list of the names that the researcher gave those steps, each in quotation marks and joined by the words that your language uses in a list. The names are not translated. count is how many steps manage the answers. The kinship words are the family words (mother, brother, parent) a Family Pedigree step uses for each answer."
   },
   "protocolBuilder.slotVariable.managedElsewhereRefusal": {
     "defaultMessage": "\"{attributeName}\" cannot be used here, because only one stage may manage an attribute’s options. Choose another attribute.",
@@ -13977,7 +13977,7 @@
   },
   "protocolBuilder.summary.scaffolding.enabled": {
     "defaultMessage": "{enabled, select, true {Yes} other {No}}",
-    "description": "Yes or no value in the printable protocol summary of a family tree census stage, saying whether the quick start dialog is shown. enabled is true or false."
+    "description": "Yes or no value in the printable protocol summary of a Family Pedigree stage in an old protocol, saying whether the quick start dialog is shown. enabled is true or false."
   },
   "protocolBuilder.testingMapboxTokenAlert.howToGetAMapboxToken": {
     "defaultMessage": "How to get a Mapbox token",

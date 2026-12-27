@@ -92,7 +92,7 @@ function scaffold(options: PedigreeOptions = {}) {
   if (options.before) {
     synth.addInformationStage({
       title: BEFORE_TITLE,
-      text: 'Your family tree is next.',
+      text: 'Your pedigree is next.',
     });
   }
   const people = synth.addNodeType({ name: 'Person' });
@@ -125,7 +125,7 @@ function scaffold(options: PedigreeOptions = {}) {
   });
   synth.addInformationStage({
     title: AFTER_TITLE,
-    text: 'Your family tree is saved.',
+    text: 'Your pedigree is saved.',
   });
 
   const flags = [fp.ego, ...fp.nominations];
@@ -516,7 +516,7 @@ const OWN_WORDS = {
   ),
   otherParentLabel: 'The other parent is - matrix check',
   otherParentNone: 'Nobody else - matrix check',
-  otherParentUnknown: 'Not in the tree yet - matrix check',
+  otherParentUnknown: 'Not in the pedigree yet - matrix check',
   panelTitle: message(
     '{relation, select, edit {{isYou, select, true {Edit you - matrix check} other {Edit {name} - matrix check}}} parent {{isYou, select, true {New parent for you - matrix check} other {New parent for {name} - matrix check}}} sibling {{isYou, select, true {New sibling for you - matrix check} other {New sibling for {name} - matrix check}}} partner {{isYou, select, true {New partner for you - matrix check} other {New partner for {name} - matrix check}}} other {{isYou, select, true {New child for you - matrix check} other {New child for {name} - matrix check}}}}',
   ),
@@ -1324,7 +1324,7 @@ function completenessParentsRequired(): ScenarioDefinition {
     run: async (ctx) => {
       const { page, interview } = ctx;
       await expect(trackerRing(page)).toHaveAccessibleName(
-        /^Family tree \d+% complete\. Show what’s still needed\.$/,
+        /^Pedigree \d+% complete\. Show what’s still needed\.$/,
       );
 
       // Next is held back, and shows what is missing.
@@ -1381,7 +1381,7 @@ function completenessParentsRequired(): ScenarioDefinition {
       await submitPanel(page, 'Save');
 
       await expect(trackerRing(page)).toHaveAccessibleName(
-        'Your family tree has everything needed. Show what’s still needed.',
+        'Your pedigree has everything needed. Show what’s still needed.',
       );
       await leaveForward(ctx);
       const network = await networkOf(ctx);
@@ -2160,7 +2160,7 @@ function touchGestures(): ScenarioDefinition {
 /**
  * Connecting and disconnecting people already shown. Tom is recorded only as
  * Rachel's partner, so that partnership cannot be removed: he would leave the
- * family tree. The connect tool makes him the participant's adoptive parent,
+ * pedigree. The connect tool makes him the participant's adoptive parent,
  * after which the partnership can be removed, and the pair connected again as
  * former partners.
  */
@@ -2195,7 +2195,7 @@ function connectAndDisconnect(): ScenarioDefinition {
       await tom.click();
       await rachel.click();
       await expect(hint).toHaveText(
-        'Removing this connection would leave Tom outside your family tree. Connect them to someone else in your family first.',
+        'Removing this connection would leave Tom outside your pedigree. Connect them to someone else in your family first.',
       );
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await page.keyboard.press('Escape');
@@ -2307,7 +2307,7 @@ function relationshipKindsDrawn(): ScenarioDefinition {
       }
       // The donor counts as a biological parent; the surrogate does not.
       await expect(trackerRing(page)).toHaveAccessibleName(
-        'Your family tree has everything needed. Show what’s still needed.',
+        'Your pedigree has everything needed. Show what’s still needed.',
       );
 
       // The participant's details say how each parent is related to them.
@@ -4312,7 +4312,7 @@ function wordingChangeWouldCutOff(): ScenarioDefinition {
       await expect(member(page, 'Sam')).toBeVisible();
       await expectAbsent(
         page,
-        'This would leave Sam outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.',
+        'This would leave Sam outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.',
       );
     },
   };

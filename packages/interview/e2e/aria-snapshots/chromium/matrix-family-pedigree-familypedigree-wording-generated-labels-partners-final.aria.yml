@@ -1,6 +1,6 @@
 - main:
   - heading "After your family" [level=1]
-  - paragraph: Your family tree is saved.
+  - paragraph: Your pedigree is saved.
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

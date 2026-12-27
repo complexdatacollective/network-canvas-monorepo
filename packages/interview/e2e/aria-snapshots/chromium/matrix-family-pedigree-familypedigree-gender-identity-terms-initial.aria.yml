@@ -9,7 +9,7 @@
     - button "Brother"
     - button "Sibling 1"
     - button "Sibling 2"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

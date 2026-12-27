@@ -44,19 +44,19 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.stageName',
     defaultMessage: 'Stage name',
     description:
-      'Name of a contextual attribute: the name of the stage, as the participant sees it in the title of a saved family tree snapshot.',
+      'Name of a contextual attribute: the name of the stage, as the participant sees it in the title of a saved pedigree snapshot.',
   },
   conditionName: {
     id: 'protocolBuilder.contextualValues.conditionName',
     defaultMessage: 'Condition name',
     description:
-      'Name of a contextual attribute: the name of the health condition that a family tree shows, such as “Diabetes”.',
+      'Name of a contextual attribute: the name of the health condition that a pedigree shows, such as “Diabetes”.',
   },
   focusedPersonName: {
     id: 'protocolBuilder.contextualValues.focusedPersonName',
     defaultMessage: 'Name of the person in focus',
     description:
-      'Name of a contextual attribute: the name of the family member that a family tree is centred on when a snapshot of it is saved.',
+      'Name of a contextual attribute: the name of the family member that a pedigree is centred on when a snapshot of it is saved.',
   },
   minimumCharacters: {
     id: 'protocolBuilder.contextualValues.minimumCharacters',
@@ -213,7 +213,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.surrogateRecorded',
     defaultMessage: 'A surrogate is recorded',
     description:
-      'Name of a Boolean contextual attribute: whether the family tree records a surrogate who carried the pregnancy.',
+      'Name of a Boolean contextual attribute: whether the pedigree records a surrogate who carried the pregnancy.',
   },
   whoIsParticipant: {
     id: 'protocolBuilder.contextualValues.whoIsParticipant',
@@ -225,7 +225,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.relation',
     defaultMessage: 'Relation to another family member',
     description:
-      'Name of a contextual attribute with several cases: how the family member that a piece of wording is about is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. Two cases are not relations: one is used when the participant is editing the details of a family member who is already in the family tree, and one is used when a generated label names the person whose relative it describes.',
+      'Name of a contextual attribute with several cases: how the family member that a piece of wording is about is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. Two cases are not relations: one is used when the participant is editing the details of a family member who is already in the pedigree, and one is used when a generated label names the person whose relative it describes.',
   },
   sharedParents: {
     id: 'protocolBuilder.contextualValues.sharedParents',
@@ -237,7 +237,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.parentWording',
     defaultMessage: 'Words used for parents',
     description:
-      'Name of a contextual attribute with two cases: whether the family tree calls parents “mother” and “father” or “egg parent” and “sperm parent”.',
+      'Name of a contextual attribute with two cases: whether the pedigree calls parents “mother” and “father” or “egg parent” and “sperm parent”.',
   },
   eggOrSpermParent: {
     id: 'protocolBuilder.contextualValues.eggOrSpermParent',
@@ -261,7 +261,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.numberOfAnswers',
     defaultMessage: 'Number of unavailable answers',
     description:
-      'Name of a contextual attribute: how many answers to a question cannot be chosen, given what the family tree already records.',
+      'Name of a contextual attribute: how many answers to a question cannot be chosen, given what the pedigree already records.',
   },
   personName: {
     id: 'protocolBuilder.contextualValues.personName',
@@ -345,7 +345,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.standInLabel',
     defaultMessage: 'Stand-in parent’s label',
     description:
-      'Name of a contextual attribute: the label of a parent whom the family tree adds in place of one who is not known yet.',
+      'Name of a contextual attribute: the label of a parent whom the pedigree adds in place of one who is not known yet.',
   },
   parentsChosen: {
     id: 'protocolBuilder.contextualValues.parentsChosen',
@@ -369,19 +369,19 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.sexAtBirth',
     defaultMessage: 'Sex assigned at birth',
     description:
-      'Name of a contextual attribute: the sex assigned at birth that the family tree records for a family member.',
+      'Name of a contextual attribute: the sex assigned at birth that the pedigree records for a family member.',
   },
   unavailableAnswers: {
     id: 'protocolBuilder.contextualValues.unavailableAnswers',
     defaultMessage: 'Unavailable answers',
     description:
-      'Name of a contextual attribute: the answers to a question that cannot be chosen, given what the family tree already records, shown as a list.',
+      'Name of a contextual attribute: the answers to a question that cannot be chosen, given what the pedigree already records, shown as a list.',
   },
   unavailableAnswer: {
     id: 'protocolBuilder.contextualValues.unavailableAnswer',
     defaultMessage: 'Unavailable answer',
     description:
-      'Name of a contextual attribute: one answer to a question that cannot be chosen, given what the family tree already records.',
+      'Name of a contextual attribute: one answer to a question that cannot be chosen, given what the pedigree already records.',
   },
 });
 
@@ -579,13 +579,13 @@ const caseMessages = defineMessages({
     id: 'protocolBuilder.localizedMessage.caseGameteWording',
     defaultMessage: 'When using egg and sperm parent wording',
     description:
-      'Label of the case of conditional text that applies when the family tree calls parents “egg parent” and “sperm parent”.',
+      'Label of the case of conditional text that applies when the pedigree calls parents “egg parent” and “sperm parent”.',
   },
   caseMotherFatherWording: {
     id: 'protocolBuilder.localizedMessage.caseMotherFatherWording',
     defaultMessage: 'When using mother and father wording',
     description:
-      'Label of the case of conditional text that applies when the family tree calls parents “mother” and “father”.',
+      'Label of the case of conditional text that applies when the pedigree calls parents “mother” and “father”.',
   },
   caseEggParent: {
     id: 'protocolBuilder.localizedMessage.caseEggParent',
@@ -621,19 +621,19 @@ const caseMessages = defineMessages({
     id: 'protocolBuilder.localizedMessage.caseSurrogateRecorded',
     defaultMessage: 'When a surrogate is recorded as having carried them',
     description:
-      'Label of the case of conditional text that applies when the family tree records a surrogate who carried the pregnancy.',
+      'Label of the case of conditional text that applies when the pedigree records a surrogate who carried the pregnancy.',
   },
   caseNoSurrogateRecorded: {
     id: 'protocolBuilder.localizedMessage.caseNoSurrogateRecorded',
     defaultMessage: 'When no surrogate is recorded',
     description:
-      'Label of the case of conditional text that applies when the family tree records no surrogate.',
+      'Label of the case of conditional text that applies when the pedigree records no surrogate.',
   },
   caseRelationEdit: {
     id: 'protocolBuilder.localizedMessage.caseRelationEdit',
     defaultMessage: 'When the participant is editing a family member’s details',
     description:
-      'Label of the case of conditional text that applies when the participant is editing the details of a family member who is already in the family tree, rather than adding a new family member.',
+      'Label of the case of conditional text that applies when the participant is editing the details of a family member who is already in the pedigree, rather than adding a new family member.',
   },
   caseRelationParent: {
     id: 'protocolBuilder.localizedMessage.caseRelationParent',

@@ -13,7 +13,7 @@ import {
 } from './FamilyPedigree.stories';
 
 /**
- * The family tree's canvas: what stays in view, and where, as the family is
+ * The pedigree's canvas: what stays in view, and where, as the family is
  * built, panned and zoomed; and where keyboard focus goes. The stage is
  * rendered at the story viewport's size, or in a frame of the given size.
  */
@@ -92,7 +92,7 @@ const toolbarBox = (canvasElement: HTMLElement, name: string) =>
 /** Whether a box is under any of the controls floating over the canvas: the
  * family's tools, the zoom controls, or the interview's navigation. */
 const underControls = (box: Box, canvasElement: HTMLElement) =>
-  ['Family tree tools', 'View controls', 'Interview controls'].some((name) =>
+  ['Pedigree tools', 'View controls', 'Interview controls'].some((name) =>
     overlaps(box, toolbarBox(canvasElement, name)),
   );
 

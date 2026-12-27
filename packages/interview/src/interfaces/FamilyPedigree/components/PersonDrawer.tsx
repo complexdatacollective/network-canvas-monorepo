@@ -25,7 +25,7 @@ type PersonDrawerProps = {
 /**
  * The panel a family member is added or described in, on the end edge of the
  * screen. It is modal: focus moves into it, is trapped there, and returns to
- * the family tree when it closes.
+ * the pedigree when it closes.
  */
 export default function PersonDrawer({
   open,

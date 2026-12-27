@@ -9,7 +9,7 @@ import type { StageOfType } from './context.ts';
  * reading the network its source FamilyPedigree wrote — or, like a
  * LanguageChooser, records a session setting rather than network data, or, for
  * the synthetic network, is a FamilyPedigree, whose interface builds the
- * participant's family tree itself and which the generator does not
+ * participant's pedigree itself and which the generator does not
  * fabricate, or, like a FinishSession, ends the interview — so it creates no
  * entity and writes no attribute onto one.
  *

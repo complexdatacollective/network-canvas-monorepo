@@ -2361,7 +2361,7 @@ export const Adoption: Story = {
  * Connecting people already shown. Tom is recorded only as Rachel's partner;
  * the connect tool makes him the participant's father as well. Until it does,
  * the partnership is all that connects him to the participant, so it cannot be
- * removed: he would leave the family tree.
+ * removed: he would leave the pedigree.
  */
 export const ConnectingExistingPeople: Story = {
   args: { requirement: 'parents', enforcement: 'required' },
@@ -2404,7 +2404,7 @@ export const ConnectingExistingPeople: Story = {
     await userEvent.click(person('dad'));
     await userEvent.click(person('mum'));
     await expect(canvas.getByTestId('pedigree-connect-hint')).toHaveTextContent(
-      'Removing this connection would leave Tom outside your family tree. Connect them to someone else in your family first.',
+      'Removing this connection would leave Tom outside your pedigree. Connect them to someone else in your family first.',
     );
     await expect(page.queryByRole('dialog')).toBeNull();
     await userEvent.keyboard('{Escape}');
@@ -3460,7 +3460,7 @@ export const ANameGivenOnALaterStageIsKept: Story = {
 
 /**
  * The participant is never asked their name: they are shown as "You", their
- * panel asks only what the family tree needs (their gender identity, their
+ * panel asks only what the pedigree needs (their gender identity, their
  * sex assigned at birth and the researcher's own questions), and saving it
  * leaves alone a name they were given elsewhere in the interview.
  */
@@ -3494,7 +3494,7 @@ export const TheParticipantIsNotAskedTheirName: Story = {
     await expect(panel.queryByText('More about this person')).toBeNull();
     await expect(panel.queryByRole('textbox', { name: /name/i })).toBeNull();
     await expect(panel.queryByText(/name/i)).toBeNull();
-    // What the family tree needs, and the researcher's questions, remain.
+    // What the pedigree needs, and the researcher's questions, remain.
     await expect(
       await body.findByRole('radiogroup', { name: /gender identity/i }),
     ).toBeInTheDocument();
@@ -4084,8 +4084,8 @@ async function openPassphraseFromBanner(canvasElement: HTMLElement) {
 const passphraseField = (dialog: ReturnType<typeof within>) =>
   dialog.getByLabelText(/^Passphrase/, { selector: 'input' });
 
-/** Enters the passphrase chosen earlier through the notice under the family
- * tree, and waits for it to be accepted. */
+/** Enters the passphrase chosen earlier through the notice under the
+ * pedigree, and waits for it to be accepted. */
 async function enterPassphraseFromBanner(
   canvasElement: HTMLElement,
   passphrase: string,

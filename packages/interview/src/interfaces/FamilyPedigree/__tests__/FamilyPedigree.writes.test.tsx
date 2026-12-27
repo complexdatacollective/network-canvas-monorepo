@@ -501,7 +501,7 @@ describe('FamilyPedigree removing a twin link', () => {
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
 
     expect(
-      await within(panel).findByText(/outside your family tree/),
+      await within(panel).findByText(/outside your pedigree/),
     ).toBeVisible();
     expect(screen.getByTestId('pedigree-person-panel')).toBe(panel);
     // Still twins, so Sam is still drawn.

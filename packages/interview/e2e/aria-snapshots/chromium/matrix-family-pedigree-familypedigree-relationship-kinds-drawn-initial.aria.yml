@@ -9,7 +9,7 @@
     - button "Luis"
     - button "Sofia"
     - button "You"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"
@@ -27,7 +27,7 @@
       - button "Show the whole family"
     - toolbar "Interview controls":
       - group "Screen controls":
-        - button "Your family tree has everything needed. Show what’s still needed."
+        - button "Your pedigree has everything needed. Show what’s still needed."
       - separator
       - group "Move through the interview":
         - button "Previous Step" [disabled]

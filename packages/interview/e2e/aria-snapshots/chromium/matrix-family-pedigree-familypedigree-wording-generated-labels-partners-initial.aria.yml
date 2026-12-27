@@ -10,7 +10,7 @@
     - button "You"
     - button "Sister term - matrix check partnered with Sam - matrix check"
     - button "Sam"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

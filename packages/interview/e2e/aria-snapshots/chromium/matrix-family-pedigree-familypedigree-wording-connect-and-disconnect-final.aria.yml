@@ -7,7 +7,7 @@
     - button "Rachel"
     - button "Biological father"
     - button "You": Me myself - matrix check
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Edit tool - matrix check"
       - button "Link tool - matrix check" [pressed]

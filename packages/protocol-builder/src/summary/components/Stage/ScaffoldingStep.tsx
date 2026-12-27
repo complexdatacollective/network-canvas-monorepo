@@ -11,7 +11,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.protocolSummary.stage.scaffoldingStep.scaffoldingStepInstructions',
     defaultMessage: 'Scaffolding Step Instructions',
     description:
-      'Sub-heading in the printable protocol summary of a family tree census stage, above the instructions shown to participants for its scaffolding step.',
+      'Sub-heading in the printable protocol summary of a Family Pedigree stage in an old protocol, above the instructions shown to participants for its scaffolding step.',
   },
 });
 
@@ -53,6 +53,6 @@ const extraMessages = defineMessages({
     id: 'protocolBuilder.summary.scaffolding.enabled',
     defaultMessage: '{enabled, select, true {Yes} other {No}}',
     description:
-      'Yes or no value in the printable protocol summary of a family tree census stage, saying whether the quick start dialog is shown. enabled is true or false.',
+      'Yes or no value in the printable protocol summary of a Family Pedigree stage in an old protocol, saying whether the quick start dialog is shown. enabled is true or false.',
   },
 });

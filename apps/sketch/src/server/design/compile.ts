@@ -1580,11 +1580,11 @@ export const compile = (
       `**Validated instruments.** Check the wording and scoring of ${instrumentList.join(', ')} against the published instrument; Sketch reproduces them from memory.`,
     ...placeholderNotes,
     inheritanceNotes.length &&
-      `**Inheritance patterns.** Sketch gave these conditions on the family tree the inheritance pattern they are known for: ${inheritanceNotes.join('; ')}. Check them before fielding: the tree marks relatives by them.`,
+      `**Inheritance patterns.** Sketch chose the inheritance patterns that these conditions are known to have: ${inheritanceNotes.join('; ')}. Check them before fielding, because they decide how relatives are marked on the pedigree.`,
     !suppliesLanguage(lang) &&
       `**Language.** The interview is in ${lang}. Network Canvas does not supply its own interface text (buttons, notices, the closing screen) in this language, so that text is still in English. Translate it in Architect before fielding.`,
     !lang.toLowerCase().startsWith('en') &&
-      `**Text Sketch adds in English.** Sketch writes a few texts of its own in English whatever the interview's language: the answers to the consent question, the "Already mentioned" panel title, the "Other" option and its follow-up, and the family tree's gender identity answers. Translate them in Architect before fielding.`,
+      `**Strings that Sketch adds in English.** Sketch writes a few strings of its own in English whatever the interview's language: the answers to the consent question, the "Already mentioned" panel title, the "Other" option and its follow-up, and the pedigree's gender identity answers. Translate them in Architect before fielding.`,
     changed.length &&
       `**Changes Sketch made.**\n${changed.map((i) => `- ${i.message}`).join('\n')}`,
     opts.reviewNotes?.length &&

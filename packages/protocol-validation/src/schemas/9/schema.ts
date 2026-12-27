@@ -1695,13 +1695,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.',
+            'This stage shows the pedigree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.',
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else if (sourceStage.type !== 'FamilyPedigree') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `This stage must show the family tree of a Family Pedigree stage, but the stage that it shows is ${stageNameFor(sourceStage.type)}.`,
+          message: `This stage must show the pedigree of a Family Pedigree stage, but the stage that it shows is ${stageNameFor(sourceStage.type)}.`,
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else {
@@ -1711,7 +1711,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ctx.addIssue({
             code: 'custom' as const,
             message:
-              'This stage must show the family tree of a Family Pedigree stage that comes before it.',
+              'This stage must show the pedigree of a Family Pedigree stage that comes before it.',
             path: ['stages', stageIndex, 'sourceStageId'],
           });
         }
@@ -1731,7 +1731,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (!sourceVariable) {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `Disease ${diseaseIndex + 1} uses an attribute that the people in the family tree do not have. Choose another attribute.`,
+                message: `Disease ${diseaseIndex + 1} uses an attribute that the people in the pedigree do not have. Choose another attribute.`,
                 path: [
                   'stages',
                   stageIndex,

@@ -32,7 +32,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.symbolsLabel',
     defaultMessage: 'Map node shape',
     description:
-      'Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) each family member is drawn with on the family tree.',
+      'Label of the choice, at the end of the person attributes section, of what sets the symbol (circle, square or diamond) with which each family member is drawn on the pedigree.',
   },
   symbolsHint: {
     id: 'protocolBuilder.pedigree.symbolsHint',
@@ -65,7 +65,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.symbolsSexAssignedAtBirthLabel',
     defaultMessage: 'Sex assigned at birth',
     description:
-      'Option of the symbols choice that draws each family member’s symbol from their sex assigned at birth, the standard way family trees are drawn.',
+      'Option of the symbols choice that draws each family member’s symbol from their sex assigned at birth, the standard way in which pedigrees are drawn.',
   },
   symbolsSexAssignedAtBirthDescription: {
     id: 'protocolBuilder.pedigree.symbolsSexAssignedAtBirthDescription',
@@ -654,7 +654,7 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'Adds first cousins: the clinical three-generation pedigree.',
     description:
-      'Says what the to-first-cousins choice adds. A clinical pedigree is the family tree health professionals draw to assess inherited conditions.',
+      'Says what the to-first-cousins choice adds. A clinical pedigree is the diagram of a family that health professionals draw to assess inherited conditions.',
   },
   completenessEnforcementLabel: {
     id: 'protocolBuilder.pedigree.completenessEnforcementLabel',
@@ -1176,13 +1176,13 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.wording.disconnectConfirmDescription',
     defaultMessage: 'Remove connection explanation',
     description:
-      'Label of the explanation that both people stay in the family tree when a connection is removed.',
+      'Label of the explanation that both people stay in the pedigree when a connection is removed.',
   },
   wordingDisconnectWouldCutOff: {
     id: 'protocolBuilder.pedigree.wording.disconnectWouldCutOff',
     defaultMessage: 'Connection that would leave someone out',
     description:
-      'Label of the warning that removing a connection would leave people outside the family tree.',
+      'Label of the warning that removing a connection would leave people outside the pedigree.',
   },
   wordingDisconnectStandIn: {
     id: 'protocolBuilder.pedigree.wording.disconnectStandIn',
@@ -1264,7 +1264,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.wording.otherParentUnknown',
     defaultMessage: 'Other parent not shown option',
     description:
-      'Label of the option for an other parent who is not yet shown on the family tree.',
+      'Label of the option for an other parent who is not yet shown on the pedigree.',
   },
   wordingOtherParentBiologicalLabel: {
     id: 'protocolBuilder.pedigree.wording.otherParentBiologicalLabel',
@@ -1368,7 +1368,7 @@ export const familyPedigreeMessages = defineMessages({
     id: 'protocolBuilder.pedigree.wording.changeWouldCutOff',
     defaultMessage: 'Change that would leave someone out',
     description:
-      'Label of the warning that a change, or a new connection, would leave people outside the family tree, so is not made.',
+      'Label of the warning that a change, or a new connection, would leave people outside the pedigree. The change or connection is not made.',
   },
   wordingChildKindDonor: {
     id: 'protocolBuilder.pedigree.wording.childKindDonor',
