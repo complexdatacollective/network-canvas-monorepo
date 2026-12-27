@@ -161,7 +161,7 @@ export const useProtocolRows = ({
         // remembered opener is the menu item, which has already unmounted by
         // the time focus is returned; and on the confirm branch the Actions
         // trigger goes too, which is why `resolveFocus` falls through to the
-        // listbox rather than naming one element.
+        // list rather than naming one element.
         finalFocus: resolveFocus,
       });
       if (!confirmed) {

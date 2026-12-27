@@ -57,7 +57,7 @@ const seedLegacyStudy = (page: Page) =>
   ]);
 
 const libraryRow = (page: Page, name: string) =>
-  page.getByRole('option').filter({ hasText: name });
+  page.getByRole('gridcell').filter({ hasText: name });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;

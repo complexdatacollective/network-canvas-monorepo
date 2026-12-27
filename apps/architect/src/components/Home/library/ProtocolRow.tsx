@@ -61,7 +61,7 @@ const messages = defineMessages({
  * which control still exists depends on what the action did. Cancelling a
  * delete, or closing the info dialog, leaves the row's Actions button exactly
  * where it was; confirming the delete removes the row and that button with it.
- * The enclosing listbox is the next choice because it outlives its items and is
+ * The enclosing list is the next choice because it outlives its items and is
  * itself focusable, so the researcher lands back in the list they were working
  * in. When the last item goes, the list goes too, and the page's heading is
  * what remains.
@@ -101,9 +101,9 @@ type ProtocolRowProps = ProtocolRowFields & {
 // row nor its button is in the document, and `closest` would have nothing to
 // walk up from.
 const captureFocus = (origin: HTMLElement | null): ResolveFocus => {
-  const listbox = origin?.closest<HTMLElement>('[role="listbox"]') ?? null;
+  const list = origin?.closest<HTMLElement>('[role="grid"]') ?? null;
   return () =>
-    [origin, listbox].find((element) => element?.isConnected) ??
+    [origin, list].find((element) => element?.isConnected) ??
     document.querySelector<HTMLElement>('[data-route-focus-target]');
 };
 
@@ -183,7 +183,7 @@ const ProtocolRow = ({
       : openItem;
 
   return (
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- itemProps carries Collection's option role and roving tabIndex, which the rule cannot see through the spread.
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- itemProps carries Collection's gridcell role and roving tabIndex, which the rule cannot see through the spread.
     <div
       {...itemProps}
       onFocus={handleFocus}

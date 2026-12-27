@@ -12,6 +12,8 @@ Architect has a new start screen.
   recently. The button beside the list opens the complete list, where you can
   also read about where your protocols are stored and clear all locally saved
   protocols.
+- Screen readers can find the button for the actions of each protocol in the
+  list.
 - **Create a new protocol** is now **Create a blank protocol**, and **Open
   existing protocol** is now **Open a protocol file**. You can still drop a
   `.netcanvas` file anywhere on the page.

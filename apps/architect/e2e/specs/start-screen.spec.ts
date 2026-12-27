@@ -238,7 +238,7 @@ test('the button of a row that is partly out of view opens its menu, not the pro
   await page.getByRole('button', { name: 'See all 8 protocols' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Your protocols' });
-  const rows = dialog.getByRole('option');
+  const rows = dialog.getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
   // The first row that the bottom of the scrolled area cuts off.
   const cut = await rows.evaluateAll((options) => {

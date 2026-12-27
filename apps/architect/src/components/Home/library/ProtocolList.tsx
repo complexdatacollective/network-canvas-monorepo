@@ -67,6 +67,9 @@ const ProtocolList = ({
       textValueExtractor={getTextValue}
       layout={layout}
       renderItem={renderRow}
+      // Each row has a menu button, which a screen reader could not reach in a
+      // listbox: an option contains nothing but text.
+      itemsContainControls
       selectionMode="none"
       animate={false}
       scrollable={false}

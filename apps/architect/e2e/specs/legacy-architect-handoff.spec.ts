@@ -50,7 +50,7 @@ const seedLegacyStudy = (page: Page) =>
   ]);
 
 const libraryRow = (page: Page) =>
-  page.getByRole('option').filter({ hasText: LEGACY_NAME });
+  page.getByRole('gridcell').filter({ hasText: LEGACY_NAME });
 
 const expectOnStub = async (page: Page) => {
   await expect(

@@ -249,9 +249,7 @@ describe('<StartPanel /> row action focus', () => {
 
   it('falls through to the enclosing list when the confirmed delete removes the row', async () => {
     const resolved = await resolveFocusAfterDeleting(makeRows(1));
-    expect(resolved).toBe(
-      screen.getByRole('listbox', { name: 'Your protocols' }),
-    );
+    expect(resolved).toBe(screen.getByRole('grid', { name: 'Your protocols' }));
   });
 
   it('falls through to the page heading when the last protocol is deleted', async () => {
@@ -346,7 +344,7 @@ describe('<StartPanel /> visits', () => {
     expect(
       screen.getByText('Start with a template or a blank protocol.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
     expect(screen.queryByText('Your protocols')).not.toBeInTheDocument();
   });
 
@@ -356,7 +354,7 @@ describe('<StartPanel /> visits', () => {
 
     expect(titles()).toEqual(['Welcome back']);
     expect(
-      screen.getByRole('listbox', { name: 'Your protocols' }),
+      screen.getByRole('grid', { name: 'Your protocols' }),
     ).toBeInTheDocument();
   });
 
@@ -400,7 +398,7 @@ describe('<StartPanel /> visits', () => {
 describe('<StartPanel /> complete list', () => {
   const names = (container: HTMLElement) =>
     within(container)
-      .getAllByRole('option')
+      .getAllByRole('gridcell')
       .map((option) => option.querySelector('[title]')?.textContent);
 
   beforeEach(() => {
@@ -416,7 +414,7 @@ describe('<StartPanel /> complete list', () => {
     renderPanel();
 
     const firstFour = ['Study 0', 'Study 1', 'Study 2', 'Study 3'];
-    expect(names(screen.getByRole('listbox'))).toEqual(firstFour);
+    expect(names(screen.getByRole('grid'))).toEqual(firstFour);
     expect(
       screen.queryByRole('button', { name: 'Manage protocols' }),
     ).not.toBeInTheDocument();
@@ -430,7 +428,7 @@ describe('<StartPanel /> complete list', () => {
     expect(names(dialog)).toEqual([...firstFour, 'Study 4', 'Study 5']);
 
     // The rows of the dialog open protocols as the rows of the panel do.
-    fireEvent.click(within(dialog).getByRole('option', { name: /Study 5/ }));
+    fireEvent.click(within(dialog).getByRole('gridcell', { name: /Study 5/ }));
     expect(callbacks.onOpenProtocol).toHaveBeenCalledExactlyOnceWith(
       'protocol-5',
     );
@@ -546,7 +544,7 @@ describe('<StartPanel /> Architect 8 protocols', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Welcome back' }),
     ).toBeInTheDocument();
-    const row = screen.getByRole('option', { name: /Schema 8 Study/ });
+    const row = screen.getByRole('gridcell', { name: /Schema 8 Study/ });
     expect(within(row).getByText('Schema 7')).toBeInTheDocument();
     expect(within(row).getByText(/, 2 stages$/)).toBeInTheDocument();
   });
@@ -563,7 +561,7 @@ describe('<StartPanel /> Architect 8 protocols', () => {
 
     expect(
       screen
-        .getAllByRole('option')
+        .getAllByRole('gridcell')
         .map((option) => option.querySelector('[title]')?.textContent),
     ).toEqual(['Newest', 'Schema 8 Study', 'Oldest']);
   });
@@ -572,7 +570,7 @@ describe('<StartPanel /> Architect 8 protocols', () => {
     withLibrary();
     renderPanel();
 
-    const row = screen.getByRole('option', { name: /Schema 8 Study/ });
+    const row = screen.getByRole('gridcell', { name: /Schema 8 Study/ });
     fireEvent.click(row);
 
     expect(callbacks.onOpenLegacyProtocol).toHaveBeenCalledExactlyOnceWith(
