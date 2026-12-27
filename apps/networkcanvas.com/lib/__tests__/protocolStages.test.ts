@@ -52,17 +52,14 @@ describe('readProtocolArchive', () => {
     }
   });
 
-  it('shows a localized label in the protocol default language as plain text', async () => {
-    const file = join(directory, 'localized.netcanvas');
+  it('shows a schema 9 label as it is written, whatever the protocol’s languages', async () => {
+    const file = join(directory, 'plain.netcanvas');
     await writeArchive(file, {
       schemaVersion: 9,
       localization: { defaultLocale: 'es', locales: ['en', 'es'] },
       stages: [
-        {
-          type: 'Information',
-          label: { en: 'Welcome', es: "Qui'en  '{'es'}'" },
-        },
-        { type: 'Information', label: { en: 'Only English' } },
+        { type: 'Information', label: "Qui'en  {es}" },
+        { type: 'Information', label: "It''s '{'literal'}'" },
       ],
     });
 
@@ -70,19 +67,20 @@ describe('readProtocolArchive', () => {
 
     expect(stages.map(({ label }) => label)).toEqual([
       "Qui'en {es}",
-      'Only English',
+      "It''s '{'literal'}'",
     ]);
   });
 
-  it('rejects a localized label in a protocol that declares no languages', async () => {
-    const file = join(directory, 'undeclared.netcanvas');
+  it('rejects a label that is not one plain string', async () => {
+    const file = join(directory, 'translated.netcanvas');
     await writeArchive(file, {
       schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en'] },
       stages: [{ type: 'Information', label: { en: 'Welcome' } }],
     });
 
     await expect(readProtocolArchive(file)).rejects.toThrow(
-      /^undeclared\.netcanvas: protocol\.json: stages\.0\.label: /,
+      /^translated\.netcanvas: protocol\.json: stages\.0\.label: /,
     );
   });
 

@@ -16,7 +16,8 @@ import {
   dynamicMessageParts,
   dynamicValueNameFor,
   escapeMessageText,
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   isEmailAddress,
   type LocalizedString,
   messageText,
@@ -44,6 +45,12 @@ import type {
 import { ENGLISH_FORMS } from './englishForms.ts';
 
 const anObjectId = expect.toSatisfy(isProtocolObjectId);
+
+/** The id of a use of Number of edges, as a stage's `functions` stores it. */
+const NUMBER_OF_EDGES = '0d4f7a6e-2b1c-4c3d-8e5f-9a0b1c2d3e4f';
+const numberOfEdges = {
+  [NUMBER_OF_EDGES]: { function: 'numberOfEdges', about: 'node' },
+} as const;
 
 /**
  * Validates a built protocol against the current schema. The builder emits the
@@ -271,14 +278,18 @@ describe('SyntheticInterview', () => {
       expect(nodeType.color).toBe('node-color-seq-3');
     });
 
-    it('labels every node type with the default Label', () => {
+    it('labels every node type with the starting Label, in English in the default language', () => {
       const si = new SyntheticInterview();
       const person = si.addNodeType({ name: 'Person' });
       const place = si.addNodeType({ name: 'Place' });
 
-      const { node } = si.getProtocol().codebook;
-      expect(isDefaultNodeLabel(node[person.id])).toBe(true);
-      expect(isDefaultNodeLabel(node[place.id])).toBe(true);
+      const protocol = si.getProtocol();
+      const startingLabel = defaultNodeLabel(
+        englishNodeLabelWording(protocol.localization.defaultLocale),
+      );
+      const { node } = protocol.codebook;
+      expect(node[person.id]).toMatchObject(startingLabel);
+      expect(node[place.id]).toMatchObject(startingLabel);
     });
 
     it('gives a node type its own Label, with the conditions and functions that it reads', async () => {
@@ -335,7 +346,6 @@ describe('SyntheticInterview', () => {
         string,
         unknown
       >;
-      expect(isDefaultNodeLabel(definition)).toBe(false);
       expect(definition.label).toEqual(text);
       expect(definition.conditions).toEqual({
         [IS_CLOSE]: expect.objectContaining({
@@ -347,9 +357,11 @@ describe('SyntheticInterview', () => {
       expect(result.error?.issues ?? []).toEqual([]);
 
       person.setDefaultLabel();
-      expect(
-        isDefaultNodeLabel(si.getProtocol().codebook.node[person.id]),
-      ).toBe(true);
+      expect(si.getProtocol().codebook.node[person.id]).toMatchObject(
+        defaultNodeLabel(
+          englishNodeLabelWording(protocol.localization.defaultLocale),
+        ),
+      );
     });
 
     it('writes the uses of functions that a stage’s text shows', async () => {
@@ -2454,22 +2466,25 @@ describe('e2e-matrix builder extensions', () => {
     const soc = synth.addStage('Sociogram', {
       subject: { entity: 'node', types: [person.id, place.id] },
       initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
+      functions: numberOfEdges,
     });
     soc.addPrompt({
       sortOrder: [
-        { property: '@type', order: [place.id, person.id] },
+        { contextual: 'nodeType', order: [place.id, person.id] },
         { type: place.id, property: 'name', direction: 'desc' },
-        { property: '*', direction: 'asc' },
+        { function: NUMBER_OF_EDGES, direction: 'desc' },
+        { contextual: 'existingOrder', direction: 'asc' },
       ],
     });
-    // The rules by node type and by nomination order name no node type.
+    // The rules by node type and by a function name no node type.
     const stage = synth.getProtocol().stages[0] as {
       prompts: { sortOrder?: unknown }[];
     };
     expect(stage.prompts[0]?.sortOrder).toEqual([
-      { id: anObjectId, property: '@type', order: [place.id, person.id] },
+      { id: anObjectId, contextual: 'nodeType', order: [place.id, person.id] },
       { id: anObjectId, type: place.id, property: 'name', direction: 'desc' },
-      { id: anObjectId, property: '*', direction: 'asc' },
+      { id: anObjectId, function: NUMBER_OF_EDGES, direction: 'desc' },
+      { id: anObjectId, contextual: 'existingOrder', direction: 'asc' },
     ]);
     expect(synth.getNetwork().nodes.map(({ type }) => type)).toEqual([
       person.id,
@@ -2494,7 +2509,7 @@ describe('e2e-matrix builder extensions', () => {
       focalRole: 'target',
       bucketSortOrder: [{ property: 'name', direction: 'asc' }],
       binSortOrder: [
-        { property: '@type', order: [person.id, place.id] },
+        { contextual: 'nodeType', order: [person.id, place.id] },
         { type: person.id, property: 'name', direction: 'desc' },
       ],
     });
@@ -2514,7 +2529,11 @@ describe('e2e-matrix builder extensions', () => {
             },
           ],
           binSortOrder: [
-            { id: anObjectId, property: '@type', order: [person.id, place.id] },
+            {
+              id: anObjectId,
+              contextual: 'nodeType',
+              order: [person.id, place.id],
+            },
             {
               id: anObjectId,
               type: person.id,
@@ -2526,6 +2545,41 @@ describe('e2e-matrix builder extensions', () => {
       ],
     });
     expectValid(synth);
+  });
+
+  it('sorts bins and a roster by Existing order', async () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const sortOrder = [
+      { contextual: 'existingOrder' as const, direction: 'desc' as const },
+    ];
+    const subject = { entity: 'node' as const, types: [person.id] };
+    const options = { subject };
+    synth.addStage('OrdinalBin', options).addPrompt({
+      bucketSortOrder: sortOrder,
+    });
+    synth.addStage('CategoricalBin', options).addPrompt({
+      binSortOrder: sortOrder,
+    });
+    synth
+      .addStage('NameGeneratorRoster', {
+        ...options,
+        sortOptions: { sortOrder },
+      })
+      .addPrompt();
+
+    const written = [{ id: anObjectId, ...sortOrder[0] }];
+    expect(synth.getProtocol().stages).toMatchObject([
+      { prompts: [{ bucketSortOrder: written }] },
+      { prompts: [{ binSortOrder: written }] },
+      { sortOptions: { sortOrder: written } },
+      { type: 'FinishSession' },
+    ]);
+    // The roster's data file is only a name here, and is reported as missing.
+    const { error } = await validateSynthetic(synth.getProtocol());
+    expect(
+      (error?.issues ?? []).filter(({ path }) => !path.includes('dataSource')),
+    ).toEqual([]);
   });
 
   it('defaults the node types of a One-to-Many prompt to those that the edge type connects', () => {
@@ -3745,7 +3799,7 @@ describe('validation rules on generated nodes', () => {
     // Every Storybook story's fixture is a codebook of this shape, so a drift
     // in what it draws rewrites every visual baseline at once. These values are
     // the ones the builder produces with personal names drawn from their own
-    // deterministic stream for the attributes the default Label may show
+    // deterministic stream for the attributes the starting Label may show
     // ("name" and "label"), pinned so that moving them has to be a deliberate
     // act rather than a side effect of a change to the constraint machinery.
     // Date variables are left out: an open date window ends at today, which no
@@ -4679,10 +4733,10 @@ describe('localization', () => {
       defaultLocale: 'en-US',
       locales: ['en-US'],
     });
-    expect(protocol.stages[0]?.label).toEqual({ 'en-US': 'Friends' });
+    expect(protocol.stages[0]?.label).toBe('Friends');
   });
 
-  it('escapes plain text into an ICU literal message', () => {
+  it('escapes plain text into an ICU literal message, and keeps a stage name as written', () => {
     const synth = new SyntheticInterview();
     const stage = synth.addStage('NameGenerator', {
       label: "Don't skip {this}",
@@ -4694,7 +4748,7 @@ describe('localization', () => {
     if (built?.type !== 'NameGenerator') {
       throw new Error('Expected a NameGenerator stage');
     }
-    expect(built.label).toEqual({ 'en-US': "Don't skip '{'this'}'" });
+    expect(built.label).toBe("Don't skip {this}");
     const text = built.prompts[0]?.text;
     expect(text).toEqual({ 'en-US': "Who uses '{'curly'}' braces?" });
     expect(messageText(text?.['en-US'] ?? '')).toBe('Who uses {curly} braces?');
@@ -4712,7 +4766,12 @@ describe('localization', () => {
       defaultLocale: 'es',
       locales: ['es'],
     });
-    expect(protocol.stages[0]?.label).toEqual({ es: 'Amigos' });
+    const [built] = protocol.stages;
+    if (built?.type !== 'NameGenerator') {
+      throw new Error('Expected a NameGenerator stage');
+    }
+    expect(built.label).toBe('Amigos');
+    expect(built.prompts[0]?.text).toEqual({ es: 'Nombra a tus amigos' });
   });
 
   it('emits locale maps as written in a multi-language protocol', () => {
@@ -4740,7 +4799,7 @@ describe('localization', () => {
     });
     const stage = synth.addStage('NameGenerator', {
       subject: { entity: 'node', types: [person.id] },
-      label: { 'en-US': 'Friends', 'es': 'Amigos', 'ar': 'أصدقاء' },
+      label: 'Friends',
     });
     stage.addPrompt({
       text: {
@@ -4842,7 +4901,7 @@ describe('FinishSession stage', () => {
       id: anObjectId,
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { en: 'Finish Interview', es: 'Finalizar entrevista' },
+      label: 'Finish Interview',
       content: {
         en: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
         es: '# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora.',
@@ -4864,7 +4923,7 @@ describe('FinishSession stage', () => {
     const stage = expectValid(synth).stages.at(-1);
     expect(stage).toMatchObject({
       type: 'FinishSession',
-      label: { ja: 'Finish Interview' },
+      label: 'Finish Interview',
       content: {
         ja: '# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.',
       },
@@ -4891,7 +4950,7 @@ describe('FinishSession stage', () => {
     expect(stages[1]).toMatchObject({
       type: 'FinishSession',
       mode: 'confirmation',
-      label: { 'en-US': 'Not eligible' },
+      label: 'Not eligible',
       content: { 'en-US': '# Not eligible\n\nThank you for your time.' },
       outcome: 'ineligible',
     });
@@ -4952,19 +5011,294 @@ describe('SyntheticInterview stage wording', () => {
   it('writes a dotted wording name inside its group and keeps the rest', () => {
     const synth = new SyntheticInterview();
     synth.addStage('FamilyPedigree', {
-      wording: { 'nodeConfiguration.nameField.hint': 'Their first name {now}' },
+      wording: {
+        'nodeConfiguration.nameField.hint': 'Their first name {protocolName}',
+      },
     });
 
     const { stages } = expectValid(synth);
     expect(stages[0]).toMatchObject({
       nodeConfiguration: {
         nameField: {
-          hint: { 'en-US': escapeMessageText('Their first name {now}') },
+          hint: {
+            'en-US': escapeMessageText('Their first name {protocolName}'),
+          },
         },
       },
     });
     // The prompt is Network Canvas's, which the interview shows.
     expect(stages[0]).not.toHaveProperty('nodeConfiguration.nameField.prompt');
+  });
+});
+
+describe('SyntheticInterview dynamic attributes', () => {
+  const build = () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const knows = synth.addEdgeType({ name: 'Knows' });
+    const age = person.addVariable({ type: 'number', name: 'age' });
+    const since = knows.addVariable({ type: 'number', name: 'since' });
+    const born = synth.addEgoVariable({ type: 'datetime', name: 'born' });
+
+    const node = { entity: 'node', type: person.id } as const;
+    const edge = { entity: 'edge', type: knows.id } as const;
+    const ego = { entity: 'ego' } as const;
+    const interview = { entity: 'interview' } as const;
+    const nameOf = (spec: Parameters<typeof dynamicValueNameFor>[0]) => ({
+      value: dynamicValueNameFor(spec),
+    });
+
+    const people = synth.addFunction(interview, {
+      function: 'numberOfNodes',
+      nodeType: person.id,
+    });
+    const many = synth.addCondition(interview, {
+      rules: [
+        {
+          id: 'many',
+          type: 'function',
+          options: {
+            function: people.id,
+            operator: 'GREATER_THAN',
+            value: 2,
+          },
+        },
+      ],
+    });
+    const SMALL = '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a';
+    const LARGE = '3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b';
+    const size = synth.addDynamicAttribute(interview, {
+      name: 'network_size',
+      type: 'categorical',
+      options: [
+        { id: SMALL, label: 'Small', value: 'small' },
+        { id: LARGE, label: 'Large', value: 'large' },
+      ],
+      value: {
+        cases: [
+          { conditionId: many.id, when: 'met', value: { option: LARGE } },
+        ],
+        otherwise: { option: SMALL },
+      },
+    });
+    const isLarge = synth.addCondition(node, {
+      about: 'node',
+      rules: [
+        {
+          id: 'large',
+          type: 'interview',
+          options: {
+            attribute: size.id,
+            operator: 'EXACTLY',
+            value: ['large'],
+          },
+        },
+      ],
+    });
+    const ofNode = synth.addDynamicAttribute(node, {
+      name: 'in_a_large_network',
+      type: 'boolean',
+      conditionId: isLarge.id,
+    });
+    const ofEdge = synth.addDynamicAttribute(edge, {
+      name: 'years',
+      type: 'number',
+      value: nameOf({ kind: 'attribute', role: 'edge', variableId: since.id }),
+    });
+    const years = synth.addFunction(ego, {
+      function: 'yearsSince',
+      date: nameOf({ kind: 'attribute', role: 'ego', variableId: born.id }),
+    });
+    const ofEgo = synth.addDynamicAttribute(ego, {
+      name: 'age_today',
+      type: 'number',
+      value: nameOf({ kind: 'function', id: years.id }),
+    });
+    return { synth, person, knows, age, size, ofNode, ofEdge, ofEgo };
+  };
+
+  it('writes those of each owner, with the conditions and functions that they read', () => {
+    const { synth, person, knows, age, size, ofNode, ofEdge, ofEgo } = build();
+    const NODE_AGE = '4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b8c';
+    synth
+      .addStage('Sociogram', {
+        subject: { entity: 'node', types: [person.id] },
+        functions: {
+          [NODE_AGE]: {
+            function: 'add',
+            values: [
+              {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: age.id,
+                }),
+              },
+              { number: 1 },
+            ],
+          },
+        },
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            join: 'OR',
+            rules: [
+              {
+                id: 'size',
+                type: 'interview',
+                options: {
+                  attribute: size.id,
+                  operator: 'INCLUDES',
+                  value: ['small'],
+                },
+              },
+              {
+                id: 'age',
+                type: 'ego',
+                options: {
+                  attribute: ofEgo.id,
+                  operator: 'LESS_THAN',
+                  value: 18,
+                },
+              },
+            ],
+          },
+        },
+        filter: {
+          join: 'AND',
+          rules: [
+            {
+              id: 'in-a-large-network',
+              type: 'node',
+              options: {
+                type: person.id,
+                attribute: ofNode.id,
+                operator: 'EXACTLY',
+                value: true,
+              },
+            },
+            {
+              id: 'years',
+              type: 'edge',
+              options: {
+                type: knows.id,
+                attribute: ofEdge.id,
+                operator: 'GREATER_THAN',
+                value: 1,
+              },
+            },
+            {
+              id: 'next-age',
+              type: 'function',
+              options: {
+                function: NODE_AGE,
+                operator: 'GREATER_THAN',
+                value: 18,
+              },
+            },
+          ],
+        },
+      })
+      .addPrompt();
+
+    const { codebook } = expectValid(synth);
+    expect(codebook.interview?.dynamicAttributes?.[size.id]).toMatchObject({
+      name: 'network_size',
+      options: [
+        { value: 'small', label: { 'en-US': 'Small' } },
+        { value: 'large', label: { 'en-US': 'Large' } },
+      ],
+    });
+    // The starting Label's own conditions and functions stay beside them.
+    const type = codebook.node?.[person.id];
+    expect(Object.keys(type?.dynamicAttributes ?? {})).toEqual([ofNode.id]);
+    expect(Object.keys(type?.conditions ?? {})).toHaveLength(3);
+    expect(Object.keys(type?.functions ?? {})).toHaveLength(2);
+    expect(
+      Object.keys(codebook.edge?.[knows.id]?.dynamicAttributes ?? {}),
+    ).toEqual([ofEdge.id]);
+    expect(Object.keys(codebook.ego?.dynamicAttributes ?? {})).toEqual([
+      ofEgo.id,
+    ]);
+  });
+
+  it('keeps them on a node type that has its own Label', () => {
+    const { synth, person, ofNode } = build();
+    const read = synth.addFunction(
+      { entity: 'node', type: person.id },
+      { function: 'yearsSince', date: { date: '2000-01-01' } },
+    );
+    person.setLabel({
+      text: 'Someone',
+      conditions: {
+        '5a6b7c8d-9e0f-4a1b-8c3d-4e5f6a7b8c9d': {
+          about: 'node',
+          rules: [
+            {
+              id: 'exists',
+              type: 'node',
+              options: { type: person.id, operator: 'EXISTS' },
+            },
+          ],
+        },
+      },
+      functions: {
+        '6b7c8d9e-0f1a-4b2c-9d4e-5f6a7b8c9d0e': {
+          function: 'numberOfEdges',
+          about: 'node',
+        },
+      },
+    });
+    const type = synth.getProtocol().codebook.node[person.id];
+    expect(type).toMatchObject({
+      dynamicAttributes: { [ofNode.id]: { name: 'in_a_large_network' } },
+    });
+    expect(type).toHaveProperty('conditions');
+    const { conditions } = type as { conditions: Record<string, unknown> };
+    expect(Object.keys(conditions)).toHaveLength(2);
+    expect(type).toHaveProperty('functions', {
+      [read.id]: { function: 'yearsSince', date: { date: '2000-01-01' } },
+      '6b7c8d9e-0f1a-4b2c-9d4e-5f6a7b8c9d0e': {
+        function: 'numberOfEdges',
+        about: 'node',
+      },
+    });
+  });
+
+  it('writes those of a participant who has no attributes', () => {
+    const synth = new SyntheticInterview();
+    const { id } = synth.addFunction(
+      { entity: 'ego' },
+      { function: 'yearsSince', date: { date: '2000-01-01' } },
+    );
+    expect(synth.getProtocol().codebook.ego).toEqual({
+      variables: {},
+      functions: {
+        [id]: { function: 'yearsSince', date: { date: '2000-01-01' } },
+      },
+    });
+  });
+
+  it('gives the same ids for the same calls, and leaves out an interview without any', () => {
+    expect(build().synth.getProtocol()).toEqual(build().synth.getProtocol());
+    expect(new SyntheticInterview().getProtocol().codebook).not.toHaveProperty(
+      'interview',
+    );
+  });
+
+  it('refuses an owner that is not in the codebook', () => {
+    expect(() =>
+      new SyntheticInterview().addFunction(
+        { entity: 'node', type: 'missing' },
+        { function: 'yearsSince', date: { date: '2000-01-01' } },
+      ),
+    ).toThrow('Node type "missing" not found');
+    expect(() =>
+      new SyntheticInterview().addFunction(
+        { entity: 'edge', type: 'missing' },
+        { function: 'yearsSince', date: { date: '2000-01-01' } },
+      ),
+    ).toThrow('Edge type "missing" not found');
   });
 });
 
@@ -4977,11 +5311,15 @@ describe('SyntheticInterview interface text', () => {
         behaviours: { automaticLayout: true },
       })
       .addPrompt();
-    synth.setInterfaceText('buttons', 'pauseLayout', 'Hold still {now}');
+    synth.setInterfaceText(
+      'buttons',
+      'pauseLayout',
+      'Hold still {protocolName}',
+    );
 
     const protocol = synth.getProtocol();
     expect(protocol.interfaceText?.buttons).toEqual({
-      pauseLayout: { 'en-US': escapeMessageText('Hold still {now}') },
+      pauseLayout: { 'en-US': escapeMessageText('Hold still {protocolName}') },
     });
   });
 

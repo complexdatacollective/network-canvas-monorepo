@@ -12,7 +12,8 @@ const localizedProtocol = () => ({
     {
       id: 's1',
       type: 'Information',
-      label: { en: 'Welcome', fr: 'Bienvenue' },
+      label: 'Welcome',
+      content: { en: 'Welcome', fr: 'Bienvenue' },
     },
   ],
 });
@@ -80,7 +81,8 @@ describe('hashProtocol', () => {
         {
           id: 's1',
           type: 'Information',
-          label: { en: 'Welcome', fr: 'Salut' },
+          label: 'Welcome',
+          content: { en: 'Welcome', fr: 'Salut' },
         },
       ],
     };
@@ -102,7 +104,7 @@ describe('hashProtocol', () => {
 
   it('keeps the hash of a protocol that holds no shared wording', () => {
     // The hash this schema-9 protocol had before shared wording was hashed.
-    const before = 'Kxfn4Yf20fFA4-fCDh7hWwPROIThcJEqFxJd1xX30Y8';
+    const before = 'BXil9NMLYp8ubrpIC9xQ1DNEJXW6kMTXPJte2B4dvKs';
 
     expect(hashProtocol(localizedProtocol())).toBe(before);
     expect(

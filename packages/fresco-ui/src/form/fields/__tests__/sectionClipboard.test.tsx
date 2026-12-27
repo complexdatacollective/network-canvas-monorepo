@@ -3,13 +3,14 @@ import { NodeSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import {
-  branch,
+  sectionCase,
   copyAll,
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   renderSections,
@@ -17,7 +18,7 @@ import {
   value,
 } from './sectionEditor';
 
-/** A whole form: text, pills, fields, a logic block holding a field, a file. */
+/** A whole form: text, pills, fields, a conditional section holding a field, a file. */
 const englishForm = doc(
   { type: 'heading', attrs: { level: 1 }, content: [text('About you')] },
   paragraph(
@@ -32,10 +33,10 @@ const englishForm = doc(
     'Only during this interview.',
   ),
   field('f2', 'employment', 'What is your employment status?'),
-  logic(
+  conditionalSection(
     { kind: 'conditions', rows: [{ condition: 'c1', when: 'met' }] },
     {
-      type: 'logicBranch',
+      type: 'conditionalSectionCase',
       attrs: { key: 'c1', meta: { condition: 'c1', when: 'met' } },
       content: [
         {
@@ -46,7 +47,7 @@ const englishForm = doc(
         field('f3', 'employer', 'Who is your employer?'),
       ],
     },
-    branch('otherwise'),
+    sectionCase('otherwise'),
   ),
   {
     type: 'assetBlock',
@@ -77,17 +78,17 @@ const copyIntoEmpty = async (from: JSONContent, into: JSONContent) => {
 };
 
 describe('copying between editors (one language’s document to another’s)', () => {
-  it('carries every block: fields with their ids, logic blocks with their branches, values and files', async () => {
+  it('carries every block: fields with their ids, conditional sections with their cases, values and files', async () => {
     const { editor } = await copyIntoEmpty(englishForm, doc(paragraph()));
 
     expect(json(editor)).toEqual(englishForm);
   });
 
-  it('carries the inline logic in a field’s question and hint', async () => {
-    const inlineLogic = (words: string): JSONContent => ({
+  it('carries the conditional text in a field’s question and hint', async () => {
+    const conditionalText = (words: string): JSONContent => ({
       type: 'versions',
       attrs: {
-        label: 'Logic',
+        label: 'Conditional text',
         summary: null,
         meta: { logic: 'condition', condition: 'c1' },
         versions: [
@@ -101,21 +102,21 @@ describe('copying between editors (one language’s document to another’s)', (
       content: [
         {
           type: 'fieldLabel',
-          content: [inlineLogic('Are you'), text(' living or deceased?')],
+          content: [conditionalText('Are you'), text(' living or deceased?')],
         },
-        { type: 'fieldHint', content: [inlineLogic('Your own answer')] },
+        { type: 'fieldHint', content: [conditionalText('Your own answer')] },
       ],
     });
     const english = renderSections({
       value: form,
-      versions: { onActivate: () => undefined },
+      versions: OPENS_NOTHING,
     });
     const html = copyAll(await english.editor());
     cleanup();
 
     const spanish = renderSections({
       value: doc(paragraph()),
-      versions: { onActivate: () => undefined },
+      versions: OPENS_NOTHING,
     });
     const editor = await spanish.editor();
     act(() => {

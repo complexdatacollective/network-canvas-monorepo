@@ -4,9 +4,7 @@
     "skewedTowardCenter": false
   },
   "id": "id-1",
-  "label": {
-    "en": "Draw Your Network"
-  },
+  "label": "Draw Your Network",
   "layout": "id-2",
   "prompts": [
     {

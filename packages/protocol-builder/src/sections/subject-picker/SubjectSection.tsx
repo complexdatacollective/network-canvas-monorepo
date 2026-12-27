@@ -38,7 +38,7 @@ export type SubjectEntity = EntitySubject['entity'];
 const messages = defineMessages({
   nodeTitle: {
     id: 'protocolBuilder.subjectSection.nodeTitle',
-    defaultMessage: 'Node setup',
+    defaultMessage: 'Node configuration',
     description:
       'Heading of the section where a researcher says which kind of network member this step of the interview is about. A node is one member of the network a participant describes.',
   },
@@ -50,7 +50,7 @@ const messages = defineMessages({
   },
   nodeFieldLabel: {
     id: 'protocolBuilder.subjectSection.nodeFieldLabel',
-    defaultMessage: 'Node type',
+    defaultMessage: 'Select a node type',
     description:
       'Label of the control choosing which kind of network member this step of the interview is about. The same words as the section heading, and translated once for each: the heading names the part of the stage, and this names the control.',
   },

@@ -17,4 +17,14 @@ describe('the package stylesheet', () => {
   it('points the class scanner at this package', () => {
     expect(stylesheet).toContain("@source './**/*.{js,ts,tsx}';");
   });
+
+  it('gives the shared accent as the highlight colour, unless the host sets one', () => {
+    expect(stylesheet).toMatch(
+      /@theme inline \{\s*--color-builder-highlight: var\(--builder-highlight, var\(--accent\)\);/,
+    );
+  });
+
+  it('takes the page as the height of the window, unless the host sets it', () => {
+    expect(stylesheet).toContain('--protocol-builder-page-height: 100dvh;');
+  });
 });

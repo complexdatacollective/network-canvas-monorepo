@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { composerHolding } from '../../editors/network-composer/__tests__/composerFixtures.tsx';
@@ -10,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { useStageDynamicValues } from '../useDynamicValueSite.ts';
 
 const FROM_LABEL = dynamicValueNameFor({ kind: 'label', role: 'edgeFrom' });

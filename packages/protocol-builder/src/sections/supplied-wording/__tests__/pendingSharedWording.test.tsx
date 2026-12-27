@@ -18,6 +18,7 @@ import {
 } from '@codaco/protocol-builder-core/contract/errors';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import {
   type InterfaceTextUpdate,
   type LocalizedString,
@@ -38,7 +39,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 
 /** The words of a rich text field, exactly. */
 const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';

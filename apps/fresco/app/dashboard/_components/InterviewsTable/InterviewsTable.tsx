@@ -40,10 +40,12 @@ import type {
   GetInterviewsQuery,
   GetInterviewsReturnType,
   InterviewFilterOptions,
+  ProtocolVersionOption,
 } from '~/queries/interviews';
 import type { GetProtocolsReturnType } from '~/queries/protocols';
 
 import InterviewsTableRows from './InterviewsTableRows';
+import NuqsProtocolVersionFilter from './NuqsProtocolVersionFilter';
 import { INTERVIEWS_PREFIX, type InterviewsSearchParams } from './searchParams';
 
 const messages = defineMessages({
@@ -77,6 +79,12 @@ const messages = defineMessages({
     description:
       'Menu item in the export menu of the Interviews page. Starts an export of the data of only the interviews matching the current filters that have not been exported before.',
   },
+  actions: {
+    id: 'fresco.InterviewsTable.InterviewsTable.actions',
+    defaultMessage: 'Actions',
+    description:
+      'Heading of the column of the Interviews table with the button that opens the menu of an interview. Only screen readers announce it.',
+  },
   filterByIdentifier: {
     id: 'fresco.InterviewsTable.InterviewsTable.filterByIdentifier',
     defaultMessage: 'Filter by identifier...',
@@ -97,8 +105,15 @@ const clearableFilters = [
 
 type InterviewRow = GetInterviewsQuery[number];
 
+const ActionsHeader = () => (
+  <span className="sr-only">
+    {useAppIntl().formatMessage(messages.actions)}
+  </span>
+);
+
 const actionsColumn: DataTableColumnDef<InterviewRow> = {
   id: 'actions',
+  header: () => <ActionsHeader />,
   enableSorting: false,
   cell: ({ row }: { row: Row<DataTableFeatures, InterviewRow> }) => (
     <ActionsDropdown row={row} />
@@ -108,6 +123,7 @@ const actionsColumn: DataTableColumnDef<InterviewRow> = {
 type InterviewsTableProps = {
   interviewsPromise: GetInterviewsReturnType;
   filterOptionsPromise: Promise<InterviewFilterOptions>;
+  versionOptionsPromise: Promise<ProtocolVersionOption[]>;
   protocolsPromise: GetProtocolsReturnType;
   searchParams: InterviewsSearchParams;
 };
@@ -123,6 +139,7 @@ export const InterviewsTable = (props: InterviewsTableProps) => {
 const InterviewsTableInner = ({
   interviewsPromise,
   filterOptionsPromise,
+  versionOptionsPromise,
   protocolsPromise,
   searchParams,
 }: InterviewsTableProps) => {
@@ -135,6 +152,7 @@ const InterviewsTableInner = ({
   const { isPending } = useNuqsTable();
   const { add } = useToast();
   const filterOptions = use(filterOptionsPromise);
+  const versionOptions = use(versionOptionsPromise);
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [interviewsToDelete, setInterviewsToDelete] = useState<
@@ -154,8 +172,11 @@ const InterviewsTableInner = ({
   );
 
   const columns = useMemo<DataTableColumnDef<InterviewRow>[]>(
-    () => [...getInterviewColumns(intl, filterOptions), actionsColumn],
-    [intl, filterOptions],
+    () => [
+      ...getInterviewColumns(intl, filterOptions, versionOptions),
+      actionsColumn,
+    ],
+    [intl, filterOptions, versionOptions],
   );
 
   const handleDeleteSelected = () => {
@@ -225,7 +246,7 @@ const InterviewsTableInner = ({
   const exportDropdown = (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button icon={<HardDriveUpload />} />}
+        render={<Button color="primary" icon={<HardDriveUpload />} />}
         disabled={isResolving}
         nativeButton
         data-testid="export-interviews-button"
@@ -292,10 +313,11 @@ const InterviewsTableInner = ({
                   paramKey="q"
                   placeholder={intl.formatMessage(messages.filterByIdentifier)}
                 />
+                <NuqsProtocolVersionFilter protocols={versionOptions} />
                 {exportDropdown}
                 <GenerateInterviewURLs
                   protocolsPromise={protocolsPromise}
-                  className="tablet-landscape:w-auto h-auto min-h-12 w-full py-2 text-center text-wrap"
+                  className="tablet-landscape:w-auto w-full text-center"
                 />
                 <NuqsClearFilters paramKeys={clearableFilters} />
               </div>

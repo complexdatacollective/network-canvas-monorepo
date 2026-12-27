@@ -1,78 +1,17 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
 import { SuperJSON } from 'superjson';
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
+import { stubMeasuredLayout } from '../../../__tests__/layoutObservers';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
+import { personButton, WithoutMotion } from './pedigreeCanvas';
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
-class ObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
-// The off-screen measurement of a person's symbol has to come to a size for
-// the family to be laid out, which jsdom never gives it.
-const MEASURED_SIZE = 96;
-class MeasuringResizeObserver {
-  callback: ResizeObserverCallback;
-  constructor(callback: ResizeObserverCallback) {
-    this.callback = callback;
-  }
-  observe(target: Element) {
-    this.callback(
-      [
-        {
-          target,
-          contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
-          borderBoxSize: [
-            { inlineSize: MEASURED_SIZE, blockSize: MEASURED_SIZE },
-          ],
-        } as unknown as ResizeObserverEntry,
-      ],
-      this,
-    );
-  }
-  unobserve() {}
-  disconnect() {}
-}
-
-beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', MeasuringResizeObserver);
-  vi.stubGlobal('IntersectionObserver', ObserverStub);
-  globalThis.BASE_UI_ANIMATIONS_DISABLED = true;
-  // jsdom lacks pointer capture, which the canvas's drag-to-pan takes.
-  Element.prototype.setPointerCapture = () => undefined;
-  Element.prototype.releasePointerCapture = () => undefined;
-  Element.prototype.hasPointerCapture = () => false;
-});
-
-beforeEach(() => {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-    DOMRect.fromRect({ width: MEASURED_SIZE, height: MEASURED_SIZE }),
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+stubMeasuredLayout();
 
 /** The participant and their mother, unnamed, on a pedigree stage with a
  * nomination prompt, followed by an information screen. */
@@ -99,14 +38,6 @@ function interview() {
   return SuperJSON.stringify(si.getInterviewPayload({ currentStep: 0 }));
 }
 
-function WithoutMotion({ children }: { children: ReactNode }) {
-  return (
-    <AnimationProvider disableAnimations reducedMotion="always">
-      {children}
-    </AnimationProvider>
-  );
-}
-
 async function renderStage() {
   render(<StoryInterviewShell rawPayload={interview()} />, {
     wrapper: WithoutMotion,
@@ -121,12 +52,6 @@ async function renderStage() {
 
 const drawn = (id: string) =>
   document.querySelector(`[data-person-id="${id}"]`) !== null;
-
-const personButton = (id: string) => {
-  const node = document.querySelector(`[data-person-id="${id}"]`);
-  if (!(node instanceof HTMLElement)) throw new Error(`No ${id} drawn`);
-  return within(node).getByRole('button');
-};
 
 // Disabled toolbar buttons stay in the toolbar's roving focus, so they are
 // marked aria-disabled; the details panel hides the rest of the stage from

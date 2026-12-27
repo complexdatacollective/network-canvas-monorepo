@@ -327,7 +327,12 @@ describe('a section id', () => {
   it('is only a stage or a layout where a deletable section is asked for', () => {
     expect(accepts(DeletableSectionIdSchema, 'stage:abc')).toBe(true);
     expect(accepts(DeletableSectionIdSchema, 'codebook:layout:abc')).toBe(true);
-    for (const id of ['codebook:node:person', 'codebook:ego', 'settings']) {
+    for (const id of [
+      'codebook:node:person',
+      'codebook:ego',
+      'codebook:interview',
+      'settings',
+    ]) {
       expect(accepts(SectionIdSchema, id)).toBe(true);
       expect(accepts(DeletableSectionIdSchema, id)).toBe(false);
     }

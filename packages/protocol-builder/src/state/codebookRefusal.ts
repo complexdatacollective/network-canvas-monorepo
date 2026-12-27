@@ -50,6 +50,7 @@ export type CodebookRefusal =
   | Readonly<{ kind: 'sectionGone' }>
   /** A collaborator created the section this change would have created. */
   | Readonly<{ kind: 'sectionCreatedElsewhere' }>
+  | Readonly<{ kind: 'interviewSectionCreatedElsewhere' }>
   | Readonly<{ kind: 'subjectGone' }>
   | Readonly<{ kind: 'protocolGone' }>
   | Readonly<{ kind: 'unreachable' }>

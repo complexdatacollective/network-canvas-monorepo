@@ -25,7 +25,11 @@ vi.mock('../../../canvas/CanvasNode', async (importOriginal) => {
 });
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
-import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import {
+  asEntityAttributeReference,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -67,11 +71,14 @@ const PLACE_NAME = testVariableId('place-name');
 const CLOSE = testVariableId('person-close');
 const BUSY = testVariableId('place-busy');
 const LAYOUT = testId('shared-layout');
+const KNOWN_WELL = testId('dynamic known well');
+const IS_CLOSE = testId('condition is close');
+const FIRST_LETTER = testId('function first letter');
 
 const stage: StageProps<'Narrative'>['stage'] = {
   id: testId('narrative'),
   type: 'Narrative',
-  label: { en: 'Narrative' },
+  label: 'Narrative',
   subject: { entity: 'node', types: [PERSON] },
   presets: [{ id: testId('preset'), label: { en: 'View' }, layout: LAYOUT }],
   background: { concentricCircles: 3 },
@@ -79,7 +86,7 @@ const stage: StageProps<'Narrative'>['stage'] = {
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
@@ -87,8 +94,32 @@ const codebook = {
         [NAME]: { name: 'name', type: 'text' as const },
         [CLOSE]: { name: 'close', type: 'boolean' as const },
       },
-    },
-    [PLACE]: {
+      dynamicAttributes: {
+        [KNOWN_WELL]: {
+          name: 'known_well',
+          type: 'boolean' as const,
+          conditionId: IS_CLOSE,
+        },
+      },
+      conditions: {
+        [IS_CLOSE]: {
+          about: 'node' as const,
+          rules: [
+            {
+              id: testId('rule is close'),
+              type: 'node' as const,
+              options: {
+                type: PERSON,
+                attribute: asEntityAttributeReference(CLOSE),
+                operator: 'EXACTLY' as const,
+                value: true,
+              },
+            },
+          ],
+        },
+      },
+    }),
+    [PLACE]: withDefaultNodeLabel({
       name: 'Place',
       color: 'node-color-seq-2',
       shape: { default: 'square' as const },
@@ -96,7 +127,7 @@ const codebook = {
         [PLACE_NAME]: { name: 'name', type: 'text' as const },
         [BUSY]: { name: 'busy', type: 'boolean' as const },
       },
-    },
+    }),
   },
   edge: {},
   layouts: { [LAYOUT]: { name: 'map' } },
@@ -218,6 +249,69 @@ describe('Narrative', () => {
     expect(screen.getByText('Park')).toBeInTheDocument();
     expect(screen.queryByText('Blair')).not.toBeInTheDocument();
     expect(lit.has('office')).toBe(false);
+  });
+
+  it.each([
+    [
+      'a dynamic attribute',
+      {
+        type: 'node' as const,
+        options: {
+          type: PERSON,
+          attribute: asEntityAttributeReference(KNOWN_WELL),
+          operator: 'EXACTLY' as const,
+          value: true,
+        },
+      },
+    ],
+    [
+      'a function of the stage',
+      {
+        type: 'function' as const,
+        options: {
+          function: FIRST_LETTER,
+          operator: 'EXACTLY' as const,
+          value: 'C',
+        },
+      },
+    ],
+  ])('a preset shows the nodes that a rule about %s keeps', async (_, rule) => {
+    renderNarrative(
+      {
+        ...stage,
+        functions: {
+          [FIRST_LETTER]: {
+            function: 'firstLetters',
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: NAME,
+              }),
+            },
+            count: { number: 1 },
+          },
+        },
+        presets: [
+          {
+            id: testId('preset'),
+            label: { en: 'View' },
+            layout: LAYOUT,
+            filter: { rules: [{ id: testId('preset-rule'), ...rule }] },
+          },
+        ],
+      },
+      [
+        node('casey', PERSON, {
+          [NAME]: 'Casey',
+          [CLOSE]: true,
+          [LAYOUT]: { x: 0.2, y: 0.7 },
+        }),
+      ],
+    );
+
+    expect(await screen.findByText('Casey')).toBeInTheDocument();
+    expect(screen.queryByText('Alex')).not.toBeInTheDocument();
   });
 
   it('one switch lights matching nodes of every type with an attribute in the entry', async () => {

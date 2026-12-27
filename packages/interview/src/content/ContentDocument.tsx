@@ -13,7 +13,7 @@ import { logicInputsFor } from '@codaco/network-query';
 import {
   type ContentNodes,
   type LocalizedString,
-  logicBlocksIn,
+  conditionalSectionsIn,
   readContentDocument,
 } from '@codaco/protocol-validation';
 
@@ -89,7 +89,7 @@ type ContentDocumentProps = Readonly<{
   value: LocalizedString;
   /**
    * The document that `value` is in the language shown, as its reader has
-   * changed it: a form's, with each logic block that reads a locked answer
+   * changed it: a form's, with each conditional section that reads a locked answer
    * showing every version (`settleLockedLogic`). Read from `value` when not
    * given.
    */
@@ -122,7 +122,7 @@ type ContentDocumentProps = Readonly<{
 
 /**
  * Text of several lines as the participant reads it, in the interview's
- * language: its markdown, with the values it shows; each logic block as the
+ * language: its markdown, with the values it shows; each conditional section as the
  * version that the values and conditions here choose, read again as they
  * change (a form's answers as they are given); and, in a form, its fields
  * where the text places them. The one renderer for every such text.
@@ -140,7 +140,10 @@ export function ContentDocument({
   const sources = useDynamicValueSources();
   const { text, locale } = resolveSource(value);
   const nodes = givenNodes ?? readContentDocument(text).nodes;
-  const hasLogic = useMemo(() => logicBlocksIn(nodes).length > 0, [nodes]);
+  const hasLogic = useMemo(
+    () => conditionalSectionsIn(nodes).length > 0,
+    [nodes],
+  );
 
   const shown = useMemo(
     () => shownBlocks(nodes, logicInputsFor(sources ?? NO_SOURCES, locale)),

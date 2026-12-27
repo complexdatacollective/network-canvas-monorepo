@@ -24,6 +24,7 @@
     "./protocol-payload": "./src/contract/protocolPayload.ts",
     "./analytics-events": "./src/analytics/events.ts",
     "./supplied-wording": "./src/wording/suppliedWording.ts",
+    "./stage-availability": "./src/selectors/skip-logic.ts",
     "./styles.css": "./src/styles.css"
   },
   "publishConfig": {
@@ -51,6 +52,10 @@
       "./supplied-wording": {
         "types": "./dist/supplied-wording.d.ts",
         "default": "./dist/supplied-wording.js"
+      },
+      "./stage-availability": {
+        "types": "./dist/stage-availability.d.ts",
+        "default": "./dist/stage-availability.js"
       },
       "./styles.css": "./dist/styles.css"
     },
@@ -82,15 +87,14 @@
     "@mapbox/search-js-react": "^1.6.0",
     "@reduxjs/toolkit": "catalog:",
     "@tanstack/react-query": "catalog:",
-    "@use-gesture/react": "^10.3.1",
     "concaveman": "^2.0.0",
     "d3-force": "^3.0.0",
     "es-toolkit": "catalog:",
     "html-to-image": "^1.11.13",
-    "immer": "^11.2.9",
+    "immer": "^11.2.26",
     "intl-messageformat": "catalog:",
     "lucide-react": "catalog:",
-    "mapbox-gl": "^3.33.0",
+    "mapbox-gl": "^3.37.1",
     "ohash": "^2.0.12",
     "posthog-js": "catalog:",
     "react-redux": "catalog:",
@@ -138,7 +142,7 @@
     "oxc-transform-react": "catalog:",
     "playwright": "catalog:",
     "storybook": "catalog:",
-    "superjson": "^2.2.6",
+    "superjson": "^2.2.7",
     "tinyglobby": "^0.2.17",
     "tsx": "catalog:",
     "typescript": "catalog:",

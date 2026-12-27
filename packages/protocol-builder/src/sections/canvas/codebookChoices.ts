@@ -22,7 +22,7 @@ import {
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -73,7 +73,7 @@ const byLabel = <T extends Readonly<{ value: string; label: string }>>(
 
 export type VariableChoiceQuery = Readonly<{
   /** Absent while the stage has no subject; the picker then offers nothing. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   types: readonly VariableType[];
   /**
    * Set by a form field's picker, so an attribute of a type outside `types`
@@ -210,18 +210,14 @@ export function useVariableChoices(
  * from a round trip.
  */
 export function useSubjectVariableScope(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
 ): VariableNameScope | undefined {
   const protocolContext = useProtocolContext();
   return useMemo(
     () =>
       subject === undefined
         ? undefined
-        : variableNameScope(
-            subject.entity,
-            variablesForSubject(protocolContext, subject),
-            protocolContext.codebook.layouts,
-          ),
+        : variableNameScope(protocolContext.codebook, subject),
     [protocolContext, subject],
   );
 }

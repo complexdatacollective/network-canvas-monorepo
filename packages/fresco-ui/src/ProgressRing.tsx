@@ -13,6 +13,12 @@ type ProgressRingProps = {
   value: number;
   /** Draws the filled arc in the success colour, for something finished. */
   complete?: boolean;
+  /**
+   * The colour of the filled arc: the primary colour, or that of the text
+   * around the ring, for a ring on a filled control.
+   * @default 'primary'
+   */
+  tone?: 'primary' | 'current';
   /** Centred over the ring: a count, a percentage, an icon. */
   children?: ReactNode;
   /** Sizes the ring; it fills its box to the edge. */
@@ -31,6 +37,7 @@ type ProgressRingProps = {
 export default function ProgressRing({
   value,
   complete = false,
+  tone = 'primary',
   children,
   className,
 }: ProgressRingProps) {
@@ -66,7 +73,11 @@ export default function ProgressRing({
           strokeDashoffset={CIRCUMFERENCE * (1 - fraction)}
           className={cx(
             'transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none',
-            complete ? 'stroke-success' : 'stroke-primary',
+            complete
+              ? 'stroke-success'
+              : tone === 'current'
+                ? 'stroke-current'
+                : 'stroke-primary',
           )}
         />
       </svg>

@@ -6,9 +6,7 @@ import type {
   ChoiceDialog,
   DialogContextType,
 } from '@codaco/fresco-ui/dialogs/DialogProvider';
-import { hasDirtyNestedDraft } from '~/components/DialogForm/nestedDraftRegistry';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
-import { readStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import {
   openLocalNetcanvas,
   planLegacyProtocolOpen,
@@ -20,6 +18,7 @@ import {
   isProtocolPath,
   promptLeaveEditor,
 } from '~/hooks/useProtocolNavGuard';
+import { hasDirtyNestedDraft, openStage } from '~/protocolBuilder/editorDrafts';
 import { whenCriticalOperationsSettle } from '~/utils/criticalOperation';
 import { discardHandoff, stageHandoff } from '~/utils/handoffStore';
 import {
@@ -89,7 +88,7 @@ const leaveForLegacyArchitect = async (
       left = true;
       await leave();
     },
-    readStageDraft().dirty || hasDirtyNestedDraft(),
+    openStage.getSnapshot().dirty || hasDirtyNestedDraft(),
     persistence,
     'architect-8',
   );

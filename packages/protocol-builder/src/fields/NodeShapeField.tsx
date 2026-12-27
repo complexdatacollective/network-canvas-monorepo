@@ -176,7 +176,6 @@ export default function NodeShapeField({
                 <Button
                   ref={editButton}
                   type="button"
-                  size="sm"
                   icon={<Pencil aria-hidden="true" />}
                   disabled={locked}
                   onClick={() => setEditing(true)}

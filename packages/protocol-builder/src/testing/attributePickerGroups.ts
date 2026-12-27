@@ -7,6 +7,7 @@ import {
 import {
   entityGroupMessages,
   entityHeading,
+  interviewHeading,
 } from '../fields/attributeGroups.ts';
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import type { VariablePickerGroup } from '../fields/VariablePickerList.tsx';
@@ -19,7 +20,7 @@ export const ANOTHER_FIELD =
   'Another field on this stage already uses this attribute.';
 const UNVALIDATED =
   'The Household stage sets this attribute without validation, so it cannot also be collected here.';
-const NO_LABELS = 'Add labels for its yes and no answers first.';
+const NO_LABELS = 'Add labels for its true and false answers first.';
 
 /**
  * The names that text uses for two dynamic attributes of the node's type,
@@ -30,7 +31,7 @@ const NICKNAME = dynamicValueNameFor({
   role: 'node',
   id: '0b6d4f3e-9a51-4c7e-8f2d-3e1a5b7c9d01',
 });
-const PLACE = dynamicValueNameFor({
+const ADULT = dynamicValueNameFor({
   kind: 'dynamicAttribute',
   role: 'node',
   id: '7c2e9a14-5d3b-4f86-a0e1-2b4c6d8e0f12',
@@ -38,8 +39,8 @@ const PLACE = dynamicValueNameFor({
 
 /**
  * The groups of the Attribute menu of an Alter Form, in the order and words
- * that every list uses (`attributeGroups.ts`), with the attributes that cannot
- * be used here kept in place.
+ * that every list uses (`attributeGroups.ts`), with some attributes that
+ * cannot be used here.
  */
 export function useAttributeGroups(): readonly VariablePickerGroup[] {
   const intl = useAppIntl();
@@ -58,8 +59,8 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
           type: 'boolean',
           unavailableReason: NO_LABELS,
         },
-        { value: NICKNAME, label: 'Nickname' },
-        { value: PLACE, label: 'Workplace' },
+        { value: NICKNAME, label: 'Nickname', type: 'text' },
+        { value: ADULT, label: 'Adult', type: 'boolean' },
       ],
     },
     {
@@ -88,14 +89,34 @@ export function useAttributeGroups(): readonly VariablePickerGroup[] {
     },
     {
       id: 'interview',
-      label: intl.formatMessage(entityGroupMessages.interview),
-      options: [{ value: 'now', label: 'Today’s date', type: 'datetime' }],
+      label: intl.formatMessage(entityGroupMessages.attributes),
+      entity: interviewHeading(intl),
+      options: [
+        {
+          value: 'today',
+          label: 'Today’s date',
+          type: 'datetime',
+          contextual: true,
+        },
+      ],
     },
   ];
 }
 
-/** A dynamic attribute's row shows its name in the navy of the kind. */
-export const dynamicPill = (option: VariablePickerOption): VariablePillProps =>
-  parseDynamicValueName(option.value)?.kind === 'dynamicAttribute'
-    ? { name: option.label, kind: 'dynamic' }
-    : { name: option.label };
+/**
+ * A row's pill: an attribute's in the colour of its type, with the border of a
+ * dynamic attribute or the mark of a contextual one where it is one.
+ */
+export const attributePill = ({
+  value,
+  label,
+  type,
+  contextual,
+}: VariablePickerOption): VariablePillProps => ({
+  name: label,
+  ...(type !== undefined && { kind: type }),
+  ...(contextual === true && { contextual }),
+  ...(parseDynamicValueName(value)?.kind === 'dynamicAttribute' && {
+    dynamic: true,
+  }),
+});

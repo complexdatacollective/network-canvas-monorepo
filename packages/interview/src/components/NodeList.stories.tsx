@@ -24,6 +24,7 @@ const PLACE_NAME = testVariableId('place-name');
 
 const mockProtocol = {
   id: 'test-protocol',
+  localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
       [PERSON]: withDefaultNodeLabel({
@@ -54,7 +55,7 @@ const mockProtocol = {
     {
       id: 'stage-1',
       type: 'NameGenerator',
-      label: { en: 'Name Generator' },
+      label: 'Name Generator',
       subject: {
         entity: 'node',
         types: [PERSON],
@@ -87,6 +88,8 @@ const mockUiState = {
   encryptionKeyId: null,
   showPassphrasePrompter: false,
   passphrasePrompterDismissed: false,
+  localePreference: null,
+  requestedLocales: [],
 };
 
 const createMockStore = (nodes: NcNode[] = []) => {

@@ -104,8 +104,12 @@ ${error.stack}`;
           {intl.formatMessage(messages.thisErrorHasBeenAutomaticallyReportedTo)}
         </Paragraph>
         <hr className="tablet-landscape:block hidden" />
-        <div className="tablet-landscape:flex-row tablet-landscape:justify-between flex flex-col gap-2">
-          <Button onClick={copyDebugInfoToClipboard} icon={<ClipboardCopy />}>
+        <div className="tablet-landscape:flex-row tablet-landscape:items-center tablet-landscape:justify-between flex flex-col gap-2">
+          <Button
+            size="sm"
+            onClick={copyDebugInfoToClipboard}
+            icon={<ClipboardCopy />}
+          >
             {intl.formatMessage(messages.copyDebugInformation)}
           </Button>
           <Button onClick={handleReset} color="primary" className="flex">

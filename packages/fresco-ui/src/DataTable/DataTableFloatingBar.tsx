@@ -68,6 +68,7 @@ export function DataTableFloatingBar<TData extends RowData>({
           </Paragraph>
           <div className="flex gap-2">{children}</div>
           <CloseButton
+            size="sm"
             className="grow"
             onClick={() => table.toggleAllRowsSelected(false)}
           />

@@ -113,9 +113,8 @@ describe('ArrayFieldDragHandle', () => {
   });
 
   it('drops its claim on focus when the list refuses the move', async () => {
-    // A list with ordering rules of its own — Architect's timeline refuses a
-    // reorder that would strand a skip destination — answers `false` and leaves
-    // the item where it was.
+    // A list with ordering rules of its own answers `false` and leaves the item
+    // where it was.
     render(<Harness onMove={() => false} />);
 
     handle().focus();

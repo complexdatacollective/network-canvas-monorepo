@@ -144,6 +144,23 @@ export const makeOnError =
     onError(error);
   };
 
+/** Told the id of a message and what it was formatted to, a string or React nodes. */
+export type FormattedMessageObserver = (id: string, formatted: unknown) => void;
+
+let formattedMessageObserver: FormattedMessageObserver | undefined;
+
+/**
+ * Reports every message that any formatter made by `createAppIntl` formats
+ * from now on, for a development tool that has to know which message a string
+ * on screen came from. The string itself is unchanged. There is one observer;
+ * `undefined` removes it.
+ */
+export const observeFormattedMessages = (
+  observer: FormattedMessageObserver | undefined,
+): void => {
+  formattedMessageObserver = observer;
+};
+
 type FormatMessage = ReactIntlShape['formatMessage'];
 type FormatList = ReactIntlShape['formatList'];
 type FormatListToParts = ReactIntlShape['formatListToParts'];
@@ -236,7 +253,7 @@ export function createAppIntl(options: {
   // longer types an implementation's parameters contextually; these are the
   // untyped overload's, the one every curated descriptor resolves to.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- FormatMessage is an overload set that no single implementation signature satisfies; this one serves its untyped overload
-  const formatMessage = ((
+  const formatIsolated = ((
     descriptor: MessageDescriptor,
     values?: Parameters<FormatMessage>[1],
     opts?: Parameters<FormatMessage>[2],
@@ -278,6 +295,19 @@ export function createAppIntl(options: {
     } finally {
       isolatedCatalog[id] = undefined;
     }
+  }) as FormatMessage;
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same overload set as above, passed through
+  const formatMessage = ((
+    descriptor: MessageDescriptor,
+    values?: Parameters<FormatMessage>[1],
+    opts?: Parameters<FormatMessage>[2],
+  ) => {
+    const formatted: unknown = formatIsolated(descriptor, values, opts);
+    if (descriptor.id !== undefined) {
+      formattedMessageObserver?.(descriptor.id, formatted);
+    }
+    return formatted;
   }) as FormatMessage;
 
   // The words of the list are chosen by each string item without its bidi

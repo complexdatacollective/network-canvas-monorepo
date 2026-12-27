@@ -1,12 +1,14 @@
-import { NODE_TYPE_SORT_KEY, type NodeTypeSortRule } from './sort.ts';
+import { contextualSortRefusal } from '../sort-sites.ts';
+import type { NodeTypeSortRule } from './sort.ts';
 
 type SortingIssue = { path: (string | number)[]; message: string };
 
 /**
  * The problems with a sort order over several node types: a rule about an
  * attribute must be about one of `nodeTypes`, and a rule that sorts by node
- * type may list only `nodeTypes`, each once. `nodeTypes` are the stage's node
- * types unless `notAmong` says what they are instead: the clause that follows
+ * type may list only `nodeTypes`, each once. A rule by a function, by the node
+ * number or by the existing order names no node type. `nodeTypes` are the
+ * stage's node types unless `notAmong` says what they are instead: the clause that follows
  * "which" in a message about a type outside them.
  */
 export const findNodeTypeSortingProblems = ({
@@ -37,7 +39,18 @@ export const findNodeTypeSortingProblems = ({
             },
           ];
     }
-    if (rule.property !== NODE_TYPE_SORT_KEY) return [];
+    if (!('contextual' in rule) || rule.contextual !== 'nodeType') return [];
+    if (
+      contextualSortRefusal('nodes', rule.contextual, nodeTypes) !== undefined
+    ) {
+      return [
+        {
+          path: [...rulesPath, index, 'contextual'],
+          message:
+            'This sort rule is by node type, but the list that it sorts has only one node type. Remove this rule.',
+        },
+      ];
+    }
     const seen = new Set<string>();
     return rule.order.flatMap((type, typeIndex): SortingIssue[] => {
       const path = [...rulesPath, index, 'order', typeIndex];

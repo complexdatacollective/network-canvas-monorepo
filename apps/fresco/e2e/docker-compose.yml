@@ -1,0 +1,55 @@
+# The services of the end-to-end suite, over the self-hosted deployment.
+#
+#   docker compose -f docker-compose.prod.yml -f e2e/docker-compose.yml ...
+#
+# `global-setup.ts` starts what it needs of these, on free ports of this
+# computer, and removes them with their data after the run. Fresco itself runs
+# outside a container, one server for each test.
+
+services:
+  garage:
+    ports: !override
+      - '127.0.0.1::3900'
+    restart: 'no'
+
+  postgres:
+    ports: !override
+      - '127.0.0.1::5432'
+    restart: 'no'
+    env_file: !reset []
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ['postgres', '-c', 'fsync=off', '-c', 'max_connections=200']
+
+  # The browsers of the pinned Playwright image, for `scripts/run.sh`. The tests
+  # run outside the container and control them through this server.
+  browsers:
+    image: ${E2E_PLAYWRIGHT_IMAGE}
+    profiles: ['browsers']
+    init: true
+    shm_size: 1gb
+    ports:
+      - '127.0.0.1::3000'
+    volumes:
+      - ${E2E_PACKAGE_STORE}:/packages:ro
+    command:
+      [
+        'node',
+        '/packages/${E2E_PLAYWRIGHT_CLI}',
+        'run-server',
+        '--host=0.0.0.0',
+        '--port=3000',
+      ]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000').catch(() => process.exit(1))",
+        ]
+      interval: 1s
+      retries: 30
+
+  fresco:
+    env_file: !reset []

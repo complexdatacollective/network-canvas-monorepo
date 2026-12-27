@@ -4,6 +4,7 @@ import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import { promptSchema } from '@codaco/protocol-validation';
 
 import {
@@ -33,7 +34,6 @@ import AssignAttributes, {
 import type { RowEditorProps, RowPreviewProps } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
-import { asLocalizedString } from '../../localization/localizedText.ts';
 import { markdownTextShapeAt } from '../../localization/textShape.ts';
 import { variablesForSubject } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';

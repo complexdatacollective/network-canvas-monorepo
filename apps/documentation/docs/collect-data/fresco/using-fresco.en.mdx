@@ -6,7 +6,7 @@ navOrder: 2
 
 This guide will walk you through the basic workflow for using Fresco to conduct your study.
 
-Fresco is designed to be used in conjunction with Architect for designing interview protocols. If you haven't already, you should [design your protocol in Architect](/en/design-protocols/getting-started) before proceeding.
+You can design your interview protocol in Fresco itself or in [Architect](/en/design-protocols/getting-started). See [Creating and Editing Protocols](/en/collect-data/fresco/editing-protocols) for how to do this in Fresco.
 
 ## Basic workflow
 
@@ -15,7 +15,7 @@ Using Fresco will be familiar to anyone who has used the desktop applications, w
 The basic workflow for using Fresco is as follows:
 
 1. **Deploy Fresco**: Deploy your own instance of Fresco (more on this in the [deployment guide](/en/collect-data/fresco/guide)).
-2. **Upload protocols**: Upload one or more Network Canvas protocols created in Architect to Fresco.
+2. **Add protocols**: Create one or more protocols in Fresco, or import protocol files that you created in Architect.
 3. **Add participants**: Add participants to your study, either individually or in bulk. Alternatively, use the anonymous recruitment feature to allow participants to self-enroll in the study.
 4. **Conduct interviews**: Share either the unique participant URL or the anonymous recruitment URL with participants to allow them to complete the interview on their own device.
 5. **Monitor progress**: Monitor the progress of your study using the dashboard.
@@ -31,48 +31,49 @@ For many researchers, using our [basic deployment guide](/en/collect-data/fresco
 
 If you are unable to deploy Fresco yourself, your university may be able to host a compliant version of Fresco for you. Please contact your IT department or research support office for more information, and refer them to our [advanced deployment guide](/en/collect-data/fresco/advanced) for more information on the requirements for hosting Fresco.
 
-## Uploading protocols
+## Adding protocols {#uploading-protocols}
 
-Once you have deployed Fresco and have access to your dashboard, we can begin by uploading one or more protocols for your study.
+Once you have deployed Fresco and have access to your dashboard, we can begin by adding one or more protocols for your study.
 
 <TipBox>
 
-If you have not yet designed your protocol in Architect, you should do so before proceeding. You can find a guide to designing a protocol in Architect [here](/en/design-protocols/getting-started).
+If you have not designed your protocol yet, you can create it in Fresco. Click **New protocol** on the protocols page, and see [Creating and Editing Protocols](/en/collect-data/fresco/editing-protocols). The rest of this section explains how to import a protocol file.
 
 </TipBox>
 
-In Fresco you can upload as many protocols as you would like (within the resource limits of your hosting). This allows you to have multiple protocols for different studies, or to have multiple versions of the same protocol for different groups of participants.
+In Fresco you can have as many protocols as you would like (within the resource limits of your hosting). When you change a protocol, you publish the change as a new version of the same protocol, and new interviews use that version. See [Drafts and versions](/en/collect-data/fresco/editing-protocols#drafts-and-versions).
 
-Each individual `.netcanvas` protocol file may be up to **256 MB** in size. This limit is enforced for all storage providers, so it applies regardless of how you have configured Fresco's hosting. If your protocol exceeds this limit, it is usually because of large bundled assets (such as high-resolution images or video); consider compressing or reducing these in Architect before uploading.
+Each individual `.netcanvas` protocol file may be up to **256 MB** in size. This limit is enforced for all storage providers, so it applies regardless of how you have configured Fresco's hosting. If your protocol exceeds this limit, it is usually because of large bundled assets (such as high-resolution images or video); consider compressing or reducing these before you import the protocol.
 
 However, we recommend **not** hosting different studies on the same instance of Fresco, as this can lead to confusion and potential data leakage. If you are conducting multiple studies, our suggestion is that you deploy a separate instance of Fresco for each study.
 
-### To upload a protocol
+### To import a protocol file {#to-upload-a-protocol}
 
 1. Navigate to the protocols page in the dashboard.
-2. Click the **Upload protocol** button.
-3. Select the `.netcanvas` file that you exported from Architect.
-4. Click **Upload**.
+2. Click the **Import** button.
+3. Select the `.netcanvas` file that you downloaded from Architect.
+
+You can also drop the file anywhere on the protocols page.
 
 ![The protocols page in the dashboard.](/assets/img/fresco-images/protocols-page.png)
 
-Fresco will then validate and upload your protocol. If it contains any assets (images, audio, video, or network files), Fresco will upload these to your configured storage provider and link them to your protocol.
+Fresco will then validate and import your protocol. If the file resembles a protocol that is already in Fresco, you are asked whether to import it as the next version of that protocol or as a separate protocol. If it contains any assets (images, audio, video, or network files), Fresco will upload these to your configured storage provider and link them to your protocol.
 
 <TipBox>
 
-Fresco refuses a protocol file that is missing any of its resources, because a resource that never loads would surface to a participant mid-interview. The message names the missing resource as it is named in Architect. A protocol file whose contents are damaged is reported as damaged. To fix a protocol that is missing a resource, open it in Architect, add the missing file again from **Resources**, and download the protocol again before uploading it. See [Resources](/en/design-protocols/key-concepts/resources) for how Architect manages resource files.
+If a schema 9 protocol file is missing any of its resources, Fresco imports it as a draft and lists the missing files. You can publish the protocol after you add the files again on its **Resources** page. Fresco refuses a schema 8 protocol file that is missing a resource. To fix it, open it in Architect, add the missing file again from **Resources**, and download the protocol again before importing it. A protocol file whose contents are damaged is reported as damaged. See [Resources](/en/design-protocols/key-concepts/resources) for how resource files are managed.
 
 </TipBox>
 
-Once the process is finished, you will see your protocol listed on the protocols page. You can click on the protocol to view its details, and to see the unique URL that you will share with participants to conduct interviews.
+Once the process is finished, you will see your protocol listed on the protocols page. Click the protocol to open it. Its **Overview** page contains its versions and the links that you will share with participants to conduct interviews.
 
 ### Protocols made for earlier schema versions
 
-Fresco accepts protocols made for earlier [schema versions](/en/get-started/protocol-schema-information) as well as schema 9 protocols, and never upgrades them. A schema 8 protocol is stored as it is, and its interviews run in the schema 8 interview built into Fresco, so participants see exactly what the protocol was designed to show. A schema 7 protocol made in Architect Classic is migrated to schema 8 automatically when you upload it, and then runs as schema 8. These protocols are marked with a **Schema 8** badge on the protocols page. To use schema 9 features in one of them, upgrade it in [Architect](/en/design-protocols/getting-started) and upload the upgraded copy, which Fresco treats as a separate protocol.
+Fresco accepts protocols made for earlier [schema versions](/en/get-started/protocol-schema-information) as well as schema 9 protocols, and runs them without upgrading them. A schema 8 protocol is stored as it is, and its interviews run in the schema 8 interview built into Fresco, so participants see exactly what the protocol was designed to show. A schema 7 protocol made in Architect Classic is migrated to schema 8 automatically when you import it, and then runs as schema 8. These protocols are marked with a **Schema 8** badge on the protocols page. To use schema 9 features in one of them, edit it in Fresco. Fresco then creates a draft that uses schema 9, and the published version and its interviews do not change. See [Editing a schema 8 protocol](/en/collect-data/fresco/editing-protocols#editing-a-schema-8-protocol).
 
 ## Generating synthetic test data
 
-Before recruiting real participants, you may want to populate your study with fake interviews so that you can check that a protocol behaves as expected, preview how responses appear on the interviews page, and test your export workflow end to end. Fresco can generate **synthetic interview data** for any uploaded protocol from the settings page.
+Before recruiting real participants, you may want to populate your study with fake interviews so that you can check that a protocol behaves as expected, preview how responses appear on the interviews page, and test your export workflow end to end. Fresco can generate **synthetic interview data** for any published protocol from the settings page. To try a draft before you publish it, use its [preview](/en/collect-data/fresco/editing-protocols#checking-and-previewing-the-draft).
 
 ![The Synthetic Interview Data panel on the settings page.](/assets/img/fresco-images/synthetic-interview-data.png)
 
@@ -89,7 +90,7 @@ You can adjust how the synthetic interviews are generated using two options:
 - **Simulate participant drop-out**: When enabled, generated participants have an increasing chance of abandoning the interview at each stage, producing a realistic mix of complete and incomplete interviews rather than only finished ones.
 - **Respect skip logic and filtering**: When enabled, generation evaluates the skip logic and stage network filters in your protocol. Stages are skipped, or nodes filtered out, based on the network state at that point, so the resulting data reflects the paths real participants would actually take.
 
-All interviews and participants created this way are flagged as synthetic in the database. This flag is what allows Fresco to remove them in bulk without touching your real data. Note that synthetic interviews and participants are **not** visually badged in the interviews or participants tables, so they appear alongside real data in those lists.
+All interviews and participants created this way are flagged as synthetic in the database. This flag is what allows Fresco to remove them in bulk without touching your real data. Synthetic interviews are marked with a **Synthetic** badge on the interviews page. Synthetic participants are **not** marked on the participants page, so they appear alongside real participants in that list.
 
 To remove synthetic data, use the **Delete All** button in the same panel. The panel shows how many synthetic interviews and test participants currently exist, and deletes all of them at once. This only affects data flagged as synthetic; your real interviews and participants are left untouched.
 
@@ -176,7 +177,7 @@ Once enabled, a warning message will be visible on the main dashboard page to re
 
 ## Conducting interviews
 
-Once you have uploaded your protocol and optionally added participants to the study, you can begin conducting interviews.
+Once you have published your protocol and optionally added participants to the study, you can begin conducting interviews.
 
 In Fresco, interviews are conducted by participants on their own devices. Participants can begin an interview by following a URL that you provide them.
 
@@ -184,7 +185,7 @@ In Fresco, interviews are conducted by participants on their own devices. Partic
 
 In Fresco, you can share two kinds of URLs with participants: **Unique Participant URLs** and **Anonymous Participant URLs**.
 
-- **Unique Participant URLs** are unique for each participant and protocol combination (so "James" and "Study A" would have a different URL from "James" and "Study B"). You can share these URLs with participants to allow them to complete an interview. These URLs create a new interview with the specified protocol each time they are visited and redirect the participant into that interview immediately. Fresco links this interview and all response data to their participant identifier.
+- **Unique Participant URLs** are unique for each participant and protocol combination (so "James" and "Study A" would have a different URL from "James" and "Study B"). You can share these URLs with participants to allow them to complete an interview. These URLs create a new interview with the live version of the specified protocol each time they are visited and redirect the participant into that interview immediately. Fresco links this interview and all response data to their participant identifier.
 
 - **Anonymous Participant URLs** are not unique to the participant, but _are_ still linked to the protocol. You can share the same URL with multiple participants to allow them to complete an interview without needing to be added to the study manually. When participants visit the link, Fresco creates an anonymous participant using a randomly generated identifier and starts the interview as normal.
 
@@ -218,7 +219,7 @@ If you enable anonymous recruitment, participants can self-enroll in the study u
 #### To generate an anonymous participant URL:
 
 1. Navigate to the protocols page in the dashboard.
-2. In the **Anonymous Participation URL** column, which appears once anonymous recruitment is enabled, click the button for the protocol for which you wish to recruit participants.
+2. Open the menu of the protocol for which you wish to recruit participants, and choose **Copy participant link**. The same link is on the protocol's **Overview** page.
 3. The URL will be copied to your clipboard and will be in the following format:
 
 ```bash
@@ -291,9 +292,9 @@ To disable the warning:
 
 ## Monitoring progress
 
-Once you have sent out URLs to participants and they begin to complete interviews, you can monitor the progress of those interviews using the interviews page in the dashboard and the main dashboard activity feed.
+Once you have sent out URLs to participants and they begin to complete interviews, you can monitor the progress of those interviews using the interviews page in the dashboard and the activity feed.
 
-The **interviews page** provides an overview of all interviews in the study. Each row corresponds to one interview, with columns for the **Participant Identifier**, **Protocol Name**, **Started** date, **Updated** date, **Progress**, **Network** (the number of nodes and edges captured so far), and **Export Status**. From this page you can also export data from the interviews.
+The **interviews page** provides an overview of all interviews in the study. Each row corresponds to one interview, with columns for the **Participant Identifier**, **Protocol Name**, **Version** of the protocol, **Started** date, **Updated** date, **Progress**, **Network** (the number of nodes and edges captured so far), and **Export Status**. From this page you can also export data from the interviews.
 
 **Progress** shows the stage that the participant has reached, as a percentage of the protocol's stages. Your protocol's [Finish Screen](/en/design-protocols/interface-documentation/finish-screen) counts as a stage, so a participant is at 100% only once they have finished the interview.
 
@@ -305,8 +306,8 @@ For larger studies, the interviews table can be searched, sorted, and filtered s
 
 - **Search by participant identifier.** The **Filter by identifier...** box at the top of the table performs a case-insensitive substring search against participant identifiers.
 - **Sort by column.** Open the menu in any sortable column header to **Sort ascending**, **Sort descending**, or **Clear sort**.
+- **Filter by protocol and version.** The **Protocol and version** filter above the table lists your published protocols. Choose a protocol, or only some of its versions.
 - **Filter by column.** Most column headers also offer a **Filter** option, which opens a popover with an **Apply** and **Clear** action. The available filters are:
-  - **Protocol Name** — a multi-select list of your uploaded protocols.
   - **Started** and **Updated** — a date range with quick presets (**Today**, **Last 7 days**, **Last 30 days**, **Last 90 days**) plus explicit _from_ and _to_ date pickers.
   - **Progress** — a 0–100% range with the presets **Not Started**, **In Progress**, and **Complete**.
   - **Network** — a condition builder. You choose a node or edge type, an operator (**is equal to (=)**, **is greater than (>)**, **is less than (<)**, **is at least (≥)**, or **is at most (≤)**), and a number. You can stack several conditions, and an interview must satisfy _all_ of them to appear in the results.
@@ -315,31 +316,33 @@ For larger studies, the interviews table can be searched, sorted, and filtered s
 
 Because filtering and counting run across the entire dataset, the selection and export tools also operate on whatever filters are currently active. When you have a row selected, a **Select all _N_** option appears that selects every interview matching the current filters (not just the current page). Likewise, the **Export Interview Data** options described in [Exporting data](#exporting-data) — export all interviews, all completed interviews, or all unexported interviews — apply to the interviews matching the currently active filters.
 
-### The dashboard activity feed
+### The activity feed {#the-dashboard-activity-feed}
 
-The **dashboard activity feed** provides an audit trail of activity within Fresco. It is a single table with columns for the **Time**, **Type**, and **Details** of each event, paginated so that you can page back through the history of your study.
+The **activity feed** provides an audit trail of activity within Fresco. The first page of the dashboard shows the five latest events under **Recent activity**. To see every event, click **View all activity** below them.
+
+This opens the **Recent activity** page, which contains a single table with columns for the **Time**, **Type**, and **Details** of each event, paginated so that you can page back through the history of your study.
 
 Most entries name the researcher who performed the action — for example, _User alice installed protocol "X"_ — with the username embedded in the message text. (Participant-driven events, such as an interview being started or completed, name the participant instead.) The feed is a single, global log shown to every administrator; it is not partitioned per user, so it always shows the activity of everyone who has access to the instance.
 
 The feed covers a broad range of event types — far more than interview progress alone. In addition to installed protocols, added and removed participants, started and completed interviews, and data exports, it records authentication and account activity (such as logins, two-factor changes, passkey registration, API token management, and user-account creation or deletion), changes to settings, and synthetic data generation and deletion.
 
-You can search and filter the feed:
+You can search and filter the table on the **Recent activity** page:
 
 - The **Filter by activity details...** box searches the details text of each entry.
-- The **Type** filter lets you narrow the feed to one or more event types.
+- The **Filter Type...** button lets you narrow the feed to one or more event types.
 - A **Clear Filters** control resets the search and type filter.
 
-![The dashboard activity feed.](/assets/img/fresco-images/activity-feed.png)
+![The table on the Recent activity page.](/assets/img/fresco-images/activity-feed.png)
 
 #### Exporting the activity feed
 
 You can download the complete activity log as a CSV file for your records:
 
-1. On the dashboard, locate the activity feed.
+1. Go to **Recent activity** on the first page of the dashboard, or open the **Recent activity** page.
 2. Click the **Export CSV** button.
 3. Your browser will download a file named `activity-feed.csv`, with columns for `timestamp`, `type`, and `details`.
 
-The export always contains the entire log, regardless of any search or filter currently applied to the on-screen feed.
+The export always contains the entire log, regardless of any search or filter currently applied to the table.
 
 ### Generate a CSV of incomplete URLs
 
@@ -388,7 +391,7 @@ If you would rather retrieve interview data automatically than download files fr
 
 Fresco's researcher interface is available in **English**, **English (UK)**, **Español** (Spanish), **Deutsch** (German), **Français** (French), **Italiano** (Italian), **Nederlands** (Dutch), **Português (Brasil)** (Brazilian Portuguese), **简体中文** (Simplified Chinese) and **繁體中文** (Traditional Chinese). You can also choose **Automatic**, which follows the language preferences set in your browser and uses English when none of them is available. Automatic is shown with the language it currently resolves to, for example **Automatic (English)**.
 
-To change the language, click the globe button in the dashboard's top bar and choose a language from the list. On small screens, open the navigation menu and use the language entry there instead. The same globe button appears in the header of the sign-in and setup screens, so you can choose a language before you sign in.
+To change the language, click the globe button in the dashboard's navigation bar and choose a language from the list. On small screens, open the navigation menu and use the language entry there instead. The same globe button appears in the header of the sign-in and setup screens, so you can choose a language before you sign in.
 
 The new language applies immediately. While you are signed in, your choice is saved to your account, so it follows you when you sign in on another device. A language chosen on the sign-in screen is remembered only in that browser: it is not copied to your account when you sign in, and once you are signed in, a language saved to your account takes its place. A language chosen during setup is the exception, because it carries over to the account created by the setup wizard. If Fresco cannot save your choice, the language stays in use for the rest of your visit, and the language list offers to try saving it again.
 

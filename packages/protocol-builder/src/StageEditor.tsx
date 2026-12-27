@@ -74,6 +74,8 @@ export type StageEditorProps = Readonly<{
   editId?: string;
   /** Told which section the stage landed in, once a save has been accepted. */
   onSaved?: (sectionId: ProtocolSectionId) => void;
+  /** See `StageEditProps`. */
+  hostSaysReadOnly?: boolean;
 }>;
 
 /**
@@ -91,6 +93,7 @@ export default function StageEditor({
   formId,
   editId,
   onSaved,
+  hostSaysReadOnly = false,
 }: StageEditorProps) {
   return (
     // Keyed by which stage this is, because a host can change `target` on the
@@ -108,6 +111,7 @@ export default function StageEditor({
     >
       <StageEditSession
         target={target}
+        hostSaysReadOnly={hostSaysReadOnly}
         {...(formId === undefined ? {} : { formId })}
         {...(onSaved === undefined ? {} : { onSaved })}
       >

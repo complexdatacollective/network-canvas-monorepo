@@ -7,8 +7,8 @@ import { addCustomSymbols } from '../pedigree-common/customSymbolsFixture';
 // generation family whose six conditions all reach ego's own household, so the
 // interface reads as a single lived pedigree rather than six disjoint demos.
 // Kept separate from any *.stories file so it can be composed into different
-// stage sequences (the interface's own default story, its capture story, and
-// the FamilyPedigree→NarrativePedigree flow example).
+// stage sequences (the interface's own default story, the navigation
+// playground, and the FamilyPedigree→NarrativePedigree flow example).
 //
 // Names follow North-American patrilineal convention — a wife takes her
 // husband's surname, children take their father's, a married-in spouse brings
@@ -436,9 +436,9 @@ export function addComprehensivePedigree(
 
 /**
  * Convenience wrapper: a fresh SyntheticInterview seeded with the comprehensive
- * pedigree. Used by the interface's default story, its capture story and the
- * genetics tests; the mutator form above is used where a caller needs to prepend
- * its own stages (the flow example adds an intro screen first).
+ * pedigree. Used by the interface's default story and the genetics tests; the
+ * mutator form above is used where a caller needs to prepend its own stages (the
+ * flow example adds an intro screen first).
  *
  * @param includeMrtBranch  Forwarded to `addComprehensivePedigree`; defaults to
  *   `false` so the built pedigree is participant-reachable.

@@ -14,9 +14,7 @@
     ]
   },
   "id": "id-3",
-  "label": {
-    "en": "About Each Person"
-  },
+  "label": "About Each Person",
   "subject": {
     "entity": "node",
     "types": ["id-4"]

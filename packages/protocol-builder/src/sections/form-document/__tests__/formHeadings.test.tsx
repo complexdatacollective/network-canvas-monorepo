@@ -1,6 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { formOf } from '@codaco/protocol-validation/testing';
 
 import { egoFormStageEditor } from '../../../editors/ego-form/EgoFormStageEditor.ts';
@@ -19,7 +23,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
-import { testId, testVariableId } from '../../../testing/testId.ts';
 import { formEditor } from './formDocumentTesting.ts';
 
 shimMarkdownEditorMeasurement();
@@ -138,13 +141,12 @@ describe('a larger heading than a form allows', () => {
       expect(
         harness
           .outline()
-          .find((section) => section.title === 'Additional person fields')
-          ?.state,
+          .find((section) => section.title === 'Additional form fields')?.state,
       ).toMatch(/^Has a problem\. This wording is shown under a title/),
     );
     expect(
       await screen.findByText(
-        /^Additional person fields: This wording is shown under a title, so it can contain only Heading 3 and Heading 4\./,
+        /^Additional form fields: This wording is shown under a title, so it can contain only Heading 3 and Heading 4\./,
       ),
     ).toBeInTheDocument();
     expect(within(editor).getByText('Health').tagName).toBe('H1');

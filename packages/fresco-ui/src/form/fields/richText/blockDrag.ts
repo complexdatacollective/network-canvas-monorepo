@@ -6,6 +6,8 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+import { isOneEmptyLine } from './allowedHere';
+
 /**
  * A block being dragged by its handle (see `BlockFrameLayer`): where it is
  * (`from`), and where it would go if it were dropped now (`to`, a position
@@ -79,6 +81,9 @@ export const copyOfBlock = (element: HTMLElement): HTMLElement => {
   });
   copy.style.removeProperty('display');
   copy.classList.remove('ProseMirror-selectednode');
+  for (const each of [copy, ...copy.querySelectorAll('[data-ring]')]) {
+    each.removeAttribute('data-ring');
+  }
   for (const drawnOver of copy.querySelectorAll(
     '[data-block-tab-column], [data-block-tab], [data-block-shelf], [data-asset-block-controls]',
   )) {
@@ -135,7 +140,19 @@ export const blockDragPlugin = () =>
             }),
           ]);
         }
+        // The empty line of a case that shows nothing goes as a block is
+        // dropped there (`moveBlockTo`).
+        const $to = state.doc.resolve(to);
+        const replaced =
+          $to.depth > 0 && isOneEmptyLine($to.parent)
+            ? [
+                Decoration.node($to.start(), $to.end(), {
+                  style: 'display: none',
+                }),
+              ]
+            : [];
         return DecorationSet.create(state.doc, [
+          ...replaced,
           Decoration.node(from, from + node.nodeSize, {
             'style': 'display: none',
             'data-block-dragged': '',

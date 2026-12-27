@@ -34,7 +34,7 @@ function nameGenerator(overrides: Record<string, unknown> = {}): Stage {
   return {
     id: 'stage-1',
     type: 'NameGenerator',
-    label: en('Name generator'),
+    label: 'Name generator',
     subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: en('Name people') }],
     ...overrides,
@@ -408,7 +408,7 @@ describe('requiredEntityCounts', () => {
       DyadCensus: {
         id: testId('stage-census'),
         type: 'DyadCensus',
-        label: en('Census'),
+        label: 'Census',
         prompts: [
           { ...prompt, createEdge: 'knows', nodeTypes: ['person', 'place'] },
         ],
@@ -416,7 +416,7 @@ describe('requiredEntityCounts', () => {
       OneToManyDyadCensus: {
         id: testId('stage-census'),
         type: 'OneToManyDyadCensus',
-        label: en('Census'),
+        label: 'Census',
         prompts: [
           {
             ...prompt,
@@ -429,7 +429,7 @@ describe('requiredEntityCounts', () => {
       Sociogram: {
         id: testId('stage-sociogram'),
         type: 'Sociogram',
-        label: en('Link them'),
+        label: 'Link them',
         subject: { entity: 'node', types: ['person', 'place'] },
         layout: 'layout',
         background: { concentricCircles: 3 },

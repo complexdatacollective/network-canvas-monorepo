@@ -13,6 +13,8 @@ type ShellHandlers = {
   onSync: SyncHandler;
   openFinishedAsActive?: boolean;
   interactionSounds?: boolean;
+  currentStep?: number;
+  storedStep?: number;
 };
 
 const { shell, query } = vi.hoisted(() => ({
@@ -168,6 +170,16 @@ describe('InterviewClient', () => {
       currentStep: number;
     };
     expect(body.currentStep).toBe(5);
+  });
+
+  it('tells the Shell which step is stored, whichever step the address names', () => {
+    query.step = 3;
+    const { currentStep, storedStep } = renderClient('active');
+
+    expect({ currentStep, storedStep }).toEqual({
+      currentStep: 3,
+      storedStep: 0,
+    });
   });
 
   it.each([true, false])(

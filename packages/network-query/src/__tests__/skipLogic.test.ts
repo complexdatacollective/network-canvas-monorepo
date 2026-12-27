@@ -12,6 +12,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { isStageSkipped, resolveSkipLogicDestinationIndex } from '../index.ts';
+import { readsOf } from './helpers.ts';
 
 const matchingNetwork: NcNetwork = {
   ego: {
@@ -46,27 +47,27 @@ const filter: SkipLogic['filter'] = {
 
 describe('isStageSkipped', () => {
   it('skips a SKIP stage when its filter matches', () => {
-    expect(isStageSkipped({ action: 'SKIP', filter }, matchingNetwork)).toBe(
-      true,
-    );
+    expect(
+      isStageSkipped({ action: 'SKIP', filter }, readsOf(matchingNetwork)),
+    ).toBe(true);
   });
 
   it('keeps a SKIP stage when its filter does not match', () => {
-    expect(isStageSkipped({ action: 'SKIP', filter }, nonMatchingNetwork)).toBe(
-      false,
-    );
+    expect(
+      isStageSkipped({ action: 'SKIP', filter }, readsOf(nonMatchingNetwork)),
+    ).toBe(false);
   });
 
   it('keeps a SHOW stage when its filter matches', () => {
-    expect(isStageSkipped({ action: 'SHOW', filter }, matchingNetwork)).toBe(
-      false,
-    );
+    expect(
+      isStageSkipped({ action: 'SHOW', filter }, readsOf(matchingNetwork)),
+    ).toBe(false);
   });
 
   it('skips a SHOW stage when its filter does not match', () => {
-    expect(isStageSkipped({ action: 'SHOW', filter }, nonMatchingNetwork)).toBe(
-      true,
-    );
+    expect(
+      isStageSkipped({ action: 'SHOW', filter }, readsOf(nonMatchingNetwork)),
+    ).toBe(true);
   });
 });
 
@@ -107,14 +108,17 @@ describe('skip logic on whether an attribute has been answered', () => {
     ['an answer of only spaces', { nickname: '   ' }],
     ['no answer', {}],
   ])('skips the stage for %s', (_label, attributes) => {
-    expect(isStageSkipped(showIfNicknameExists, egoWith(attributes))).toBe(
-      true,
-    );
+    expect(
+      isStageSkipped(showIfNicknameExists, readsOf(egoWith(attributes))),
+    ).toBe(true);
   });
 
   it('shows the stage for an answer', () => {
     expect(
-      isStageSkipped(showIfNicknameExists, egoWith({ nickname: 'Sam' })),
+      isStageSkipped(
+        showIfNicknameExists,
+        readsOf(egoWith({ nickname: 'Sam' })),
+      ),
     ).toBe(false);
   });
 });

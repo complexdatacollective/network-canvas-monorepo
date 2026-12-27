@@ -126,7 +126,7 @@ describe('a Network Composer field caption', () => {
     const result = networkComposerStage.safeParse({
       id: testId('composer'),
       type: 'NetworkComposer',
-      label: localized('Compose'),
+      label: 'Compose',
       nodes: [
         {
           id: testId('personEntry'),
@@ -165,7 +165,7 @@ const rosterStage = {
   id: testId('roster'),
   type: 'NameGeneratorRoster',
   allAddedNotice: localized('There is nothing left to add from this list.'),
-  label: localized('Roster'),
+  label: 'Roster',
   subject: { entity: 'node', types: ['person'] },
   dataSource: 'rosterAsset',
   columnMapping: [{ column: 'name', variable: 'name' }],
@@ -199,7 +199,7 @@ const REQUIRED_TEXT_SITES: readonly {
     valid: (explanationText) => ({
       id: testId('anon'),
       type: 'Anonymisation',
-      label: localized('Anonymisation'),
+      label: 'Anonymisation',
       explanationText,
     }),
     path: ['explanationText'],
@@ -236,7 +236,7 @@ const REQUIRED_TEXT_SITES: readonly {
     valid: (label) => ({
       id: testId('narrative'),
       type: 'NarrativePedigree',
-      label: localized('Family health'),
+      label: 'Family health',
       sourceStageId: testId('pedigree'),
       diseases: [
         {
@@ -279,7 +279,7 @@ const REQUIRED_TEXT_SITES: readonly {
     valid: (content) => ({
       id: testId('info'),
       type: 'Information',
-      label: localized('Welcome'),
+      label: 'Welcome',
       content,
     }),
     path: ['content'],
@@ -289,7 +289,7 @@ const REQUIRED_TEXT_SITES: readonly {
 const composerField = (field: Record<string, unknown>) => ({
   id: testId('composer'),
   type: 'NetworkComposer',
-  label: localized('Compose'),
+  label: 'Compose',
   nodes: [
     {
       id: testId('personEntry'),
@@ -327,7 +327,7 @@ const BLANK_REFUSED_SITES: readonly {
     holding: (label) => ({
       id: testId('narrative'),
       type: 'Narrative',
-      label: localized('Narrative'),
+      label: 'Narrative',
       subject: { entity: 'node', types: ['person'] },
       presets: [{ id: testId('preset'), label, layout: 'layout' }],
     }),
@@ -339,7 +339,7 @@ const BLANK_REFUSED_SITES: readonly {
     holding: (label) => ({
       id: testId('narrative'),
       type: 'Narrative',
-      label: localized('Narrative'),
+      label: 'Narrative',
       subject: { entity: 'node', types: ['person'] },
       presets: [
         {
@@ -370,7 +370,7 @@ const BLANK_REFUSED_SITES: readonly {
     holding: (label) => ({
       id: testId('narrative'),
       type: 'Narrative',
-      label: localized('Narrative'),
+      label: 'Narrative',
       subject: { entity: 'node', types: ['person'] },
       presets: [
         {
@@ -391,7 +391,7 @@ const BLANK_REFUSED_SITES: readonly {
     holding: (prompt) => ({
       id: testId('pedigree'),
       type: 'FamilyPedigree',
-      label: localized('Family'),
+      label: 'Family',
       subject: { entity: 'node', types: ['person'] },
       prompt,
     }),
@@ -403,7 +403,7 @@ const BLANK_REFUSED_SITES: readonly {
     holding: (text) => ({
       id: testId('pedigree'),
       type: 'FamilyPedigree',
-      label: localized('Family'),
+      label: 'Family',
       subject: { entity: 'node', types: ['person'] },
       prompt: localized('Who is in your family?'),
       nominationPrompts: [{ id: testId('q'), text, attribute: 'hasCondition' }],

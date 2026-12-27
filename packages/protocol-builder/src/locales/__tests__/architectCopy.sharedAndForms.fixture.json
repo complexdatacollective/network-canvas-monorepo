@@ -1,9 +1,4 @@
 {
-  "protocolBuilder.subjectSection.nodeTitle": {
-    "en": "Node setup",
-    "es": "Configuración de nodos",
-    "from": "74a07e626 architect.sections.nodeType.nodeSetup"
-  },
   "protocolBuilder.subjectSection.edgeTitle": {
     "en": "Edge setup",
     "es": "Configuración de vínculos",
@@ -23,11 +18,6 @@
     "en": "Select the type of node that this stage will create.",
     "es": "Selecciona el tipo de nodo que creará esta etapa.",
     "from": "74a07e626 architect.sections.nodeType.selectTheTypeOfNodeThat"
-  },
-  "protocolBuilder.entitySelect.nodeCreateLabel": {
-    "en": "Create new node type",
-    "es": "Crear nuevo tipo de nodo",
-    "from": "74a07e626 architect.sections.fields.entitySelectField.entitySelectField.createNewType (entityType: node)"
   },
   "protocolBuilder.entitySelect.edgeCreateLabel": {
     "en": "Create new edge type",
@@ -63,21 +53,6 @@
     "en": "Determine whether this stage is shown and where the interview continues when it is skipped.",
     "es": "Determina si se muestra esta etapa y dónde continúa la entrevista cuando se omite.",
     "from": "74a07e626 architect.sections.skipLogic.determineWhetherThisStageIsShown"
-  },
-  "protocolBuilder.promptsSection.title": {
-    "en": "Prompt collection",
-    "es": "Conjunto de preguntas",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.promptCollection"
-  },
-  "protocolBuilder.promptsSection.description": {
-    "en": "Create and reorder the prompts shown in this stage.",
-    "es": "Crea y ordena las preguntas que se muestran en esta etapa.",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.createAndReorderThePromptsShown"
-  },
-  "protocolBuilder.promptsSection.fieldHint": {
-    "en": "Add at least one prompt and drag prompts to reorder them.",
-    "es": "Añade al menos una pregunta y arrastra las preguntas para cambiar su orden.",
-    "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.addAtLeastOnePromptAnd"
   },
   "protocolBuilder.promptsSection.emptyState": {
     "en": "No items have been created yet.",
@@ -120,11 +95,6 @@
     "es": "Reglas de orden del contenedor",
     "from": "74a07e626 architect.sections.binSortOrderSection.binSortRules"
   },
-  "protocolBuilder.censusPrompts.sortRulesDroppedHint": {
-    "en": "Add one or more rules to determine the order in which nodes are displayed in the bin after they have been placed. Use the asterisk property to sort by the order that nodes were placed.",
-    "es": "Añade una o varias reglas para determinar el orden de los nodos en el contenedor después de colocarlos. Usa la propiedad asterisco para ordenar por el momento en que se colocaron.",
-    "from": "74a07e626 architect.sections.binSortOrderSection.addOneOrMoreRulesTo"
-  },
   "protocolBuilder.censusPrompts.binOrderAddLabel": {
     "en": "Add new bin sort rule",
     "es": "Añadir nueva regla de orden del contenedor",
@@ -151,11 +121,6 @@
     "es": "Reglas de orden de la reserva",
     "from": "74a07e626 architect.sections.bucketSortOrderSection.bucketSortRules"
   },
-  "protocolBuilder.censusPrompts.sortRulesAddedHint": {
-    "en": "Add one or more rules to determine the order in which nodes are displayed in the bucket before they are placed. Use the asterisk property to sort by the order that nodes were created.",
-    "es": "Añade una o varias reglas para determinar el orden de los nodos en la reserva antes de colocarlos. Usa la propiedad asterisco para ordenar por el momento en que se crearon.",
-    "from": "74a07e626 architect.sections.bucketSortOrderSection.addOneOrMoreRulesTo"
-  },
   "protocolBuilder.censusPrompts.bucketOrderAddLabel": {
     "en": "Add new bucket sort rule",
     "es": "Añadir nueva regla de orden de la reserva",
@@ -165,11 +130,6 @@
     "en": "No sort rules have been created yet.",
     "es": "Todavía no se han creado reglas de orden.",
     "from": "74a07e626 architect.additional.sections.bucketSortOrderSection.noSortRulesHaveBeenCreated"
-  },
-  "protocolBuilder.sortOptions.title": {
-    "en": "Roster sorting",
-    "es": "Orden de la lista",
-    "from": "74a07e626 architect.sections.sortOptionsForExternalData.sortOptionsForExternalData.rosterSorting"
   },
   "protocolBuilder.sortOptions.description": {
     "en": "Configure the initial card order and the attributes participants can sort by.",
@@ -258,11 +218,6 @@
     "es": "Un SVG adaptable puede cubrir el lienzo en orientación vertical y horizontal manteniendo la legibilidad de las etiquetas. <link>Aprende a crear un fondo SVG adaptable</link>.",
     "from": "74a07e626 architect.additional.sections.background.background.aResponsiveSVGCanSpanThe with architect.sections.background.background.learnHowToCreateAResponsive inside its tag, as one whole sentence; es revised in the 2026-09-17 Spanish translation pass"
   },
-  "protocolBuilder.nodePanels.description": {
-    "en": "Configure up to two side panels for this name generator.",
-    "es": "Configura hasta dos paneles laterales para este generador de nombres.",
-    "from": "74a07e626 architect.sections.nodePanels.nodePanels.configureUpToTwoSidePanels"
-  },
   "protocolBuilder.nodePanels.waitingDescription": {
     "en": "Select a node type to configure side panels.",
     "es": "Selecciona un tipo de nodo para configurar paneles laterales.",
@@ -324,20 +279,10 @@
     "es": "Selecciona un atributo",
     "from": "74a07e626 architect.sections.quickAdd.quickAdd.selectAnAttribute"
   },
-  "protocolBuilder.quickAdd.fieldHint": {
-    "en": "Select the attribute that is assigned a value when creating a new node using the Quick Add button. Use an attribute called 'name' here, unless you have a good reason not to. Interviewer will then automatically use this attribute as the label for the node in the interview.",
-    "es": "Selecciona el atributo al que se asigna un valor al crear un nodo mediante el botón Adición rápida. Usa un atributo llamado «name», salvo que tengas un motivo para elegir otro. Interviewer utilizará automáticamente ese atributo como etiqueta del nodo durante la entrevista.",
-    "from": "74a07e626 architect.sections.quickAdd.quickAdd.selectTheAttributeThatIsAssigned"
-  },
   "protocolBuilder.formFields.newTypeNotice": {
     "en": "The selected input control will cause this attribute to be defined as type <strong>{variableType}</strong>. Once set, this cannot be changed (although you may change the input control within this type).",
     "es": "El control de entrada seleccionado hará que este atributo se defina con el tipo <strong>{variableType}</strong>. Una vez establecido, no se puede cambiar, aunque podrás cambiar el control de entrada dentro de este tipo.",
     "from": "74a07e626 architect.sections.form.variableDefinitionFields.theSelectedInputControlWillCause"
-  },
-  "protocolBuilder.codebookVariable.optionsLegend": {
-    "en": "Choice values",
-    "es": "Valores de las opciones",
-    "from": "74a07e626 architect.sections.form.variableDefinitionFields.choiceValues"
   },
   "protocolBuilder.codebookVariable.optionsHint": {
     "en": "Define the values participants can choose for this categorical or ordinal attribute.",
@@ -370,11 +315,6 @@
     "es": "Configura los ajustes disponibles para este control de entrada.",
     "from": "74a07e626 architect.sections.form.variableDefinitionFields.configureTheSettingsAvailableForThis"
   },
-  "protocolBuilder.codebookVariable.lockedOptionsCaption": {
-    "en": "These options are automatically configured by the interface and cannot be modified.",
-    "es": "La interfaz configura estas opciones automáticamente y no se pueden modificar.",
-    "from": "74a07e626 architect.notice.caption"
-  },
   "protocolBuilder.entitySelect.nodeEmptyState": {
     "en": "No node types currently defined",
     "es": "Todavía no hay tipos de nodo definidos",
@@ -395,20 +335,10 @@
     "es": "No se puede cambiar el tipo de vínculo",
     "from": "74a07e626 architect.sections.fields.entitySelectField.entitySelectField.cannotChangeType (entityType: edge)"
   },
-  "protocolBuilder.externalDataSource.description": {
-    "en": "Select the network data file that supplies nodes for this roster.",
-    "es": "Selecciona el archivo de datos de red que proporciona los nodos de esta lista.",
-    "from": "74a07e626 architect.sections.externalDataSource.selectTheNetworkDataFileThat"
-  },
   "protocolBuilder.externalDataSource.fieldLabel": {
     "en": "Roster data source",
     "es": "Fuente de datos de la lista",
     "from": "74a07e626 architect.sections.externalDataSource.rosterDataSource"
-  },
-  "protocolBuilder.externalDataSource.fieldHint": {
-    "en": "This stage needs a source of nodes to populate the roster. Select a network data file to use.",
-    "es": "Esta etapa necesita una fuente de nodos para completar la lista. Selecciona un archivo de datos de red.",
-    "from": "74a07e626 architect.sections.externalDataSource.thisStageNeedsASourceOf"
   },
   "protocolBuilder.resourcePicker.importedFileOption": {
     "en": "Use a network data file",

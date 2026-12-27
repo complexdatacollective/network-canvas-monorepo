@@ -30,7 +30,7 @@ export function PageContentStoryHost({
         stageId: 'welcome-screen',
         type: 'Information',
         fields: {
-          label: { 'en-US': 'Welcome' },
+          label: 'Welcome',
           content: { 'en-US': content },
         },
       },

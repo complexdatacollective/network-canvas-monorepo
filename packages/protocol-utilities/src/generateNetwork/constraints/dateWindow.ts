@@ -3,6 +3,8 @@ import {
   DATE_PICKER_EARLIEST_DATE,
   DATE_PICKER_LATEST_DATE,
   dateWithinPickerRange,
+  formatYmd,
+  utcDate,
 } from '@codaco/shared-consts';
 
 export type DateResolution = 'full' | 'month' | 'year';
@@ -61,52 +63,19 @@ export type DateWindow = {
   resolution: DateResolution;
 };
 
-// A second, independent copy of the UTC arithmetic @codaco/shared-consts
-// keeps privately in date-fields.ts for `dateWithinPickerRange`. That export
-// only derives a *window's* two ends; `addSteps` and `stepsBetween` below use
-// this copy to step and measure a date at an arbitrary offset *inside* an
-// already-derived window instead — drawing a value, or moving a bound by one
-// step to make a comparator strict — which shared-consts has no exported
-// entry point for. Arithmetic runs in UTC so results are stable regardless of
-// runtime timezone; the runtime's min/max validators compare these strings
-// lexically, so a drift between the two copies would produce off-by-one-day
-// failures near a DST boundary, or a value drawn outside the window it was
-// meant to land in.
-//
-// Nothing compares the two implementations against each other directly any
-// more: shared-consts never exported its copy past date-fields.ts, this
-// package's copy is no longer re-exported from its own public entry point
-// either now that nothing outside the package consumes it, and fresco-ui's
-// copy — the one @codaco/interview's ymdParity.test.ts used to hold this to —
-// is gone now that RelativeDatePickerField derives its window through
-// `dateWithinPickerRange` instead. The pairing is instead verified
-// behaviourally: @codaco/interview's relativeDateWindowParity.test.tsx draws
-// real values through this file's `addSteps` and confirms every one lands
-// inside the window `dateWithinPickerRange` derived for the same parameters,
-// across low-year and calendar-edge cases — so a drift between the two copies
-// would surface there as a generated value outside the window the interview
-// validates.
-function formatYmd(year: number, month: number, day: number): string {
-  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
-
 /**
- * Midnight UTC on a date whose year is read literally.
+ * The date `days` from `ymd`, or `ymd` itself where it is not a full date.
  *
- * `Date.UTC` — like the multi-argument `Date` constructor — maps a year of 0-99
- * into 1900-1999, so `0099-01-01` would be built as 1999-01-01 and every date
- * derived from it would leave the window the protocol declared. The picker
- * offers those years: a full-resolution field is a native `<input type="date">`,
- * whose dates start at year 0001, and the protocol schema admits 0001-0999
- * there deliberately. `setUTCFullYear` carries no two-digit-year special case,
- * so it is the only way to build one of them.
+ * `dateWithinPickerRange` of shared-consts derives a window's two ends.
+ * `addSteps` and `stepsBetween` below step and measure a date inside a window
+ * that is already derived: to draw a value, or to move a bound by one step so
+ * that a comparator is strict. Both work in UTC, from the same `utcDate` and
+ * `formatYmd`, so the results do not depend on the time zone of the runtime.
+ * The runtime's min/max validators compare these strings lexically, so a
+ * difference between the two would draw a value outside its window;
+ * `relativeDateWindowParity.test.tsx` of `@codaco/interview` checks that it
+ * does not.
  */
-export function utcDate(year: number, month: number, day: number): Date {
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return date;
-}
-
 export function addDays(ymd: string, days: number): string {
   const [year, month, day] = ymd.split('-').map(Number);
   if (year === undefined || month === undefined || day === undefined) {

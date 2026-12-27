@@ -13,7 +13,7 @@ import {
   draftExclusiveSlotClaims,
 } from '../../../fields/slotVariableWiring.ts';
 import { useStageValue } from '../../../form/stageFormHooks.ts';
-import type { CodebookSubject } from '../../../protocol-context.ts';
+import type { AttributeSubject } from '../../../protocol-context.ts';
 import { variablesAskedByForm } from '../../../sections/form-document/formDocumentValue.ts';
 import { useStageSubject } from '../../../sections/useStageSubject.ts';
 
@@ -103,8 +103,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  *   editor takes its own committed attribute out once.
  */
 export function usePedigreeDraftBindings(): Readonly<{
-  personSubject: CodebookSubject | null;
-  relationshipSubject: CodebookSubject | null;
+  personSubject: AttributeSubject | null;
+  relationshipSubject: AttributeSubject | null;
   draftSlotMap: ExclusiveVariableSlotMap;
   draftWriterMap: ExclusiveVariableSlotMap;
   personAttributeVariables: readonly string[];
@@ -149,7 +149,7 @@ export function usePedigreeDraftBindings(): Readonly<{
   const formContent = useStageValue(PERSON_FORM_CONTENT_PATH);
   const nominationRows = useStageValue(NOMINATION_PROMPTS_PATH);
 
-  const relationshipSubject: CodebookSubject | null = useMemo(
+  const relationshipSubject: AttributeSubject | null = useMemo(
     () =>
       typeof relationshipType === 'string' && relationshipType !== ''
         ? { entity: 'edge', type: relationshipType }

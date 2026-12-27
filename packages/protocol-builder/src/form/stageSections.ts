@@ -51,6 +51,7 @@ export function createStageSectionsStore(
         status,
         problems:
           status === 'error' ? unexplained(section, reader) : NO_PROBLEMS,
+        fields: section.fields.map(({ name, label }) => ({ name, label })),
       });
     });
     // The snapshot is re-derived on every read and only its IDENTITY is kept:
@@ -151,6 +152,12 @@ function same(a: readonly StageSection[], b: readonly StageSection[]): boolean {
         section.problems.length === other.problems.length &&
         section.problems.every(
           (problem, position) => problem === other.problems[position],
+        ) &&
+        section.fields.length === other.fields.length &&
+        section.fields.every(
+          ({ name, label }, position) =>
+            name === other.fields[position]?.name &&
+            label === other.fields[position]?.label,
         )
       );
     })

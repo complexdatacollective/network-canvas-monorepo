@@ -13,7 +13,7 @@ import { cva, cx, type VariantProps } from './utils/cva';
  * | mustard         |     1.82 |        7.43 |
  * | sea green       |     2.27 |        5.96 |
  * | sea serpent     |     2.23 |        6.07 |
- * | purple pizazz   |     4.18 |        3.24 |
+ * | purple pizazz (dark) | 4.98 |       2.72 |
  * | cyber grape     |    13.96 |        1.03 |
  *
  * So the three light fills — mustard, sea green AND sea serpent — take the
@@ -31,7 +31,7 @@ const IDENTITY_MARK_TONES = [
   'bg-mustard text-charcoal',
   'bg-sea-green text-charcoal',
   'bg-sea-serpent text-charcoal',
-  'bg-purple-pizazz text-white',
+  'bg-purple-pizazz-dark text-white',
   'bg-cyber-grape text-white',
 ] as const;
 

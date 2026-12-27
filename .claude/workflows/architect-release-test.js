@@ -541,22 +541,23 @@ const SLICES = [
    complete the dialog with your protocol name, and confirm the editor opens
    with the "Protocol name" textbox showing that name.
 2. "rename": Change the protocol name (append " renamed") and commit it (blur).
-   Confirm the "Undo" button in the History actions toolbar becomes enabled,
+   Confirm the "Undo" button in the Navigation toolbar becomes enabled,
    Undo restores the old name, and Redo re-applies the new one.
-3. "templates": Return to the start screen ("Return to Start Screen") and open
+3. "templates": Return to the start screen ("Close protocol") and open
    the "Templates" tab. Confirm template cards render. Return to your own
    protocols tab.
 4. "reopen": Open your protocol again from its card (card menu > Open) and
    confirm the editor shows it. Return to the start screen.
-5. "export": Open your protocol in the editor and trigger the toolbar's
-   "Download" button, with the download hook installed first. Pass requires
+5. "export": Open your protocol and choose "Download" from the "Export"
+   menu in the toolbar of the stage timeline, with the download hook
+   installed first. Pass requires
    POSITIVE success evidence — absence of errors is not enough, because a
    handler that silently does nothing also produces no errors. Require both
-   the button's transition to its "Downloaded" success state (it reaches it
+   the Export button's transition to its "Downloaded" success state (it reaches it
    only after the export completes) and a captured download named
    "*.netcanvas" whose blob is non-empty and starts with "PK" (a zip). The
    file never reaches disk in this pane; do not mark blocked for that —
-   reserve blocked for the Download control being unreachable.
+   reserve blocked for the Download item being unreachable.
 6. "delete": Delete your protocol from the start screen and confirm its card
    disappears.`,
   },
@@ -577,7 +578,7 @@ include it.
 1. "add-information-stage": Create your protocol, then use "Add new stage" to
    open the interface picker. Confirm it lists multiple stage types, choose
    "Information", give the stage a name, type some recognizable text into
-   the "Rich Text" field of its "Content" section, and save. Confirm the stage appears in the "Protocol stages" timeline,
+   the "Create or edit content" field of its "Configure content" section, and save. Confirm the stage appears in the "Protocol stages" timeline,
    above "Finish Interview".
 2. "edit-stage": Reopen the stage with its "Edit stage" control, change the
    stage name, save, and confirm the timeline shows the new name.
@@ -599,9 +600,15 @@ include it.
 1. "seed": Create your protocol and add one Name Generator stage, creating a
    node type through the stage editor. Save the stage.
 2. "codebook": Open the protocol's codebook view via its user-facing
-   navigation control (e.g. "Manage codebook"). Do NOT type the route — a
+   navigation control (the "Codebook" link). Do NOT type the route — a
    missing or broken control fails this check; this smoke test guards the
-   path a person actually uses. Confirm the node type you created is listed.
+   path a person actually uses. Confirm the node type you created is listed
+   both in the list of sections and as a section of the table, that the first
+   row of its section is its label, whose name has a border in several colors,
+   that "used in 1 stage" in the heading of the section opens a list with your
+   stage in it, and that its entry in the list of sections moves to the section. Open the row of one of its
+   attributes, change the name, press "Save changes" and confirm that the
+   row shows the new name.
 3. "summary": Open the protocol summary via its user-facing control (again,
    never by typing the route) and confirm a printable summary renders with
    the protocol name and your stage.
@@ -625,25 +632,26 @@ include it.
 "Preview" in a stage editor opens that stage, as a participant would see it,
 in a new tab at /preview/. This browser lets the app open that tab, so the
 preview must render here: a "Preview popup blocked" dialog, or no new tab, is
-a fail. "Preview settings", beside "Preview", holds the switch "Start
-preview with example data": while it is on, the preview fills the interview
+a fail. "Preview settings", beside "Preview", holds the switch "Generate example
+   attributes for all entities": while it is on, the preview fills the interview
 with made-up people and answers; while it is off, the interview starts empty.
 1. "seed": On the start screen open the "Templates" tab and open "Sample
    Protocol" from its card. A "Name your protocol" dialog asks for a name:
    replace the suggested name with "${name}" and press "Create Protocol".
    Confirm the editor opens under that name, then open the stage "Quick Add
    Name Generator" with its "Edit stage" control and note its prompt text.
-2. "example-data": Open "Preview settings" and make sure "Start preview with
-   example data" is on (switch it on if it is not), then close the settings.
+2. "example-data": Open "Preview settings" and make sure "Generate example
+   attributes for all entities" is on (switch it on if it is not), then close the settings.
    Press "Preview". Confirm a new tab opens at ${previewUrl} and shows this
    stage: its prompt (currently "Within the past 6 months, who have you felt
    close to, or discussed important personal matters with?") and an "Added
    Nodes" list holding at least one person. Note how many, close the preview
    tab, and select the editor's tab again.
-3. "no-example-data": In "Preview settings" switch "Start preview with
-   example data" off and press "Preview" again. Confirm the new preview tab
+3. "no-example-data": In "Preview settings" switch "Generate example
+   attributes for all entities" off and press "Preview" again. Confirm the new preview tab
    shows the same prompt with an "Added Nodes" list that holds nobody. Close
-   it, select the editor's tab, and switch "Start preview with example data"
+   it, select the editor's tab, and switch "Generate example
+   attributes for all entities"
    back on.
 4. "preview-route": Open a new tab directly at ${previewUrl} and confirm the
    preview page boots under the deployed headers: with no Architect tab
@@ -782,7 +790,8 @@ row's Remove control.
    default first.", while "Remove English" is now available. Go to the stages
    and confirm a warning titled "This protocol can’t be downloaded yet" says a
    stage that ends the interview has no text for its closing or finished
-   screen in Polish. Press "Download" and confirm a dialog with that same
+   screen in Polish. Choose "Download" from the "Export"
+   menu and confirm a dialog with that same
    title opens and that no file downloads; close it with "OK". Return to the
    "Languages" page, set the "Default language" back to English, go to the
    stages, and confirm the warning is gone.
@@ -794,11 +803,11 @@ row's Remove control.
    (Default) and French. Go to the stages and confirm the "Not everything is
    translated yet" note is gone, since French is complete.
 8. "preview-language": Open "Finish Interview" with its "Edit stage" control
-   and press "Preview". In the new preview tab confirm the "Preview
-   language" select offers English and French ("français"), and the stage
-   shows the heading "Finish Interview". Choose "français" and confirm the
-   heading becomes "Terminer l’entretien" and the finish button "Terminer";
-   choose English again and confirm "Finish Interview" returns. Close the
+   and press "Preview". The preview opens in the language of the browser, or in the
+   protocol's default language when the protocol does not include that
+   language. In the new preview tab confirm the stage shows the heading
+   "Finish Interview", and that the page has no "Preview language" select.
+   Close the
    preview tab, select the editor's tab, and leave the editor with
    "Cancel".
 9. "cleanup": Delete your protocol from the start screen.`,
@@ -853,16 +862,16 @@ the exact spelling.
 3. "variant-not-downloadable": Go to the stages. Confirm a warning titled
    "This protocol can’t be downloaded yet" is shown, saying a stage that
    ends the interview has no text for its closing or finished screen in
-   Mexican Spanish. Press "Download" and confirm a dialog with that same
+   Mexican Spanish. Choose "Download" from the "Export"
+   menu and confirm a dialog with that same
    title opens and no file downloads; close it with "OK".
 4. "base-default": On the "Languages" page set the "Default language"
    select to Spanish. Go to the stages and confirm the warning is gone.
 5. "preview-fallback": Open the stage "Finalizar entrevista" (the finish
    stage, named in Spanish now) with its "Edit stage" control and press
-   "Preview". In the new preview tab choose Mexican Spanish in the "Preview
-   language" select and confirm the stage shows the Spanish heading
-   "Finalizar entrevista" and finish button "Finalizar" (the variant has no
-   text, so Spanish is shown, never English). Close the preview tab, select
+   "Preview". The protocol has no text in English, so in the new preview tab
+   confirm the stage shows the Spanish heading "Finalizar entrevista" and
+   finish button "Finalizar", never English. Close the preview tab, select
    the editor's tab and leave the editor with "Cancel".
 6. "decline-base": On the "Languages" page press "Add languages", choose
    Austrian German ("de-AT") and press the dialog's own "Add languages".
@@ -911,19 +920,21 @@ in a new tab and delete every protocol there whose name begins with
 deck (its arrows or "Go to card N" dots), press its "Delete Protocol" button
 and confirm the "Delete this protocol?" dialog with "Delete Protocol".`,
     checklist: (name) => `
-"Send to Interviewer", in the editor's toolbar beside "Download", opens
+"Send to Interviewer", below "Download" in the "Export" menu in the toolbar
+of the stage timeline, opens
 Interviewer in a new tab and hands it the protocol, which Interviewer then
 imports. This deployment sends to ${interviewerOrigin}. You may use the
 Interviewer tab the app opens, and there you may delete only the protocol
 named "${name}".
 1. "create": Create your protocol. Use "Add new stage", choose
    "Information" and name the stage "Welcome". Its page is one rich text:
-   click into the "Rich Text" text box of its "Content" section, make the
+   click into the "Create or edit content" text box of its
+   "Configure content" section, make the
    first line a Heading 1 (the toolbar's "Text style" menu, then "Heading
    1", or type "# " at the start of the line), type "Sent from Architect",
    press Enter, type any short sentence, and save ("Finished Editing"). Confirm the timeline reads "Welcome", "Finish
    Interview".
-2. "send": Press "Send to Interviewer". Confirm a new tab opens at
+2. "send": Choose "Send to Interviewer" from the "Export" menu. Confirm a new tab opens at
    ${interviewerOrigin} (its address may still carry "?from=architect"), and
    that the Architect tab shows no "Your protocol wasn’t sent to
    Interviewer" dialog.
@@ -955,63 +966,75 @@ named "${name}".
     ],
     checklist: `
 Text that participants read can show values that the interview fills in
-("piped text"). Each such text field has an "Attribute" button in its
-toolbar, which opens a searchable menu (a dialog named "Insert an attribute",
-whose search box is named "Find an attribute") and inserts the chosen value
-at the caret as a pill. It works on the field that has the caret, so click
-into the field first. The menu's "Dynamic attributes" group has a "Create
-dynamic attribute" row: a dynamic attribute is a word or phrase with
-versions, and its logic decides which version is shown.
+("piped text"). Each such text field has an "Insert" menu in its toolbar. Its
+"Attribute" item opens a searchable list (a dialog named "Insert an
+attribute", whose search box is named "Find an attribute or function") and
+inserts the chosen value at the caret as a pill. It works on the field that
+has the caret, so click into the field first. A dynamic attribute is an
+attribute with a type, whose value is worked out from other attributes,
+functions and rules. Conditional text shows different words in different
+cases.
 1. "seed": Create your protocol. Open the "Codebook" page through its link in
-   the project navigation. In the "Ego attributes" section press "Add
-   attribute"; in the "Create New Attribute" dialog set "Attribute name" to
-   "nickname", choose "Text" in the "Attribute type" box, and press "Save and
-   Close". Confirm "nickname" is listed under the ego attributes, then return
-   to the stages.
+   the project navigation. In the header of the "Ego" section press "Add
+   attribute"; in the "Create attribute" dialog set "Attribute name" to
+   "nickname", choose "Text" in the "Attribute type" box, and press "Create
+   attribute". Confirm "nickname" is a row of the "Ego" section, and that the
+   page has an "Interview" section with a "Create dynamic attribute" button.
+   Then return to the stages.
 2. "attribute-menu": Use "Add new stage" and choose "Information". Name the
    stage "Values". Click into the page's text editor (its text box is named
-   "Rich Text", in the "Content" section), type "Today is " (with the
-   trailing space), then press the field's "Attribute" button. Confirm the
-   menu opens with a group "Ego attributes" that lists "nickname", a group
-   "Dynamic attributes" that lists "Create dynamic attribute", and a group
-   "Interview attributes" that lists "Today’s date", and that it has NO "Node
-   attributes" group (an Information stage shows no node, so offering one
-   would be a defect). Choose "Today’s date" and confirm it shows among the
-   words as a pill reading "Today’s date", not as braces, a raw code or an
-   empty gap. Type ". Your nickname is " and insert "nickname" the same way;
-   confirm a pill reading "nickname".
-3. "dynamic-attribute": Press Enter for a new paragraph and type "Hello "
-   (with the trailing space). Press "Attribute" and choose "Create dynamic
-   attribute". Confirm a dialog named "Create a dynamic attribute" opens. In
-   its "Logic" box choose "If … else". Press "Add new rule"; in the
-   "Construct a Rule" dialog choose the "Participant" option, choose the
-   attribute "nickname", choose "is exactly" as the "Operator", type "Sam" in
-   "Attribute value", and press "Finish and Close". Confirm the dialog now
-   shows one rule and two version boxes under "Wording for each case": the
-   first labelled "If: " followed by the rule, the second "Otherwise". Type
-   "Sam" in the first and "there" in "Otherwise", then press "Create dynamic
-   attribute". Confirm the dialog closes and the text shows one new pill
-   that reads "Sam / there" (a dynamic attribute's pill shows its versions).
-   Save the stage ("Finished Editing") and confirm the timeline lists
-   "Values".
+   "Create or edit content", in the "Configure content" section), type
+   "Today is " (with the trailing space), then open the field's "Insert" menu
+   and choose "Attribute". Confirm the list opens with an "Ego" part, whose
+   "Attributes" group lists "nickname" and then "Create dynamic attribute",
+   and an "Interview" part, whose "Attributes" group lists "Interview ID",
+   "Protocol name", "Interview language" and "Today’s date" and then "Create
+   dynamic attribute", and whose "Functions" group lists "Number of nodes"
+   and does not list "Today’s date". Confirm that it has NO part about
+   a node (an Information stage shows no node, so offering one would be a
+   defect). Choose "Today’s date" and confirm it shows among the words as a
+   pill reading "Today’s date", not as braces, a raw code or an empty gap.
+   Type ". Your nickname is " and insert "nickname" the same way; confirm a
+   pill reading "nickname".
+3. "dynamic-attribute": Type ". Your preferred name is " (with the trailing
+   space). Open "Insert", choose "Attribute", and choose "Create dynamic
+   attribute" in the "Ego" part. Confirm a dialog named "Dynamic attribute
+   for the ego" opens. Set "Name" to "Preferred name", choose "Text" in
+   "Type", and choose "nickname" in "Value". Press "Save". Confirm the dialog
+   closes and the text shows one new pill that reads "Preferred name".
+   Press Enter for a new paragraph, open "Insert" and choose "Conditional
+   text". Confirm its settings open under the line and first ask what its
+   cases depend on. Choose "Rules". Press "Add a rule"; in the "Construct a
+   Rule" dialog choose the option that starts with "Ego", choose the
+   attribute "Preferred name" (rules can test dynamic attributes), choose "is
+   exactly" as the "Operator", type "Sam" in "Attribute value", and press
+   "Finish and Close". Type "Hello Sam" in the box beside the rule and "Hello
+   there" in the box beside "Otherwise". Confirm the text shows one pill
+   that reads "Hello Sam / Hello there". Save the stage ("Finished Editing")
+   and confirm the timeline lists "Values".
 4. "persist": Reopen "Values" with its "Edit stage" control. Confirm the text
    still reads "Today is " with the "Today’s date" pill, ". Your nickname is "
-   with the "nickname" pill, and "Hello " with the "Sam / there" pill. Click
-   the "Sam / there" pill: confirm a popover named "Dynamic attribute" opens
-   with "If … else" in "Logic", the rule about "nickname", and the versions
-   "Sam" and "there". Close it with Escape without changing anything. Confirm
-   the editor's "Stage sections" outline reports no section with a problem.
-   Stay in the editor.
-5. "preview": Open "Preview settings" and switch "Start preview with example
-   data" off, so the preview has no made-up nickname, and close the settings.
+   with the "nickname" pill, and ". Your preferred name is " with the
+   "Preferred name" pill, and that the next paragraph is the "Hello Sam /
+   Hello there" pill. Click that pill: confirm its settings open with "Rules"
+   in "Cases depend on", the rule about "Preferred name", and the words
+   "Hello Sam" and "Hello there". Close them with Escape without changing
+   anything. Click the "Preferred name" pill: confirm the dialog named
+   "Dynamic attribute for the ego" opens with "Preferred name", "Text" and
+   "nickname". Press "Cancel". Confirm the editor's "Stage sections" outline
+   reports no section with a problem. Stay in the editor.
+5. "preview": Open "Preview settings" and switch "Generate example
+   attributes for all entities" off, so the preview has no made-up nickname, and close the settings.
    Press the editor's "Preview" button. Confirm a new tab opens at /preview/
    and shows today's date after "Today is", nothing after "Your nickname
-   is" (an attribute with no answer shows nothing), and "Hello there" (the
-   preview has no nickname, so the rule is not met and the "Otherwise"
-   version shows). Fail if no preview tab opens, or if the page shows a
-   placeholder, braces, a raw code, the word "nickname" or "Sam / there".
-   Close the preview tab, select the editor's tab again, and switch "Start
-   preview with example data" back on.
+   is" and nothing after "Your preferred name is" (an attribute with no
+   answer shows nothing, and neither does a dynamic attribute with no value),
+   and "Hello there" (the preview has no nickname, so the rule is not met and
+   the "Otherwise" case shows). Fail if no preview tab opens, or if the page
+   shows a placeholder, braces, a raw code, the word "nickname" as a pill or
+   "Hello Sam / Hello there".
+   Close the preview tab, select the editor's tab again, and switch "Generate example
+   attributes for all entities" back on.
 6. "cleanup": Leave the editor (discarding nothing you need), then delete your
    protocol from the start screen.`,
   },
@@ -1051,8 +1074,8 @@ computer { action: "key" }. Refusal dialogs close with their "OK" button.
    and save. Confirm the timeline reads "Finish Interview", "Screened out", in
    that order — a new finish stage goes after the existing ones.
 4. "finish-order": Add an "Information" stage named "Before finish". Its
-   page is one rich text: click into the "Rich Text" text box of its
-   "Content" section, make the first line a Heading 1 (the toolbar's "Text
+   page is one rich text: click into the "Create or edit content" text box of its
+   "Configure content" section, make the first line a Heading 1 (the toolbar's "Text
    style" menu, then "Heading 1", or type "# " at the start of the line),
    type a heading, press Enter, type a short sentence, and save it. Confirm the timeline reads
    "Before finish", "Finish Interview", "Screened out" — the app never places
@@ -1087,10 +1110,10 @@ computer { action: "key" }. Refusal dialogs close with their "OK" button.
     checklist: `
 Attributes are chosen or created through an attribute picker: its "Select
 attribute" button opens a window with a search box ("Find or create an
-attribute"); typing a new name offers a row "Create new attribute called
-“<name>”." that creates it. A node type is created from the stage's "Node
-type" chips with "Create new node type" (a dialog asking for "Node type name",
-saved with "Save entity"); confirm any "Choose the node type" prompt.
+attribute"); typing a new name offers a row "Create “<name>”" that
+creates it. A node type is created from the stage's "Select a node type" chips
+with "Create new" (a dialog titled "Create new node type", asking for "Node
+type name", saved with "Save entity"); confirm any "Choose the node type" prompt.
 1. "seed": Create your protocol. Use "Add new stage" and choose "Name
    Generator (quick add)". Name it "People", create the node type "person",
    create the quick-add attribute "name" through the picker, and add one prompt
@@ -1100,9 +1123,10 @@ saved with "Save entity"); confirm any "Choose the node type" prompt.
    node type "person". Press "Create new prompt", set "Prompt text" to "How do
    you know them?", and in the prompt's "Attribute" picker create
    "relationship": the create row opens a "Create a new attribute" dialog
-   where you press "Create new option" twice and fill "Option 1 label"
-   "Family" / "Option 1 value" "family" and "Option 2 label" "Friends" /
-   "Option 2 value" "friends", then press "Create attribute"; then "Add" the
+   where you add two options under "Options": press "Create new option", fill
+   "Label" "Family" and "Value" "family", and press the tick button ("Finish
+   editing option"); then do the same with "Friends" and "friends". Press
+   "Create attribute"; then "Add" the
    prompt. In the "Placing nodes" section choose "Tap to place" under
    "Interaction mode" and switch on "Require every node to be placed".
    Confirm a "Nodes not yet placed" text field appears, already holding
@@ -1148,7 +1172,7 @@ Before schema 9, form and census stages opened with an introduction panel
 (its editor section was titled "Task introduction", with "Title" and
 "Introduction text" fields). No stage editor has that section now. An Ego
 Form's introduction is the heading and text at the top of its form: the
-stage's "Form" section is one text editor (its text box is named "Form
+stage's "Form Configuration" section is one text editor (its text box is named "Form
 content") in which each question is a field block among the text. On the Per
 Alter Form, Per Alter Edge Form, Dyad Census and Tie-Strength Census those
 panels are now Information stages.
@@ -1160,7 +1184,8 @@ panels are now Information stages.
    family", and ending with the two finish stages "Finish Interview" and "Not
    Taking Part".
 2. "family-pedigree": Open "Family pedigree". Confirm the "Stage sections"
-   outline lists "Prompt", "Person attributes", "Relationships" and
+   outline lists "Prompt", "Person configuration",
+   "Relationship configuration" and
    "Customize built-in wording" (spelled "Customise" when the app is in
    British English) and reports no section with a problem. Append " (RT)" to the "Prompt text", save, reopen the stage, and confirm
    the prompt ends with "(RT)". Leave the editor.
@@ -1378,7 +1403,7 @@ const pwBrowser = `
   behind it aria-hidden. Take a fresh snapshot before acting on an earlier
   ref, or target controls with a role selector instead, e.g.
   getByRole('button', { name: 'Upload file' }); add exact: true where a name
-  is ambiguous ("Return to Start Screen" also matches the logo button).
+  is ambiguous ("Preview" also matches "Preview settings").
 - Architect's dialogs are in-page modals, not browser dialogs.
 - browser_type replaces a field's content unless you pass slowly: true, which
   types key by key and appends. Rich-text editors need slowly: true, with
@@ -1757,8 +1782,8 @@ const comparePrompt = (analysis, protocolName, buildLog, round) => `${pwOps(
 ${sampleSourceNote}
 Canonical file: ${analysis.canonicalPath}
 Run directory: ${analysis.workDir} (write your files under it)
-1. "export": Open "${protocolName}" and use the editor's Download control, as
-   a user would. Pass only when you hold the downloaded .netcanvas file: a zip
+1. "export": Open "${protocolName}" and choose "Download" from the "Export"
+   menu in the toolbar of the stage timeline, as a user would. Pass only when you hold the downloaded .netcanvas file: a zip
    containing protocol.json and the uploaded assets. Unzip it into
    ${analysis.workDir}/built-round-${round}. If the download cannot be
    captured, mark export blocked and, for the remaining steps only, read the

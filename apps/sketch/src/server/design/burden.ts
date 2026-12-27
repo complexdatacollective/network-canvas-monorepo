@@ -4,8 +4,6 @@
 // person, per-pair work once per pair, and filtered stages at half the
 // people, since a filter usually keeps a subset.
 
-import { SKETCH_LOCALE } from './rules.ts';
-
 export type Burden = {
   people: number;
   stages: number;
@@ -17,8 +15,8 @@ export type Burden = {
 type Fields = { fields?: unknown[] };
 type ProtocolStage = {
   type: string;
-  /** Localized, in Sketch's one language. */
-  label?: Partial<Record<string, string>>;
+  /** One plain string, which is not translated. */
+  label?: string;
   filter?: unknown;
   form?: Fields;
   nodes?: { form?: Fields }[];
@@ -176,8 +174,7 @@ export const stageCosts = (
     if (!isProtocolStage(s))
       throw new Error(`stages[${i}] is not a stage with a string type.`);
     return {
-      label:
-        s.label?.[SKETCH_LOCALE] ?? Object.values(s.label ?? {})[0] ?? s.type,
+      label: s.label ?? s.type,
       ...costOf(s, n),
     };
   });

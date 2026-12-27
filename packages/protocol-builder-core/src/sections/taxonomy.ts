@@ -5,6 +5,7 @@ export type SectionRef =
   | { kind: 'codebookNode'; typeId: string }
   | { kind: 'codebookEdge'; typeId: string }
   | { kind: 'codebookEgo' }
+  | { kind: 'codebookInterview' }
   | { kind: 'codebookLayout'; layoutId: string }
   | { kind: 'assets' };
 
@@ -46,6 +47,8 @@ export function sectionId(ref: SectionRef): ProtocolSectionId {
       );
     case 'codebookEgo':
       return toProtocolSectionId('codebook:ego');
+    case 'codebookInterview':
+      return toProtocolSectionId('codebook:interview');
     case 'codebookLayout':
       return toProtocolSectionId(
         `${LAYOUT_PREFIX}${nonEmpty(ref.layoutId, 'layout id')}`,
@@ -73,6 +76,7 @@ export function parseSectionId(id: string): SectionRef {
   if (id === 'settings') return { kind: 'settings' };
   if (id === 'stageOrder') return { kind: 'stageOrder' };
   if (id === 'codebook:ego') return { kind: 'codebookEgo' };
+  if (id === 'codebook:interview') return { kind: 'codebookInterview' };
   if (id === 'assets') return { kind: 'assets' };
   if (id.startsWith(STAGE_PREFIX)) {
     const stageId = id.slice(STAGE_PREFIX.length);
@@ -93,13 +97,14 @@ export function parseSectionId(id: string): SectionRef {
   throw new UnknownSectionIdError(id);
 }
 
-/** Whether a section is part of the codebook: a node type, an edge type, the ego's, or a layout. */
+/** Whether a section is part of the codebook: a node type, an edge type, the ego's, the interview's, or a layout. */
 export function isCodebookSectionId(id: string): boolean {
   const { kind } = parseSectionId(id);
   return (
     kind === 'codebookNode' ||
     kind === 'codebookEdge' ||
     kind === 'codebookEgo' ||
+    kind === 'codebookInterview' ||
     kind === 'codebookLayout'
   );
 }

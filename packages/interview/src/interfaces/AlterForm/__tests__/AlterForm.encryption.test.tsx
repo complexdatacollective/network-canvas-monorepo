@@ -23,6 +23,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { ImmediateIntersectionObserver } from '../../../__tests__/layoutObservers';
 import { testId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import { StageMetadataProvider } from '../../../contexts/StageMetadataContext';
@@ -47,54 +48,7 @@ import { readEncryptedAttribute } from '../../Anonymisation/decryptionScope';
 import { decryptValue } from '../../Anonymisation/encryptionFormat';
 import AlterForm from '../AlterForm';
 
-class StubResizeObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-
-class ImmediateIntersectionObserver implements IntersectionObserver {
-  readonly root = null;
-  readonly rootMargin = '';
-  readonly scrollMargin = '';
-  readonly thresholds: readonly number[] = [];
-  private callback: IntersectionObserverCallback;
-
-  constructor(callback: IntersectionObserverCallback) {
-    this.callback = callback;
-  }
-
-  // Reported after mount, as a real observer would, so motion's viewport
-  // handlers are not run before the element they animate exists.
-  observe(target: Element) {
-    const bounds = target.getBoundingClientRect();
-    queueMicrotask(() =>
-      this.callback(
-        [
-          {
-            target,
-            isIntersecting: true,
-            intersectionRatio: 1,
-            boundingClientRect: bounds,
-            intersectionRect: bounds,
-            rootBounds: null,
-            time: 0,
-          },
-        ],
-        this,
-      ),
-    );
-  }
-
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return [];
-  }
-}
-
 beforeAll(() => {
-  vi.stubGlobal('ResizeObserver', StubResizeObserver);
   vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver);
 });
 
@@ -458,7 +412,7 @@ describe('AlterForm comparing an answer with a protected one', () => {
     {
       id: testId('alter-form'),
       type: 'AlterForm',
-      label: { en: 'Alter form' },
+      label: 'Alter form',
       subject: { entity: 'node', types: [NODE_TYPE] },
       form: formOf([
         {

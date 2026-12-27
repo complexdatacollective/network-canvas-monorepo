@@ -379,6 +379,7 @@ export default function ResourceUploadControl({
 
       {failure !== undefined && (
         <ResourceFailureNotice
+          margin="none"
           failure={failure}
           onRetry={retry}
           retryLabel={intl.formatMessage(messages.retry)}

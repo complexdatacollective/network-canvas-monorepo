@@ -4,6 +4,8 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import type { RuleDraft } from '../rules/rule.ts';
 import { NO_RULES_MESSAGE } from '../rules/ruleSet.ts';
@@ -16,13 +18,32 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import { FilterRuleSetField, QueryRuleSetField } from './RuleSetField.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+
+/** The rules, which the field's error describes. */
+const RULES = 'fieldset[data-name]';
+
+const rulesDescribedBy = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const rules = canvasElement.querySelector<HTMLElement>(
+      `${RULES}[aria-invalid="true"]`,
+    );
+    if (rules === null) throw new Error('The rules have no error yet');
+    return rules;
+  });
+
+/** The rows of the rules. */
+const ruleRows = (canvasElement: HTMLElement) =>
+  canvasElement.querySelectorAll<HTMLElement>(`${RULES} li:not([aria-hidden])`);
+
+/** The menu in the sentence above the rules, if there is one. */
+const joinMenu = (canvasElement: HTMLElement) =>
+  within(canvasElement).queryByRole('combobox', { name: 'Rule matching' });
 
 /** Where the schema keeps a stage's skip-logic rules, and its own filter. */
 const SKIP_LOGIC_RULES = 'skipLogic.filter';
@@ -42,11 +63,12 @@ const SKIP_LOGIC_STAGE = sectionId({
  * refuses nothing.
  */
 function SkipLogicRules() {
-  const validation = useRuleSetValidation(SKIP_LOGIC_RULES, 'query');
+  const validation = useRuleSetValidation(SKIP_LOGIC_RULES, 'skipLogic');
   return (
     <Field<typeof QueryRuleSetField>
       name={SKIP_LOGIC_RULES}
       component={QueryRuleSetField}
+      action="SKIP"
       label="Rules"
       hint="Create one or more rules to determine when the action should occur."
       required={NO_RULES_MESSAGE}
@@ -57,7 +79,7 @@ function SkipLogicRules() {
 
 /** The same builder narrowing a stage, as `NetworkFilterSection` mounts it. */
 function StageFilterRules() {
-  const validation = useRuleSetValidation(FILTER_RULES, 'filter');
+  const validation = useRuleSetValidation(FILTER_RULES, 'stageFilter');
   return (
     <Field<typeof FilterRuleSetField>
       name={FILTER_RULES}
@@ -161,7 +183,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Builds the rules that decide whether a stage runs at all, or which part of the interview network it works on. The whole set — the rules and how they combine — is one value of the stage, so the rules are written in a dialog and read back on the list as sentences. What a rule may be ABOUT belongs to the set rather than to the rule: skip logic can ask about the participant themselves, a stage filter cannot, and a rule that arrived some other way is marked on its own row rather than left for the protocol schema to refuse at the save. The codebook comes from the package’s subscription, so a type or attribute renamed elsewhere changes every sentence on the list as it lands.',
+          'Builds the rules that decide whether a stage runs at all, or which part of the interview network it works on. The whole set — the rules and how they combine — is one value of the stage, so the rules are written in a dialog and read back on the list as sentences. What a rule may be ABOUT belongs to the set rather than to the rule: skip logic can ask about the participant themselves, a stage filter cannot, and a rule that arrived some other way is reported as the error of the field rather than left for the protocol schema to refuse at the save. The codebook comes from the package’s subscription, so a type or attribute renamed elsewhere changes every sentence on the list as it lands.',
       },
     },
   },
@@ -214,9 +236,7 @@ export const TheRulesAStageHolds: Story = {
     await expect(
       await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
     ).toHaveLength(2);
-    await expect(
-      canvas.getByRole('radio', { name: 'All rules must match' }),
-    ).toBeChecked();
+    await expect(joinMenu(canvasElement)).toHaveTextContent(/^all$/);
   },
 };
 
@@ -403,9 +423,13 @@ export const ASpectator: Story = {
       name: /^Edit rule:/,
     });
     for (const edit of edits) await expect(edit).toBeDisabled();
-    await expect(
-      canvas.getByRole('radio', { name: 'All rules must match' }),
-    ).toBeDisabled();
+    // The sentence says how they combine, and the word cannot be changed.
+    const menu = canvas.getByRole('combobox', { name: 'Rule matching' });
+    await expect(menu).toBeDisabled();
+    menu.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(screen.queryByRole('option')).toBeNull();
+    await expect(menu).toHaveTextContent(/^all$/);
   },
 };
 
@@ -473,7 +497,7 @@ export const AFilterCannotAskAboutTheEgo: Story = {
     ).toBeInTheDocument();
     await expect(
       within(dialog).queryByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     ).toBeNull();
   },
@@ -485,8 +509,8 @@ export const AFilterCannotAskAboutTheEgo: Story = {
  * Rules are checked without the passphrase, so one comparing the answers would
  * only ever compare encrypted text, and the schema refuses it. Whether the
  * attribute was answered survives encryption, so a rule asking only that is
- * allowed. The stored comparison is marked on its own row; the presence rule
- * beside it is not.
+ * allowed. The field's error says which rule makes the comparison; the presence
+ * rule beside it is not reported.
  */
 export const RulesOnAnEncryptedAttribute: Story = {
   args: {
@@ -502,14 +526,12 @@ export const RulesOnAnEncryptedAttribute: Story = {
     await expect(
       await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
     ).toHaveLength(2);
-    const marked = canvasElement.querySelectorAll(
-      '[data-rule-problem="encryptedAttribute"]',
+    await expect(
+      await rulesDescribedBy(canvasElement),
+    ).toHaveAccessibleDescription(
+      /Rule 2: This rule compares the answers to an encrypted attribute\./,
     );
-    await expect(marked).toHaveLength(1);
-    await expect(marked[0]?.parentElement).toHaveTextContent('Ada');
-    await expect(marked[0]?.parentElement).not.toHaveTextContent(
-      'does not exist',
-    );
+    await expect(canvas.queryByText(/Rule 1:/)).toBeNull();
   },
 };
 
@@ -586,6 +608,571 @@ export const WritingARuleOnAnEncryptedAttribute: Story = {
     await expect(
       await canvas.findByRole('button', { name: /^Edit rule:/ }),
     ).toBeInTheDocument();
-    await expect(canvasElement.querySelector('[data-rule-problem]')).toBeNull();
+    await expect(canvasElement.querySelector(RULES)).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  },
+};
+
+const WAVE = testId('dynamic-attribute-wave');
+const NAME_LENGTH = testId('dynamic-attribute-nickname');
+const COUNT = testId('function-number-of-nodes');
+
+/** A dynamic attribute of a person and one of the interview. */
+const definingDynamicAttributes = (host: InMemoryHost) => {
+  const { document } = host.store.read(PERSON_TYPE);
+  host.store.applyAsCollaborator(PERSON_TYPE, {
+    ...document,
+    dynamicAttributes: {
+      [NAME_LENGTH]: {
+        name: 'nickname',
+        type: 'text',
+        value: {
+          value: dynamicValueNameFor({
+            kind: 'attribute',
+            role: 'node',
+            variableId: NAME,
+          }),
+        },
+      },
+    },
+  });
+  host.store.applyAsCollaborator(sectionId({ kind: 'codebookInterview' }), {
+    dynamicAttributes: {
+      [WAVE]: { name: 'wave', type: 'number', value: { number: 2 } },
+    },
+  });
+};
+
+/**
+ * Skip logic can also compare a dynamic attribute of a node, an edge, the ego
+ * or the interview, and the result of a function that the stage declares.
+ */
+export const RulesOnDynamicAttributesAndFunctions: Story = {
+  args: {
+    seedEdit: (host) => {
+      definingDynamicAttributes(host);
+      holdingSkipLogic(
+        [
+          {
+            id: testId('rule-nickname'),
+            type: 'node',
+            options: {
+              type: PERSON,
+              attribute: NAME_LENGTH,
+              operator: 'EXACTLY',
+              value: 'Ada',
+            },
+          },
+          {
+            id: testId('rule-wave'),
+            type: 'interview',
+            options: { attribute: WAVE, operator: 'GREATER_THAN', value: 1 },
+          },
+          {
+            id: testId('rule-count'),
+            type: 'function',
+            options: { function: COUNT, operator: 'GREATER_THAN', value: 3 },
+          },
+        ],
+        'AND',
+      )(host);
+      const { document } = host.store.read(SKIP_LOGIC_STAGE);
+      host.store.applyAsCollaborator(SKIP_LOGIC_STAGE, {
+        ...document,
+        functions: { [COUNT]: { function: 'numberOfNodes', nodeType: PERSON } },
+      });
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Edit rule: Interview where .*wave.* is greater than 1/,
+      }),
+    ).toBeInTheDocument();
+    await expect(canvasElement.querySelector(RULES)).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Add new skip logic rule' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    for (const target of [/^Ego/, /^Interview/, /^Function/]) {
+      await expect(
+        within(dialog).getByRole('radio', { name: target }),
+      ).toBeInTheDocument();
+    }
+  },
+};
+
+const CLOSENESS = fixtureVariableId(
+  { entity: 'edge', typeName: 'knows' },
+  'closeness',
+);
+const CONTACT_TYPE = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'contactType',
+);
+const FLAGGED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'flagged',
+);
+const COMPARED = testId('function-compared');
+
+/** An edge type can be compared by one of its attributes too. */
+const VERY_CLOSE: RuleDraft = {
+  id: testId('rule-close'),
+  type: 'edge',
+  options: {
+    type: KNOWS,
+    attribute: CLOSENESS,
+    operator: 'EXACTLY',
+    value: 3,
+  },
+};
+
+/** The kinds of rule that skip logic and a stage filter both allow. */
+const OF_EACH_KIND: readonly RuleDraft[] = [
+  OLDER_THAN_65,
+  VERY_CLOSE,
+  {
+    id: testId('rule-contact'),
+    type: 'node',
+    options: {
+      type: PERSON,
+      attribute: CONTACT_TYPE,
+      operator: 'INCLUDES',
+      value: ['in_person', 'call'],
+    },
+  },
+  {
+    id: testId('rule-flagged'),
+    type: 'node',
+    options: {
+      type: PERSON,
+      attribute: FLAGGED,
+      operator: 'EXACTLY',
+      value: true,
+    },
+  },
+];
+
+const COMPARED_STAGE = fixtureStageId('sociogram-1');
+
+/** Puts `fields`, and the function that a rule compares, into a stage. */
+const holdingFunctionRule =
+  (compared: object, fields: object) => (host: InMemoryHost) => {
+    const stage = sectionId({ kind: 'stage', stageId: COMPARED_STAGE });
+    const { document } = host.store.read(stage);
+    host.store.applyAsCollaborator(stage, {
+      ...document,
+      ...fields,
+      functions: { [COMPARED]: compared },
+    });
+  };
+
+const functionRule = (operator: string, value?: number): RuleDraft => ({
+  id: testId('rule-function'),
+  type: 'function',
+  options: {
+    function: COMPARED,
+    operator,
+    ...(value !== undefined && { value }),
+  },
+});
+
+/**
+ * What each rule is about, what it compares and each value have a form of
+ * their own; `values` is how many values the function's rule has.
+ */
+const readsOfEachKind =
+  (values: number): Story['play'] =>
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
+    ).toHaveLength(OF_EACH_KIND.length + 1);
+    const rules = Array.from(
+      canvasElement.querySelectorAll('[data-rule-preview]'),
+    );
+    const drawn = (part: string) =>
+      rules.map((rule) => rule.querySelectorAll(part).length);
+    await expect(drawn('[data-rule-entity-glyph]')).toEqual([1, 1, 1, 1, 0]);
+    await expect(drawn('.variable-pill')).toEqual([1, 1, 1, 1, 1]);
+    await expect(drawn('[data-rule-part="value"]')).toEqual([
+      1,
+      1,
+      2,
+      1,
+      values,
+    ]);
+    await expect(rules[3]).toHaveTextContent(/is exactly equal to true$/);
+    await expect(canvasElement.querySelector(RULES)).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  };
+
+/** Skip logic with rules of several kinds, each read back as a sentence. */
+export const SkipLogicOfSeveralKinds: Story = {
+  args: {
+    stageId: COMPARED_STAGE,
+    seedEdit: holdingFunctionRule(
+      { function: 'numberOfNodes', nodeType: PERSON },
+      {
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            join: 'AND',
+            rules: [...OF_EACH_KIND, functionRule('GREATER_THAN', 3)],
+          },
+        },
+      },
+    ),
+  },
+  play: readsOfEachKind(1),
+};
+
+/** The same kinds of rule as the filter of a stage. */
+export const AFilterOfSeveralKinds: Story = {
+  args: {
+    stageId: COMPARED_STAGE,
+    sectionTitle: 'Filter network',
+    children: <StageFilterRules />,
+    seedEdit: holdingFunctionRule(
+      { function: 'numberOfEdges', about: 'node', edgeType: KNOWS },
+      {
+        filter: { join: 'AND', rules: [...OF_EACH_KIND, functionRule('MOST')] },
+      },
+    ),
+  },
+  play: readsOfEachKind(0),
+};
+
+/**
+ * What is wrong with the rules is the error of the field, which says which rule
+ * each problem is about. Each of these rules has a border that shows an error.
+ */
+export const RulesWithProblems: Story = {
+  args: {
+    seedEdit: holdingSkipLogic(
+      [
+        OLDER_THAN_65,
+        {
+          ...VERY_CLOSE,
+          options: { ...VERY_CLOSE.options, operator: 'GREATER_THAN' },
+        },
+        {
+          id: testId('rule-unfinished'),
+          type: 'node',
+          options: { type: PERSON, attribute: AGE, operator: 'EXACTLY' },
+        },
+      ],
+      'AND',
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findAllByRole('button', { name: /^Edit rule:/ }),
+    ).toHaveLength(3);
+    const rules = await rulesDescribedBy(canvasElement);
+    await expect(rules).toHaveAccessibleDescription(
+      /Rule 2: This rule uses an operator that is not valid for its attribute type\./,
+    );
+    await expect(rules).toHaveAccessibleDescription(
+      /Rule 3: This rule is not complete\./,
+    );
+    await expect(canvas.queryByText(/Rule 1:/)).toBeNull();
+    // Nothing is written in the rows but the rules.
+    await expect(within(rules).queryByText(/This rule/)).toBeNull();
+    const borders = Array.from(ruleRows(canvasElement), (row) =>
+      row.classList.contains('border-destructive'),
+    );
+    await expect(borders).toEqual([false, true, true]);
+  },
+};
+
+const CONSENT = testId('variable-consent');
+
+/** A Boolean attribute of the ego, which the shared protocol has none of. */
+const definingConsent = (host: InMemoryHost) => {
+  const ego = sectionId({ kind: 'codebookEgo' });
+  const { document } = host.store.read(ego);
+  host.store.applyAsCollaborator(ego, {
+    ...document,
+    variables: {
+      ...(isRecord(document.variables) ? document.variables : {}),
+      [CONSENT]: { name: 'consent', type: 'boolean' },
+    },
+  });
+};
+
+const CONSENT_IS_FALSE: RuleDraft = {
+  id: testId('rule-consent'),
+  type: 'ego',
+  options: { attribute: CONSENT, operator: 'EXACTLY', value: false },
+};
+
+/** As `holdingSkipLogic`, in a protocol that `CONSENT_IS_FALSE` can be in. */
+const holdingRules =
+  (rules: readonly RuleDraft[], join?: string) => (host: InMemoryHost) => {
+    definingConsent(host);
+    holdingSkipLogic(rules, join)(host);
+  };
+
+/** Three kinds of rule, one of which takes more than one line. */
+const THREE_KINDS: readonly RuleDraft[] = [
+  OLDER_THAN_65,
+  CONSENT_IS_FALSE,
+  ...OF_EACH_KIND.filter(({ id }) => id === testId('rule-contact')),
+];
+
+const drawnRows = async (canvasElement: HTMLElement, count: number) => {
+  await awaitPassiveEffects();
+  await expect(
+    await within(canvasElement).findAllByRole('button', {
+      name: /^Edit rule:/,
+    }),
+  ).toHaveLength(count);
+  return Array.from(ruleRows(canvasElement));
+};
+
+/**
+ * The rules are numbered lines under one sentence, beside a line that is solid
+ * where all of them must match and dotted where any of them can.
+ */
+const isOutline =
+  (count: number, word: 'all' | 'any'): Story['play'] =>
+  async ({ canvasElement }) => {
+    const rows = await drawnRows(canvasElement, count);
+    await expect(rows.map((row) => row.textContent?.trim().charAt(0))).toEqual(
+      rows.map((_, index) => String(index + 1)),
+    );
+    const menu = joinMenu(canvasElement);
+    await expect(menu).toHaveTextContent(new RegExp(`^${word}$`));
+    await expect(menu?.closest('p')).toHaveTextContent(
+      word === 'all'
+        ? 'Skip this stage if all of these are true:'
+        : 'Skip this stage if any of these is true:',
+    );
+    const list = within(canvasElement).getByRole('list', {
+      name:
+        word === 'all'
+          ? 'All of these rules must match'
+          : 'Any of these rules can match',
+    });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(count);
+    const line = list.closest('[data-rule-join]');
+    if (line === null) throw new Error('There is no line beside the rules');
+    await expect(getComputedStyle(line).borderInlineStartStyle).toBe(
+      word === 'all' ? 'solid' : 'dotted',
+    );
+  };
+
+export const TwoRulesAllMustMatch: Story = {
+  args: { seedEdit: holdingRules([OLDER_THAN_65, CONSENT_IS_FALSE], 'AND') },
+  play: isOutline(2, 'all'),
+};
+
+export const TwoRulesAnyCanMatch: Story = {
+  args: { seedEdit: holdingRules([OLDER_THAN_65, CONSENT_IS_FALSE], 'OR') },
+  play: isOutline(2, 'any'),
+};
+
+export const ThreeRulesAllMustMatch: Story = {
+  args: { seedEdit: holdingRules(THREE_KINDS, 'AND') },
+  play: isOutline(3, 'all'),
+};
+
+export const ThreeRulesAnyCanMatch: Story = {
+  args: { seedEdit: holdingRules(THREE_KINDS, 'OR') },
+  play: isOutline(3, 'any'),
+};
+
+/** One rule combines with nothing, so there is no sentence and no line. */
+export const OneRule: Story = {
+  args: { seedEdit: holdingRules([OLDER_THAN_65]) },
+  play: async ({ canvasElement }) => {
+    await drawnRows(canvasElement, 1);
+    await expect(joinMenu(canvasElement)).toBeNull();
+    await expect(canvasElement.querySelector('[data-rule-join]')).toBeNull();
+  },
+};
+
+/**
+ * Several rules that were stored without saying how they combine. Nothing is
+ * chosen in the menu, and the error of the field asks for the choice when the
+ * stage is saved.
+ */
+export const MatchingNotChosen: Story = {
+  args: { seedEdit: holdingRules(THREE_KINDS) },
+  play: async ({ canvasElement }) => {
+    await drawnRows(canvasElement, 3);
+    await expect(joinMenu(canvasElement)).toHaveTextContent('all or any');
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Save stage' }),
+    );
+    await expect(
+      await rulesDescribedBy(canvasElement),
+    ).toHaveAccessibleDescription(
+      /Please choose how these rules should be combined\./,
+    );
+  },
+};
+
+/** What the browser makes of a color, as it reports the colors of elements. */
+const resolvedColor = (parent: HTMLElement, color: string) => {
+  const probe = parent.appendChild(document.createElement('span'));
+  probe.style.color = color;
+  const resolved = getComputedStyle(probe).color;
+  probe.remove();
+  return resolved;
+};
+
+/** Only the rule with a problem has a red border. */
+export const AProblemInARule: Story = {
+  args: {
+    seedEdit: holdingRules(
+      [
+        OLDER_THAN_65,
+        {
+          id: testId('rule-unfinished'),
+          type: 'node',
+          options: { type: PERSON, attribute: AGE, operator: 'EXACTLY' },
+        },
+        CONSENT_IS_FALSE,
+      ],
+      'AND',
+    ),
+  },
+  play: async (context) => {
+    const { canvasElement } = context;
+    await isOutline(3, 'all')?.(context);
+    await expect(
+      await rulesDescribedBy(canvasElement),
+    ).toHaveAccessibleDescription(/Rule 2: This rule is not complete\./);
+    const borders = () =>
+      Array.from(ruleRows(canvasElement), (row) => {
+        const style = getComputedStyle(row);
+        return (['Top', 'Right', 'Bottom', 'Left'] as const).map((side) =>
+          style[`border${side}Width`] === '2px'
+            ? style[`border${side}Color`]
+            : 'none',
+        );
+      });
+    const color = resolvedColor(canvasElement, 'var(--destructive)');
+    // The border takes its color in a transition.
+    await waitFor(() => {
+      const [before, broken, after] = borders();
+      expect(broken).toEqual([color, color, color, color]);
+      expect(before).not.toContain(color);
+      expect(after).not.toContain(color);
+    });
+  },
+};
+
+export const ReadOnlyAllMustMatch: Story = {
+  args: { ...ThreeRulesAllMustMatch.args, readOnly: true },
+  play: isOutline(3, 'all'),
+};
+
+export const ReadOnlyAnyCanMatch: Story = {
+  args: { ...ThreeRulesAnyCanMatch.args, readOnly: true },
+  play: isOutline(3, 'any'),
+};
+
+/** As wide as the filter of a side panel can be. */
+const narrow = (
+  <div data-narrow="" className="w-96 max-w-full">
+    <SkipLogicRules />
+  </div>
+);
+
+const fitsItsWidth =
+  (play: Story['play']): Story['play'] =>
+  async (context) => {
+    await play?.(context);
+    const box =
+      context.canvasElement.querySelector<HTMLElement>('[data-narrow]');
+    await expect(box?.scrollWidth).toBe(box?.clientWidth);
+  };
+
+export const NarrowAllMustMatch: Story = {
+  args: { ...ThreeRulesAllMustMatch.args, children: narrow },
+  play: fitsItsWidth(isOutline(3, 'all')),
+};
+
+export const NarrowAnyCanMatch: Story = {
+  args: { ...ThreeRulesAnyCanMatch.args, children: narrow },
+  play: fitsItsWidth(isOutline(3, 'any')),
+};
+
+/** The same rules in a stage that can only be read. */
+export const RulesWithProblemsReadOnly: Story = {
+  ...RulesWithProblems,
+  args: { ...RulesWithProblems.args, readOnly: true },
+};
+
+/**
+ * A filter by the number of edges of a node, which is a function: it counts the
+ * edges of any type until an edge type is chosen in it, and its result can also
+ * be compared with the results of the other nodes of the same type. That
+ * comparison takes no value.
+ */
+export const AFilterByTheNumberOfEdges: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Filter network',
+    children: <StageFilterRules />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add new filter rule' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Construct a Rule',
+    });
+    await userEvent.click(
+      within(dialog).getByRole('radio', { name: /^Function/ }),
+    );
+    await userEvent.click(
+      await within(dialog).findByRole('option', { name: /^Number of edges/ }),
+    );
+    const types = await screen.findByRole('listbox', {
+      name: 'Choose a value',
+    });
+    await userEvent.click(within(types).getByRole('option', { name: 'knows' }));
+    await userEvent.selectOptions(
+      await within(dialog).findByRole('combobox', { name: /Operator/ }),
+      'is the highest among nodes of its type',
+    );
+    await expect(within(dialog).getByText(/Nodes that tie/)).toBeVisible();
+    await expect(within(dialog).queryByRole('spinbutton')).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Finish and Close' }),
+    );
+    await expect(
+      await canvas.findByRole('button', {
+        name: /^Edit rule: Number of edges \(knows\) \(function\) is the highest among nodes of its type/,
+      }),
+    ).toBeVisible();
+    await expect(canvasElement.querySelector(RULES)).not.toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   },
 };

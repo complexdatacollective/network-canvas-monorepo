@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import {
@@ -9,7 +10,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
-import { testId } from '../testing/testId.ts';
 import NominationField from './NominationField.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');

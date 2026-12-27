@@ -36,7 +36,7 @@ function AddParticipantButton({
         setOpen={setOpen}
         existingParticipants={existingParticipants}
       />
-      <Button onClick={() => setOpen(true)} icon={<Plus />}>
+      <Button color="primary" onClick={() => setOpen(true)} icon={<Plus />}>
         {intl.formatMessage(messages.addParticipant)}
       </Button>
     </>

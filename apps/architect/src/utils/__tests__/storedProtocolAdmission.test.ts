@@ -90,7 +90,11 @@ describe('admitStoredProtocol', () => {
         admitStoredProtocol(makeRow(), { validate, markValidated }),
       ).resolves.toEqual({
         success: false,
-        refusal: { status: 'validation-error', message: error.message },
+        refusal: {
+          status: 'validation-error',
+          message: error.message,
+          failure: { reason: 'issues', protocol, issues: error.issues },
+        },
       });
       expect(markValidated).not.toHaveBeenCalled();
     });
@@ -116,6 +120,11 @@ describe('admitStoredProtocol', () => {
           refusal: {
             status: 'validation-error',
             message: `The library row records schema version ${OLDER_SCHEMA_VERSION}, but this library holds only schema version ${APP_SCHEMA_VERSION} protocols.`,
+            failure: {
+              reason: 'schema-version',
+              found: OLDER_SCHEMA_VERSION,
+              expected: APP_SCHEMA_VERSION,
+            },
           },
         });
         expect(validate).not.toHaveBeenCalled();

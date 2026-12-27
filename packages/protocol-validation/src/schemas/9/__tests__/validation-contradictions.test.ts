@@ -4963,7 +4963,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
 
   const networkComposerStage = (component: 'Toggle' | 'Boolean') => ({
     id: 'nc1',
-    label: localized('Build the network'),
+    label: 'Build the network',
     type: 'NetworkComposer',
     nodes: [
       {
@@ -5144,7 +5144,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
       stages: [
         {
           id: 'nc1',
-          label: localized('Build the network'),
+          label: 'Build the network',
           type: 'NetworkComposer',
           nodes: [
             {

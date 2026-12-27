@@ -27,7 +27,7 @@ const EGO_FORM = sectionId({
   stageId: fixtureStageId('ego-form-1'),
 });
 
-const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
+const isLabel = Schema.is(Schema.String);
 
 const WRITER = {
   sessionId: 'writer-session',
@@ -72,7 +72,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
         event.document === undefined
           ? undefined
           : Redacted.value(event.document).label;
-      if (isEnglishLabel(label)) labels.push(label['en-US']);
+      if (isLabel(label)) labels.push(label);
     };
     const channel = streamProtocolEvents(
       adapter,
@@ -93,7 +93,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { 'en-US': label },
+          label,
         }),
         revision: held.revision,
       });
@@ -148,7 +148,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
           event.document === undefined
             ? undefined
             : Redacted.value(event.document).label;
-        if (isEnglishLabel(label)) labels.push(label['en-US']);
+        if (isLabel(label)) labels.push(label);
       },
       controller.signal,
     );
@@ -167,7 +167,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
         sectionId: EGO_FORM,
         document: Redacted.make({
           ...Redacted.value(other.document),
-          label: { 'en-US': label },
+          label,
         }),
         revision: other.revision,
       });
@@ -190,7 +190,7 @@ describe('a protocol stream over a socket that drops mid-stream', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Saved after the drop' },
+        label: 'Saved after the drop',
       }),
       revision: held.revision,
     });

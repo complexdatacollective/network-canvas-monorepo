@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { createContext, useContext, useMemo, type ComponentType } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -11,12 +11,16 @@ import ArrayField, {
   type ArrayFieldItemProps,
   type ArrayFieldProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
-import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
-import { asLocalizedString } from '../../localization/localizedText.ts';
+import VariablePickerField, {
+  type VariablePickerOption,
+} from '../../fields/VariablePickerField.tsx';
+import { useProtocolLocalization } from '../../localization/ProtocolLocalization.tsx';
+import type { RuleAttributeType } from '../../rules/operators.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import { DEFAULT_ITEM_LABEL } from './arrayMessages.ts';
 import { cellIssues, requiredCell } from './cellRules.ts';
@@ -37,6 +41,9 @@ const messages = defineMessages({
   },
 });
 
+/** Said by a list with no rows, whose caller has no words of its own for it. */
+export const emptyListMessage = messages.emptyState;
+
 // Row background reads `--rule-bg` so callers
 // can flip it without re-defining the row layout.
 //
@@ -48,26 +55,15 @@ const messages = defineMessages({
 // Architect already renders, and the package stops depending on an app theme.
 export const MULTI_SELECT_RULE_CLASSES =
   'flex items-center py-5 bg-(--rule-bg) publish-colors text-white rounded z-1 transition-colors duration-300 ease-in-out';
-const MULTI_SELECT_CONTROL_CLASSES = 'flex grow-0 items-center gap-2 px-5';
-const MULTI_SELECT_OPTIONS_CLASSES = 'flex-1 flex items-center px-5';
-const MULTI_SELECT_OPTION_CLASSES = 'flex flex-1 items-start ms-5 first:ms-0';
-
-// The input and the select are swapped in one `UnconnectedField` call, and a
-// union of the two cannot satisfy both prop shapes (the select requires
-// `options`), so both are erased to an open prop bag.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one call site passes `options` exactly when it picks the select, which is the only prop shape the select needs
-const FrescoNativeSelectField = NativeSelectField as ComponentType<
-  Record<string, unknown>
->;
-const FrescoInputField = InputField as ComponentType<Record<string, unknown>>;
 
 export type PropertyField = {
   fieldName: string;
   /**
    * `localizedInput` is participant-facing text, written in each of the
-   * protocol's languages; `input` is plain text.
+   * protocol's languages; `attribute` chooses an attribute with the attribute
+   * picker.
    */
-  control?: 'input' | 'localizedInput' | 'select';
+  control: 'localizedInput' | 'attribute';
   /**
    * Visible text and accessible name of this column's control — REQUIRED, for
    * the reason `addButtonLabel` below is. It used to default to
@@ -81,11 +77,38 @@ export type PropertyField = {
 
 export type ItemValue = Record<string, unknown>;
 
+/**
+ * One choice of an attribute column. The attribute picker dims a choice with
+ * an `unavailableReason`, and shows the reason when it is chosen.
+ */
+export type ColumnOption = Readonly<{
+  value: string;
+  label: string;
+  type?: RuleAttributeType;
+  unavailableReason?: string;
+  /** A second line under the choice in the attribute picker. */
+  description?: string;
+}>;
+
 export type OptionGetter = (
   fieldName: string,
-  rowValues: unknown,
+  rowValues: Readonly<Record<string, unknown>>,
   allValues: unknown,
-) => Array<Record<string, unknown>>;
+) => readonly ColumnOption[];
+
+const pickerOption = ({
+  value,
+  label,
+  type,
+  unavailableReason,
+  description,
+}: ColumnOption): VariablePickerOption => ({
+  value,
+  label,
+  ...(type === undefined ? {} : { type }),
+  ...(unavailableReason === undefined ? {} : { unavailableReason }),
+  ...(description === undefined ? {} : { description }),
+});
 
 const readRows = (value: unknown): ItemValue[] =>
   Array.isArray(value)
@@ -229,6 +252,10 @@ function MultiSelectRow({
 }: ArrayFieldItemProps<ItemValue>) {
   const { arrayName, properties, options, allValues } = useMultiSelectContext();
   const { hasEdited, markEdited } = useEditedCells();
+  const localization = useProtocolLocalization();
+  const stacked =
+    (localization?.locales.length ?? 0) > 1 &&
+    properties.some(({ control }) => control === 'localizedInput');
   const interactionDisabled = disabled || readOnly;
   const rowValues = stripManagedProperties(item);
   // Bind field paths to the committed position, not the live (possibly
@@ -250,10 +277,23 @@ function MultiSelectRow({
     onUpdate?.({ ...reset, [property.fieldName]: value });
   };
 
+  // Level with the boxes beside them, below their labels. Stacked boxes are on
+  // several lines, so the controls are then in the middle of the row.
+  const controlClasses = cx(
+    'flex grow-0 items-center gap-2 px-5',
+    !stacked && 'mt-9',
+  );
+
   return (
-    <div className={`group ${MULTI_SELECT_RULE_CLASSES}`}>
+    <div
+      className={cx(
+        'group',
+        MULTI_SELECT_RULE_CLASSES,
+        !stacked && 'items-start',
+      )}
+    >
       {isSortable && (
-        <div className={MULTI_SELECT_CONTROL_CLASSES}>
+        <div className={controlClasses}>
           <ArrayFieldDragHandle
             dragControls={dragControls}
             index={index}
@@ -266,92 +306,78 @@ function MultiSelectRow({
         </div>
       )}
 
-      <div className={MULTI_SELECT_OPTIONS_CLASSES}>
+      {/* The cells sit side by side while the row has room for each at its
+          basis width, and wrap when it does not, with the attribute on top.
+          Stacked, each has a line of its own. */}
+      <div
+        className={cx(
+          'flex min-w-0 flex-1 gap-y-4 px-5',
+          stacked ? 'flex-col' : 'flex-wrap items-start gap-x-5',
+        )}
+      >
         {properties.map(
-          (
-            {
-              fieldName: propertyFieldName,
-              control = 'select',
-              label,
-              ...rest
-            },
-            propertyIndex,
-          ) => {
-            const cellValue = rowValues[propertyFieldName];
+          ({ fieldName, control, label, placeholder }, column) => {
+            const cellValue = rowValues[fieldName];
             // A cell complains only once the researcher has changed it: a row
             // added a moment ago is empty by construction, and telling them so
             // in every column at once is an error about work not yet started.
             const errors = cellIssues(requiredCell(cellValue));
-            const showErrors =
-              hasEdited(propertyFieldName) && errors.length > 0;
-
-            if (control === 'localizedInput') {
-              return (
-                <div
-                  className={MULTI_SELECT_OPTION_CLASSES}
-                  key={propertyFieldName}
-                >
-                  <UnconnectedField
-                    {...rest}
-                    name={`${rowFieldName}.${propertyFieldName}`}
-                    label={label}
-                    component={LocalizedInputField}
-                    value={asLocalizedString(cellValue)}
-                    onChange={(value) => {
-                      markEdited(propertyFieldName, value, cellValue);
-                      handleChange(propertyIndex, value);
-                    }}
-                    errors={errors}
-                    showErrors={showErrors}
-                    aria-invalid={showErrors}
-                    disabled={interactionDisabled}
-                  />
-                </div>
-              );
-            }
-
+            const showErrors = hasEdited(fieldName) && errors.length > 0;
+            const cell = {
+              'name': `${rowFieldName}.${fieldName}`,
+              label,
+              errors,
+              showErrors,
+              'aria-invalid': showErrors,
+              'disabled': interactionDisabled,
+              'onChange': (value: unknown) => {
+                markEdited(fieldName, value, cellValue);
+                handleChange(column, value);
+              },
+            };
+            const isAttribute = control === 'attribute';
             return (
               <div
-                className={MULTI_SELECT_OPTION_CLASSES}
-                key={propertyFieldName}
+                key={fieldName}
+                className={cx(
+                  'flex min-w-0 items-start',
+                  // An attribute pill shows an icon beside the name, so its
+                  // column takes a larger share of the row than a text box.
+                  !stacked &&
+                    (isAttribute ? 'grow-2 basis-56' : 'grow basis-40'),
+                  stacked && 'w-full',
+                )}
               >
-                <UnconnectedField
-                  {...rest}
-                  name={`${rowFieldName}.${propertyFieldName}`}
-                  label={label}
-                  component={
-                    control === 'input'
-                      ? FrescoInputField
-                      : FrescoNativeSelectField
-                  }
-                  {...(control === 'select'
-                    ? {
-                        options: options(
-                          propertyFieldName,
-                          rowValues,
-                          allValues,
-                        ),
-                      }
-                    : {})}
-                  value={cellValue}
-                  onChange={(value: unknown) => {
-                    markEdited(propertyFieldName, value, cellValue);
-                    handleChange(propertyIndex, value);
-                  }}
-                  errors={errors}
-                  showErrors={showErrors}
-                  aria-invalid={showErrors}
-                  disabled={interactionDisabled}
-                />
+                {isAttribute ? (
+                  <UnconnectedField
+                    {...cell}
+                    component={VariablePickerField}
+                    options={options(fieldName, rowValues, allValues).map(
+                      pickerOption,
+                    )}
+                    value={
+                      typeof cellValue === 'string' ? cellValue : undefined
+                    }
+                  />
+                ) : (
+                  <UnconnectedField
+                    {...cell}
+                    placeholder={placeholder}
+                    component={LocalizedInputField}
+                    value={asLocalizedString(cellValue)}
+                  />
+                )}
               </div>
             );
           },
         )}
       </div>
-      <div className={MULTI_SELECT_CONTROL_CLASSES}>
+      <div className={controlClasses}>
         <IconButton
           ref={deleteTriggerRef}
           icon={<Trash2 />}
+          // As tall as the inputs that it is beside.
+          size="md"
           aria-label="Remove item"
           lang="en"
           color="destructive"
@@ -401,13 +427,13 @@ export type MultiSelectProps = Omit<
   addButtonLabel: string;
   /** One column per entry, in order; each narrows the next one's options. */
   properties: PropertyField[];
-  /** Supplies the option list for a select column, per row. */
+  /** Supplies the choices of an attribute column, for each row. */
   options: OptionGetter;
   maxItems?: number;
 };
 
 /**
- * A sortable list of always-editing rows, each a fixed set of selects/inputs.
+ * A sortable list of always-editing rows, each a fixed set of cells.
  *
  * Rendered as `<Field component={…} … />`, so the whole list
  * arrives as ONE `value`/`onChange` pair; no row is ever registered as a form
@@ -416,9 +442,8 @@ export type MultiSelectProps = Omit<
  * handed and has no opinion about what emptying one means. Row controls
  * therefore judge themselves, keeping the `name[i].property`
  * `data-field-name` paths E2E specs target — which is why every owner also
- * passes
- * `validation={{ completeRows: completeRows(properties) }}`, the only rule
- * that can actually refuse a half-finished row.
+ * spreads `makeMultiSelectValidation(properties)` onto its `Field`, the only
+ * rule that can actually refuse a half-finished row.
  */
 export default function MultiSelect({
   value = EMPTY_ITEMS,

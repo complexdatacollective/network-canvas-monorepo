@@ -3,8 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { NcEdge, NcNode } from '@codaco/shared-consts';
 
 import { testVariableId } from '../../../__tests__/testIds';
-import { participantsFamily } from '../../pedigree-common/membership';
-import { readFamily } from '../model';
+import { readParticipantsFamily } from '../../pedigree-common/membership';
 import {
   relationshipsToParticipant,
   relationshipWrites,
@@ -13,9 +12,7 @@ import { config, link, person } from './fixtures';
 
 const relationshipsOf = (nodes: NcNode[], edges: NcEdge[]) =>
   Object.fromEntries(
-    relationshipsToParticipant(
-      participantsFamily(readFamily(nodes, edges, config)),
-    ),
+    relationshipsToParticipant(readParticipantsFamily(nodes, edges, config)),
   );
 
 const ego = person('ego', { isEgo: true });
@@ -283,16 +280,14 @@ describe('relationshipWrites', () => {
       person('former', { rel: ['sibling'] }),
       person('neverFamily'),
     ];
-    const family = participantsFamily(
-      readFamily(
-        nodes,
-        [
-          link('mum', 'ego', 'biological'),
-          link('dad', 'ego', 'biological'),
-          link('ego', 'kid', 'biological'),
-        ],
-        config,
-      ),
+    const family = readParticipantsFamily(
+      nodes,
+      [
+        link('mum', 'ego', 'biological'),
+        link('dad', 'ego', 'biological'),
+        link('ego', 'kid', 'biological'),
+      ],
+      config,
     );
     expect(
       relationshipWrites(nodes, family, config, testVariableId('rel')),

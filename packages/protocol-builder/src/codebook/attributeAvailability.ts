@@ -3,7 +3,7 @@ import type { Variables, VariableType } from '@codaco/protocol-validation';
 
 import type { VariablePickerOption } from '../fields/VariablePickerField.tsx';
 import { quotedNameList } from '../naming/quotedNameList.ts';
-import type { CodebookSubject } from '../protocol-context.ts';
+import type { AttributeSubject } from '../protocol-context.ts';
 import { isVariableType } from '../rules/operators.ts';
 import {
   type ExclusiveVariableSlotMap,
@@ -18,7 +18,7 @@ import { variableTypeLabel } from './variableTypeLabels.ts';
  * chosen.
  *
  * Every rule here MARKS an attribute rather than dropping it. A picker lists
- * an attribute it cannot use under "Not available here" with the sentence
+ * an attribute it cannot use, dimmed, among the others with the sentence
  * saying why, so a researcher looking for one finds it and learns what is in
  * the way instead of wondering where it went (`VariablePickerField`).
  *
@@ -197,7 +197,6 @@ export function attributeChoices(
             ? {}
             : {
                 unavailableReason: typeReason(type),
-                unavailableForType: true,
               }),
         },
       ];
@@ -241,7 +240,7 @@ export function markUnavailable<T extends VariablePickerOption>(
  */
 export function markCrossClassUses<T extends VariablePickerOption>(
   roleMap: VariableRoleMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   options: readonly T[],
   writerClass: WriterClass,
   intl: Formatter,
@@ -285,7 +284,7 @@ export function markCrossClassUses<T extends VariablePickerOption>(
  */
 export function markInterfaceOwned<T extends VariablePickerOption>(
   slotMap: ExclusiveVariableSlotMap,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   options: readonly T[],
   intl: Formatter,
   held?: string | readonly string[],

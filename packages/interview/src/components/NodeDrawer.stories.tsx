@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { useDndStoreApi } from '@codaco/fresco-ui/dnd/DndStoreProvider';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -14,6 +15,7 @@ import {
 import { testTypeId, testVariableId } from '../__tests__/testIds';
 import { ContractProvider } from '../contract/context';
 import { StandaloneStageChrome } from '../storybook-support/StandaloneStageChrome';
+import WithMotion from '../storybook-support/WithMotion';
 import NodeDrawer from './NodeDrawer';
 
 const NAME = testVariableId('name');
@@ -55,7 +57,7 @@ const codebook = {
   node: Object.fromEntries(
     Object.values(nodeTypes).map(({ id, name, color, shape }) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color,
         shape: { default: shape },
@@ -64,7 +66,7 @@ const codebook = {
           : {}),
         displayVariable: NAME,
         variables: { [NAME]: { name: 'Name', type: 'text' } },
-      },
+      }),
     ]),
   ),
 };
@@ -113,8 +115,8 @@ function DragDriver({ drag }: { drag: DragState }) {
   useEffect(() => {
     if (drag === 'none') return undefined;
     let frame = 0;
-    // An empty drawer joins the cluster only once the drag has started, so
-    // it is looked for on the next frame.
+    // An empty drawer comes on screen only once the drag has started, so it
+    // is looked for on the next frame.
     const moveOver = () => {
       const zone = document.querySelector('[data-zone-id="node-drawer"]');
       const rect = zone?.getBoundingClientRect();
@@ -166,9 +168,8 @@ type NodeDrawerStoryArgs = {
 };
 
 /**
- * The bottom row of an interview's chrome, with the stage's segments of the
- * navigation cluster and nothing else in it, so the drawer is seen where it
- * is in an interview: collapsed in the cluster, open in the centre.
+ * The bottom row of an interview's chrome with nothing else in it, so the
+ * drawer is seen where it is in an interview.
  */
 function NodeDrawerStory({
   people,
@@ -182,12 +183,13 @@ function NodeDrawerStory({
   const store = useMemo(() => {
     const protocol = {
       id: 'story-protocol',
+      localization: { defaultLocale: 'en', locales: ['en'] },
       codebook,
       stages: [
         {
           id: 'stage-1',
           type: 'NameGenerator',
-          label: { en: 'Name Generator' },
+          label: 'Name Generator',
           subject: { entity: 'node', types: [nodeTypes.person.id] },
           prompts: [{ id: 'prompt-1', text: { en: 'Place the people' } }],
         },
@@ -204,7 +206,9 @@ function NodeDrawerStory({
       reducer: {
         protocol: (state: typeof protocol = protocol) => state,
         session: (state: typeof session = session) => state,
-        ui: (state: object = {}) => state,
+        ui: (
+          state: object = { localePreference: null, requestedLocales: [] },
+        ) => state,
       },
     });
   }, [nodes]);
@@ -251,7 +255,7 @@ const meta: Meta<NodeDrawerStoryArgs> = {
     docs: {
       description: {
         component:
-          'The drawer of people still to place, used by the Sociogram and by bin stages. Collapsed, it is a segment at the start of the navigation cluster that shows the first few people as swatches in their node type’s colour and shape, how many are left, and an upward chevron. Open, it replaces that segment with a row of the people, centred in the bottom row.',
+          'The drawer of people still to place, used by the Sociogram and by bin stages. It is in the centre of the bottom row. Collapsed, it is a button that shows the first few people as swatches in their node type’s colour and shape, how many are left, and an upward chevron. The button grows into the open drawer, a row of the people, and shrinks back, with the same spring as the prompt on a canvas. With no one left to place, it leaves by the bottom of the screen. It comes back while a person who can be returned to it is dragged, and opens while they are over it.',
       },
     },
   },
@@ -276,8 +280,8 @@ const closedButton = (canvasElement: HTMLElement) =>
   within(canvasElement).findByRole('button', { name: /unplaced/ });
 
 /**
- * Collapsed, the drawer is a segment of the navigation cluster. Its name says
- * how many people are left, and opening and closing it moves focus to the
+ * Collapsed, the drawer is a button in the centre of the bottom row. Its name
+ * says how many people are left, and opening and closing it moves focus to the
  * control that replaces it.
  */
 export const Closed: Story = {
@@ -287,11 +291,6 @@ export const Closed: Story = {
     const button = await closedButton(canvasElement);
     expect(button).toHaveAccessibleName('5 unplaced Expand drawer');
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      within(canvas.getByRole('group', { name: 'Screen controls' })).getByRole(
-        'button',
-      ),
-    ).toBe(button);
 
     await userEvent.click(button);
     const close = await canvas.findByRole('button', { name: /collapse/i });
@@ -319,7 +318,10 @@ export const MixedShapes: Story = {
   },
 };
 
-/** Hovered, the swatches keep separating themselves from each other. */
+/**
+ * Hovered, the button changes colour to show that it can be pressed, and the
+ * swatches keep separating themselves from each other.
+ */
 export const ClosedHovered: Story = {
   args: { types: ['person', 'home', 'organisation'] },
   play: async ({ canvasElement }) => {
@@ -329,8 +331,8 @@ export const ClosedHovered: Story = {
 };
 
 /**
- * A compatible drag is under way, so the segment lights up as a place to
- * drop. The swatches' outlines follow the changed background.
+ * A compatible drag is under way, so the button lights up as a place to drop.
+ * The swatches' outlines follow the changed background.
  */
 export const ClosedAsDropTarget: Story = {
   args: {
@@ -342,26 +344,131 @@ export const ClosedAsDropTarget: Story = {
     await document.fonts.ready;
     const button = await closedButton(canvasElement);
     await waitFor(() =>
-      expect(button).toHaveAttribute('data-drop-target-valid', 'true'),
+      expect(button.closest('[data-zone-id="node-drawer"]')).toHaveAttribute(
+        'data-drop-target-valid',
+        'true',
+      ),
     );
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
 /**
- * With no one left to place, a drawer that takes people back joins the
- * cluster only while a compatible drag is under way. Carried over it, a person
- * lights it up further; the drop lands there, so it does not open.
+ * A person is carried over the collapsed drawer, which opens for as long as
+ * they are there.
+ */
+export const OpenedByADrag: Story = {
+  args: { takesDrops: true, drag: 'over' },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    await within(canvasElement).findByRole('button', {
+      name: '5 unplaced Collapse drawer',
+    });
+  },
+};
+
+/**
+ * With no one left to place, a drawer that takes people back is off screen
+ * until a compatible drag is under way.
  */
 export const EmptyDuringADrag: Story = {
-  args: { people: 0, takesDrops: true, drag: 'over' },
+  args: { people: 0, takesDrops: true, drag: 'nearby' },
   play: async ({ canvasElement }) => {
     await document.fonts.ready;
     const button = await closedButton(canvasElement);
     await expect(button).toHaveAccessibleName('0 unplaced Expand drawer');
+    await expect(button).toBeDisabled();
+  },
+};
+
+/** Carried over the empty drawer, a person opens it and can be dropped there. */
+export const EmptyOpenedByADrag: Story = {
+  args: { people: 0, takesDrops: true, drag: 'over' },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    await within(canvasElement).findByTestId('node-drop-animation');
     await waitFor(() =>
-      expect(button).toHaveAttribute('data-drop-target-over', 'true'),
+      expect(
+        canvasElement.querySelector('[data-zone-id="node-drawer"]'),
+      ).toHaveAttribute('data-drop-target-over', 'true'),
     );
-    await expect(button).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+// Longer than the drawer takes to reach its place.
+const REDRAWN_FRAMES = 40;
+
+/**
+ * The drawer, given its people again in each of its first frames, as a stage
+ * may while it is first shown.
+ */
+function RedrawnDrawer({ types, ...args }: NodeDrawerStoryArgs) {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (frame === REDRAWN_FRAMES) return undefined;
+    const request = requestAnimationFrame(() => setFrame(frame + 1));
+    return () => cancelAnimationFrame(request);
+  }, [frame]);
+  return (
+    <NodeDrawerStory
+      {...args}
+      types={frame % 2 === 0 ? types : types.toReversed()}
+    />
+  );
+}
+
+/**
+ * The drawer comes up from below the screen to its place in one movement, also
+ * when it is drawn again on its way.
+ */
+export const ComesOnScreen: Story = {
+  args: { initiallyExpanded: true },
+  render: function ComesOnScreenStory(args) {
+    const [isShown, setIsShown] = useState(false);
+    return (
+      <WithMotion>
+        <button type="button" onClick={() => setIsShown(true)}>
+          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a story control, not interview copy */}
+          {'Show the drawer'}
+        </button>
+        {isShown && <RedrawnDrawer {...args} />}
+      </WithMotion>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    within(canvasElement)
+      .getByRole('button', { name: 'Show the drawer' })
+      .click();
+
+    // How far the drawer is below its place, in each frame until it opens.
+    const distances: number[] = [];
+    await waitFor(
+      async () => {
+        await new Promise(requestAnimationFrame);
+        const place = canvasElement.querySelector(
+          '[data-zone-id="node-drawer"]',
+        );
+        // The collapsed drawer is as tall as its contents.
+        const contents = place?.querySelector('button [data-drawer-contents]');
+        if (place && contents) {
+          distances.push(
+            contents.getBoundingClientRect().bottom -
+              place.getBoundingClientRect().bottom,
+          );
+        }
+        expect(
+          within(canvasElement).queryByRole('button', { name: /collapse/i }),
+        ).not.toBeNull();
+      },
+      { interval: 0, timeout: 5000 },
+    );
+
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    await expect(Math.max(...distances)).toBeGreaterThan(rem);
+    await expect(Math.max(...distances)).toBeLessThanOrEqual(15 * rem + 1);
   },
 };
 
@@ -387,6 +494,7 @@ export const NotCollapsible: Story = {
   },
 };
 
+/** The open drawer shows three and a half people, and the rest by scrolling. */
 export const ManyPeople: Story = {
   args: { initiallyExpanded: true, people: 8 },
 };

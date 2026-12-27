@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   createContext,
-  type CSSProperties,
   type ReactNode,
   useCallback,
   useContext,
@@ -13,19 +12,34 @@ import {
 
 import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
-import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
-import { useWideLayout } from '~/hooks/useWideLayout';
+import {
+  SegmentedToolbar,
+  ToolbarGroup,
+  ToolbarRow,
+  ToolbarSeparator,
+} from '@codaco/fresco-ui/SegmentedToolbar';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
+import { useWideLayout } from '@codaco/protocol-builder/stagePage/useWideLayout';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
-import { FLOATING_FEEDBACK_CLEARANCE } from '~/utils/floatingFeedbackWidth';
+
+import FeedbackAction from './FeedbackAction';
 
 export type ActionToolbarProps = {
-  'children': ReactNode;
-  'leadingActions'?: ReactNode;
-  'className'?: string;
-  'aria-label'?: string;
-  'leadingAriaLabel'?: string;
+  /**
+   * What the page does with the protocol, before Feedback in the toolbar at
+   * the start of the window's foot.
+   */
+  actions?: ReactNode;
+  /** Actions that exist only in developer builds, after Feedback. */
+  developerActions?: ReactNode;
+  /** The Issues control, while there are issues: in a group of its own. */
+  issues?: ReactNode;
+  /**
+   * Where the page leads, in the toolbar at the end of the window's foot,
+   * which is drawn only for a page that has some.
+   */
+  navigation?: ReactNode;
 };
 
 type ToolbarRegistration = {
@@ -46,30 +60,43 @@ type ActionToolbarProviderProps = {
 };
 
 /**
- * Owns the single toolbar surface used throughout the protocol workspace.
- * Route children publish their current controls through `useActionToolbar`,
- * but this host stays mounted while the route changes so SegmentedToolbar can
- * animate the old controls out and the new controls in together.
+ * Owns the two toolbars along the foot of the window: the actions at the start
+ * and the navigation at the end. Route children publish their current controls
+ * through `useActionToolbar`, but this host stays mounted while the route
+ * changes, so SegmentedToolbar can animate the old controls out and the new
+ * controls in together. A page that publishes nothing still has the first
+ * toolbar, with Feedback in it.
+ *
+ * The controls on screen are those of the last component to start publishing.
+ * When it stops, those of the one before it are back. So a page whose own
+ * controls need something it has yet to read publishes the ones it can offer
+ * meanwhile: were there none, the navigation toolbar would leave the window,
+ * and come back a moment later.
  */
 export const ActionToolbarProvider = ({
   children,
 }: ActionToolbarProviderProps) => {
-  const [registration, setRegistration] = useState<ToolbarRegistration | null>(
-    null,
-  );
+  const [registrations, setRegistrations] = useState<
+    readonly ToolbarRegistration[]
+  >([]);
 
   const register = useCallback(
     (owner: symbol, props: ActionToolbarProps) =>
-      setRegistration((current) =>
-        current?.owner === owner && current.props === props
-          ? current
-          : { owner, props },
-      ),
+      setRegistrations((current) => {
+        const published = current.find((entry) => entry.owner === owner);
+        if (published === undefined) return [...current, { owner, props }];
+        if (published.props === props) return current;
+        return current.map((entry) =>
+          entry === published ? { owner, props } : entry,
+        );
+      }),
     [],
   );
 
   const unregister = useCallback((owner: symbol) => {
-    setRegistration((current) => (current?.owner === owner ? null : current));
+    setRegistrations((current) =>
+      current.filter((entry) => entry.owner !== owner),
+    );
   }, []);
 
   const registry = useMemo(
@@ -80,14 +107,7 @@ export const ActionToolbarProvider = ({
   return (
     <ActionToolbarRegistryContext.Provider value={registry}>
       {children}
-      <AnimatePresence>
-        {registration ? (
-          <ActionToolbar
-            key="protocol-action-toolbar"
-            {...registration.props}
-          />
-        ) : null}
-      </AnimatePresence>
+      <ActionToolbar {...registrations.at(-1)?.props} />
     </ActionToolbarRegistryContext.Provider>
   );
 };
@@ -132,30 +152,19 @@ const reachOfToolbar = (toolbar: HTMLElement, height: number): number => {
   return height + (Number.isFinite(held) ? held : 0);
 };
 
-// Clear of the floating Feedback button beside the toolbar, applied from the
-// tablet-landscape breakpoint up. Below it the button sits above the toolbar
-// instead (`FloatingFeedback`), and the toolbar takes the whole row.
-const BESIDE_THE_FEEDBACK_BUTTON: CSSProperties & {
-  '--floating-feedback-clearance': string;
-} = { '--floating-feedback-clearance': FLOATING_FEEDBACK_CLEARANCE };
-
 /**
- * The toolbar surface itself. Deliberately module-private: it is `fixed`, and
- * two of them on one screen overlap. Every route publishes its controls through
- * `useActionToolbar` instead, and the provider above is the only thing that
- * renders this — so there is no second way to put a toolbar on screen for a
- * route to reach for.
+ * The toolbar surfaces themselves. Deliberately module-private: they are
+ * `fixed`, and a second pair on one screen would overlap the first. Every route
+ * publishes its controls through `useActionToolbar` instead, and the provider
+ * above is the only thing that renders this — so there is no second way to put
+ * a toolbar on screen for a route to reach for.
  */
 const ActionToolbar = ({
-  children,
-  leadingActions,
-  className,
-  'aria-label': providedAriaLabel,
-  'leadingAriaLabel': providedLeadingAriaLabel,
+  actions,
+  developerActions,
+  issues,
+  navigation,
 }: ActionToolbarProps) => {
-  const ariaLabel = providedAriaLabel ?? 'Page actions';
-  const leadingAriaLabel = providedLeadingAriaLabel ?? 'History actions';
-  const hasLeadingActions = leadingActions !== undefined;
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
   const reach = usePublishedBlockHeight<HTMLDivElement>(
     ACTION_TOOLBAR_REACH_VARIABLE,
@@ -165,61 +174,68 @@ const ActionToolbar = ({
   // Below the tablet-landscape breakpoint the controls are drawn smaller, with
   // less room beside each label, so that more of them fit a tablet held
   // upright. Icon-only controls keep their own fixed padding. Where the
-  // controls still do not fit (the stage editor's, with Review protocol, or
-  // longer labels in another language), the toolbar draws its collapsible
-  // controls as their icons alone (`collapsible`), so that its lane, which
-  // rests at its end, never cuts off the start of its first control.
+  // controls still do not fit, the actions are drawn as icons, all together,
+  // and only then the navigation (`ToolbarRow`).
   const wide = useWideLayout();
   const size = wide ? 'md' : 'sm';
+  const toolbarClassName = cx(
+    'pointer-events-auto',
+    !wide && '[&_button]:px-4',
+  );
 
   return (
     <motion.div
       ref={reach}
       initial="hidden"
       animate="visible"
-      exit="hidden"
       variants={toolbarEnterExitMotion}
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <div
-        className="tablet-landscape:ps-(--floating-feedback-clearance) mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
-        style={BESIDE_THE_FEEDBACK_BUTTON}
-      >
-        <AnimatePresence>
-          {hasLeadingActions ? (
+      <ToolbarRow className="mx-auto max-w-7xl gap-2">
+        <SegmentedToolbar
+          aria-label="Actions"
+          size={size}
+          className={toolbarClassName}
+        >
+          {/* The same keys on every page, so that an open Feedback form stays
+              open while the researcher moves between them. */}
+          <ToolbarGroup key="actions" aria-label="Actions">
+            {actions}
+            <FeedbackAction key="feedback" />
+            {developerActions}
+          </ToolbarGroup>
+          {issues ? <ToolbarSeparator key="issues-separator" /> : null}
+          {issues ? (
+            <ToolbarGroup key="issues" aria-label="Issues">
+              {issues}
+            </ToolbarGroup>
+          ) : null}
+        </SegmentedToolbar>
+        <AnimatePresence mode="popLayout">
+          {navigation ? (
             <motion.div
-              key="history-toolbar"
+              key="navigation"
               initial="hidden"
               animate="visible"
               exit="hidden"
               variants={toolbarEnterExitMotion}
               transition={toolbarTransition}
-              className="pointer-events-auto shrink-0 self-end"
+              className="ms-auto flex min-w-0"
             >
               <SegmentedToolbar
-                aria-label={leadingAriaLabel}
+                aria-label="Navigation"
                 size={size}
-                className={cx(!wide && '[&_button]:px-4')}
+                restAt="end"
+                collapseOrder={2}
+                className={toolbarClassName}
               >
-                {leadingActions}
+                {navigation}
               </SegmentedToolbar>
             </motion.div>
           ) : null}
         </AnimatePresence>
-        <SegmentedToolbar
-          aria-label={ariaLabel}
-          size={size}
-          restAt="end"
-          className={cx(
-            'pointer-events-auto ms-auto min-w-0 self-end',
-            !wide && '[&_button]:px-4',
-            className,
-          )}
-        >
-          {children}
-        </SegmentedToolbar>
-      </div>
+      </ToolbarRow>
     </motion.div>
   );
 };

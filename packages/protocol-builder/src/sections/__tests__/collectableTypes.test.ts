@@ -6,7 +6,6 @@ import { enIntl as intl } from '../../testing/i18n.ts';
 import {
   allControlGroups,
   controlGroupsFor,
-  inputControlLabel,
   TYPE_OPTIONS,
 } from '../collectableTypes.ts';
 
@@ -96,9 +95,5 @@ describe('control descriptions', () => {
         'A slider with one point for each option, in order, each with its label.',
       ],
     ]);
-  });
-
-  it('names the select of input controls', () => {
-    expect(intl.formatMessage(inputControlLabel)).toBe('Input control');
   });
 });

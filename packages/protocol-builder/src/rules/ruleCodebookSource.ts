@@ -3,21 +3,45 @@ import { createContext, useContext } from 'react';
 import { presentationalTextValue } from '@codaco/fresco-ui/PresentationalText';
 import {
   type Codebook,
-  type DynamicValueRole,
+  contextualRuleRefusal,
   dynamicValueNameFor,
-  encryptedAttributeReadBy,
-  FUNCTION_RESULT_TYPES,
+  functionRolesRead,
+  type Functions,
+  networkReadThrough,
+  RULE_SITES,
+  ruleSiteAllowsFunction,
+  parseDynamicValueName,
   type Stage,
-  type Variable,
+  type TextReadPlace,
+  encryptedAnswerReadBy,
+  textReads,
 } from '@codaco/protocol-validation';
 import { readOwnProperty } from '@codaco/shared-consts';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  codebookVariable,
+  storedDynamicAttribute,
+} from '../fields/dynamicText/valueNaming.ts';
+import { useHasProtocolBuilderHost } from '../state/context.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
 import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
-import type { FunctionRuleReading } from './ruleDescription.ts';
+import type {
+  FunctionRuleReading,
+  MissingReference,
+} from './ruleDescription.ts';
 
-const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
+type GivenRuleCodebook = Readonly<{
+  /** What the rules may be about, which they are built and judged against. */
+  codebook: Readonly<Codebook>;
+  /** The whole codebook, whose types are listed. */
+  wholeCodebook: Readonly<Codebook>;
+}>;
+
+const RuleCodebookContext = createContext<GivenRuleCodebook | undefined>(
   undefined,
 );
 
@@ -27,79 +51,46 @@ const RuleCodebookContext = createContext<Readonly<Codebook> | undefined>(
  * where there is no protocol read model to ask, and for one whose rules are
  * about fewer types than the protocol has: a node type's label condition is
  * asked of that one node type, so its editor is given a codebook holding
- * only that type among the nodes.
+ * only that type among the nodes, and lists the types of the whole one.
  */
 export const RuleCodebookProvider = RuleCodebookContext.Provider;
 
-type RuleProtocol = Readonly<{
-  codebook: Readonly<Codebook>;
-  /** Absent for a codebook given outside a stage editor. */
-  stages?: readonly Readonly<Stage>[];
-}>;
-
-function useRuleProtocol(): RuleProtocol {
-  const given = useContext(RuleCodebookContext);
-  // Which of the two a rule editor reads is decided by where it is mounted,
-  // and stays so for as long as it is: a provider is above it or it is not.
-  // The protocol's read model throws outside a `ProtocolBuilder`, so it is
-  // asked only where there is no codebook given.
-  if (given !== undefined) return { codebook: given };
-  // oxlint-disable-next-line react-hooks/rules-of-hooks -- see above: the branch never changes between renders of one mounted editor
-  const { codebook, orderedStages } = useProtocolContext();
-  return { codebook, stages: orderedStages };
-}
+type RuleProtocol = GivenRuleCodebook &
+  Readonly<{
+    /** Absent outside a stage editor and a codebook page. */
+    stages?: readonly Readonly<Stage>[];
+    /** Whether the protocol is still being read, and may gain a type. */
+    stillReading: boolean;
+  }>;
 
 /**
- * The codebook a rule editor builds its rules against: the one a
- * `RuleCodebookProvider` above it gives, or else the open protocol's.
+ * What a rule editor builds its rules against: the codebook that a
+ * `RuleCodebookProvider` above it gives, or else the open protocol's, with the
+ * stages of the open protocol, which say which node types have each layout.
  */
+export function useRuleProtocol(): RuleProtocol {
+  const given = useContext(RuleCodebookContext);
+  const hasHost = useHasProtocolBuilderHost();
+  // The protocol's read model throws outside a `ProtocolBuilder`, and is not
+  // needed there where a codebook is given. Whether there is one is decided by
+  // where a rule editor is mounted, and stays so.
+  if (!hasHost && given !== undefined) return { ...given, stillReading: false };
+  // oxlint-disable react-hooks/rules-of-hooks -- see above: the branch never changes between renders of one mounted editor
+  const { codebook, orderedStages } = useProtocolContext();
+  const stillReading = useProtocolReading().status === 'reading';
+  // oxlint-enable react-hooks/rules-of-hooks
+  return {
+    codebook,
+    wholeCodebook: codebook,
+    ...given,
+    stages: orderedStages,
+    stillReading,
+  };
+}
+
+/** The codebook that rules are built against (`useRuleProtocol`). */
 export function useRuleCodebook(): Readonly<Codebook> {
   return useRuleProtocol().codebook;
-}
-
-/**
- * The stages of the open protocol, which say which node types have each
- * layout, or `undefined` beneath a `RuleCodebookProvider`.
- */
-export function useRuleStages(): readonly Readonly<Stage>[] | undefined {
-  return useRuleProtocol().stages;
-}
-
-/**
- * Whether the rule editors beneath build against a codebook given to them
- * rather than the open protocol's, and so choose a rule's type from that
- * codebook alone.
- */
-export function useHasGivenRuleCodebook(): boolean {
-  return useContext(RuleCodebookContext) !== undefined;
-}
-
-const EdgeCountRulesContext = createContext(false);
-
-/**
- * Lets the rule editors beneath build rules that count the edges joining a
- * node to others. Only a condition holds one: a filter keeps or drops
- * entities and has no one node to count for.
- */
-export const EdgeCountRulesProvider = EdgeCountRulesContext.Provider;
-
-export function useOffersEdgeCountRules(): boolean {
-  return useContext(EdgeCountRulesContext);
-}
-
-const ParticipantRulesContext = createContext(false);
-
-/**
- * Lets the rule editors beneath build rules that ask whether a node is the
- * participant. Only a condition has one, and only where the node that its
- * rules are about may be the participant: the fields of a Family Pedigree
- * stage's person form (`dynamicValueParticipantRolesAt`). Codebook text (a
- * node type's Label and every dynamic attribute) never knows.
- */
-export const ParticipantRulesProvider = ParticipantRulesContext.Provider;
-
-export function useOffersParticipantRules(): boolean {
-  return useContext(ParticipantRulesContext);
 }
 
 const DataFileRowAttributesContext = createContext<
@@ -110,8 +101,8 @@ const DataFileRowAttributesContext = createContext<
  * Tells the rule editors beneath it that their rules read the rows of a data
  * file, and which attributes those rows carry: the filter of a side panel
  * that lists a data file. The attribute lists show the others as not
- * available, giving the reason, and a rule about one is reported on its row
- * and refused by the rule set's validation (`unmappedRuleProblem`).
+ * available, giving the reason, and a rule about one is refused by the
+ * rule set's validation (`unmappedRuleProblem`).
  */
 export const DataFileRowAttributesProvider =
   DataFileRowAttributesContext.Provider;
@@ -126,9 +117,9 @@ const FunctionRulesContext = createContext<FunctionRuleSource | undefined>(
 
 /**
  * Lets the rule editors beneath build rules that compare the result of a
- * function, with the owner's uses of functions and how to add one. Only a
- * condition holds one: its owner (a stage, or a codebook entity type)
- * declares the functions that its rules compare.
+ * function, with the owner's uses of functions and how to add one: the owner (a
+ * stage, or an owner in the codebook) declares the functions that its rules
+ * compare.
  */
 export const FunctionRulesProvider = FunctionRulesContext.Provider;
 
@@ -136,60 +127,98 @@ export function useFunctionRules(): FunctionRuleSource | undefined {
   return useContext(FunctionRulesContext);
 }
 
-type Variables = Readonly<Record<string, Variable>>;
-
 /**
- * The variables of each entity type that the entity of `role` may be of,
- * among `entities` (the entities in context): the participant's, those of
- * an entity's type, or, for the ends of an edge, which can be nodes of any
- * type, those of every node type.
+ * What the use `id` of `functions`, or a use that its parameters read, names and
+ * `codebook` no longer has: a node type or an edge type that is counted, or an
+ * attribute or a dynamic attribute that is read. Undefined where it has them
+ * all. The protocol's validation refuses such a function
+ * (`function-validation.ts`), without naming the rule that uses it.
  */
-const variablesOfRole =
-  (
-    codebook: Readonly<Codebook> | undefined,
-    entities: FunctionRuleSource['entities'],
-  ) =>
-  (role: DynamicValueRole): readonly Variables[] => {
-    if (codebook === undefined) return [];
-    if (role === 'ego') return [codebook.ego?.variables ?? {}];
-    const entity = entities.find((candidate) => candidate.role === role);
-    if (entity === undefined || entity.entity === 'ego') return [];
-    if (entity.type === undefined) {
-      return entity.entity === 'node'
-        ? Object.values(codebook.node ?? {}).map(
-            (definition) => definition.variables ?? {},
-          )
-        : [];
+export const missingReferenceOf = (
+  id: string,
+  functions: Functions,
+  codebook: Readonly<Codebook>,
+): MissingReference | undefined => {
+  // Without the codebook, the walk stops at the names that the functions
+  // write. What a dynamic attribute reads is a problem of its own definition.
+  const reads = textReads(
+    [
+      {
+        name: dynamicValueNameFor({ kind: 'function', id }),
+        place: { kind: 'stage', functions },
+      },
+    ],
+    undefined,
+  );
+  const { countedTypes, countedEdgeTypes } = networkReadThrough(reads);
+  const nodeType = countedTypes.find(
+    (type) => readOwnProperty(codebook.node, type) === undefined,
+  );
+  if (nodeType !== undefined) return { kind: 'nodeType', id: nodeType };
+  const edgeType = countedEdgeTypes.find(
+    (type) =>
+      type !== undefined && readOwnProperty(codebook.edge, type) === undefined,
+  );
+  if (edgeType !== undefined) return { kind: 'edgeType', id: edgeType };
+  for (const { parsed } of reads) {
+    if (
+      parsed.kind === 'attribute' &&
+      codebookVariable(codebook, parsed.variableId) === undefined
+    ) {
+      return { kind: 'attribute', id: parsed.variableId };
     }
-    const { type } = entity;
-    const definition =
-      entity.entity === 'edge'
-        ? codebook.edge === undefined
-          ? undefined
-          : readOwnProperty(codebook.edge, type)
-        : codebook.node === undefined
-          ? undefined
-          : readOwnProperty(codebook.node, type);
-    return [definition?.variables ?? {}];
-  };
+    if (
+      (parsed.kind === 'dynamicAttribute' ||
+        parsed.kind === 'interviewDynamicAttribute') &&
+      storedDynamicAttribute(codebook, parsed.id) === undefined
+    ) {
+      return { kind: 'attribute', id: parsed.id };
+    }
+  }
+  return undefined;
+};
 
 /**
- * How the rule descriptions read the uses of functions of `source`. With
- * the codebook and the entities in context, it also knows which uses read an
- * encrypted attribute (`encryptedAttributeReadBy`), whose result a rule can
- * only check for an answer.
+ * How the rule descriptions read the uses of functions of `source`. With the
+ * codebook, it knows which uses name something that the codebook no longer has
+ * (`missingReferenceOf`). With the entities in context too, it knows which uses
+ * read an encrypted attribute, directly or through a dynamic attribute
+ * (`encryptedAnswerReadBy`), whose result a rule can only check for an answer.
+ * An entity whose type is not known, such as an end of an edge, can be of any
+ * type. With the site of the rules, it also knows which uses a rule there
+ * cannot compare. With the site, or else with the values that are in context, it
+ * knows which contextual attributes a rule can compare.
  */
 export const functionRuleReadingOf = (
-  source: Pick<FunctionRuleSource, 'functions' | 'naming'> &
-    Partial<Pick<FunctionRuleSource, 'codebook' | 'entities'>>,
+  source: Pick<FunctionRuleSource, 'functions' | 'naming' | 'site'> &
+    Partial<
+      Pick<
+        FunctionRuleSource,
+        'codebook' | 'entities' | 'choices' | 'languages'
+      >
+    >,
 ): FunctionRuleReading => {
-  const functionUseOf = (id: string) =>
-    Object.hasOwn(source.functions, id) ? source.functions[id] : undefined;
-  const variablesFor = variablesOfRole(source.codebook, source.entities ?? []);
+  const { codebook, choices, languages } = source;
+  const contextualChoice = (name: string) =>
+    choices?.find(
+      (choice) => choice.kind === 'contextualAttribute' && choice.name === name,
+    );
+  const functionUseOf = (id: string) => readOwnProperty(source.functions, id);
+  const place: TextReadPlace = {
+    kind: 'stage',
+    functions: source.functions,
+    typesOf: (role) => {
+      const type = source.entities?.find((each) => each.role === role)?.type;
+      return type === undefined ? undefined : [type];
+    },
+  };
   return {
     readsEncrypted: (id) =>
-      encryptedAttributeReadBy(id, source.functions, variablesFor) !==
-      undefined,
+      encryptedAnswerReadBy(
+        dynamicValueNameFor({ kind: 'function', id }),
+        place,
+        codebook,
+      ) !== undefined,
     label: (id) =>
       functionUseOf(id) === undefined
         ? undefined
@@ -198,11 +227,40 @@ export const functionRuleReadingOf = (
               dynamicValueNameFor({ kind: 'function', id }),
             ),
           ),
-    resultType: (id) => {
-      const use = functionUseOf(id);
-      return use === undefined
+    parts: (id) => source.naming.functionParts(id),
+    kind: (id) => functionUseOf(id)?.function,
+    refusedBy: (id) => {
+      const { site } = source;
+      if (site === undefined) return undefined;
+      const limit = RULE_SITES[site].function;
+      return limit === 'none' ||
+        ruleSiteAllowsFunction(site, functionRolesRead(id, source.functions))
         ? undefined
-        : FUNCTION_RESULT_TYPES[use.function];
+        : limit;
     },
+    missing: (id) =>
+      codebook === undefined
+        ? undefined
+        : missingReferenceOf(id, source.functions, codebook),
+    contextualRefusal: (name) => {
+      const parsed = parseDynamicValueName(name);
+      if (parsed?.kind !== 'contextualAttribute') return undefined;
+      if (source.site !== undefined) {
+        // A rule outside a condition is about the node that is filtered.
+        return 'role' in parsed && parsed.role !== 'node'
+          ? 'notInContext'
+          : contextualRuleRefusal(source.site, parsed.attribute);
+      }
+      if (choices === undefined) return undefined;
+      const choice = contextualChoice(name);
+      return choice === undefined ? 'notInContext' : choice.refusal;
+    },
+    nodeTypesOf: (name) => {
+      const types = contextualChoice(name)?.options ?? [];
+      return types.length === 0
+        ? undefined
+        : types.map(({ value }) => String(value));
+    },
+    ...(languages !== undefined && { languages }),
   };
 };

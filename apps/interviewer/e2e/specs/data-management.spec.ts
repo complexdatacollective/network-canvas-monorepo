@@ -1,4 +1,9 @@
+import { readFile, writeFile } from 'node:fs/promises';
+
 import type { Page } from '@playwright/test';
+import JSZip from 'jszip';
+
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { expect, test } from '../fixtures/test.js';
 import { graphmlNodeCount, readEntries } from '../helpers/export-archive.js';
@@ -45,12 +50,69 @@ async function importAndSeed(
   protocol: { import: (p: string, n?: string) => Promise<void> },
   seed: { synthetic: (n: number) => Promise<void> },
   page: Page,
+  protocolPath = LEAN_E2E_PROTOCOL_PATH,
 ): Promise<void> {
-  await protocol.import(LEAN_E2E_PROTOCOL_PATH, LEAN_E2E_PROTOCOL_NAME);
+  await protocol.import(protocolPath, LEAN_E2E_PROTOCOL_NAME);
   await expect(page.getByText('Protocol imported')).toBeVisible({
     timeout: 15_000,
   });
   await seed.synthetic(SYNTHETIC_SESSION_COUNT);
+}
+
+// Writes a copy of the lean protocol to `target`, with a dynamic attribute of
+// the interview, `people_named`, which counts the people, and one of each
+// person, `position`, the number of the person among them.
+async function writeProtocolWithDynamicAttributes(
+  target: string,
+): Promise<void> {
+  const archive = await JSZip.loadAsync(await readFile(LEAN_E2E_PROTOCOL_PATH));
+  const stored = await archive.file('protocol.json')?.async('string');
+  if (stored === undefined) throw new Error('the fixture has no protocol.json');
+  const protocol = JSON.parse(stored) as {
+    codebook: {
+      node: Record<string, { functions?: Record<string, unknown> }>;
+      interview?: unknown;
+    };
+  };
+  const [person] = Object.entries(protocol.codebook.node);
+  if (person === undefined) throw new Error('the fixture has no node type');
+  const [personType, definition] = person;
+  const countId = 'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a01';
+  protocol.codebook.interview = {
+    dynamicAttributes: {
+      'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a03': {
+        name: 'people_named',
+        type: 'number',
+        value: {
+          value: dynamicValueNameFor({ kind: 'function', id: countId }),
+        },
+      },
+    },
+    functions: {
+      [countId]: { function: 'numberOfNodes', nodeType: personType },
+    },
+  };
+  protocol.codebook.node[personType] = {
+    ...definition,
+    dynamicAttributes: {
+      'b7d0f0c2-1f43-4f0e-9a55-0d6f5d2c1a04': {
+        name: 'position',
+        type: 'number',
+        value: { value: 'node_number' },
+      },
+    },
+  } as (typeof protocol.codebook.node)[string];
+  archive.file('protocol.json', JSON.stringify(protocol));
+  await writeFile(target, await archive.generateAsync({ type: 'nodebuffer' }));
+}
+
+// The cells of one column of a CSV file whose cells contain no commas or line
+// breaks up to that column, by its header.
+function csvColumn(csv: string, header: string): string[] {
+  const [headerRow = '', ...rows] = csv.split('\r\n').filter(Boolean);
+  const index = headerRow.split(',').indexOf(header);
+  if (index === -1) throw new Error(`no column ${header} in ${headerRow}`);
+  return rows.map((row) => row.split(',')[index] ?? '');
 }
 
 // The case ids of the rows the table shows, in display order, read from each
@@ -236,6 +298,52 @@ test.describe('interview data management', () => {
 
     // Export-complete toast, and the Exported facet now flips.
     await expect(page.getByText('Export complete')).toBeVisible();
+  });
+
+  test('exports the dynamic attributes of the interview and of each person', async ({
+    protocol,
+    seed,
+    download,
+    page,
+  }, testInfo) => {
+    const protocolPath = testInfo.outputPath('dynamic-attributes.netcanvas');
+    await writeProtocolWithDynamicAttributes(protocolPath);
+    await importAndSeed(protocol, seed, page, protocolPath);
+    await page.goto('/data');
+    await page.getByRole('button', { name: /^Complete ·/ }).click();
+    await page
+      .getByRole('checkbox', { name: 'Select all interviews on this page' })
+      .check();
+
+    const { files } = await download.captureExport(async () => {
+      await page.getByTestId('data-export').click();
+      await expect(
+        page.getByRole('heading', { name: 'Archive ready' }),
+      ).toBeVisible();
+      await page.getByTestId('data-save-export').click();
+    });
+
+    const egoFiles = Object.keys(files).filter((name) =>
+      name.endsWith('_ego.csv'),
+    );
+    expect(egoFiles.length).toBeGreaterThan(0);
+    for (const egoFile of egoFiles) {
+      const interview = egoFile.replace(/_ego\.csv$/, '');
+      const graphml = files[`${interview}.graphml`] ?? '';
+      const people = graphmlNodeCount(graphml);
+      expect(people).toBeGreaterThan(0);
+      expect(csvColumn(files[egoFile] ?? '', 'people_named')).toEqual([
+        String(people),
+      ]);
+      expect(
+        csvColumn(
+          files[`${interview}_attributeList_Person.csv`] ?? '',
+          'position',
+        ),
+      ).toEqual(Array.from({ length: people }, (_, index) => `${index + 1}`));
+      expect(graphml).toContain('attr.name="people_named"');
+      expect(graphml).toContain('attr.name="position"');
+    }
   });
 
   test('bulk-deletes selected sessions', async ({ protocol, seed, page }) => {

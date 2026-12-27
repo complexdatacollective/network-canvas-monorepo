@@ -8,8 +8,8 @@ Architect can now send a protocol straight to Interviewer.
 
 **Architect**
 
-- The toolbar's **Download** button is now an **Export** button. It opens a
-  menu with **Download** and a new **Send to Interviewer**. While either runs,
+- The toolbar's **Download** button is now an **Export** button on the Stages
+  page. It opens a menu with **Download** and a new **Send to Interviewer**. While either runs,
   and for a moment after, the Export button says how it is going
   (Downloading..., Downloaded, Sending..., Sent).
 - **Send to Interviewer** opens Interviewer in a new tab and passes it the

@@ -8,13 +8,12 @@ import validateProtocol from '../../../validation/validate-protocol.ts';
 import { STAGE_LABEL_MAX_LENGTH } from '../stages/base.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
-/** The base protocol in English and French, its first stage named `label`. */
-const withStageLabel = (label: Record<string, string>) => {
+/** The base protocol, its first stage named `label`. */
+const withStageLabel = (label: string) => {
   const base = createBaseProtocol();
   const [first, ...rest] = base.stages;
   return withFinishStage({
     ...base,
-    localization: { defaultLocale: 'en', locales: ['en', 'fr'] },
     stages: [{ ...first, label }, ...rest],
   });
 };
@@ -29,56 +28,60 @@ const longest = 'x'.repeat(STAGE_LABEL_MAX_LENGTH);
 
 describe('a stage name', () => {
   it(`may be ${STAGE_LABEL_MAX_LENGTH} characters long`, async () => {
-    expect(await draftIssues(withStageLabel({ en: longest }))).toEqual([]);
+    expect(await draftIssues(withStageLabel(longest))).toEqual([]);
   });
 
-  it('may not be longer in any language, even in a protocol being written', async () => {
+  it('may not be longer, even in a protocol being written', async () => {
     const name = `${longest}y`;
-    expect(
-      await draftIssues(withStageLabel({ en: 'Names', fr: name })),
-    ).toEqual([
+    expect(await draftIssues(withStageLabel(name))).toEqual([
       expect.objectContaining({
-        path: ['stages', 0, 'label', 'fr'],
+        path: ['stages', 0, 'label'],
         message: `Stage name "${name}" is 101 characters long, but a stage name may be at most 100.`,
       }),
     ]);
   });
 
-  // Stored as a message, where a brace is quoted: `'{'` is one character a
-  // reader sees.
-  it('is measured as a reader sees it, not as it is stored', async () => {
-    const quoted = `'{'${'x'.repeat(STAGE_LABEL_MAX_LENGTH - 1)}`;
-    expect(quoted.length).toBeGreaterThan(STAGE_LABEL_MAX_LENGTH);
-    expect(await draftIssues(withStageLabel({ en: quoted }))).toEqual([]);
+  // A name is a plain string, not a message in which `'{'` is a quoted brace.
+  it('is measured as it is written, quotation marks and braces included', async () => {
+    const quoted = (length: number) => `'{'${'x'.repeat(length - 3)}`;
+    expect(
+      await draftIssues(withStageLabel(quoted(STAGE_LABEL_MAX_LENGTH))),
+    ).toEqual([]);
+    expect(
+      await draftIssues(withStageLabel(quoted(STAGE_LABEL_MAX_LENGTH + 1))),
+    ).toEqual([
+      expect.objectContaining({
+        path: ['stages', 0, 'label'],
+        message: expect.stringContaining('is 101 characters long'),
+      }),
+    ]);
   });
 
   it('is one line as well as no longer than that', async () => {
-    expect(
-      await draftIssues(withStageLabel({ en: 'Names', fr: 'Les\nnoms' })),
-    ).toEqual([
+    expect(await draftIssues(withStageLabel('The\nnames'))).toEqual([
       expect.objectContaining({
-        path: ['stages', 0, 'label', 'fr'],
-        message: 'This wording cannot contain a line break.',
+        path: ['stages', 0, 'label'],
+        message: 'A stage name cannot contain a line break.',
       }),
     ]);
     expect(
-      (await draftIssues(withStageLabel({ en: `${longest}\ny` }))).map(
+      (await draftIssues(withStageLabel(`${longest}\ny`))).map(
         ({ message }) => message,
       ),
     ).toEqual([
+      'A stage name cannot contain a line break.',
       `Stage name "${longest}\ny" is 102 characters long, but a stage name may be at most 100.`,
-      'This wording cannot contain a line break.',
     ]);
   });
 
   it('holds the stage that ends the interview to the same length', async () => {
-    const protocol = withStageLabel({ en: 'Names' });
+    const protocol = withStageLabel('Names');
     const finish = protocol.stages.at(-1);
     if (finish === undefined) throw new Error('No finish stage');
-    Object.assign(finish, { label: { en: `${longest}y` } });
+    Object.assign(finish, { label: `${longest}y` });
     expect(await draftIssues(protocol)).toEqual([
       expect.objectContaining({
-        path: ['stages', protocol.stages.length - 1, 'label', 'en'],
+        path: ['stages', protocol.stages.length - 1, 'label'],
       }),
     ]);
   });
@@ -89,7 +92,7 @@ describe('a stage name', () => {
     const name =
       'A name generator for everyone the participant knows well, has known for a year, and sees every single week';
     expect(name.length).toBeGreaterThan(STAGE_LABEL_MAX_LENGTH);
-    const document = asSchema8Protocol(withStageLabel({ en: name }));
+    const document = asSchema8Protocol(withStageLabel(name));
     expect(() => migrateProtocol(document, 9)).toThrow(
       MigrationResultInvalidError,
     );

@@ -1,8 +1,8 @@
-import { isBlankMessage } from '../../localization/blankText.ts';
 import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
+import { lacksTextShownIn } from '../../localization/textShownInLanguage.ts';
 import {
   collectLocalizedStrings,
   type LocalizedStringHit,
@@ -10,7 +10,6 @@ import {
 import { findInterfaceOwnedOptionBindings } from '../../utils/findExclusiveVariableConflicts.ts';
 import type { EntityAttributeReferenceHit } from '../../utils/schemaReferenceWalk.ts';
 import { isSuppliedOptionLabelSet } from './family-pedigree-option-labels.ts';
-import type { LocalizedString } from './localized-string.ts';
 import { wordingPresent } from './protocol-wording.ts';
 import { suppliedStageSettingPaths } from './supplied-stage-text.ts';
 
@@ -134,13 +133,16 @@ export const findEmptyTextPaths = (
 };
 
 /**
- * Wording the protocol shows that has no text in its default language,
- * counting Network Canvas's own wording for that language: every supplied
- * text the protocol shows must have text there. In a default language
- * Network Canvas has wording in (`en`, or `en-US`), the protocol needs to
- * hold none; in one it has none in (Swahili), every text shown and not held
- * in that language, until the researcher writes it or makes a language
- * Network Canvas has wording in the default. The labels of the Family
+ * Wording the protocol shows that has no text in its default language or in
+ * a closely related language of the protocol (`lacksTextShownIn`), counting
+ * Network Canvas's own wording for its languages: every supplied text the
+ * protocol shows must have text that a reader of the default language is
+ * shown. In a default language Network Canvas has wording in (`en`, or
+ * `en-US`), or one whose related language it has wording in and the protocol
+ * includes (British English, with English added), the protocol needs to
+ * hold none; in one it has none for (Swahili), every text shown and not
+ * held, until the researcher writes it or makes a language Network Canvas
+ * has wording in the default. The labels of the Family
  * Pedigree's answers are copied into the codebook, so a held label without
  * text in the default language is a problem too. A protocol being written
  * may have these; one leaving its editor may not, as participants reading
@@ -151,11 +153,6 @@ export type BuiltInWordingProblem = Readonly<{
   /** The protocol's default language, which the wording is missing in. */
   locale: LocaleTag;
 }>;
-
-const lacksText = (value: LocalizedString, locale: LocaleTag): boolean => {
-  const text = Object.hasOwn(value, locale) ? value[locale] : undefined;
-  return text === undefined || isBlankMessage(text);
-};
 
 export const findBuiltInWordingProblems = (
   protocol: Readonly<{
@@ -170,7 +167,7 @@ export const findBuiltInWordingProblems = (
   const problem = (path: Path): BuiltInWordingProblem => ({ path, locale });
 
   const interfaceProblems = interfaceTextShownBy(protocol)
-    .filter(({ value }) => lacksText(value, locale))
+    .filter(({ value }) => lacksTextShownIn(value, locale))
     .map(({ group, key }) => problem(['interfaceText', group, key]));
 
   const stageProblems = (protocol.stages ?? []).flatMap(
@@ -178,7 +175,9 @@ export const findBuiltInWordingProblems = (
       !isRecord(stage) || typeof stage.type !== 'string'
         ? []
         : stageWordingShown({ ...stage, type: stage.type }, localization)
-            .filter(({ shown, value }) => shown && lacksText(value, locale))
+            .filter(
+              ({ shown, value }) => shown && lacksTextShownIn(value, locale),
+            )
             .map(({ path }) => problem(['stages', index, ...path])),
   );
 
@@ -187,7 +186,7 @@ export const findBuiltInWordingProblems = (
     .filter(
       (hit) =>
         isBuiltInWordingPath(optionPaths, hit.path) &&
-        lacksText(hit.value, locale),
+        lacksTextShownIn(hit.value, locale),
     )
     .map((hit) => problem(hit.path));
 

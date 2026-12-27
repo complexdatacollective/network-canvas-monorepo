@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   Presence,
+  ReadOnlyReason,
   ResourceDescriptor,
   ResourceGatewayFailureSchema,
   ResourcePromotionRequestSchema,
@@ -33,7 +34,6 @@ import {
   isNodeShapeReference,
   readCustomShapes,
 } from '../codebook/customShapes.ts';
-import { useLocalizedText } from '../localization/ProtocolLocalization.tsx';
 import { attempt } from './attempt.ts';
 import {
   lockQueryKey,
@@ -176,32 +176,25 @@ export function useEntityTypes(
 export type StageSummary = Readonly<{
   id: string;
   type: string;
-  /** The stage's name in the editing language, or the one it falls back to. */
+  /** The stage's name. */
   label: string;
-}>;
-
-type StoredStageSummary = Readonly<{
-  id: string;
-  type: string;
-  label: unknown;
 }>;
 
 /** The protocol's stages in order, for a destination picker or a heading. */
 export function useStageIndex(): readonly StageSummary[] {
   const { protocolId, adapter } = useProtocolBuilderContext();
-  const localize = useLocalizedText();
   const stageIds = useSection(STAGE_ORDER, (section) =>
     stageIdsOf(section.document),
   );
   const ids = stageIds ?? [];
 
-  const stored = useQueries({
+  return useQueries({
     queries: ids.map((id) => ({
       ...adapter.rpcQuery('GetSection', {
         protocolId,
         sectionId: sectionId({ kind: 'stage', stageId: id }),
       }),
-      select: (section: CachedSection): StoredStageSummary =>
+      select: (section: CachedSection): StageSummary =>
         stageSummary(id, Redacted.value(section.document)),
     })),
     combine: (results) =>
@@ -209,79 +202,6 @@ export function useStageIndex(): readonly StageSummary[] {
         result.data === undefined ? [] : [result.data],
       ),
   });
-
-  return useMemo(
-    () =>
-      stored.map((stage) => ({
-        id: stage.id,
-        type: stage.type,
-        label: localize(stage.label).text,
-      })),
-    [localize, stored],
-  );
-}
-
-/**
- * How far through the protocol's history this client has been brought.
- *
- * Every section carries the revision it was last written at, so the newest of
- * them is the last revision the channel delivered — which is what a host
- * command fenced on the protocol's revision has to quote, and what tells a
- * caller whether the protocol it is looking at is the one the host holds.
- * `undefined` until a section has been read.
- */
-export function useProtocolRevision(): bigint | undefined {
-  const { protocolId, adapter } = useProtocolBuilderContext();
-  const { data: list } = useQuery(
-    adapter.rpcQuery('ListSections', { protocolId }),
-  );
-  const ids = list?.sectionIds ?? [];
-
-  return useQueries({
-    queries: ids.map((id) => ({
-      ...adapter.rpcQuery('GetSection', { protocolId, sectionId: id }),
-      select: (section: CachedSection): bigint => section.revision.sequence,
-    })),
-    combine: (results) =>
-      results.reduce<bigint | undefined>(
-        (newest, result) =>
-          result.data !== undefined &&
-          (newest === undefined || result.data > newest)
-            ? result.data
-            : newest,
-        undefined,
-      ),
-  });
-}
-
-/**
- * Reads the whole protocol again from the host.
- *
- * For a write made through a surface of the host's OWN, beside this contract:
- * a host procedure that adds or moves a stage can advance the draft without
- * publishing a revision, so nothing about it reaches the channel and this is
- * the only way the cache learns what it wrote. A change
- * made through this contract arrives on the channel and needs none of it.
- *
- * The list is read first and awaited, so a section the write ADDED is one the
- * readers of the protocol then observe for themselves. Rejects when the host
- * cannot be re-read, which leaves the caller holding a write whose result it
- * could not see.
- */
-export function useRereadProtocol(): () => Promise<void> {
-  const { protocolId, adapter } = useProtocolBuilderContext();
-  const queryClient = useQueryClient();
-
-  return useCallback(async () => {
-    await queryClient.invalidateQueries(
-      { queryKey: adapter.rpcKey('ListSections', { protocolId }) },
-      { throwOnError: true },
-    );
-    await queryClient.invalidateQueries(
-      { queryKey: [...adapter.rpcKey('GetSection'), { protocolId }] },
-      { throwOnError: true },
-    );
-  }, [adapter, protocolId, queryClient]);
 }
 
 export type SubmitResult =
@@ -329,6 +249,8 @@ export type SectionMutation = Readonly<{
   revision: Revision | undefined;
   access: SectionAccess;
   holder: Presence | undefined;
+  /** Why the host opened the section read-only, when it said. */
+  reason: ReadOnlyReason | undefined;
   /**
    * Writes the section whole, with the staged files it names and, for a
    * stage, the shared words it brings in (the contract's `interfaceText`) and
@@ -449,12 +371,13 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
           );
           setAccess(result.lock === 'readOnly' ? 'readOnly' : 'editing');
           if (result.lock === 'readOnly') {
-            // The refusal already names the holder. Waiting for the channel to
-            // say it again leaves a read-only editor unable to say whose
-            // section it is — and a host whose locks are always granted never
-            // says it at all.
+            // The answer already says why, and names any holder. Waiting for
+            // the channel to say it again leaves a read-only editor unable to
+            // say whose section it is, and a host whose locks are always
+            // granted never says it at all.
             queryClient.setQueryData<LockState>(lockQueryKey(protocolId, id), {
-              holder: result.holder,
+              ...(result.holder === undefined ? {} : { holder: result.holder }),
+              reason: result.reason,
             });
           }
         } catch (error: unknown) {
@@ -594,6 +517,7 @@ export function useSectionMutation(id: ProtocolSectionId): SectionMutation {
     revision: section?.revision,
     access,
     holder: lock?.holder,
+    reason: lock?.reason,
     submit,
     release,
   };
@@ -623,11 +547,11 @@ function entityTypeSummary(
   };
 }
 
-function stageSummary(id: string, document: SectionDoc): StoredStageSummary {
+function stageSummary(id: string, document: SectionDoc): StageSummary {
   return {
     id,
     type: typeof document.type === 'string' ? document.type : '',
-    label: document.label,
+    label: typeof document.label === 'string' ? document.label : '',
   };
 }
 

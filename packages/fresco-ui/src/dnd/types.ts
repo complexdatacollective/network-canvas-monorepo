@@ -51,6 +51,11 @@ export type DropTarget = {
    * only when every thing it carries is.
    */
   acceptsFilter?: (item: DragMetadata) => boolean;
+  /**
+   * Whether a thing that a pointer drag took out of the target can be put
+   * back into it: see `useDropTarget`.
+   */
+  acceptsReturns?: boolean;
   announcedName?: string;
 };
 

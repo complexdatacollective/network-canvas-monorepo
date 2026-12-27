@@ -50,7 +50,7 @@ const FINISHED_TEXT = 'Thank you for participating!';
 const information = {
   id: testId('overview'),
   type: 'Information' as const,
-  label: { en: 'Overview' },
+  label: 'Overview',
   content: { en: '# Study overview' },
 };
 
@@ -58,7 +58,7 @@ const finishStage = {
   id: testId('end-ineligible'),
   type: 'FinishSession' as const,
   mode: 'confirmation' as const,
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# All *done*\n\nThank you for **taking part**.' },
   finishedContent: { en: `# Interview finished\n\n${FINISHED_TEXT}` },
   finishLabel: { en: 'Finish' },

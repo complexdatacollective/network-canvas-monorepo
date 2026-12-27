@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import {
   fireEvent,
@@ -11,6 +12,8 @@ import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import { EditorHostProvider } from '@codaco/protocol-builder/host/EditorHostProvider';
+import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 
@@ -44,14 +47,6 @@ vi.mock('~/ducks/modules/activeProtocol', () => ({
   undoWithNavigation: () => () => undoMock(),
   redoWithNavigation: () => () => redoMock(),
   clearActiveProtocol: () => clearActiveProtocolMock(),
-  updateProtocolName: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolName',
-    payload: args,
-  })),
-  updateProtocolDescription: vi.fn((args: unknown) => ({
-    type: 'activeProtocol/updateProtocolDescription',
-    payload: args,
-  })),
 }));
 
 const exportUnwrap = vi.fn();
@@ -143,10 +138,16 @@ const createTestStore = ({
 
 type TestStore = ReturnType<typeof createTestStore>;
 
+const editorHost = createMemoryEditorHost({ protocol });
+
 const wrap = (store: TestStore) => {
   return ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
-      <ActionToolbarProvider>{children}</ActionToolbarProvider>
+      <Toast.Provider>
+        <ActionToolbarProvider>
+          <EditorHostProvider host={editorHost}>{children}</EditorHostProvider>
+        </ActionToolbarProvider>
+      </Toast.Provider>
     </Provider>
   );
 };
@@ -194,37 +195,81 @@ describe('<ProjectActions />', () => {
     const store = createTestStore({ canUndo: false, canRedo: false });
     render(<ProjectActions />, { wrapper: wrap(store) });
 
+    expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /redo/i })).toBeNull();
+    // Nor a separator with nothing before it.
     expect(
-      screen.queryByRole('toolbar', { name: 'History actions' }),
-    ).not.toBeInTheDocument();
+      within(screen.getByRole('toolbar', { name: 'Navigation' })).queryByRole(
+        'separator',
+      ),
+    ).toBeNull();
   });
 
   it('keeps both history controls visible and disables only the unavailable action', () => {
     const store = createTestStore({ canUndo: true, canRedo: false });
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    const historyActions = screen.getByRole('toolbar', {
-      name: 'History actions',
-    });
+    const navigation = screen.getByRole('toolbar', { name: 'Navigation' });
     expect(
-      within(historyActions).getByRole('button', { name: /undo/i }),
+      within(navigation).getByRole('button', { name: /undo/i }),
     ).not.toHaveAttribute('aria-disabled', 'true');
     expect(
-      within(historyActions).getByRole('button', { name: /redo/i }),
+      within(navigation).getByRole('button', { name: /redo/i }),
     ).toHaveAttribute('aria-disabled', 'true');
-    expect(within(historyActions).getAllByRole('separator')).toHaveLength(1);
+    expect(within(navigation).getAllByRole('separator')).toHaveLength(1);
   });
 
-  it('renders Return-to-start in its own page-action segment', () => {
+  const buttonNames = (toolbar: string) =>
+    within(screen.getByRole('toolbar', { name: toolbar }))
+      .getAllByRole('button')
+      .map((button) => {
+        // Without the hidden text that describes the button.
+        const shown = button.cloneNode(true) as HTMLElement;
+        for (const hidden of shown.querySelectorAll('[hidden]')) {
+          hidden.remove();
+        }
+        return button.getAttribute('aria-label') ?? shown.textContent;
+      });
+
+  it('puts the actions of the Stages page in one toolbar and the navigation in the other', () => {
     const store = createTestStore();
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    const pageActions = screen.getByRole('toolbar', { name: 'Page actions' });
-    const historyActions = screen.getByRole('toolbar', {
-      name: 'History actions',
-    });
-    expect(within(pageActions).getAllByRole('separator')).toHaveLength(1);
-    expect(within(historyActions).getAllByRole('separator')).toHaveLength(1);
+    expect(buttonNames('Actions')).toEqual([
+      'Preview',
+      'Preview settings',
+      'Export',
+      'Feedback',
+    ]);
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Actions' })).queryByRole(
+        'separator',
+      ),
+    ).toBeNull();
+    expect(buttonNames('Navigation')).toEqual([
+      'Undo',
+      'Redo',
+      'Close protocol',
+    ]);
+  });
+
+  it.each([
+    '/protocol/assets',
+    '/protocol/codebook',
+    '/protocol/experiments',
+    '/protocol/localization',
+    '/protocol/summary',
+  ])('does not offer Export or Preview on %s', (route) => {
+    mockLocation.mockReturnValue(route);
+    const store = createTestStore();
+    render(<ProjectActions />, { wrapper: wrap(store) });
+
+    expect(buttonNames('Actions')).toEqual(['Feedback']);
+    expect(buttonNames('Navigation')).toEqual([
+      'Undo',
+      'Redo',
+      'Return to Stages',
+    ]);
   });
 
   // The `report` mode gates authoring only. History recovery is not authoring,
@@ -310,11 +355,11 @@ describe('<ProjectActions />', () => {
     );
 
     expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Actions' })).toContainElement(
+      screen.getByRole('button', { name: /print/i }),
+    );
     expect(
-      screen.getByRole('toolbar', { name: 'Page actions' }),
-    ).toContainElement(screen.getByRole('button', { name: /print/i }));
-    expect(
-      screen.getByRole('toolbar', { name: 'History actions' }),
+      screen.getByRole('toolbar', { name: 'Navigation' }),
     ).toContainElement(screen.getByRole('button', { name: /undo/i }));
   });
 
@@ -406,13 +451,11 @@ describe('<ProjectActions />', () => {
     expect(protocolLibraryMock.getStoredProtocol).not.toHaveBeenCalled();
   });
 
-  it('navigates to the start screen when Return-to-start is clicked', () => {
+  it('goes to the start screen when Close protocol is clicked', () => {
     const store = createTestStore();
     render(<ProjectActions />, { wrapper: wrap(store) });
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /return to start screen/i }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /close protocol/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/');
   });
 
@@ -429,7 +472,7 @@ describe('<ProjectActions />', () => {
     fireEvent.click(screen.getByRole('button', { name: /Return to Stages/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/protocol');
     expect(
-      screen.queryByRole('button', { name: /return to start screen/i }),
+      screen.queryByRole('button', { name: /close protocol/i }),
     ).toBeNull();
   });
 

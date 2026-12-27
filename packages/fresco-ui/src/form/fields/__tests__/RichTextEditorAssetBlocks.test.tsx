@@ -16,6 +16,7 @@ import {
 import { BlockTab } from '../richText/blockFrames';
 import { BlockShelf, BlockShelfRoot } from '../richText/blockShelf';
 import { block, doc, paragraph, renderField } from './richTextEditorField';
+import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const attributesShown = (): Record<string, unknown> =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stub view writes JSON.stringify of its attributes object
@@ -46,16 +47,14 @@ describe('a single-line field', () => {
 });
 
 describe('inserting a block', () => {
-  it('puts a block with default attributes at the caret, after the text typed before it', async () => {
+  it('puts a block with default attributes below the caret’s line, which stays whole', async () => {
     const pick = vi.fn(() => Promise.resolve('a1'));
     const field = renderField({ pick, value: doc(paragraph('Hello')) });
     const editor = await field.editor();
 
     await field.user.click(editor);
     await field.user.keyboard('!');
-    await field.user.click(
-      toolbar().getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseInsertItem(field.user, /^Image/);
 
     expect(pick).toHaveBeenCalledExactlyOnceWith('image');
     await waitFor(() => {
@@ -64,13 +63,13 @@ describe('inserting a block', () => {
     expect(attributesShown()).toEqual(assetBlockAttributes());
     const emitted = field.lastDocument();
     // The caret was after the "!" typed at the start of the line: the block
-    // splits the paragraph there, and the rest of the text follows it.
-    expect(emitted?.content?.[0]).toEqual(paragraph('!'));
+    // goes after the whole line, with a line to type in after it.
+    expect(emitted?.content?.[0]).toEqual(paragraph('!Hello'));
     expect(emitted?.content?.[1]).toMatchObject({
       type: 'assetBlock',
       attrs: { assetId: 'a1' },
     });
-    expect(emitted?.content?.[2]).toEqual(paragraph('Hello'));
+    expect(emitted?.content?.slice(2)).toEqual([{ type: 'paragraph' }]);
     // And it is the block that is selected, with the keyboard in the field:
     // that is when a view shows what changes it.
     await waitFor(() => {
@@ -86,11 +85,12 @@ describe('inserting a block', () => {
     const pick = vi.fn(() => Promise.resolve('a1'));
     const field = renderField({ pick, value: doc(paragraph('Hello')) });
     const editor = await field.editor();
+    await field.user.click(editor);
+    const menu = await openToolbarMenu(field.user, 'Insert');
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     try {
-      await field.user.click(editor);
       await field.user.click(
-        toolbar().getByRole('button', { name: 'Insert image' }),
+        within(menu).getByRole('menuitem', { name: /^Image/ }),
       );
       await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
       const [element] = scrolled.mock.contexts;
@@ -107,16 +107,18 @@ describe('inserting a block', () => {
     }
   });
 
-  it.each(['image', 'audio', 'video'] as const)(
-    'asks the picker for %s from its own button',
-    async (kind) => {
+  it.each([
+    ['image', /^Image/],
+    ['audio', /^Audio/],
+    ['video', /^Video/],
+  ] as const)(
+    'asks the picker for %s from its own item of the Insert menu',
+    async (kind, item) => {
       const pick = vi.fn(() => Promise.resolve(undefined));
       const field = renderField({ pick });
       await field.editor();
 
-      await field.user.click(
-        toolbar().getByRole('button', { name: `Insert ${kind}` }),
-      );
+      await chooseInsertItem(field.user, item);
 
       expect(pick).toHaveBeenCalledExactlyOnceWith(kind);
     },
@@ -130,9 +132,7 @@ describe('inserting a block', () => {
     const editor = await field.editor();
 
     await field.user.click(editor);
-    await field.user.click(
-      toolbar().getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseInsertItem(field.user, /^Image/);
 
     await waitFor(() => {
       expect(screen.getByTestId('view')).toBeInTheDocument();
@@ -157,9 +157,7 @@ describe('inserting a block', () => {
     const editor = await field.editor();
 
     await field.user.click(editor);
-    await field.user.click(
-      toolbar().getByRole('button', { name: 'Insert image' }),
-    );
+    await chooseInsertItem(field.user, /^Image/);
 
     await waitFor(() => {
       expect(pick).toHaveBeenCalled();
@@ -760,16 +758,14 @@ describe('a field that cannot be edited', () => {
   it.each([
     ['disabled', { disabled: true }],
     ['read-only', { readOnly: true }],
-  ] as const)('disables the insert buttons when %s', async (_kind, props) => {
+  ] as const)('disables the Insert button when %s', async (_kind, props) => {
     const field = renderField({
       ...props,
       pick: vi.fn(() => Promise.resolve('a1')),
     });
     await field.editor();
 
-    for (const name of ['Insert image', 'Insert audio', 'Insert video']) {
-      expect(toolbar().getByRole('button', { name })).toBeDisabled();
-    }
+    expect(toolbar().getByRole('button', { name: 'Insert' })).toBeDisabled();
   });
 
   it('tells the view it cannot edit', async () => {

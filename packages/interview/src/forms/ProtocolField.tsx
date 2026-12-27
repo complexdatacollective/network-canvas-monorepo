@@ -328,9 +328,8 @@ type ProtocolFieldControlProps = Readonly<{
    * What is drawn: the validation hints and then the control (`'all'`, the
    * default), only the control, or only the validation hints. The
    * interview's field draws the validation hints under the question, so a
-   * caller that draws the question beside the control (an `inline` field)
-   * draws the validation hints under the question and the control on its
-   * own.
+   * caller that draws the question itself draws the validation hints there
+   * and the control on its own.
    */
   parts?: 'all' | 'control' | 'validationHints';
 }>;

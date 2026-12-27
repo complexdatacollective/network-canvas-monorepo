@@ -43,6 +43,10 @@ import {
 } from '../../components/dragAndDropProps';
 import Loading from '../../components/Loading';
 import NodeList from '../../components/NodeList';
+import {
+  nodeListLineHeight,
+  nodeListWidth,
+} from '../../components/nodeListSize';
 import Panel from '../../components/Panel';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
@@ -52,6 +56,8 @@ import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
+import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
+import { useScrollbarWidth } from '../../hooks/useScrollbarWidth';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useStageSubjectName } from '../../hooks/useStageSubjectName';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
@@ -111,6 +117,9 @@ const CARD_MIN_WIDTH = 400;
 // handle can never drag the panel narrow enough for a card to overflow.
 const SOURCE_PANEL_MIN_WIDTH = CARD_MIN_WIDTH + 32;
 
+/** A node as the list draws it, to measure. */
+const LIST_NODE_SAMPLE = <Node size="md" />;
+
 const itemLabel = (item: UseItemElement) => item.props.label;
 
 const layout = new GridLayout<UseItemElement>({
@@ -150,6 +159,10 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   const interfaceRef = useRef(null);
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
+  const scrollbarWidth = useScrollbarWidth();
+  const { nodeWidth, nodeHeight, measurementContainer } = useNodeMeasurement({
+    component: LIST_NODE_SAMPLE,
+  });
 
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
@@ -423,9 +436,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
   return (
     <div
-      className="interface portrait:pt-(--interview-top-row)"
+      // The panel and the list end level with the navigation cluster.
+      className="interface pb-(--interview-bottom-gap) portrait:pt-(--interview-top-row)"
       ref={interfaceRef}
     >
+      {measurementContainer}
       <Prompts />
       <ResizableFlexPanel
         storageKey={
@@ -435,6 +450,13 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         }
         defaultBasis={50}
         minSizePx={isPortrait ? undefined : SOURCE_PANEL_MIN_WIDTH}
+        // Beside the panel, the list keeps room for two people on each line.
+        // Below it, the list keeps room for one line.
+        minRemainingSize={
+          isPortrait
+            ? nodeListLineHeight(nodeHeight)
+            : nodeListWidth(2, nodeWidth, scrollbarWidth)
+        }
         className="min-h-0 w-full flex-1 basis-full"
         aria-label="Resize panel and node list areas"
         orientation={isPortrait ? 'vertical' : 'horizontal'}
@@ -458,10 +480,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
                 items={filteredItems}
                 keyExtractor={keyExtractor}
                 textValueExtractor={itemLabel}
-                // In landscape the panel runs to the bottom of the screen, so its last card scrolls clear of the bottom row.
+                // In landscape the panel is beside the bottom row, so its last card scrolls clear of it.
                 viewportClassName={cx(
                   'px-2',
-                  !isPortrait && 'pb-(--interview-bottom-row-full)',
+                  !isPortrait &&
+                    'pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]',
                 )}
                 layout={layout}
                 renderItem={renderItem}
@@ -531,7 +554,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         <NodeList
           id="node-list"
           className="flex flex-1 rounded"
-          viewportClassName="pb-(--interview-bottom-row-full)"
+          viewportClassName="pb-[calc(var(--interview-bottom-row-full)-var(--interview-bottom-gap))]"
           dragSource={{ type: ADDED_NODE }}
           dropTarget={{
             accepts: [ROSTER_NODE],

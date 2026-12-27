@@ -1,3 +1,5 @@
+import type { Locator } from '@playwright/test';
+
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
 import { expect, gotoProtocol, test } from '../../fixtures/architect-test.js';
@@ -7,6 +9,13 @@ import { readProtocolJson } from '../../helpers/read-store.js';
 import { selectNetworkAsset } from '../../pageobjects/editor-sections/data-source.js';
 import { selectOrCreateNodeType } from '../../pageobjects/editor-sections/entity-types.js';
 import { addPrompt } from '../../pageobjects/editor-sections/prompts.js';
+import {
+  attributeRows,
+  attributeTrigger,
+  offeredAttributeRows,
+  openAttributeWindow,
+  unavailableAttributeRows,
+} from '../../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
 // A minimal schema-8 protocol carrying one `network`-type assetManifest
@@ -34,6 +43,31 @@ const ROSTER_DATA = JSON.stringify({
   ],
 });
 
+/**
+ * Chooses an attribute from a picker that must list exactly `listed`, of which
+ * exactly `unavailable` cannot be chosen.
+ */
+async function chooseListedAttribute(
+  field: Locator,
+  listed: readonly RegExp[],
+  name: string,
+  unavailable: readonly string[] = [],
+): Promise<void> {
+  const window = await openAttributeWindow(field);
+  await expect(attributeRows(window)).toHaveText(listed);
+  await expect(unavailableAttributeRows(window)).toHaveCount(
+    unavailable.length,
+  );
+  for (const each of unavailable) {
+    await expect(unavailableAttributeRows(window, each)).toBeVisible();
+  }
+  await offeredAttributeRows(window, name).click();
+  await expect(attributeTrigger(field).locator('data[value]')).toHaveAttribute(
+    'value',
+    name,
+  );
+}
+
 test('creates a valid NameGeneratorRoster stage from scratch', async ({
   architectPage,
   seed,
@@ -49,55 +83,49 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   await editor.createNew('NameGeneratorRoster');
   await editor.setStageName('Select From Roster');
 
-  // Same shared subject picker as NameGenerator ("Node type"). The data file
+  // Same shared subject picker as NameGenerator ("Select a node type"). The data file
   // comes right after the type it creates, because everything after it names
   // one of that file's columns.
   await selectOrCreateNodeType(architectPage, 'person');
 
-  // The "Roster source" section (`@codaco/protocol-builder`'s
+  // The "Roster configuration" section (`@codaco/protocol-builder`'s
   // `editors/name-generator-roster/sections/ExternalDataSourceSection.tsx`)
   // owns the `dataSource` field. The column mapping, card, order and search
   // sections are all gated on its value, so this runs before anything that
   // reads it.
   await selectNetworkAsset(editor.field('dataSource'), 'Roster');
 
-  // The "Data file columns" section maps each column of the file to an
-  // attribute of the stage's node type. The new type has no attributes, so
-  // nothing is matched by name: two columns get new attributes named after
-  // their headings, whose type is inferred from the column's values, and the
-  // third is left unmapped.
+  // The "Data file columns" field of the same section maps each column of the
+  // file to an attribute of the stage's node type. The new type has no
+  // attributes, so nothing is matched by name: two columns get new attributes
+  // named after their headings, each with a type chosen as it is created, and
+  // the third is left unmapped.
   const columns = architectPage.getByRole('region', {
-    name: 'Data file columns',
+    name: 'Roster configuration',
   });
-  await expect(columns).toContainText('0 of 3 columns are mapped.');
-  for (const heading of ['name', 'age']) {
+  for (const [heading, type] of [
+    ['name', 'Text'],
+    ['age', 'Number'],
+  ] as const) {
     await columns
-      .getByRole('combobox', { name: `Attribute of person nodes ${heading}` })
+      .getByRole('combobox', { name: `Attribute ${heading}` })
       .click();
     await architectPage
       .getByRole('option', {
-        name: `Create a new attribute named ${heading}`,
+        name: `Create a new attribute named “${heading}”`,
       })
       .click();
+    // The type is chosen in place of the list.
+    await columns
+      .getByRole('menuitem', { name: new RegExp(`^${type}`) })
+      .click();
     await expect(
-      columns.getByRole('row', { name: new RegExp(`^${heading} `) }),
-    ).toContainText('New attribute');
+      columns.getByRole('combobox', { name: `Attribute ${heading}` }),
+    ).toHaveText(heading);
   }
-  // A new attribute offers a Type control while nothing else depends on its
-  // type. The default Label finds a Text attribute whose name contains
-  // "name", so the "name" column's attribute offers none, once the "age"
-  // column's shows that the controls are drawn, and keeps the type inferred
-  // for it (Text, read from the saved codebook below).
-  await expect(columns.getByRole('combobox', { name: 'Type age' })).toHaveText(
-    'Number',
-  );
   await expect(
-    columns.getByRole('combobox', { name: 'Type name' }),
-  ).toHaveCount(0);
-  await expect(columns.getByRole('row', { name: /^nickname / })).toContainText(
-    'Not included',
-  );
-  await expect(columns).toContainText('2 of 3 columns are mapped.');
+    columns.getByRole('combobox', { name: 'Attribute nickname' }),
+  ).toHaveText('Not mapped');
 
   // The same shared `prompts` list as the other two name generators —
   // accessible name "Prompt text", see name-generator.spec.ts.
@@ -105,33 +133,29 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     await editor.fillRichText('Prompt text', 'Choose someone from the roster');
   });
 
-  // Card display, sorting and search offer only the mapped attributes.
-  const card = architectPage.getByRole('region', { name: 'Card display' });
-  await card.getByRole('switch', { name: 'Card display' }).click();
+  // The cards, sorting and search offer only the mapped attributes.
+  const card = editor.field('cardOptions.additionalProperties');
   await card.getByRole('button', { name: 'Add new display property' }).click();
-  const cardAttribute = card.getByRole('combobox', { name: 'Attribute' });
-  await expect(cardAttribute.getByRole('option')).toHaveText([
-    'Select an option…',
-    'name',
+  await chooseListedAttribute(
+    card.locator('[data-field-name$=".variable"]'),
+    [/^age/, /^name/],
     'age',
-  ]);
-  await cardAttribute.selectOption({ label: 'age' });
+  );
   await card.getByRole('textbox', { name: 'Label' }).fill('Age');
 
-  // The sort rule offers the data file's own order ("*") and the mapped
-  // attributes; the sortable properties offer the mapped attributes.
-  const sorting = architectPage.getByRole('region', { name: 'Roster sorting' });
-  await sorting.getByRole('switch', { name: 'Roster sorting' }).click();
+  // The sort rule lists the contextual attributes, of which a data file has only
+  // the order of its rows ("Existing order"), then the mapped attributes; the
+  // sortable properties offer the mapped attributes.
+  const sorting = architectPage.getByRole('region', { name: 'Sort behavior' });
+  await sorting.getByRole('switch', { name: 'Sort behavior' }).click();
   const sortRule = editor.field('sortOptions.sortOrder');
   await sortRule.getByRole('button', { name: 'Add new sort rule' }).click();
-  const ruleAttribute = sortRule.getByRole('combobox', { name: 'Attribute' });
-  await expect(ruleAttribute.getByRole('option')).toHaveText([
-    'Select an option…',
-    '*',
+  await chooseListedAttribute(
+    sortRule.locator('[data-field-name$=".property"]'),
+    [/^Node type/, /^Existing order/, /^Node number/, /^age/, /^name/],
     'name',
-    'age',
-  ]);
-  await ruleAttribute.selectOption({ label: 'name' });
+    ['Node type', 'Node number'],
+  );
   await sortRule
     .getByRole('combobox', { name: 'Direction' })
     .selectOption({ label: 'Ascending' });
@@ -139,19 +163,15 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
   await sortable
     .getByRole('button', { name: 'Add new sortable property' })
     .click();
-  const sortableAttribute = sortable.getByRole('combobox', {
-    name: 'Attribute',
-  });
-  await expect(sortableAttribute.getByRole('option')).toHaveText([
-    'Select an option…',
-    'name',
+  await chooseListedAttribute(
+    sortable.locator('[data-field-name$=".variable"]'),
+    [/^age/, /^name/],
     'age',
-  ]);
-  await sortableAttribute.selectOption({ label: 'age' });
+  );
   await sortable.getByRole('textbox', { name: 'Label' }).fill('Age');
 
-  const search = architectPage.getByRole('region', { name: 'Roster search' });
-  await search.getByRole('switch', { name: 'Roster search' }).click();
+  const search = architectPage.getByRole('region', { name: 'Search behavior' });
+  await search.getByRole('switch', { name: 'Search behavior' }).click();
   const searchable = search.getByRole('group', {
     name: 'Searchable attributes',
   });
@@ -191,10 +211,7 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     stage.cardOptions?.additionalProperties?.map(({ variable }) => variable),
   ).toEqual([idOf('age')]);
   expect(
-    stage.sortOptions?.sortOrder?.map(({ property, direction }) => ({
-      property,
-      direction,
-    })),
+    stage.sortOptions?.sortOrder?.map(({ id: _id, ...rule }) => rule),
   ).toEqual([{ property: idOf('name'), direction: 'asc' }]);
   expect(
     stage.sortOptions?.sortableProperties?.map(({ variable }) => variable),
@@ -226,9 +243,9 @@ test('saves a NameGeneratorRoster stage that leaves every column unmapped', asyn
   await selectNetworkAsset(editor.field('dataSource'), 'Roster');
 
   const columns = architectPage.getByRole('region', {
-    name: 'Data file columns',
+    name: 'Roster configuration',
   });
-  await expect(columns).toContainText('0 of 3 columns are mapped.');
+  await expect(columns.getByRole('table')).toBeVisible();
 
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Choose someone from the roster');

@@ -73,12 +73,18 @@ describe('buildRosterSortConfig', () => {
     expect(result.initialSortRules).toBeUndefined();
   });
 
-  it("passes a '*' sort property as a scalar property for insertion-order sorting", () => {
+  it("sorts by the order of the data file's rows where a rule names Existing order", () => {
     const result = buildRosterSortConfig(
-      { sortOrder: [{ property: '*', direction: 'desc' }] },
+      {
+        sortOrder: [
+          { property: lastNameVariableId, direction: 'asc' },
+          { contextual: 'existingOrder', direction: 'desc' },
+        ],
+      },
       nodeVariables,
     );
     expect(result.initialSortRules).toEqual([
+      { property: path(lastNameVariableId), direction: 'asc', type: 'string' },
       { property: '*', direction: 'desc', type: 'number' },
     ]);
   });

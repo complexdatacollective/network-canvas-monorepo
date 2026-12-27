@@ -5,18 +5,18 @@ import {
   type NcEgo,
   type VariableValue,
   variableExportColumnEntries,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
-import type {
-  EdgeWithResequencedID,
-  NodeWithResequencedID,
-  ExportCodebook,
-} from '../../input';
+import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
 import type { ExportOptions } from '../../options';
-import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
+import type { ColumnCodebook } from '../../utils/columnCodebook';
+import {
+  ENCRYPTED_VALUE,
+  isEncryptedAttribute,
+} from '../../utils/encryptedAttribute';
 import {
   getEntityAttributes,
-  getOwn,
   isCategoricalOptionSelected,
 } from '../../utils/general';
 import { positionOf } from '../../utils/layouts';
@@ -52,11 +52,11 @@ const layoutDatum = (
 /**
  * Function for processing attributes of an entity. Processing means creating
  * one or more <data> elements for each attribute, under the key ids
- * `generateKeyElements` gave each column.
+ * `generateKeyElements` gave each column of the same `columns`.
  */
 function processAttributes(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
-  codebook: ExportCodebook,
+  columns: ColumnCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
 ): DocumentFragment {
@@ -67,16 +67,16 @@ function processAttributes(
     fragment.appendChild(dataElement);
   };
 
-  const variables = getCodebookVariablesForEntity(entity, codebook);
+  const variables = getCodebookVariablesForEntity(entity, columns);
   const entityAttributes = getEntityAttributes(entity);
 
   for (const [key, value] of Object.entries(entityAttributes)) {
-    const codebookEntry = getOwn(variables, key);
+    const codebookEntry = readOwnProperty(variables, key);
     const encrypted = isEncryptedAttribute(entity, key, codebookEntry);
 
     const layoutKeys = codebookEntry ? undefined : keyIds.layout.get(key);
     if (layoutKeys !== undefined) {
-      const columns = variableExportColumnEntries(
+      const layoutColumns = variableExportColumnEntries(
         { name: key, type: 'layout' },
         {
           format: 'graphml',
@@ -91,12 +91,12 @@ function processAttributes(
         return { id, origin };
       });
       const position = positionOf(value);
-      for (const { id, origin } of columns) {
+      for (const { id, origin } of layoutColumns) {
         if (origin.kind !== 'layout') continue;
         if (encrypted) {
           // An encrypted position writes the marker for its coordinates only.
           if (origin.axis === 'x' || origin.axis === 'y') {
-            createDomDataElement(id, 'ENCRYPTED');
+            createDomDataElement(id, ENCRYPTED_VALUE);
           }
           continue;
         }
@@ -117,13 +117,13 @@ function processAttributes(
       }
       createDomDataElement(
         externalKey,
-        encrypted ? 'ENCRYPTED' : stringifyValue(value),
+        encrypted ? ENCRYPTED_VALUE : stringifyValue(value),
       );
       continue;
     }
 
     const ids = keyIds.variable.get(codebookEntry);
-    const columns = variableExportColumnEntries(codebookEntry, {
+    const attributeColumns = variableExportColumnEntries(codebookEntry, {
       format: 'graphml',
       useScreenLayoutCoordinates:
         exportOptions.globalOptions.useScreenLayoutCoordinates,
@@ -137,13 +137,13 @@ function processAttributes(
 
     if (encrypted) {
       // An encrypted value is never exported.
-      for (const { id } of columns) {
-        createDomDataElement(id, 'ENCRYPTED');
+      for (const { id } of attributeColumns) {
+        createDomDataElement(id, ENCRYPTED_VALUE);
       }
       continue;
     }
 
-    for (const { id, origin } of columns) {
+    for (const { id, origin } of attributeColumns) {
       createDomDataElement(
         id,
         origin.kind === 'option'

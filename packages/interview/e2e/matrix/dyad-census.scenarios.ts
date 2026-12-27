@@ -556,7 +556,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'conditions-about-a-node-of-the-pair',
-      covers: ['conditions'],
+      covers: ['conditions', 'functions'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -567,6 +567,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         // edges the first person has.
         const secondIsSam = createConditionId();
         const firstIsConnected = createConditionId();
+        const edgesOfFirst = createFunctionId();
+        stage.stageEntry.functions = {
+          [edgesOfFirst]: { function: 'numberOfEdges', about: 'dyadSource' },
+        };
         stage.stageEntry.conditions = {
           [secondIsSam]: {
             about: 'dyadTarget',
@@ -584,17 +588,20 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             ],
           },
           [firstIsConnected]: {
-            about: 'dyadSource',
             rules: [
               {
                 id: createProtocolObjectId(),
-                type: 'edge',
-                options: { count: 'GREATER_THAN', value: 0 },
+                type: 'function',
+                options: {
+                  function: edgesOfFirst,
+                  operator: 'GREATER_THAN',
+                  value: 0,
+                },
               },
             ],
           },
         };
-        // Each sentence is inline logic: wording chosen by its "If".
+        // Each sentence is conditional text: wording chosen by its "If".
         const secondIsSamName = dynamicValueNameFor({
           kind: 'condition',
           conditionId: secondIsSam,
@@ -614,32 +621,39 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         synth.addManualNode(stage.id, nodeType.id, 'n1', {
           [personName.id]: 'Sam',
         });
+        synth.addManualNode(stage.id, nodeType.id, 'n2', {
+          [personName.id]: 'Kim',
+        });
         return synth;
       },
       run: async ({ page }) => {
+        const census = new DyadCensusFixture(page);
         // The first pair is Alex and Sam, and nobody has an edge yet.
         await expect(
           page.getByText(/Second is Sam\. First has no ties\./),
+        ).toBeVisible();
+
+        // Alex keeps the edge to Sam when the next pair, Alex and Kim, is shown.
+        await census.selectYes();
+        await census.waitForPairChange(['Alex', 'Sam']);
+        await expect(
+          page.getByText(/Second is someone else\. First has ties\./),
         ).toBeVisible();
       },
     },
     {
       id: 'default-labels-and-functions-name-the-pair',
-      covers: ['codebook.node.label=default', 'functions'],
+      covers: ['codebook.node.label=starting', 'functions'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const stage = synth.addStage('DyadCensus');
-        // Node number on each node of the pair, and how many people the
-        // network has: uses of functions that the stage's text shows.
-        const firstNumber = createFunctionId();
-        const secondNumber = createFunctionId();
+        // How many people the network has: a use of a function that the
+        // stage's text shows, beside the Node number of each node of the pair.
         const people = createFunctionId();
         stage.stageEntry.functions = {
-          [firstNumber]: { function: 'nodeNumber', about: 'dyadSource' },
-          [secondNumber]: { function: 'nodeNumber', about: 'dyadTarget' },
           [people]: { function: 'numberOfNodes', nodeType: nodeType.id },
         };
         const name = (
@@ -647,14 +661,14 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         ): string => `{${dynamicValueNameFor(spec)}}`;
         stage.addPrompt({
           text: {
-            'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person ${name({ kind: 'function', id: firstNumber })} and person ${name({ kind: 'function', id: secondNumber })} of ${name({ kind: 'function', id: people })}.`,
+            'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person {dyadSource_number} and person {dyadTarget_number} of ${name({ kind: 'function', id: people })}.`,
           },
           nodeTypes: [nodeType.id],
         });
         synth.addManualNode(stage.id, nodeType.id, 'n0', {
           [personName.id]: 'Alex',
         });
-        // No name: the default Label numbers the node among its type.
+        // No name: the starting Label numbers the node among its type.
         synth.addManualNode(stage.id, nodeType.id, 'n1', {});
         synth.addManualNode(stage.id, nodeType.id, 'n2', {
           [personName.id]: 'Sam',
@@ -683,7 +697,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
     },
 
     {
-      id: 'custom-label-with-inline-logic-names-the-pair',
+      id: 'custom-label-with-conditional-text-names-the-pair',
       covers: ['codebook.node.label=custom'],
       seedNetwork: true,
       build: () => {
@@ -691,7 +705,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
         const close = nodeType.addVariable({ name: 'close', type: 'boolean' });
-        // The type's own Label: inline logic that marks a close person with
+        // The type's own Label: conditional text that marks a close person with
         // a star before their name, and shows anyone else by the initials of
         // their name.
         const isClose = createConditionId();

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { testProtocol } from '~/__tests__/helpers';
 import type { ProtocolLockState } from '~/ducks/modules/app';
 
 import ProjectNav from '../ProjectNav/ProjectNav';
@@ -26,10 +27,7 @@ const createTestStore = (lockState: ProtocolLockState = 'owned') =>
       activeProtocol: (
         state = {
           past: [],
-          present: {
-            name: 'Test',
-            localization: { defaultLocale: 'en', locales: ['en'] },
-          },
+          present: testProtocol({ name: 'Test' }),
           future: [],
         },
       ) => state,

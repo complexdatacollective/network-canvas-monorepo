@@ -246,8 +246,12 @@ every `workspace:`/`catalog:` specifier to a registry version
 external repository is a mirror, never a source of truth — changes made there
 are overwritten by the next release.
 
-Fresco additionally gets a generated single-package `pnpm-workspace.yaml` and a
-pnpm lockfile, because its `Dockerfile` builds the mirrored tree directly. The
+Fresco additionally gets a generated `pnpm-workspace.yaml` and a
+pnpm lockfile, because its `Dockerfile` builds the mirrored tree directly. A
+private workspace package that Fresco uses at runtime is not on npm, so the
+mirror copies its source to `vendor/<directory name>` as a workspace member; see
+"Private packages in the image" in `apps/fresco/CLAUDE.md`. For any other app, a
+private package in `dependencies` stops the release. The
 push to the Fresco repo's `main` is what triggers its container image build and
 push to GHCR; see `apps-release-fresco` in `.github/workflows/ci-and-release.yml`
 and `apps/fresco/CLAUDE.md`. The lane is tag-driven and self-healing like the
@@ -262,6 +266,10 @@ skips instead of pushing older code over the newest release.
 
 - **`@codaco/fresco-ui`** — its `package.json` exports and co-located Storybook
   stories are the authoritative component API.
+- **`@codaco/protocol-builder`** and **`@codaco/protocol-builder-core`** — the
+  protocol editors that Architect and Fresco share, and the part of them that
+  needs neither React nor a browser. Both are private. Read their README files
+  before you change an editor, and add editing features there, not in one app.
 - **`@codaco/shared-consts`** — place shared code, types, and constants here to
   avoid circular dependencies between packages.
 
@@ -276,7 +284,8 @@ Network Canvas uses a protocol-based system where:
 
 ### Data Flow
 
-1. Protocols are designed in Architect.
+1. Protocols are designed in Architect or Fresco, with the editors of
+   `packages/protocol-builder`.
 2. They are validated and migrated by `@codaco/protocol-validation`.
 3. The `@codaco/interview` runtime executes them in Interviewer or another host.
 4. Completed interview data can be transformed by `@codaco/network-exporters`.
@@ -284,7 +293,9 @@ Network Canvas uses a protocol-based system where:
 ### Schema versions and migration
 
 - **Stored interviews are never rewritten by a protocol migration**, in any
-  app. Fresco and Interviewer do not upgrade stored protocols either.
+  app. Fresco and Interviewer do not upgrade stored protocols either. When a
+  researcher edits a schema 8 protocol in Fresco and confirms the upgrade,
+  Fresco makes a schema 9 draft, and the stored version does not change.
 - **A protocol migration need not be deterministic.** Migrating one file twice
   may give different results (for example different object ids).
 - **Data in an unreleased schema version is development data.** Change an

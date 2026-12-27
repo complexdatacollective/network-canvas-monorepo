@@ -71,6 +71,12 @@ type DragSourceOptions = {
    * a touch drags in every direction at once.
    */
   scrollAware?: boolean;
+  /**
+   * Whether a finger drags the element. Defaults to true. A canvas that a
+   * finger pans, wherever it lands, passes false. A mouse and a pen still
+   * drag, so the host has to offer another way to do the same by touch.
+   */
+  touch?: boolean;
   /** Disabling the source ends a drag from it that is under way. */
   disabled?: boolean;
   /** Every movement of a pointer drag, including the one that started it. */
@@ -118,8 +124,8 @@ type UseDragSourceReturn = {
  * gesture recognizer (joined through `dragProps.ref`, so a `Node` that the
  * props are spread onto classifies each press once), and by keyboard (Ctrl+D
  * or Alt+Space to pick up, arrow keys between drop targets, Enter or Space to
- * drop, Escape to cancel). It is the one thing that drives a drag in the DnD
- * store.
+ * drop). Escape cancels a drag of either kind. It is the one thing that drives
+ * a drag in the DnD store.
  */
 export function useDragSource(
   options: Prettify<DragSourceOptions>,
@@ -131,6 +137,7 @@ export function useDragSource(
     preview,
     sourceMoves = false,
     scrollAware = true,
+    touch = true,
     disabled = false,
     onDragMove,
     onDragEnd,
@@ -163,6 +170,7 @@ export function useDragSource(
     };
   });
 
+  const elementRef = useRef<HTMLElement | null>(null);
   const { announce } = useAccessibilityAnnouncements();
   const { onDragStart: reportDragStart } = useDragFeedback();
   const storeApi = useDndStoreApi();
@@ -174,7 +182,6 @@ export function useDragSource(
     setDragMode(mode);
   }, []);
   const [currentDropTargetIndex, setCurrentDropTargetIndex] = useState(-1);
-  const elementRef = useRef<HTMLElement | null>(null);
   // Whether the drag under way was offered to drop targets through the store.
   const inStoreRef = useRef(false);
   // The name of what the drag under way carries, fixed when it starts.
@@ -279,6 +286,7 @@ export function useDragSource(
   const { ref: gestureRef, showsHoldFeedback } = usePointerGesture({
     drag: {
       scroll: scrollAware ? scrollAxes : 'none',
+      touch,
       ...gestureDrag,
     },
     disabled,

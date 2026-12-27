@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { dyadCensusStageEditor } from '../../editors/dyad-census/DyadCensusStageEditor.ts';
@@ -10,16 +11,15 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 
-/** A use of a function, the first node's number, and text that shows it. */
+/** A use of a function, the number of edges of the first node, and text that shows it. */
 const NUMBER = testId('function/number');
-const NUMBER_USE = { function: 'nodeNumber', about: 'dyadSource' };
+const NUMBER_USE = { function: 'numberOfEdges', about: 'dyadSource' };
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
-const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
+const USES_NUMBER = `Are these {${NUMBER_NAME}} people friends?`;
 
 /** The stage's uses of functions as its form holds them right now. */
 function StageProbe() {

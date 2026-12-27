@@ -92,6 +92,17 @@ const safeRegExp = (pattern: unknown): RegExp | null => {
   }
 };
 
+// CONTAINS and DOES_NOT_CONTAIN treat the author value as a regular expression
+// (the architect rule editor offers a regex value input for these operators).
+// An invalid pattern matches nothing rather than throwing, so a single malformed
+// rule cannot break navigation. An attribute with no value contains nothing:
+// String() would turn it into the word "undefined" or "null", which a pattern
+// can match.
+const matchesPattern = (value: unknown, pattern: unknown): boolean => {
+  const regexp = isNil(value) ? null : safeRegExp(pattern);
+  return regexp ? regexp.test(String(value)) : false;
+};
+
 /**
  * returns functions that can be used to compare `value` with `other`
  *
@@ -127,18 +138,10 @@ const predicate =
         return !isEqual(value, variableValue);
       case countOperators.COUNT_NOT:
         return !isEqual(value, variableValue);
-      // CONTAINS/DOES_NOT_CONTAIN treat the author value as a regular
-      // expression (the architect rule editor offers a regex value input for
-      // these operators). An invalid pattern is treated as no-match rather than
-      // throwing, so a single malformed rule cannot break navigation.
-      case operators.CONTAINS: {
-        const regexp = safeRegExp(variableValue);
-        return regexp ? regexp.test(String(value)) : false;
-      }
-      case operators.DOES_NOT_CONTAIN: {
-        const regexp = safeRegExp(variableValue);
-        return regexp ? !regexp.test(String(value)) : true;
-      }
+      case operators.CONTAINS:
+        return matchesPattern(value, variableValue);
+      case operators.DOES_NOT_CONTAIN:
+        return !matchesPattern(value, variableValue);
       /**
        * WARNING: INCLUDES/EXCLUDES are complicated!
        *
@@ -196,7 +199,7 @@ const predicate =
       // variable or a blank external-data cell), text that is empty or only
       // spaces, an empty list and NaN are no answer; 0 and false are answers.
       // Every rule reads it so: skip logic, filters, and the conditions of
-      // logic blocks, dynamic attributes and dynamic labels.
+      // conditional text, conditional sections and dynamic attributes.
       case operators.EXISTS:
         return !isUnanswered(value);
       case operators.NOT_EXISTS:

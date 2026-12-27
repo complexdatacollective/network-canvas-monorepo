@@ -10,9 +10,9 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 import type { LegacyProtocolChoice, StoredProtocolRow } from '~/utils/assetDB';
-import { UnresolvedAssetsError } from '~/utils/bundleProtocol';
 import { whenCriticalOperationsSettle } from '~/utils/criticalOperation';
 import type { LegacyStoredProtocolRow } from '~/utils/legacyProtocolLibrary';
 
@@ -21,10 +21,7 @@ import LibraryPanel from '../LibraryPanel';
 const downloadProtocolAsNetcanvasMock = vi.fn();
 const downloadLegacyProtocolAsNetcanvasMock = vi.fn();
 
-vi.mock('~/utils/bundleProtocol', async (importOriginal) => ({
-  // The real error class: the panel narrows on `instanceof`, so a look-alike
-  // would silently take the generic-failure branch instead.
-  ...(await importOriginal<typeof import('~/utils/bundleProtocol')>()),
+vi.mock('~/utils/downloadNetcanvas', () => ({
   downloadProtocolAsNetcanvas: (...args: unknown[]) =>
     downloadProtocolAsNetcanvasMock(...args),
   downloadLegacyProtocolAsNetcanvas: (...args: unknown[]) =>

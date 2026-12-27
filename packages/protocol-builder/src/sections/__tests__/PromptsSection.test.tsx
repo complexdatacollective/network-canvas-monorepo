@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import {
@@ -10,7 +11,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import PromptsSection from '../PromptsSection.tsx';
 import {
   dropUnusedAssignments,
@@ -66,7 +66,7 @@ describe('the prompt list a stage owns', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()).toEqual([
-      { title: 'Prompt collection', state: 'Finished' },
+      { title: 'Prompts', state: 'Finished' },
     ]);
     expect(
       screen.getByText('Who are the people you know?'),
@@ -75,16 +75,18 @@ describe('the prompt list a stage owns', () => {
 
   it('reports an empty list as unfinished, and says a prompt is wanted', async () => {
     const harness = renderStageEditor({
-      stage: { type: 'NameGenerator', fields: { label: en('New stage') } },
+      stage: { type: 'NameGenerator', fields: { label: 'New stage' } },
       sections: <>{prompts}</>,
     });
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()).toEqual([
-      { title: 'Prompt collection', state: 'Not finished' },
+      { title: 'Prompts', state: 'Not finished' },
     ]);
     expect(
-      await screen.findByRole('list', { name: 'Prompts' }),
+      await screen.findByRole('list', {
+        name: 'Create or edit prompts for this stage',
+      }),
     ).toHaveAccessibleDescription(/Required/);
   });
 
@@ -163,7 +165,7 @@ describe('the prompt list a stage owns', () => {
         id: testId('moving-prompts-stage'),
         type: 'NameGenerator',
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
           form: {
             title: en('Add a person'),
@@ -219,7 +221,9 @@ describe('the prompt list a stage owns', () => {
 
     expect(await harness.submit()).toBeNull();
     expect(
-      await screen.findByText(/Create at least one prompt/),
+      await screen.findByText(
+        /^Create at least one prompt\. A stage with no prompts/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -311,7 +315,7 @@ describe('the prompt list a stage owns', () => {
     const harness = renderStageEditor({
       stage: {
         type: 'NameGenerator',
-        fields: { label: en('New stage') },
+        fields: { label: 'New stage' },
       },
       sections: (
         <PromptsSection
@@ -323,7 +327,7 @@ describe('the prompt list a stage owns', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()[0]).toEqual({
-      title: 'Prompt collection',
+      title: 'Prompts',
       state: 'Not available yet',
     });
     expect(
@@ -344,7 +348,7 @@ describe('the prompt list a stage owns', () => {
       stage: {
         type: 'EgoForm',
         fields: {
-          label: en('About you'),
+          label: 'About you',
           prompts: [
             {
               id: testId('ego-prompt-1'),
@@ -364,14 +368,16 @@ describe('the prompt list a stage owns', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()[0]).toEqual({
-      title: 'Prompt collection',
+      title: 'Prompts',
       state: 'Finished',
     });
     expect(
       screen.getByRole('button', { name: 'Create new prompt' }),
     ).toBeEnabled();
     expect(
-      screen.getByText('Create and reorder the prompts shown in this stage.'),
+      screen.getByText(
+        'Prompts define and explain the task to the interview participant.',
+      ),
     ).toBeInTheDocument();
   });
 });
@@ -426,7 +432,7 @@ describe('a row editor with a defect in it', () => {
         screen.getByText('Who are the people you know?'),
       ).toBeInTheDocument();
       expect(harness.outline().map((section) => section.title)).toEqual([
-        'Prompt collection',
+        'Prompts',
       ]);
       await harness.roundTrip({ unowned: ['subject', 'form'] });
     } finally {
@@ -445,7 +451,7 @@ describe('a stage whose subject names no type yet', () => {
     const harness = renderStageEditor({
       stage: {
         type: 'NameGenerator',
-        fields: { label: en('New stage'), subject: { entity: 'node' } },
+        fields: { label: 'New stage', subject: { entity: 'node' } },
       },
       sections: (
         <PromptsSection
@@ -457,7 +463,7 @@ describe('a stage whose subject names no type yet', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()[0]).toEqual({
-      title: 'Prompt collection',
+      title: 'Prompts',
       state: 'Not available yet',
     });
     expect(
@@ -478,7 +484,7 @@ describe('a stage whose subject names no type yet', () => {
       stage: {
         type: 'EgoForm',
         fields: {
-          label: en('About you'),
+          label: 'About you',
           prompts: [
             {
               id: testId('ego-prompt-1'),
@@ -498,14 +504,16 @@ describe('a stage whose subject names no type yet', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(1));
     expect(harness.outline()[0]).toEqual({
-      title: 'Prompt collection',
+      title: 'Prompts',
       state: 'Finished',
     });
     expect(
       screen.getByRole('button', { name: 'Create new prompt' }),
     ).toBeEnabled();
     expect(
-      screen.getByText('Create and reorder the prompts shown in this stage.'),
+      screen.getByText(
+        'Prompts define and explain the task to the interview participant.',
+      ),
     ).toBeInTheDocument();
   });
 });
@@ -655,7 +663,7 @@ describe('what a family says about its own prompt', () => {
         id: testId('name-generator-assigning'),
         type: 'NameGenerator',
         fields: {
-          label: en('Name Generator'),
+          label: 'Name Generator',
           subject: { entity: 'node', types: [PERSON] },
           form: {
             title: en('Add a person'),

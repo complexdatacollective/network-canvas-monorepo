@@ -44,6 +44,10 @@ vi.mock('~/lib/posthog-server', () => ({
 }));
 vi.mock('~/lib/auth/guards', () => ({ requireApiAuth }));
 vi.mock('~/lib/activityFeed', () => ({ addEvent }));
+vi.mock('~/lib/protocol/liveVersion', () => ({
+  resolveLiveVersion: (id: string) =>
+    Promise.resolve({ id: `${id}-live`, lineageId: id, versionNumber: 2 }),
+}));
 vi.mock('~/lib/db', () => ({
   prisma: {
     protocol: { findUnique: findProtocol },
@@ -159,7 +163,9 @@ describe('synthetic generation failure transport', () => {
     expect(formatMessageError(failure.error, intl('es'))).toBe(
       'Este protocolo ya no está disponible. Selecciona otro protocolo.',
     );
-    expect(findProtocol).toHaveBeenCalledWith({ where: { id: 'protocol-1' } });
+    expect(findProtocol).toHaveBeenCalledWith({
+      where: { id: 'protocol-1-live' },
+    });
     expect(generateNetwork).not.toHaveBeenCalled();
   });
 
@@ -248,7 +254,7 @@ describe('the finish recorded for generated interviews', () => {
     id: INELIGIBLE_STAGE_ID,
     type: 'FinishSession',
     mode: 'confirmation',
-    label: { en: 'Finish' },
+    label: 'Finish',
     content: { en: '# Finish\n\nThank you.' },
     finishedContent: {
       en: '# Interview Finished\n\nThank you for participating!',
@@ -261,6 +267,7 @@ describe('the finish recorded for generated interviews', () => {
   // Stored as a valid schema 9 design, which the route parses before it
   // generates anything.
   const protocolWithFinish = {
+    id: 'protocol-1-live',
     name: 'Fixture',
     codebook: {},
     localization: { defaultLocale: 'en', locales: ['en'] },
@@ -268,7 +275,7 @@ describe('the finish recorded for generated interviews', () => {
       {
         id: createProtocolObjectId(),
         type: 'Information',
-        label: { en: 'Info' },
+        label: 'Info',
         content: { en: '# Info' },
       },
       finishStage,
@@ -289,6 +296,7 @@ describe('the finish recorded for generated interviews', () => {
       ([args]) => (args as { data: Record<string, unknown> }).data,
     );
     expect(completed).toMatchObject({
+      protocol: { connect: { id: 'protocol-1-live' } },
       finishStageId: INELIGIBLE_STAGE_ID,
       finishOutcome: 'ineligible',
     });

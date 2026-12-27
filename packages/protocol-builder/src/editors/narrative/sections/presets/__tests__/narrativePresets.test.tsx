@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 
 import {
@@ -21,11 +26,6 @@ import {
 } from '../../../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../../../testing/renderStageEditor.tsx';
 import { renderStageEditor } from '../../../../../testing/renderStageEditor.tsx';
-import {
-  testId,
-  testTypeId,
-  testVariableId,
-} from '../../../../../testing/testId.ts';
 import {
   addPreset,
   narrativeHolding,
@@ -377,7 +377,7 @@ const narrativeOverTwoTypes = (presets: Record<string, unknown>[] = []) => ({
     id: testId('Narrative-two-types'),
     type: 'Narrative' as const,
     fields: {
-      label: { 'en-US': 'Two types' },
+      label: 'Two types',
       subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
       background: { concentricCircles: 4, skewedTowardCenter: true },
       behaviours: { freeDraw: true, allowRepositioning: true },
@@ -606,7 +606,7 @@ describe('an attribute another interface owns', () => {
       id: testId('Narrative-stage'),
       type: 'Narrative' as const,
       fields: {
-        label: { 'en-US': 'Family narrative' },
+        label: 'Family narrative',
         subject: { entity: 'node', types: [FAMILY_MEMBER] },
         background: { concentricCircles: 4, skewedTowardCenter: true },
         behaviours: { freeDraw: true, allowRepositioning: true },

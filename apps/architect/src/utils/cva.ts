@@ -6,4 +6,4 @@ const config = defineConfig({
   cx: (...inputs) => twMerge(clsx(inputs)),
 });
 
-export const { cva, cx } = config;
+export const { cx } = config;

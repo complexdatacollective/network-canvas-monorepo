@@ -1,0 +1,68 @@
+import { useAppIntl } from '@codaco/app-i18n/react';
+import type { LocalizedString } from '@codaco/protocol-validation';
+
+import { stageWordingSettings } from '../../../localization/localizedTextNames.ts';
+import { stageWordingMessages } from '../../../sections/supplied-wording/stageWordingMessages.ts';
+import MiniTable from '../MiniTable.tsx';
+import { SummaryWording } from '../SummaryText.tsx';
+import SectionFrame from './SectionFrame.tsx';
+import { stageWordingSites } from './stageWordingSites.ts';
+
+/** A stage as the summary reads it: its type and its settings. */
+export type SummaryStage = Readonly<{ type: string }> &
+  Readonly<Record<string, unknown>>;
+
+/** The text a stage holds at a path, or undefined where it holds none. */
+const textAt = (
+  stage: SummaryStage,
+  path: readonly string[],
+): LocalizedString | undefined => {
+  let current: unknown = stage;
+  for (const key of path) {
+    if (typeof current !== 'object' || current === null) return undefined;
+    current = Reflect.get(current, key);
+  }
+  return typeof current === 'object' && current !== null
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the path names a localized text setting, which the schema holds as a locale-to-string record
+      (current as LocalizedString)
+    : undefined;
+};
+
+type StageWordingProps = {
+  stage: SummaryStage;
+  /**
+   * Leaves out a setting the stage holds, by its dotted path. Unset, the
+   * summary prints every setting the stage holds.
+   */
+  omits?: (path: string) => boolean;
+};
+
+/**
+ * The stage's Customize built-in wording section: each setting its editor
+ * lists there, in the editor's order and under the editor's label, that the
+ * stage holds. A stage that holds none prints nothing.
+ */
+const StageWording = ({ stage, omits }: StageWordingProps) => {
+  const intl = useAppIntl();
+  const sites = stageWordingSites(stage);
+  const rows = stageWordingSettings(stage.type).flatMap(({ path, label }) => {
+    const key = path.join('.');
+    if (omits?.(key)) return [];
+    const value = textAt(stage, path);
+    if (value === undefined) return [];
+    return [
+      [
+        intl.formatMessage(label),
+        <SummaryWording key={key} value={value} wording={sites.get(key)} />,
+      ],
+    ];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <SectionFrame title={intl.formatMessage(stageWordingMessages.title)}>
+      <MiniTable rotated rows={rows} />
+    </SectionFrame>
+  );
+};
+
+export default StageWording;

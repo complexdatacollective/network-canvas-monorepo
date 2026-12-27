@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { parseWalkthrough } from '../../src/components/StageEditor/walkthrough/parseWalkthrough';
+import { parseWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
+
 import { parse } from '../walkthrough-editor/format.mjs';
 
 // The editor shows a file as the app will play it: the same steps, pointing at
@@ -13,7 +14,7 @@ import { parse } from '../walkthrough-editor/format.mjs';
 
 const content = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../src/components/StageEditor/walkthrough/content',
+  '../../../../packages/protocol-builder/src/walkthrough/content',
 );
 const markdownIn = (folder: string) =>
   readdirSync(folder).filter((name) => name.endsWith('.md'));

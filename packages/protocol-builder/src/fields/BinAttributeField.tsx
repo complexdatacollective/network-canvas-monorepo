@@ -26,7 +26,7 @@ import { binMessages } from '../editors/ordinal-bin/sections/binMessages.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import type {
   ProtocolBuilderProtocolContext,
-  CodebookSubject,
+  AttributeSubject,
 } from '../protocol-context.ts';
 import { variablesForSubject } from '../protocol-context.ts';
 import { useRowValue } from '../sections/AttributeCodebookControls.tsx';
@@ -96,7 +96,7 @@ export type BinAttributeSlot = Readonly<{
 
 export type BinAttributeFieldProps = Readonly<{
   slot: BinAttributeSlot;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /** The attribute this prompt was OPENED holding, for the field's seed. */
   committed: string | undefined;
   label: string;
@@ -322,7 +322,7 @@ export function binAttributePickIssue({
 }: Readonly<{
   protocolContext: ProtocolBuilderProtocolContext;
   excludedStageId: string;
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   slot: BinAttributeSlot;
   variableId: string;
   openedOnVariableId: string;

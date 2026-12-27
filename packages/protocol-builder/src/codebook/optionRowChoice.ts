@@ -14,7 +14,7 @@ import type { VariableOption } from '@codaco/protocol-validation';
  * For a host that keeps something of its own about each option beside the
  * codebook — the kinship words a Family Pedigree gives each gender identity —
  * and wants it chosen on the same row as the option it belongs to. The choices
- * are held here, keyed by the row rather than by its value, so an option whose
+ * are held here, keyed by the option's id rather than by its value, so an option whose
  * value is retyped keeps what was chosen for it, a removed option takes its
  * choice with it, and an added one starts on `addedValue`. None of it is
  * written to the codebook: `onComplete` hands the host one entry per saved
@@ -25,8 +25,8 @@ import type { VariableOption } from '@codaco/protocol-validation';
  * the options, and options nobody here may edit have nothing to choose for.
  */
 export type OptionRowChoice = Readonly<{
-  /** The field's label on one row. `index` is one-based, passed as text. */
-  label(index: string): string;
+  /** The field's label, on every row. */
+  label: string;
   choices: readonly Readonly<{ value: string; label: string }>[];
   /** What an option the editor opens with starts on. Read once per open. */
   initialValue(option: Readonly<{ value: string | number }>): string;
@@ -51,6 +51,8 @@ export type VariableEditorHostOptions = Readonly<{
    * type.
    */
   typeFixed?: boolean;
+  /** Says why the type is fixed, below it. */
+  typeFixedNote?: string;
   optionRowChoice?: OptionRowChoice;
 }>;
 

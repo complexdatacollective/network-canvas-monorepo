@@ -397,6 +397,7 @@ export default function ResourceSecretControl({
       <div className="flex flex-col items-start gap-3">
         {failure !== undefined && (
           <ResourceFailureNotice
+            margin="none"
             failure={failure}
             onRetry={retry}
             retryLabel={intl.formatMessage(messages.retry)}
@@ -405,7 +406,12 @@ export default function ResourceSecretControl({
         )}
 
         {existingNamesBusy && (
-          <Paragraph id={waitingId} intent="smallText" emphasis="muted">
+          <Paragraph
+            id={waitingId}
+            intent="smallText"
+            emphasis="muted"
+            margin="none"
+          >
             {intl.formatMessage(messages.waitingForNames)}
           </Paragraph>
         )}

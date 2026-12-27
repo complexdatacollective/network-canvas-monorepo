@@ -121,18 +121,18 @@ describe('estimateBurden', () => {
       stages: [
         {
           type: 'NameGeneratorQuickAdd',
-          label: { en: 'Names' },
+          label: 'Names',
           prompts: [{}],
         },
         {
           type: 'AlterForm',
-          label: { en: 'About them' },
+          label: 'About them',
           filter: {},
           form: { fields: [{}] },
         },
         {
           type: 'DyadCensus',
-          label: { en: 'Who knows whom' },
+          label: 'Who knows whom',
           prompts: [{}],
         },
       ],

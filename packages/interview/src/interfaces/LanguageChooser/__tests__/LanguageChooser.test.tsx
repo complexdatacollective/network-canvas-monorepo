@@ -116,13 +116,13 @@ function makePayload({
         {
           id: testId('chooser'),
           type: 'LanguageChooser',
-          label: { [localization.defaultLocale]: 'Language' },
+          label: 'Language',
           title,
         },
         {
           id: testId('after'),
           type: 'Information',
-          label: { [localization.defaultLocale]: 'After' },
+          label: 'After',
           content: { [localization.defaultLocale]: '# After' },
         },
       ],

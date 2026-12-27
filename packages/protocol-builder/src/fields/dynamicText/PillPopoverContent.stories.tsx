@@ -54,7 +54,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The content of a popover opened from a pill in text: a Label, a dynamic attribute, a function or inline logic. It opens below the pill, or above it where that leaves more of it in sight, and is never taller than the room on its side: what does not fit scrolls within it, under its heading, which stays in sight. Tab moves round its own controls.',
+          'The content of a popover opened from a pill in text: a label, a dynamic attribute, a function or conditional text. It opens below the pill, or above it where that leaves more of it in sight, and is never taller than the room on its side: what does not fit scrolls within it, under its heading, which stays in sight. Tab moves round its own controls.',
       },
     },
   },

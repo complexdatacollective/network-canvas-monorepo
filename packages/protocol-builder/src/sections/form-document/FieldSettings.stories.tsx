@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
@@ -15,7 +16,6 @@ import {
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const CONTACT_TYPE = fixtureVariableId(
@@ -132,7 +132,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The settings of a field, opened from its settings button or its attribute’s pill: the attribute that the field collects, the options of a categorical or ordinal attribute, the attribute’s validation, and whether the field shows its validation hints.',
+          'The settings of a field, which open under the field from its settings button: the attribute that the field collects, the options of a categorical or ordinal attribute, the settings of its input control, the attribute’s validation, and whether the field shows its validation hints.',
       },
     },
   },
@@ -164,29 +164,31 @@ const addDateAndScale = async (
   await userEvent.click(
     within(canvasElement).getByRole('button', { name: ADD_ATTRIBUTES }),
   );
+  // Drawn with the control that the attribute is collected with.
   await waitFor(() =>
     expect(
       fieldBlock(editor, CLOSENESS_FIELD).querySelector(
-        '[data-attribute-pill]',
+        '[data-field-control] [role="slider"], [data-field-control] input',
       ),
-    ).toHaveTextContent('closeness'),
+    ).not.toBeNull(),
   );
 };
 
-/** Opens the settings of the field `fieldId` from its attribute's pill. */
+/** Opens the settings of the field `fieldId` from its settings button. */
 const openSettings = async (
   canvasElement: HTMLElement,
   editor: HTMLElement,
   fieldId: string,
 ) => {
-  const pill = await waitFor(() => {
-    const found = fieldBlock(editor, fieldId).querySelector<HTMLElement>(
-      '[data-attribute-pill]',
-    );
-    if (found === null) throw new Error('The field shows no attribute.');
-    return found;
-  });
-  await userEvent.click(pill);
+  const block = fieldBlock(editor, fieldId);
+  // Selected from its question, the field shows its settings button.
+  const question = block.querySelector('[data-field-label]');
+  if (question === null) throw new Error('The field has no question.');
+  await userEvent.click(question);
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(
+    await within(block).findByRole('button', { name: 'Field settings' }),
+  );
   const settings = await within(canvasElement.ownerDocument.body).findByRole(
     'group',
     { name: 'Field settings' },
@@ -199,7 +201,7 @@ const openSettings = async (
 
 /**
  * The settings of a field whose attribute is categorical, which another stage
- * and the Spanish form also use: the attribute, its options edited in place,
+ * and the Spanish form also use: the attribute's options edited in place,
  * its validation, and the validation hints switch, with no note about where
  * else the attribute is used. An option added here is written to the
  * attribute at once (kept with the stage until it is saved), and the field
@@ -247,52 +249,76 @@ export const CategoricalOptionsInline: Story = {
   },
 };
 
-/** What scrolls inside the settings `dialog`, which are cut short. */
-/** What scrolls `element`: its nearest ancestor that scrolls. */
-const scrollerOf = (element: HTMLElement): HTMLElement => {
-  for (
-    let ancestor = element.parentElement;
-    ancestor !== null;
-    ancestor = ancestor.parentElement
-  ) {
-    if (
-      /(auto|scroll)/.test(getComputedStyle(ancestor).overflowY) &&
-      ancestor.scrollHeight > ancestor.clientHeight
-    ) {
-      return ancestor;
-    }
-  }
-  throw new Error('The page does not scroll.');
-};
-
 /**
- * The page stays scrolled where the researcher scrolled it as the settings
- * change height (an option added at the end of the options), and the field
- * stays selected as the settings change it (Show validation hints).
+ * An option opened in the settings takes focus to its label, and Escape there
+ * puts the option back as it was. The settings stay open: Escape is theirs
+ * only once no option is being edited.
  */
-export const KeepTheirPlaceAsTheyChange: Story = {
-  // The page scrolls in a box as large as a tablet held sideways, which the
-  // settings of a categorical field do not fit in.
-  decorators: [
-    (Story) => (
-      <div className="h-[768px] w-[1024px] overflow-y-auto">
-        <Story />
-      </div>
-    ),
-  ],
+export const CancellingAnOption: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
-    const dialog = await openSettings(canvasElement, editor, CONTACT_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(shelf);
+
+    await userEvent.click(
+      settings.getByRole('button', { name: 'Edit option 2' }),
+    );
+    const label = await settings.findByRole('textbox', { name: 'Label' });
+    // Still there once the button that opened the option has gone.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await waitFor(() => expect(label).toHaveFocus());
+    await userEvent.keyboard(' again');
+    await expect(label).toHaveTextContent('again');
+
+    await userEvent.keyboard('{Escape}');
+    const edit = await settings.findByRole('button', { name: 'Edit option 2' });
+    await expect(edit).toHaveFocus();
+    // The option's fields are drawn until they have finished closing.
+    await waitFor(() =>
+      expect(edit.closest('li')).not.toHaveTextContent('again'),
+    );
+    await expect(shelf).toBeVisible();
+  },
+};
+
+/**
+ * The settings scroll with the page, which stays where the researcher
+ * scrolled it as the settings change height (an option added at the end of
+ * the options). The field stays selected as the settings change it (Show
+ * validation hints).
+ */
+export const KeepTheirPlaceAsTheyChange: Story = {
+  parameters: {
+    a11y: {
+      config: {
+        rules: [
+          // As every story has (`.storybook/preview.tsx`).
+          {
+            id: 'aria-hidden-focus',
+            selector: '[aria-hidden="true"]:not([data-base-ui-focus-guard])',
+          },
+          // Error text on a nested surface misses AA. It is one of the known
+          // color pairs that are reported and not retuned
+          // (docs/accessibility.md), and this story ends with an error shown.
+          { id: 'color-contrast', reviewOnFail: true },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const shelf = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(shelf);
     const block = fieldBlock(editor, CONTACT_FIELD);
     await waitFor(() => expect(block).toHaveAttribute('data-selected'));
 
-    const scroller = scrollerOf(dialog);
     const create = settings.getByRole('button', { name: 'Create new option' });
-    scroller.scrollTop = 100;
+    create.scrollIntoView({ block: 'center' });
+    const scroller = document.documentElement;
     const scrolledTo = scroller.scrollTop;
-    await expect(scrolledTo).toBe(100);
 
     await userEvent.click(create);
     await settings.findByRole('textbox', { name: 'Label' });
@@ -320,7 +346,7 @@ export const TextField: Story = {
       await openSettings(canvasElement, editor, NAME_FIELD),
     );
     await expect(
-      settings.getByRole('checkbox', { name: 'Required answer' }),
+      settings.getByRole('checkbox', { name: 'Required' }),
     ).toBeInTheDocument();
     await expect(
       settings.queryByRole('heading', { name: 'Options' }),
@@ -333,7 +359,7 @@ export const TextField: Story = {
  * to compare it with. Each rule's attribute picker stands on the line of the
  * rule's name, at the end of the row, however long the name is: a long name
  * wraps beside the picker rather than pushing the picker onto a line of its
- * own. Drawn in a narrow editor, where the field's shelf is narrow too.
+ * own. Drawn in a narrow window, where the settings are narrow too.
  */
 export const ComparisonPickersBesideTheirRules: Story = {
   args: {
@@ -371,8 +397,11 @@ export const ComparisonPickersBesideTheirRules: Story = {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     await addDateAndScale(canvasElement, editor);
-    const dialog = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
+    const settings = within(shelf);
+    // The scale has no rules yet, so its Validation section is off.
+    await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
+    await settings.findByRole('checkbox', { name: 'Required' });
 
     const rows = settings
       .getAllByRole('checkbox')
@@ -421,18 +450,20 @@ export const ComparisonPickersBesideTheirRules: Story = {
 /**
  * The settings of a field whose attribute is a date collected with a Date
  * Picker: its earliest and latest dates are rows of the validation, after
- * Required answer. Checking one makes its date box ready for a date.
+ * Required. Checking one makes its date box ready for a date.
  */
 export const DatePickerWithDateRows: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
     const editor = await formEditor(canvasElement);
     await addDateAndScale(canvasElement, editor);
-    const dialog = await openSettings(canvasElement, editor, MET_ON_FIELD);
-    const settings = within(dialog);
+    const shelf = await openSettings(canvasElement, editor, MET_ON_FIELD);
+    const settings = within(shelf);
 
-    const required = settings.getByRole('checkbox', {
-      name: 'Required answer',
+    // The new date has no rules yet, so its Validation section is off.
+    await userEvent.click(settings.getByRole('switch', { name: 'Validation' }));
+    const required = await settings.findByRole('checkbox', {
+      name: 'Required',
     });
     const earliest = settings.getByRole('checkbox', { name: 'Earliest date' });
     const latest = settings.getByRole('checkbox', { name: 'Latest date' });
@@ -445,7 +476,7 @@ export const DatePickerWithDateRows: Story = {
       true,
     );
 
-    const box = dialog.querySelector<HTMLInputElement>(
+    const box = shelf.querySelector<HTMLInputElement>(
       'input[name="validation-value-earliestDate"]',
     );
     await expect(box).toBeDisabled();
@@ -455,8 +486,8 @@ export const DatePickerWithDateRows: Story = {
 };
 
 /**
- * The settings of a field whose attribute is a scale: no settings of the
- * scale itself, whose end labels are set with its input control.
+ * The settings of a field whose attribute is a scale contain the labels of
+ * the scale's ends, edited in place.
  */
 export const VisualAnalogScaleField: Story = {
   play: async ({ canvasElement }) => {
@@ -470,8 +501,8 @@ export const VisualAnalogScaleField: Story = {
       settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toBeInTheDocument();
     await expect(
-      settings.queryByRole('heading', { name: 'Control settings' }),
-    ).toBeNull();
+      settings.getByRole('textbox', { name: 'Minimum label' }),
+    ).toHaveTextContent('Not close');
     await expect(
       settings.queryByRole('button', { name: 'Edit control settings' }),
     ).toBeNull();

@@ -164,7 +164,7 @@ describe('an inline value', () => {
     act(() => {
       editor.commands.setTextSelection(4);
     });
-    expect(view.insert().trigger).toBe(null);
+    expect(view.insert().list).toBe(null);
 
     act(() => {
       editor.view.someProp('handleTextInput', (handle) =>
@@ -175,14 +175,14 @@ describe('an inline value', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(view.insert().trigger).not.toBe(null);
+    expect(view.insert().list).not.toBe(null);
 
     act(() => {
       view.commands().insertInlineValue('name');
     });
 
     expect(json(editor)).toEqual(line(text('Hi '), value('name')));
-    expect(view.insert().trigger).toBe(null);
+    expect(view.insert().list).toBe(null);
   });
 
   it('is taken out wherever it is in the text, as one undoable edit', async () => {

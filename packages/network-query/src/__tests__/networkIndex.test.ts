@@ -27,6 +27,15 @@ describe('createNetworkIndex', () => {
     expect(index.positionOf('gone')).toBeUndefined();
   });
 
+  it('numbers each node among all the nodes, whatever their type', () => {
+    const index = createNetworkIndex(nodes);
+    expect(index.overallPositionOf('a')).toBe(1);
+    expect(index.overallPositionOf('x')).toBe(2);
+    expect(index.overallPositionOf('b')).toBe(3);
+    expect(index.overallPositionOf('c')).toBe(4);
+    expect(index.overallPositionOf('gone')).toBeUndefined();
+  });
+
   it('renumbers the nodes added after a node that is deleted', () => {
     const index = createNetworkIndex(nodes.filter(({ _uid }) => _uid !== 'a'));
     expect(index.positionOf('b')).toBe(1);

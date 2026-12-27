@@ -19,17 +19,13 @@ const ROSTER_INDEX = fixtureStageIds().indexOf(
 const stageNameInput = (): HTMLElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
 
-/** The headings in the first cell of each row of the column mapping table. */
+/** The headings of the columns that the column mapping table lists. */
 const mappingHeadings = (): string[] => {
-  const section = screen.getByRole('region', { name: 'Data file columns' });
+  const section = screen.getByRole('region', { name: 'Roster configuration' });
   return within(section)
     .queryAllByRole('row')
     .slice(1)
-    .map(
-      (row) =>
-        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ??
-        '',
-    );
+    .map((row) => row.dataset.column ?? '');
 };
 
 /**
@@ -56,7 +52,9 @@ describe('creating a roster name generator', () => {
     // Nothing about the list can be decided before the file it is a list of,
     // which the section says by being unusable rather than by a sentence of
     // its own — as Architect's does.
-    expect(screen.getByRole('switch', { name: 'Card display' })).toBeDisabled();
+    expect(
+      screen.getByRole('switch', { name: 'Sort behavior' }),
+    ).toBeDisabled();
 
     await harness.user.click(screen.getByRole('radio', { name: 'person' }));
     await harness.user.click(

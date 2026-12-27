@@ -54,13 +54,18 @@ import {
 } from '@codaco/fresco-ui/Tooltip';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
-import Table from '~/components/Assets/Table';
+import {
+  DownloadRefusedError,
+  UnresolvedAssetsError,
+} from '@codaco/protocol-builder-core/download/bundleProtocol';
+import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
+import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import {
   DownloadRefusalMessage,
   DownloadRefusalTitle,
-} from '~/components/DefaultLanguageTextAlert';
-import ExternalLink from '~/components/ExternalLink';
+} from '@codaco/protocol-builder/issues/describeProtocolProblems';
+import Table from '@codaco/protocol-builder/resourcesPage/Table';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { APP_SCHEMA_VERSION } from '~/config';
 import { useAppDispatch } from '~/ducks/hooks';
 import { deleteLibraryProtocol } from '~/ducks/modules/userActions/userActions';
@@ -70,14 +75,11 @@ import type { BundledTemplate } from '~/templates';
 import { sampleProtocol } from '~/templates/sample-protocol';
 import { clearAllStorage, type StoredProtocolRow } from '~/utils/assetDB';
 import { getProtocolAssetCount } from '~/utils/assetUtils';
+import { beginExport } from '~/utils/criticalOperation';
 import {
   downloadLegacyProtocolAsNetcanvas,
   downloadProtocolAsNetcanvas,
-  DownloadRefusedError,
-  UnresolvedAssetsError,
-} from '~/utils/bundleProtocol';
-import { beginExport } from '~/utils/criticalOperation';
-import { documentationLinks } from '~/utils/documentationLinks';
+} from '~/utils/downloadNetcanvas';
 import {
   getBundledLegacyArchitect,
   LEGACY_ARCHITECT_MAJOR,
@@ -209,12 +211,6 @@ const messages = defineMessages({
       'These resources could not be read, so "{value1}" was not downloaded: {assetList}. Open the protocol and add the files again in Resources, then download it.',
     description:
       'Body of the dialog shown when downloading a protocol is stopped because some resource files could not be read. value1 is the protocol name; assetList is the list of unreadable resource files.',
-  },
-  oK: {
-    id: 'architect.home.libraryPanel.oK',
-    defaultMessage: 'OK',
-    description:
-      'Button that dismisses an information or error dialog on the start screen.',
   },
   downloadFailed: {
     id: 'architect.home.libraryPanel.downloadFailed',
@@ -655,6 +651,7 @@ const PanelRow = ({
                 <IconButton
                   ref={triggerRef}
                   variant="text"
+                  size="sm"
                   aria-label={`Actions for ${name}`}
                   lang="en"
                   onClick={(event) => event.stopPropagation()}
@@ -760,7 +757,7 @@ const GalleryCard = () => {
       role="group"
       aria-label={'Protocol gallery'}
       spacing="sm"
-      className="mb-4"
+      className="mt-6 mb-4"
     >
       <div>
         <Heading level="h4">
@@ -903,12 +900,6 @@ const LibraryPanel = ({
             description: createElement(DownloadRefusalMessage, {
               problem: error.problem,
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, { message: messages.oK }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -930,12 +921,6 @@ const LibraryPanel = ({
                 assetList: { list: error.assetNames },
               }),
             }),
-            actions: {
-              primary: {
-                label: createElement(AppMessage, { message: messages.oK }),
-                value: true,
-              },
-            },
             finalFocus: resolveFocus,
           });
           return;
@@ -956,12 +941,6 @@ const LibraryPanel = ({
               value1: name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       } finally {
@@ -1025,12 +1004,6 @@ const LibraryPanel = ({
               value1: protocol.name,
             },
           }),
-          actions: {
-            primary: {
-              label: createElement(AppMessage, { message: messages.oK }),
-              value: true,
-            },
-          },
           finalFocus: resolveFocus,
         });
       }
@@ -1140,12 +1113,6 @@ const LibraryPanel = ({
           </Paragraph>
         </>
       ),
-      actions: {
-        primary: {
-          label: createElement(AppMessage, { message: messages.oK }),
-          value: true,
-        },
-      },
     });
   }, [openDialog]);
   const handleClearAll = useCallback(async () => {
@@ -1183,12 +1150,6 @@ const LibraryPanel = ({
         description: createElement(AppMessage, {
           message: messages.architectSStoredDataCouldNotBe,
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.oK }),
-            value: true,
-          },
-        },
       });
     }
   }, [openDialog]);
@@ -1511,7 +1472,7 @@ const LibraryPanel = ({
       >
         {info && (
           <div className="flex flex-col gap-5">
-            <Paragraph className="whitespace-pre-wrap">
+            <Paragraph margin="none" className="whitespace-pre-wrap">
               {info.description?.trim() ||
                 intl.formatMessage(chromeMessages.thisProtocolHasNoDescription)}
             </Paragraph>

@@ -246,7 +246,6 @@ export default function PasskeySettings({
           size="sm"
           onClick={() => void handleAddPasskey()}
           disabled={sandboxMode || loading}
-          color="primary"
           icon={<Plus />}
         >
           {loading

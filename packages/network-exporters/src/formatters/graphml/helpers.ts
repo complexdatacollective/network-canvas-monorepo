@@ -1,6 +1,5 @@
 import { DOMImplementation } from '@xmldom/xmldom';
 
-import type { Codebook } from '@codaco/protocol-validation';
 import {
   type NcEgo,
   type NcEntity,
@@ -10,30 +9,36 @@ import {
   finishOutcomeProperty,
   protocolName,
   protocolProperty,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
   sessionStartTimeProperty,
   type VariableValue,
+  readOwnProperty,
 } from '@codaco/shared-consts';
 
 import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
 import type { ExportFileNetwork } from '../../session/exportFile';
-import { getEntityAttributes, getOwn } from '../../utils/general';
+import type {
+  ColumnAttributes,
+  ColumnCodebook,
+} from '../../utils/columnCodebook';
+import { getEntityAttributes } from '../../utils/general';
 
 export function getCodebookVariablesForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
-  codebook: Codebook,
-) {
+  columns: ColumnCodebook,
+): ColumnAttributes {
   if (!('type' in entity)) {
-    return codebook.ego?.variables ?? {};
+    return columns.ego.variables;
   }
 
   if (edgeSourceProperty in entity) {
-    return getOwn(codebook.edge, entity.type)?.variables ?? {};
+    return readOwnProperty(columns.edge, entity.type)?.variables ?? {};
   }
 
-  return getOwn(codebook.node, entity.type)?.variables ?? {};
+  return readOwnProperty(columns.node, entity.type)?.variables ?? {};
 }
 
 export function createDocumentFragment() {
@@ -78,6 +83,10 @@ export const setUpXml = (
   graph.setAttribute('nc:sessionUUID', sessionVariables[sessionProperty]);
   graph.setAttribute('nc:protocolName', sessionVariables[protocolName]);
   graph.setAttribute('nc:protocolUID', sessionVariables[protocolProperty]);
+  const protocolVersion = sessionVariables[protocolVersionProperty];
+  if (protocolVersion !== undefined) {
+    graph.setAttribute('nc:protocolVersion', String(protocolVersion));
+  }
   graph.setAttribute('nc:codebookHash', sessionVariables[codebookHashProperty]);
   graph.setAttribute(
     'nc:sessionExportTime',
@@ -150,7 +159,7 @@ export const getGraphMLTypeForKey = (
   key: string,
 ): GraphMLKeyType =>
   data.reduce<GraphMLKeyType | null>((result, value) => {
-    const attribute = getOwn(getEntityAttributes(value), key);
+    const attribute = readOwnProperty(getEntityAttributes(value), key);
 
     // If the attribute is not present, return the current result
     if (attribute === undefined) return result;

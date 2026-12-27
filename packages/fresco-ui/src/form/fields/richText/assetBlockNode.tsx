@@ -431,8 +431,8 @@ export function AssetBlockResizeHandle({
         'focusable pointer-events-auto absolute touch-none rounded-full',
         'cursor-nwse-resize rtl:cursor-nesw-resize',
         // Drawn as the block's tab is: the input colour, edged in the
-        // colour of a selected block.
-        'before:bg-input before:border-primary before:absolute before:inset-1 before:rounded-full before:border-2',
+        // colour of a focused block.
+        'before:bg-input before:absolute before:inset-1 before:rounded-full before:border-2 before:border-(--focus-color,currentColor)',
         // A block being dragged shows only where it would go (as its tab
         // does, `BlockTab`).
         '[[data-block-lifted]_&]:hidden',
@@ -608,8 +608,8 @@ function AssetBlockView({
  * with the handle beside its corner (`AssetBlockResizeHandle`).
  */
 /**
- * The command that puts a block showing `assetId` in at the caret, where a
- * block can stand there (see `placeBlocks`), and selects it: what a
+ * The command that puts a block showing `assetId` in after the caret's line, where
+ * a block can stand there (see `placeBlocks`), and selects it: what a
  * researcher does next with a file just placed is say how it shows, and
  * Enter on the selected block opens its settings. A block that would end the
  * text brings an empty paragraph with it, as a rule does: nothing else

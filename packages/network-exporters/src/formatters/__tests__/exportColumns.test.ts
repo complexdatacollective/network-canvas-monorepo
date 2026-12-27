@@ -2,6 +2,10 @@ import { DOMParser, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  type ExportedAttribute,
+  exportedAttributes,
+} from '@codaco/protocol-validation';
+import {
   type ExportColumnEntity,
   type ExportColumnFormat,
   type ExportColumnVariable,
@@ -22,11 +26,11 @@ import {
 } from './namesFixture';
 
 const variableColumns = (
-  variables: Readonly<Record<string, ExportColumnVariable>> | undefined,
+  variables: readonly (ExportColumnVariable | ExportedAttribute)[],
   format: ExportColumnFormat,
   useScreenLayoutCoordinates: boolean,
 ) =>
-  Object.values(variables ?? {}).flatMap((variable) =>
+  variables.flatMap((variable) =>
     variableExportColumnEntries(variable, {
       format,
       useScreenLayoutCoordinates,
@@ -36,22 +40,22 @@ const variableColumns = (
 const entityVariables = (entity: ExportColumnEntity) => {
   switch (entity) {
     case 'ego':
-      return [namesCodebook.ego.variables];
+      return [exportedAttributes(namesCodebook, { entity })];
     case 'node':
       return [
-        ...Object.values(namesCodebook.node).map(({ variables }) => variables),
+        ...Object.keys(namesCodebook.node).map((type) =>
+          exportedAttributes(namesCodebook, { entity, type }),
+        ),
         // A layout's columns are node columns, written as a layout variable's
         // were.
-        Object.fromEntries(
-          Object.entries(namesCodebook.layouts).map(([id, { name }]) => [
-            id,
-            { name, type: 'layout' },
-          ]),
-        ),
+        Object.values(namesCodebook.layouts).map(({ name }) => ({
+          name,
+          type: 'layout',
+        })),
       ];
     case 'edge':
-      return Object.values(namesCodebook.edge).map(
-        ({ variables }) => variables,
+      return Object.keys(namesCodebook.edge).map((type) =>
+        exportedAttributes(namesCodebook, { entity, type }),
       );
     default: {
       const unhandled: never = entity;
@@ -223,6 +227,20 @@ describe('the columns of names in other scripts, with spaces and punctuation', (
         'Rank #',
         'Is this person close?',
         'Note / remarks',
+        '世代 / generation',
+      ]),
+    );
+    expect(
+      parseCsvRecord(
+        [...egoListRows(network, namesCodebook, options, () => undefined)].join(
+          '',
+        ),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        "Groupe d'âge",
+        'Taille du réseau, "totale"_très petite',
+        'Taille du réseau, "totale"_grande',
       ]),
     );
     expect(csv).toContain('"Eye colour, ""natural""_light blue"');

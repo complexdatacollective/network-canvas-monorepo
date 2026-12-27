@@ -1,25 +1,28 @@
 import { act, cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { assetBlockInsertion } from '../richText/assetBlockNode';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
+import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
-import { logicBlockInsertion } from '../richText/logicBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   press,
   renderSections,
   text,
 } from './sectionEditor';
+import { menuOffers } from './toolbarMenus';
 
 /**
  * Josh's ruling of 2 December 2026: the toolbar offers only what can be done
@@ -29,9 +32,9 @@ import {
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const FORM = doc(
   paragraph(text('Intro')),
@@ -57,7 +60,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const render = () =>
   renderSections({
     value: FORM,
-    versions: { onActivate: () => undefined },
+    versions: OPENS_NOTHING,
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,
@@ -123,6 +126,8 @@ const CARETS: readonly Readonly<{
   where: string;
   caret: Caret;
   expected: Expected;
+  /** Whether a pasted field arrives as one; as `expected.field` if absent. */
+  pastedField?: boolean;
 }>[] = [
   {
     where: 'inside a paragraph',
@@ -152,7 +157,7 @@ const CARETS: readonly Readonly<{
   {
     where: 'inside a list item',
     caret: caretIn('One', 1),
-    // A list item holds no field or logic block. Its first line becomes a
+    // A list item holds no field or conditional section. Its first line becomes a
     // heading once it is lifted out of the list.
     expected: {
       field: false,
@@ -166,29 +171,35 @@ const CARETS: readonly Readonly<{
   {
     where: 'in a field’s question',
     caret: caretIn('How old?', 3),
+    // A block goes below the field; what is pasted goes in at the caret, so
+    // it arrives as words.
     expected: {
-      field: false,
-      logic: false,
-      rule: false,
-      file: false,
+      field: true,
+      logic: true,
+      rule: true,
+      file: true,
       bullet: false,
       textStyle: false,
     },
+    pastedField: false,
   },
   {
     where: 'in a field’s hint',
     caret: caretIn('In years', 2),
+    // A block goes below the field; what is pasted goes in at the caret, so
+    // it arrives as words.
     expected: {
-      field: false,
-      logic: false,
-      rule: false,
-      file: false,
+      field: true,
+      logic: true,
+      rule: true,
+      file: true,
       bullet: false,
       textStyle: false,
     },
+    pastedField: false,
   },
   {
-    where: 'in a branch of a logic block',
+    where: 'in a case of a conditional section',
     caret: caretIn('Shown', 2),
     expected: {
       field: true,
@@ -237,7 +248,7 @@ const nodesOf = (content: JSONContent): JSONContent[] => [
   ...(content.content ?? []).flatMap(nodesOf),
 ];
 
-/** The field `f1` and the logic block, as they are now. */
+/** The field `f1` and the conditional section, as they are now. */
 const originals = (editor: Editor) => {
   const nodes = nodesOf(json(editor));
   return {
@@ -270,7 +281,7 @@ const fieldBlockCount = (editor: Editor) =>
 describe('what can be put in or changed at the caret', () => {
   it.each(CARETS)(
     'gives one answer from the toolbar, the command, the key and paste $where',
-    async ({ caret, expected }) => {
+    async ({ caret, expected, pastedField = expected.field }) => {
       const view = render();
       const editor = await view.editor();
       const reset = () => {
@@ -282,6 +293,7 @@ describe('what can be put in or changed at the caret', () => {
       reset();
 
       // The toolbar, and the command each control runs.
+      const user = userEvent.setup();
       const can = editor.can();
       const answers = {
         field: [
@@ -291,12 +303,23 @@ describe('what can be put in or changed at the caret', () => {
           ),
         ],
         logic: [
-          view.insert().canInsertLogicBlocks,
-          can.command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
+          view.insert().canInsertConditionalSections,
+          can.command(
+            conditionalSectionInsertion(null, [{ key: 'a', meta: null }]),
+          ),
         ],
-        rule: [enabled('Thematic break'), can.setHorizontalRule()],
-        file: [enabled('Insert image'), can.command(assetBlockInsertion('x'))],
-        bullet: [enabled('Bullet list'), can.toggleBulletList()],
+        rule: [
+          await menuOffers(user, 'Insert', /^Horizontal line/),
+          can.setHorizontalRule(),
+        ],
+        file: [
+          await menuOffers(user, 'Insert', /^Image/),
+          can.command(assetBlockInsertion('x')),
+        ],
+        bullet: [
+          await menuOffers(user, 'List', /^Bullet list/),
+          can.toggleBulletList(),
+        ],
         textStyle: [
           enabled(/^Text style:/),
           can.setParagraph() || can.setHeading({ level: 2 }),
@@ -321,8 +344,8 @@ describe('what can be put in or changed at the caret', () => {
       press(editor, '8', { mod: true, shift: true });
       expect(editor.state.doc.eq(before)).toBe(!expected.bullet);
 
-      // A rule and a file go in only where their buttons are available, and
-      // neither splits a field.
+      // A rule and a file go in only where their menu items are available,
+      // and neither splits a field.
       reset();
       act(() => {
         editor.commands.setHorizontalRule();
@@ -344,7 +367,7 @@ describe('what can be put in or changed at the caret', () => {
       const html = copiedField(editor);
       const pastedFields = fieldBlockCount(editor);
       paste(editor, html);
-      expect(fieldBlockCount(editor) > pastedFields).toBe(expected.field);
+      expect(fieldBlockCount(editor) > pastedFields).toBe(pastedField);
       // In the field's own question or hint, its words join that line.
       expect(originals(editor).field).toHaveLength(1);
       expect(originals(editor).splitHalves).toEqual([]);
@@ -352,7 +375,7 @@ describe('what can be put in or changed at the caret', () => {
     },
   );
 
-  it('puts a field in at the caret: in place of an empty line, before a line whose start it is at, after a selected block, and splitting a line it is inside', async () => {
+  it('puts a field in below the caret’s line, which stays whole: in place of an empty line, and after a selected block', async () => {
     const view = render();
     const editor = await view.editor();
     const insertAt = (caret: Caret) => {
@@ -382,19 +405,14 @@ describe('what can be put in or changed at the caret', () => {
       'field n',
       'field f1',
     ]);
-    expect(insertAt(caretIn('Intro', 0))).toEqual([
-      'field n',
-      'paragraph Intro',
-      'paragraph',
-      'field f1',
-    ]);
-    expect(insertAt(caretIn('Intro', 2))).toEqual([
-      'paragraph In',
-      'field n',
-      'paragraph tro',
-      'paragraph',
-      'field f1',
-    ]);
+    for (const offset of [0, 2]) {
+      expect(insertAt(caretIn('Intro', offset))).toEqual([
+        'paragraph Intro',
+        'field n',
+        'paragraph',
+        'field f1',
+      ]);
+    }
     // Ending the text, it brings a line to type in below it.
     expect(insertAt(selected('fieldBlock'))).toEqual([
       'paragraph Intro',
@@ -405,15 +423,16 @@ describe('what can be put in or changed at the caret', () => {
     ]);
   });
 
-  it('makes a rule from typed `---` only where the Thematic break button is available', async () => {
+  it('makes a rule from typed `---` only where one can stand in place of the line', async () => {
     const view = render();
     const editor = await view.editor();
-    const typeRule = (start: JSONContent, caret: Caret) => {
+    const user = userEvent.setup();
+    const typeRule = async (start: JSONContent, caret: Caret) => {
       act(() => {
         editor.commands.setContent(start);
       });
       caret(editor);
-      const available = enabled('Thematic break');
+      const available = await menuOffers(user, 'Insert', /^Horizontal line/);
       for (const character of '---') {
         act(() => {
           const { from, to } = editor.state.selection;
@@ -458,11 +477,14 @@ describe('what can be put in or changed at the caret', () => {
 
     // An empty paragraph: the line becomes the rule.
     expect(
-      typeRule(doc(paragraph(text('Intro')), paragraph()), emptyLineAt(1)),
+      await typeRule(
+        doc(paragraph(text('Intro')), paragraph()),
+        emptyLineAt(1),
+      ),
     ).toEqual({ available: true, made: true });
     // The first line of a list item must be a paragraph.
     expect(
-      typeRule(
+      await typeRule(
         doc({
           type: 'bulletList',
           content: [{ type: 'listItem', content: [paragraph()] }],
@@ -470,9 +492,11 @@ describe('what can be put in or changed at the caret', () => {
         emptyLineAt(0),
       ),
     ).toEqual({ available: false, made: false });
-    // A field's empty question.
+    // A field's empty question: Horizontal line in the Insert menu puts a rule
+    // below the field, but typing puts one in place of the line, which a field
+    // cannot hold.
     expect(
-      typeRule(doc(paragraph(text('Intro')), field('f1', 'age')), (e) => {
+      await typeRule(doc(paragraph(text('Intro')), field('f1', 'age')), (e) => {
         let at = 0;
         e.state.doc.descendants((node, position) => {
           if (node.type.name === 'fieldLabel') at = position + 1;
@@ -481,7 +505,7 @@ describe('what can be put in or changed at the caret', () => {
           e.commands.setTextSelection(at);
         });
       }),
-    ).toEqual({ available: false, made: false });
+    ).toEqual({ available: true, made: false });
   });
 
   it('puts a file or an emoji below a selected field, and never in place of it', async () => {
@@ -495,7 +519,7 @@ describe('what can be put in or changed at the caret', () => {
     expect(types.slice(3, 6)).toEqual([
       'fieldBlock',
       'assetBlock',
-      'logicBlock',
+      'conditionalSection',
     ]);
 
     act(() => {
@@ -593,7 +617,7 @@ describe('what can be put in or changed at the caret', () => {
     ]);
   });
 
-  it('names Mod-Shift-F among the keys only where a field can go in at the caret', async () => {
+  it('names Mod-Shift-F among the keys only where it adds a field', async () => {
     const view = render();
     const editor = await view.editor();
     const named = () =>
@@ -607,29 +631,26 @@ describe('what can be put in or changed at the caret', () => {
         )?.textContent ?? '',
       );
 
-    caretIn('Intro', 2)(editor);
-    expect({ named: named(), described: described() }).toEqual({
-      named: true,
-      described: true,
-    });
-    for (const caret of [
-      caretIn('How old?', 3),
-      caretIn('In years', 2),
-      caretIn('One', 1),
-    ]) {
+    // From a field's question or hint, the new field goes below that field.
+    for (const [caret, adds] of [
+      [caretIn('Intro', 2), true],
+      [caretIn('How old?', 3), true],
+      [caretIn('In years', 2), true],
+      [caretIn('One', 1), false],
+    ] as const) {
       caret(editor);
       expect({ named: named(), described: described() }).toEqual({
-        named: false,
-        described: false,
+        named: adds,
+        described: adds,
       });
     }
   });
 
-  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a logic block', async () => {
-    const listInBranch = doc(
-      logic(
+  it('lifts a line out of a list, and makes a heading a paragraph, without taking it out of a conditional section', async () => {
+    const listInCase = doc(
+      conditionalSection(
         { kind: 'conditions' },
-        branch('if', {
+        sectionCase('if', {
           type: 'bulletList',
           content: [{ type: 'listItem', content: [paragraph(text('One'))] }],
         }),
@@ -637,7 +658,7 @@ describe('what can be put in or changed at the caret', () => {
       paragraph(text('End')),
     );
     const view = renderSections({
-      value: listInBranch,
+      value: listInCase,
       toolbarOptions: { headings: true, lists: true },
     });
     const editor = await view.editor();
@@ -653,7 +674,7 @@ describe('what can be put in or changed at the caret', () => {
     };
     expect(json(editor)).toEqual(
       doc(
-        logic({ kind: 'conditions' }, branch('if', heading)),
+        conditionalSection({ kind: 'conditions' }, sectionCase('if', heading)),
         paragraph(text('End')),
       ),
     );
@@ -661,6 +682,6 @@ describe('what can be put in or changed at the caret', () => {
     act(() => {
       editor.chain().focus().toggleBulletList().run();
     });
-    expect(json(editor)).toEqual(listInBranch);
+    expect(json(editor)).toEqual(listInCase);
   });
 });

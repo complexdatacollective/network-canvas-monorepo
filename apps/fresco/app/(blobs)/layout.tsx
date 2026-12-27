@@ -31,7 +31,7 @@ export default function Layout({ children }: PropsWithChildren) {
               className="h-auto w-xs max-w-full"
             />
           </Link>
-          <FrescoLocaleSwitcher variant="default" color="default" size="md" />
+          <FrescoLocaleSwitcher variant="default" color="default" size="sm" />
         </header>
         <main className="flex min-w-0 items-center justify-center">
           {children}

@@ -32,9 +32,6 @@ import {
   UnorderedList,
 } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import InterfacePicture, {
-  type InterfacePictureProps,
-} from '@codaco/interface-images/InterfacePicture';
 import {
   type SidebarFolder,
   type SidebarPage,
@@ -297,17 +294,6 @@ const createMarkdownComponents = (docSlug?: string) => ({
     <ResponsiveSvgPreview {...props} />
   ),
   coordinateclassificationexample: () => <CoordinateClassificationExample />,
-  // Generated interface screenshots from @codaco/interface-images, e.g.
-  // <interfacepicture type="Sociogram" ratio="16:9" alt="..." />
-  interfacepicture: (props: InterfacePictureProps) => (
-    <div className="my-10 w-full px-8">
-      <InterfacePicture
-        sizes="(min-width: 56rem) 48rem, 100vw"
-        {...props}
-        className="w-full rounded"
-      />
-    </div>
-  ),
   figure: (props: { children: ReactNode }) => (
     <figure
       {...props}

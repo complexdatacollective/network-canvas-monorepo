@@ -62,4 +62,15 @@ describe('buildConnectivityIndex', () => {
     expect(index.edgesOf('c').map((each) => each.type)).toEqual([LIKES]);
     expect(index.edgesOf('nobody')).toEqual([]);
   });
+
+  it('gives the type of a node in the network', () => {
+    expect(index.typeOf('p')).toBe(PLACE);
+    expect(index.typeOf('nobody')).toBeUndefined();
+  });
+
+  it('is built once for each pair of lists', () => {
+    expect(buildConnectivityIndex(nodes, edges)).toBe(index);
+    expect(buildConnectivityIndex([...nodes], edges)).not.toBe(index);
+    expect(buildConnectivityIndex(nodes, [...edges])).not.toBe(index);
+  });
 });

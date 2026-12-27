@@ -8,7 +8,7 @@ import type { VariableType } from '@codaco/protocol-validation';
 
 import {
   ANOTHER_FIELD,
-  dynamicPill,
+  attributePill,
   useAttributeGroups,
 } from '../testing/attributePickerGroups.ts';
 import type { VariableNameScope } from './variableNameRules.ts';
@@ -147,7 +147,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Chooses one codebook attribute and, where the caller allows it, creates the one that is missing. The field is a select box that shows the chosen attribute as its pill. Opening it shows a list anchored to it, with a search box that is focused automatically and matches attribute names loosely, so "mrd" finds "married". Attributes that cannot be used here are listed under "Not available here", dimmed; choosing one shows why instead of choosing it. When the caller passes `onCreateOption`, typing a name that no attribute has offers to create it as the first row of the list.',
+          'Chooses one codebook attribute and, where the caller allows it, creates the one that is missing. The field is a select box that shows the chosen attribute as its pill. Opening it shows a list anchored to it, with a search box that is focused automatically and matches attribute names loosely, so "mrd" finds "married". Attributes that cannot be used here are dimmed in their place among the others; choosing one shows why instead of choosing it. When the caller passes `onCreateOption`, typing a name that no attribute has offers to create it as the first row of the list.',
       },
     },
   },
@@ -202,18 +202,15 @@ export const Selected: Story = {
 };
 
 /**
- * Open with nothing typed: the attributes that can be chosen first, the chosen
- * one ticked, then the ones that cannot be used here.
+ * Open with nothing typed: every attribute by name, the chosen one ticked and
+ * the ones that cannot be used here dimmed.
  */
 export const Open: Story = {
   args: { initialValue: 'close_friend' },
   play: async ({ canvasElement }) => {
     await openPopup(canvasElement);
     await expect(
-      await screen.findByText('Not available here'),
-    ).toBeInTheDocument();
-    await expect(
-      screen.getByRole('option', { name: 'sees_weekly' }),
+      await screen.findByRole('option', { name: 'sees_weekly' }),
     ).toHaveAttribute('aria-disabled', 'true');
   },
 };
@@ -458,7 +455,7 @@ function GroupedHarness() {
         label={FIELD_LABEL}
         component={VariablePickerField}
         groups={groups}
-        optionPill={dynamicPill}
+        optionPill={attributePill}
         value={value}
         onChange={setValue}
       />
@@ -468,8 +465,7 @@ function GroupedHarness() {
 
 /**
  * Attributes under headings, in the order that every attribute list uses.
- * One that cannot be used here stays in its group, dimmed, with the reason
- * always shown beneath it.
+ * Those that cannot be used here are dimmed in their place.
  */
 export const Groups: Story = {
   render: () => <GroupedHarness />,
@@ -487,39 +483,36 @@ export const Groups: Story = {
       within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
     ).toBeVisible();
 
-    // An attribute that cannot be used stays in its own group, with its
-    // reason shown and read as its description, before anything is chosen.
     const firstName = within(listbox).getByRole('option', {
-      name: 'first_name',
+      name: /^first_name/,
     });
     await expect(firstName.closest('[data-attribute-group]')).toHaveAttribute(
       'data-attribute-group',
       'ego',
     );
     await expect(firstName).toHaveAttribute('aria-disabled', 'true');
-    await expect(within(firstName).getByText(ANOTHER_FIELD)).toBeVisible();
-    await expect(firstName).toHaveAccessibleDescription(
-      expect.stringContaining(ANOTHER_FIELD),
-    );
-    // No "Not available here" heading: nothing was moved out of its group.
-    await expect(screen.queryByText('Not available here')).toBeNull();
 
-    // Choosing it selects nothing.
+    // Choosing it shows the reason and selects nothing.
     firstName.scrollIntoView({ block: 'nearest' });
     await userEvent.click(firstName);
+    await expect(
+      await within(firstName).findByText(ANOTHER_FIELD),
+    ).toBeVisible();
     await expect(await trigger(canvasElement)).toHaveTextContent(
       'Select an attribute',
     );
 
-    // A dynamic attribute of the node's type is listed with the node's
-    // attributes, and its row shows its name.
+    // A dynamic attribute of the node's type is listed among the
+    // node's attributes, in the colour of its own type, with the border of one.
     const nickname = within(listbox).getByRole('option', { name: 'Nickname' });
     await expect(nickname.closest('[data-attribute-group]')).toHaveAttribute(
       'data-attribute-group',
       'node',
     );
     await expect(
-      nickname.querySelector('data[data-attribute-type="dynamic"]'),
+      nickname.querySelector(
+        'data[data-attribute-type="text"][data-attribute-dynamic]',
+      ),
     ).not.toBeNull();
   },
 };

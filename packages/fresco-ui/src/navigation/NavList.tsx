@@ -59,7 +59,7 @@ import { cx } from '../utils/cva';
  * every `ul`, and Safari drops list semantics from an unstyled list. Without it
  * VoiceOver announces neither a group's name nor its count — which is the whole
  * mechanism the grouping above relies on. Same reason, same fix as fresco-ui's
- * `ArrayField` and Architect's `Timeline`.
+ * `ArrayField`.
  */
 const LIST_CLASSES = 'flex list-none flex-col gap-1';
 

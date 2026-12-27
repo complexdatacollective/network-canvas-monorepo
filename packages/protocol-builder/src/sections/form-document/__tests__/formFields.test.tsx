@@ -4,35 +4,36 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import type { StageCheck } from '../../../form/stageCheck/stageCheckStore.ts';
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
-import {
-  attributeField,
-  chooseAttributeById,
-} from '../../../testing/attributePicker.ts';
 import {
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   giveAgeAControl,
+  attributeList,
+  attributePillOf,
   attributeRow,
   blockFor,
   caretAtEndOfFirstParagraph,
   caretInQuestion,
   chooseIn,
+  chooseInSettings,
+  closeFieldSettings,
   deleteButtonOf,
   editIn,
   formEditor,
   newFieldPicker,
-  openFieldSettings,
+  openAttributeList,
   selectField,
+  settingsButtonOf,
 } from './formDocumentTesting.ts';
 
 const RELATIONSHIP = fixtureVariableId(
@@ -184,12 +185,7 @@ describe('a field that leaves the form and comes back', () => {
     await editIn(harness, /español/);
 
     await newFieldPicker(harness);
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await closeFieldSettings(harness);
     const editor = await formEditor();
     expect(editor.querySelector('[data-field-id]')).toBeNull();
 
@@ -272,7 +268,7 @@ describe('a field that leaves the form and comes back', () => {
     await selectField(opened.harness, spanish, UNFINISHED_FIELD);
     await opened.harness.user.click(
       await within(blockFor(spanish, UNFINISHED_FIELD)).findByRole('button', {
-        name: 'Choose an attribute',
+        name: 'Field settings',
       }),
     );
     await opened.harness.user.click(await attributeRow('age'));
@@ -352,15 +348,16 @@ describe('a field that leaves the form and comes back', () => {
     await editIn(harness, /español/);
     const spanish = await formEditor();
 
-    await openFieldSettings(harness, spanish, RELATIONSHIP_FIELD);
-    await chooseAttributeById(
-      harness.user,
-      attributeField(
-        'Attribute',
-        await screen.findByRole('group', { name: 'Field settings' }),
-      ),
-      AGE,
+    const picker = await openAttributeList(
+      harness,
+      spanish,
+      RELATIONSHIP_FIELD,
     );
+    const row = picker.querySelector<HTMLElement>(
+      `[role="option"][data-attribute-id="${AGE}"]`,
+    );
+    if (row === null) throw new Error('The list does not offer age.');
+    await harness.user.click(row);
 
     await waitFor(() =>
       expect(blockAttributesOf(spanish, AGE_FIELD)).toMatchObject({
@@ -402,13 +399,7 @@ describe('a field that is being put in', () => {
       screen.queryByText('Choose an attribute for this field.'),
     ).toBeNull();
 
-    const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
-    await harness.user.click(await attributeRow('name'));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    const fieldId = await chooseIn(harness, picker, NAME);
     const editor = await formEditor();
     expect(blockFor(editor, fieldId)).toBeTruthy();
     expect(screen.queryByText('Type the question of each field.')).toBeNull();
@@ -465,13 +456,7 @@ describe('a field that is being put in', () => {
   it('is refused by a save, which selects it', async () => {
     const { harness } = await openForm();
     const picker = await newFieldPicker(harness);
-    const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
-    await harness.user.click(await attributeRow('name'));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    const fieldId = await chooseIn(harness, picker, NAME);
 
     expect(await harness.submit()).toBeNull();
 
@@ -719,7 +704,7 @@ describe('a field whose attribute was deleted from the codebook', () => {
     ).not.toBeNull();
   });
 
-  it('opens the attribute list when it is selected, and takes the attribute chosen there', async () => {
+  it('opens its settings, on the attribute list, with Enter, and takes the attribute chosen there', async () => {
     const { harness, editor } = await openForm(form);
 
     await caretInQuestion(harness, editor, MISSING_FIELD);
@@ -729,17 +714,8 @@ describe('a field whose attribute was deleted from the codebook', () => {
     );
     await harness.user.keyboard('{Enter}');
 
-    const picker = await screen.findByRole('group', {
-      name: 'Choose an attribute',
-    });
-    await harness.user.click(
-      within(picker).getByRole('option', { name: /^age/ }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await chooseInSettings(harness, await attributeList(), AGE);
+    await closeFieldSettings(harness);
 
     const saved = savedFormOf(await harness.submit());
     expect(saved?.fields[1]).toEqual({
@@ -749,7 +725,7 @@ describe('a field whose attribute was deleted from the codebook', () => {
     });
   });
 
-  it('stays when its attribute list is dismissed', async () => {
+  it('stays when its settings are dismissed', async () => {
     const { harness, editor } = await openForm({
       ...form,
       fields: [
@@ -758,21 +734,15 @@ describe('a field whose attribute was deleted from the codebook', () => {
       ],
     });
 
-    // Selected, the field shows its actions row, whose pill says what its
-    // attribute was.
+    // Selected, the field shows its tab, which says that its attribute was
+    // deleted.
     await selectField(harness, editor, MISSING_FIELD);
-    await harness.user.click(
-      await within(blockFor(editor, MISSING_FIELD)).findByRole('button', {
-        name: /Deleted attribute/,
-      }),
+    expect(await attributePillOf(editor, MISSING_FIELD)).toHaveTextContent(
+      'Deleted attribute',
     );
-    await screen.findByRole('group', { name: 'Choose an attribute' });
-    await harness.user.keyboard('{Escape}');
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose an attribute' }),
-      ).toBeNull(),
-    );
+    await harness.user.click(await settingsButtonOf(editor, MISSING_FIELD));
+    await attributeList();
+    await closeFieldSettings(harness);
 
     expect(blockFor(editor, MISSING_FIELD)).toBeTruthy();
   });

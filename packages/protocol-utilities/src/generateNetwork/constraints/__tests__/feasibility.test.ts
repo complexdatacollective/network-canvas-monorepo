@@ -3666,7 +3666,7 @@ describe('email addresses and text patterns', () => {
   const blankAnswerStage = {
     id: 'stage-blank',
     type: 'NameGenerator',
-    label: { en: 'Name generator' },
+    label: 'Name generator',
     subject: { entity: 'node', types: ['person'] },
     form: {
       title: { en: 'Add' },
@@ -4010,7 +4010,7 @@ describe('email addresses and text patterns', () => {
       const stage = {
         id: 'stage-email',
         type: 'NameGenerator',
-        label: { en: 'Name generator' },
+        label: 'Name generator',
         subject: { entity: 'node', types: ['person'] },
         form: {
           title: { en: 'Add' },

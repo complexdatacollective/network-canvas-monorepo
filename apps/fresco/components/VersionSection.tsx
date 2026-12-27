@@ -242,7 +242,7 @@ export default async function VersionSection() {
           </article>
           <div className="text-end">
             <a href={releaseUrl} target="_blank">
-              <Button color="info">
+              <Button size="sm" color="info">
                 {intl.formatMessage(messages.viewFullReleaseNotes)}
               </Button>
             </a>

@@ -1,24 +1,103 @@
 import { z } from 'zod';
 
+import { isRecord } from '@codaco/shared-consts';
+
+import {
+  CONTEXTUAL_ATTRIBUTE_KEYS,
+  type ContextualAttribute,
+  contextualAttributeDefinition,
+  type InterviewContextualAttribute,
+} from '../contextual-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
 /**
- * The magic sort property meaning "the order the entities were nominated in"
- * rather than any attribute. Legal in every prompt-level sort rule and in the
- * roster's stage-level sort order, so it is never a codebook reference.
+ * The property by which schema 8 sorted nodes in the order in which they were
+ * added. In schema 9 that order is "Existing order", so a rule
+ * that names this property is refused. A property is otherwise any string, and
+ * this one would be accepted as a deleted attribute.
  */
-export const NOMINATION_ORDER_SORT_KEY = '*';
+const REPLACED_SORT_KEY = '*';
 
-/**
- * The magic sort property meaning "the node's type" rather than any
- * attribute, legal in a sort order over several node types. Codebook
- * variable ids are UUIDs, so it can never name a variable.
- */
-export const NODE_TYPE_SORT_KEY = '@type';
+const REPLACED_SORT_KEY_MESSAGE =
+  'A sort rule cannot use "*". To sort by the order in which the nodes were added, or by the order of the rows in a data file, use "Existing order".';
 
 const SortDirectionSchema = z.enum(['asc', 'desc']);
+
+/**
+ * A sort rule by the result of a function: a use of one that the stage
+ * declares, named by its id, as in a filter rule. It names no node type,
+ * because it applies to every node, and gives only a direction, because no
+ * function returns an option. Which functions can be used is not decided here
+ * (`sortSiteAllowsFunction`).
+ */
+const FunctionSortRuleSchema = z.strictObject({
+  id: protocolObjectId('sortRule'),
+  /** The id of a use of a function of the stage (its `functions`). */
+  function: z.uuid(),
+  direction: SortDirectionSchema,
+});
+
+/** The contextual attributes by which a rule gives a direction. */
+type DirectedContextualAttribute = Exclude<
+  ContextualAttribute,
+  InterviewContextualAttribute | 'nodeType'
+>;
+
+/**
+ * A sort rule by the number that Network Canvas gives each item: its Node number
+ * or its Existing order. It applies to every node, so it names no node type.
+ * Which of them can be used is not decided here (`contextualSortRefusal`).
+ */
+const ContextualSortRuleSchema = z.strictObject({
+  id: protocolObjectId('sortRule'),
+  contextual: z.enum(
+    CONTEXTUAL_ATTRIBUTE_KEYS.filter(
+      (attribute): attribute is DirectedContextualAttribute =>
+        contextualAttributeDefinition(attribute).about === 'node' &&
+        attribute !== 'nodeType',
+    ),
+  ),
+  direction: SortDirectionSchema,
+});
+
+/** A sort rule by the node type: the node types in the order of the rule. */
+const ContextualNodeTypeSortRuleSchema = z.strictObject({
+  id: protocolObjectId('sortRule'),
+  contextual: z.literal('nodeType'),
+  order: z.array(entityTypeReference({ entity: 'node' })),
+});
+
+const ONE_NODE_TYPE_MESSAGE =
+  'Only a stage that shows several node types can sort by node type.';
+
+/** Why no list can be sorted by the contextual attribute that `rule` names. */
+const refusedContextualRule = (
+  rule: Readonly<Record<string, unknown>>,
+  severalNodeTypes: boolean,
+): string | undefined => {
+  const attribute = CONTEXTUAL_ATTRIBUTE_KEYS.find(
+    (key) => key === rule.contextual,
+  );
+  if (attribute === undefined) return undefined;
+  const { about, description } = contextualAttributeDefinition(attribute);
+  if (about === 'interview') {
+    return `A sort rule cannot use ${description}, because it is the same for everything that is sorted.`;
+  }
+  return attribute === 'nodeType' && !severalNodeTypes
+    ? ONE_NODE_TYPE_MESSAGE
+    : undefined;
+};
+
+/** The problem of a sort rule that has none of the shapes that are allowed. */
+const sortRuleError =
+  (message: string, { severalNodeTypes = false } = {}) =>
+  ({ input }: { input?: unknown }): string => {
+    if (!isRecord(input)) return message;
+    if (input.property === REPLACED_SORT_KEY) return REPLACED_SORT_KEY_MESSAGE;
+    return refusedContextualRule(input, severalNodeTypes) ?? message;
+  };
 
 /**
  * The option values of a categorical or ordinal attribute, in the order a
@@ -27,7 +106,8 @@ const SortDirectionSchema = z.enum(['asc', 'desc']);
 const SortValueOrderSchema = z.array(z.union([z.string(), z.number()]));
 
 /**
- * A sort key. Tagged as an entity-attribute reference so that a variable used
+ * A sort key: an attribute or a dynamic attribute, whose ids are unique across
+ * the codebook. Tagged as an entity-attribute reference so that a variable used
  * ONLY as a sort key is still discoverable as "in use" — before this tag the
  * sort key was the one variable path Architect had to collect by hand, in a
  * second key format its own usage display could not parse, which is how a
@@ -42,13 +122,13 @@ const SortValueOrderSchema = z.array(z.union([z.string(), z.number()]));
 const stageSubjectSortProperty = entityAttributeReference({
   subject: 'stageSubject',
   existence: 'unchecked',
-  ignoreValues: [NOMINATION_ORDER_SORT_KEY],
+  dynamicAttributes: true,
 });
 
 /**
- * A sort rule over the nodes of one type: by an attribute (or the order of
- * nomination) in a direction, or by an attribute's values in an order the
- * researcher chose.
+ * A sort rule over the nodes of one type: by an attribute, a dynamic attribute
+ * a function or a contextual attribute in a direction, or by the values of an attribute or a dynamic
+ * attribute in an order the researcher chose.
  */
 export const SortRuleSchema = z.union(
   [
@@ -62,10 +142,13 @@ export const SortRuleSchema = z.union(
       property: stageSubjectSortProperty,
       order: SortValueOrderSchema,
     }),
+    FunctionSortRuleSchema,
+    ContextualSortRuleSchema,
   ],
   {
-    error:
-      'A sort rule must name an attribute, and give either a direction ("asc" or "desc") or an order of values.',
+    error: sortRuleError(
+      'A sort rule must name an attribute or a dynamic attribute, and give either a direction ("asc" or "desc") or an order of values. A sort rule by a function, by the node number or by the existing order gives only a direction.',
+    ),
   },
 );
 
@@ -73,18 +156,31 @@ export type SortRule = z.infer<typeof SortRuleSchema>;
 
 type SortOrderIssue = { path: (string | number)[]; message: string };
 
+/** Any sort rule, as the checks that every sort order shares read it. */
+type AnySortRule = Readonly<{
+  id: string;
+  property?: string;
+  contextual?: ContextualAttribute;
+  order?: readonly (string | number)[];
+}>;
+
+/** Each rule that names the property that "Existing order" replaced. */
+const replacedSortKeys = (rules: readonly AnySortRule[]): SortOrderIssue[] =>
+  rules.flatMap((rule, index) =>
+    rule.property === REPLACED_SORT_KEY
+      ? [{ path: [index, 'property'], message: REPLACED_SORT_KEY_MESSAGE }]
+      : [],
+  );
+
 // A node type rule's repeated types are reported with the types' names, by
 // `findNodeTypeSortingProblems`.
 const duplicateOrderValues = (
-  rules: readonly (
-    | { property: string; order: readonly (string | number)[] }
-    | { property: string }
-  )[],
+  rules: readonly AnySortRule[],
 ): SortOrderIssue[] =>
-  rules.flatMap((rule, ruleIndex) => {
-    if (!('order' in rule) || rule.property === NODE_TYPE_SORT_KEY) return [];
+  rules.flatMap(({ contextual, order }, ruleIndex) => {
+    if (order === undefined || contextual !== undefined) return [];
     const seen = new Set<string>();
-    return rule.order.flatMap((value, index): SortOrderIssue[] => {
+    return order.flatMap((value, index): SortOrderIssue[] => {
       const key = String(value);
       const repeated = seen.has(key);
       seen.add(key);
@@ -108,16 +204,10 @@ const addIssues = (issues: SortOrderIssue[], ctx: z.RefinementCtx) => {
 export const SortOrderSchema = z
   .array(SortRuleSchema)
   .superRefine((rules, ctx) => {
-    addIssues(duplicateOrderValues(rules), ctx);
-    rules.forEach((rule, index) => {
-      if (rule.property !== NODE_TYPE_SORT_KEY) return;
-      ctx.addIssue({
-        code: 'custom' as const,
-        path: [index, 'property'],
-        message:
-          'Only a stage that shows several node types can sort by node type.',
-      });
-    });
+    addIssues(
+      [...replacedSortKeys(rules), ...duplicateOrderValues(rules)],
+      ctx,
+    );
   });
 
 export type SortOrder = z.infer<typeof SortOrderSchema>;
@@ -125,16 +215,16 @@ export type SortOrder = z.infer<typeof SortOrderSchema>;
 const typedSortProperty = entityAttributeReference({
   subject: { sibling: 'type', entity: 'node' },
   existence: 'unchecked',
-  ignoreValues: [NOMINATION_ORDER_SORT_KEY, NODE_TYPE_SORT_KEY],
+  dynamicAttributes: true,
 });
 
 const sortRuleNodeType = entityTypeReference({ entity: 'node' });
 
 /**
  * A sort rule on a stage that shows several node types. A rule about an
- * attribute names the node type the attribute belongs to, and gives an order
- * only to nodes of that type. Nomination order and node type order apply to
- * every node, so those rules name no type.
+ * attribute or a dynamic attribute names the node type that it belongs to, and
+ * gives an order only to nodes of that type. A function and a contextual
+ * attribute apply to every node, so those rules name no type.
  */
 export const NodeTypeSortRuleSchema = z.union(
   [
@@ -150,43 +240,30 @@ export const NodeTypeSortRuleSchema = z.union(
       property: typedSortProperty,
       order: SortValueOrderSchema,
     }),
-    z.strictObject({
-      id: protocolObjectId('sortRule'),
-      property: z.literal(NOMINATION_ORDER_SORT_KEY),
-      direction: SortDirectionSchema,
-    }),
-    z.strictObject({
-      id: protocolObjectId('sortRule'),
-      property: z.literal(NODE_TYPE_SORT_KEY),
-      order: z.array(entityTypeReference({ entity: 'node' })),
-    }),
+    FunctionSortRuleSchema,
+    ContextualSortRuleSchema,
+    ContextualNodeTypeSortRuleSchema,
   ],
   {
-    error:
-      'A sort rule must name a node type and one of its attributes, and give either a direction ("asc" or "desc") or an order of values. A sort rule by nomination order names no node type and gives a direction. A sort rule by node type names no node type and gives an order of node types.',
+    error: sortRuleError(
+      'A sort rule must name a node type and one of its attributes or dynamic attributes, and give either a direction ("asc" or "desc") or an order of values. A sort rule by a function, by the node number or by the existing order names no node type and gives a direction. A sort rule by node type names no node type and gives an order of node types.',
+      { severalNodeTypes: true },
+    ),
   },
 );
 
 export type NodeTypeSortRule = z.infer<typeof NodeTypeSortRuleSchema>;
 
-const isMagicSortKey = (property: string) =>
-  property === NOMINATION_ORDER_SORT_KEY || property === NODE_TYPE_SORT_KEY;
-
 export const NodeTypeSortOrderSchema = z
   .array(NodeTypeSortRuleSchema)
   .superRefine((rules, ctx) => {
-    addIssues(duplicateOrderValues(rules), ctx);
+    addIssues(
+      [...replacedSortKeys(rules), ...duplicateOrderValues(rules)],
+      ctx,
+    );
     let nodeTypeRules = 0;
     rules.forEach((rule, index) => {
-      if ('type' in rule && isMagicSortKey(rule.property)) {
-        ctx.addIssue({
-          code: 'custom' as const,
-          path: [index, 'type'],
-          message:
-            'A sort rule by nomination order or by node type applies to every node, so it cannot name a node type.',
-        });
-      }
-      if (rule.property !== NODE_TYPE_SORT_KEY) return;
+      if (!('contextual' in rule) || rule.contextual !== 'nodeType') return;
       nodeTypeRules += 1;
       if (nodeTypeRules > 1) {
         ctx.addIssue({
@@ -199,18 +276,38 @@ export const NodeTypeSortOrderSchema = z
   });
 
 /**
- * The sort order of a Name Generator Roster's items. Each sort key is an
- * attribute of the stage's node type that a column of the data file is
- * mapped to (`findColumnMappingProblems` checks that it is mapped), or the
- * nomination order.
+ * The sort order of a Name Generator Roster's items: the rows of its data file.
+ * Each rule sorts by an attribute of the stage's node type that a column of the
+ * data file is mapped to (`findColumnMappingProblems` checks that it is
+ * mapped), or by "Existing order", which is the order of the rows
+ * in the file. The reference marks a dynamic attribute as one, so that the
+ * check of sort rules can say why it is refused (`validateSortRules`).
  */
-export const RosterSortOrderSchema = z.array(
-  z.strictObject({
-    id: protocolObjectId('sortRule'),
-    property: entityAttributeReference({
-      subject: 'stageSubject',
-      ignoreValues: [NOMINATION_ORDER_SORT_KEY],
-    }),
-    direction: SortDirectionSchema,
-  }),
-);
+export const RosterSortOrderSchema = z
+  .array(
+    z.union(
+      [
+        z.strictObject({
+          id: protocolObjectId('sortRule'),
+          property: entityAttributeReference({
+            subject: 'stageSubject',
+            dynamicAttributes: true,
+          }),
+          direction: SortDirectionSchema,
+        }),
+        ContextualSortRuleSchema,
+      ],
+      {
+        error: sortRuleError(
+          'A sort rule of a roster must name either an attribute or "Existing order", and give a direction ("asc" or "desc").',
+        ),
+      },
+    ),
+  )
+  .superRefine((rules, ctx) => addIssues(replacedSortKeys(rules), ctx));
+
+/** A sort rule of any stage. */
+export type StageSortRule =
+  | SortRule
+  | NodeTypeSortRule
+  | z.infer<typeof RosterSortOrderSchema>[number];

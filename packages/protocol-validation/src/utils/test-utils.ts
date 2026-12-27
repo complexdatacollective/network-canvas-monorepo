@@ -129,7 +129,7 @@ export const createBaseProtocol = () => ({
     {
       id: testId('nameGenerator1'),
       type: 'NameGenerator',
-      label: localized('Generate Names'),
+      label: 'Generate Names',
       subject: {
         entity: 'node',
         types: ['person'],
@@ -154,7 +154,7 @@ export const createBaseProtocol = () => ({
     {
       id: testId('sociogram1'),
       type: 'Sociogram',
-      label: localized('Sociogram'),
+      label: 'Sociogram',
       subject: {
         entity: 'node',
         types: ['person'],

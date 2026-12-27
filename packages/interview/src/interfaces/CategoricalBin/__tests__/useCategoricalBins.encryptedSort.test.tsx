@@ -70,7 +70,7 @@ async function unlockedStore(nodes: NcNode[]) {
       {
         id: testId('categorical-bin'),
         type: 'CategoricalBin',
-        label: { en: 'Categorise' },
+        label: 'Categorise',
         subject: { entity: 'node', types: [NODE_TYPE] },
         prompts: [
           {

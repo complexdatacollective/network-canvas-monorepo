@@ -40,17 +40,22 @@ import {
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { planEdgeTypeDirection } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
+  ASSETS_SECTION,
+  STAGE_ORDER_SECTION,
+} from '@codaco/protocol-builder-core/sections/protocol-sections';
+import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
+  testOptionId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   InProcessHostClient,
   makeInProcessClient,
 } from '@codaco/protocol-builder/host/inProcess';
-import {
-  ASSETS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '@codaco/protocol-builder/host/protocolSections';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
 import { sectionsFromProtocol } from '@codaco/protocol-builder/testing/host/sectionsFromProtocol';
 import {
@@ -59,11 +64,6 @@ import {
   fixtureTypeId,
   fixtureVariableId,
 } from '@codaco/protocol-builder/testing/protocolFixture';
-import {
-  testOptionId,
-  testTypeId,
-  testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
 import {
   createProtocolObjectId,
   CurrentProtocolSchema,
@@ -221,7 +221,7 @@ async function importResource(
 
 const stageLabel = (store: ArchitectStore, stageId: string): string =>
   getProtocol(store.getState())?.stages.find((stage) => stage.id === stageId)
-    ?.label[FIXTURE_LANGUAGE] ?? '';
+    ?.label ?? '';
 
 const stageIds = (store: ArchitectStore): string[] =>
   (getProtocol(store.getState())?.stages ?? []).map((stage) => stage.id);
@@ -322,7 +322,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Renamed by the editor' },
+        label: 'Renamed by the editor',
       }),
       revision: held.revision,
     });
@@ -339,9 +339,9 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(revisions[0]?.event.sectionId).toBe(INFORMATION);
     expect(revisions[0]?.event.revision).toEqual(revision);
     const written = revisions[0]?.event.document;
-    expect(written && Redacted.value(written).label).toEqual({
-      [FIXTURE_LANGUAGE]: 'Renamed by the editor',
-    });
+    expect(written && Redacted.value(written).label).toBe(
+      'Renamed by the editor',
+    );
   });
 
   it('refuses a submit from an editor that never took the lock', async () => {
@@ -358,7 +358,7 @@ describe("Architect's in-process protocol-builder host", () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(before.document),
-          label: { [FIXTURE_LANGUAGE]: 'Renamed without the lock' },
+          label: 'Renamed without the lock',
         }),
         revision: before.revision,
       }),
@@ -403,7 +403,7 @@ describe("Architect's in-process protocol-builder host", () => {
               sortOrder: [
                 {
                   id: sortRule,
-                  property: '*',
+                  property: createProtocolObjectId(),
                   direction: 'sideways',
                 },
               ],
@@ -439,7 +439,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         ...withoutId,
-        label: { [FIXTURE_LANGUAGE]: 'A created stage' },
+        label: 'A created stage',
       }),
       position: 0,
     });
@@ -479,7 +479,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Before the drop' },
+        label: 'Before the drop',
       }),
       revision: held.revision,
     });
@@ -501,7 +501,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: EGO_FORM,
       document: Redacted.make({
         ...Redacted.value(second.document),
-        label: { [FIXTURE_LANGUAGE]: 'After the drop' },
+        label: 'After the drop',
       }),
       revision: second.revision,
     });
@@ -514,9 +514,9 @@ describe("Architect's in-process protocol-builder host", () => {
     const replayed = revisionsOf(resumed.seen);
     expect(replayed.map((entry) => entry.event.sectionId)).toEqual([EGO_FORM]);
     const replayedDocument = replayed[0]?.event.document;
-    expect(replayedDocument && Redacted.value(replayedDocument).label).toEqual({
-      [FIXTURE_LANGUAGE]: 'After the drop',
-    });
+    expect(replayedDocument && Redacted.value(replayedDocument).label).toBe(
+      'After the drop',
+    );
 
     const reached = replayed[0]?.cursor;
     expect(reached).toBeDefined();
@@ -538,7 +538,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'One step' },
+        label: 'One step',
       }),
       revision: held.revision,
     });
@@ -551,7 +551,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         ...withoutId,
-        label: { [FIXTURE_LANGUAGE]: 'Also one step' },
+        label: 'Also one step',
       }),
       position: 0,
     });
@@ -1015,7 +1015,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Written by the second client' },
+        label: 'Written by the second client',
       }),
       revision: held.revision,
     });
@@ -1032,7 +1032,7 @@ describe("Architect's in-process protocol-builder host", () => {
         document: Redacted.make({
           id: EGO_FORM_STAGE_ID,
           type: 'EgoForm',
-          label: { [FIXTURE_LANGUAGE]: 'No lock here' },
+          label: 'No lock here',
         }),
         revision: held.revision,
       }),
@@ -1149,7 +1149,7 @@ describe("Architect's in-process protocol-builder host", () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Promotes another edit’s file' },
+          label: 'Promotes another edit’s file',
         }),
         revision: held.revision,
         promote: { editId: OTHER_EDIT, resourceIds: [id] },
@@ -1345,7 +1345,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Saved without a promotion' },
+        label: 'Saved without a promotion',
       }),
       revision: held.revision,
     };
@@ -1361,7 +1361,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage' as const,
       document: Redacted.make({
         type: 'Information',
-        label: { [FIXTURE_LANGUAGE]: 'Made without a promotion' },
+        label: 'Made without a promotion',
         content: { [FIXTURE_LANGUAGE]: '# Made without a promotion' },
       }),
     };
@@ -1397,7 +1397,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Names the photograph' },
+        label: 'Names the photograph',
       }),
       revision: held.revision,
       promote: { editId: EDIT, resourceIds: [id] },
@@ -1431,7 +1431,7 @@ describe("Architect's in-process protocol-builder host", () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Renamed beside a bad promotion' },
+          label: 'Renamed beside a bad promotion',
         }),
         revision: held.revision,
         promote: { editId: EDIT, resourceIds: ['never-staged'] },
@@ -1472,7 +1472,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Saved once' },
+        label: 'Saved once',
       }),
       revision: held.revision,
       promote,
@@ -1489,7 +1489,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Saved once' },
+        label: 'Saved once',
       }),
       revision: held.revision,
       promote,
@@ -1517,7 +1517,7 @@ describe("Architect's in-process protocol-builder host", () => {
         kind: 'stage',
         document: Redacted.make({
           type: 'Information',
-          label: { [FIXTURE_LANGUAGE]: 'Refused' },
+          label: 'Refused',
           content: { [FIXTURE_LANGUAGE]: '# Refused' },
         }),
       }),
@@ -1601,7 +1601,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+        label: 'Edited',
       }),
       revision: held.revision,
       retire: [id],
@@ -1629,7 +1629,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Edited' },
+        label: 'Edited',
       }),
       revision: held.revision,
     });
@@ -1686,7 +1686,7 @@ describe("Architect's in-process protocol-builder host", () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Renamed beside a promotion' },
+          label: 'Renamed beside a promotion',
         }),
         revision: held.revision,
         promote: { editId: EDIT, resourceIds: [id] },
@@ -1726,7 +1726,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         ...withoutId,
-        label: { [FIXTURE_LANGUAGE]: 'Carries the photograph' },
+        label: 'Carries the photograph',
       }),
       promote: { editId: EDIT, resourceIds: [id] },
     });
@@ -1754,7 +1754,7 @@ describe("Architect's in-process protocol-builder host", () => {
     const promote = { editId: EDIT, resourceIds: [id] as const };
     const document = Redacted.make({
       type: 'Information',
-      label: { [FIXTURE_LANGUAGE]: 'Made once' },
+      label: 'Made once',
       content: { [FIXTURE_LANGUAGE]: '# Made once' },
     });
     const requestId = nextRequestId();
@@ -1793,7 +1793,7 @@ describe("Architect's in-process protocol-builder host", () => {
         kind: 'stage',
         document: Redacted.make({
           type: 'Information',
-          label: { [FIXTURE_LANGUAGE]: 'Never made' },
+          label: 'Never made',
           content: { [FIXTURE_LANGUAGE]: '# Never made' },
         }),
         promote: { editId: EDIT, resourceIds: ['never-staged'] },
@@ -1902,7 +1902,7 @@ describe("Architect's in-process protocol-builder host", () => {
 
   /**
    * The dependants come from the schema's stage-reference tags rather than
-   * from the two the timeline happens to guard, so a reference reached from a
+   * from the two the map happens to guard, so a reference reached from a
    * path this host never enumerated refuses the deletion just the same.
    */
   it('refuses to delete a stage a skip destination points at', async () => {
@@ -1998,7 +1998,7 @@ describe("Architect's in-process protocol-builder host", () => {
       rewrite: (document: Readonly<Record<string, unknown>>) => ({
         id: document.id,
         type: 'Information',
-        label: { [FIXTURE_LANGUAGE]: 'No longer the end' },
+        label: 'No longer the end',
         content: { [FIXTURE_LANGUAGE]: '# No longer the end' },
       }),
     },
@@ -2008,7 +2008,7 @@ describe("Architect's in-process protocol-builder host", () => {
       rewrite: (document: Readonly<Record<string, unknown>>) => ({
         id: document.id,
         type: 'FinishSession',
-        label: { [FIXTURE_LANGUAGE]: 'A second end' },
+        label: 'A second end',
         mode: 'confirmation',
         content: { [FIXTURE_LANGUAGE]: '# # A second end\n\nThank you.' },
         finishedContent: {
@@ -2070,7 +2070,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         type: 'FinishSession',
-        label: { [FIXTURE_LANGUAGE]: 'A second end' },
+        label: 'A second end',
         mode: 'automatic',
         content: {},
         finishedContent: {
@@ -2511,6 +2511,117 @@ describe("Architect's in-process protocol-builder host", () => {
     );
   });
 
+  describe('the section of the interview', () => {
+    const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+    const SIZE = testVariableId('network size');
+    const definition = {
+      dynamicAttributes: {
+        [SIZE]: { name: 'Network size', type: 'number', value: { number: 1 } },
+      },
+    };
+    const interviewOf = (store: ArchitectStore) =>
+      getProtocol(store.getState())?.codebook.interview;
+    const created = async ({ client }: OpenProtocol) =>
+      client.call('Create', {
+        protocolId: PROTOCOL_ID,
+        requestId: nextRequestId(),
+        kind: 'codebookInterview',
+        document: Redacted.make(definition),
+      });
+
+    it('is created with the first dynamic attribute, and only once', async () => {
+      const opened = openProtocol();
+      expect(interviewOf(opened.store)).toBeUndefined();
+
+      expect((await created(opened)).sectionId).toBe(INTERVIEW);
+      expect(interviewOf(opened.store)).toEqual(definition);
+
+      const { error } = await safe(created(opened));
+      expect(error).toBeInstanceOf(SectionExists);
+    });
+
+    it('is removed by a write that leaves it empty, which Undo takes back', async () => {
+      const opened = openProtocol();
+      await created(opened);
+      const held = await opened.client.call('AcquireLock', {
+        protocolId: PROTOCOL_ID,
+        sectionId: INTERVIEW,
+      });
+      const requestId = nextRequestId();
+      const empty = {
+        protocolId: PROTOCOL_ID,
+        requestId,
+        sectionId: INTERVIEW,
+        document: Redacted.make({ dynamicAttributes: {} }),
+        revision: held.revision,
+      };
+
+      const { revision } = await opened.client.call('Submit', empty);
+
+      const codebook = getProtocol(opened.store.getState())?.codebook;
+      expect(codebook).not.toHaveProperty('interview');
+      expect(revision.sequence).toBeGreaterThan(held.revision.sequence);
+      const { error } = await safe(
+        opened.client.call('GetSection', {
+          protocolId: PROTOCOL_ID,
+          sectionId: INTERVIEW,
+        }),
+      );
+      expect(error).toBeInstanceOf(SectionNotFound);
+
+      opened.store.dispatch(timelineActions.undo());
+      expect(interviewOf(opened.store)).toEqual(definition);
+    });
+
+    it('is created and removed with a stage that is saved', async () => {
+      const { store, client } = openProtocol();
+      const submitWith = async (document: Record<string, unknown>) => {
+        const held = await client.call('AcquireLock', {
+          protocolId: PROTOCOL_ID,
+          sectionId: INFORMATION,
+        });
+        if (interviewOf(store) !== undefined) {
+          await client.call('AcquireLock', {
+            protocolId: PROTOCOL_ID,
+            sectionId: INTERVIEW,
+          });
+        }
+        await client.call('Submit', {
+          protocolId: PROTOCOL_ID,
+          requestId: nextRequestId(),
+          sectionId: INFORMATION,
+          document: held.document,
+          revision: held.revision,
+          codebook: [
+            { sectionId: INTERVIEW, document: Redacted.make(document) },
+          ],
+        });
+      };
+
+      await submitWith(definition);
+      expect(interviewOf(store)).toEqual(definition);
+
+      await submitWith({});
+      expect(getProtocol(store.getState())?.codebook).not.toHaveProperty(
+        'interview',
+      );
+    });
+
+    it('is refused when it is not shaped like one', async () => {
+      const { store, client } = openProtocol();
+      const { error } = await safe(
+        client.call('Create', {
+          protocolId: PROTOCOL_ID,
+          requestId: nextRequestId(),
+          kind: 'codebookInterview',
+          document: Redacted.make({ variables: {} }),
+        }),
+      );
+      expect(error).toBeInstanceOf(InvalidShape);
+      expect(interviewOf(store)).toBeUndefined();
+    });
+  });
+
   it('refuses to create an ego codebook the protocol already has', async () => {
     const { store, client } = openProtocol();
     const before = getProtocol(store.getState())?.codebook.ego;
@@ -2550,7 +2661,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Saved after the stream ended' },
+        label: 'Saved after the stream ended',
       }),
       revision: held.revision,
     });
@@ -2668,7 +2779,7 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Names one of two secrets' },
+        label: 'Names one of two secrets',
       }),
       revision: held.revision,
       promote: { editId: EDIT, resourceIds: [named.data.descriptor.id] },
@@ -2734,7 +2845,7 @@ describe("Architect's in-process protocol-builder host", () => {
       kind: 'stage',
       document: Redacted.make({
         ...withoutId,
-        label: { [FIXTURE_LANGUAGE]: 'Added in the protocol opened next' },
+        label: 'Added in the protocol opened next',
       }),
     });
 
@@ -2810,7 +2921,11 @@ describe("Architect's in-process protocol-builder host", () => {
 
       expect(opened.lock).toBe('readOnly');
       if (opened.lock !== 'readOnly') return;
-      expect(Redacted.value(opened.holder.displayName)).toBe(OTHER_TAB);
+      expect(
+        opened.holder !== undefined &&
+          Redacted.value(opened.holder.displayName),
+      ).toBe(OTHER_TAB);
+      expect(opened.reason).toEqual({ kind: 'ownOtherTab' });
       // The document still arrives: a demoted tab shows the researcher the
       // stage, it just cannot write it.
       expect(Redacted.value(opened.document).id).toBe(INFORMATION_STAGE_ID);
@@ -2831,7 +2946,7 @@ describe("Architect's in-process protocol-builder host", () => {
           sectionId: INFORMATION,
           document: Redacted.make({
             ...Redacted.value(held.document),
-            label: { [FIXTURE_LANGUAGE]: 'Saved by a demoted tab' },
+            label: 'Saved by a demoted tab',
           }),
           revision: held.revision,
         }),
@@ -2863,7 +2978,7 @@ describe("Architect's in-process protocol-builder host", () => {
           kind: 'stage',
           document: Redacted.make({
             ...withoutId,
-            label: { [FIXTURE_LANGUAGE]: 'Added by a demoted tab' },
+            label: 'Added by a demoted tab',
           }),
           position: 0,
         }),
@@ -2963,7 +3078,7 @@ describe("Architect's in-process protocol-builder host", () => {
           kind: 'stage',
           document: Redacted.make({
             type: 'Information',
-            label: { [FIXTURE_LANGUAGE]: 'Refused' },
+            label: 'Refused',
             content: { [FIXTURE_LANGUAGE]: '# Refused' },
           }),
         }),
@@ -3071,7 +3186,7 @@ describe("Architect's in-process protocol-builder host", () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Written after a defect' },
+          label: 'Written after a defect',
         }),
         revision: held.revision,
       });
@@ -3287,7 +3402,7 @@ describe('codebook sections saved with a stage', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { [FIXTURE_LANGUAGE]: 'Relabelled' },
+        label: 'Relabelled',
       }),
       revision: held.revision,
       codebook: [{ sectionId: PERSON, document: Redacted.make(document) }],
@@ -3527,7 +3642,7 @@ describe('codebook sections saved with a stage', () => {
     });
     const document = {
       ...Redacted.value(held.document),
-      label: { [FIXTURE_LANGUAGE]: 'Relabelled' },
+      label: 'Relabelled',
     };
 
     const { error } = await safe(
@@ -3649,7 +3764,7 @@ describe('codebook sections saved with a stage', () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Relabelled' },
+          label: 'Relabelled',
         }),
         revision: held.revision,
         codebook: [{ sectionId: PERSON, document: Redacted.make(document) }],
@@ -3690,7 +3805,7 @@ describe('codebook sections saved with a stage', () => {
         sectionId: INFORMATION,
         document: Redacted.make({
           ...Redacted.value(held.document),
-          label: { [FIXTURE_LANGUAGE]: 'Relabelled' },
+          label: 'Relabelled',
         }),
         revision: held.revision,
         codebook: [

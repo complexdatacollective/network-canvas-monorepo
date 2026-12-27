@@ -15,6 +15,12 @@
     @apply bg-background text-text;
   }
 
+  /* The app scrolls inside its own container, so its theme stops the page from
+     scrolling. A story has no such container: the page itself scrolls. */
+  body {
+    @apply overflow-visible;
+  }
+
   /* Autodocs previews render outside the normal story canvas. */
   .sbdocs-preview {
     @apply bg-background!;

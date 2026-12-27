@@ -159,7 +159,7 @@ function makePayload(id = 'locale-session') {
         {
           id: testId('authored-screen'),
           type: 'Information',
-          label: { en: 'Literal screen label' },
+          label: 'Literal screen label',
           // The probe stage shows its text as the heading, unrendered.
           content: titles,
         },

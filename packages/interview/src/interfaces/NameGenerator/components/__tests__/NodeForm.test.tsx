@@ -78,7 +78,7 @@ type NameGeneratorStage = StageProps<'NameGenerator'>['stage'];
 const stage: NameGeneratorStage = {
   id: testId('name-generator-stage'),
   type: 'NameGenerator',
-  label: { en: 'Add people' },
+  label: 'Add people',
   subject: { entity: 'node', types: [NODE_TYPE] },
   form,
   prompts: [{ id: testId('prompt-1'), text: { en: 'Who do you know?' } }],

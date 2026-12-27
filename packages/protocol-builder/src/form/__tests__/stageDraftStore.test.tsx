@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import {
   selectField,
   formEditor,
-  insertPicker,
+  attributeList,
+  closeFieldSettings,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
 import FormDocumentSection from '../../sections/form-document/FormDocumentSection.tsx';
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import {
   fixtureStageId,
   loadFixtureStage,
@@ -77,7 +79,7 @@ const openAlterForm = async () => {
 /** Invents a node type from the subject picker, keeping the stage's own type. */
 const inventPlace = async (harness: ReturnType<typeof renderStageEditor>) => {
   await harness.user.click(
-    await screen.findByRole('button', { name: 'Create new node type' }),
+    await screen.findByRole('button', { name: 'Create new' }),
   );
   await harness.user.type(
     await screen.findByRole('textbox', { name: 'Node type name' }),
@@ -143,15 +145,11 @@ describe('the stage draft a host follows', () => {
     // Selected: a new field goes in after it, never from its question.
     await selectField(harness, editor, first.id);
 
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
-    await insertPicker();
+    await chooseFromInsertMenu(harness.user, /^Form field/, editor);
+    await attributeList();
     await waitFor(() => expect(seen.draft?.unsaved).toBe(true));
 
-    await harness.user.keyboard('{Escape}');
-
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await closeFieldSettings(harness);
     await waitFor(() => expect(seen.draft?.unsaved).toBe(false));
     expect(seen.draft?.stage).toEqual(before);
   });

@@ -13,7 +13,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import { minimumOptionsMessage } from '../../codebook/editing.ts';
-import { type ProtocolLocalization } from '../../localization/localizedText.ts';
+import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { rowId, rowTemplate } from '../rowDialog.tsx';
 import {
   invalidOptionValue,
@@ -24,6 +24,7 @@ import {
 import Option, {
   optionNoun,
   OptionsContext,
+  type OptionsRowChoice,
   type OptionValue,
 } from './Option.tsx';
 import {
@@ -196,6 +197,15 @@ export const optionsValidationFor = (
   ]),
 });
 
+/**
+ * An attribute's stored list, for a control that edits it. The control asks
+ * nothing of the entries beyond being records, and a list the protocol holds
+ * has already been through the schema, so the only question is whether there
+ * is a list at all.
+ */
+export const isOptionList = (value: unknown): value is OptionValue[] =>
+  Array.isArray(value);
+
 const EMPTY_OPTIONS: OptionValue[] = [];
 
 /**
@@ -237,6 +247,13 @@ export type OptionsProps = Omit<
    * rows can say when a value would land on a column that is taken.
    */
   exportColumns?: OptionExportColumns;
+  /** One more choice on every row, which the host of the list keeps. */
+  rowChoice?: OptionsRowChoice;
+  /**
+   * Whether a save has just been refused because of these options. A row that
+   * is open then shows everything that is wrong with it.
+   */
+  saveRefused?: boolean;
 };
 
 /**
@@ -255,6 +272,8 @@ export default function Options({
   name = '',
   addButtonLabel,
   exportColumns,
+  rowChoice,
+  saveRefused = false,
   'aria-invalid': ariaInvalid = false,
   ...arrayFieldProps
 }: OptionsProps) {
@@ -264,8 +283,10 @@ export default function Options({
       arrayName: name,
       rows: value,
       exportColumns,
+      rowChoice,
+      saveRefused,
     }),
-    [exportColumns, name, value],
+    [exportColumns, name, rowChoice, saveRefused, value],
   );
 
   return (
@@ -282,7 +303,7 @@ export default function Options({
         // The list-level error border goes on the row's Surface, which owns
         // the rounding: drawn on a child, the Surface's clip cuts its corners.
         itemClasses={cx(
-          'border-2 border-transparent p-0! shadow-none transition-colors duration-300 ease-in-out',
+          'border-2 border-transparent transition-colors duration-300 ease-in-out',
           ariaInvalid && 'border-destructive',
         )}
         addButtonLabel={addButtonLabel}
@@ -290,6 +311,7 @@ export default function Options({
         emptyStateMessage={intl.formatMessage(messages.emptyState)}
         immediateAdd
         sortable
+        density="compact"
       />
     </OptionsContext>
   );

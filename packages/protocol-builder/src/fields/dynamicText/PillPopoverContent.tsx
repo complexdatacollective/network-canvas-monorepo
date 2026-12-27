@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useInlineSettingsOpen } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { surfaceSpacingVariants } from '@codaco/fresco-ui/layout/Surface';
 import { PopoverContent } from '@codaco/fresco-ui/Popover';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
@@ -37,9 +38,20 @@ export function PillPopoverHeading({
   return slot === null ? null : createPortal(children, slot);
 }
 
+/** Keeps the focus ring on the pill that the popover opened from. */
+function KeepsPillRing({ pill }: Readonly<{ pill: unknown }>) {
+  useInlineSettingsOpen(pill);
+  return null;
+}
+
 type PillPopoverContentProps = Omit<
   ComponentProps<typeof PopoverContent>,
-  'side' | 'align' | 'spacing' | 'keepsFocus' | 'collisionPadding'
+  | 'side'
+  | 'align'
+  | 'spacing'
+  | 'keepsFocus'
+  | 'followsContent'
+  | 'collisionPadding'
 >;
 
 type Clearance = ReturnType<typeof hostClearanceAt>;
@@ -52,14 +64,16 @@ const sameClearance = (one: Clearance, other: Clearance) =>
 
 /**
  * The content of a popover opened from a pill in text (a Label, a dynamic
- * attribute, a function, inline logic): below the pill, or above it where
- * that leaves more of it in sight, as Base UI measures the room on each side.
+ * attribute, a function, conditional text): below the pill, or above it where that
+ * leaves more of it in sight, as Base UI measures the room on each side.
  * The room is the window, less the host's bars at its top and bottom (a
  * title, the bar that saves the stage), which it keeps clear of as a block's
  * settings did (`hostClearanceAt`). It is never taller than the room on its
  * side: what does not fit scrolls within it, under its heading
- * (`PillPopoverHeading`), which stays in sight. Tab moves round its own
- * controls (`keepsFocus`), since it has no trigger to hand focus back to.
+ * (`PillPopoverHeading`), which stays in sight. As what is in it grows and
+ * shrinks, the popover does so smoothly (`followsContent`). Tab moves round its own
+ * controls (`keepsFocus`): past the edges of the popover is the text, which
+ * the keyboard goes back to only once the popover closes.
  */
 export function PillPopoverContent({
   className,
@@ -90,9 +104,11 @@ export function PillPopoverContent({
         collisionPadding={clearance}
         keepsFocus
         spacing="none"
-        className={cx('flex max-h-(--available-height) flex-col', className)}
+        followsContent
+        className={className}
         {...props}
       >
+        <KeepsPillRing pill={props.anchor} />
         <div
           ref={setHeadingSlot}
           data-pill-popover-heading=""

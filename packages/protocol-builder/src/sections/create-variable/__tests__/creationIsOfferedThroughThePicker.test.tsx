@@ -18,9 +18,8 @@ import { shimMarkdownEditorMeasurement } from '../../../editors/family-pedigree/
 import enCatalog from '../../../locales/en.json';
 import { ruleSections } from '../../../rules/__tests__/fixtures.ts';
 import { RuleEditorHost } from '../../../rules/__tests__/ruleEditorHost.tsx';
-import RuleEditorDialog, {
-  type RuleTypeOption,
-} from '../../../rules/RuleEditorDialog.tsx';
+import RuleEditorDialog from '../../../rules/RuleEditorDialog.tsx';
+import type { RuleTypeOption } from '../../../rules/ruleMessages.ts';
 import { ruleSetTargets } from '../../../rules/ruleSet.ts';
 import {
   attributeField,
@@ -133,7 +132,7 @@ const SLOT_INVENT_LABEL_IDS = [
  *   network composer form field's create row opens. That row is landing on
  *   this branch (spec §3.1's remaining work), and its slot is not one of
  *   them until it does.
- * - `columnMapping.createNamed` is an item of the attribute list in each row
+ * - `columnMapping.createFromHeading` is a row of the attribute list of each column
  *   of a data file's column mapping, which creates an attribute named after
  *   the column's heading: creation offered inside the picker's own list, as
  *   it belongs.
@@ -145,7 +144,7 @@ const SLOT_INVENT_LABEL_IDS = [
 const ALSO_ACCOUNTED_FOR = [
   'protocolBuilder.formFields.createNewOption',
   'protocolBuilder.networkCanvas.formFieldVariableCreateTitle',
-  'protocolBuilder.columnMapping.createNamed',
+  'protocolBuilder.columnMapping.createFromHeading',
 ] as const;
 
 const catalog = enCatalog as Record<string, { defaultMessage: string }>;
@@ -237,13 +236,19 @@ const expectNoInventControl = (where: string): void => {
  *
  * A form's fields have no picker on the page: the attribute list opens only
  * when the researcher adds a field to the form's document, and the create row
- * is inside that list (`sections/form-document/FieldInsertPicker.tsx`, tested
+ * is inside that list (`sections/form-document/FieldAttributePicker.tsx`, tested
  * in its own right). So the form stages count only their other pickers.
  *
- * A validation section draws a picker for each comparison rule ("Same as",
- * "Different from") while another attribute of the type can be compared,
- * switched on or not: two each in the quick-add form and the network
- * composer.
+ * A validation section that is on draws a picker for each comparison rule
+ * ("Must have the same value as another attribute" and "Must have a different
+ * value than another attribute"), whether the rule is on or not, and disabled
+ * where the type has no other attribute to compare: two in the quick-add form
+ * and two for the name attribute of the pedigree, whose attributes have rules.
+ * The network composer's quick-add attribute has none, so its validation
+ * section is off.
+ *
+ * A roster has one for each of the two columns of its data file, and one in
+ * its only card property, its only sort rule and its only sortable property.
  */
 const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('alter-edge-form-1')]: 0,
@@ -252,17 +257,17 @@ const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('categorical-bin-1')]: 1,
   [fixtureStageId('dyad-census-1')]: 0,
   [fixtureStageId('ego-form-1')]: 0,
-  [fixtureStageId('family-pedigree-1')]: 8,
+  [fixtureStageId('family-pedigree-1')]: 10,
   [fixtureStageId('finish')]: 0,
   [fixtureStageId('geospatial-1')]: 1,
   [fixtureStageId('information-1')]: 0,
   [fixtureStageId('language-chooser-1')]: 0,
   [fixtureStageId('name-generator-1')]: 0,
   [fixtureStageId('name-generator-quick-add-1')]: 3,
-  [fixtureStageId('name-generator-roster-1')]: 0,
+  [fixtureStageId('name-generator-roster-1')]: 5,
   [fixtureStageId('narrative-1')]: 3,
   [fixtureStageId('narrative-pedigree-1')]: 1,
-  [fixtureStageId('network-composer-1')]: 5,
+  [fixtureStageId('network-composer-1')]: 3,
   [fixtureStageId('one-to-many-dyad-census-1')]: 0,
   [fixtureStageId('ordinal-bin-1')]: 1,
   [fixtureStageId('sociogram-1')]: 2,
@@ -502,7 +507,7 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     value: 'node',
   },
   {
-    label: 'Participant - compare one of the participant’s attributes.',
+    label: 'Ego - compare one of the attributes of the ego.',
     value: 'ego',
   },
 ];
@@ -521,7 +526,7 @@ const renderRuleEditor = () => {
         open
         seed={{ type: '' }}
         ruleTypes={RULE_TYPES}
-        allowedTargets={ruleSetTargets('query')}
+        allowedTargets={ruleSetTargets('skipLogic')}
         onSave={() => undefined}
         onCancel={() => undefined}
       />
@@ -543,13 +548,13 @@ describe('the sites Architect refused creation at stay creation-free', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - compare one of the participant’s attributes.',
+        name: 'Ego - compare one of the attributes of the ego.',
       }),
     );
 
     await expectCreationFree(
       user,
-      await waitFor(() => attributeField('Participant attribute')),
+      await waitFor(() => attributeField('Ego attribute')),
       'The rule builder’s ego attribute',
     );
   });

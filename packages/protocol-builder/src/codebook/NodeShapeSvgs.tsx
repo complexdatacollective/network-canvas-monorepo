@@ -1,17 +1,22 @@
 import type { ReactNode } from 'react';
 
 import { useOptionalProtocolBuilderContext } from '../state/context.ts';
-import { useNodeShapeSvgs } from './useNodeShapeSvgs.ts';
+import { useNodeShapeSvgs, usePendingNodeShapes } from './useNodeShapeSvgs.ts';
 
 type NodeShapeSvgsProps = Readonly<{
   assets: readonly string[];
-  children: (shapeSvgs: Readonly<Record<string, string>>) => ReactNode;
+  children: (
+    shapeSvgs: Readonly<Record<string, string>>,
+    /** The assets that are still being read (`usePendingNodeShapes`). */
+    pending: readonly string[],
+  ) => ReactNode;
 }>;
 
 const NO_SVGS: Readonly<Record<string, string>> = Object.freeze({});
+const NO_ASSETS: readonly string[] = Object.freeze([]);
 
 function HostedNodeShapeSvgs({ assets, children }: NodeShapeSvgsProps) {
-  return children(useNodeShapeSvgs(assets));
+  return children(useNodeShapeSvgs(assets), usePendingNodeShapes(assets));
 }
 
 /**
@@ -24,7 +29,7 @@ export default function NodeShapeSvgs({
   children,
 }: NodeShapeSvgsProps) {
   return useOptionalProtocolBuilderContext() === undefined ? (
-    children(NO_SVGS)
+    children(NO_SVGS, NO_ASSETS)
   ) : (
     <HostedNodeShapeSvgs assets={assets}>{children}</HostedNodeShapeSvgs>
   );

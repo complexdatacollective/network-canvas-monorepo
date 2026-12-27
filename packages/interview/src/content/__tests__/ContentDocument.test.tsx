@@ -46,7 +46,7 @@ const adult = dynamicValueNameFor({ kind: 'condition', conditionId: ADULT });
 const stage = {
   id: testId('stage'),
   type: 'Information',
-  label: { en: 'About you' },
+  label: 'About you',
   content: { en: 'Unused' },
   conditions: ConditionsSchema.parse({
     [ADULT]: {
@@ -180,7 +180,7 @@ const fieldInput = (id: string) => (
 );
 
 describe('ContentDocument', () => {
-  it('shows the version of a logic block that the answers choose, read again as they change', () => {
+  it('shows the version of a conditional section that the answers choose, read again as they change', () => {
     const message = [
       '# About you',
       `{${status}, select, missing {Tell us what you do.} ${optionCaseKey(EMPLOYED)} {Tell us about your work.} other {Tell us about your days.}}`,
@@ -218,7 +218,7 @@ describe('ContentDocument', () => {
     expect(shown()).toEqual([SCHOOL_FIELD, NOTES_FIELD]);
   });
 
-  it('keeps a field, and what is typed in it, when a logic block before it shows another version', () => {
+  it('keeps a field, and what is typed in it, when a conditional section before it shows another version', () => {
     const message = [
       `{${adult}, select, true {Grown up.\n\n${fieldBlockMarkdown(SCHOOL_FIELD)}} other {Young.}}`,
       fieldBlockMarkdown(NOTES_FIELD),
@@ -248,7 +248,7 @@ describe('ContentDocument', () => {
     expect(input).toHaveFocus();
   });
 
-  it('reads logic blocks inside the versions of a logic block', () => {
+  it('reads conditional sections inside the versions of a conditional section', () => {
     const message = `{${adult}, select, true {Grown up.\n\n{${status}, select, missing {} ${optionCaseKey(EMPLOYED)} {And working.} other {}}} other {Young.}}`;
     const { answer } = renderDocument(message, { [AGE]: 40 });
     expect(screen.getByText('Grown up.')).toBeVisible();
@@ -268,7 +268,7 @@ describe('ContentDocument', () => {
       role: 'ego',
       variableId: AGE,
     });
-    // A quoted `#` is text, and so is one in a logic block inside the
+    // A quoted `#` is text, and so is one in a conditional section inside the
     // version, as ICU reads a `#` in a select inside a plural.
     const message = `{${age}, select, missing {No age.} other {{${age}, plural, one {# year: '#'1} other {# years.\n\n{${status}, select, missing {Unknown, #.} other {Known.}}}}}}`;
     const { answer, container } = renderDocument(message, { [AGE]: 1 });
@@ -282,7 +282,7 @@ describe('ContentDocument', () => {
     expect(screen.queryByRole('heading')).toBeNull();
   });
 
-  it('shows an asset block inside the version of a logic block that is shown', () => {
+  it('shows an asset block inside the version of a conditional section that is shown', () => {
     const blockImages: MarkdownBlockImages = {
       matches: (url) => url.startsWith('asset:'),
       Block: ({ url }) => <figure aria-label={`asset ${url}`} />,

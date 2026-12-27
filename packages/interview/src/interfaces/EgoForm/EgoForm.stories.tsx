@@ -243,8 +243,8 @@ const STATUS_OPTIONS = [
 
 /**
  * The approved Ego Form: one text, with a heading, a paragraph showing
- * today's date, two questions, and a logic block that shows "Your work" and
- * the employer question only to someone who is employed.
+ * today's date, two questions, and a conditional section that shows "Your
+ * work" and the employer question only to someone who is employed.
  */
 function buildLogicInterview() {
   const interview = new SyntheticInterview();
@@ -261,7 +261,7 @@ function buildLogicInterview() {
   });
   const content = [
     '# About you',
-    `Please answer the questions below about your situation on {${dynamicValueNameFor({ kind: 'intrinsic', name: 'now' })}}.`,
+    `Please answer the questions below about your situation on {today}.`,
     fieldBlockMarkdown(EMPLOYMENT.fields.name),
     fieldBlockMarkdown(EMPLOYMENT.fields.status),
     `{${statusName}, select, missing {} ${optionCaseKey(EMPLOYMENT.employed)} {## Your work\n\n${fieldBlockMarkdown(EMPLOYMENT.fields.employer)}} other {}}`,
@@ -362,7 +362,7 @@ export const LogicRevealsField: Story = {
     docs: {
       description: {
         story:
-          'A form is one text. Its logic block shows the "Your work" heading and the employer question only once the participant answers that they are employed, and screen readers hear that a new question is shown.',
+          'A form is one text. Its conditional section shows the "Your work" heading and the employer question only once the participant answers that they are employed, and screen readers hear that a new question is shown.',
       },
     },
   },

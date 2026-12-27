@@ -29,7 +29,6 @@ import {
   dynamicValueReferencesIn,
   parseDynamicValueName,
 } from '../dynamic-values.ts';
-import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
 import {
   assignCodebookIds,
   renameCodebookIds,
@@ -261,8 +260,8 @@ const withEveryReference = () => {
       rules: [
         {
           id: testId('condition-edges'),
-          type: 'edge',
-          options: { type: 'knows', count: 'MOST' },
+          type: 'function',
+          options: { function: testId('number-of-edges'), operator: 'MOST' },
         },
         {
           id: testId('condition-node'),
@@ -270,6 +269,13 @@ const withEveryReference = () => {
           options: { type: 'person', attribute: 'flag', operator: 'EXISTS' },
         },
       ],
+    },
+  };
+  nameGenerator.functions = {
+    [testId('number-of-edges')]: {
+      function: 'numberOfEdges',
+      about: 'node',
+      edgeType: 'knows',
     },
   };
   const [panel] = arrayAt(nameGenerator, ['panels']);
@@ -311,7 +317,7 @@ const withEveryReference = () => {
       },
       {
         id: testId('sociogram node type sort'),
-        property: NODE_TYPE_SORT_KEY,
+        contextual: 'nodeType',
         order: ['person'],
       },
     ];
@@ -320,7 +326,7 @@ const withEveryReference = () => {
 
   const roster = stageNamed(protocol, 'roster');
   recordAt(roster, ['sortOptions']).sortOrder = [
-    { property: '*', direction: 'desc' },
+    { contextual: 'existingOrder', direction: 'desc' },
     { property: 'name', direction: 'asc' },
   ];
   return protocol;
@@ -344,7 +350,7 @@ const kindOf = (protocol: unknown, path: Path, flag: string): Kind => {
               String(path[index - 1]),
             )
           ? '*'
-          : path[index - 1] === 'conditions'
+          : ['conditions', 'functions'].includes(String(path[index - 1]))
             ? '*'
             : segment,
     )
@@ -411,6 +417,7 @@ const EVERY_REFERENCE_KIND = [
   'T FamilyPedigree stages.#.subject.types.#',
   'T Geospatial stages.#.subject.types.#',
   'T NameGenerator stages.#.conditions.*.rules.#.options.type',
+  'T NameGenerator stages.#.functions.*.edgeType',
   'T NameGenerator stages.#.panels.#.filter.rules.#.options.type',
   'T NameGenerator stages.#.skipLogic.filter.rules.#.options.type',
   'T NameGenerator stages.#.subject.types.#',
@@ -619,12 +626,12 @@ describe('renaming codebook ids', () => {
     },
   );
 
-  it('leaves the nomination-order sort key as it is, and renames the attributes that the roster’s settings name', () => {
+  it('leaves a function that a sort rule names as it is, and renames the attributes that the roster’s settings name', () => {
     const renamed = withTestCodebookIds(withEveryReference());
     const roster = stageNamed(renamed, 'roster');
     const name = testVariableId('name');
     expect(valueAt(roster, ['sortOptions', 'sortOrder'])).toEqual([
-      { property: '*', direction: 'desc' },
+      { contextual: 'existingOrder', direction: 'desc' },
       { property: name, direction: 'asc' },
     ]);
     expect(valueAt(roster, ['searchOptions', 'matchProperties'])).toEqual([

@@ -1,12 +1,12 @@
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { informationStageEditor } from '../../editors/information/InformationStageEditor.ts';
 import { loadFixtureStage } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const CONDITION_ID = testId('condition/no-rules');
 const CONDITION = dynamicValueNameFor({
@@ -15,7 +15,7 @@ const CONDITION = dynamicValueNameFor({
 });
 
 const NO_RULES =
-  'Rich Text contains logic that has no rules. Add a rule to the logic, or delete the logic.';
+  'Create or edit content contains conditional text or a conditional section with a case that has no rules. Add a rule to the case, or delete the case.';
 
 /** An Information stage whose text has logic that chooses by a condition with no rules. */
 const openWithLogicWithoutRules = () => {
@@ -44,7 +44,9 @@ describe('logic in a stage’s text whose rules are missing', () => {
 
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toMatch(/^Has a problem\./),
     );
   });
@@ -57,7 +59,9 @@ describe('logic in a stage’s text whose rules are missing', () => {
 
     await waitFor(() =>
       expect(
-        harness.outline().find((section) => section.title === 'Content')?.state,
+        harness
+          .outline()
+          .find((section) => section.title === 'Configure content')?.state,
       ).toBe(`Has a problem. ${NO_RULES}`),
     );
     expect(harness.problems()).toEqual([]);

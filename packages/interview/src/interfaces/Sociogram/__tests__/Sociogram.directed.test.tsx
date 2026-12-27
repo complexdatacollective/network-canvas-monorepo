@@ -66,7 +66,7 @@ type Stage = StageProps<'Sociogram'>['stage'];
 const stage: Stage = {
   id: testId('sociogram'),
   type: 'Sociogram',
-  label: { en: 'Sociogram' },
+  label: 'Sociogram',
   subject: { entity: 'node', types: [PERSON, PLACE] },
   layout: LAYOUT,
   background: { concentricCircles: 3 },

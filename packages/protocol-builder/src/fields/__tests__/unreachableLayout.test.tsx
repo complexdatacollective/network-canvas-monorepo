@@ -1,6 +1,8 @@
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { NEW_STAGE_POSITION } from '../../editors/__tests__/creationSignal.ts';
 import {
   narrativeEditor,
@@ -17,7 +19,6 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { suppliedWordingFor } from '../../testing/suppliedWording.ts';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
@@ -32,7 +33,7 @@ const WARNING_TITLE = 'No stage places some nodes in this layout';
 
 const narrativeAbout = (types: string[], layout = LAYOUT) => {
   const fields = {
-    label: { 'en-US': 'Narrative' },
+    label: 'Narrative',
     subject: { entity: 'node', types },
     background: { concentricCircles: 4 },
     presets: [

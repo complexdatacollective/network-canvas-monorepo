@@ -879,7 +879,7 @@ describe('through the whole 8 to 9 migration', () => {
       readableDataFiles(document),
     ).stages.find(
       (migrated) =>
-        migrated.type === 'Information' && migrated.label.en === 'Intro',
+        migrated.type === 'Information' && migrated.label === 'Intro',
     );
     return stage === undefined ? undefined : { ...stage };
   };

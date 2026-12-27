@@ -19,6 +19,8 @@ import { prisma } from '~/lib/db';
 import { Prisma } from '~/lib/db/generated/client';
 import { parseStoredProtocol } from '~/lib/db/storedProtocol';
 import { captureException, flushPostHog } from '~/lib/posthog-server';
+import { displayNameOf } from '~/lib/protocol/lineage';
+import { resolveLiveVersion } from '~/lib/protocol/liveVersion';
 import { parseLegacyStoredProtocol } from '~/lib/schema-8/storedProtocol';
 import { isLegacySchemaVersion } from '~/lib/schema-8/version';
 import { getSyntheticGenerationFailure } from '~/lib/syntheticGenerationFailure';
@@ -101,9 +103,9 @@ export async function POST(request: Request) {
   const { protocolId, count, simulateDropOut, respectSkipLogicAndFiltering } =
     parsed.data;
 
-  const protocol = await prisma.protocol.findUnique({
-    where: { id: protocolId },
-  });
+  const live = await resolveLiveVersion(protocolId);
+  const protocol =
+    live && (await prisma.protocol.findUnique({ where: { id: live.id } }));
 
   if (!protocol) {
     return Response.json(
@@ -120,7 +122,10 @@ export async function POST(request: Request) {
   // A schema 8 protocol is generated for by the generator released with
   // schema 8, so its interviews hold what the schema 8 interview would write.
   // It has no finish stages, so a completed one records no finish stage.
-  let generate: (dropOut: boolean) => {
+  let generate: (
+    dropOut: boolean,
+    interviewId: string,
+  ) => {
     network: object;
     stageMetadata: Record<string, unknown> | null;
     currentStep: number;
@@ -149,7 +154,7 @@ export async function POST(request: Request) {
     if (!storedProtocol.success) return unreadable(storedProtocol.error);
     const { codebook, stages, localization } = storedProtocol.data;
 
-    generate = (dropOut) =>
+    generate = (dropOut, interviewId) =>
       generateNetwork({
         codebook,
         stages,
@@ -161,6 +166,8 @@ export async function POST(request: Request) {
         // protocol's languages: the protocol's default language.
         formLanguage: localization.defaultLocale,
         localization,
+        interviewId,
+        protocolName: protocol.name,
       } satisfies GenerateNetworkParams);
     // A completed synthetic interview ends at the finish stage its route
     // reached, and is recorded with that stage's outcome as a participant's
@@ -185,8 +192,11 @@ export async function POST(request: Request) {
         const incompleteInterviewIds: string[] = [];
 
         for (let i = 0; i < count; i++) {
-          const { network, stageMetadata, currentStep, droppedOut } =
-            generate(simulateDropOut);
+          const interviewId = createId();
+          const { network, stageMetadata, currentStep, droppedOut } = generate(
+            simulateDropOut,
+            interviewId,
+          );
 
           const isCompleted = !droppedOut;
           if (isCompleted) {
@@ -207,6 +217,7 @@ export async function POST(request: Request) {
 
           const created = await prisma.interview.create({
             data: {
+              id: interviewId,
               network: network as object,
               currentStep,
               startTime,
@@ -222,7 +233,7 @@ export async function POST(request: Request) {
                 },
               },
               protocol: {
-                connect: { id: protocolId },
+                connect: { id: protocol.id },
               },
             },
           });
@@ -250,7 +261,10 @@ export async function POST(request: Request) {
             });
 
             for (const interview of incompleteInterviews) {
-              const { network, stageMetadata, currentStep } = generate(false);
+              const { network, stageMetadata, currentStep } = generate(
+                false,
+                interview.id,
+              );
 
               await prisma.interview.update({
                 where: { id: interview.id },
@@ -273,12 +287,13 @@ export async function POST(request: Request) {
           }
         }
 
+        const protocolName = displayNameOf(protocol);
         void addEvent(
           'Synthetic Data Generated',
-          `User ${username} generated ${String(count)} synthetic interviews for protocol "${protocol.name}"`,
+          `User ${username} generated ${String(count)} synthetic interviews for protocol "${protocolName}"`,
           {
             kind: 'syntheticGenerated',
-            values: { username, count, protocol: protocol.name },
+            values: { username, count, protocol: protocolName },
           },
         );
 

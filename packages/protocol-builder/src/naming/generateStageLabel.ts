@@ -13,26 +13,23 @@ import {
 export type Qualifier = { full: string; summary: string };
 
 /**
- * A proposed name is written in the protocol's default language, the one the
- * stage's name is stored in (`stageNameLanguageOf`), and everything here that
- * depends on a language takes it from the one `StageNameLanguage` the caller
- * holds:
+ * A proposed name is written in one language (`stageNameLanguageOf`), and
+ * everything here that depends on a language takes it from the one
+ * `StageNameLanguage` the caller holds:
  *
  * - The parts are put together by the language's own pattern
  *   (`StageNameWording.name`), not joined in English order.
- * - `dedupeStageLabel` compares the proposal with the DEFAULT-language text of
- *   the names already stored, which is where a proposal is written, so a name
- *   is unique in the language it is shown in.
- * - The schema's limit, `STAGE_LABEL_MAX_LENGTH`, is measured on the text as
- *   written, and `truncateToWord` cuts it at a word of that language, which
- *   for a language written without spaces is found by the runtime's word
- *   segmentation.
+ * - `dedupeStageLabel` compares the proposal with the names already stored,
+ *   so a name is unique in the interview.
+ * - The schema's limit, `STAGE_LABEL_MAX_LENGTH`, is measured on the string
+ *   as written, and `truncateToWord` cuts it at a word of that language,
+ *   which for a language written without spaces is found by the runtime's
+ *   word segmentation.
  *
- * Nothing here is rewritten when the protocol's default language changes later.
- * A name that was proposed and saved is the researcher's text from then on,
- * like any name they typed, and is not among the wording Network Canvas
- * supplies (`suppliedStageText`); a name still waiting to be saved is
- * proposed again in the new language (`useAutoStageName`).
+ * Nothing here is rewritten when the language that names stages changes
+ * later. A name that was proposed and saved is the researcher's from then
+ * on, like any name they typed; a name still waiting to be saved is proposed
+ * again in the new language (`useAutoStageName`).
  */
 
 type NameParts = {

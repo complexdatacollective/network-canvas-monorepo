@@ -85,7 +85,54 @@
             "type": "boolean"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       },
       "4b00deb4-c117-56d8-b086-8e6fe6c802c1": {
         "name": "Relative",
@@ -205,7 +252,54 @@
             "type": "boolean"
           }
         },
-        "label": "default"
+        "label": {
+          "en": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}",
+          "es": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Nodo {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -344,10 +438,7 @@
     {
       "id": "832fa593-e307-55cf-823f-3b4c5647aa26",
       "type": "LanguageChooser",
-      "label": {
-        "en": "Language",
-        "es": "Idioma"
-      },
+      "label": "Language",
       "title": {
         "en": "Choose a language",
         "es": "Elige un idioma"
@@ -356,22 +447,16 @@
     {
       "id": "322c897b-0762-57f6-93f2-9d44699ca338",
       "type": "Information",
-      "label": {
-        "en": "Welcome",
-        "es": "Bienvenida"
-      },
+      "label": "Welcome",
       "content": {
-        "en": "# Welcome\n\nThis interview was started on {now}.",
-        "es": "# Bienvenida\n\nEsta entrevista se empezó el {now}."
+        "en": "# Welcome\n\nThis interview was started on {today}.",
+        "es": "# Bienvenida\n\nEsta entrevista se empezó el {today}."
       }
     },
     {
       "id": "4badd6ae-28a8-5573-861e-121d5a911938",
       "type": "EgoForm",
-      "label": {
-        "en": "About you",
-        "es": "Sobre ti"
-      },
+      "label": "About you",
       "form": {
         "content": {
           "en": "# About you\n\n![](field:064c0dfc-10e5-541f-9b70-b9119ade6af4)\n\n![](field:5f97e59f-07d3-5078-85da-184308ed8000)",
@@ -400,10 +485,7 @@
     {
       "id": "03c4c152-a167-5d56-bddf-e89e0d52ad6a",
       "type": "Anonymisation",
-      "label": {
-        "en": "Privacy",
-        "es": "Privacidad"
-      },
+      "label": "Privacy",
       "skipLogic": {
         "action": "SKIP",
         "filter": {
@@ -432,10 +514,7 @@
     {
       "id": "01aad786-e3ec-5e11-ad7e-a912239cbb5d",
       "type": "Information",
-      "label": {
-        "en": "Greeting",
-        "es": "Saludo"
-      },
+      "label": "Greeting",
       "conditions": {
         "8bcce2f0-6cd2-5936-a081-b841a5797ea3": {
           "rules": [
@@ -458,10 +537,7 @@
     {
       "id": "3f242aec-7da7-5aab-b3e6-7066cceec574",
       "type": "NameGeneratorQuickAdd",
-      "label": {
-        "en": "People",
-        "es": "Personas"
-      },
+      "label": "People",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -484,10 +560,7 @@
     {
       "id": "34ae9efa-7037-504c-a629-30283860c2fe",
       "type": "AlterForm",
-      "label": {
-        "en": "About each person",
-        "es": "Sobre cada persona"
-      },
+      "label": "About each person",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -512,10 +585,7 @@
     {
       "id": "6c7da068-e884-5ae8-ad55-632d0f1fad78",
       "type": "CategoricalBin",
-      "label": {
-        "en": "Context",
-        "es": "Contexto"
-      },
+      "label": "Context",
       "subject": {
         "entity": "node",
         "types": ["f37ad799-bba7-537b-ada5-60eac0036ea1"]
@@ -542,10 +612,7 @@
     {
       "id": "84550fb5-ea3b-5f8d-acda-684677280003",
       "type": "OrdinalBin",
-      "label": {
-        "en": "Pets",
-        "es": "Mascotas"
-      },
+      "label": "Pets",
       "filter": {
         "rules": [
           {
@@ -579,10 +646,7 @@
     {
       "id": "58c739fd-59d7-5a5b-992d-91ced6827f0f",
       "type": "FamilyPedigree",
-      "label": {
-        "en": "Family",
-        "es": "Familia"
-      },
+      "label": "Family",
       "subject": {
         "entity": "node",
         "types": ["4b00deb4-c117-56d8-b086-8e6fe6c802c1"]
@@ -939,10 +1003,7 @@
     {
       "id": "2b5cce6a-7754-5f9f-9304-e21f4dd86f8d",
       "type": "FinishSession",
-      "label": {
-        "en": "Finish Interview",
-        "es": "Finalizar entrevista"
-      },
+      "label": "Finish Interview",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista."
@@ -969,10 +1030,7 @@
     {
       "id": "1dd347f7-e4ba-5467-9778-03c9bc9ea149",
       "type": "FinishSession",
-      "label": {
-        "en": "Not taking part",
-        "es": "No participa"
-      },
+      "label": "Not taking part",
       "content": {
         "en": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now.",
         "es": "# Finalizar entrevista\n\nHas llegado al final de la entrevista. Si estás conforme con la información que has introducido, puedes finalizar la entrevista ahora."

@@ -4,6 +4,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import type { PresentationalText } from '@codaco/fresco-ui/PresentationalText';
 
 import { narrativePedigreeMessages } from '../editors/narrative-pedigree/sections/narrativePedigreeMessages.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
@@ -18,7 +19,7 @@ import { useLatest } from '../state/useLatest.ts';
  */
 export type SourcePedigreeOption = Readonly<{
   value: string;
-  label: string;
+  label: PresentationalText;
   disabled?: boolean;
 }>;
 

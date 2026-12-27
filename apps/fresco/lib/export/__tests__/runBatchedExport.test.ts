@@ -28,6 +28,7 @@ import {
 import {
   DuplicateExportFileError,
   encodeExportEvent,
+  type InterviewProtocol,
 } from '~/lib/export/streamProtocol';
 
 // A valid ExportOptions value; the actual contents are irrelevant because fetch
@@ -391,5 +392,169 @@ describe('runBatchedExport', () => {
       ),
     ).rejects.toThrow(/abort/i);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const protocolOf = (
+    interviewId: string,
+    columns: Partial<InterviewProtocol> = {},
+  ): InterviewProtocol => ({
+    interviewId,
+    versionId: 'version-1',
+    protocolId: 'protocol',
+    protocolVersion: 1,
+    protocolName: 'Study',
+    schemaVersion: 9,
+    protocolHash: 'hash',
+    ...columns,
+  });
+
+  const batchWithProtocols = (
+    interviews: InterviewProtocol[],
+    {
+      file = 'a.csv',
+      failed = [],
+      excluded = [],
+    }: { file?: string; failed?: string[]; excluded?: string[] } = {},
+  ) =>
+    sseResponse([
+      { type: 'interview-protocols', interviews },
+      { type: 'file-open', name: file },
+      { type: 'file-close' },
+      {
+        type: 'complete',
+        failedSessionIds: failed,
+        excludedInterviewIds: excluded,
+      },
+    ]);
+
+  const linesOf = (file: Uint8Array | undefined) =>
+    new TextDecoder().decode(file).split('\r\n');
+
+  it('writes one protocols.csv for all the batches, in the order asked for', async () => {
+    const ids = twoBatchesOfIds();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          batchWithProtocols(
+            ids
+              .slice(0, EXPORT_BATCH_SIZE)
+              .toReversed()
+              .map((id) => protocolOf(id)),
+          ),
+        )
+        .mockResolvedValueOnce(
+          batchWithProtocols([protocolOf(ids.at(-1)!)], { file: 'b.csv' }),
+        ),
+    );
+
+    const { blob } = await runBatchedExport(
+      ids,
+      exportOptions,
+      new AbortController().signal,
+      () => undefined,
+    );
+
+    const entries = await zipEntries(blob);
+    expect(Object.keys(entries).toSorted()).toEqual([
+      'a.csv',
+      'b.csv',
+      'protocols.csv',
+    ]);
+    expect(
+      linesOf(entries['protocols.csv'])
+        .slice(1)
+        .map((line) => line.split(',')[0]),
+    ).toEqual(ids);
+  });
+
+  it('leaves interviews that were not exported out of protocols.csv', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        batchWithProtocols([protocolOf('id0'), protocolOf('id1')], {
+          failed: ['id1'],
+          excluded: ['id2'],
+        }),
+      ),
+    );
+
+    const { blob, exportedIds, excludedIds } = await runBatchedExport(
+      ['id0', 'id1', 'id2'],
+      exportOptions,
+      new AbortController().signal,
+      () => undefined,
+    );
+
+    expect(exportedIds).toEqual(['id0']);
+    expect(excludedIds).toEqual(['id2']);
+    expect(linesOf((await zipEntries(blob))['protocols.csv'])).toEqual([
+      expect.stringContaining('networkCanvasSessionID'),
+      'id0,protocol,1,Study,9,hash',
+    ]);
+  });
+
+  it('keeps the name protocols.csv, and stops a protocol name from running as a formula', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        batchWithProtocols([protocolOf('id0', { protocolName: '=1+1' })], {
+          file: 'Protocols.csv',
+        }),
+      ),
+    );
+
+    const { blob } = await runBatchedExport(
+      ['id0'],
+      exportOptions,
+      new AbortController().signal,
+      () => undefined,
+    );
+
+    const entries = await zipEntries(blob);
+    expect(Object.keys(entries).toSorted()).toEqual([
+      'Protocols_2.csv',
+      'protocols.csv',
+    ]);
+    expect(linesOf(entries['protocols.csv'])[1]).toBe(
+      "id0,protocol,1,'=1+1,9,hash",
+    );
+  });
+
+  it('gives protocol files names that a file system accepts', async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/file')
+          ? new Response(Uint8Array.from([1]))
+          : batchWithProtocols([
+              protocolOf('id0', { protocolName: '../a:b.netcanvas' }),
+              protocolOf('id1', {
+                versionId: 'version-2',
+                protocolName: 'é'.repeat(200),
+              }),
+              protocolOf('id2'),
+              protocolOf('id3', { versionId: 'other', protocolId: 'other' }),
+            ]),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { blob } = await runBatchedExport(
+      ['id0', 'id1', 'id2', 'id3'],
+      { ...exportOptions, includeProtocolFiles: true },
+      new AbortController().signal,
+      () => undefined,
+    );
+
+    const names = Object.keys(await zipEntries(blob)).filter((name) =>
+      name.endsWith('.netcanvas'),
+    );
+    expect(names).toHaveLength(3);
+    expect(names).toContain('.._a_b_v1.netcanvas');
+    expect(names).toContain('Study_v1.netcanvas');
+    for (const name of names) {
+      expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(255);
+    }
   });
 });

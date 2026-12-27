@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   type ContentNodes,
   CurrentProtocolSchema,
-  dynamicValueNameFor,
   type LocalizedString,
   printContentDocument,
   type Stage,
-  TRUE_CASE,
+  defaultNodeLabel,
+  englishNodeLabelWording,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -17,6 +17,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { whenMissing, whenTrue } from '../../__tests__/formContent.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import { SyntheticDataConstraintError } from '../constraints/error.ts';
@@ -25,9 +26,9 @@ import { SyntheticDataConstraintError } from '../constraints/error.ts';
 // when that variable has an answer: `sameAs: A` passes whatever B is while A
 // is unanswered (`getComparisonValue` in fresco-ui reads a variable that the
 // form asks only from the form's mounted fields). So an answer that a stage
-// does not give (hidden by a logic block, not asked when a person is added)
-// lends none of its rules to the answers drawn while it is absent: not its
-// `unique`, not its bounds, not its options. Here A is unique and may only
+// does not give (hidden by a conditional section, not asked when a person is
+// added) lends none of its rules to the answers drawn while it is absent: not
+// its `unique`, not its bounds, not its options. Here A is unique and may only
 // be 1, and B must be the same as A. While A is absent, B is free.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -518,7 +519,7 @@ const codebook = {
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-      label: 'default',
+      ...defaultNodeLabel(englishNodeLabelWording()),
       variables,
     },
   },
@@ -542,38 +543,6 @@ const codebook = {
 const field = (variable: string, prefix = '') =>
   ({ kind: 'field', fieldId: testId(`${prefix}field-${variable}`) }) as const;
 
-/** A logic block that shows `content` only when a Boolean value is true. */
-const whenTrue = (
-  role: 'ego' | 'node' | 'edge',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: [],
-    versions: [{ caseKey: TRUE_CASE, content }],
-    other: [],
-  },
-});
-
-/** A logic block that shows `content` only while a value has no answer. */
-const whenMissing = (
-  role: 'ego' | 'node' | 'edge',
-  variableId: string,
-  content: ContentNodes,
-): ContentNodes[number] => ({
-  kind: 'logic',
-  logic: {
-    kind: 'answers',
-    value: dynamicValueNameFor({ kind: 'attribute', role, variableId }),
-    missing: content,
-    versions: [],
-    other: [],
-  },
-});
-
 const form = (content: ContentNodes, asked: string[], prefix = '') => ({
   content: en(printContentDocument(content)),
   fields: asked.map((variable) => ({
@@ -592,7 +561,7 @@ const nameGenerator = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('Name generator'),
+    label: 'Name generator',
     type: 'NameGenerator',
     subject: { entity: 'node', types: [PERSON] },
     form: {
@@ -626,7 +595,7 @@ const nameGenerator = (
 const egoForm = (content: ContentNodes, asked: string[]): Stage =>
   ({
     id: testId('ego-form'),
-    label: en('About you'),
+    label: 'About you',
     type: 'EgoForm',
     form: form(content, asked),
   }) as unknown as Stage;
@@ -639,7 +608,7 @@ const alterForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each person'),
+    label: 'About each person',
     type: 'AlterForm',
     subject: { entity: 'node', types: [PERSON] },
     form: form(content, asked, prefix),
@@ -647,7 +616,7 @@ const alterForm = (
 
 const dyadCensus = {
   id: testId('dyad-census'),
-  label: en('Who knows whom'),
+  label: 'Who knows whom',
   type: 'DyadCensus',
   prompts: [
     {
@@ -666,7 +635,7 @@ const alterEdgeForm = (
 ): Stage =>
   ({
     id: testId(id),
-    label: en('About each relationship'),
+    label: 'About each relationship',
     type: 'AlterEdgeForm',
     subject: { entity: 'edge', type: KNOWS },
     form: form(content, asked),
@@ -675,7 +644,7 @@ const alterEdgeForm = (
 const finish = {
   id: testId('finish'),
   type: 'FinishSession',
-  label: en('Finish'),
+  label: 'Finish',
   content: en('# Finish'),
   finishedContent: en('# Finished'),
   mode: 'confirmation',
@@ -795,7 +764,7 @@ describe('an answer that is absent lends its rules to no other answer', () => {
 
   it('on an Alter Edge Form that hides it', () => {
     // Three people make three edges. Every edge is given its type's other
-    // variables when it is created, so the block reads an ego value that no
+    // variables when it is created, so the section reads an ego value that no
     // form asks, which is always missing.
     const stages = [
       nameGenerator([field(NAME)], [NAME], 3),
@@ -896,7 +865,7 @@ describe('a stage gives no answer that it does not ask', () => {
     // and the protocol is not checked.
     const composer = {
       id: testId('network-composer'),
-      label: en('Your network'),
+      label: 'Your network',
       type: 'NetworkComposer',
       nodes: [
         {
@@ -935,7 +904,7 @@ describe('a stage gives no answer that it does not ask', () => {
     // does not stop two people being highlighted.
     const sociogram = {
       id: testId('sociogram'),
-      label: en('Your network'),
+      label: 'Your network',
       type: 'Sociogram',
       subject: { entity: 'node', types: [PERSON] },
       layout: LAYOUT,
@@ -1107,7 +1076,7 @@ const peopleOfEachSeed = (stages: Stage[], people: number) => {
 const rosterStage = (people: number, withSlot = false): Stage =>
   ({
     id: testId('roster'),
-    label: en('Roster'),
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',
@@ -1300,7 +1269,7 @@ describe('an answer drawn before a later stage asks a rule against it', () => {
     }
   });
 
-  it('leaves room for it when a logic block may show it', () => {
+  it('leaves room for it when a conditional section may show it', () => {
     const stages = [
       nameGenerator([field(NAME), field(U_TWIN)], [NAME, U_TWIN], 3),
       alterForm(
@@ -1359,7 +1328,7 @@ describe('an answer drawn before a later stage asks a rule against it', () => {
 });
 
 describe('a later stage steers the answers drawn now and never refuses them', () => {
-  it('when a logic block that never shows the later answer would leave none', () => {
+  it('when a conditional section that never shows the later answer would leave none', () => {
     // Twin of Sole is answered when each of two people is added. The Alter
     // Form shows Sole, which is unique, may only be 1 and must be the same
     // as Twin, only when Never is true, and no stage asks Never. Drawing the
@@ -1419,8 +1388,8 @@ describe('a later stage steers the answers drawn now and never refuses them', ()
     // asks Capped, which may only be 5 and must be at least Spread, so each
     // Spread must be 5, and Spread is unique. The second person's Spread is
     // drawn without Capped, and the Alter Form, which cannot change Spread,
-    // leaves Capped blank for that person. When a logic block that never
-    // shows Capped asks it instead, no answer to Capped is drawn.
+    // leaves Capped blank for that person. When a conditional section that
+    // never shows Capped asks it instead, no answer to Capped is drawn.
     const asked = [
       nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
       alterForm('asks-capped', [field(CAPPED, 'capped-')], [CAPPED], 'capped-'),
@@ -1934,7 +1903,7 @@ describe('an answer that a later form asks again', () => {
 
 describe('an answer that a later form asks again', () => {
   it('lends its rules to the answers drawn before it is asked again', () => {
-    // Matched is answered when a logic block shows it as each person is
+    // Matched is answered when a conditional section shows it as each person is
     // added, and the second Alter Form asks it again. It is unique and must
     // be the same as Answer, which the first Alter Form asks, so the two
     // people's Answers must differ.
@@ -2030,7 +1999,7 @@ describe('a value that a prompt gives, held equal to a unique answer', () => {
   it('is not held to the rule that it declares, which no form checks', () => {
     // The prompt gives Given = false to two people, and Given declares that
     // it must be the same as Only one, which is unique. No form asks Given,
-    // so the interview never checks its rule: the block shows Only one, and
+    // so the interview never checks its rule: the section shows Only one, and
     // the two people answer it true and false.
     const stages = [
       nameGenerator(
@@ -2119,9 +2088,9 @@ describe('values that no form asks', () => {
   });
 });
 
-describe('a field inside a logic block', () => {
-  it('is asked of everyone when the block reads only a value that no stage asks', () => {
-    // A is unique and may only be 1. The block shows it while Never has no
+describe('a field inside a conditional section', () => {
+  it('is asked of everyone when the section reads only a value that no stage asks', () => {
+    // A is unique and may only be 1. The section shows it while Never has no
     // answer, and no stage asks Never, so every person is asked A: two
     // people cannot both answer it.
     const stages = [
@@ -2140,7 +2109,7 @@ describe('a field inside a logic block', () => {
     }
   });
 
-  it('is not refused when the block reads an answer that the form asks', () => {
+  it('is not refused when the section reads an answer that the form asks', () => {
     // The same field, shown only once K is true: a participant can answer K
     // false for one of the two people, so the protocol can be completed.
     const stages = [

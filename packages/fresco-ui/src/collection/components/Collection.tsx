@@ -12,6 +12,7 @@ import { CollectionProvider } from '../CollectionProvider';
 import {
   CollectionIdContext,
   FilterManagerContext,
+  ItemsContainControlsContext,
   NativeItemSemanticsContext,
   SelectionManagerContext,
   SortManagerContext,
@@ -71,6 +72,7 @@ function CollectionContent<T extends Record<string, unknown>>({
   disabledKeys,
   disallowEmptySelection,
   nativeItemSemantics = false,
+  itemsContainControls = false,
   animate,
   animationKey,
   dragAndDropHooks,
@@ -238,7 +240,11 @@ function CollectionContent<T extends Record<string, unknown>>({
   const describesEmptyState = showEmptyState && !nativeItemSemantics;
 
   const regionProps = {
-    'role': nativeItemSemantics ? undefined : 'listbox',
+    'role': nativeItemSemantics
+      ? undefined
+      : itemsContainControls
+        ? 'grid'
+        : 'listbox',
     'id': collectionId,
     'aria-label': nativeItemSemantics ? undefined : ariaLabel,
     'aria-labelledby': nativeItemSemantics ? undefined : ariaLabelledBy,
@@ -326,9 +332,11 @@ function CollectionContent<T extends Record<string, unknown>>({
       <SortManagerContext.Provider value={sortManager}>
         <FilterManagerContext.Provider value={filterManager}>
           <NativeItemSemanticsContext.Provider value={nativeItemSemantics}>
-            <CollectionIdContext.Provider value={collectionId}>
-              {children(collectionElements)}
-            </CollectionIdContext.Provider>
+            <ItemsContainControlsContext.Provider value={itemsContainControls}>
+              <CollectionIdContext.Provider value={collectionId}>
+                {children(collectionElements)}
+              </CollectionIdContext.Provider>
+            </ItemsContainControlsContext.Provider>
           </NativeItemSemanticsContext.Provider>
         </FilterManagerContext.Provider>
       </SortManagerContext.Provider>
@@ -386,6 +394,7 @@ export function Collection<T extends Record<string, unknown>>({
   disabledKeys,
   disallowEmptySelection,
   nativeItemSemantics,
+  itemsContainControls,
   animate = true,
   animationKey,
   dragAndDropHooks,
@@ -483,6 +492,7 @@ export function Collection<T extends Record<string, unknown>>({
         disabledKeys={disabledKeysSet}
         disallowEmptySelection={disallowEmptySelection}
         nativeItemSemantics={nativeItemSemantics}
+        itemsContainControls={itemsContainControls}
         animate={animate}
         animationKey={animationKey}
         dragAndDropHooks={dragAndDropHooks}

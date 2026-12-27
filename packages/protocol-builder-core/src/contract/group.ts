@@ -58,9 +58,9 @@ import { HostSession } from './session.ts';
  */
 export class ProtocolBuilderGroup extends RpcGroup.make(
   /**
-   * Takes the section for editing and returns it. `readOnly` names the holder
-   * so the editor can say who has it; there is no renewal, takeover, or
-   * re-acquire.
+   * Takes the section for editing and returns it. `readOnly` says why
+   * the section cannot be edited, and names whoever holds it, if anybody
+   * does. There is no renewal, takeover, or re-acquire.
    */
   Rpc.make('AcquireLock', {
     payload: AcquireLockInputSchema,
@@ -120,6 +120,10 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * just deleted — is written, because drafts tolerate transient invalidity
    * and validity is enforced at publication.
    *
+   * An empty document for `codebookInterview`, on its own or among the codebook
+   * sections of a stage, removes the section: the protocol contains it only
+   * while the interview has definitions (`isEmptyInterviewSection`).
+   *
    * The write is made once for its `requestId`: a retry after a lost answer is
    * told what that attempt wrote — the revision and what it promoted — rather
    * than writing again.
@@ -132,12 +136,12 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * is sent. The editor judges the protocol the host would store: a new stage
    * placed by `creationIndex`, an API key whose value the host withholds
    * given the shared placeholder (`withPlaceholderAssetKeyEntries`), and, for
-   * a write whose codebook sections delete an option, the versions that the
+   * a write that deletes an option from the codebook, the versions that the
    * text of the whole protocol writes for that option taken out
-   * (`withoutVersionsForRemovedOptions`), as Architect stores every codebook
-   * change. Studio's host does not take them out yet, so there a deleted
-   * option's versions in other sections remain until the researcher removes
-   * them, and publishing refuses the protocol until then.
+   * (`withoutVersionsForRemovedOptions`). A host takes them out in the same
+   * revision, here and on `Create`: `planSubmit` and `planCreate` plan those
+   * writes to the other sections, and refuse the call while somebody edits one
+   * of them.
    */
   Rpc.make('Submit', {
     payload: SubmitInputSchema,
@@ -150,8 +154,8 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * order — in the same revision. The host mints the id and serialises the
    * call, so it needs no lock of its own, and refuses while an editor holds
    * the pointer section, whose whole-section draft would take the new pointer
-   * straight back out. A singleton the protocol already has — `codebookEgo` —
-   * is refused rather than overwritten.
+   * straight back out. A singleton the protocol already has — `codebookEgo`
+   * or `codebookInterview` — is refused rather than overwritten.
    *
    * It takes `promote` on the same terms as `Submit`, and for the reason a
    * submit cannot cover: a stage being ADDED can carry a file the researcher

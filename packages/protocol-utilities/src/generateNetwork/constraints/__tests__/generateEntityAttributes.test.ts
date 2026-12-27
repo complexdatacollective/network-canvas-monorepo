@@ -4,6 +4,7 @@ import {
   asEntityAttributeReference,
   type Stage,
   type Variables,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -43,7 +44,8 @@ function requiredAttribute(
 
 function makeContext(seed = 1): GenerationContext {
   return {
-    codebook: {},
+    // The attributes that the Label may show draw personal names.
+    codebook: { node: { person: withDefaultNodeLabel({ name: 'Person' }) } },
     valueGen: new ValueGenerator(seed, TODAY),
     config: resolveGenerationConfig({ today: TODAY }),
     usedRosterUids: new Set(),

@@ -85,6 +85,23 @@ export const shapeAssetIds = (
   shapes: CustomShapes | undefined,
 ): readonly string[] => Object.values(shapes ?? {}).map(({ asset }) => asset);
 
+/**
+ * The asset that draws the custom shape a reference names, or nothing for a
+ * built-in shape or a custom shape that the type does not have.
+ */
+export const customShapeAsset = (
+  reference: NodeShapeReference | undefined,
+  shapes: CustomShapes | undefined,
+): string | undefined => {
+  if (reference === undefined || !isCustomShapeReference(reference)) {
+    return undefined;
+  }
+  const id = getCustomShapeId(reference);
+  return shapes !== undefined && Object.hasOwn(shapes, id)
+    ? shapes[id]?.asset
+    : undefined;
+};
+
 export type CustomShapeUsage = 'default' | 'mapping' | 'defaultAndMapping';
 
 const shapesOf = (entries: unknown): NodeShapeReference[] =>

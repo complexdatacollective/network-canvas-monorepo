@@ -1,88 +1,35 @@
-import { configureStore } from '@reduxjs/toolkit';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import { sortByLabel } from '~/components/Codebook/helpers';
-import Variables from '~/components/Codebook/Variables';
-import { architectCatalogSource } from '~/locales/catalogs';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+import { makeCodebookSectionsOf } from '@codaco/protocol-builder/codebookPage/codebookSections';
+import { sortByLabel } from '@codaco/protocol-builder/display/codebookUsage';
+import { testProtocol } from '~/__tests__/helpers';
 
-import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
-import { ARCHITECT_LOCALE_KEY } from '../preference';
-
-const labels = vi.hoisted(() => ({
-  first: 'ñandú2',
-  second: 'nz1',
-  third: 'ño10',
-}));
-// Keep the real DataTable and row model; the pill's Redux name lookup is unrelated.
-vi.mock('~/components/VariablePill', () => ({
-  ConnectedVariablePill: ({ uuid }: { uuid: keyof typeof labels }) => (
-    <span>{labels[uuid]}</span>
-  ),
-}));
-
-// The provider shows a language once its catalog has loaded. Loading
-// Spanish up front lets a switch to it render synchronously, as the
-// assertions below expect.
-beforeAll(() => architectCatalogSource.load('es'));
-
-beforeEach(() => {
-  localStorage.clear();
-  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
-});
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-});
-
-it('recomputes an already-sorted codebook in the selected locale while preserving its rows and sort state', async () => {
-  const variables = Object.entries(labels).map(([id, name]) => ({
-    id,
-    name,
-    component: 'Text',
-    inUse: false,
-    usage: [],
-  }));
-  const original = structuredClone(variables);
-  const store = configureStore({ reducer: { fixture: () => ({}) } });
-  render(
-    <Provider store={store}>
-      <ArchitectI18nProvider>
-        <Variables entity="ego" variables={variables} />
-      </ArchitectI18nProvider>
-    </Provider>,
-  );
-  const names = () =>
-    screen
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => within(row).getAllByRole('cell')[0]?.textContent);
-  expect(names()).toEqual(['ñandú2', 'ño10', 'nz1']);
-  fireEvent.click(screen.getByRole('button', { name: 'Name' }));
-  fireEvent.click(
-    await screen.findByRole('menuitemradio', { name: 'Sort descending' }),
-  );
-  expect(names()).toEqual(['nz1', 'ño10', 'ñandú2']);
-  act(() => {
-    localStorage.setItem(ARCHITECT_LOCALE_KEY, 'es');
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: ARCHITECT_LOCALE_KEY,
-        newValue: 'es',
-      }),
-    );
+it('lists the attributes of a type in the order of the interface language', () => {
+  const names = ['nz1', 'ño10', 'ñandú2'];
+  const protocol = testProtocol({
+    codebook: {
+      ego: {
+        variables: Object.fromEntries(
+          names.map((name) => [
+            testVariableId(name),
+            { name, type: 'text' as const },
+          ]),
+        ),
+      },
+    },
   });
-  expect(names()).toEqual(['ño10', 'ñandú2', 'nz1']);
-  expect(variables).toEqual(original);
+
+  for (const [locale, expectedOrder] of [
+    ['en', ['ñandú2', 'ño10', 'nz1']],
+    ['es', ['nz1', 'ñandú2', 'ño10']],
+  ] as const) {
+    const [ego] = makeCodebookSectionsOf(createAppIntl({ locale }))(protocol);
+    expect(
+      ego?.kind === 'type' ? ego.attributes.map(({ name }) => name) : [],
+    ).toEqual(expectedOrder);
+  }
 });
 
 it('sorts translated usage labels by the supplied locale', () => {

@@ -76,11 +76,28 @@ Because this library lives in your browser rather than on a server, it is import
 
 Once you have created or opened a protocol, you are taken to the **protocol overview screen**. At the top, a card shows your protocol's name and description — both of which you can edit here — along with a count of its stages, node types, and edge types.
 
-Below the card is the **timeline**, which represents the stages of your interview in the sequence in which your participants will see them. Since you have just created a new protocol, the timeline is empty apart from a button that enables you to add your first stage.
+Below the card is a **map of the stages** in your interview. You read it from top to bottom, and a line connects the stages in the order in which your participants will see them. A new protocol already has one stage, called "Finish Interview", which is the [Finish Screen](/en/design-protocols/interface-documentation/finish-screen) at the end of the interview.
 
-![The protocol overview screen with an empty timeline.](/assets/img/architect/overview-screen.png)
+![The protocol overview screen of a new protocol. The pointer is over the line above the Finish Interview stage, and the button that adds a stage is shown on the line.](/assets/img/architect/overview-screen.png)
 
-At any time, you can use **Download** to export your protocol as a `.netcanvas` file — for example to back it up, or to upload it to [Fresco](/en/collect-data/fresco/using-fresco#uploading-protocols) to run interviews.
+### Working with the map of the stages
+
+To add a stage, point to the line at the place where you want the stage, and click the button with a plus sign that appears there. Click a stage to open it, or drag it to another place on the line to move it. While you drag, the map marks the places where the stage can go.
+
+Each stage also has a menu, which you open with the button with three dots on the stage, or by right-clicking the stage. From the menu you can:
+
+- preview the interview from that stage
+- duplicate, move or delete the stage
+- insert another stage before or after it
+- add skip logic to the stage, or edit the skip logic that it has.
+
+If you delete a stage by mistake, click **Undo** to restore it. When Architect can't delete a stage because another stage depends on it, a message names that other stage.
+
+You can also use the map with the keyboard. Use the arrow keys to go from one stage to another, and press Enter to open a stage, Shift and F10 to open its menu, or Delete to delete it.
+
+The map also shows you how your protocol is configured. Where a stage has [skip logic](/en/design-protocols/key-concepts/skip-logic), the line divides, so that you can see where the interview continues when the stage is skipped. A stage with a [network filter](/en/design-protocols/key-concepts/network-filtering) has a funnel icon below its name.
+
+At any time, you can choose **Export**, and then **Download**, on the **Stages** page to save your protocol as a `.netcanvas` file — for example to back it up, or to upload it to [Fresco](/en/collect-data/fresco/using-fresco#uploading-protocols) to run interviews.
 
 ## Building your protocol
 

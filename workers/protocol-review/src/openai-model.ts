@@ -9,12 +9,13 @@ import type {
   ResponseUsage,
 } from 'openai/resources/responses/responses';
 
+import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-builder-core/review/findings';
+
 import {
   MAX_OUTPUT_TOKENS,
   MODEL_TIMEOUT_MS,
   PROVIDER_MODELS,
 } from './constants.ts';
-import { REVIEW_OUTPUT_SCHEMA } from './findings.ts';
 import {
   BILLING_UNKNOWN,
   type FailedCallBilling,

@@ -1,6 +1,7 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { isEmptyInterviewSection } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   parseSectionId,
   sectionId,
@@ -16,6 +17,8 @@ import {
   EgoDefinitionSchema,
   type EgoDefinition,
   type InterfaceText,
+  InterviewDefinitionSchema,
+  type InterviewDefinition,
   LayoutDefinitionSchema,
   type LayoutDefinition,
   NodeDefinitionSchema,
@@ -98,10 +101,19 @@ const messages = defineMessages({
   },
 });
 
-export type CodebookSubject =
+/** What the attributes of the codebook belong to. */
+export type AttributeSubject =
   | Readonly<{ entity: 'node'; type: string }>
   | Readonly<{ entity: 'edge'; type: string }>
   | Readonly<{ entity: 'ego' }>;
+
+/**
+ * What has a section of its own in the codebook, with its dynamic attributes:
+ * an owner of attributes, or the interview, which has only dynamic attributes.
+ */
+export type CodebookSubject =
+  | AttributeSubject
+  | Readonly<{ entity: 'interview' }>;
 
 export type ProtocolContextIssue = Readonly<{
   sectionId: string;
@@ -226,6 +238,7 @@ export function protocolContextFromSections(
   const variableOwners = new Map<string, string>();
   const entityNameOwners = new Map<string, string>();
   let ego: EgoDefinition | undefined;
+  let interview: InterviewDefinition | undefined;
   let localization: ProtocolLocalization | undefined;
   let interfaceText: InterfaceText | undefined;
   // Whether the settings section was read with valid interface text, which
@@ -345,6 +358,12 @@ export function protocolContextFromSections(
         } else issues.push(...sectionIssues(id, result.error.issues));
         break;
       }
+      case 'codebookInterview': {
+        const result = InterviewDefinitionSchema.safeParse(document);
+        if (result.success) interview = result.data;
+        else issues.push(...sectionIssues(id, result.error.issues));
+        break;
+      }
       case 'codebookLayout': {
         const result = LayoutDefinitionSchema.safeParse(document);
         if (result.success) layouts.set(ref.layoutId, result.data);
@@ -445,6 +464,9 @@ export function protocolContextFromSections(
     node: Object.freeze(Object.fromEntries(node)),
     edge: Object.freeze(Object.fromEntries(edge)),
     ...(ego === undefined ? {} : { ego }),
+    ...(interview === undefined || isEmptyInterviewSection(interview)
+      ? {}
+      : { interview }),
     ...(layouts.size === 0
       ? {}
       : { layouts: Object.freeze(Object.fromEntries(layouts)) }),
@@ -471,7 +493,7 @@ export function protocolContextFromSections(
 
 export function entityForSubject(
   context: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
 ): Readonly<NodeDefinition | EdgeDefinition | EgoDefinition> | undefined {
   if (subject.entity === 'ego') return context.codebook.ego;
   return context.codebook[subject.entity]?.[subject.type];
@@ -479,14 +501,14 @@ export function entityForSubject(
 
 export function variablesForSubject(
   context: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
 ): Readonly<Variables> {
   return entityForSubject(context, subject)?.variables ?? EMPTY_VARIABLES;
 }
 
 export function variableForSubject(
   context: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): Readonly<Variable> | undefined {
   return variablesForSubject(context, subject)[variableId];

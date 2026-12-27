@@ -111,7 +111,7 @@ each of an attribute's answers. The terms are the ones the editors ship.
 | Else if / Else if not      | En caso contrario, si / En caso contrario, si no se cumple |                                                                                          |
 | Otherwise                  | En caso contrario                                          | The row shown when no rule set is met.                                                   |
 | wording                    | redacción                                                  | One version of a text: "una redacción distinta para cada respuesta".                     |
-| number of edges            | número de vínculos                                         | The rule that counts a node's edges.                                                     |
+| number of edges            | número de vínculos                                         | The function that counts a node's edges.                                                 |
 | pill                       | píldora                                                    | The chip an inserted value or piece of logic is shown as.                                |
 | emoji                      | emoji (emojis)                                             |                                                                                          |
 | syringe button             | botón de la jeringa                                        | The toolbar button that opens the menu of values.                                        |

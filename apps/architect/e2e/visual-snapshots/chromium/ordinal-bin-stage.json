@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Rank These"
-  },
+  "label": "Rank These",
   "prompts": [
     {
       "color": "ord-color-seq-1",

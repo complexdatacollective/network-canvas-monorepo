@@ -119,7 +119,53 @@
             ]
           }
         },
-        "label": "default"
+        "label": {
+          "en-US": "{condition_2f8fb62e_c5d3_4d41_9a63_81824f89a0c6, select, true {{function_5ead36f2_d87a_4c92_8a4b_4f3ddd9ba7a9}} other {{condition_b27f13a1_9d95_439c_b264_496862833946, select, true {{function_1fdce1b9_755c_4e44_8766_5fdab4358d52}} other {Node {node_number}}}}}"
+        },
+        "conditions": {
+          "2f8fb62e-c5d3-4d41-9a63-81824f89a0c6": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "b0ee20b4-aecc-4ef7-a29b-7d74015764cf",
+                "options": {
+                  "function": "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          },
+          "b27f13a1-9d95-439c-b264-496862833946": {
+            "about": "node",
+            "rules": [
+              {
+                "type": "function",
+                "id": "7a177bee-d650-4c2b-a359-0d49c4da18b7",
+                "options": {
+                  "function": "1fdce1b9-755c-4e44-8766-5fdab4358d52",
+                  "operator": "EXISTS"
+                }
+              }
+            ]
+          }
+        },
+        "functions": {
+          "5ead36f2-d87a-4c92-8a4b-4f3ddd9ba7a9": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "name"
+            }
+          },
+          "1fdce1b9-755c-4e44-8766-5fdab4358d52": {
+            "function": "findAttribute",
+            "about": "node",
+            "search": {
+              "text": "label"
+            }
+          }
+        }
       }
     },
     "edge": {
@@ -138,9 +184,7 @@
   "stages": [
     {
       "id": "a958f20f-d2bb-5e23-bc46-2be743e6d5b2",
-      "label": {
-        "en-US": "Prototype notes (delete before fielding)"
-      },
+      "label": "Prototype notes (delete before fielding)",
       "type": "Information",
       "content": {
         "en-US": "# For researchers\n\n## Discussion prototype\n\n_Delete this screen before collecting any data._\n\nCo-design the wording and recruitment with Liz McConnell's group and youth advisers. No participant age range is assumed. If minors are involved, the group will need to establish age-appropriate consent, confidentiality and safeguarding procedures for its setting.\n\nThis protocol starts with perceived family, not biology. It does not ask sex assigned at birth, reproductive history or medical conditions. Add a structural pedigree only if youth advisers find it useful, as a separate optional component; the current pedigree wizard asks about sex recorded at birth and may not fit this research question.\n\nArrange approved consent before this prototype begins. Use participant-selected nicknames; do not infer identities of relatives. Categories may overlap and their absence is not evidence of rejection. Discuss whether prompted identity affirmation fits the study. Narrative drawing is transient and is not exported: capture the conversation only through the approved audio/notes procedure.\n\nDo not share identifiable maps, link family members across interviews or infer genetic risk from perceived-family ties."
@@ -148,9 +192,7 @@
     },
     {
       "id": "a71c899e-e0bd-5283-9419-9d23cb56a929",
-      "label": {
-        "en-US": "Welcome"
-      },
+      "label": "Welcome",
       "type": "Information",
       "content": {
         "en-US": "# Who feels like family to you?\n\nYou decide what family means for this conversation. It might include people you grew up with, chosen family, partners, friends, or anyone else. There is no correct kind of family.\n\nYou can use nicknames, leave things out, change your mind, or stop. Tell the interviewer if a question does not fit."
@@ -158,9 +200,7 @@
     },
     {
       "id": "c0700cd3-da78-5979-a3b0-d4ab0a68bd03",
-      "label": {
-        "en-US": "People who matter"
-      },
+      "label": "People who matter",
       "type": "NameGenerator",
       "subject": {
         "entity": "node",
@@ -220,18 +260,14 @@
     {
       "id": "626011fe-cb45-5630-8d14-707cc49a32c9",
       "type": "Information",
-      "label": {
-        "en-US": "Your words for family"
-      },
+      "label": "Your words for family",
       "content": {
         "en-US": "# Your words for family\n\nWhich descriptions fit each person? A person can fit more than one, and you can use your own words. You can also leave these questions blank."
       }
     },
     {
       "id": "1265ac1a-45de-5cd0-9710-c37d691503a3",
-      "label": {
-        "en-US": "Your words for family"
-      },
+      "label": "Your words for family",
       "type": "AlterForm",
       "subject": {
         "entity": "node",
@@ -267,9 +303,7 @@
     },
     {
       "id": "a57cfd21-4c9d-5729-af99-a628ba258785",
-      "label": {
-        "en-US": "Closeness now"
-      },
+      "label": "Closeness now",
       "type": "OrdinalBin",
       "subject": {
         "entity": "node",
@@ -288,9 +322,7 @@
     },
     {
       "id": "384a5c7d-1628-5260-ad81-285049562c44",
-      "label": {
-        "en-US": "Your family map"
-      },
+      "label": "Your family map",
       "type": "Sociogram",
       "subject": {
         "entity": "node",
@@ -395,9 +427,7 @@
       "groupsHeading": {
         "en-US": "Groups"
       },
-      "label": {
-        "en-US": "The story of your family"
-      },
+      "label": "The story of your family",
       "type": "Narrative",
       "subject": {
         "entity": "node",
@@ -509,9 +539,7 @@
     },
     {
       "id": "838dfdb5-1168-5835-aadb-57fad0022a11",
-      "label": {
-        "en-US": "Reflection"
-      },
+      "label": "Reflection",
       "type": "Information",
       "content": {
         "en-US": "# How was making this map?\n\nWhat felt easy or difficult? Did any question or picture fail to fit your experience? Is there anything you would change or remove?\n\nPlease tell the interviewer what you would want people studying family to understand."
@@ -530,9 +558,7 @@
       },
       "type": "FinishSession",
       "mode": "confirmation",
-      "label": {
-        "en-US": "Finish Interview"
-      },
+      "label": "Finish Interview",
       "content": {
         "en-US": "# Finish Interview\n\nYou have reached the end of the interview. If you are satisfied with the information you have entered, you may finish the interview now."
       },

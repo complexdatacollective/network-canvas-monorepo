@@ -18,12 +18,7 @@ import {
   RenderMarkdown,
 } from '../RenderMarkdown';
 import { ScrollArea } from '../ScrollArea';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../Tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
 import Heading from '../typography/Heading';
 import Paragraph from '../typography/Paragraph';
 import { cx } from '../utils/cva';
@@ -325,14 +320,12 @@ export default function AppUpdateIndicator({
       {isAvailable ? (
         pillButton
       ) : (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger render={pillButton} />
-            <TooltipContent>
-              {intl.formatMessage(messages.updatedTooltip, { appName })}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger render={pillButton} />
+          <TooltipContent>
+            {intl.formatMessage(messages.updatedTooltip, { appName })}
+          </TooltipContent>
+        </Tooltip>
       )}
       <Dialog
         open={open}

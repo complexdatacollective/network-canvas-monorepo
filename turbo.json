@@ -577,6 +577,8 @@
         "pnpm-lock.yaml",
         "apps/fresco/release-test/**",
         "apps/fresco/CLAUDE.md",
+        "apps/fresco/Dockerfile",
+        "apps/fresco/e2e/scripts/**",
         "apps/*/public/_headers",
         "apps/*/public/_redirects",
         "apps/*/legacy-*.json",
@@ -889,6 +891,9 @@
       // never uploaded (see apps/fresco/next.config.ts).
       "env": ["NODE_ENV", "POSTHOG_PERSONAL_API_KEY", "POSTHOG_PROJECT_ID"],
       "inputs": [
+        "i18n/**",
+        "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
@@ -918,6 +923,10 @@
     "fresco#typecheck": {
       "dependsOn": ["^topo", "fresco#codegen"],
       "inputs": [
+        "__tests__/**",
+        "i18n/**",
+        "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",
@@ -930,6 +939,7 @@
         "types/**",
         "utils/**",
         "public/**",
+        "e2e/**/*.ts",
         "env.js",
         "fresco.config.ts",
         "instrumentation.ts",
@@ -939,6 +949,7 @@
         "*.config.mjs",
         "tsconfig*.json",
         "package.json",
+        "vitest.setup.*",
         ".storybook/**"
       ],
       "env": ["NODE_ENV"],
@@ -950,6 +961,7 @@
         "__tests__/**",
         "i18n/**",
         "src/**",
+        "schema-8/**",
         "Dockerfile",
         "docker-compose.*.yml",
         ".github/**",
@@ -980,11 +992,41 @@
       ],
       "outputs": []
     },
+    "fresco#test:database": {
+      "dependsOn": ["^topo", "fresco#codegen"],
+      "inputs": [
+        "i18n/**",
+        "src/**",
+        "schema-8/**",
+        "app/**",
+        "actions/**",
+        "components/**",
+        "hooks/**",
+        "lib/**",
+        "queries/**",
+        "schemas/**",
+        "scripts/**",
+        "types/**",
+        "utils/**",
+        "Dockerfile",
+        "env.js",
+        "fresco.config.ts",
+        "*.config.ts",
+        "tsconfig*.json",
+        "package.json",
+        "vitest.setup.*"
+      ],
+      // The address of a server says nothing about the result.
+      "passThroughEnv": ["TEST_DATABASE_URL"],
+      "env": ["NODE_ENV", "SKIP_ENV_VALIDATION"],
+      "outputs": []
+    },
     "fresco#test:storybook": {
       "dependsOn": ["^topo", "fresco#codegen"],
       "inputs": [
         "i18n/**",
         "src/**",
+        "schema-8/**",
         "app/**",
         "actions/**",
         "components/**",

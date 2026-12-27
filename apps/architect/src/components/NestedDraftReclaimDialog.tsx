@@ -4,12 +4,12 @@ import { v4 as uuid } from 'uuid';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { useNestedEditorOpen } from '~/components/DialogForm/nestedDraftRegistry';
 import { useAppSelector } from '~/ducks/hooks';
 import {
   getProtocolLockState,
   getProtocolReclaimChoiceRequest,
 } from '~/ducks/modules/app';
+import { useNestedEditorOpen } from '~/protocolBuilder/editorDrafts';
 const messages = defineMessages({
   backToTheEditor: {
     id: 'architect.nestedDraftReclaimDialog.backToTheEditor',

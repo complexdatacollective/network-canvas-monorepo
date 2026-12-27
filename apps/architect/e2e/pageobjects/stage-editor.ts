@@ -3,10 +3,10 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { decodeCharacterReferences, typeInlineRun } from './rich-text.js';
 
 // Verified against real source (not just the task brief's guesses):
-// - `createNew`'s URL/query params match exactly how NewStageScreen.tsx
-//   navigates (`params.set('type', ...)`, `params.set('insertAtIndex', ...)`,
-//   `/protocol/stage/new?...`), and `/protocol/stage/:stageId` (Routes.tsx)
-//   matches `stageId="new"` to StageEditorPage.
+// - `createNew`'s URL/query params match the address that `placeToPath`
+//   (editorPlaces.ts) gives a new stage (`/protocol/stage/new?...`), and
+//   `/protocol/stage/:stageId` (Routes.tsx) matches `stageId="new"` to
+//   StageEditorPage.
 // - The stage-name control is a bare `<textarea>` named "Stage name"
 //   (StageHeading.tsx's `HeadingInput`, a textarea so a long name wraps rather
 //   than being cut off) — not wrapped by the `data-field-name` seam (it's a
@@ -99,9 +99,9 @@ export class StageEditor {
 
   /**
    * A rich text field's editor, by its accessible name. The default is an
-   * Information stage's page: the "Rich Text" field of its "Content" section.
+   * Information stage's page: the "Create or edit content" field of its "Configure content" section.
    */
-  richText(name = 'Rich Text'): Locator {
+  richText(name = 'Create or edit content'): Locator {
     return this.page.getByRole('textbox', { name });
   }
 

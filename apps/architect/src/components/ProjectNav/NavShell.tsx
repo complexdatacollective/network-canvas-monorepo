@@ -11,8 +11,8 @@ import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
 import { springs, stagger } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import Brand from '~/components/Brand';
-import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
 import { cx } from '~/utils/cva';
@@ -138,7 +138,6 @@ const NavShell = ({ leading, items, end }: NavShellProps) => {
           {leading}
         </div>
         <IconButton
-          size="sm"
           variant="text"
           onClick={() => setMenuOpen(true)}
           aria-label="Open menu"

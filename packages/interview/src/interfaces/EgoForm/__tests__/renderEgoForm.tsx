@@ -34,7 +34,7 @@ const ENGLISH_ONLY: LocalizationDeclaration = {
 const NEXT_SCREEN = {
   id: 'next-screen',
   type: 'Information',
-  label: { en: 'Next screen' },
+  label: 'Next screen',
   content: { en: '# Next screen' },
 };
 

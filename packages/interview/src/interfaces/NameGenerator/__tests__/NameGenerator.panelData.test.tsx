@@ -94,7 +94,7 @@ const variables: Record<string, Variable> = {
 const stage: StageProps<'NameGenerator'>['stage'] = {
   id: testId('ng1'),
   type: 'NameGenerator',
-  label: { en: 'Name Generator' },
+  label: 'Name Generator',
   subject: { entity: 'node', types: [NODE_TYPE] },
   form: {
     title: { en: 'Add a person' },

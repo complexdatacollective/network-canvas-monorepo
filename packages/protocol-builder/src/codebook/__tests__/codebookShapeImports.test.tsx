@@ -8,8 +8,9 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { PromotionFailed } from '@codaco/protocol-builder-core/contract/errors';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 
-import type { CodebookSubject } from '../../protocol-context.ts';
+import type { AttributeSubject } from '../../protocol-context.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {
   type CommittedResource,
@@ -22,14 +23,13 @@ import type {
   HandlerOverrides,
   InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
-import { testTypeId } from '../../testing/testId.ts';
 import CodebookEntityEditor from '../components/CodebookEntityEditor.tsx';
 import { useCodebookSectionWrite } from '../writes.ts';
 
 const PERSON_TYPE = testTypeId('person');
 
 const PERSON = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
-const SUBJECT: CodebookSubject = { entity: 'node', type: PERSON_TYPE };
+const SUBJECT: AttributeSubject = { entity: 'node', type: PERSON_TYPE };
 
 const HOME_SVG =
   '<svg viewBox="0 0 100 100"><path d="M10 50 L50 10 L90 50 V90 H10 Z"/></svg>';

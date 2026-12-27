@@ -3,41 +3,39 @@ import type {
   ValueFormat,
 } from '@codaco/network-query';
 import {
-  buildConnectivityIndex,
-  createNetworkIndex,
+  createInterviewReads,
   evaluateNodeLabel,
+  type InterviewValues,
 } from '@codaco/network-query/label-reading';
 import type {
-  InterfaceText,
   LocaleTag,
   LocalizationDeclaration,
   LocalizedString,
-  SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import {
-  defaultNodeLabelMessage,
   inlineMarkdownText,
-  isDefaultNodeLabel,
   resolveLocalizedString,
 } from '@codaco/protocol-validation/label-reading';
-import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  type NcEgo,
+  type NcNode,
+  readOwnProperty,
+} from '@codaco/shared-consts';
 
 import type { EdgeWithResequencedID, ExportCodebook } from '../../input';
 import { interviewEdge } from '../../session/resequenceIds';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
-import { getOwn } from '../../utils/general';
 import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 
 /**
  * What of a protocol a node's GraphML label is read from: its codebook (with
  * each layout's node types, for the layout columns), and for a current
- * protocol its languages and wording (`ProtocolExportInput`).
+ * protocol its languages (`ProtocolExportInput`).
  */
 export type LabelledProtocol = Readonly<{
   codebook: ExportCodebook;
   localization?: LocalizationDeclaration;
-  interfaceText?: InterfaceText;
-  suppliedWording?: SuppliedWordingCatalogues;
 }>;
 
 /** The languages of a protocol whose export input names none. */
@@ -121,7 +119,6 @@ const translationOf = (
  * shows a Boolean answer without its own labels.
  */
 const formattersFor = (
-  protocol: LabelledProtocol,
   localization: LocalizationDeclaration,
   locale: LocaleTag,
 ): DynamicValueFormatters => {
@@ -142,64 +139,51 @@ const formattersFor = (
         : { message: shown.text, locale: shown.locale };
     },
     encryptedValue: () => ENCRYPTED_LABEL,
-    defaultNodeLabel: (textLocale) =>
-      defaultNodeLabelMessage({
-        interfaceText: protocol.interfaceText,
-        localization,
-        suppliedWording: protocol.suppliedWording,
-        locale: textLocale,
-      }),
   };
 };
 
 /**
  * The GraphML label of each node of a network: its type's Label
  * (`evaluateNodeLabel`) in the protocol's default language, read with the
- * network's nodes in the order they were added and its edges as the
- * interview recorded them (`interviewEdge`), not as the export renumbers
- * their ends. A Label that shows an encrypted answer is `Encrypted`, and one
- * that comes out blank is no label (undefined). A node of a type without a
- * Label, which only a schema 8 codebook lacks, is labelled as it was before
- * schema 9 (`schema8NodeLabel`), because a schema 8 interview is exported as
- * it was collected.
- *
- * A node whose type uses the default Label, read where neither the protocol
- * nor Network Canvas's wording (`suppliedWording`) words it, has no label,
- * and its type's name is passed to `reportUnworded`.
+ * protocol's own codebook and the whole network: its nodes in the order they
+ * were added and its edges as the interview recorded them (`interviewEdge`),
+ * not as the export renumbers their ends. A Label that shows an encrypted
+ * answer is `Encrypted`, and one that comes out blank is no label (undefined).
+ * A node of a type without a Label, which only a schema 8 codebook lacks, is
+ * labelled as it was before schema 9 (`schema8NodeLabel`), because a schema 8
+ * interview is exported as it was collected.
  */
 export const nodeLabeller = (
   protocol: LabelledProtocol,
   network: Readonly<{
-    nodes: readonly NcNode[];
+    nodes: NcNode[];
     edges: readonly EdgeWithResequencedID[];
-    /**
-     * The date of the interview, which a Label's Today's date shows, as a
-     * calendar date (`2025-01-02`), so that it is the same wherever the
-     * export runs. Never the date of the export.
-     */
-    interviewDate?: string;
+    ego: NcEgo;
+    /** What Today's date is in a Label (`exportedInterviewDate`). */
+    date: string | undefined;
+    /** The interview's ID and the protocol's name (`exportedInterviewValues`). */
+    interviewValues: InterviewValues;
   }>,
-  reportUnworded: (nodeTypeName: string) => void = () => undefined,
 ): ((node: NcNode) => string | undefined) => {
   const localization = protocol.localization ?? ENGLISH_ONLY;
   const locale = localization.defaultLocale;
-  const formatters = formattersFor(protocol, localization, locale);
-  const defaultLabelUnworded =
-    formatters.defaultNodeLabel(locale) === undefined;
-  const index = createNetworkIndex(network.nodes);
-  const connectivity = buildConnectivityIndex(
-    network.nodes,
-    network.edges.map(interviewEdge),
-  );
+  const formatters = formattersFor(localization, locale);
   const { codebook } = protocol;
+  const { networkIndex, connectivity, today, values } = createInterviewReads({
+    network: {
+      nodes: network.nodes,
+      edges: network.edges.map(interviewEdge),
+      ego: network.ego,
+    },
+    codebook,
+    today: network.date,
+    interviewValues: network.interviewValues,
+  });
 
   return (node) => {
-    const definition = getOwn(codebook.node, node.type);
+    const definition = readOwnProperty(codebook.node, node.type);
     if (definition?.label === undefined) {
       return schema8NodeLabel(definition, node);
-    }
-    if (defaultLabelUnworded && isDefaultNodeLabel(definition)) {
-      reportUnworded(definition.name);
     }
     const { variables } = definition;
     const reading = evaluateNodeLabel({
@@ -207,17 +191,24 @@ export const nodeLabeller = (
       codebook,
       locale,
       formatters,
-      network: index,
+      networkIndex,
       connectivity,
-      ...(network.interviewDate !== undefined && {
-        now: network.interviewDate,
-      }),
+      today,
+      interviewValues: network.interviewValues,
+      values,
       readAttribute: (_role, variableId) =>
-        isEncryptedAttribute(node, variableId, getOwn(variables, variableId))
+        isEncryptedAttribute(
+          node,
+          variableId,
+          readOwnProperty(variables, variableId),
+        )
           ? { kind: 'encrypted' }
           : {
               kind: 'value',
-              value: getOwn(node[entityAttributesProperty], variableId),
+              value: readOwnProperty(
+                node[entityAttributesProperty],
+                variableId,
+              ),
             },
     });
     if (reading.showsEncrypted) return ENCRYPTED_LABEL;

@@ -7,20 +7,18 @@ import type { VariablePickerGroup } from '../VariablePickerList.tsx';
 import VariablePickerList from '../VariablePickerList.tsx';
 
 const NODE = { id: 'node', label: 'Node' };
-const PARTICIPANT = { id: 'ego', label: 'Participant' };
+const PARTICIPANT = { id: 'ego', label: 'Ego' };
 
-/** An Insert attribute menu's groups: a node's Label first, then the rest. */
+/** An Insert attribute menu's groups. */
 const GROUPS: readonly VariablePickerGroup[] = [
   {
     id: 'node-label',
-    label: 'Label',
-    labelHidden: true,
     entity: NODE,
     ordered: true,
     options: [
       {
         value: 'node_label',
-        label: 'Label',
+        label: 'label',
         description: 'Text shown on the node being placed',
       },
     ],
@@ -33,6 +31,7 @@ const GROUPS: readonly VariablePickerGroup[] = [
     options: [
       { value: 'node-name', label: 'name', type: 'text' },
       { value: 'node-age', label: 'age', type: 'number' },
+      { value: 'node_nickname', label: 'Nickname', type: 'text' },
     ],
   },
   {
@@ -62,21 +61,27 @@ const optionValues = () =>
     .map((option) => option.getAttribute('data-attribute-id'));
 
 describe('the attribute list', () => {
-  it('opens on the node’s Label, highlighted, with what it is', async () => {
+  it('opens on the first option, highlighted', async () => {
     renderList();
     const [first] = screen.getAllByRole('option');
     expect(first).toHaveAttribute('data-attribute-id', 'node_label');
-    expect(first).toHaveAccessibleDescription(
+    await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
+  });
+
+  it('lists a node’s label first, in a group without a heading of its own, with what it is', () => {
+    renderList();
+    const label = within(screen.getByRole('group', { name: 'Node' })).getByRole(
+      'option',
+    );
+    expect(label).toHaveAttribute('data-attribute-id', 'node_label');
+    expect(label).toHaveAccessibleDescription(
       expect.stringContaining('Text shown on the node being placed'),
     );
-    await waitFor(() => expect(first).toHaveAttribute('data-highlighted'));
-    // The Label's group is named for a screen reader but draws no subheading.
-    expect(
-      screen.getByRole('group', { name: 'Node, Label' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText('Label', { selector: 'span.uppercase' })).toBe(
-      null,
-    );
+    expect(optionValues()[0]).toBe('node_label');
+    // The node's heading, then the label, then the next group's heading.
+    const drawn = screen.getByRole('listbox').textContent ?? '';
+    expect(drawn.indexOf('Node')).toBeLessThan(drawn.indexOf('label'));
+    expect(drawn.indexOf('label')).toBeLessThan(drawn.indexOf('Attributes'));
   });
 
   it('finds an option by its entity’s heading and its name together', async () => {
@@ -88,13 +93,13 @@ describe('the attribute list', () => {
     expect(optionValues()).toEqual(['node_label']);
 
     await user.clear(search);
-    await user.type(search, 'participant name');
+    await user.type(search, 'ego name');
     expect(optionValues()).toEqual(['ego-name']);
 
     // A name alone still finds every option with it.
     await user.clear(search);
     await user.type(search, 'name');
-    expect(optionValues()).toEqual(['node-name', 'ego-name']);
+    expect(optionValues()).toEqual(['node-name', 'node_nickname', 'ego-name']);
   });
 
   it('names the listbox itself, and only once', () => {
@@ -108,7 +113,7 @@ describe('the attribute list', () => {
     ).toBeNull();
   });
 
-  describe('when none of the attributes can be used, with the reasons shown in place', () => {
+  describe('when none of the attributes can be used', () => {
     const unavailable: readonly VariablePickerGroup[] = [
       {
         id: 'attributes',
@@ -124,12 +129,13 @@ describe('the attribute list', () => {
       },
     ];
 
-    it('says so without asking to choose one to see why', () => {
+    it('says so, and how to see why', () => {
       renderList({ groups: unavailable });
       expect(
-        screen.getByText('None of these attributes can be used here.'),
+        screen.getByText(
+          'None of the attributes below can be used here. Choose one to see why.',
+        ),
       ).toBeInTheDocument();
-      expect(screen.queryByText(/see why/)).toBeNull();
     });
 
     it('gives the instruction to create an attribute once', () => {
@@ -141,7 +147,7 @@ describe('the attribute list', () => {
       });
       expect(
         screen.getByText(
-          'None of these attributes can be used here. Type a name above to create a new attribute.',
+          'None of the attributes below can be used here. Type a name above to create a new attribute, or choose one below to see why it cannot be used.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -150,5 +156,68 @@ describe('the attribute list', () => {
         ),
       ).toBeNull();
     });
+  });
+
+  it('lists what cannot be chosen in its place under its entity’s heading, without its reason', () => {
+    renderList({
+      groups: [
+        {
+          id: 'first-attributes',
+          label: 'Attributes',
+          entity: { id: 'dyadSource', label: 'First node' },
+          options: [
+            { value: 'first-name', label: 'First node: name' },
+            {
+              value: 'first-flag',
+              label: 'First node: flag',
+              unavailableReason: 'It has no labels.',
+            },
+          ],
+        },
+        {
+          id: 'ego-attributes',
+          label: 'Attributes',
+          entity: PARTICIPANT,
+          options: [
+            {
+              value: 'ego-flag',
+              label: 'flag',
+              unavailableReason: 'It has no labels.',
+            },
+          ],
+        },
+      ],
+    });
+    expect(optionValues()).toEqual(['first-flag', 'first-name', 'ego-flag']);
+    expect(
+      within(
+        screen.getByRole('group', { name: 'First node, Attributes' }),
+      ).getByRole('option', { name: 'First node: flag' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(screen.getByRole('group', { name: 'Ego, Attributes' })).getByRole(
+        'option',
+        { name: 'flag' },
+      ),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText('It has no labels.')).toBeNull();
+  });
+
+  it('runs one of its own actions, and closes', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const onSelect = vi.fn();
+    const onOpenChange = vi.fn();
+    renderList({
+      onSelect,
+      onOpenChange,
+      actions: [{ id: 'none', label: 'Leave this column unmapped', onAction }],
+    });
+    await user.click(
+      screen.getByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

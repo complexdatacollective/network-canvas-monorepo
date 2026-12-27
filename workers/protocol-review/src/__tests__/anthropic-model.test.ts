@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { REVIEW_OUTPUT_SCHEMA } from '@codaco/protocol-builder-core/review/findings';
+
 import { createAnthropicModel } from '../anthropic-model.ts';
 import { MAX_OUTPUT_TOKENS } from '../constants.ts';
-import { REVIEW_OUTPUT_SCHEMA } from '../findings.ts';
 
 /**
  * The Anthropic call, against a stand-in for the Messages API: what it asks

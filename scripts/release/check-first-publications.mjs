@@ -28,12 +28,11 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { collectWorkspacePackages } from '../ci/release-e2e-policy.mjs';
-import { readChangesets } from './changeset-app-utils.mjs';
 import {
   DEFAULT_REGISTRY_URL,
   npmPackageUrl,
 } from './check-npm-version-collisions.mjs';
-import { unconsumedChangesets } from './check-version-packages-freshness.mjs';
+import { normalLaneChangesets } from './check-version-packages-freshness.mjs';
 
 const ABBREVIATED_PACKUMENT_ACCEPT =
   'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8';
@@ -148,10 +147,7 @@ async function main() {
 
   const repoRoot = process.cwd();
   if (publishPathOnly) {
-    const pending = unconsumedChangesets(
-      readChangesets(join(repoRoot, '.changeset')),
-      ignoredPackages(repoRoot),
-    );
+    const pending = normalLaneChangesets(repoRoot);
     if (pending.length > 0) {
       console.log(
         `${pending.length} normal-lane changeset(s) pending: this run regenerates the release PR and publishes\n` +

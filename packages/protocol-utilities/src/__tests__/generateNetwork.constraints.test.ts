@@ -168,7 +168,7 @@ describe('realistic names follow the Label', () => {
       stages: [nameGeneratorStage],
     }).network.nodes.map((node) => node[entityAttributesProperty]);
 
-  it('gives names to the text attributes the default Label may show, and to no other', () => {
+  it('gives names to the text attributes the starting Label may show, and to no other', () => {
     const people = drawnPeople(
       withDefaultNodeLabel({
         color: 'node-color-seq-1',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GenerationConfig } from '../config.ts';
 import { resolveGenerationConfig } from '../config.ts';
@@ -42,6 +42,34 @@ describe('resolveGenerationConfig', () => {
     expect(resolveGenerationConfig({ today: undefined }).today).toMatch(
       /^\d{4}-\d{2}-\d{2}$/,
     );
+  });
+
+  describe('where the date of the device is not the UTC date', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it('takes the date that rules read from the device, and date bounds from UTC', () => {
+      vi.stubEnv('TZ', 'America/Chicago');
+      vi.useFakeTimers({ now: new Date('2026-12-25T02:00:00Z') });
+
+      expect(resolveGenerationConfig()).toMatchObject({
+        today: '2026-12-25',
+        interviewDate: '2026-12-24',
+      });
+      // A supplied date is both, unless both are supplied.
+      expect(resolveGenerationConfig({ today: '2001-09-11' })).toMatchObject({
+        today: '2001-09-11',
+        interviewDate: '2001-09-11',
+      });
+      expect(
+        resolveGenerationConfig({
+          today: '2001-09-11',
+          interviewDate: '2001-09-10',
+        }),
+      ).toMatchObject({ today: '2001-09-11', interviewDate: '2001-09-10' });
+    });
   });
 
   it('reads every range written with its larger end first as the interval between its ends', () => {

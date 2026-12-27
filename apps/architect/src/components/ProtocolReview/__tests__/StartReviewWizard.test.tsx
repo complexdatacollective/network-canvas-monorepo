@@ -4,30 +4,29 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setProtocolLockState } from '~/ducks/modules/app';
-import {
-  cancelReview,
-  chooseReviewProvider,
-  getProtocolReviewRun,
-  getShareReviewsChoice,
-} from '~/ducks/modules/protocolReview';
 import {
   makeProtocol,
   STUDY_CONTEXT,
-} from '~/protocolReview/__tests__/fixtures';
-import { getProtocolReviewStudyContext } from '~/selectors/protocol';
+} from '@codaco/protocol-builder-core/testing/reviewFixtures';
+import {
+  makeReviewStore,
+  openProtocol,
+  type ReviewStore,
+  sessionOf,
+  stateOf,
+  stopReview,
+  studyContextOf,
+} from '~/ducks/modules/__tests__/protocolReviewStore';
+import { setProtocolLockState } from '~/ducks/modules/app';
 
 import {
   gatedOutcome,
-  makeStore,
-  openProtocol,
   openRequestDialogAt,
   pressNext,
   requestDialog,
   requestStep,
   renderToolbar,
   reviewButton,
-  type TestStore,
 } from './reviewTestHarness';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
@@ -55,7 +54,7 @@ const ownClient = vi.hoisted(() => ({
   requestOwnModelReview: vi.fn(),
   testOwnModel: vi.fn(),
 }));
-vi.mock('~/protocolReview/ownModelClient', () => ownClient);
+vi.mock('@codaco/protocol-builder-core/review/ownModelClient', () => ownClient);
 
 const NO_DETAILS = makeProtocol({ experiments: { protocolReview: {} } });
 
@@ -92,10 +91,10 @@ const fillToQuestions = async () => {
   await requestStep('What are your research questions?');
 };
 
-let store: TestStore;
+let store: ReviewStore;
 
 beforeEach(() => {
-  store = makeStore();
+  store = makeReviewStore();
   localStorage.clear();
   client.requestReview.mockReset();
   client.requestReview.mockReturnValue(gatedOutcome().promise);
@@ -107,8 +106,15 @@ beforeEach(() => {
   ownClient.testOwnModel.mockResolvedValue({ ok: true });
 });
 
-afterEach(() => {
-  store.dispatch(cancelReview());
+afterEach(async () => {
+  stopReview(store);
+  // What the service said is known for as long as the page is open, so the
+  // next test starts from every provider having budget.
+  client.requestProviderStatus.mockResolvedValue([
+    { provider: 'anthropic', available: true, retryAt: null },
+    { provider: 'openai', available: true, retryAt: null },
+  ]);
+  await sessionOf(store).refreshProviders();
   vi.restoreAllMocks();
 });
 
@@ -208,16 +214,14 @@ describe('asking for a first review', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     const details = {
       synopsis: 'An online survey.',
       population: 'Carers of older adults',
       administration: 'self_administered',
       researchQuestions: [],
     };
-    expect(getProtocolReviewStudyContext(store.getState())).toEqual(details);
+    expect(studyContextOf(store)).toEqual(details);
     expect(lastRequest()).toMatchObject({
       request: { studyContext: details },
     });
@@ -252,9 +256,9 @@ describe('asking for a first review', () => {
     await pressNext('Start review');
 
     await waitFor(() =>
-      expect(
-        getProtocolReviewStudyContext(store.getState())?.researchQuestions,
-      ).toEqual([1, 2, 4, 5, 7, 8].map((number) => `Question ${number}`)),
+      expect(studyContextOf(store)?.researchQuestions).toEqual(
+        [1, 2, 4, 5, 7, 8].map((number) => `Question ${number}`),
+      ),
     );
   });
 
@@ -290,9 +294,9 @@ describe('asking for a first review', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
     await waitFor(() =>
-      expect(
-        getProtocolReviewStudyContext(store.getState())?.researchQuestions,
-      ).toEqual(['Kept question']),
+      expect(studyContextOf(store)?.researchQuestions).toEqual([
+        'Kept question',
+      ]),
     );
   });
 
@@ -313,9 +317,9 @@ describe('asking for a first review', () => {
       ).toBeNull(),
     );
     expect(store.getState().activeProtocol.present).toBe(before);
-    expect(getProtocolReviewStudyContext(store.getState())).toBeUndefined();
-    expect(getShareReviewsChoice(store.getState())).toBeNull();
-    expect(getProtocolReviewRun(store.getState())).toEqual({ status: 'idle' });
+    expect(studyContextOf(store)).toBeUndefined();
+    expect(stateOf(store).shareReviews).toBeNull();
+    expect(stateOf(store).run).toEqual({ status: 'idle' });
     expect(client.requestReview).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('dialog', { name: 'Protocol review' }),
@@ -332,18 +336,16 @@ describe('asking for a first review', () => {
 
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     const details = {
       synopsis: 'An online survey.',
       population: 'Carers of older adults',
       administration: 'self_administered',
       researchQuestions: ['Who helps whom?'],
     };
-    expect(getProtocolReviewStudyContext(store.getState())).toEqual(details);
-    expect(getShareReviewsChoice(store.getState())).toBe(true);
-    expect(store.getState().protocolReview.provider).toBe('openai');
+    expect(studyContextOf(store)).toEqual(details);
+    expect(stateOf(store).shareReviews).toBe(true);
+    expect(stateOf(store).writer).toBe('openai');
     expect(client.requestReview).toHaveBeenCalledTimes(1);
     expect(lastRequest()).toMatchObject({
       request: { share: true, provider: 'openai', studyContext: details },
@@ -392,7 +394,7 @@ describe('asking for a first review', () => {
     await pressNext('Start review');
 
     await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual({
+      expect(studyContextOf(store)).toEqual({
         synopsis: 'An online survey.',
         population: 'Carers of older adults',
         administration: 'self_administered',
@@ -425,9 +427,7 @@ describe('asking again, for a protocol that has study details', () => {
     await requestStep('Choose a model');
     await pressNext('Start review');
 
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     // Nothing to undo: asking for a review left no step in the history.
     expect(store.getState().activeProtocol.present).toBe(before);
     expect(store.getState().activeProtocol.past).toHaveLength(pastSteps);
@@ -456,9 +456,7 @@ describe('asking again, for a protocol that has study details', () => {
       population: 'Adults over 70',
       researchQuestions: [],
     };
-    await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(changed),
-    );
+    await waitFor(() => expect(studyContextOf(store)).toEqual(changed));
     // One change to the protocol, which Undo takes back.
     expect(store.getState().activeProtocol.past).toHaveLength(pastSteps + 1);
     expect(lastRequest()).toMatchObject({ request: { studyContext: changed } });
@@ -482,11 +480,9 @@ describe('asking again, for a protocol that has study details', () => {
       await requestStep(step);
     }
     await pressNext('Start review');
-    await waitFor(() =>
-      expect(getProtocolReviewRun(store.getState()).status).toBe('running'),
-    );
+    await waitFor(() => expect(stateOf(store).run.status).toBe('running'));
     expect(lastRequest()).toMatchObject({ request: { share: false } });
-    expect(getShareReviewsChoice(store.getState())).toBe(false);
+    expect(stateOf(store).shareReviews).toBe(false);
 
     // The review is cancelled, and asked for again.
     const panel = await screen.findByRole('dialog', {
@@ -566,7 +562,7 @@ describe('choosing the model', () => {
 
   it('moves the choice off a model the service says has no budget, though its answer comes after the step opened', async () => {
     await openProtocol(store);
-    store.dispatch(chooseReviewProvider('openai'));
+    sessionOf(store).chooseWriter('openai');
     // The service is asked as soon as the button is on screen, and answers
     // only once the step is: until then nothing is known to be spent, and
     // the model chosen last time is shown.
@@ -653,7 +649,7 @@ describe('choosing the model', () => {
     // What was typed is not lost with the dialog: the button saves it.
     await pressNext('Save details');
     await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual({
+      expect(studyContextOf(store)).toEqual({
         ...STUDY_CONTEXT,
         population: 'Adults over 70',
       }),
@@ -662,7 +658,7 @@ describe('choosing the model', () => {
       expect(screen.queryByTestId('wizard-next')).not.toBeInTheDocument(),
     );
     expect(client.requestReview).not.toHaveBeenCalled();
-    expect(getProtocolReviewRun(store.getState()).status).toBe('idle');
+    expect(stateOf(store).run.status).toBe('idle');
   });
 
   it('cannot start while offline, and does not ask the service', async () => {
@@ -689,11 +685,7 @@ describe('choosing the model', () => {
     expect(client.requestProviderStatus).toHaveBeenCalledTimes(1);
 
     await pressNext('Save details');
-    await waitFor(() =>
-      expect(getProtocolReviewStudyContext(store.getState())).toEqual(
-        STUDY_CONTEXT,
-      ),
-    );
+    await waitFor(() => expect(studyContextOf(store)).toEqual(STUDY_CONTEXT));
     await waitFor(() =>
       expect(screen.queryByTestId('wizard-next')).not.toBeInTheDocument(),
     );

@@ -1,0 +1,290 @@
+---
+title: Dynamic Attributes and Functions
+navOrder: 15
+toc: true
+---
+
+<Definition>
+  A dynamic attribute is an attribute that you define and that is worked out
+  during the interview, from other attributes, functions and rules. The
+  participant is never asked for it.
+</Definition>
+
+<TipBox>
+
+Dynamic attributes and functions require [schema 9](/en/get-started/protocol-schema-information#schema-version-9). Protocols that use them are built in Architect or Fresco 5.0 or later, and run in Fresco 5.0 or later, or Interviewer 9.0 or later.
+
+</TipBox>
+
+## Attributes, dynamic attributes and functions
+
+|                          | What it is                                                                                                                                        | Example                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Attribute**            | A named value of one type. It is stored when the participant answers a question, or when a stage records it.                                      | `date_of_birth`, the answer to a question              |
+| **Dynamic attribute**    | A named value of one type, which you define in the [codebook](/en/design-protocols/key-concepts/codebook). It is worked out during the interview. | `age`, the number of whole years since `date_of_birth` |
+| **Function**             | A calculation that is built in to Network Canvas. You set its parameters, and you cannot change what it does.                                     | **Years since**                                        |
+| **Contextual attribute** | A value that Network Canvas supplies. You do not define it, and it has no parameters.                                                             | **Today’s date**                                       |
+
+Rules can test all four, strings that accept [piped text](/en/design-protocols/key-concepts/piped-text) can show them, and sort rules can sort nodes by them. There are some limits on where each [contextual attribute](#contextual-attributes) can be used.
+
+Use a dynamic attribute when several parts of the protocol need the same value, when a rule needs a value that no single question records, or when the value should be a column in your exported data.
+
+## What a dynamic attribute belongs to
+
+A dynamic attribute belongs to one of these, which is called its _owner_:
+
+- **A node type.** The value is worked out for each node of the type.
+- **An edge type.** The value is worked out for each edge of the type.
+- **The ego.** There is one value, about the participant.
+- **The interview.** There is one value, about the whole interview. A value about the whole network, such as how many friends and family members the participant has named, belongs to the interview and not to the ego.
+
+What a dynamic attribute can use depends on its owner:
+
+- the other attributes and dynamic attributes of the same owner. The interview has no ordinary attributes, only dynamic attributes;
+- the dynamic attributes of the interview;
+- some of the [contextual attributes](#contextual-attributes);
+- [functions](#functions);
+- in the rules of a node type's dynamic attribute, the edges of the node, such as whether the node has an edge of a given type.
+
+A dynamic attribute has the same value wherever it is used. For this reason, it cannot use a value that depends on the stage, such as the other node of a pair. A dynamic attribute of a node type, an edge type or the interview cannot use the attributes of the ego. No dynamic attribute can use a node's [Label](/en/design-protocols/key-concepts/node-labelling) or the interview language.
+
+A dynamic attribute cannot use itself, either directly or through another dynamic attribute. A value that would do this is dimmed in Architect's list of values. Choose it to see the reason.
+
+## Types of dynamic attribute
+
+You choose the type of a dynamic attribute before its value.
+
+| Type            | Its value                                                                                                                                                        | Example                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Text**        | A text attribute, another Text dynamic attribute, **Interview ID**, **Protocol name**, or a function that gives text                                             | `preferred_name`: the nickname if there is one, otherwise the name |
+| **Number**      | A number attribute, a scalar attribute, another Number dynamic attribute, **Node number**, a function that gives a number, or a number that you enter            | `age`: the number of whole years since the date of birth           |
+| **Boolean**     | A set of rules. The value is true when the rules are met, and false when they are not                                                                            | `is_adult`: true when `age` is at least 18                         |
+| **Date**        | A date attribute, another Date dynamic attribute, **Today’s date**, or a date that you enter                                                                     | `interview_date`: today's date                                     |
+| **Categorical** | One of the options that you give the attribute. Each option has a value and a label, as the options of any categorical attribute do, and rules choose the option | `age_group`: Child, Adult or Older adult                           |
+
+A Text dynamic attribute cannot contain words that you write, because its value is the same in every language. Write words for participants in one of these places instead:
+
+- the node type's [Label](/en/design-protocols/key-concepts/node-labelling), a prompt, or another translatable string, with [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text) if the words depend on the case;
+- the option labels of a Categorical dynamic attribute. These labels are translatable strings. The option's value, which rules test and which is exported, is the same in every language.
+
+The interview has no text attributes. A Text dynamic attribute of the interview can therefore use only **Interview ID**, **Protocol name**, another Text dynamic attribute of the interview, or a function that gives text.
+
+## Values that depend on rules
+
+Turn on **This value depends on rules** to give a Text, Number or Date dynamic attribute a different value in different cases. A Categorical dynamic attribute always has cases. Each case has its own rules, and the value that is used when the rules are met:
+
+- The first case is **If** or **If not**, followed by its rules. **If not** applies when the rules are not met.
+- **Add case** adds another case, **Else if** or **Else if not**.
+- **Otherwise** is the value that is used when no other case applies. Choose **No value** if the attribute should then have no value.
+
+The cases are tested from the top, and the first one that applies decides the value. If that case uses an attribute that has no answer, the dynamic attribute has no value. The cases after it are not tried.
+
+The rules can test the attributes and dynamic attributes of the owner, the dynamic attributes of the interview, contextual attributes and functions. For a node type, they can also test the edges of the node.
+
+## Creating a dynamic attribute
+
+To create a dynamic attribute on the **Codebook** page of Architect or Fresco:
+
+1. Choose the pencil button of a node type, an edge type or the ego, and then choose **Create dynamic attribute** in the **Dynamic attributes** section. For a dynamic attribute of the interview, choose **Create dynamic attribute** in the page's **Interview** section.
+2. Enter a **Name**. The name is used in Architect or Fresco and in exported data, and participants never see it. It must be different from the names of the owner's other attributes and dynamic attributes (see [Names that would clash in exported data](/en/design-protocols/key-concepts/variables#names-that-would-clash-in-exported-data)).
+3. Choose a **Type**.
+4. Set the **Value**. One list contains everything that you can choose: the owner's attributes and dynamic attributes, the dynamic attributes of the interview, contextual attributes, functions, and, for a Number or a Date, a value that you enter. When you choose a function, its parameters are shown below it. For a Boolean, add rules under **This attribute is true when…**. For a Categorical, add the options first, and then choose an option for each case.
+5. If you want to, write a **Description** for the people who edit the protocol. Participants never see it.
+6. Read the sentence at the end of the dialog, which describes the value in words, such as "The value is the number of whole years since date_of_birth." Then choose **Save**, or choose **Cancel** to discard the dynamic attribute.
+
+You can also create a dynamic attribute while you write a string. Open the **Attribute** list (see [Inserting piped text in Architect](/en/design-protocols/key-concepts/piped-text#inserting-piped-text-in-architect)), and choose **Create dynamic attribute** in the group of the node, the edge, the ego or the interview. When you save the dynamic attribute, it is inserted into the string.
+
+![The dialog in which a dynamic attribute of the ego is created. Its name is preferred_name and its type is Text. This value depends on rules is turned on. If nickname has an answer, the value is nickname. Otherwise, it is name.](/assets/img/piped-text/dynamic-attribute.png 'Creating a dynamic attribute')
+
+### Examples
+
+| Name                  | Belongs to | Type        | Value                                                                                                                                |
+| --------------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `combined_node_count` | Interview  | Number      | **Add**, whose two values are **Number of nodes** for the Friend type and **Number of nodes** for the Family member type             |
+| `age`                 | Ego        | Number      | **Years since**, whose date is `date_of_birth`                                                                                       |
+| `preferred_name`      | Person     | Text        | If `nickname` has an answer: `nickname`. Otherwise: `name`                                                                           |
+| `is_close_adult`      | Person     | Boolean     | True when `age` is at least 18 and `closeness` includes "Very close"                                                                 |
+| `age_group`           | Person     | Categorical | If `age` is less than 18: Child. Else if `age` is less than 65: Adult. Else if `age` has an answer: Older adult. Otherwise: no value |
+
+## Changing and deleting a dynamic attribute
+
+To change a dynamic attribute, choose its row on the **Codebook** page, or select its pill in a string that shows it. A change applies everywhere that the dynamic attribute is used. When you change a dynamic attribute from a stage, the change is saved to the codebook when you save the stage.
+
+While anything uses the dynamic attribute, its type cannot be changed, and Architect lists the places that use it. If you remove an option from a Categorical dynamic attribute, the cases of conditional text and conditional sections that were written for that option are deleted too.
+
+A dynamic attribute can be deleted only when nothing uses it. Uses include strings, Labels, skip logic, filters and other rules, sort rules, functions, and other dynamic attributes. Until then, Architect says where the dynamic attribute is used.
+
+## Functions
+
+A function gives a value of one type. Most functions have parameters, which are the values that the function is given.
+
+| Function            | Gives  | Parameters                               | Value                                                                                                                                                                                                                                  |
+| ------------------- | ------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Find attribute**  | Text   | **Text to look for**                     | The answer to the first of the node's text attributes that has an answer and whose name contains the text. See [Find attribute](#find-attribute).                                                                                      |
+| **First letters**   | Text   | **Text**, **How many letters**           | The first letters of the text. For example, with 1 letter, Alice becomes A.                                                                                                                                                            |
+| **Initials**        | Text   | **Text**                                 | The first letter of each word of the text. For example, Alice Smith becomes AS.                                                                                                                                                        |
+| **Number of nodes** | Number | **Node type**                            | How many nodes of the type the network contains.                                                                                                                                                                                       |
+| **Number of edges** | Number | **Edge type**, or any type               | How many edges the node has, of the chosen edge type or of any type. See [Number of edges](#number-of-edges).                                                                                                                          |
+| **Add**             | Number | Two or more values                       | The sum of the values.                                                                                                                                                                                                                 |
+| **Subtract**        | Number | **Subtract from**, **Value to subtract** | The first value minus the second.                                                                                                                                                                                                      |
+| **Multiply**        | Number | Two or more values                       | The product of the values.                                                                                                                                                                                                             |
+| **Divide**          | Number | **Value to divide**, **Divide by**       | The first value divided by the second. It has no value when the second is 0.                                                                                                                                                           |
+| **Average**         | Number | Two or more values                       | The average (mean) of the values.                                                                                                                                                                                                      |
+| **Years since**     | Number | **Date**                                 | The number of whole years from the date to today's date, such as an age from a date of birth. A date that has only a year, or only a year and a month, counts from its first day. It has no value when the date is after today's date. |
+
+Each parameter of a function takes a value of one type. A parameter can be:
+
+- a value that you enter, such as the number 2;
+- an attribute, a dynamic attribute or a contextual attribute;
+- another function. For example, **Divide** can divide the result of **Add** by 2.
+
+The text that **First letters** and **Initials** read is the one exception. It is always an attribute, a dynamic attribute or another function, and never words that you enter. A scalar attribute can be used where a function takes a number. The answer to a categorical or ordinal attribute cannot be used as text.
+
+If any value that **Add**, **Subtract**, **Multiply**, **Divide** or **Average** reads is missing, the function has no value. **Average** does not leave out a missing value.
+
+No function can read a node's Label, because the Label is wording in the participant's language. Use the attributes or dynamic attributes that the Label shows instead.
+
+### Functions in a string
+
+Insert a function into a string from the **Attribute** list. Its pill is added to the string at once, with the cursor in the first parameter. Each parameter has its own place in the pill:
+
+- Type a parameter in its place in the pill.
+- To use another value instead, type `{` or press Alt+Down Arrow in the parameter's place. A list shows the values of the type that the parameter accepts. A function that you choose there is shown inside the pill, with its own parameters.
+- Press Tab to move to the next parameter, and Shift+Tab to move to the previous one. Press Enter or Escape to return to the string.
+- Undo and Redo undo and redo the changes to the parameters, together with the changes to the string. The change to each parameter is a separate step.
+
+If you leave a function that you have just inserted before its parameters are complete, it is removed from the string. If you leave a function whose parameters you have changed before they are complete, it is set back to its last complete parameters.
+
+Select the function's pill, and press Shift+Enter or click the pill's name, to open its parameters in a popover as well. Choose **Remove from this wording** to take the function out of the string.
+
+The parameters are the same in every language: a change in one language changes them in every language.
+
+### Find attribute
+
+**Find attribute** looks for an attribute by its name during the interview, so it does not refer to a particular attribute. Capital and lower-case letters count as the same. An attribute whose name is exactly the text comes first, then the others in the order of the codebook. The function has no value when no attribute matches, or when none of the attributes that match has an answer.
+
+**Text to look for** can also be a regular expression, which is a pattern written in a standard notation. To enter one, choose **Regular expression** in the parameter's menu. A regular expression also ignores the difference between capital and lower-case letters, and an attribute whose whole name matches it comes first. You always type the text or the regular expression yourself: it cannot be taken from an attribute or from another function.
+
+Nothing needs to change when you create, rename or delete attributes, but renaming an attribute can change what the function finds.
+
+### Number of edges
+
+**Number of edges** counts the edges that connect a node to other nodes. Choose an **Edge type** to count only the edges of that type, or leave it as **any type** to count the edges of every type. For a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type, the function counts both the edges that start at the node and the edges that end at it. A node with no edges has the number 0. Architect offers the function only when the codebook has an edge type.
+
+A rule can compare the result with a number that you give. It can also compare the node with the other nodes of the same type:
+
+- **is the highest among nodes of its type** matches when no node of the type has a higher number;
+- **is the lowest among nodes of its type** matches when no node of the type has a lower number.
+
+These two comparisons include every node of that type in the interview, and not only the nodes that the stage shows. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number.
+
+For example, a node type can have a Boolean dynamic attribute called `most_friends`, which is true when **Number of edges** for the Friend edge type is the highest among nodes of its type.
+
+## Contextual attributes
+
+Network Canvas supplies these values. Each one has a type and has no parameters. You cannot change its value, and no question or stage can record an answer in it. Contextual attributes are not listed on the **Codebook** page.
+
+| Contextual attribute   | Type        | Value                                                                                                                                                                                                                                                                 |
+| ---------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Node type**          | Categorical | The node type of the node, such as Person.                                                                                                                                                                                                                            |
+| **Node number**        | Number      | The node's position among the nodes of its type, in the order in which they were added: 1, 2, 3 and so on. When a node is deleted, the nodes after it are numbered again. A roster card that has not been added yet is numbered by its position in the roster's list. |
+| **Existing order**     | Number      | The node's position among all the nodes in the interview, in the order in which they were added. For a row of a data file, it is the position of the row in the file. See [Existing order](#existing-order).                                                          |
+| **Interview ID**       | Text        | The ID that identifies the interview.                                                                                                                                                                                                                                 |
+| **Protocol name**      | Text        | The name of the protocol.                                                                                                                                                                                                                                             |
+| **Interview language** | Categorical | The language in which the interview is shown.                                                                                                                                                                                                                         |
+| **Today’s date**       | Date        | The date on which the interview takes place. See [Today's date](#todays-date).                                                                                                                                                                                        |
+
+- Strings, and the rules of their conditional text, can use every contextual attribute except **Existing order**. A string can use **Node type** and **Node number** only when it refers to a node.
+- Skip logic can test the values that are about the interview: **Interview ID**, **Protocol name**, **Interview language** and **Today’s date**.
+- The filter of a stage or of a Narrative preset can test **Node number**. The filter of a side panel that shows people already in the interview can test **Node number** and the values that are about the interview. The filter of a side panel that shows the rows of a data file cannot test any contextual attribute.
+- Dynamic attributes, the functions that they use, and Labels can use **Interview ID**, **Protocol name** and **Today’s date**. Those of a node type can also use **Node number**. They cannot use **Interview language**, because it can change during the interview and is not saved with it.
+- Sort rules can use **Existing order**, **Node number** and, for a list that contains several node types, **Node type**. The cards of a roster can be sorted by **Existing order** only.
+
+In Architect, contextual attributes are listed after the ordinary and dynamic attributes of the node or of the interview. The pill of a contextual attribute has the color and icon of its type, with a small frame around a dot at its end. If a contextual attribute of the node or the interview cannot be used in a particular place, it may be dimmed in the list. Choose it to see the reason.
+
+A contextual attribute is not a column of the exported data. To export one, create a dynamic attribute whose value is that contextual attribute, such as a Text dynamic attribute of the interview whose value is **Protocol name**.
+
+The wording supplied by Network Canvas has contextual attributes of its own, such as the minimum number of nodes that a stage requires. See [Contextual attributes](/en/design-protocols/key-concepts/piped-text#contextual-attributes).
+
+### Node type
+
+A node always has exactly one node type. A rule can therefore test only whether **Node type** is, or is not, one of the node types that you choose. It cannot test whether **Node type** has an answer.
+
+Use **Node type** in a string that can refer to nodes of several types, such as the prompt of a Dyad Census that shows both people and places. [Conditional text](/en/design-protocols/key-concepts/piped-text#cases-chosen-by-an-answer) can have a case for each node type.
+
+### Interview language
+
+**Interview language** is the language in which the interview is shown when the value is used. If the participant chooses another language, the value changes. Skip logic uses the language that is chosen when the participant is about to reach a stage. A rule compares **Interview language** with the languages of the protocol, and it cannot test whether there is an answer.
+
+You do not need this value to write different wording for each language, because each language already has its own translation. For this reason, the cases of conditional text cannot depend on **Interview language** as **An answer**.
+
+### Today's date
+
+**Today’s date** is the date on which the interview takes place, on the participant's device. If an interview is resumed on a later day, it is that later date. The date is read again each time the participant moves to another stage, and it does not change while they are on a stage.
+
+After an interview has finished, **Today’s date** is the date on which it finished. An export uses the date in UTC (Coordinated Universal Time) and not in the device's time zone, so an exported date, or a number of years that is counted to it, can differ by one day from what the participant saw. See [Dynamic attributes in exported data](/en/analyze-data/data-export#dynamic-attributes).
+
+### Existing order
+
+**Existing order** sorts a list by the order in which its items already are. For nodes, this is the order in which they were added to the interview. For the rows of a data file, it is the order of the rows in the file. Choose the direction **Ascending** to keep that order, or **Descending** to reverse it.
+
+**Existing order** and **Node number** count nodes in different ways. **Node number** counts the nodes of each type separately, so the first person and the first place both have the number 1. **Existing order** counts the nodes of every type together, so no two nodes have the same position.
+
+Only [sort rules](#sort-rules) can use **Existing order**. It cannot be shown in a string, tested by a rule or used in a dynamic attribute, and it cannot be a parameter of a function.
+
+## Where dynamic attributes and functions can be used
+
+- **In strings.** A string that accepts [piped text](/en/design-protocols/key-concepts/piped-text) can show the dynamic attributes of the ego, of the interview, and of any node or edge that the string refers to. A Boolean dynamic attribute has no labels for its answers, so a string cannot show it. Use [conditional text](/en/design-protocols/key-concepts/piped-text#conditional-text) to show different words for each answer instead.
+- **In rules.** The rules of [skip logic](/en/design-protocols/key-concepts/skip-logic#dynamic-attributes-and-functions), [filters](/en/design-protocols/key-concepts/network-filtering#dynamic-attributes-and-functions), [conditional text and conditional sections](/en/design-protocols/key-concepts/piped-text#rules) can test a dynamic attribute with the same operators as an ordinary attribute of its type.
+- **In sort rules.** The sort rules of a [Sociogram](/en/design-protocols/interface-documentation/sociogram), a [One-To-Many Dyad Census](/en/design-protocols/interface-documentation/one-to-many-dyad-census), an [Ordinal Bin](/en/design-protocols/interface-documentation/ordinal-bin) and a [Categorical Bin](/en/design-protocols/interface-documentation/categorical-bin) can use a dynamic attribute of the node type, or a function that reads a value of the node. See [Sort rules](#sort-rules).
+
+A dynamic attribute of the interview can be tested wherever a rule about the ego can. It is not offered in the filter of a stage, because its value is the same for every node.
+
+The filter of a side panel that lists the rows of a data file cannot test a dynamic attribute or a function, because its rules can test only what the file contains. For the same reason, the cards of a [Name Generator for Roster Data](/en/design-protocols/interface-documentation/name-generator-roster) can be sorted only by an attribute that a column of the file is mapped to, or by **Existing order**.
+
+Attributes that the participant answers, or that a stage records, are always ordinary attributes. For this reason, a dynamic attribute is not offered for a form field, a quick add box, a bin, a highlight or the columns of a data file.
+
+### Sort rules
+
+In Architect, each sort rule has a **Sort by** picker. It starts with the heading **All node types**, which lists the contextual attributes. Then it lists the attributes and dynamic attributes of each node type that the rules can sort, and then the functions.
+
+- A contextual attribute applies to the nodes of every type. **Existing order** and **Node number** have a direction. For **Node type**, put the node types in the order in which you want them to be sorted. **Node type** is listed only when the rules sort nodes of several types.
+
+- A dynamic attribute can be used in the same way as an ordinary attribute of its type. For a Categorical dynamic attribute, put the options in the order in which you want the nodes to be sorted.
+- A function is shown with its parameters below the picker. At least one parameter must be a value of the node that is sorted, unless the function reads the node itself, as **Find attribute** and **Number of edges** do. **Number of nodes** has the same value for every node, so nodes cannot be sorted by it.
+
+A node for which the dynamic attribute or function has no value is placed after the nodes that have one, in both directions. If several nodes have no value, the next sort rule decides their order.
+
+### Encrypted attributes
+
+A Text dynamic attribute can use an [encrypted attribute](/en/design-protocols/key-concepts/variables#encrypted-variables). During the interview, its value is shown once the participant has entered their passphrase. Rules are tested without the passphrase, so a rule can test only whether such a dynamic attribute has an answer.
+
+A dynamic attribute of any type can have a rule that tests only whether an encrypted attribute has an answer. For example, a Boolean `has_phone_number` can be true when the encrypted `phone_number` has an answer. This does not read the answer itself, so rules can test the dynamic attribute normally, sort rules can use it, and it is exported normally.
+
+A sort rule cannot use a dynamic attribute or a function that reads the answer to an encrypted attribute, because the value would be worked out without the passphrase. A sort rule can use the encrypted attribute itself. See [Encrypted attributes in skip logic, filters and sorting](/en/design-protocols/interface-documentation/anonymisation#encrypted-attributes-in-skip-logic-filters-and-sorting).
+
+## When a value is worked out
+
+The value of a dynamic attribute is not stored with the answers. It is worked out whenever it is needed, from the current answers and the current network, so it is always up to date during the interview.
+
+A dynamic attribute has no value when:
+
+- the attribute, dynamic attribute or function that it uses has no value;
+- a calculation cannot be done, such as a division by 0;
+- no case applies, and **Otherwise** is set to **No value**.
+
+A Boolean dynamic attribute always has a value: it is false whenever its rules are not met, even when the attributes that the rules test have no answers. If the difference matters, use a Categorical dynamic attribute, or add a rule that tests whether the attribute has an answer.
+
+## Dynamic attributes in exported data
+
+Every dynamic attribute is included in exported data, in the form of an ordinary attribute of its type. The dynamic attributes of a node type are in its alter attribute list, and those of an edge type are in its edge attribute list. The dynamic attributes of the ego and of the interview are in the ego attribute list, and in a GraphML file they are attributes of the graph.
+
+The values are worked out at export, from the finished interview. They can therefore differ from the values that skip logic read earlier in the interview. See [Data Export](/en/analyze-data/data-export#dynamic-attributes).
+
+## Related concepts
+
+- [Piped Text](/en/design-protocols/key-concepts/piped-text): strings that show attributes, dynamic attributes and functions
+- [Node Labeling](/en/design-protocols/key-concepts/node-labelling): the Label of a node type, which decides the text shown on each node
+- [Codebook](/en/design-protocols/key-concepts/codebook): where dynamic attributes are defined
+- [Variables](/en/design-protocols/key-concepts/variables): the attributes that a dynamic attribute can use
+- [Skip Logic](/en/design-protocols/key-concepts/skip-logic) and [Network Filtering](/en/design-protocols/key-concepts/network-filtering): rules that can test dynamic attributes and functions

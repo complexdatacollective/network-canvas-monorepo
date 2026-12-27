@@ -436,8 +436,9 @@ export const SignInForm = () => {
           placeholder={intl.formatMessage(messages.example0123456789abcdef0123)}
           autoComplete="off"
         />
-        <div className="tablet-landscape:flex-row tablet-landscape:justify-between mt-4 flex flex-col gap-2">
+        <div className="tablet-landscape:flex-row tablet-landscape:items-center tablet-landscape:justify-between mt-4 flex flex-col gap-2">
           <Button
+            size="sm"
             variant="text"
             type="button"
             onClick={handleBackToSignIn}
@@ -487,6 +488,7 @@ export const SignInForm = () => {
           />
         )}
         <Button
+          size="sm"
           type="button"
           onClick={() => setUseRecovery((prev) => !prev)}
           variant="link"
@@ -498,6 +500,7 @@ export const SignInForm = () => {
 
         <DialogFooter>
           <Button
+            size="sm"
             variant="text"
             onClick={handleBackToSignIn}
             icon={<ArrowLeft className="rtl:rotate-180" />}
@@ -592,6 +595,7 @@ export const SignInForm = () => {
       )}
 
       <Button
+        size="sm"
         variant="link"
         type="button"
         onClick={() => setShowRecovery(true)}

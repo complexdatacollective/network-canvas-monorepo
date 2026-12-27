@@ -1,4 +1,5 @@
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
+import type { FormFieldsSnapshot } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import {
   getValue,
@@ -13,7 +14,6 @@ import {
   withoutAbsentValues,
   withoutValueAt,
 } from './absentValues.ts';
-import type { StageFormStoreApi } from './stageEditorContext.ts';
 
 /**
  * A field the form no longer has mounted.
@@ -248,13 +248,16 @@ function leavesNothing(value: unknown, path: ObjectPath): boolean {
   return typeof path.at(-1) !== 'number';
 }
 
+/** A form's store, or a snapshot of one read as a store is. */
+type HeldFields = Readonly<{ getState: () => FormFieldsSnapshot }>;
+
 /**
  * Where every field the form still has mounted lives.
  *
  * The submitted values are assembled from these, so a hidden container that
  * encloses one of them must not be replayed over the top of what they hold.
  */
-export function mountedPathsOf(storeApi: StageFormStoreApi): ObjectPath[] {
+export function mountedPathsOf(storeApi: HeldFields): ObjectPath[] {
   return [...storeApi.getState().fields].map(
     ([name, field]) => field.path ?? resolveFieldPath([], name),
   );
@@ -267,7 +270,7 @@ export function mountedPathsOf(storeApi: StageFormStoreApi): ObjectPath[] {
  * hidden behind a collapsed group would look identical to one that was
  * deliberately thrown away.
  */
-export function dormantFieldsOf(storeApi: StageFormStoreApi): DormantField[] {
+export function dormantFieldsOf(storeApi: HeldFields): DormantField[] {
   return [...storeApi.getState().dormantValues].flatMap(([name, field]) =>
     // The codebook changes the form parks beside the stage are not part of
     // the stage document, and replayed over it they would become a field of

@@ -96,7 +96,7 @@ const payload = {
       {
         id: testId('only-stage'),
         type: 'Information',
-        label: { en: 'Only stage' },
+        label: 'Only stage',
         content: { en: '# Only stage' },
       },
     ],
@@ -124,7 +124,6 @@ function ShellWithSounds({ on }: { on?: boolean }) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      hideNavigation
       flags={{ isE2E: true }}
       interactionSounds={on}
     />

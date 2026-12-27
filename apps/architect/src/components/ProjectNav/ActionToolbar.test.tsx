@@ -1,10 +1,12 @@
+import { Toast } from '@base-ui/react/toast';
 import {
   render,
   screen,
   waitFor,
   waitForElementToBeRemoved,
+  within,
 } from '@testing-library/react';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { reduced, springs } from '@codaco/fresco-ui/motion';
@@ -32,12 +34,12 @@ vi.mock('@codaco/fresco-ui/motion', async (importOriginal) => {
 const TimelineToolbarController = () => {
   const props = useMemo(
     () => ({
-      'aria-label': 'Timeline actions',
-      'children': [
-        <ToolbarGroup key="timeline" aria-label="Timeline controls">
-          <ToolbarButton>Download</ToolbarButton>
-        </ToolbarGroup>,
-      ],
+      actions: <ToolbarButton key="export">Export</ToolbarButton>,
+      navigation: (
+        <ToolbarGroup key="leave" aria-label="Leave">
+          <ToolbarButton>Close protocol</ToolbarButton>
+        </ToolbarGroup>
+      ),
     }),
     [],
   );
@@ -46,33 +48,34 @@ const TimelineToolbarController = () => {
   return null;
 };
 
-const StageToolbarController = () => {
+const StageToolbarController = ({ issues = false }: { issues?: boolean }) => {
   const props = useMemo(
     () => ({
-      'aria-label': 'Stage editor actions',
-      'children': [
-        <ToolbarGroup key="stage" aria-label="Stage controls">
+      actions: <ToolbarButton key="preview">Preview</ToolbarButton>,
+      developerActions: (
+        <ToolbarButton key="save-source">Save to source</ToolbarButton>
+      ),
+      issues: issues ? (
+        <ToolbarButton key="issues">2 issues</ToolbarButton>
+      ) : undefined,
+      navigation: (
+        <ToolbarGroup key="close" aria-label="Close">
           <ToolbarButton>Finished Editing</ToolbarButton>
-        </ToolbarGroup>,
-      ],
+        </ToolbarGroup>
+      ),
     }),
-    [],
+    [issues],
   );
 
   useActionToolbar(props);
   return null;
 };
 
-const HistoryToolbarController = ({ visible }: { visible: boolean }) => {
+const NavigationToolbarController = ({ visible }: { visible: boolean }) => {
   const props = useMemo(
     () => ({
-      children: [
-        <ToolbarGroup key="page" aria-label="Page controls">
-          <ToolbarButton>Download</ToolbarButton>
-        </ToolbarGroup>,
-      ],
-      leadingActions: visible ? (
-        <ToolbarGroup key="history" aria-label="History controls">
+      navigation: visible ? (
+        <ToolbarGroup key="history" aria-label="History">
           <ToolbarIconButton aria-label="Undo" icon={<span />} />
         </ToolbarGroup>
       ) : undefined,
@@ -84,13 +87,25 @@ const HistoryToolbarController = ({ visible }: { visible: boolean }) => {
   return null;
 };
 
+const actionsToolbar = () => screen.getByRole('toolbar', { name: 'Actions' });
+const navigationToolbar = () =>
+  screen.getByRole('toolbar', { name: 'Navigation' });
+const buttonNames = (toolbar: HTMLElement) =>
+  within(toolbar)
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+
+// Feedback, which every page has, reports through the app's toasts.
+const renderToolbars = (ui: ReactNode) =>
+  render(ui, { wrapper: Toast.Provider });
+
 describe('ActionToolbarProvider', () => {
-  it('publishes how far up the page its toolbar reaches, while one is drawn', async () => {
+  it('publishes how far up the page its toolbars reach', async () => {
     const reach = () =>
       document.documentElement.style.getPropertyValue(
         ACTION_TOOLBAR_REACH_VARIABLE,
       );
-    const { unmount } = render(
+    const { unmount } = renderToolbars(
       <ActionToolbarProvider>
         <TimelineToolbarController />
       </ActionToolbarProvider>,
@@ -102,13 +117,54 @@ describe('ActionToolbarProvider', () => {
     expect(reach()).toBe('');
   });
 
-  it('keeps the same toolbar mounted while route controllers change', () => {
-    const { rerender } = render(
+  it('offers only Feedback on a page that publishes nothing', () => {
+    renderToolbars(<ActionToolbarProvider>{null}</ActionToolbarProvider>);
+
+    expect(buttonNames(actionsToolbar())).toEqual(['Feedback']);
+    expect(screen.queryByRole('toolbar', { name: 'Navigation' })).toBeNull();
+  });
+
+  it('puts the actions, then Feedback, then the developer actions, with nothing between them', () => {
+    renderToolbars(
+      <ActionToolbarProvider>
+        <StageToolbarController />
+      </ActionToolbarProvider>,
+    );
+
+    expect(buttonNames(actionsToolbar())).toEqual([
+      'Preview',
+      'Feedback',
+      'Save to source',
+    ]);
+    expect(within(actionsToolbar()).queryByRole('separator')).toBeNull();
+    expect(buttonNames(navigationToolbar())).toEqual(['Finished Editing']);
+  });
+
+  it('puts the issues last, in a group of their own behind the one separator', () => {
+    renderToolbars(
+      <ActionToolbarProvider>
+        <StageToolbarController issues />
+      </ActionToolbarProvider>,
+    );
+
+    expect(buttonNames(actionsToolbar()).at(-1)).toBe('2 issues');
+    expect(within(actionsToolbar()).getAllByRole('separator')).toHaveLength(1);
+    expect(
+      buttonNames(
+        within(actionsToolbar()).getByRole('group', { name: 'Issues' }),
+      ),
+    ).toEqual(['2 issues']);
+  });
+
+  it('keeps the same toolbars, and the same Feedback button, while the page changes', () => {
+    const { rerender } = renderToolbars(
       <ActionToolbarProvider>
         <TimelineToolbarController />
       </ActionToolbarProvider>,
     );
-    const toolbar = screen.getByRole('toolbar', { name: 'Timeline actions' });
+    const actions = actionsToolbar();
+    const navigation = navigationToolbar();
+    const feedback = screen.getByRole('button', { name: 'Feedback' });
 
     rerender(
       <ActionToolbarProvider>
@@ -116,21 +172,53 @@ describe('ActionToolbarProvider', () => {
       </ActionToolbarProvider>,
     );
 
-    expect(screen.getByRole('toolbar', { name: 'Stage editor actions' })).toBe(
-      toolbar,
-    );
+    expect(actionsToolbar()).toBe(actions);
+    expect(navigationToolbar()).toBe(navigation);
+    expect(screen.getByRole('button', { name: 'Feedback' })).toBe(feedback);
     expect(
       screen.getByRole('button', { name: 'Finished Editing' }),
     ).toBeInTheDocument();
   });
 
-  it('keeps the trailing page action on screen when the toolbar overflows', () => {
-    const { rerender } = render(
+  it('keeps its controls in place while the part of a page that takes them over is read', () => {
+    // A page publishes what it can at once, and the part of it that comes
+    // later publishes the rest.
+    const page = (part: 'timeline' | 'opening' | 'open') => (
+      <ActionToolbarProvider>
+        {part === 'timeline' ? (
+          <TimelineToolbarController key="timeline" />
+        ) : (
+          <StageToolbarController key="page" />
+        )}
+        {part === 'open' ? <StageToolbarController key="part" issues /> : null}
+      </ActionToolbarProvider>
+    );
+    const { rerender } = renderToolbars(page('timeline'));
+    const navigation = navigationToolbar();
+
+    rerender(page('opening'));
+    const preview = screen.getByRole('button', { name: 'Preview' });
+    expect(navigationToolbar()).toBe(navigation);
+
+    rerender(page('open'));
+    expect(
+      screen.getByRole('button', { name: '2 issues' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Preview' })).toBe(preview);
+    expect(navigationToolbar()).toBe(navigation);
+
+    rerender(page('opening'));
+    expect(screen.getByRole('button', { name: 'Preview' })).toBe(preview);
+    expect(navigationToolbar()).toBe(navigation);
+  });
+
+  it('keeps the last navigation control on screen when the toolbar overflows', () => {
+    const { rerender } = renderToolbars(
       <ActionToolbarProvider>
         <TimelineToolbarController />
       </ActionToolbarProvider>,
     );
-    const lane = screen.getByRole('toolbar', { name: 'Timeline actions' });
+    const lane = navigationToolbar();
     let scrollLeft = 0;
     Object.defineProperty(lane, 'clientWidth', { get: () => 200 });
     Object.defineProperty(lane, 'scrollLeft', {
@@ -160,62 +248,34 @@ describe('ActionToolbarProvider', () => {
     }
   });
 
-  it('animates the history toolbar into and out of the viewport', async () => {
-    const { rerender } = render(
+  it('animates the navigation toolbar in and out, and leaves the actions in place', async () => {
+    const { rerender } = renderToolbars(
       <ActionToolbarProvider>
-        <HistoryToolbarController visible={false} />
+        <NavigationToolbarController visible={false} />
       </ActionToolbarProvider>,
     );
-
-    expect(
-      screen.queryByRole('toolbar', { name: 'History actions' }),
-    ).toBeNull();
-
-    rerender(
-      <ActionToolbarProvider>
-        <HistoryToolbarController visible />
-      </ActionToolbarProvider>,
-    );
-
-    const historyToolbar = screen.getByRole('toolbar', {
-      name: 'History actions',
-    });
-    const animatedContainer = historyToolbar.parentElement;
-    expect(animatedContainer).not.toBeNull();
+    const actions = actionsToolbar();
+    expect(screen.queryByRole('toolbar', { name: 'Navigation' })).toBeNull();
     expect(toolbarEnterExitMotion.hidden).toMatchObject({
       opacity: 0,
       y: 'calc(100% + 1.25rem)',
     });
-    expect(toolbarEnterExitMotion.visible).toMatchObject({ opacity: 1, y: 0 });
-    expect(vi.mocked(reduced)).toHaveBeenLastCalledWith(springs.pop, false);
+    expect(vi.mocked(reduced)).toHaveBeenCalledWith(springs.pop, false);
 
     rerender(
       <ActionToolbarProvider>
-        <HistoryToolbarController visible={false} />
+        <NavigationToolbarController visible />
       </ActionToolbarProvider>,
     );
+    const navigation = navigationToolbar();
 
-    await waitForElementToBeRemoved(historyToolbar);
-  });
-
-  it('uses the same bottom transition for the main toolbar', async () => {
-    const { rerender } = render(
+    rerender(
       <ActionToolbarProvider>
-        <TimelineToolbarController />
+        <NavigationToolbarController visible={false} />
       </ActionToolbarProvider>,
     );
-    const mainToolbar = screen.getByRole('toolbar', {
-      name: 'Timeline actions',
-    });
 
-    expect(toolbarEnterExitMotion.hidden).toMatchObject({
-      opacity: 0,
-      y: 'calc(100% + 1.25rem)',
-    });
-    expect(vi.mocked(reduced)).toHaveBeenLastCalledWith(springs.pop, false);
-
-    rerender(<ActionToolbarProvider>{null}</ActionToolbarProvider>);
-
-    await waitForElementToBeRemoved(mainToolbar);
+    await waitForElementToBeRemoved(navigation);
+    expect(actionsToolbar()).toBe(actions);
   });
 });

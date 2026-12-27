@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 
-import { testTypeId, testVariableId } from '../../testId.ts';
 import { InMemoryProtocolStore } from '../protocolStore.ts';
 
 const PERSON = testTypeId('person');

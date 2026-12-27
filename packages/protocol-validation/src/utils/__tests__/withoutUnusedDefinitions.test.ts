@@ -3,11 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { testId } from '../../__tests__/testIds.ts';
 import { fieldBlockMarkdown } from '../../localization/fieldBlock.ts';
 import {
-  isDefaultNodeLabel,
+  defaultNodeLabel,
+  englishNodeLabelWording,
   withDefaultNodeLabel,
 } from '../../schemas/9/default-node-label.ts';
-import { dynamicValueNameFor } from '../../schemas/9/dynamic-value-names.ts';
-import { nodeTypeFixture } from '../../testing/fixtures.ts';
+import {
+  attributeName,
+  conditionName,
+  functionName,
+  nodeTypeFixture,
+} from '../../testing/fixtures.ts';
 import { ownerOfTextPath, textOwnersOf } from '../textOwners.ts';
 import { withoutUnusedTextDefinitions } from '../withoutUnusedDefinitions.ts';
 
@@ -21,21 +26,26 @@ const NAME_FIELD = 'field-name';
 const AGE_FIELD = 'field-age';
 
 const testing = (conditionId: string) =>
-  `{${dynamicValueNameFor({ kind: 'condition', conditionId })}, select, true {Hi} other {Hello}}`;
+  `{${conditionName(conditionId)}, select, true {Hi} other {Hello}}`;
 
 const RULES = { rules: [] };
 
-/** An Ego Form named `label`, with one field whose question is `question`. */
+/** An Ego Form whose text above its one field is `text`, and the field’s question `question`. */
 const egoForm = <Extra extends Readonly<Record<string, unknown>>>(
-  label: Readonly<Record<string, string>>,
+  text: Readonly<Record<string, string>>,
   extra: Extra,
   question: Readonly<Record<string, string>> = { en: 'Name?' },
 ) => ({
   id: 'stage',
   type: 'EgoForm',
-  label,
+  label: 'About you',
   form: {
-    content: { en: fieldBlockMarkdown(NAME_FIELD) },
+    content: Object.fromEntries(
+      Object.entries(text).map(([locale, message]) => [
+        locale,
+        `${message}\n\n${fieldBlockMarkdown(NAME_FIELD)}`,
+      ]),
+    ),
     fields: [{ id: NAME_FIELD, variable: 'name', prompt: question }],
   },
   ...extra,
@@ -76,7 +86,7 @@ describe('withoutUnusedTextDefinitions: form fields', () => {
   ) => ({
     id: 'stage',
     type: 'EgoForm',
-    label: { en: 'About you', es: 'Sobre usted' },
+    label: 'About you',
     form: {
       content,
       fields: [
@@ -229,7 +239,7 @@ describe('withoutUnusedTextDefinitions: form fields', () => {
     const composer = {
       id: 'stage',
       type: 'NetworkComposer',
-      label: { en: 'Compose' },
+      label: 'Compose',
       form: { fields: [{ variable: 'name', prompt: { en: 'Name?' } }] },
     };
     expect(withoutUnusedTextDefinitions(composer, ENGLISH)).toBe(composer);
@@ -243,7 +253,7 @@ describe('withoutUnusedTextDefinitions: the order of a save', () => {
     const stage = {
       id: 'stage',
       type: 'EgoForm',
-      label: { en: 'About you', es: 'Sobre usted' },
+      label: 'About you',
       form: {
         content: {
           en: fieldBlockMarkdown(NAME_FIELD),
@@ -272,7 +282,7 @@ describe('withoutUnusedTextDefinitions: the order of a save', () => {
 });
 
 describe('the owners of text', () => {
-  it('lists each stage, each node type, each edge type and the participant', () => {
+  it('lists each stage, each node type, each edge type, the participant and the interview', () => {
     expect(
       textOwnersOf({
         stages: [{}, {}],
@@ -283,6 +293,7 @@ describe('the owners of text', () => {
           },
           edge: { knows: {} },
           ego: {},
+          interview: {},
         },
       }),
     ).toEqual([
@@ -292,6 +303,7 @@ describe('the owners of text', () => {
       ['codebook', 'node', 'place'],
       ['codebook', 'edge', 'knows'],
       ['codebook', 'ego'],
+      ['codebook', 'interview'],
     ]);
   });
 
@@ -310,7 +322,7 @@ describe('the owners of text', () => {
     ).toBeUndefined();
   });
 
-  it('finds the codebook entity type that owns a definition', () => {
+  it('finds the owner in the codebook of a definition', () => {
     expect(
       ownerOfTextPath(['codebook', 'node', 'person', 'label', 'otherwise']),
     ).toEqual(['codebook', 'node', 'person']);
@@ -321,10 +333,24 @@ describe('the owners of text', () => {
         'knows',
         'dynamicAttributes',
         'd',
-        'wording',
-        'en',
+        'value',
       ]),
     ).toEqual(['codebook', 'edge', 'knows']);
+    expect(
+      ownerOfTextPath(['codebook', 'interview', 'dynamicAttributes', 'd']),
+    ).toEqual(['codebook', 'interview']);
+    // An option's label is no part of a definition that reads values.
+    expect(
+      ownerOfTextPath([
+        'codebook',
+        'interview',
+        'dynamicAttributes',
+        'd',
+        'options',
+        0,
+        'label',
+      ]),
+    ).toBeUndefined();
     expect(ownerOfTextPath(['codebook', 'ego', 'functions', 'f'])).toEqual([
       'codebook',
       'ego',
@@ -333,6 +359,7 @@ describe('the owners of text', () => {
     expect(
       ownerOfTextPath(['codebook', 'edge', 'knows', 'label']),
     ).toBeUndefined();
+    expect(ownerOfTextPath(['codebook', 'interview', 'label'])).toBeUndefined();
   });
 });
 
@@ -342,13 +369,12 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   const RULE_FUNCTION = testId('function-rule');
   const UNUSED_FUNCTION = testId('function-unused');
   const RULE_CONDITION = testId('condition-rule');
-  const showing = (id: string) =>
-    `{${dynamicValueNameFor({ kind: 'function', id })}}`;
+  const showing = (id: string) => `{${functionName(id)}}`;
   const functions = {
     [USED_FUNCTION]: {
       function: 'initials',
       from: {
-        value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+        value: functionName(INPUT_FUNCTION),
       },
     },
     [INPUT_FUNCTION]: {
@@ -356,8 +382,8 @@ describe('withoutUnusedTextDefinitions: functions', () => {
       about: 'node',
       search: { text: 'x' },
     },
-    [RULE_FUNCTION]: { function: 'nodeNumber', about: 'node' },
-    [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    [RULE_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
+    [UNUSED_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
   };
   const conditions = {
     [RULE_CONDITION]: {
@@ -375,10 +401,7 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   it('keeps the functions that a stage’s text shows, that they read, and that its rules compare, and drops the rest', () => {
     const stage = egoForm(
       {
-        en: `${showing(USED_FUNCTION)} {${dynamicValueNameFor({
-          kind: 'condition',
-          conditionId: RULE_CONDITION,
-        })}, select, true {a} other {b}}`,
+        en: `${showing(USED_FUNCTION)} {${conditionName(RULE_CONDITION)}, select, true {a} other {b}}`,
       },
       { functions, conditions },
     );
@@ -397,15 +420,15 @@ describe('withoutUnusedTextDefinitions: functions', () => {
       [LETTERS]: {
         function: 'firstLetters',
         from: {
-          value: dynamicValueNameFor({ kind: 'function', id: INPUT_FUNCTION }),
+          value: functionName(INPUT_FUNCTION),
         },
         count: {
-          value: dynamicValueNameFor({ kind: 'function', id: COUNTED }),
+          value: functionName(COUNTED),
         },
       },
       [INPUT_FUNCTION]: functions[INPUT_FUNCTION],
-      [COUNTED]: { function: 'nodeNumber', about: 'node' },
-      [BEFORE]: { function: 'nodeNumber', about: 'node' },
+      [COUNTED]: { function: 'numberOfEdges', about: 'node' },
+      [BEFORE]: { function: 'numberOfEdges', about: 'node' },
     };
     const stage = egoForm({ en: showing(LETTERS) }, { functions: counting });
     const { [BEFORE]: _before, ...kept } = counting;
@@ -422,12 +445,183 @@ describe('withoutUnusedTextDefinitions: functions', () => {
   });
 });
 
+describe('withoutUnusedTextDefinitions: every place that uses a function', () => {
+  const USED = testId('function-used-once');
+  const functions = {
+    [USED]: { function: 'numberOfNodes', nodeType: 'person' },
+  };
+
+  const compares = (id: string) => ({
+    rules: [
+      {
+        type: 'function',
+        id: testId('comparing rule'),
+        options: { function: id, operator: 'EXISTS' },
+      },
+    ],
+  });
+  const existingPanel = {
+    id: 'panel',
+    title: { en: 'People' },
+    dataSource: 'existing',
+  };
+
+  // Each stage's text uses nothing, so the rule is the only use.
+  it.each([
+    ['skip logic', { skipLogic: { action: 'SKIP', filter: compares(USED) } }],
+    ['the filter of the stage', { filter: compares(USED) }],
+    [
+      'the filter of a preset',
+      {
+        presets: [{ id: 'preset', label: { en: 'P' }, filter: compares(USED) }],
+      },
+    ],
+    [
+      'the filter of a side panel',
+      { panels: [{ ...existingPanel, filter: compares(USED) }] },
+    ],
+  ])('keeps a function that only %s compares', (_, extra) => {
+    const stage = egoForm({ en: 'Hello' }, { ...extra, functions });
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
+    expect(
+      withoutUnusedTextDefinitions(
+        egoForm({ en: 'Hello' }, { functions }),
+        ENGLISH,
+      ),
+    ).not.toHaveProperty('functions');
+  });
+
+  // `egoForm` has no prompts of its own, so the sort rule is the only use.
+  it.each([
+    ...['sortOrder', 'bucketSortOrder', 'binSortOrder'].map((key) => ({
+      where: `the ${key} of a prompt`,
+      settings: (sort: unknown) => ({
+        prompts: [{ id: 'prompt', text: { en: 'Sort' }, [key]: sort }],
+      }),
+    })),
+    {
+      where: 'the order in which a roster starts',
+      settings: (sort: unknown) => ({ sortOptions: { sortOrder: sort } }),
+    },
+  ])(
+    'keeps a function that only $where sorts by, with the function that it reads',
+    ({ settings }) => {
+      const EDGES = testId('function-edges');
+      const SUM = testId('function-sorting-sum');
+      const uses = {
+        [EDGES]: { function: 'numberOfEdges', about: 'node' },
+        [SUM]: {
+          function: 'add',
+          values: [{ number: 1 }, { value: functionName(USED) }],
+        },
+        ...functions,
+      };
+      const sort = [EDGES, SUM].map((id) => ({
+        id: testId(`sort by ${id}`),
+        function: id,
+        direction: 'asc',
+      }));
+      const stage = egoForm(
+        { en: 'Hello' },
+        { ...settings(sort), functions: uses },
+      );
+      expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
+
+      const unsorted = egoForm(
+        { en: 'Hello' },
+        { ...settings([]), functions: uses },
+      );
+      expect(
+        withoutUnusedTextDefinitions(unsorted, ENGLISH),
+      ).not.toHaveProperty('functions');
+    },
+  );
+
+  it('keeps a function that only a comparison with the other nodes uses, without adding an edge type to it', () => {
+    const EDGES = testId('function-edges');
+    const mostEdges = {
+      rules: [
+        {
+          type: 'function',
+          id: testId('most edges'),
+          options: { function: EDGES, operator: 'MOST' },
+        },
+      ],
+    };
+    const uses = {
+      [EDGES]: { function: 'numberOfEdges', about: 'node' },
+      ...functions,
+    };
+    const stage = egoForm(
+      { en: 'Hello' },
+      { filter: mostEdges, functions: uses },
+    );
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toEqual({
+      ...stage,
+      functions: { [EDGES]: { function: 'numberOfEdges', about: 'node' } },
+    });
+  });
+
+  it('keeps a function that only the second value of another reads', () => {
+    const SUM = testId('function-sum');
+    const stage = egoForm(
+      { en: `{${functionName(SUM)}}` },
+      {
+        functions: {
+          [SUM]: {
+            function: 'add',
+            values: [{ number: 1 }, { value: functionName(USED) }],
+          },
+          ...functions,
+        },
+      },
+    );
+    expect(withoutUnusedTextDefinitions(stage, ENGLISH)).toBe(stage);
+  });
+
+  it('keeps the conditions and functions that only a dynamic attribute uses, for its value and for its cases', () => {
+    const CASE = testId('condition-case');
+    const TESTED_BY = testId('condition-of-boolean');
+    const RULED = testId('function-of-rule');
+    const owner = {
+      dynamicAttributes: {
+        [testId('d1')]: {
+          name: 'Count',
+          type: 'number',
+          value: {
+            cases: [
+              {
+                conditionId: CASE,
+                when: 'met',
+                value: {
+                  value: functionName(USED),
+                },
+              },
+            ],
+          },
+        },
+        [testId('d2')]: {
+          name: 'Is many',
+          type: 'boolean',
+          conditionId: TESTED_BY,
+        },
+      },
+      conditions: { [CASE]: compares(RULED), [TESTED_BY]: RULES },
+      functions: {
+        ...functions,
+        [RULED]: { function: 'numberOfNodes', nodeType: 'place' },
+      },
+    };
+    expect(withoutUnusedTextDefinitions(owner, ENGLISH)).toBe(owner);
+  });
+});
+
 describe('withoutUnusedTextDefinitions: codebook entity types', () => {
-  it('never drops the default Label', () => {
+  it('never drops the starting label, or the definitions that it reads', () => {
     const node = nodeTypeFixture();
     const saved = withoutUnusedTextDefinitions(node, ENGLISH);
     expect(saved).toEqual(node);
-    expect(isDefaultNodeLabel(saved)).toBe(true);
+    expect(saved).toMatchObject(defaultNodeLabel(englishNodeLabelWording()));
   });
 
   it('keeps every dynamic attribute, and drops the conditions and functions that no definition reads', () => {
@@ -436,35 +630,42 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const DYNAMIC = testId('dynamic-unshown');
     const node = nodeTypeFixture({
       dynamicAttributes: {
-        [DYNAMIC]: { name: 'Nickname', text: { en: 'Pal' } },
+        [DYNAMIC]: {
+          name: 'Nickname',
+          type: 'text',
+          value: {
+            value: attributeName('node', testId('nickname')),
+          },
+        },
       },
     });
     const withUnread = {
       ...node,
-      conditions: { [UNREAD]: RULES },
+      conditions: { ...node.conditions, [UNREAD]: RULES },
       functions: {
-        [UNREAD_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+        ...node.functions,
+        [UNREAD_FUNCTION]: { function: 'numberOfEdges', about: 'node' },
       },
     };
     expect(withoutUnusedTextDefinitions(withUnread, ENGLISH)).toEqual(node);
   });
 
-  it('keeps what a Label of the type’s own reads, and drops it once the Label is the default', () => {
+  it('keeps what a label of the type’s own reads, and drops it once the label is the starting label again', () => {
     const CONDITION = testId('label-condition');
     const FUNCTION = testId('label-function');
     const own = {
       ...nodeTypeFixture(),
       label: {
-        en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {No. {${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}} other {Someone}}`,
+        en: `{${conditionName(CONDITION)}, select, true {No. {${functionName(FUNCTION)}}} other {Someone}}`,
       },
       conditions: { [CONDITION]: RULES },
-      functions: { [FUNCTION]: { function: 'nodeNumber', about: 'node' } },
+      functions: { [FUNCTION]: { function: 'numberOfEdges', about: 'node' } },
     };
     expect(withoutUnusedTextDefinitions(own, ENGLISH)).toEqual(own);
     const { conditions: _c, functions: _f, ...rest } = own;
     expect(
       withoutUnusedTextDefinitions(withDefaultNodeLabel(own), ENGLISH),
-    ).toEqual({ ...rest, label: 'default' });
+    ).toEqual({ ...rest, ...defaultNodeLabel(englishNodeLabelWording()) });
   });
 
   it('keeps the participant’s conditions and functions that its dynamic attributes read', () => {
@@ -473,9 +674,18 @@ describe('withoutUnusedTextDefinitions: codebook entity types', () => {
     const ego = {
       dynamicAttributes: {
         [testId('ego-dynamic')]: {
-          name: 'Greeting',
-          text: {
-            en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: CONDITION })}, select, true {{${dynamicValueNameFor({ kind: 'function', id: FUNCTION })}}} other {Hello}}`,
+          name: 'People',
+          type: 'number',
+          value: {
+            cases: [
+              {
+                conditionId: CONDITION,
+                when: 'met',
+                value: {
+                  value: functionName(FUNCTION),
+                },
+              },
+            ],
           },
         },
       },

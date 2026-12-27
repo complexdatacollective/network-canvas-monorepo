@@ -102,8 +102,7 @@ export const genderWordsRowChoice = (
   intl: IntlShape,
   initialWords: (value: VariableOption['value']) => PedigreeGenderWords,
 ): OptionRowChoice => ({
-  label: (index) =>
-    intl.formatMessage(messages.genderWordsOptionField, { index }),
+  label: intl.formatMessage(messages.genderWordsChoiceLabel),
   choices: PEDIGREE_GENDER_WORDS.map((words) => ({
     value: words,
     label: intl.formatMessage(GENDER_WORDS_LABELS[words]),

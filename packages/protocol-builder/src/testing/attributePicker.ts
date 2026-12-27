@@ -20,6 +20,7 @@ type HarnessUser = ReturnType<typeof userEvent.setup>;
  * - a row's `data-attribute-id` is what choosing it would store, and
  *   `data-unavailable` marks an attribute that is listed but cannot be chosen
  *   here (its reason is shown when it is chosen);
+ * - a group of rows carries `data-attribute-group`, its id;
  * - the create row carries `data-create-name` (the name it would create) and
  *   `data-create-state` (`offered`, `invalid`, `busy` or `refused`).
  */
@@ -57,6 +58,7 @@ export function attributeField(
 const SEARCH_BOX_NAMES = new Set([
   'Find or create an attribute',
   'Find an attribute',
+  'Find an attribute or function',
   'Find or create a layout',
   'Find a layout',
 ]);
@@ -132,6 +134,26 @@ const readUnavailableIds = (popup: HTMLElement): string[] =>
       row.dataset.attributeId === undefined ? [] : [row.dataset.attributeId],
     );
 
+/**
+ * The groups of the open popup, in the order that it lists them: under each
+ * group's id, the ids of its attributes, with " (not available)" after an
+ * attribute that cannot be chosen here.
+ */
+export const attributeGroupsIn = (
+  popup: HTMLElement,
+): Record<string, string[]> =>
+  Object.fromEntries(
+    [...popup.querySelectorAll<HTMLElement>('[data-attribute-group]')].map(
+      (group) => [
+        group.dataset.attributeGroup ?? '',
+        attributeRows(group).map(
+          (row) =>
+            `${row.dataset.attributeId ?? ''}${row.dataset.unavailable === undefined ? '' : ' (not available)'}`,
+        ),
+      ],
+    ),
+  );
+
 const waitForThePopupToClose = async (): Promise<void> => {
   await waitFor(() => {
     if (openPopup() !== null) {
@@ -150,12 +172,14 @@ const waitForThePopupToClose = async (): Promise<void> => {
 export async function chooseAttribute(
   user: HarnessUser,
   field: HTMLElement,
-  attributeName: string,
+  attributeName: string | RegExp,
 ): Promise<void> {
   const popup = await openAttributePicker(user, field);
   const row = within(popup).getByRole('option', { name: attributeName });
   if (row.dataset.unavailable !== undefined) {
-    throw new Error(`“${attributeName}” is listed, but cannot be chosen here.`);
+    throw new Error(
+      `“${String(attributeName)}” is listed, but cannot be chosen here.`,
+    );
   }
   await user.click(row);
   await waitForThePopupToClose();
@@ -284,8 +308,8 @@ export async function offeredAttributes(
 }
 
 /**
- * Every attribute that the popup lists under "Not available here", by id, in
- * the order it lists them. Leaves the popup as it found it: closed.
+ * Every attribute that the popup lists and that cannot be chosen here, by id,
+ * in the order it lists them. Leaves the popup as it found it: closed.
  */
 export async function unavailableAttributes(
   user: HarnessUser,

@@ -2,12 +2,12 @@ import { act, cleanup, render, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { describeRule } from '@codaco/protocol-builder/rules/ruleDescription';
-import RulePreview from '@codaco/protocol-builder/rules/RulePreview';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
+import { describeRule } from '@codaco/protocol-builder/rules/ruleDescription';
+import RulePreview from '@codaco/protocol-builder/rules/RulePreview';
 import type { Codebook } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { architectCatalogSource } from '~/locales/catalogs';
@@ -63,6 +63,7 @@ function RuleSentence({
   const intl = useAppIntl();
   return (
     <RulePreview
+      codebook={codebook}
       description={describeRule({ rule, codebook, intl })}
       variant={variant}
     />

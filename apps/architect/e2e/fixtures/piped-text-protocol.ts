@@ -2,7 +2,7 @@ import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import {
   testTypeId,
   testVariableId,
-} from '@codaco/protocol-builder/testing/testId';
+} from '@codaco/protocol-builder-core/testing/testId';
 import {
   type CurrentProtocol,
   CurrentProtocolSchema,
@@ -99,7 +99,7 @@ export function pipedTextProtocol(
         {
           id: EGO_FORM_STAGE_ID,
           type: 'EgoForm',
-          label: en('About you'),
+          label: 'About you',
           form: formOf(
             [
               {
@@ -124,13 +124,13 @@ export function pipedTextProtocol(
         {
           id: INFO_STAGE_ID,
           type: 'Information',
-          label: en('Welcome'),
+          label: 'Welcome',
           content: en('Welcome to the study'),
         },
         {
           id: ANSWERS_STAGE_ID,
           type: 'Information',
-          label: en('Your answers'),
+          label: 'Your answers',
           content: en('How are you'),
         },
         finish,
@@ -207,9 +207,19 @@ export function protocolNamingUnknownValue(): CurrentProtocol {
 
 /**
  * The participant's dynamic attribute "Mood wording", which
- * `protocolWithDynamicAttribute` gives the codebook.
+ * `protocolWithDynamicAttribute` gives the codebook, and the conditions that
+ * decide its value.
  */
 const MOOD_WORDING_ID = objectId('mood-wording');
+const IS_HAPPY_ID = objectId('condition-happy');
+const IS_SAD_ID = objectId('condition-sad');
+
+/** The options of "Mood wording". */
+const MOOD_WORDING_OPTION_IDS = {
+  cheerful: objectId('mood-wording-cheerful'),
+  gloomy: objectId('mood-wording-gloomy'),
+  well: objectId('mood-wording-well'),
+} as const;
 
 /** The participant's mood, as text names it. */
 const MOOD_NAME = dynamicValueNameFor({
@@ -220,9 +230,10 @@ const MOOD_NAME = dynamicValueNameFor({
 
 /**
  * The protocol above in English and Spanish, with a dynamic attribute of the
- * participant, "Mood wording", that words the participant's mood, and an
- * Information stage whose English text shows it. The Spanish text says
- * nothing yet.
+ * participant, "Mood wording", of type Categorical, whose three options word
+ * the participant's mood ("cheerful", "gloomy" and, for any other answer,
+ * "well"), and an Information stage whose English text shows it. The options
+ * have no Spanish labels yet.
  */
 function protocolWithDynamicAttribute(): CurrentProtocol {
   const protocol = pipedTextProtocol({
@@ -234,7 +245,20 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
     id: MOOD_WORDING_ID,
     role: 'ego',
   });
-  const { happy, sad, calm } = MOOD_OPTION_IDS;
+  const { cheerful, gloomy, well } = MOOD_WORDING_OPTION_IDS;
+  const moodIncludes = (ruleId: string, value: string) => ({
+    rules: [
+      {
+        id: objectId(ruleId),
+        type: 'ego',
+        options: {
+          attribute: EGO_MOOD_ID,
+          operator: 'INCLUDES',
+          value: [value],
+        },
+      },
+    ],
+  });
   return CurrentProtocolSchema.parse({
     ...protocol,
     codebook: {
@@ -244,10 +268,32 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
         dynamicAttributes: {
           [MOOD_WORDING_ID]: {
             name: 'Mood wording',
-            text: {
-              en: `{${MOOD_NAME}, select, missing {well} ${optionCaseKey(happy)} {happy} ${optionCaseKey(sad)} {sad} ${optionCaseKey(calm)} {calm} other {well}}`,
+            type: 'categorical',
+            options: [
+              { id: cheerful, value: 'cheerful', label: { en: 'cheerful' } },
+              { id: gloomy, value: 'gloomy', label: { en: 'gloomy' } },
+              { id: well, value: 'well', label: { en: 'well' } },
+            ],
+            value: {
+              cases: [
+                {
+                  conditionId: IS_HAPPY_ID,
+                  when: 'met',
+                  value: { option: cheerful },
+                },
+                {
+                  conditionId: IS_SAD_ID,
+                  when: 'met',
+                  value: { option: gloomy },
+                },
+              ],
+              otherwise: { option: well },
             },
           },
+        },
+        conditions: {
+          [IS_HAPPY_ID]: moodIncludes('rule-happy', 'happy'),
+          [IS_SAD_ID]: moodIncludes('rule-sad', 'sad'),
         },
       },
     },
@@ -255,7 +301,7 @@ function protocolWithDynamicAttribute(): CurrentProtocol {
       stage.id === INFO_STAGE_ID && stage.type === 'Information'
         ? {
             ...stage,
-            label: { en: 'Welcome', es: 'Bienvenida' },
+            label: 'Welcome',
             content: { en: `You seem {${wording}} today.`, es: 'Hola.' },
           }
         : stage,
@@ -276,7 +322,7 @@ export function protocolWithSpanishForm(): CurrentProtocol {
       stage.id === EGO_FORM_STAGE_ID && stage.type === 'EgoForm'
         ? {
             ...stage,
-            label: { en: 'About you', es: 'Sobre ti' },
+            label: 'About you',
             form: {
               content: {
                 ...stage.form.content,
@@ -310,9 +356,9 @@ export const FORM_FIELD_IDS = {
 
 /**
  * The protocol of `protocolWithSpanishForm`, whose English form text also
- * has inline logic in its heading ("About you, happy friend" for a happy
+ * has conditional text in its heading ("About you, happy friend" for a happy
  * participant, "About you, friend" otherwise) and asks the age only of a
- * happy participant, in a logic block on the mood.
+ * happy participant, in a conditional section on the mood.
  */
 export function protocolWithFormLogic(): CurrentProtocol {
   const protocol = protocolWithSpanishForm();
@@ -392,7 +438,7 @@ const KNOWS_TYPE_ID = testTypeId('knows');
  * The protocol of `pipedTextProtocol`, with a friendship edge type and a
  * Dyad Census stage over the person type, before the Information stage,
  * whose prompt names the pair on screen by their Labels:
- * "Do {First node: Label} and {Second node: Label} know each other?".
+ * "Do {First node: label} and {Second node: label} know each other?".
  */
 export function protocolWithCensus(): CurrentProtocol {
   const protocol = pipedTextProtocol();
@@ -411,7 +457,7 @@ export function protocolWithCensus(): CurrentProtocol {
       {
         id: CENSUS_STAGE_ID,
         type: 'DyadCensus',
-        label: { en: 'Who knows whom' },
+        label: 'Who knows whom',
         prompts: [
           {
             id: objectId('census-prompt'),

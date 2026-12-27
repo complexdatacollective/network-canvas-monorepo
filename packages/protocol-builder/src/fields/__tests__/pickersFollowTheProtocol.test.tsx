@@ -1,15 +1,20 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { addFamilyMemberVariables } from '../../editors/family-pedigree/__tests__/pedigreeFixtures.ts';
 import { REQUIRED } from '../../form/requiredField.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -26,7 +31,7 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
+import { UntilTheEditorIsReadOnly } from '../../testing/UntilTheEditorIsReadOnly.tsx';
 import { EntitySubjectPickerField } from '../EntityTypePickerField.tsx';
 import StageDestinationPickerField from '../StageDestinationPickerField.tsx';
 import VariablePickerField from '../VariablePickerField.tsx';
@@ -42,8 +47,8 @@ const FM_NAME = fixtureVariableId(
 
 const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 
-const PERSON_SUBJECT: CodebookSubject = { entity: 'node', type: PERSON };
-const FAMILY_MEMBER_SUBJECT: CodebookSubject = {
+const PERSON_SUBJECT: AttributeSubject = { entity: 'node', type: PERSON };
+const FAMILY_MEMBER_SUBJECT: AttributeSubject = {
   entity: 'node',
   type: FAMILY_MEMBER,
 };
@@ -59,7 +64,7 @@ const FM_NICKNAME = testVariableId('fm_nickname');
  */
 function AttributePicker({
   subject = PERSON_SUBJECT,
-}: Readonly<{ subject?: CodebookSubject }>) {
+}: Readonly<{ subject?: AttributeSubject }>) {
   const protocolContext = useProtocolContext();
   const options = useMemo(
     () =>
@@ -207,6 +212,47 @@ describe('the entity type picker', () => {
         'This type is no longer in the codebook. Choose another one.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says why the type was not changed when the editor becomes read-only first', async () => {
+    const stopWriting = { now: () => undefined as void };
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('name-generator-1'),
+      sections: (
+        <UntilTheEditorIsReadOnly
+          onStop={(now) => {
+            stopWriting.now = now;
+          }}
+        >
+          <Field<typeof EntitySubjectPickerField>
+            name="subject"
+            component={EntitySubjectPickerField}
+            entityType="node"
+            label="Type of person or thing"
+            required={REQUIRED}
+            confirmChange={() => ({
+              title: 'Change the type?',
+              description: 'The prompts are removed.',
+              confirmLabel: 'Change type',
+            })}
+          />
+        </UntilTheEditorIsReadOnly>
+      ),
+    });
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'family member' }),
+    );
+    const change = await screen.findByRole('button', { name: 'Change type' });
+    act(() => stopWriting.now());
+    await harness.user.click(change);
+
+    expect(
+      await screen.findByText(
+        'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'person' })).toBeChecked();
   });
 });
 

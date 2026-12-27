@@ -4,13 +4,16 @@ import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   findValidationContradictions,
   VARIABLE_TYPE_VALIDATIONS,
 } from '@codaco/protocol-validation';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import { ValidationContradictionError } from '../editing.ts';
 import { variableRoleKey } from '../variableRoles.ts';
 import {
@@ -201,7 +204,7 @@ describe('rules added to schema 9', () => {
     });
   });
 
-  it('treats Email address as a rule that takes no value', () => {
+  it('treats the email rule as a rule that takes no value', () => {
     expect(parseForRule('email', '')).toBe(true);
     expect(isRuleValueComplete('email', true)).toBe(true);
   });
@@ -226,7 +229,7 @@ describe('rules added to schema 9', () => {
     expect(
       readMessage(incompleteRuleIssue({ pattern: { regex: 'a' } }) ?? ''),
     ).toBe(
-      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.',
+      'Enter the regular expression, the hint and the error message for "Must match a regular expression", or uncheck the rule.',
     );
   });
 

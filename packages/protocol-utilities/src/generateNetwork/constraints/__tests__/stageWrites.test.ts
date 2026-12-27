@@ -10,7 +10,7 @@ import { nodeWriteLineages, protocolWrites } from '../stageWrites.ts';
 
 const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
   id: testId('stageWrites/stage-soc'),
-  label: { 'en-US': 'Sociogram' },
+  label: 'Sociogram',
   type: 'Sociogram',
   subject: { entity: 'node', types: ['person', 'place'] },
   layout: 'layout-map',
@@ -52,7 +52,7 @@ describe('nodeWriteLineages', () => {
   ) =>
     ({
       id: testId(`stageWrites/${id}`),
-      label: { 'en-US': id },
+      label: id,
       type: 'NameGeneratorQuickAdd',
       subject: { entity: 'node', types: ['person'] },
       quickAdd: asEntityAttributeReference('name'),

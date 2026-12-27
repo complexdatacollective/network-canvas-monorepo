@@ -74,11 +74,11 @@ Three injected services (`Context.Service`s) form the package's input/output bou
 
 | Service               | Provided by                       | Responsibility                                                                           |
 | --------------------- | --------------------------------- | ---------------------------------------------------------------------------------------- |
-| `InterviewRepository` | Host                              | `getForExport(ids)` returns sessions referencing protocols by hash                       |
-| `ProtocolRepository`  | Host                              | `getProtocols(hashes)` returns `Record<hash, ProtocolExportInput>` for unique hashes     |
+| `InterviewRepository` | Host                              | `getForExport(ids)` returns sessions that refer to protocols by key                      |
+| `ProtocolRepository`  | Host                              | `getProtocols(keys)` returns `Record<key, ProtocolExportInput>` for unique protocol keys |
 | `Output`              | Host (or shipped `makeZipOutput`) | Stateful `begin → writeEntry × N → end`; consumes `OutputEntry { name, data }` per entry |
 
-Sessions reference protocols by hash, so the pipeline fetches each unique protocol exactly once per run regardless of how many sessions share it. The `Output` service is stateful: `begin` produces an opaque handle, the pipeline writes one entry per successful generation result, and `end` returns a host-defined `OutputResult` that flows out via `ExportReturn.output`.
+Sessions refer to protocols by key, so the pipeline fetches each unique protocol exactly once per run regardless of how many sessions share it. The `Output` service is stateful: `begin` produces an opaque handle, the pipeline writes one entry per successful generation result, and `end` returns a host-defined `OutputResult` that flows out via `ExportReturn.output`.
 
 The host's only responsibilities are:
 
@@ -142,29 +142,66 @@ Each node is written with a `label` (`<data key="label">`). For a protocol of
 the current schema, the label is the node type's Label, in the protocol's
 default language, as the participant would see it during the interview:
 
-- The default Label usually shows the node's name. The wording of the default
-  Label is supplied by Network Canvas, so the host must pass
-  `suppliedWording` (`SUPPLIED_WORDING` from
-  `@codaco/interview/supplied-wording`), together with the protocol's
-  `localization` and `interfaceText`. The protocol can reword the default Label
-  in `interfaceText`.
 - A Label that shows an encrypted answer is written as `Encrypted`.
 - A Label that comes out blank has no `label`.
-- Today's date in a Label is the date on which the interview finished (or
-  started, if it has not finished), in UTC. The export input contains only the
-  time at which the interview finished, not the participant's time zone, so for
-  an interview that finished near midnight the date can differ from the date
-  that the participant saw.
+- Today's date in a Label is the date described in
+  [Dynamic attributes](#dynamic-attributes).
 
-If a node type uses the default Label and neither the protocol nor
-`suppliedWording` provides its wording, the nodes of that type have no `label`,
-and the export reports a `node-label-unworded` warning that names the node
-type. TypeScript requires `localization` and `suppliedWording` for a protocol
-of the current schema, so this happens only to a host written in JavaScript,
-or to one that casts its input to the type.
+A Label is not a dynamic attribute. It is written only in GraphML files, never
+in a CSV column.
+
+The host must pass the protocol's `localization`, which names its default
+language.
 
 A schema 8 protocol has no Labels. Pass it with `schemaVersion: 8`, and its
 nodes are labelled from the codebook alone, as they were before schema 9.
+
+### Dynamic attributes
+
+A protocol of the current schema can define dynamic attributes for a node type,
+an edge type, the participant and the interview. Their values are not stored
+with an interview. The exporter works them out from the codebook and the
+network that the host passes, so they need no additional input. It then writes
+each one in the same way as an attribute of its type:
+
+| Owner           | CSV                            | GraphML                           |
+| --------------- | ------------------------------ | --------------------------------- |
+| Node type       | The attribute list of the type | `<data>` in each `<node>`         |
+| Edge type       | The edge list of the type      | `<data>` in each `<edge>`         |
+| The participant | The ego file                   | `<data>` in the `<graph>` element |
+| The interview   | The ego file                   | `<data>` in the `<graph>` element |
+
+- **Columns**: the columns of a file are, in this order, the built-in columns,
+  the attributes, the dynamic attributes, the dynamic attributes of the
+  interview (in the ego file), the layouts, the attributes that the codebook
+  does not declare, and the version of the protocol (in the ego file, see
+  [The version of the protocol](#the-version-of-the-protocol)). Names have no
+  prefix. If two columns would have
+  the same name, the first one keeps it, and the later one is renamed and
+  reported as a `column-renamed` warning. A column of the interview is reported
+  with the entity `ego`.
+- **When the values are worked out**: once for each interview, from its whole
+  network, before the network is divided into files. A dynamic attribute that
+  counts nodes therefore has the same value in every file. The value can differ
+  from the one that a rule read at an earlier point in the interview.
+- **Today's date**: the date on which the interview finished (or started, if it
+  has not finished), in UTC. The export input contains only the times at which
+  the interview started and finished, not the participant's time zone, so for
+  an interview that finished near midnight the date can differ from the date
+  that the participant saw.
+- **The interview's own values**: a dynamic attribute or a Label can use the ID
+  of the interview and the name of the protocol, which the exporter reads from
+  the export input. It cannot use the language of the interview, which is not
+  saved with the interview.
+- **No value**: the CSV cells are empty, including the cell of every option of a
+  Categorical dynamic attribute, and GraphML has no `<data>` element. The column
+  and the `<key>` are always declared.
+- **Encrypted answers**: a Text dynamic attribute whose value comes from an
+  encrypted answer is written as `ENCRYPTED`. A dynamic attribute that only
+  tests whether an encrypted answer exists is written normally.
+
+If the dynamic attributes of an interview cannot be worked out, that interview
+is a `session-processing` failure.
 
 ### Directed edge types
 
@@ -202,6 +239,23 @@ As with the language, only the printed name `networkCanvasFinishOutcome` is
 reserved: a variable whose column would have that name is written as
 `networkCanvasFinishOutcome_2` and reported as a `column-renamed` warning, and a
 variable named `finishOutcome` is exported unchanged.
+
+### The version of the protocol
+
+A host that stores versions of a protocol sets
+`InterviewExportInput.protocolVersion` to the number of the version that the
+interview used.
+
+- **CSV**: the ego file has a `networkCanvasProtocolVersion` column, which is
+  its last column. An ego variable, or a dynamic attribute of the participant or
+  the interview, whose column would have that name is written as
+  `networkCanvasProtocolVersion_2` and reported as a `column-renamed` warning.
+- **GraphML**: the `<graph>` element has an `nc:protocolVersion` attribute.
+  `nc:protocolUID` is still the hash of the protocol.
+
+When `protocolVersion` is left out, neither format mentions a version, and an
+ego variable or dynamic attribute named `networkCanvasProtocolVersion` is
+exported unchanged.
 
 ---
 
@@ -244,7 +298,10 @@ export const PrismaInterviewRepository = Layer.succeed(InterviewRepository, {
         try: () =>
           prisma.interview.findMany({
             where: { id: { in: [...ids] } },
-            include: { participant: true },
+            include: {
+              participant: true,
+              protocol: { select: { versionNumber: true } },
+            },
           }),
         catch: (error) => new DatabaseError({ cause: error }),
       });
@@ -255,7 +312,8 @@ export const PrismaInterviewRepository = Layer.succeed(InterviewRepository, {
         startTime: row.startTime,
         finishTime: row.finishTime,
         network: NcNetworkSchema.parse(row.network),
-        protocolHash: row.protocolHash,
+        protocolKey: row.protocolId,
+        protocolVersion: row.protocol.versionNumber,
         finishOutcome: row.finishOutcome,
       }));
 
@@ -264,41 +322,35 @@ export const PrismaInterviewRepository = Layer.succeed(InterviewRepository, {
 });
 ```
 
-The repository returns sessions referencing protocols **by hash**. There is no `protocol: true` join — the pipeline resolves protocols separately via `ProtocolRepository`. Hosts validate the network with `NcNetworkSchema.parse()` directly; the package no longer ships a `parseNcNetwork` helper.
+The repository returns sessions that refer to their protocols by `protocolKey`, a string that the host chooses. The pipeline gets the protocols separately, from `ProtocolRepository`. Two protocols can have the same hash and different names, so a host that stores versions of a protocol gives each version its own key, such as the id of its row. A host that stores each protocol once can use the hash. `protocolVersion` is optional (see "The version of the protocol"). Hosts validate the network with `NcNetworkSchema.parse()` directly; the package no longer ships a `parseNcNetwork` helper.
 
 ### 2. Provide a `ProtocolRepository`
 
 ```ts
 import { Effect, Layer } from 'effect';
-import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
 import { getLayoutUsage } from '@codaco/protocol-validation';
 
 export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
-  getProtocols: (hashes) =>
+  getProtocols: (keys) =>
     Effect.gen(function* () {
       const rows = yield* Effect.tryPromise({
         try: () =>
-          prisma.protocol.findMany({ where: { hash: { in: [...hashes] } } }),
+          prisma.protocol.findMany({ where: { id: { in: [...keys] } } }),
         catch: (error) => new DatabaseError({ cause: error }),
       });
 
       const map: Record<string, ProtocolExportInput> = {};
       for (const row of rows) {
-        map[row.hash] = {
+        map[row.id] = {
           hash: row.hash,
           name: row.name,
           codebook: row.codebook,
-          // GraphML labels each node with its type's Label, which needs the
-          // protocol's languages and wording, and the wording supplied by
-          // Network Canvas for the default Label (see "Node labels").
+          // GraphML labels each node with its type's Label in the
+          // protocol's default language (see "Node labels").
           localization: row.localization,
-          ...(row.interfaceText !== null && {
-            interfaceText: row.interfaceText,
-          }),
-          suppliedWording: SUPPLIED_WORDING,
           layoutNodeTypes: Object.fromEntries(
             Object.entries(
               getLayoutUsage({ codebook: row.codebook, stages: row.stages }),
@@ -322,11 +374,12 @@ changes to its codebook. First, move each node layout variable (a variable of
 type `layout`) out of the variables of its node types and into
 `codebook.layouts`, with the variable's name as the layout's name. In
 `layoutNodeTypes`, list the node types that declared the variable. Second,
-remove the layout variables of ego and of edge types. Third, remove `directed`
-and `endpointRules` from every edge type, because a schema 8 edge type is
-undirected. Interviewer's `schema8ExportInput` makes these changes.
+remove the layout variables of ego and of edge types. Third, remove `directed`,
+`endpointRules` and `dynamicAttributes` from every edge type, because a
+schema 8 edge type is undirected and has no dynamic attributes. Interviewer's
+`schema8ExportInput` makes these changes.
 
-The pipeline calls `getProtocols` once per run with the deduplicated hash set extracted from the session list. Hashes the host doesn't return are treated as missing — sessions referencing them are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
+The pipeline calls `getProtocols` once per run with the unique protocol keys of the sessions. A key that the host doesn't return is treated as missing — the sessions that refer to it are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
 
 ### 3. Provide an `Output`
 
@@ -491,12 +544,12 @@ const result = await Effect.scoped(
 
 ## Pipeline stages
 
-| Stage        | What happens                                                                                                                                                                                 | Event emitted                                                                                             |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `fetching`   | `InterviewRepository.getForExport(ids)` resolves to `InterviewExportInput[]`                                                                                                                 | `{ type: "stage", stage: "fetching" }`                                                                    |
-| `formatting` | Per-stage Effects: `getProtocols`, partition missing, build session variables, insert ego, group by protocol hash, resequence ids. Per-session catches route bad sessions to `failedExports` | `{ type: "stage", stage: "formatting" }`                                                                  |
-| `generating` | Per-file fan-out (CSV generators + GraphML doc), bounded concurrency, each producing an `AsyncIterable<Uint8Array>`                                                                          | `{ type: "stage", stage: "generating" }` plus `{ type: "progress", stage: "generating", current, total }` |
-| `outputting` | `Output.begin()`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                     | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
+| Stage        | What happens                                                                                                                                                                                                             | Event emitted                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `fetching`   | `InterviewRepository.getForExport(ids)` resolves to `InterviewExportInput[]`                                                                                                                                             | `{ type: "stage", stage: "fetching" }`                                                                    |
+| `formatting` | Per-stage Effects: `getProtocols`, partition missing, build session variables, work out dynamic attributes, insert ego, group by protocol key, resequence ids. Per-session catches route bad sessions to `failedExports` | `{ type: "stage", stage: "formatting" }`                                                                  |
+| `generating` | Per-file fan-out (CSV generators + GraphML doc), bounded concurrency, each producing an `AsyncIterable<Uint8Array>`                                                                                                      | `{ type: "stage", stage: "generating" }` plus `{ type: "progress", stage: "generating", current, total }` |
+| `outputting` | `Output.begin()`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                                                 | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
 
 Four stages, four `stage` event values. `outputting` covers `begin`, every `writeEntry`, and `end`. The pipeline allocates no persistent state — there is no separate cleanup phase.
 
@@ -546,11 +599,11 @@ Effect.catch((error) =>
 
 A single bad session or a single failing file does **not** abort the pipeline. Three things can land in `failedExports`:
 
-| `kind`               | Source error             | When                                                                             |
-| -------------------- | ------------------------ | -------------------------------------------------------------------------------- |
-| `protocol-missing`   | `ProtocolNotFoundError`  | Session's `protocolHash` not present in `ProtocolRepository.getProtocols` result |
-| `session-processing` | `SessionProcessingError` | Per-session catch in `format`, `insertEgo`, or `resequence` stages               |
-| `generation`         | `ExportGenerationError`  | A per-file generator (e.g. one CSV partition) throws while the rest succeed      |
+| `kind`               | Source error             | When                                                                            |
+| -------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `protocol-missing`   | `ProtocolNotFoundError`  | Session's `protocolKey` not present in `ProtocolRepository.getProtocols` result |
+| `session-processing` | `SessionProcessingError` | Per-session catch in `format`, `insertEgo`, or `resequence` stages              |
+| `generation`         | `ExportGenerationError`  | A per-file generator (e.g. one CSV partition) throws while the rest succeed     |
 
 Successful files still get written to `Output` and reported.
 

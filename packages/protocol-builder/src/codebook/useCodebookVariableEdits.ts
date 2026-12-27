@@ -18,6 +18,7 @@ import {
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import {
   variablesForSubject,
+  type AttributeSubject,
   type CodebookSubject,
   type ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
@@ -348,7 +349,7 @@ const rowRefusal = (outcome: CodebookWriteOutcome, intl: IntlShape): string => {
  * the researcher was working.
  */
 export function useCreateCodebookVariable(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
 ): CreateCodebookVariable {
   const write = useCodebookSectionWrite();
   const protocolContext = useProtocolContext();
@@ -397,7 +398,7 @@ export function useCreateCodebookVariable(
             variableId,
             protocolContext,
             draft,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
           });
         } catch (error: unknown) {
           refusal = refusalMessage(
@@ -439,7 +440,7 @@ export function useCreateCodebookVariable(
  * put a revision on the codebook section that a collaborator has to merge.
  */
 export function useSetVariableComponent(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
 ): SetVariableComponent {
   const write = useCodebookSectionWrite();
   const protocolContext = useProtocolContext();
@@ -527,7 +528,7 @@ export function useSetVariableComponent(
               subject,
               authoritativeDocument,
               variableId,
-              layouts: protocolContext.codebook.layouts,
+              codebook: protocolContext.codebook,
               draft: {
                 component,
                 ...(parametersReplaced && parameters !== undefined
@@ -587,7 +588,7 @@ export type SetVariableOptions = (
    * the connection type it is about, and the scale it rules belongs to that
    * type rather than to the stage.
    */
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   variableId: string,
   options: unknown,
 ) => Promise<SetVariableComponentOutcome>;
@@ -685,7 +686,7 @@ export function useSetVariableOptions(): SetVariableOptions {
             subject,
             authoritativeDocument,
             variableId,
-            layouts: protocolContext.codebook.layouts,
+            codebook: protocolContext.codebook,
             draft: { options },
             localization,
             // Replaced rather than merged: a value the researcher removed is
@@ -731,8 +732,8 @@ export function useSetVariableOptions(): SetVariableOptions {
  * AFTER an await, in a closure made before it.
  */
 function useSubjectStillCollected(
-  subject: CodebookSubject | undefined,
-): (startedWith: CodebookSubject) => boolean {
+  subject: AttributeSubject | undefined,
+): (startedWith: AttributeSubject) => boolean {
   const live = useLatest(subject);
   return useCallback(
     (startedWith) => {
@@ -758,7 +759,7 @@ export type AnswerLands = 'here' | 'onAnotherType' | 'besideAnotherAttribute';
  * addressed to, and the attribute the surface asking for it was pointed at.
  */
 export type CodebookAnswerTarget = Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   /** The attribute the surface filled in when the request went out. */
   fillsIn: string | undefined;
 }>;
@@ -784,7 +785,7 @@ export type CodebookAnswerTarget = Readonly<{
  * holding it as a render value passes `() => value`.
  */
 export function useWhereTheAnswerLands(
-  subject: CodebookSubject | undefined,
+  subject: AttributeSubject | undefined,
   fillsIn: () => string | undefined,
 ): (asked: CodebookAnswerTarget) => AnswerLands {
   const subjectStillCollected = useSubjectStillCollected(subject);
@@ -805,11 +806,11 @@ export function useWhereTheAnswerLands(
  * Memoised on the definition the protocol context holds, so it changes exactly
  * when the codebook does rather than on every render.
  *
- * `undefined` until the protocol has been read, for the participant as for a
- * node or edge type: an absent participant section is an empty one only once
- * the read has said it is absent (`codebookDocument`). Before then, an editor
- * would open the participant as empty, and saving it would delete what the
- * participant has.
+ * `undefined` until the protocol has been read, for the participant and the
+ * interview as for a node or edge type: an absent section of theirs is an empty
+ * one only once the read has said it is absent (`codebookDocument`). Before
+ * then, an editor would open them as empty, and saving it would delete what
+ * they have.
  */
 export function useCodebookSectionDocument(
   subject: CodebookSubject | undefined,
@@ -818,7 +819,7 @@ export function useCodebookSectionDocument(
   const read = useProtocolReading().status === 'read';
   return useMemo(
     () =>
-      subject === undefined || (subject.entity === 'ego' && !read)
+      subject === undefined || (!('type' in subject) && !read)
         ? undefined
         : codebookDocument(protocolContext, subject),
     [protocolContext, subject, read],
@@ -851,7 +852,7 @@ export function useOpenedCodebookSectionDocument(
 /** Which control the cache currently says an attribute is collected with. */
 function variableComponent(
   protocolContext: ProtocolBuilderProtocolContext,
-  subject: CodebookSubject,
+  subject: AttributeSubject,
   variableId: string,
 ): unknown {
   const variables = codebookDocument(protocolContext, subject)?.variables;
@@ -878,12 +879,16 @@ function variableComponent(
  * be invented from a form field: the controls that open the codebook's own
  * editor are offered only against a section that exists, and the kinds that
  * can ONLY be made there — a list of answers, a scale — had no other way in.
+ * The interview is like the participant, and its section is absent whenever it
+ * has no dynamic attributes.
  */
 function codebookDocument(
   protocolContext: ProtocolBuilderProtocolContext,
   subject: CodebookSubject,
 ): SectionDoc | undefined {
-  if (subject.entity === 'ego') return { ...protocolContext.codebook.ego };
+  if (!('type' in subject)) {
+    return { ...protocolContext.codebook[subject.entity] };
+  }
   const definition = protocolContext.codebook[subject.entity]?.[subject.type];
   return definition === undefined ? undefined : { ...definition };
 }

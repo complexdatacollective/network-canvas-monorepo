@@ -4,14 +4,21 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+import {
   dynamicValueNameFor,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 
+import type { ConnectionNodeType } from '../../fields/AllowedConnectionsField.tsx';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { buttonPaint, TRANSPARENT } from '../../testing/buttonPaint.ts';
+import { chooseSelectOption } from '../../testing/chooseSelectOption.ts';
+import { expectLevel } from '../../testing/layoutStories.ts';
 import { ProtocolWithShapeImages } from '../../testing/ProtocolWithShapeImages.tsx';
-import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import CodebookEntityEditor, {
   type EdgeTypeEditing,
@@ -86,10 +93,28 @@ const PERSON_WITH_DYNAMIC_ATTRIBUTES: SectionDoc = {
     en: `Somebody {${dynamicValueNameFor({ kind: 'dynamicAttribute', role: 'node', id: MOOD_ID })}}`,
   },
   dynamicAttributes: {
-    [MOOD_ID]: { name: 'Mood', text: { en: 'happy' } },
-    [UNUSED_ID]: { name: 'Unused', text: { en: 'alone' } },
+    [MOOD_ID]: {
+      name: 'Mood',
+      description: 'How the person seemed when they were last mentioned.',
+      type: 'number',
+      value: { number: 3 },
+    },
+    [UNUSED_ID]: {
+      name: 'Unused',
+      type: 'datetime',
+      value: { date: '2001-02-03' },
+    },
   },
 };
+
+// Storybook has no host to save to, so every save is refused, which is also
+// what puts the refusal alert on screen to look at.
+const refuseToSave = () =>
+  Promise.resolve({
+    status: 'refused' as const,
+    message: codebookRefusalMessage({ kind: 'unreachable' }),
+    refusal: { kind: 'unreachable' } as const,
+  });
 
 function ExistingNodeEditor({
   document = PERSON,
@@ -105,15 +130,7 @@ function ExistingNodeEditor({
         existingEntityNames={['Place']}
         // Present so the pair of footer buttons is the pair a researcher meets.
         onCancel={() => undefined}
-        // Storybook has no host to save to, so every save is refused — which
-        // is also what puts the refusal alert on screen to look at.
-        onSubmit={() =>
-          Promise.resolve({
-            status: 'refused' as const,
-            message: codebookRefusalMessage({ kind: 'unreachable' }),
-            refusal: { kind: 'unreachable' } as const,
-          })
-        }
+        onSubmit={refuseToSave}
       />
     </main>
   );
@@ -209,7 +226,7 @@ export const InADialog: Story = {
       'Type identity',
       'Node appearance',
       'Map attribute to shape',
-      'Custom label',
+      'Label',
       'Dynamic attributes',
     ]);
 
@@ -496,72 +513,56 @@ export const AddingAShape: Story = {
   },
 };
 
-/** The "Custom label" section of the node type editor. */
-const labelSection = (canvasElement: HTMLElement) =>
-  within(within(canvasElement).getByRole('region', { name: 'Custom label' }));
+/** The dialog of a node type, opened to its Label or a dynamic attribute. */
+const renderOpenedTo = (focus: string) => () => (
+  <CodebookEntityEditor
+    mode="update"
+    sessionKey={`storybook-opened-to-${focus}`}
+    dialog={{ title: 'Edit this node type', open: true }}
+    subject={{ entity: 'node', type: PERSON_ID }}
+    focus={focus}
+    initialDraft={PERSON_WITH_DYNAMIC_ATTRIBUTES}
+    authoritativeDocument={PERSON_WITH_DYNAMIC_ATTRIBUTES}
+    existingEntityNames={['Place']}
+    onCancel={() => undefined}
+    onSubmit={refuseToSave}
+  />
+);
 
-/**
- * The default label: the section is switched off and its description says
- * what the default label shows. Switched on, it shows the default's wording
- * and says what it does.
- */
-export const DefaultLabel: Story = {
-  play: async ({ canvasElement }) => {
-    const section = labelSection(canvasElement);
-    const toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).not.toBeChecked();
-    await expect(
-      section.getByText(/nodes of this type show the default label/),
-    ).toBeVisible();
-    await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
-
-    await userEvent.click(toggle);
-    await expect(
-      await section.findByRole('textbox', { name: 'Label' }),
-    ).toHaveTextContent('Node');
-    // Visible once the section has finished opening.
-    await waitFor(() =>
-      expect(section.getByText(/This is the default label\./)).toBeVisible(),
-    );
+/** An editor opened to a dynamic attribute has the focus on its Edit button. */
+export const OpenedToADynamicAttribute: Story = {
+  render: renderOpenedTo(UNUSED_ID),
+  play: async () => {
+    const dialog = within(await screen.findByRole('dialog'));
+    const button = await dialog.findByRole('button', {
+      name: 'Edit dynamic attribute Unused',
+    });
+    await waitFor(() => expect(button).toHaveFocus());
   },
 };
 
 /**
- * A label of the type's own: the section starts switched on, and switching
- * it off asks before the default label replaces the type's own.
+ * The Label: a section of its own before the dynamic attributes, with a text
+ * editor. An editor opened to the label has the focus in that text editor.
  */
-export const CustomLabel: Story = {
-  render: () => (
-    <ExistingNodeEditor document={PERSON_WITH_DYNAMIC_ATTRIBUTES} />
-  ),
-  play: async ({ canvasElement }) => {
-    const section = labelSection(canvasElement);
-    const toggle = section.getByRole('switch', { name: 'Custom label' });
-    await expect(toggle).toBeChecked();
+export const Label: Story = {
+  render: renderOpenedTo('label'),
+  play: async () => {
+    const dialog = within(await screen.findByRole('dialog'));
+    const field = await dialog.findByRole('textbox', { name: 'Label' });
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field).toHaveTextContent('Somebody Mood');
     await expect(
-      await section.findByRole('textbox', { name: 'Label' }),
-    ).toHaveTextContent('Somebody');
-
-    await userEvent.click(toggle);
-    const question = within(
-      await screen.findByRole('dialog', { name: 'Use the default label?' }),
-    );
-    await expect(
-      question.getByText(
-        /The default label replaces the label that you wrote for Person nodes/,
+      dialog.getByText(
+        'Shown on each node of this type during the interview. The label can be different in each language.',
       ),
     ).toBeVisible();
-    await userEvent.click(
-      question.getByRole('button', { name: 'Use the default label' }),
-    );
-    await waitFor(() => expect(toggle).not.toBeChecked());
-    await expect(section.queryByRole('textbox')).not.toBeInTheDocument();
   },
 };
 
 /**
- * The dynamic attributes section: one that the Label shows cannot be
- * deleted; a new one is created in a dialog and joins the list.
+ * The dynamic attributes section: each with what its value is, and its
+ * description under it. One that the Label shows cannot be deleted.
  */
 export const DynamicAttributes: Story = {
   render: () => (
@@ -570,76 +571,75 @@ export const DynamicAttributes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const list = canvas.getByRole('list', { name: 'Dynamic attributes' });
-    await expect(
+    const names = () =>
       within(list)
         .getAllByRole('listitem')
-        .map((item) => item.querySelector('span')?.textContent),
-    ).toEqual(['Mood', 'Unused']);
+        .map((item) => item.querySelector('data span')?.textContent);
+    await expect(names()).toEqual(['Mood', 'Unused']);
+    await expect(
+      within(list).getByText(
+        'How the person seemed when they were last mentioned.',
+      ),
+    ).toBeVisible();
+    await expect(within(list).getByText('February 3, 2001')).toBeVisible();
+    // With a description or without one, the value is beside the pill.
+    for (const item of within(list).getAllByRole('listitem')) {
+      const pill = item.querySelector('[data-variable-pill-size]');
+      const value = item.querySelector('span[title]');
+      await expectLevel(pill, value);
+      await expect(
+        (value?.getBoundingClientRect().left ?? 0) -
+          (pill?.getBoundingClientRect().right ?? 0),
+      ).toBeCloseTo(12, 0);
+    }
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the Label of this node type. Remove it from there first.',
+      '“Mood” cannot be deleted, because it is used by the label of this node type. Remove it from there first.',
     );
 
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Create dynamic attribute' }),
+      canvas.getByRole('button', { name: 'Delete dynamic attribute Unused' }),
     );
-    const dialog = within(
-      await screen.findByRole('dialog', { name: 'Create a dynamic attribute' }),
-    );
-    await userEvent.type(
-      dialog.getByRole('textbox', { name: 'Name' }),
-      'Nickname',
-    );
-    await userEvent.click(dialog.getByRole('textbox', { name: /Value/ }));
-    await userEvent.keyboard('Pal');
-    await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
-    await waitFor(() =>
-      expect(
-        within(list)
-          .getAllByRole('listitem')
-          .map((item) => item.querySelector('span')?.textContent),
-      ).toEqual(['Mood', 'Nickname', 'Unused']),
-    );
+    await waitFor(() => expect(names()).toEqual(['Mood']));
+    await expect(canvas.queryByRole('alert')).toBeNull();
   },
 };
 
+const ONLY_DYNAMIC_ATTRIBUTES: SectionDoc = {
+  dynamicAttributes: {
+    [MOOD_ID]: { name: 'Mood', type: 'number', value: { number: 3 } },
+  },
+};
+
+/** The editor of an owner with no appearance or label. */
+const renderOwner = (entity: 'ego' | 'interview') => () => (
+  <main className="mx-auto max-w-3xl p-6">
+    <CodebookEntityEditor
+      mode="update"
+      sessionKey={`storybook-${entity}`}
+      subject={{ entity }}
+      initialDraft={ONLY_DYNAMIC_ATTRIBUTES}
+      authoritativeDocument={{}}
+      existingEntityNames={[]}
+      onCancel={() => undefined}
+      onSubmit={refuseToSave}
+    />
+  </main>
+);
+
 /** The participant has no appearance or label: only dynamic attributes. */
 export const Participant: Story = {
-  render: () => (
-    <main className="mx-auto max-w-3xl p-6">
-      <CodebookEntityEditor
-        mode="update"
-        sessionKey="storybook-participant"
-        subject={{ entity: 'ego' }}
-        initialDraft={{
-          variables: {},
-          dynamicAttributes: {
-            [MOOD_ID]: { name: 'Mood', text: { en: 'happy' } },
-          },
-        }}
-        authoritativeDocument={{ variables: {} }}
-        existingEntityNames={[]}
-        onCancel={() => undefined}
-        onSubmit={() =>
-          Promise.resolve({
-            status: 'refused' as const,
-            message: codebookRefusalMessage({ kind: 'unreachable' }),
-            refusal: { kind: 'unreachable' } as const,
-          })
-        }
-      />
-    </main>
-  ),
+  render: renderOwner('ego'),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     // The description ends with a link to the documentation article, so the
     // paragraph's own text is matched from its start.
     await expect(
       canvas.getByText(
-        /^Values that the participant has, which the text of any stage can show\. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence\./,
+        /^The value of a dynamic attribute is calculated from other attributes, and is updated during the interview when they change\./,
       ),
     ).toBeVisible();
     await expect(
@@ -650,17 +650,35 @@ export const Participant: Story = {
     await expect(
       canvas.getByRole('list', { name: 'Dynamic attributes' }),
     ).toHaveTextContent('Mood');
+    await expect(canvas.queryByRole('textbox', { name: 'Label' })).toBeNull();
+  },
+};
+
+/** The interview has only dynamic attributes too. */
+export const Interview: Story = {
+  render: renderOwner('interview'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await expect(
-      canvasElement.querySelector('[data-label-section]'),
-    ).toBeNull();
+      canvas.getByRole('list', { name: 'Dynamic attributes' }),
+    ).toHaveTextContent('Mood');
+    await expect(canvas.queryByRole('textbox', { name: 'Label' })).toBeNull();
   },
 };
 
 const KNOWS_ID = testTypeId('knows');
 
-const NODE_TYPES = [
-  { id: PERSON_ID, name: 'Person' },
-  { id: PLACE_ID, name: 'Place' },
+const NODE_TYPES: readonly ConnectionNodeType[] = [
+  {
+    id: PERSON_ID,
+    name: 'Person',
+    appearance: { color: 'node-color-seq-1', shape: { default: 'circle' } },
+  },
+  {
+    id: PLACE_ID,
+    name: 'Place',
+    appearance: { color: 'node-color-seq-2', shape: { default: 'square' } },
+  },
 ];
 
 /** An edge type that runs from a person to a place, or between two people. */
@@ -781,8 +799,8 @@ export const UndirectedEdgeTypeWithConnections: Story = {
     if (source === undefined || target === undefined) {
       throw new Error('expected a second connection row');
     }
-    await userEvent.selectOptions(source, PLACE_ID);
-    await userEvent.selectOptions(target, PERSON_ID);
+    await chooseSelectOption(userEvent, source, 'Place');
+    await chooseSelectOption(userEvent, target, 'Person');
     await expect(
       editor.getByText(
         'This connection is already listed. For an undirected edge type, the order of the two node types does not matter.',

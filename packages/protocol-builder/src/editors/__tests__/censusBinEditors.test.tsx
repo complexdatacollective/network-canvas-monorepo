@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 
 import type { StageEditorRegistry } from '../../stage-editor-contract.ts';
@@ -23,7 +24,6 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import { categoricalBinStageEditor } from '../categorical-bin/CategoricalBinStageEditor.ts';
 import { dyadCensusStageEditor } from '../dyad-census/DyadCensusStageEditor.ts';
 import { nameGeneratorQuickAddStageEditor } from '../name-generator-quick-add/NameGeneratorQuickAddStageEditor.ts';
@@ -74,7 +74,11 @@ const BUCKET_SORT_ORDER = [
   },
 ];
 const BIN_SORT_ORDER = [
-  { id: testId('bin-sort-rule-1'), property: '*', direction: 'desc' },
+  {
+    id: testId('bin-sort-rule-1'),
+    contextual: 'existingOrder',
+    direction: 'desc',
+  },
 ];
 
 const FILTER = {
@@ -210,7 +214,7 @@ type EditorCase = Readonly<{
 /** The two controls one open sort-order group offers, inside that group. */
 const sortRuleControls = (group: string): readonly Control[] => [
   { role: 'switch', name: group, checked: true },
-  { role: 'attribute', name: 'Attribute', within: group },
+  { role: 'attribute', name: 'Sort by', within: group },
   { role: 'combobox', name: 'Direction', within: group },
 ];
 
@@ -255,7 +259,7 @@ const ONE_TO_MANY_PROMPT = {
     },
     {
       id: testId('bucket-sort-rule-2'),
-      property: '@type',
+      contextual: 'nodeType',
       order: [FAMILY_MEMBER, PERSON],
     },
   ],
@@ -269,7 +273,11 @@ const ONE_TO_MANY_PROMPT = {
       ),
       order: ['man', 'woman'],
     },
-    { id: testId('bin-sort-rule-2'), property: '*', direction: 'desc' },
+    {
+      id: testId('bin-sort-rule-2'),
+      contextual: 'existingOrder',
+      direction: 'desc',
+    },
   ],
 };
 
@@ -331,7 +339,7 @@ const NAME_GENERATOR_PROMPT_CONTROLS: Readonly<
   text: [{ role: 'textbox', name: 'Prompt text' }],
   additionalAttributes: [
     { role: 'attribute', name: 'Create or select an attribute' },
-    { role: 'radio', name: 'True', checked: true },
+    { role: 'radio', name: 'true', checked: true },
   ],
 };
 
@@ -350,7 +358,7 @@ const REWRITE_A_STAMP: Rewrite = {
     },
   ],
   write: async (harness) => {
-    await harness.user.click(screen.getByRole('radio', { name: 'False' }));
+    await harness.user.click(screen.getByRole('radio', { name: 'false' }));
   },
 };
 
@@ -399,7 +407,7 @@ const CASES: readonly EditorCase[] = [
     editor: dyadCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -411,7 +419,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full dyad census' },
+      label: 'Full dyad census',
       prompts: [DYAD_PROMPT],
     },
     prompt: DYAD_PROMPT,
@@ -436,7 +444,7 @@ const CASES: readonly EditorCase[] = [
     editor: tieStrengthCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -448,7 +456,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full tie-strength census' },
+      label: 'Full tie-strength census',
       prompts: [TIE_STRENGTH_PROMPT],
     },
     prompt: TIE_STRENGTH_PROMPT,
@@ -471,7 +479,7 @@ const CASES: readonly EditorCase[] = [
     editor: oneToManyDyadCensusStageEditor,
     sections: [
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Skip logic',
       'Interviewer guidance',
     ],
@@ -483,7 +491,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: ['conditions', 'functions', 'label', 'prompts'],
     wholeStage: {
       ...CENSUS_COMMON,
-      label: { 'en-US': 'Full one-to-many dyad census' },
+      label: 'Full one-to-many dyad census',
       prompts: [ONE_TO_MANY_PROMPT],
     },
     codebook: {
@@ -528,7 +536,7 @@ const CASES: readonly EditorCase[] = [
         },
         {
           id: testId('bucket-sort-rule-2'),
-          property: '@type',
+          contextual: 'nodeType',
           order: [FAMILY_MEMBER, PERSON],
         },
       ],
@@ -548,9 +556,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'ordinal-bin-1',
     editor: ordinalBinStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Placing nodes',
       'Skip logic',
       'Interviewer guidance',
@@ -570,7 +578,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...COMMON,
-      label: { 'en-US': 'Full ordinal bin' },
+      label: 'Full ordinal bin',
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [ORDINAL_BIN_PROMPT],
@@ -599,9 +607,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'categorical-bin-1',
     editor: categoricalBinStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Filter network',
-      'Prompt collection',
+      'Prompts',
       'Placing nodes',
       // The fixture's bin is placed by dragging and lets nodes stay
       // unplaced, so it shows no built-in wording.
@@ -623,7 +631,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...COMMON,
-      label: { 'en-US': 'Full categorical bin' },
+      label: 'Full categorical bin',
       behaviours: { interactionMode: 'select', requireCompletePlacement: true },
       unplacedNodesNotice: { 'en-US': 'Place everyone to continue.' },
       prompts: [CATEGORICAL_BIN_PROMPT],
@@ -674,9 +682,9 @@ const CASES: readonly EditorCase[] = [
     stageId: 'name-generator-quick-add-1',
     editor: nameGeneratorQuickAddStageEditor,
     sections: [
-      'Node setup',
+      'Node configuration',
       'Quick add configuration',
-      'Prompt collection',
+      'Prompts',
       'Side panels',
       'Nomination limits',
       'Customize built-in wording',
@@ -702,7 +710,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: { 'en-US': 'Full quick-add name generator' },
+      label: 'Full quick-add name generator',
       quickAdd: personVariable('name'),
       addNamePlaceholder: { 'en-US': 'Type the name of a {subject}' },
       minNodesNotice: {
@@ -726,21 +734,15 @@ const CASES: readonly EditorCase[] = [
     stageId: 'name-generator-roster-1',
     editor: nameGeneratorRosterStageEditor,
     sections: [
-      'Node setup',
-      'Roster source',
-      'Data file columns',
-      'Prompt collection',
-      'Roster panel',
-      'Card display',
-      'Roster sorting',
-      'Roster search',
+      'Node configuration',
+      'Roster configuration',
+      'Prompts',
       'Nomination limits',
       'Customize built-in wording',
       'Skip logic',
       'Interviewer guidance',
     ],
     optionalSections: [
-      'Visualización de tarjetas',
       'Orden de la lista',
       'Búsqueda en la lista',
       'Límites de nominación',
@@ -766,7 +768,7 @@ const CASES: readonly EditorCase[] = [
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
-      label: { 'en-US': 'Full roster name generator' },
+      label: 'Full roster name generator',
       dataSource: 'roster_data',
       columnMapping: [
         { column: 'name', variable: personVariable('name') },

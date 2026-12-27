@@ -3,7 +3,6 @@ import { createUpload } from '~/lib/uploadthing/client-helpers';
 
 export type UploadedFile = {
   key: string;
-  url: string;
   name: string;
   size: number;
 };
@@ -38,7 +37,6 @@ const startAssetUpload: StartAssetUpload = async (files, onProgress) => {
       const results = await done();
       return results.map((result) => ({
         key: result.key,
-        url: result.ufsUrl,
         name: result.name,
         size: result.size,
       }));

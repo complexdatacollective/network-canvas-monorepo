@@ -6,6 +6,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 
 const messages = defineMessages({
   copyFrescoRecoveryCodes: {
@@ -79,15 +80,10 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
       ...codes,
     ].join('\n');
 
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'fresco-recovery-codes.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([content], { type: 'text/plain' }),
+      'fresco-recovery-codes.txt',
+    );
   };
 
   const handleCopy = async () => {
@@ -98,7 +94,7 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Alert variant="warning">
+      <Alert variant="warning" className="my-0">
         <AlertTitle>
           {intl.formatMessage(messages.saveYourRecoveryCodes)}
         </AlertTitle>
@@ -118,10 +114,10 @@ export default function RecoveryCodes({ codes }: RecoveryCodesProps) {
         ))}
       </div>
       <div className="flex gap-2">
-        <Button onClick={handleDownload}>
+        <Button size="sm" onClick={handleDownload}>
           {intl.formatMessage(messages.downloadAsText)}
         </Button>
-        <Button onClick={() => void handleCopy()}>
+        <Button size="sm" onClick={() => void handleCopy()}>
           {copied
             ? intl.formatMessage(messages.copyCopied)
             : intl.formatMessage(messages.copyCopyToClipboard)}

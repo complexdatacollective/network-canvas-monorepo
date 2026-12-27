@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import { getInterfaceTemplate } from '../../../interfaces/templates.ts';
 import {
   attributeField,
@@ -11,7 +13,6 @@ import {
   fixtureLayoutId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import {
   expectOpenedAsANewStage,
   NEW_STAGE_POSITION,
@@ -101,7 +102,7 @@ describe('the narrative stage editor', () => {
 
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
-      label: { 'en-US': 'Story' },
+      label: 'Story',
       subject: { entity: 'node', types: [PERSON] },
       background: { concentricCircles: 4 },
     });
@@ -181,7 +182,7 @@ describe('the narrative stage editor', () => {
       stage: {
         type: 'Narrative',
         fields: {
-          label: { 'en-US': 'Story' },
+          label: 'Story',
           subject: { entity: 'node', types: [PERSON] },
           behaviours: { automaticLayout: true },
           presets: [

@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { showBlockDrag } from '../richText/blockDrag';
 import { moveBlockTo } from '../richText/sectionBlocks';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
   json,
-  logic,
+  conditionalSection,
   paragraph,
   press,
   renderSections,
@@ -117,14 +117,14 @@ describe('moving a section from the keyboard', () => {
     expect($from.parentOffset).toBe(3);
   });
 
-  it('moves a field into a logic block’s branches, through them, and out again', async () => {
+  it('moves a field into a conditional section’s cases, through them, and out again', async () => {
     const view = renderSections({
       value: doc(
         field('f1', 'age', 'How old?'),
-        logic(
+        conditionalSection(
           IF,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise'),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise'),
         ),
         paragraph(text('After')),
       ),
@@ -132,18 +132,18 @@ describe('moving a section from the keyboard', () => {
     const editor = await view.editor();
     selectField(editor, 'f1');
 
-    // Into the first branch, at its start.
+    // Into the first case, at its start.
     down(editor);
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
-          branch(
+          sectionCase(
             'if',
             field('f1', 'age', 'How old?'),
             paragraph(text('Shown if')),
           ),
-          branch('otherwise'),
+          sectionCase('otherwise'),
         ),
         paragraph(text('After')),
       ),
@@ -151,28 +151,27 @@ describe('moving a section from the keyboard', () => {
 
     down(editor);
     down(editor);
-    // Into the next branch, which held only an empty line: the field takes
-    // its place beside it.
+    // Into the next case, which contained only an empty line: the field
+    // takes the place of the line.
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', field('f1', 'age', 'How old?'), paragraph()),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', field('f1', 'age', 'How old?')),
         ),
         paragraph(text('After')),
       ),
     );
 
     down(editor);
-    down(editor);
-    // Out of the last branch, which keeps an empty line.
+    // Out of the last case, which is left an empty line.
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', paragraph()),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', paragraph()),
         ),
         field('f1', 'age', 'How old?'),
         paragraph(text('After')),
@@ -180,25 +179,28 @@ describe('moving a section from the keyboard', () => {
     );
     expect(selectedFieldId(editor)).toBe('f1');
 
-    // And back in, at the end of the last branch.
+    // And back in, in place of the empty line again.
     up(editor);
     expect(json(editor)).toEqual(
       doc(
-        logic(
+        conditionalSection(
           IF,
-          branch('if', paragraph(text('Shown if'))),
-          branch('otherwise', paragraph(), field('f1', 'age', 'How old?')),
+          sectionCase('if', paragraph(text('Shown if'))),
+          sectionCase('otherwise', field('f1', 'age', 'How old?')),
         ),
         paragraph(text('After')),
       ),
     );
   });
 
-  it('moves a whole logic block, with what it holds', async () => {
+  it('moves a whole conditional section, with what it holds', async () => {
     const view = renderSections({
       value: doc(
         paragraph(text('One')),
-        logic(IF, branch('if', field('f1', 'age', 'How old?'))),
+        conditionalSection(
+          IF,
+          sectionCase('if', field('f1', 'age', 'How old?')),
+        ),
       ),
     });
     const editor = await view.editor();
@@ -212,7 +214,10 @@ describe('moving a section from the keyboard', () => {
 
     expect(json(editor)).toEqual(
       doc(
-        logic(IF, branch('if', field('f1', 'age', 'How old?'))),
+        conditionalSection(
+          IF,
+          sectionCase('if', field('f1', 'age', 'How old?')),
+        ),
         paragraph(text('One')),
       ),
     );
@@ -509,12 +514,12 @@ describe('dragging a block by its handle', () => {
     ).toBeNull();
   });
 
-  it('moves the block where it is dropped as one edit, into a branch too', async () => {
+  it('moves the block where it is dropped as one edit, into a case too', async () => {
     const view = renderSections({
       value: doc(
         paragraph(text('One')),
         field('f1', 'age', 'How old?'),
-        logic(IF, branch('if', paragraph(text('Inside')))),
+        conditionalSection(IF, sectionCase('if', paragraph(text('Inside')))),
         paragraph(text('Two')),
       ),
     });
@@ -523,20 +528,20 @@ describe('dragging a block by its handle', () => {
     const fieldAt = 5;
     const fieldSize = editor.state.doc.nodeAt(fieldAt)?.nodeSize ?? 0;
     const logicAt = fieldAt + fieldSize;
-    // The start of the branch: inside the logic block, inside the branch.
-    const branchStart = logicAt + 2;
+    // The start of the case: inside the conditional section, inside the case.
+    const caseStart = logicAt + 2;
 
     act(() => {
-      showBlockDrag(editor.view, { from: fieldAt, to: branchStart });
-      expect(moveBlockTo(editor.view, fieldAt, branchStart)).toBe(true);
+      showBlockDrag(editor.view, { from: fieldAt, to: caseStart });
+      expect(moveBlockTo(editor.view, fieldAt, caseStart)).toBe(true);
     });
 
     expect(json(editor)).toEqual(
       doc(
         paragraph(text('One')),
-        logic(
+        conditionalSection(
           IF,
-          branch(
+          sectionCase(
             'if',
             field('f1', 'age', 'How old?'),
             paragraph(text('Inside')),
@@ -554,5 +559,108 @@ describe('dragging a block by its handle', () => {
       editor.commands.undo();
     });
     expect(json(editor)).toEqual(before);
+  });
+
+  // Dropped below the empty line or above it: the line goes either way.
+  it.each([
+    { where: 'above', offset: 0 },
+    { where: 'below', offset: 2 },
+  ])(
+    'takes the place of the empty line of a case that shows nothing, dropped $where it',
+    async ({ offset }) => {
+      const before = doc(
+        paragraph(text('One')),
+        conditionalSection(IF, sectionCase('if')),
+        field('f1', 'age', 'How old?'),
+      );
+      const view = renderSections({ value: before });
+      const editor = await view.editor();
+      let fieldAt = -1;
+      let line = -1;
+      editor.state.doc.descendants((node, position) => {
+        if (node.type.name === 'fieldBlock') fieldAt = position;
+        if (node.type.name === 'conditionalSectionCase') line = position + 1;
+      });
+
+      act(() => {
+        expect(moveBlockTo(editor.view, fieldAt, line + offset)).toBe(true);
+      });
+
+      expect(json(editor)).toEqual(
+        doc(
+          paragraph(text('One')),
+          conditionalSection(
+            IF,
+            sectionCase('if', field('f1', 'age', 'How old?')),
+          ),
+        ),
+      );
+      expect(selectedFieldId(editor)).toBe('f1');
+
+      act(() => {
+        editor.commands.undo();
+      });
+      expect(json(editor)).toEqual(before);
+    },
+  );
+});
+
+describe('Backspace on an empty first line', () => {
+  /** Puts the caret in the first empty paragraph of the document. */
+  const caretInEmptyLine = (editor: Editor) => {
+    let at: number | undefined;
+    editor.state.doc.descendants((node, position) => {
+      if (
+        at === undefined &&
+        node.type.name === 'paragraph' &&
+        node.content.size === 0
+      ) {
+        at = position + 1;
+      }
+    });
+    if (at === undefined) throw new Error('no empty line');
+    const position = at;
+    act(() => {
+      editor.commands.setTextSelection(position);
+    });
+  };
+
+  it('removes the line above a field in a case, and selects the field', async () => {
+    const view = renderSections({
+      value: doc(
+        conditionalSection(
+          IF,
+          sectionCase('if', paragraph(), field('f1', 'age', 'How old?')),
+        ),
+      ),
+    });
+    const editor = await view.editor();
+    caretInEmptyLine(editor);
+
+    press(editor, 'Backspace');
+
+    expect(json(editor)).toEqual(
+      doc(
+        conditionalSection(
+          IF,
+          sectionCase('if', field('f1', 'age', 'How old?')),
+        ),
+      ),
+    );
+    expect(selectedFieldId(editor)).toBe('f1');
+  });
+
+  it('leaves the line of a case that shows nothing', async () => {
+    const value = doc(
+      paragraph(text('One')),
+      conditionalSection(IF, sectionCase('if')),
+    );
+    const view = renderSections({ value });
+    const editor = await view.editor();
+    caretInEmptyLine(editor);
+
+    press(editor, 'Backspace');
+
+    expect(json(editor)).toEqual(value);
   });
 });

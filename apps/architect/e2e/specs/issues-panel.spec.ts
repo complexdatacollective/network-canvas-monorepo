@@ -1,12 +1,11 @@
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
-import { defaultLanguageText } from '../helpers/localized-text.js';
 import { selectOrCreateNodeType } from '../pageobjects/editor-sections/entity-types.js';
 import { addPrompt } from '../pageobjects/editor-sections/prompts.js';
 import { createAttribute } from '../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
-import { Timeline } from '../pageobjects/timeline.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 /**
  * The Issues panel names each field by harvesting its label out of the DOM
@@ -29,9 +28,7 @@ test('names the offending field on the first open of the issues panel', async ({
 
   await seed(protocol, { name: 'Issues Panel', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(
-    defaultLanguageText(protocol, informationStage.label),
-  );
+  await new StagesMap(architectPage).openStage(informationStage.label);
 
   // Clearing Information's required page content is the smallest way to make
   // the stage fail its own validation.
@@ -48,7 +45,7 @@ test('names the offending field on the first open of the issues panel', async ({
   // #1400 this read "Title", which is not the label at all: the harvest ran,
   // but what it harvested was `startCase('title')`, and that only looks right
   // for the handful of fields whose path start-cases into their own label.
-  await expect(row).toHaveText(/^Rich Text - /);
+  await expect(row).toHaveText(/^Create or edit content - /);
 });
 
 /**
@@ -58,7 +55,7 @@ test('names the offending field on the first open of the issues panel', async ({
  * E2E rather than a component test for the same mount-ordering reason as
  * above, plus one of its own: Base UI's popover restores focus on close, and
  * where it restores it to is decided by the real focus manager against a real
- * document. Before this it went back to the "Issues (n)" trigger, so a
+ * document. Before this it went back to the Issues trigger, so a
  * keyboard or screen-reader user was returned exactly where they started
  * while the page had scrolled somewhere else entirely.
  */
@@ -74,9 +71,7 @@ test('sends focus to the control an issue row names', async ({
 
   await seed(protocol, { name: 'Issues Focus', assets });
   await gotoProtocol(architectPage);
-  await new Timeline(architectPage).openStage(
-    defaultLanguageText(protocol, informationStage.label),
-  );
+  await new StagesMap(architectPage).openStage(informationStage.label);
 
   const heading = new StageEditor(architectPage).richText();
   await heading.fill('');
@@ -122,7 +117,7 @@ test('names a list field, and links to something that is on the page', async ({
   const row = architectPage.getByTestId('issue').first();
   await expect(row).toBeVisible();
   // The field's own label — not "prompts", which is the form store's key.
-  await expect(row).toHaveText(/^Prompts - /);
+  await expect(row).toHaveText(/^Create or edit prompts for this stage - /);
 
   const href = await row.getByRole('link').getAttribute('href');
   expect(href).toBeTruthy();
@@ -156,7 +151,7 @@ test('drops a refusal as soon as the researcher answers it', async ({
   await expect(architectPage.getByTestId('issue')).toHaveCount(1);
   await architectPage.keyboard.press('Escape');
 
-  await addPrompt(editor.section('Prompt collection'), async () => {
+  await addPrompt(editor.section('Prompts'), async () => {
     await editor.fillRichText(
       'Prompt text',
       'Please name someone you talk to.',
@@ -167,7 +162,7 @@ test('drops a refusal as soon as the researcher answers it', async ({
   // than retried away.
   await expect(
     architectPage
-      .getByRole('list', { name: 'Prompts' })
+      .getByRole('list', { name: 'Create or edit prompts for this stage' })
       .getByText('Please name someone you talk to.'),
   ).toBeVisible();
 
@@ -178,6 +173,6 @@ test('drops a refusal as soon as the researcher answers it', async ({
   await expect(
     architectPage
       .getByRole('toolbar')
-      .getByRole('button', { name: /^Issues \(\d+\)$/ }),
+      .getByRole('button', { name: /^\d+ issues?$/ }),
   ).toHaveCount(0);
 });

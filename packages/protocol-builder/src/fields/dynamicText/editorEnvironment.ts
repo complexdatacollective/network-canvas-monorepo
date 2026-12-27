@@ -7,11 +7,13 @@ import type {
   DynamicValueWithholding,
   Functions,
   LocaleTag,
+  RuleSite,
 } from '@codaco/protocol-validation';
 
-import type { ConditionDraft } from '../../localization/conditionText.ts';
 import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
-import type { ConditionScope } from '../../rules/ConditionRulesControl.tsx';
+import type { ConditionScope } from '../../rules/conditionScope.ts';
+import type { ConditionReading } from '../../rules/shortRuleSentence.ts';
+import type { NewConditionalSections } from './newConditionalSections.ts';
 import type { ValueNaming } from './valueNaming.ts';
 
 /**
@@ -30,25 +32,18 @@ type EditorConditions = Readonly<{
 /**
  * Who a text belongs to, which decides where the conditions and the uses of
  * functions that it declares are kept: a stage's (`stage.conditions`,
- * `stage.functions`), or a codebook entity type's, for a node type's Label
- * and the dynamic attributes of a node type, an edge type or the
- * participant. A codebook owner's text reads only its own entity.
+ * `stage.functions`), or a codebook owner's, for a node type's Label and the
+ * dynamic attributes of a node type, an edge type, the participant or the
+ * interview. What a codebook owner declares reads only its own entity and the
+ * interview.
  */
 export type TextOwner =
   | Readonly<{ kind: 'stage' }>
   | Readonly<{
       kind: 'codebook';
-      entity: 'node' | 'edge' | 'ego';
-      /** The node or edge type; absent for the participant. */
+      entity: 'node' | 'edge' | 'ego' | 'interview';
+      /** The node or edge type; absent for the participant and the interview. */
       type?: string;
-      /**
-       * The key of the definition whose text is edited, as
-       * `codebookDefinitionsOf` names it: `LABEL_DEFINITION_KEY` for the
-       * Label, or a dynamic attribute's id. Its text contains the pills of
-       * its functions before the codebook does, so a function in it is never
-       * offered this definition to read.
-       */
-      definition?: string;
     }>;
 
 /** The conditions and the uses of functions that an owner declares, by id. */
@@ -120,31 +115,44 @@ export type FunctionParameterSource = Readonly<{
   choices: readonly DynamicValueChoice[];
   entities: readonly EditorEntity[];
   codebook: Readonly<Codebook> | undefined;
-  /**
-   * Whether a parameter may read a Label or a dynamic attribute. Not where a
-   * rule compares the function's result: rules cannot read either.
-   */
-  readsDynamicAttributes: boolean;
 }>;
 
 /**
- * What the rules of a condition need to compare a function's result: the
- * owner's uses of functions, and how to add some (absent where they cannot
- * be written).
+ * What rules need to compare a function's result, or to sort by it: the uses of functions of
+ * their owner (a stage, or an entity type of the codebook), and how to add some
+ * (absent where they cannot be written).
  */
 export type FunctionRuleSource = FunctionParameterSource &
   Readonly<{
     functions: Functions;
     /**
-     * Adds `uses` by id, each a new id (`createFunctionId`): the use that a
-     * rule compares, and the uses nested in its parameters. The rule editor
-     * calls it only when the rule that compares the use is saved.
+     * Where the rules are, for the rules of a stage outside its conditions,
+     * which limits what the functions that they compare can read
+     * (`RULE_SITES`). Absent for the rules of a condition.
+     */
+    site?: RuleSite;
+    /**
+     * Writes `uses` by id: the use that a rule compares, and the uses nested
+     * in its parameters, whether new (`createFunctionId`) or the owner's own
+     * with other parameters. The rule editor calls it only when the rule that
+     * compares the use is saved.
      */
     add?: (uses: Functions) => void;
+    /**
+     * For the rules of a dynamic attribute: whether the value of that name
+     * reads the attribute that is being edited. Neither a rule nor a parameter
+     * of a function that a rule compares can read such a value.
+     */
+    refuses?: (name: string) => boolean;
+    /**
+     * The languages of the protocol, which a rule about the interview language
+     * compares it with. Absent until they are read.
+     */
+    languages?: readonly LocaleTag[];
   }>;
 
 /**
- * What the views inside a text's editor (logic blocks and their branches)
+ * What the views inside a text's editor (conditional sections and their cases)
  * know about where the text is, read through a context: a node view is
  * given only its own node.
  */
@@ -168,11 +176,11 @@ export type DynamicTextEnvironment = Readonly<{
   /** The entities that the stage offers in another setting, with why. */
   withheldEntities?: readonly WithheldEntity[];
   codebook: Readonly<Codebook> | undefined;
-  /** Whether the text is a form's, whose logic blocks can contain fields. */
+  /** Whether the text is a form's, whose conditional sections can contain fields. */
   isForm: boolean;
   /**
    * For the text of a form: the attribute that the field `fieldId` collects,
-   * or nothing for a field that has none yet. What a logic block's rules read
+   * or nothing for a field that has none yet. What a conditional section's rules read
    * as answers on the form.
    */
   formFieldVariable?: (fieldId: string) => string | undefined;
@@ -187,20 +195,35 @@ export type DynamicTextEnvironment = Readonly<{
   changesLogic: boolean;
   /** A translatable string in the language being edited, with its fallback. */
   labelText: (label: unknown) => string;
-  /** A condition's rules as one phrase, or empty for one with none. */
-  sentenceOf: (condition: ConditionDraft) => string;
   /**
-   * The rules of the condition `conditionId` (of those beside the text) as
-   * one phrase, or empty for one with none.
+   * The rules of the condition `conditionId` (of those beside the text), and
+   * what they are read with, to be drawn or written in a few words.
    */
-  conditionSentence: (conditionId: string) => string;
+  conditionReading: (conditionId: string) => ConditionReading;
+  /** The conditional sections just put in from the toolbar, until left. */
+  newSections: NewConditionalSections;
   /**
-   * The logic block just put in from the toolbar, whose settings open as it
-   * is drawn; null otherwise.
+   * The cases that the conditional section whose settings are shown had as
+   * they opened (none, for a section just put in). What is wrong with the
+   * rules of a case added since is drawn as a problem only once they have
+   * been changed.
    */
-  pendingLogicBlock: HTMLElement | null;
-  setPendingLogicBlock: (element: HTMLElement | null) => void;
+  casesAtOpening: ReadonlySet<string>;
+  setCasesAtOpening: (keys: ReadonlySet<string>) => void;
 }>;
+
+/** What the parameters of a function in a text can choose from. */
+export const parameterSourceOf = ({
+  naming,
+  choices,
+  entities,
+  codebook,
+}: DynamicTextEnvironment): FunctionParameterSource => ({
+  naming,
+  choices,
+  entities,
+  codebook,
+});
 
 export const DynamicTextEnvironmentContext =
   createContext<DynamicTextEnvironment | null>(null);

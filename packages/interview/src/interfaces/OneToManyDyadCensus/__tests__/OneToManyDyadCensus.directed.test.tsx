@@ -120,7 +120,7 @@ const stageWith = ({
 }): StageProps<'OneToManyDyadCensus'>['stage'] => ({
   id: testId('otm1'),
   type: 'OneToManyDyadCensus',
-  label: { en: 'One to Many' },
+  label: 'One to Many',
   prompts: [
     {
       id: testId('p1'),
@@ -551,7 +551,7 @@ describe('OneToManyDyadCensus with a prompt that has nothing to ask', () => {
             binSortOrder: [
               {
                 id: testId('sort-by-type'),
-                property: '@type',
+                contextual: 'nodeType',
                 order: [VENUE, PERSON],
               },
             ],

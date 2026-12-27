@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "Quickly Add Friends"
-  },
+  "label": "Quickly Add Friends",
   "prompts": [
     {
       "id": "id-2",

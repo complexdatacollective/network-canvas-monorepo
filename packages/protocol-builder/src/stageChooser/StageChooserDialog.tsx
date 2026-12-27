@@ -1,0 +1,334 @@
+import { get } from 'es-toolkit/compat';
+import Fuse from 'fuse.js';
+import { Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { commonMessages } from '@codaco/app-i18n/common';
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import Tag from '@codaco/fresco-ui/Tag';
+import Heading from '@codaco/fresco-ui/typography/Heading';
+import type { StageType } from '@codaco/protocol-validation';
+
+import InterfaceList from './InterfaceList.tsx';
+import {
+  getInterfaceTypes,
+  interfaceTagLabel,
+  type InterfaceType,
+  TAG_COLORS,
+  TAGS,
+} from './interfaceOptions.ts';
+
+const messages = defineMessages({
+  selectAnInterfaceType: {
+    id: 'protocolBuilder.stageChooser.selectAnInterfaceType',
+    defaultMessage: 'Select an Interface Type',
+    description:
+      'Title of the full-screen dialog, opened by adding a stage to the protocol, in which the researcher picks the interface type (the kind of screen) for the new stage.',
+  },
+  searchInterfacesByNameOrKeyword: {
+    id: 'protocolBuilder.stageChooser.searchInterfacesByNameOrKeyword',
+    defaultMessage: 'Search interfaces by name or keyword...',
+    description:
+      'Placeholder inside the search field of the dialog for choosing a new stage type. Interfaces are the available stage types, searched by their name or keywords.',
+  },
+  clearSearch: {
+    id: 'protocolBuilder.stageChooser.clearSearch',
+    defaultMessage: 'Clear search',
+    description:
+      'Accessible name and tooltip of the small button inside the search field that empties the search text. It appears only once something has been typed.',
+  },
+  filterByCapabilities: {
+    id: 'protocolBuilder.stageChooser.filterByCapabilities',
+    defaultMessage: 'Filter by capabilities:',
+    description:
+      'Heading beside the row of toggleable capability tags that narrow the list of interface types in the dialog for choosing a new stage type.',
+  },
+});
+
+const fuseOptions = {
+  threshold: 0.25,
+  shouldSort: true,
+  findAllMatches: true,
+  includeScore: true,
+  distance: 10000, // Needed because keywords are long strings
+  keys: ['title', 'description', 'keywords'],
+};
+
+const interfaceHasAllSelectedTags = (
+  selectedTags: string[],
+  interfaceTags: string[],
+) => {
+  if (selectedTags.length === 0) {
+    return true;
+  }
+  return selectedTags.every((tag: string) => interfaceTags.includes(tag));
+};
+
+const search = (
+  query: string,
+  interfaces: InterfaceType[],
+  fuse: Fuse<InterfaceType>,
+): InterfaceType[] => {
+  if (query.length === 0) {
+    return interfaces;
+  }
+  return fuse
+    .search(query)
+    .toSorted((a, b) => (a.score ?? 0) - (b.score ?? 0))
+    .map((item) => item.item);
+};
+
+type StageChooserDialogProps = Readonly<{
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Called after the dialog has asked to be closed. */
+  onChoose: (type: StageType) => void;
+}>;
+
+const StageChooserDialog = ({
+  open,
+  onOpenChange,
+  onChoose,
+}: StageChooserDialogProps) => {
+  const intl = useAppIntl();
+  const interfaces = useMemo(() => getInterfaceTypes(intl), [intl]);
+  const fuse = useMemo(() => new Fuse(interfaces, fuseOptions), [interfaces]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(0);
+  const [cursorActive, setCursorActive] = useState(false);
+  const [mouseMoved, setMouseMoved] = useState(false);
+
+  const filteredInterfaces = useMemo(
+    () =>
+      search(query, interfaces, fuse).filter(({ tags: interfaceTags }) =>
+        interfaceHasAllSelectedTags(selectedTags, interfaceTags),
+      ),
+    [query, selectedTags, interfaces, fuse],
+  );
+
+  const filteredInterfaceTags = useMemo(
+    () =>
+      filteredInterfaces.reduce<string[]>((acc, { tags }) => {
+        acc.push(...tags);
+        return acc;
+      }, []),
+    [filteredInterfaces],
+  );
+
+  const tags = useMemo(
+    () =>
+      Object.values(TAGS).map((value) => ({
+        value,
+        selected: selectedTags.includes(value),
+        disabled: !filteredInterfaceTags.includes(value),
+      })),
+    [selectedTags, filteredInterfaceTags],
+  );
+
+  const handleTagClick = useCallback(
+    (tag: string) => {
+      if (selectedTags.includes(tag)) {
+        setSelectedTags(selectedTags.filter((t) => t !== tag));
+        return;
+      }
+
+      setSelectedTags([...selectedTags, tag]);
+    },
+    [selectedTags],
+  );
+
+  // Don't fire card enter/exit events until the mouse has moved
+  const handleMouseMove = useCallback(() => {
+    if (!mouseMoved) {
+      setMouseMoved(true);
+    }
+  }, [mouseMoved]);
+
+  const handleUpdateQuery = useCallback(
+    (value: string | undefined) => {
+      const nextQuery = value ?? '';
+      // Once we get a search string, show the cursor at index 0. Typing is the
+      // event that causes it, and only the first character of a search does:
+      // moving along the results afterwards must not be undone by every
+      // further keystroke.
+      const startedSearching = query === '' && nextQuery !== '';
+
+      setQuery(nextQuery);
+
+      if (startedSearching) {
+        setCursor(0);
+        setCursorActive(true);
+        setMouseMoved(false);
+      }
+    },
+    [query],
+  );
+
+  const handleSelectInterface = useCallback(
+    (interfaceType: StageType) => {
+      onOpenChange(false);
+      onChoose(interfaceType);
+    },
+    [onChoose, onOpenChange],
+  );
+
+  // Navigate within the list of results using the keyboard
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault(); // Prevent moving cursor within search input
+        if (!cursorActive) {
+          setCursorActive(true);
+          return;
+        }
+
+        setMouseMoved(false);
+      }
+
+      if (cursor > filteredInterfaces.length - 1) {
+        setCursor(filteredInterfaces.length - 1);
+        return;
+      }
+
+      if (e.key === 'Enter') {
+        const selectedInterface = filteredInterfaces[cursor];
+        if (selectedInterface) {
+          handleSelectInterface(selectedInterface.type);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        if (cursor === 0) {
+          return;
+        }
+        setCursor(cursor - 1);
+      } else if (e.key === 'ArrowDown') {
+        if (cursor + 1 > filteredInterfaces.length - 1) {
+          return;
+        }
+        setCursor(cursor + 1);
+      }
+    },
+    [cursor, cursorActive, filteredInterfaces, handleSelectInterface],
+  );
+
+  const handleRemoveHighlight = useCallback(() => {
+    if (!mouseMoved) {
+      return;
+    }
+    setCursorActive(false);
+    setCursor(0);
+  }, [mouseMoved]);
+
+  const handleSetHighlight = useCallback(
+    (index: number) => {
+      if (!mouseMoved) {
+        return;
+      }
+      setCursorActive(true);
+      setCursor(index);
+    },
+    [mouseMoved],
+  );
+
+  const handleClearSearchAndFilter = useCallback(() => {
+    setQuery('');
+    setSelectedTags([]);
+  }, []);
+
+  const hasQuery = query !== '';
+
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
+  }, [handleMouseMove]);
+
+  return (
+    <Dialog
+      open={open}
+      closeDialog={() => onOpenChange(false)}
+      title={intl.formatMessage(messages.selectAnInterfaceType)}
+      size="fullscreen"
+      header={
+        <div className="flex flex-col gap-4">
+          <div className="w-full">
+            <InputField
+              type="search"
+              aria-label={'Search interfaces'}
+              placeholder={intl.formatMessage(
+                messages.searchInterfacesByNameOrKeyword,
+              )}
+              value={query}
+              onChange={handleUpdateQuery}
+              onKeyDown={handleKeyDown}
+              autoFocus
+              prefixComponent={<Search aria-hidden />}
+              suffixComponent={
+                hasQuery ? (
+                  <IconButton
+                    aria-label={intl.formatMessage(messages.clearSearch)}
+                    title={intl.formatMessage(messages.clearSearch)}
+                    size="sm"
+                    variant="text"
+                    onClick={() => setQuery('')}
+                    icon={<X aria-hidden />}
+                  />
+                ) : null
+              }
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Heading
+              level="h3"
+              margin="none"
+              className="shrink-0 text-sm font-semibold"
+            >
+              {intl.formatMessage(messages.filterByCapabilities)}
+            </Heading>
+            <fieldset
+              className="flex min-w-0 flex-wrap gap-1"
+              aria-label={'Interface capability filters'}
+            >
+              {tags.map(({ value, selected, disabled }) => (
+                <Tag
+                  key={value}
+                  pressed={selected}
+                  onPressedChange={() => handleTagClick(value)}
+                  color={get(TAG_COLORS, value)}
+                  disabled={disabled}
+                >
+                  {interfaceTagLabel(value, intl)}
+                </Tag>
+              ))}
+            </fieldset>
+          </div>
+        </div>
+      }
+      footer={
+        <Button color="default" onClick={() => onOpenChange(false)}>
+          {intl.formatMessage(commonMessages.cancel)}
+        </Button>
+      }
+    >
+      <InterfaceList
+        items={filteredInterfaces}
+        onSelect={handleSelectInterface}
+        highlightedIndex={cursorActive ? cursor : undefined}
+        handleClearSearchAndFilter={handleClearSearchAndFilter}
+        setHighlighted={handleSetHighlight}
+        removeHighlighted={handleRemoveHighlight}
+      />
+    </Dialog>
+  );
+};
+
+export default StageChooserDialog;

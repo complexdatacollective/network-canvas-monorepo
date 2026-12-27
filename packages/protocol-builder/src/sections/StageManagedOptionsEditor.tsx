@@ -17,7 +17,7 @@ import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits
 import { useCodebookSectionWrite } from '../codebook/writes.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../protocol-context.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
@@ -57,7 +57,7 @@ export default function StageManagedOptionsEditor({
   onSaved,
   children,
 }: Readonly<{
-  subject: CodebookSubject;
+  subject: AttributeSubject;
   variableId: string;
   allowedVariableTypes: readonly VariableType[];
   /** Says why the options are edited here and nowhere else. */
@@ -93,7 +93,7 @@ export default function StageManagedOptionsEditor({
         authoritativeDocument,
         variableId,
         submittedDocument: submitted,
-        layouts: protocolContext.codebook.layouts,
+        codebook: protocolContext.codebook,
         ...(ownedProperties === undefined ? {} : { ownedProperties }),
       }),
     );
@@ -120,7 +120,7 @@ export default function StageManagedOptionsEditor({
           title={dialogTitle}
           onClose={closeSession}
           mode="update"
-          layouts={protocolContext.codebook.layouts}
+          codebook={protocolContext.codebook}
           openId={session.key}
           subject={subject}
           authoritativeDocument={document ?? session.openedDocument}

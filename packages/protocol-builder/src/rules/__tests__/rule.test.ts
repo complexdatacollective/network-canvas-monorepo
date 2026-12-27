@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import {
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder-core/testing/testId';
+
 import { incompleteRulePart, isCompleteRule, type RuleDraft } from '../rule.ts';
 
 const PERSON = testTypeId('person');

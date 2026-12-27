@@ -21,6 +21,13 @@ export type ArabicPageAuditOptions = Readonly<{
    */
   untranslated?: readonly string[];
   /**
+   * Messages of the interface that have no Arabic yet and are shown in
+   * English until they are translated (`pendingTranslations`). Matched
+   * against the whole of a text, so that the same words anywhere else count.
+   * A `#` stands for any number.
+   */
+  pending?: readonly string[];
+  /**
    * Elements whose contents are not the interface's text, with everything
    * inside them.
    */
@@ -81,6 +88,10 @@ export function auditArabicPage(
       entry.toLowerCase().split(/[^a-z]+/),
     ),
   );
+
+  const withoutNumbers = (text: string) => text.trim().replace(/\d+/g, '#');
+  const pending = new Set((options.pending ?? []).map(withoutNumbers));
+  const isPending = (text: string) => pending.has(withoutNumbers(text));
 
   const describe = (element: Element) => {
     const id = element.id ? `#${element.id}` : '';
@@ -242,7 +253,7 @@ export function auditArabicPage(
     // Text nobody sees laid out is text only a screen reader reads (a
     // visually hidden label, a live region): English by rule, names inserted
     // into it included.
-    if (!isDrawn(parent)) continue;
+    if (!isDrawn(parent) || isPending(text)) continue;
     const english = looseLatin(text);
     if (english.length > 0 && !reported.has(parent)) {
       reported.add(parent);
@@ -266,7 +277,7 @@ export function auditArabicPage(
     return names.has(bare);
   };
   const read = (element: Element, label: string, value: string) => {
-    if (!value.trim() || isName(value)) return;
+    if (!value.trim() || isName(value) || isPending(value)) return;
     const english = looseLatin(value);
     if (english.length > 0) {
       issues.push(

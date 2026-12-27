@@ -58,7 +58,8 @@ const pixelsIn = (length: string): number => {
   return Number.isFinite(pixels) ? Math.max(pixels, 0) : 0;
 };
 
-const coveredAt = (probe: HTMLElement | null): Covered => {
+/** What the host's bars cover, in pixels, read from the probe. */
+export const coveredAt = (probe: HTMLElement | null): Covered => {
   if (probe === null) return { top: 0, bottom: 0 };
   const style = getComputedStyle(probe);
   return {

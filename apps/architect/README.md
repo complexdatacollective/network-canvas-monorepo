@@ -33,6 +33,18 @@ pnpm --filter @codaco/architect dev
 
 The app will be available at `http://localhost:5173`.
 
+### Editing wording in the running app
+
+The development server includes a wording editor. Press Alt+Shift+W to turn it
+on, and point at any string to see the file that defines it. Click the string to
+edit it. Saving writes the new wording to the source file and updates the page.
+Press Esc to turn the editor off.
+
+After editing, run `i18n:extract` in each package that you changed, so that its
+`en.json` matches. The editor does not cover the stage walkthroughs, which have
+an editor of their own (`pnpm --filter @codaco/architect walkthrough-editor`).
+The code is in `scripts/wording-editor`, and no build contains it.
+
 ### Environment Variables
 
 Copy `.env.example` to `.env` and configure:
@@ -116,11 +128,9 @@ E2E gates. Functional failures do not start regeneration.
 ```
 src/
 ├── components/       # React components
-│   ├── AssetBrowser/ # Asset management UI
 │   ├── Codebook/     # Variable and entity type editors
 │   ├── Form/         # Form fields and input components
 │   ├── StageEditor/  # Interview stage configuration
-│   ├── Timeline/     # Protocol stage timeline
 │   └── ViewManager/  # Main app views and routing
 ├── ducks/            # Redux slices (reducers, actions, selectors)
 ├── hooks/            # Custom React hooks

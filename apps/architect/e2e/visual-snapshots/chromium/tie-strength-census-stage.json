@@ -1,8 +1,6 @@
 {
   "id": "id-1",
-  "label": {
-    "en": "How Strong Is This Tie?"
-  },
+  "label": "How Strong Is This Tie?",
   "prompts": [
     {
       "createEdge": "id-2",

@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Redacted } from 'effect';
+import { useCallback } from 'react';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -86,7 +87,62 @@ class ProtocolDerivation {
 const READINGS = new Map<string, ProtocolDerivation>();
 const READING_LIMIT = 4;
 
+/**
+ * The reading made last, and what it was made from, so that the many readers
+ * that mount together with the same cached sections are given it by comparing
+ * each section rather than by building and sorting its key again.
+ */
+let lastReading:
+  | Readonly<{
+      ids: readonly ProtocolSectionId[];
+      data: readonly (CachedSection | undefined)[];
+      failed: boolean;
+      listed: boolean;
+      derivation: ProtocolDerivation;
+    }>
+  | undefined;
+
+const sameAsLastReading = (
+  results: readonly Readonly<{ data?: CachedSection; isError: boolean }>[],
+  ids: readonly ProtocolSectionId[],
+  list: Readonly<{ listed: boolean; failed: boolean }>,
+): ProtocolDerivation | undefined => {
+  if (
+    lastReading === undefined ||
+    lastReading.ids !== ids ||
+    lastReading.listed !== list.listed ||
+    lastReading.failed !== list.failed ||
+    lastReading.data.length !== results.length
+  ) {
+    return undefined;
+  }
+  for (const [index, result] of results.entries()) {
+    if (result.isError || result.data !== lastReading.data[index]) {
+      return undefined;
+    }
+  }
+  return lastReading.derivation;
+};
+
 function reading(
+  results: readonly Readonly<{ data?: CachedSection; isError: boolean }>[],
+  ids: readonly ProtocolSectionId[],
+  list: Readonly<{ listed: boolean; failed: boolean }>,
+): ProtocolDerivation {
+  const same = sameAsLastReading(results, ids, list);
+  if (same !== undefined) return same;
+  const derivation = readingByRevisions(results, ids, list);
+  lastReading = {
+    ids,
+    data: results.map((result) => result.data),
+    failed: list.failed,
+    listed: list.listed,
+    derivation,
+  };
+  return derivation;
+}
+
+function readingByRevisions(
   results: readonly Readonly<{ data?: CachedSection; isError: boolean }>[],
   ids: readonly ProtocolSectionId[],
   list: Readonly<{ listed: boolean; failed: boolean }>,
@@ -188,13 +244,24 @@ function useProtocolReadingOf(): ProtocolDerivation {
     adapter.rpcQuery('ListSections', { protocolId }),
   );
   const ids = list?.sectionIds ?? NO_SECTIONS;
+  const listed = list !== undefined;
+
+  // Kept the same function while the list is unchanged: `useQueries` runs a
+  // new `combine` again on every render, and every component that reads the
+  // protocol renders this, so a closure made each render repeated the
+  // reading of every section in each of them.
+  const combine = useCallback(
+    (
+      results: readonly Readonly<{ data?: CachedSection; isError: boolean }>[],
+    ) => reading(results, ids, { listed, failed: listFailed }),
+    [ids, listed, listFailed],
+  );
 
   return useQueries({
     queries: ids.map((id) =>
       adapter.rpcQuery('GetSection', { protocolId, sectionId: id }),
     ),
-    combine: (results) =>
-      reading(results, ids, { listed: list !== undefined, failed: listFailed }),
+    combine,
   });
 }
 

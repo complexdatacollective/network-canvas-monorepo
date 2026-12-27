@@ -94,10 +94,7 @@ test('the bucket admits the origin the app is served from', () => {
 
   const storageUrls = read('apps/fresco/release-test/scripts/storage-urls.mjs');
   assert.match(storageUrls, /AllowedOrigins: \[baseUrl\]/);
-  assert.match(
-    storageUrls,
-    /const \{ storagePort, baseUrl \} = lane\(values\.lane\);/,
-  );
+  assert.match(storageUrls, /const \{ baseUrl \} = lane\(values\.lane\);/);
 
   const up = read('apps/fresco/release-test/up.sh');
   const startedAt = up.indexOf('\ncompose up -d --wait');

@@ -21,9 +21,9 @@ In the **Encrypted attributes** section of the stage editor, each node type in y
 
 ### Encrypted attributes in skip logic, filters and sorting
 
-Skip logic and filters are checked without the participant's passphrase, so they can't read the answers to an encrypted attribute. This means that a rule can't compare those answers, for example to check whether a name is "Alice". A rule can still check whether an encrypted attribute has been answered at all. When you build a rule on an encrypted attribute, Architect offers only **exists** and **does not exist**.
+Skip logic and filters are checked without the participant's passphrase, so they can't read the answers to an encrypted attribute. This means that a rule can't compare those answers, for example to check whether a name is "Alice". A rule can still check whether an encrypted attribute has been answered at all. When you build a rule on an encrypted attribute, Architect offers only **exists** and **does not exist**. The same applies to a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes#encrypted-attributes) whose value comes from an encrypted attribute.
 
-Architect won't let you encrypt an attribute while a rule compares its answers. Remove that rule first, or change it so that it only checks whether the attribute is answered.
+Architect won't let you encrypt an attribute while a rule compares its answers, either directly or through a function or a dynamic attribute. The same applies while a sort rule uses a dynamic attribute or a function that reads its answers. Remove that rule first, or change it. A rule that only checks whether the attribute is answered can stay.
 
 A side panel that adds nodes from a data file can't use an encrypted attribute in its filter at all. The data file is stored in the protocol without encryption, so none of its columns can be mapped to an encrypted attribute, and the nodes in the panel have no value for it.
 
@@ -36,6 +36,8 @@ Skip logic that is left with no rules is removed, so it no longer hides or skips
 Check the stages that used the removed rules, because the rules that remain may now match differently. If all the rules had to match, the remaining ones match at least as often as before. If any one rule could match, they match at most as often.
 
 You can still sort a list by an encrypted attribute, such as a name. Once the participant has entered their passphrase, the list is sorted by their answers. Until then, or if an answer can't be read, the list ignores that sort rule, so its order never hints at what the answers say.
+
+You can't sort a list by a [dynamic attribute](/en/design-protocols/key-concepts/dynamic-attributes) or a function that reads the answers to an encrypted attribute, because its value is worked out without the passphrase. You can sort by a dynamic attribute that only checks whether the encrypted attribute is answered.
 
 ### Passphrase length
 
@@ -79,7 +81,7 @@ When exporting this data, the encrypted attributes will not be included in the e
 
 ### Answers protected by the experimental version
 
-In schema 8 protocols, the Anonymisation interface was an experimental feature, and it protected answers in an earlier format. Fresco and Interviewer never migrate a protocol to schema 9, so a schema 8 protocol and its interviews keep running as schema 8, and answers protected this way can still be read there with the right passphrase.
+In schema 8 protocols, the Anonymisation interface was an experimental feature, and it protected answers in an earlier format. Fresco and Interviewer run a schema 8 protocol and its interviews as schema 8, and answers protected this way can still be read there with the right passphrase.
 
 Migrating a protocol to schema 9 in Architect creates a new protocol. Interviews that you collected with the schema 8 protocol stay with it, and the migrated protocol protects new answers in the way described on this page. See [Schema version 9](/en/get-started/protocol-schema-information#schema-version-9) for what else changes when you migrate a protocol.
 

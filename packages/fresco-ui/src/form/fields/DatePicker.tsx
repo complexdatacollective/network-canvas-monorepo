@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { datePickerWindows } from '@codaco/shared-consts';
+import { datePickerWindows, formatYmd } from '@codaco/shared-consts';
 
 import { cx } from '../../utils/cva';
 import { useFieldValueFormat } from '../ContentLocale';
@@ -56,12 +56,8 @@ function requireYmd(value: string): Ymd {
   return parsed;
 }
 
-function formatYmd(ymd: Ymd): string {
-  const year = ymd.year.toString().padStart(4, '0');
-  const month = ymd.month.toString().padStart(2, '0');
-  const day = ymd.day.toString().padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+const ymdString = ({ year, month, day }: Ymd): string =>
+  formatYmd(year, month, day);
 
 // Field names ("Month", "Year") come from the browser's own locale data, as the
 // month names above do. The browser returns them in lower case, so the first
@@ -415,8 +411,8 @@ export default function DatePickerField(props: DatePickerFieldProps) {
       // before bounds existed. Once at least one bound is authored, both
       // attributes come from the shared derivation above so this input
       // can't disagree with the year/month picker's default window.
-      min={hasAuthoredBound ? formatYmd(minYmd) : undefined}
-      max={hasAuthoredBound ? formatYmd(maxYmd) : undefined}
+      min={hasAuthoredBound ? ymdString(minYmd) : undefined}
+      max={hasAuthoredBound ? ymdString(maxYmd) : undefined}
       value={value}
       onChange={(v) => onChange?.(v === undefined || v === '' ? undefined : v)}
       name={name}

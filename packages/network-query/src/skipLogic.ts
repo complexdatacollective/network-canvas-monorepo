@@ -2,8 +2,8 @@ import type {
   SkipLogic,
   SkipLogicDestination,
 } from '@codaco/protocol-validation';
-import type { NcNetwork } from '@codaco/shared-consts';
 
+import type { RuleReads } from './interviewReads.ts';
 import getQuery from './query.ts';
 
 type StageReference = { id: string; type?: string };
@@ -47,16 +47,17 @@ export const resolveSkipLogicDestinationIndex = (
 };
 
 /**
- * Evaluate whether a stage should be skipped for the current network.
+ * Evaluate whether a stage should be skipped, reading the interview as `reads`
+ * gives it, with the functions of the stage.
  *
  * `SKIP` hides the stage when its filter matches, while `SHOW` hides it when
  * the filter does not match.
  */
 export const isStageSkipped = (
   skipLogic: SkipLogic,
-  network: NcNetwork,
+  reads: RuleReads,
 ): boolean => {
-  const matches = getQuery(skipLogic.filter)(network);
+  const matches = getQuery(skipLogic.filter)(reads);
 
   return skipLogic.action === 'SKIP' ? matches : !matches;
 };

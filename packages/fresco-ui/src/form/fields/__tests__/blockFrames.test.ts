@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { tabColumnOf } from '../richText/blockFrames';
+import { edgeTabTopOf, tabColumnOf } from '../richText/blockFrames';
 
 // A tab with two buttons is 72 pixels tall; the text it stands beside runs
 // from 0 to 1000 pixels, and the block has no resize handle.
@@ -32,7 +32,7 @@ describe('where a block’s tab stands', () => {
     });
   });
 
-  it('moves up beside a short block that ends a branch, so that it stays inside the branch', () => {
+  it('moves up beside a short block that ends a case, so that it stays inside the case', () => {
     expect(
       column({
         frameTop: 300,
@@ -59,5 +59,16 @@ describe('where a block’s tab stands', () => {
       top: 40,
       height: 620 - 4 - 40,
     });
+  });
+});
+
+describe('where a tab on the top edge of its block stands', () => {
+  it('stands on the edge, so that it does not cover the first line of the block', () => {
+    expect(edgeTabTopOf({ boxTop: 300, editorTop: 0 })).toBe(264);
+  });
+
+  it('stays below the toolbar, for a block that is the first line of the text', () => {
+    expect(edgeTabTopOf({ boxTop: 10, editorTop: 0 })).toBe(0);
+    expect(edgeTabTopOf({ boxTop: 116, editorTop: 100 })).toBe(100);
   });
 });

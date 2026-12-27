@@ -26,13 +26,19 @@
 // CLI:
 //   node scripts/release/vendor-workspace-packages.mjs --assert-lockfile <stage-dir>
 //     Fails unless the staged lockfile resolves every package named in
-//     <stage-dir>/bundle-manifest.json to its tarball and nowhere else.
+//     <stage-dir>/bundle-manifest.json to its tarball and nowhere else, and
+//     gives the app and each vendored source member (vendor-source-members.mjs)
+//     the same copy of every package they share.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { parseCatalog } from './resolve-manifest.mjs';
+import {
+  collectSourceMembers,
+  workspaceMemberPaths,
+} from './vendor-source-members.mjs';
 
 // Read at call time rather than import time, so a caller that changes
 // directory after importing (the tests do) is honoured.
@@ -63,7 +69,7 @@ function run(cmd, args, opts = {}) {
 
 function readManifest(dir) {
   return JSON.parse(
-    readFileSync(join(repoRoot(), dir, 'package.json'), 'utf8'),
+    readFileSync(resolve(repoRoot(), dir, 'package.json'), 'utf8'),
   );
 }
 
@@ -84,10 +90,12 @@ function workspaceDeps(manifest, fields) {
 // workspace package reachable from `appDir` through workspace: specifiers,
 // sorted by name. The app contributes dependencies AND devDependencies (both
 // install during the image build); packages contribute only the fields that
-// ship in their published manifests.
+// ship in their published manifests, and so do the private packages that are
+// vendored as source members.
 export function collectClosure(wsPackages, appDir = 'apps/fresco') {
   const appManifest = readManifest(appDir);
   const appName = appManifest.name ?? appDir;
+  const members = new Set(collectSourceMembers(wsPackages, appDir));
   const closure = new Set();
   const visit = (manifest, fields, from) => {
     for (const name of workspaceDeps(manifest, fields)) {
@@ -95,8 +103,9 @@ export function collectClosure(wsPackages, appDir = 'apps/fresco') {
       if (!ws) throw new Error(`${from}: unknown workspace package ${name}`);
       if (ws.private) {
         // Private packages cannot appear in a published manifest's runtime
-        // fields; the app's own private deps are dropped by resolveManifest.
-        if (from === appName) continue;
+        // fields. The app's private devDependencies are dropped by
+        // resolveManifest, and what the app and its members run is a member.
+        if (from === appName || members.has(from)) continue;
         throw new Error(
           `${from} has a runtime workspace dependency on private package ${name}; it cannot be bundled.`,
         );
@@ -113,6 +122,9 @@ export function collectClosure(wsPackages, appDir = 'apps/fresco') {
     ['dependencies', 'optionalDependencies', 'devDependencies'],
     appName,
   );
+  for (const name of members) {
+    visit(readManifest(wsPackages[name].dir), PUBLISHED_DEP_FIELDS, name);
+  }
   return [...closure].toSorted((a, b) => a.localeCompare(b));
 }
 
@@ -286,15 +298,14 @@ export function packagesChangedSince(
 // The dependency fields of a manifest at `ref` and at HEAD, or `null` where
 // the file does not exist. Only these fields drive resolution; a version bump
 // — which every hotfix makes to the app's own manifest — does not.
-const SPECIFIER_FIELDS = [...ALL_DEP_FIELDS, 'pnpm'];
-function specifiersAt(ref, path) {
+function specifiersAt(ref, path, fields) {
   const shown = spawnSync('git', ['show', `${ref}:${path}`], {
     cwd: repoRoot(),
     encoding: 'utf8',
   });
   if (shown.status !== 0) return null;
   const manifest = JSON.parse(shown.stdout);
-  return JSON.stringify(SPECIFIER_FIELDS.map((f) => manifest[f] ?? null));
+  return JSON.stringify(fields.map((f) => manifest[f] ?? null));
 }
 
 // pnpm-workspace.yaml with its default catalog block removed, at `ref`: the
@@ -330,8 +341,9 @@ function workspacePolicyOutsideCatalog(ref) {
 // entry some workspace manifest consumes. What it does not carry: a version
 // bump (every hotfix makes one and it resolves nothing), a catalog entry
 // nothing in the closure consumes (unless the mirror itself reads it — see
-// `mirrorCatalogEntries`), a manifest outside the app and its
-// closure, and everything in pnpm-workspace.yaml outside the
+// `mirrorCatalogEntries`), a manifest outside the app, its closure and its
+// source `members`, a member's devDependencies (its source ships, its tools do
+// not), and everything in pnpm-workspace.yaml outside the
 // catalog — root overrides included — since the mirror's policy is seeded
 // from the released mirror's own. A branch whose only dependency change is
 // one of those is refused with the way to make it a change the mirror
@@ -341,7 +353,7 @@ export function assertSpecifierDrivenChanges(
   appDir,
   closure,
   wsPackages,
-  { mirrorCatalogEntries = [] } = {},
+  { mirrorCatalogEntries = [], members = [] } = {},
 ) {
   const changed = (paths) => {
     const result = spawnSync(
@@ -370,12 +382,25 @@ export function assertSpecifierDrivenChanges(
   // Only the app's manifest and its closure packages' reach the mirror; a
   // manifest outside them (another app, a private build input) resolves
   // nothing in the image and so explains nothing.
+  const manifestOf = (name) => join(wsPackages[name].dir, 'package.json');
   const manifests = [
-    join(appDir, 'package.json'),
-    ...closure.map((name) => join(wsPackages[name].dir, 'package.json')),
+    { path: join(appDir, 'package.json'), fields: ALL_DEP_FIELDS },
+    ...closure.map((name) => ({
+      path: manifestOf(name),
+      fields: ALL_DEP_FIELDS,
+    })),
+    ...members.map((name) => ({
+      path: manifestOf(name),
+      fields: PUBLISHED_DEP_FIELDS,
+    })),
   ];
-  for (const path of manifests) {
-    if (specifiersAt(ref, path) !== specifiersAt('HEAD', path)) return;
+  for (const { path, fields } of manifests) {
+    const compared = [...fields, 'pnpm'];
+    if (
+      specifiersAt(ref, path, compared) !== specifiersAt('HEAD', path, compared)
+    ) {
+      return;
+    }
   }
   const changedCatalog = catalogEntriesChangedSince(ref);
   // Entries the mirror reads from the catalog on the app's behalf — a
@@ -383,10 +408,10 @@ export function assertSpecifierDrivenChanges(
   // without any manifest naming them.
   if (mirrorCatalogEntries.some((entry) => changedCatalog.has(entry))) return;
   if (changedCatalog.size) {
-    for (const path of manifests) {
+    for (const { path, fields } of manifests) {
       if (!existsSync(join(repoRoot(), path))) continue;
       const manifest = JSON.parse(readFileSync(join(repoRoot(), path), 'utf8'));
-      for (const field of ALL_DEP_FIELDS) {
+      for (const field of fields) {
         for (const [dep, spec] of Object.entries(manifest[field] ?? {})) {
           if (
             typeof spec === 'string' &&
@@ -418,6 +443,8 @@ export function assertSpecifierDrivenChanges(
 // versions: a move from `foo@1` to `foo@2` where some other workspace already
 // used `foo@2` changes no version set, but it changes an edge.
 const unquote = (key) => key.replace(/^'(.*)'$/, '$1');
+// An importer or a snapshot without dependencies is written `key: {}`.
+const entryKey = (line) => unquote(line.replace(/:(?: \{\})?$/, ''));
 
 export function lockfileEdges(lockfile) {
   const importers = new Map();
@@ -437,7 +464,7 @@ export function lockfileEdges(lockfile) {
     const text = line.trim();
     if (section === 'importers') {
       if (indent === 2) {
-        key = unquote(text.replace(/:$/, ''));
+        key = entryKey(text);
         importers.set(key, new Map());
       } else if (indent === 4) {
         field = text.replace(/:$/, '');
@@ -455,7 +482,7 @@ export function lockfileEdges(lockfile) {
       }
     } else if (section === 'snapshots') {
       if (indent === 2) {
-        key = unquote(text.replace(/:$/, ''));
+        key = entryKey(text);
         snapshots.set(key, new Map());
       } else if (indent === 4) {
         field = text.replace(/:$/, '');
@@ -486,7 +513,9 @@ export function lockfileEdges(lockfile) {
 // other snapshot to the mirror's snapshot with the same full key. A packed
 // package's snapshot carries only its published dependencies, so a closure
 // package's devDependency edges — build inputs, already in the rebuilt
-// tarball — are not compared against it. An edge the mirror does not have
+// tarball — are not compared against it. A source member's importer
+// corresponds to the mirror's own importer for it (`memberImporters` maps one
+// to the other), again without its devDependencies. An edge the mirror does not have
 // cannot be checked and is not; edges to workspace packages are the
 // vendoring's business.
 export function assertBranchResolutionsCarried({
@@ -495,6 +524,7 @@ export function assertBranchResolutionsCarried({
   mirrorLock,
   appImporter,
   closureImporters,
+  memberImporters = {},
   workspaceNames,
 }) {
   const ref = lockfileEdges(refLock);
@@ -534,6 +564,15 @@ export function assertBranchResolutionsCarried({
         head.importerDevDeps.get(importer),
       );
     }
+  }
+  for (const [importer, path] of Object.entries(memberImporters)) {
+    check(
+      path,
+      ref.importers.get(importer),
+      head.importers.get(importer) ?? new Map(),
+      mirror.importers.get(path),
+      head.importerDevDeps.get(importer),
+    );
   }
   for (const [parent, edges] of head.snapshots) {
     check(
@@ -708,25 +747,39 @@ function patchOnce(content, anchor, replacement, description) {
   return content.replace(anchor, replacement);
 }
 
+// Whether the Dockerfile's deps stage already takes the whole of vendor/.
+export const copiesVendor = (dockerfile) =>
+  /^COPY vendor \.\/vendor$/m.test(dockerfile);
+
 // The staged Dockerfile with the edits the vendored `tarballs` require. Pure,
 // so the exact install lines can be asserted; `vendorPackages` writes it back.
 export function patchDockerfileForVendor(dockerfile, tarballs) {
   // deps stage: pnpm resolves the file: overrides relative to /app, so the
-  // tarballs must be in place before `pnpm i --frozen-lockfile`.
-  dockerfile = patchOnce(
-    dockerfile,
-    'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./',
-    'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./\nCOPY vendor ./vendor',
-    'deps-stage dependency COPY',
-  );
+  // tarballs must be in place before `pnpm i --frozen-lockfile`. A hotfix
+  // branch cut from an older release has a Dockerfile without this line.
+  if (!copiesVendor(dockerfile)) {
+    dockerfile = patchOnce(
+      dockerfile,
+      'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./',
+      'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./\nCOPY vendor ./vendor',
+      'deps-stage dependency COPY',
+    );
+  }
 
   // runner stage: make the vendored tarballs available to the runtime-deps
-  // install (the builder stage has them via `COPY . .`).
+  // install (the builder stage has them via `COPY . .`), and only those:
+  // vendor/ also has the source members, which the image does not need.
   dockerfile = patchOnce(
     dockerfile,
     'COPY --from=builder /app/pnpm-lock.yaml /tmp/pnpm-lock.yaml',
-    'COPY --from=builder /app/pnpm-lock.yaml /tmp/pnpm-lock.yaml\nCOPY --from=builder /app/vendor /tmp/vendor',
+    'COPY --from=builder /app/pnpm-lock.yaml /tmp/pnpm-lock.yaml\nCOPY --from=builder /app/vendor/*.tgz /tmp/vendor/',
     'runner-stage lockfile COPY',
+  );
+  dockerfile = patchOnce(
+    dockerfile,
+    'rm -rf /tmp/runtime ',
+    'rm -rf /tmp/vendor /tmp/runtime ',
+    'runner-stage cleanup',
   );
 
   // runner stage: a vendored package's lockfile pin reads `file:vendor/...`
@@ -872,6 +925,43 @@ export function writeBundleManifest(stageDir, manifest) {
   );
 }
 
+// Links are relative to the importer that has them.
+const located = (importer, version) =>
+  version.startsWith('link:')
+    ? `link:${posix.join(importer, version.slice('link:'.length))}`
+    : version;
+
+// Fails unless the app and each source member (by its importer path, such as
+// `vendor/protocol-builder`) resolve every package that both name to the same
+// copy: the same version in the same peer context. Two copies of React or of
+// fresco-ui in one page do not share state or context, and nothing in an
+// install or a build reports it.
+export function assertMembersShareInstances(lockfile, members) {
+  const { importers } = lockfileEdges(lockfile);
+  const app = importers.get('.') ?? new Map();
+  const problems = [];
+  for (const member of members) {
+    const edges = importers.get(member);
+    if (!edges) {
+      problems.push(`${member}: the lockfile has no importer for it`);
+      continue;
+    }
+    for (const [dep, version] of edges) {
+      if (!app.has(dep)) continue;
+      const mine = located(member, version);
+      const apps = located('.', app.get(dep));
+      if (mine !== apps) {
+        problems.push(`${member} → ${dep}: ${mine}; the app has ${apps}`);
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(
+      `The app and its vendored members would not share these packages:\n${problems.map((p) => `  ${p}`).join('\n')}`,
+    );
+  }
+}
+
 // The lockfile is what the Dockerfile's `--frozen-lockfile` install obeys, so
 // a vendored package that the lockfile still resolves from the registry — or
 // resolves BOTH ways, through some range the override missed — would put
@@ -903,6 +993,21 @@ export function assertVendoredLockfile(stageDir, manifest) {
       problems.push(`${name}: vendored but also resolved from the registry`);
     }
   }
+  // The version check above cannot see a registry copy at the exact version the
+  // schema 8 interview keeps, so ask who uses one: the app, its members and the
+  // vendored packages never may.
+  const { importers, snapshots } = lockfileEdges(lockfile);
+  const pending = [
+    ...importers,
+    ...[...snapshots].filter(([key]) => key.includes('@file:vendor/')),
+  ];
+  for (const [parent, edges] of pending) {
+    for (const [dep, version] of edges) {
+      if (manifest.vendored[dep] && !version.startsWith('file:')) {
+        problems.push(`${parent} → ${dep}: registry copy ${version}`);
+      }
+    }
+  }
   if (problems.length) {
     throw new Error(
       `vendoring guard failed:\n${problems.map((p) => `  ${p}`).join('\n')}`,
@@ -931,8 +1036,16 @@ function main(argv) {
   const manifest = JSON.parse(
     readFileSync(join(stageDir, 'bundle-manifest.json'), 'utf8'),
   );
+  const members = workspaceMemberPaths(
+    readFileSync(join(stageDir, 'pnpm-workspace.yaml'), 'utf8'),
+  );
+  assertMembersShareInstances(
+    readFileSync(join(stageDir, 'pnpm-lock.yaml'), 'utf8'),
+    members,
+  );
   console.log(
-    `bundling guard OK: ${assertVendoredLockfile(stageDir, manifest)}`,
+    `bundling guard OK: ${assertVendoredLockfile(stageDir, manifest)}` +
+      (members.length ? `; source members: ${members.join(', ')}` : ''),
   );
 }
 

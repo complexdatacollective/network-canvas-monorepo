@@ -21,7 +21,7 @@ import { narrativePedigreeStage } from '../narrative-pedigree.ts';
 // subject, which the Narrative Pedigree's diseases resolve against.
 const validFamilyPedigreeStage = {
   id: testId('fp1'),
-  label: localized('FamilyPedigree'),
+  label: 'FamilyPedigree',
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node' as const, types: ['person'] },
@@ -43,7 +43,7 @@ const validFamilyPedigreeStage = {
 // Minimal valid NarrativePedigree stage (stage-level shape only)
 const validNarrativePedigreeStageShape = {
   id: testId('np1'),
-  label: localized('Narrative Pedigree'),
+  label: 'Narrative Pedigree',
   type: 'NarrativePedigree' as const,
   sourceStageId: testId('fp1'),
   diseases: [
@@ -512,7 +512,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
   it('rejects when sourceStageId references a non-FamilyPedigree stage', () => {
     const informationStage = {
       id: testId('info1'),
-      label: localized('Information'),
+      label: 'Information',
       type: 'Information' as const,
       content: localized('# Welcome\n\nHello'),
     };

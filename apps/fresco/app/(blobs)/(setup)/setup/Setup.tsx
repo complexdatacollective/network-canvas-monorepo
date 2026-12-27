@@ -64,7 +64,7 @@ export default function Setup({ setupData }: { setupData: SetupData }) {
     },
     {
       label: intl.formatMessage(messages.uploadProtocol),
-      content: <UploadProtocol />,
+      content: <UploadProtocol storageReady={setupData.storageReady} />,
     },
     {
       label: intl.formatMessage(messages.documentation),

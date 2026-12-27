@@ -20,6 +20,7 @@ import {
   ProtocolField,
   type ProtocolFieldDefinition,
 } from '@codaco/interview';
+import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
 import {
   type ComponentType,
   ComponentTypesKeys,
@@ -43,7 +44,6 @@ import type { RowValues } from '../../form/rowDialog.tsx';
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { EditingLanguageSwitcher } from '../../localization/EditingLanguageSwitcher.tsx';
 import {
-  asLocalizedString,
   localizedFromText,
   type ProtocolLocalization,
 } from '../../localization/localizedText.ts';
@@ -53,7 +53,7 @@ import {
 } from '../../localization/ProtocolLocalization.tsx';
 import { useStageDynamicValues } from '../../localization/useDynamicValueSite.ts';
 import {
-  type CodebookSubject,
+  type AttributeSubject,
   variablesForSubject,
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
@@ -193,7 +193,7 @@ const passPreviewValidation = () => ({ success: true as const });
 
 export type FieldPreviewPaneProps = Readonly<{
   /** Whose codebook the previewed field collects into. */
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   /**
    * The network composer's field row as the dialog opened on it; see
    * {@link RowValues}. The row carries its own caption (`label`), control
@@ -299,7 +299,7 @@ function FieldTrial({
   localization,
   locale,
 }: Readonly<{
-  subject: CodebookSubject | undefined;
+  subject: AttributeSubject | undefined;
   field: ProtocolFieldDefinition;
   /**
    * Which attribute is tried. A change of attribute, or of the type and
@@ -589,7 +589,10 @@ export default function FieldPreviewPane({
         <Heading id={headingId} level="h3" margin="none">
           {intl.formatMessage(fieldPreviewMessages.title)}
         </Heading>
-        <EditingLanguageSwitcher values={shownTexts} />
+        <EditingLanguageSwitcher
+          values={shownTexts}
+          className="grow basis-[22rem] justify-end"
+        />
       </div>
       <Paragraph className="mt-2 max-w-[65ch]">
         {intl.formatMessage(fieldPreviewMessages.description)}

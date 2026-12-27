@@ -53,6 +53,38 @@ export const validationSectionMessages = defineMessages({
     description:
       'Heading of the nested section holding the rules an answer to one attribute has to satisfy. An attribute is one field the protocol records about a network member or about the participant.',
   },
+  sectionDescription: {
+    id: 'protocolBuilder.variableValidation.sectionDescription',
+    defaultMessage: 'Choose which validation rules apply to this attribute.',
+    description:
+      'Description under the heading of the Validation section of one attribute. A validation rule is a requirement that the participant’s answer has to meet.',
+  },
+  clearTitle: {
+    id: 'protocolBuilder.variableValidation.clearTitle',
+    defaultMessage: 'Remove the validation rules?',
+    description:
+      'Title of the confirmation shown before a researcher switches off the Validation section of an attribute that has validation rules. Switching it off removes the rules, which is why it is confirmed.',
+  },
+  clearDescription: {
+    id: 'protocolBuilder.variableValidation.clearDescription',
+    defaultMessage:
+      'All of the validation rules will be removed from this attribute, everywhere that it is used in the protocol.',
+    description:
+      'Body of the confirmation shown before a researcher switches off the Validation section of an attribute, saying what is lost. The rules belong to the attribute, so removing them affects every stage that collects it.',
+  },
+  clearFieldDescription: {
+    id: 'protocolBuilder.variableValidation.clearFieldDescription',
+    defaultMessage:
+      'All of the validation rules in this section will be removed.',
+    description:
+      'Body of the confirmation shown before a researcher switches off the Validation section of a form field, when the rules belong to that field alone: the attribute is still being created, or the only rules are the earliest and latest dates of the field.',
+  },
+  clearConfirm: {
+    id: 'protocolBuilder.variableValidation.clearConfirm',
+    defaultMessage: 'Remove the rules',
+    description:
+      'Button that confirms switching off the Validation section of an attribute and removing its rules.',
+  },
   rulesLabel: {
     id: 'protocolBuilder.variableValidation.rulesLabel',
     defaultMessage: 'Validation rules',
@@ -91,14 +123,14 @@ export const validationSectionMessages = defineMessages({
     id: 'protocolBuilder.variableValidation.patternRegexLabel',
     defaultMessage: 'Regular expression',
     description:
-      'Label of the box in which the researcher writes the regular expression that a text answer must match, under the "Text pattern" validation rule.',
+      'Label of the box in which the researcher writes the regular expression that a text answer must match, under the "Must match a regular expression" validation rule.',
   },
   patternRegexHint: {
     id: 'protocolBuilder.variableValidation.patternRegexHint',
     defaultMessage:
       'The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.',
     description:
-      'Guidance under the regular expression of the "Text pattern" validation rule. ^ and $ are regular expression characters and are not translated.',
+      'Guidance under the regular expression of the "Must match a regular expression" validation rule. ^ and $ are regular expression characters and are not translated.',
   },
   patternHintLabel: {
     id: 'protocolBuilder.variableValidation.patternHintLabel',
@@ -111,7 +143,7 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Tells the participant what kind of answer is expected. It is shown with the other validation hints.',
     description:
-      'Guidance under the hint of the "Text pattern" validation rule. Validation hints are shown under a question before the participant answers.',
+      'Guidance under the hint of the "Must match a regular expression" validation rule. Validation hints are shown under a question before the participant answers.',
   },
   patternErrorLabel: {
     id: 'protocolBuilder.variableValidation.patternErrorLabel',
@@ -124,31 +156,31 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Shown to the participant when the answer does not match the expression.',
     description:
-      'Guidance under the error message of the "Text pattern" validation rule.',
+      'Guidance under the error message of the "Must match a regular expression" validation rule.',
   },
 });
 
 /**
  * The answers an attribute offers, named once.
  *
- * Two surfaces put these words over the same list: the codebook's own
- * attribute editor, and the inline section a stage row edits them in
- * (`sections/AttributeValueFields.tsx`, which is where Architect edited them).
- * They are the same list to a researcher, so the wording is declared once.
+ * The options of a categorical or ordinal attribute are listed in one section
+ * (`sections/OptionsSection.tsx`) wherever they are edited. The two answers of
+ * a Boolean attribute are named in the codebook's own attribute editor and in
+ * the section a stage row edits them in (`sections/AttributeValueFields.tsx`).
  */
 export const variableValuesMessages = defineMessages({
-  optionsLegend: {
-    id: 'protocolBuilder.codebookVariable.optionsLegend',
-    defaultMessage: 'Choice values',
+  optionsLabel: {
+    id: 'protocolBuilder.formDocument.optionsLabel',
+    defaultMessage: 'Options',
     description:
-      'Heading over the list of answers a participant may choose from for this attribute. A required marker follows it.',
+      'Heading of the section in which the options of a categorical or ordinal attribute, which the participant can choose from, are listed and edited: in the settings of a field, in a prompt, and in the attribute editor of the codebook.',
   },
   optionsHint: {
     id: 'protocolBuilder.codebookVariable.optionsHint',
     defaultMessage:
       'Define the values participants can choose for this categorical or ordinal attribute.',
     description:
-      'Guidance under the choice values heading. Categorical and ordinal are two kinds of attribute.',
+      'Guidance under the “Options” heading. Categorical and ordinal are two kinds of attribute.',
   },
   answersLegend: {
     id: 'protocolBuilder.codebookVariable.answersLegend',

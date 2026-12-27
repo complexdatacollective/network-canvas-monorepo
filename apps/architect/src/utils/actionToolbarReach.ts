@@ -6,6 +6,6 @@
  * breakpoint, and its controls change from page to page. So it is measured
  * where it is drawn (`ActionToolbar`), and set only while a toolbar is; read
  * by the stage editor, whose settings over the page keep clear of it, and by
- * the floating Feedback button, which sits above it on narrower screens.
+ * the start screen, whose library ends above it.
  */
 export const ACTION_TOOLBAR_REACH_VARIABLE = '--architect-action-toolbar-reach';

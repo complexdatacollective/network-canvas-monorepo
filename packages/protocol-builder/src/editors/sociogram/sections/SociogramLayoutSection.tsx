@@ -32,14 +32,14 @@ const messages = defineMessages({
   },
   label: {
     id: 'protocolBuilder.sociogram.layoutLabel',
-    defaultMessage: 'Layout',
+    defaultMessage: 'Select a layout attribute',
     description:
       'Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in. A layout is a named set of node positions.',
   },
   hint: {
     id: 'protocolBuilder.sociogram.layoutHint',
     defaultMessage:
-      'The layout stores the position of each node on the screen. Choose the same layout on later stages to keep the positions that the participant gave the nodes, or choose a different layout to arrange the nodes differently.',
+      'The layout attribute stores the position of each node on the screen. Choose the same attribute on later stages to keep the positions that the participant gave the nodes, or choose a different layout to arrange the nodes differently.',
     description:
       'Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. A layout is a named set of node positions in the codebook. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently.',
   },

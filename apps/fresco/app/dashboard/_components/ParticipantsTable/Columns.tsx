@@ -9,8 +9,8 @@ import { DataTableColumnHeader } from '@codaco/fresco-ui/DataTable/ColumnHeader'
 import { SelectAllHeader } from '@codaco/fresco-ui/DataTable/SelectAllHeader';
 import { type StrictColumnDef } from '@codaco/fresco-ui/DataTable/types';
 import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
+import type { ProtocolOption } from '~/queries/protocols';
 
-import type { ProtocolWithInterviews } from '../ProtocolsTable/ProtocolsTableClient';
 import { GenerateParticipationURLButton } from './GenerateParticipantURLButton';
 import type { ParticipantRow } from './ParticipantsTableClient';
 
@@ -64,7 +64,7 @@ const messages = defineMessages({
 
 export function getParticipantColumns(
   intl: IntlShape,
-  protocols: ProtocolWithInterviews[],
+  protocols: ProtocolOption[],
 ): StrictColumnDef<ParticipantRow>[] {
   return [
     {

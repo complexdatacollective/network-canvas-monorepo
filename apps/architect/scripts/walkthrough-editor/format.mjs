@@ -1,5 +1,5 @@
 // Reads and writes the walkthrough markdown files
-// (src/components/StageEditor/walkthrough/content) as a structured document,
+// (packages/protocol-builder/src/walkthrough/content) as a structured document,
 // so the editor can show steps, directives and do / avoid cards as fields.
 //
 // The format itself is defined once, in walkthroughFormat.ts beside the app's
@@ -11,14 +11,14 @@
 // Loaded by the editor server and the test under Node (which strips the
 // types from walkthroughFormat.ts), and by the editor page, which the server
 // sends this file and a stripped copy of walkthroughFormat.ts. The server
-// serves both at their paths under apps/architect, so the relative import
+// serves both at their paths in the repository, so the relative import
 // below resolves in the browser too.
 
 import {
   CONTROLS,
   DIRECTIVES,
   lexWalkthrough,
-} from '../../src/components/StageEditor/walkthrough/walkthroughFormat.ts';
+} from '../../../../packages/protocol-builder/src/walkthrough/walkthroughFormat.ts';
 
 export { CONTROLS, DIRECTIVES };
 

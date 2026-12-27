@@ -16,6 +16,10 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
@@ -28,7 +32,6 @@ import {
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
-import { testId, testTypeId } from '../../testing/testId.ts';
 import {
   useProtocolBuilderContext,
   type ProtocolBuilderAdapter,
@@ -61,11 +64,11 @@ const COLLABORATOR = {
   displayName: 'Grace',
 };
 
-const isEnglishLabel = Schema.is(Schema.Struct({ 'en-US': Schema.String }));
+const isLabel = Schema.is(Schema.String);
 
-function englishLabel(document: SectionDoc): string {
+function labelOf(document: SectionDoc): string {
   const { label } = document;
-  return isEnglishLabel(label) ? label['en-US'] : 'unlabelled';
+  return isLabel(label) ? label : 'unlabelled';
 }
 
 function newHost() {
@@ -89,7 +92,7 @@ function Label({
   counts: Counts;
   field: keyof Counts;
 }>) {
-  const label = useSection(id, (section) => englishLabel(section.document));
+  const label = useSection(id, (section) => labelOf(section.document));
   // Counted per commit, after the render it belongs to.
   useLayoutEffect(() => {
     tally(counts, field);
@@ -139,7 +142,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed by Grace' },
+        label: 'Renamed by Grace',
       }),
       revision: held.revision,
     });
@@ -177,7 +180,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Written while disconnected' },
+        label: 'Written while disconnected',
       }),
       revision: held.revision,
     });
@@ -227,7 +230,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed by Grace' },
+        label: 'Renamed by Grace',
       }),
       revision: held.revision,
     });
@@ -284,7 +287,7 @@ describe('the protocol state layer', () => {
       sectionId: INFORMATION,
       document: Redacted.make({
         ...Redacted.value(held.document),
-        label: { 'en-US': 'Renamed by Grace' },
+        label: 'Renamed by Grace',
       }),
       revision: held.revision,
     });
@@ -721,7 +724,7 @@ function Editor({ id }: Readonly<{ id: ProtocolSectionId }>) {
   return (
     <>
       <output aria-label="editing">
-        {document === undefined ? 'loading' : englishLabel(document)}
+        {document === undefined ? 'loading' : labelOf(document)}
       </output>
       <output aria-label="saved">{saved}</output>
       <button
@@ -729,12 +732,10 @@ function Editor({ id }: Readonly<{ id: ProtocolSectionId }>) {
         disabled={document === undefined}
         onClick={() => {
           if (document === undefined) return;
-          void submit({ ...document, label: { 'en-US': 'Saved' } }).then(
-            (result) => {
-              setSaved(result.status);
-              return undefined;
-            },
-          );
+          void submit({ ...document, label: 'Saved' }).then((result) => {
+            setSaved(result.status);
+            return undefined;
+          });
         }}
       >
         save

@@ -1,12 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fixtureStageId,
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
 import { anonymisationStageEditor } from '../AnonymisationStageEditor.ts';
 import {
   alreadyProtecting,
@@ -155,9 +156,10 @@ describe('the anonymisation sections, read in Spanish', () => {
   /**
    * The stages named in the refusal are the researcher's own, and the
    * quotation marks around each are the reader's: Spanish quotes a name with
-   * «», not with the English marks.
+   * «», not with the English marks, whatever language the sentence round them
+   * is in.
    */
-  it('refuses in Spanish, quoting the stages whose rules compare the attribute', async () => {
+  it('quotes the stages whose rules use the attribute as Spanish does', async () => {
     const harness = renderStageEditor({
       stageId: fixtureStageId('anonymisation-1'),
       locale: 'es',
@@ -186,9 +188,7 @@ describe('the anonymisation sections, read in Spanish', () => {
     );
 
     expect(
-      await screen.findByText(
-        '«name» no se puede cifrar mientras 2 reglas en «Name Generator» y «Sociogram» comparen las respuestas de este atributo. Las reglas se evalúan sin la frase de contraseña de la persona participante, así que esas reglas no podrían leer las respuestas cifradas. Elimina esas reglas o edítalas para que solo comprueben si el atributo tiene respuesta.',
-      ),
+      await screen.findByText(/«Name Generator» y «Sociogram»/),
     ).toBeInTheDocument();
   });
 

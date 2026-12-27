@@ -24,8 +24,9 @@ export type ProtocolValidationIssue = {
   message: string;
   /**
    * What a host may need to explain the failure in its own words, where the
-   * rule broken supplies it: `labelCollisionIssues`'s labels, or the name a
-   * stage name's length rule refuses (`STAGE_LABEL_TOO_LONG`).
+   * rule broken supplies it: `labelCollisionIssues`'s labels, the name a
+   * stage name's length rule refuses (`STAGE_LABEL_TOO_LONG`), or the `keys`
+   * that the schema does not recognize (`unrecognized_keys`).
    */
   params?: Readonly<Record<string, unknown>>;
   /**
@@ -51,6 +52,9 @@ export const toProtocolValidationIssues = (
     message: issue.message,
     ...(issue.code === 'custom' && issue.params !== undefined
       ? { params: issue.params }
+      : {}),
+    ...(issue.code === 'unrecognized_keys'
+      ? { params: { keys: issue.keys } }
       : {}),
   }));
 

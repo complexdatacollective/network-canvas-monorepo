@@ -15,7 +15,7 @@ const ENGLISH_ONLY = { defaultLocale: 'en', locales: ['en'] };
 const ordinalBin = {
   id: testId('ordinal'),
   type: 'OrdinalBin' as const,
-  label: localized('Ordinal'),
+  label: 'Ordinal',
   subject: { entity: 'node' as const, types: ['person'] },
   prompts: [
     {
@@ -30,7 +30,7 @@ const ordinalBin = {
 const categoricalBin = {
   id: testId('categorical'),
   type: 'CategoricalBin' as const,
-  label: localized('Categorical'),
+  label: 'Categorical',
   subject: { entity: 'node' as const, types: ['person'] },
   prompts: [
     {

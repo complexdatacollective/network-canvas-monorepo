@@ -1,5 +1,6 @@
+import { isBlankText } from './blankText.ts';
 import {
-  type MessageNode,
+  flatMapMessageNodes,
   messageStructure,
   printMessageStructure,
 } from './messageStructure.ts';
@@ -133,6 +134,20 @@ export const escapeMarkdownText = (value: string): string =>
     );
 
 /**
+ * A blank line that is part of the text, as markdown: a paragraph, or a line
+ * of one, that contains only a non-breaking space. Markdown reads any number
+ * of empty lines as the end of one paragraph, so an empty line that should
+ * be seen needs something in it. Written as a reference, it is not removed
+ * as white space, and text that was typed never contains it
+ * (`escapeMarkdownText` escapes its `&`).
+ */
+export const BLANK_LINE_MARKDOWN = '&nbsp;';
+
+/** Whether markdown shows no words: it is blank, or only blank lines. */
+export const isBlankMarkdown = (markdown: string): boolean =>
+  isBlankText(markdown.replaceAll(BLANK_LINE_MARKDOWN, ''));
+
+/**
  * A link's address as markdown that reads back as exactly that address, for
  * every writer of a link (the 8 to 9 migration and Architect's editor), so
  * that saving a text without a change never changes where a link leads.
@@ -174,22 +189,6 @@ const headingEnd = (escaped: string): string =>
 export const headingMarkdown = (text: string): string =>
   `# ${headingEnd(escapeMarkdownText(oneLine(text.trim())))}`;
 
-const mapText = (
-  nodes: readonly MessageNode[],
-  map: (text: string) => string,
-): MessageNode[] =>
-  nodes.map((node) => {
-    if (node.kind === 'text') return { kind: 'text', text: map(node.text) };
-    if (node.kind !== 'switch') return node;
-    return {
-      ...node,
-      versions: node.versions.map((version) => ({
-        key: version.key,
-        nodes: mapText(version.nodes, map),
-      })),
-    };
-  });
-
 /**
  * A message whose words are plain text, as one line of markdown that shows
  * them as written once its values are filled in. Only its words are escaped
@@ -206,7 +205,11 @@ const messageLine = (
   const structure = messageStructure(message);
   if (!('nodes' in structure)) return message.trim();
   return printMessageStructure(
-    mapText(structure.nodes, (text) => end(escapeMarkdownText(oneLine(text)))),
+    flatMapMessageNodes(structure.nodes, (node) => [
+      node.kind === 'text'
+        ? { kind: 'text', text: end(escapeMarkdownText(oneLine(node.text))) }
+        : node,
+    ]),
   ).trim();
 };
 

@@ -8,6 +8,7 @@ import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readAssetKeys, readProtocolJson } from '../helpers/read-store.js';
+import { StagesMap } from '../pageobjects/stages-map.js';
 
 // Every /protocol URL an address bar, a bookmark, or a restored session can
 // land on. Before ProtocolRouteGuard each of these rendered a fully editable
@@ -98,6 +99,8 @@ type Role = Parameters<Page['getByRole']>[0];
 type ViewControl = {
   role: Role;
   name: RegExp;
+  // For a control that opens and closes something: only while it is open.
+  expanded?: boolean;
   // For controls named by protocol content: allowed only inside this landmark.
   within?: { role: Role; name: RegExp };
 };
@@ -108,7 +111,10 @@ type ViewControl = {
 // every route in jsdom; this one sweeps them as a browser computes them.
 const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^return to start screen$/i },
+  { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^return to stages$/i },
+  // The Issues panel lists what is wrong, and leads to it.
+  { role: 'button', name: /^\d+ issues?$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
   // Feedback about the app goes to the team; it writes nothing here.
@@ -116,8 +122,6 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   // Its Download and Send to Interviewer items read the saved copy; neither
   // writes anything here.
   { role: 'button', name: /^export$/i },
-  // The Codebook's network resources each offer a Download button.
-  { role: 'button', name: /^download$/i },
   { role: 'button', name: /^print$/i },
   // The browser's own storage warning, offering to install the app.
   {
@@ -130,18 +134,38 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
     name: /./,
     within: { role: 'navigation', name: /^breadcrumb$/i },
   },
-  { role: 'button', name: /^view stage \d+:/i },
+  // Opens a stage, its skip logic, or a menu that then has only View and
+  // Preview. The buttons that add a stage are left out on purpose.
+  {
+    role: 'button',
+    name: /^(?!add a stage)/i,
+    within: { role: 'region', name: /^map of the stages$/i },
+  },
   { role: 'button', name: /^how to get a mapbox token$/i },
   { role: 'searchbox', name: /^search the codebook/i },
   { role: 'checkbox', name: /^show unused only$/i },
-  { role: 'button', name: /^(name|used in)$/i },
+  // Codebook: move between sections, open and close them, read an attribute.
+  {
+    role: 'button',
+    name: /^(?!create )/i,
+    within: { role: 'navigation', name: /^codebook sections$/i },
+  },
+  {
+    role: 'button',
+    name: /./,
+    expanded: true,
+    within: { role: 'table', name: /^codebook$/i },
+  },
+  { role: 'button', name: /^view (attribute|layout) /i },
+  // Lists the stages that use a type, each a link to its editor.
+  { role: 'button', name: /^used in \d+ stages?$/i },
   { role: 'button', name: /^preview$/i },
   {
     role: 'button',
-    name: /^(all|image|video|audio|network|geojson|api key)$/i,
+    name: /^(all|image|video|audio|network data|map layer|api key)$/i,
   },
-  { role: 'button', name: /^preview ./i },
-  { role: 'button', name: /^download ./i },
+  // Opens a resource's menu, whose Preview and Download only read.
+  { role: 'button', name: /^actions for ./i },
   { role: 'button', name: /^go back$/i },
   {
     role: 'button',
@@ -151,7 +175,7 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
   { role: 'button', name: /^cancel$/i },
   { role: 'button', name: /^preview settings$/i },
   // Opens the stage's walkthrough, which explains the editor and changes nothing.
-  { role: 'button', name: /^walk me through this$/i },
+  { role: 'button', name: /^walkthrough$/i },
 ];
 
 const ACTION_ROLES: readonly Role[] = [
@@ -178,13 +202,18 @@ async function editingControls(page: Page): Promise<string[]> {
       element.removeAttribute(mark);
     }
   }, VIEW_MARK);
-  for (const { role, name, within } of VIEW_CONTROLS) {
+  for (const { role, name, expanded, within } of VIEW_CONTROLS) {
     const scope = within
       ? page.getByRole(within.role, { name: within.name })
       : page.locator('body');
-    await scope.getByRole(role, { name }).evaluateAll((elements, mark) => {
-      for (const element of elements) element.setAttribute(mark, '');
-    }, VIEW_MARK);
+    await scope
+      .getByRole(role, {
+        name,
+        ...(expanded === undefined ? {} : { expanded }),
+      })
+      .evaluateAll((elements, mark) => {
+        for (const element of elements) element.setAttribute(mark, '');
+      }, VIEW_MARK);
   }
 
   const describe = (elements: Element[], mark: string) =>
@@ -284,17 +313,26 @@ test('a second tab on the same protocol can look through every page, changes not
 
   const main = secondTab.getByRole('navigation', { name: 'Main navigation' });
 
-  // The stage list, and the editor of a stage opened from it.
+  // The map of the stages, and the editor of a stage opened from it.
   await expect(secondTab).toHaveURL(/\/protocol$/);
-  await expect(
-    secondTab.getByRole('button', { name: /^View stage 1:/ }),
-  ).toBeVisible();
-  await expect(
-    secondTab.getByRole('button', { name: /^Edit stage/ }),
-  ).toHaveCount(0);
+  const [firstStage] = protocol.stages;
+  if (!firstStage) throw new Error('fixture has no stages');
+  const map = new StagesMap(secondTab);
+  await map.expectStages(protocol.stages.map(({ label }) => label));
+  await map.waitUntilRevealed();
+  await expect(map.addButtons()).toHaveCount(0);
   expect(await editingControls(secondTab)).toEqual([]);
 
-  await secondTab.getByRole('button', { name: /^View stage 1:/ }).click();
+  // The menu of a stage has nothing that changes the protocol.
+  await map.menuButton(firstStage.label).click();
+  await expect(secondTab.getByRole('menuitem')).toHaveText([
+    'View stage',
+    'Preview from this stage',
+  ]);
+  await secondTab.keyboard.press('Escape');
+  await expect(secondTab.getByRole('menuitem')).toHaveCount(0);
+
+  await map.openStage(firstStage.label);
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toBeVisible();
   expect(await editingControls(secondTab)).toEqual([]);
   await secondTab.getByRole('button', { name: 'Cancel' }).click();
@@ -343,7 +381,12 @@ test('a stage editor open read-only becomes editable in place when the other tab
 
   const secondTab = await openInSecondTab(context, protocolId, '/protocol');
   await expect(readOnlyBanner(secondTab)).toBeVisible();
-  await secondTab.getByRole('button', { name: /^View stage 1:/ }).click();
+  const [firstStage] = protocol.stages;
+  if (!firstStage) throw new Error('fixture has no stages');
+  const map = new StagesMap(secondTab);
+  await map.expectStages(protocol.stages.map(({ label }) => label));
+  await expect(map.addButtons()).toHaveCount(0);
+  await map.openStage(firstStage.label);
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toBeVisible();
   const stageUrl = secondTab.url();
   const stageName = secondTab.getByRole('textbox', { name: 'Stage name' });
@@ -361,22 +404,13 @@ test('a stage editor open read-only becomes editable in place when the other tab
   await secondTab.waitForURL(/\/protocol$/);
   const saved = await readProtocolJson(
     secondTab,
-    (row) => row.stages[0]?.label['en-US'] === 'Renamed after the reclaim',
+    (row) => row.stages[0]?.label === 'Renamed after the reclaim',
   );
-  expect(saved.stages[0]?.label).toEqual({
-    'en-US': 'Renamed after the reclaim',
-  });
+  expect(saved.stages[0]?.label).toBe('Renamed after the reclaim');
 
-  // Back on the stage list, this tab holds the protocol: the same control that
-  // read "View stage" while it could not edit now says "Edit stage".
-  await expect(
-    secondTab.getByRole('button', {
-      name: /^Edit stage 1: Renamed after the reclaim/,
-    }),
-  ).toBeVisible();
-  await expect(
-    secondTab.getByRole('button', { name: /^View stage/ }),
-  ).toHaveCount(0);
+  // Back on the map, this tab holds the protocol, so stages can be added now.
+  await expect(map.card('Renamed after the reclaim')).toBeVisible();
+  await expect(map.addButtons()).toHaveCount(protocol.stages.length);
 });
 
 // Regaining the lock must not turn this tab's snapshot into the truth. Its
@@ -434,7 +468,7 @@ test('the leave dialog describes persistence honestly and never shows a stack tr
   // The owning tab: its work really is saved on this device.
   await architectPage
     .getByRole('toolbar')
-    .getByRole('button', { name: 'Return to Start Screen' })
+    .getByRole('button', { name: 'Close protocol' })
     .click();
   const ownerDialog = architectPage.getByRole('dialog', {
     name: 'Return to start screen?',
@@ -448,7 +482,7 @@ test('the leave dialog describes persistence honestly and never shows a stack tr
   await expect(readOnlyBanner(secondTab)).toBeVisible();
   await secondTab
     .getByRole('toolbar')
-    .getByRole('button', { name: 'Return to Start Screen' })
+    .getByRole('button', { name: 'Close protocol' })
     .click();
 
   // The read-only tab must not be told its work is saved here.

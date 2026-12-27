@@ -11,8 +11,7 @@ export type KeyboardReorderOptions = {
    * Move the item to `targetIndex`.
    *
    * Return `false` when the move is REFUSED — a list with ordering rules of its
-   * own (Architect's timeline refuses a reorder that would strand a skip
-   * destination) leaves the item where it was, and the control must then not go
+   * own leaves the item where it was, and the control must then not go
    * on waiting to reclaim focus. Returning nothing means the move happened,
    * which is what every caller without ordering rules does.
    *
@@ -39,7 +38,7 @@ export type KeyboardReorder<E extends HTMLElement> = {
  * the refocus that a keyboard move otherwise loses — so that no list has to
  * re-derive it. `ArrayFieldDragHandle` consumes it; so should any other list
  * that offers a keyboard equivalent to dragging, rather than hand-rolling a
- * copy that drifts (Architect's stage timeline is the outstanding one).
+ * copy that drifts.
  */
 /**
  * Whether focus is somewhere only a reorder could have put it: on the page

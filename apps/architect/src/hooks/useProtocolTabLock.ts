@@ -2,14 +2,6 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
 import { navigate } from 'wouter/use-browser-location';
 
-import {
-  hasOpenNestedEditor,
-  useNestedEditorOpen,
-} from '~/components/DialogForm/nestedDraftRegistry';
-import {
-  readStageDraft,
-  subscribeToStageDraft,
-} from '~/components/StageEditor/stageDraftBeacon';
 import { useAppDispatch, useAppSelector, useAppStore } from '~/ducks/hooks';
 import {
   getActiveProtocolId,
@@ -17,6 +9,11 @@ import {
   setProtocolLockState,
 } from '~/ducks/modules/app';
 import { restoreActiveProtocolFromLibrary } from '~/ducks/restoreActiveProtocol';
+import {
+  nestedDrafts,
+  openStage,
+  useNestedEditorOpen,
+} from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 import {
   createProtocolTabLock,
@@ -148,7 +145,7 @@ export const useProtocolTabLock = (
         // they had before back over what the other tab saved, with nothing on
         // screen to say so. Closing the editor is what makes it safe, and it
         // costs a pristine editor nothing.
-        if (hasOpenNestedEditor()) {
+        if (nestedDrafts.hasOpen()) {
           dispatch(setProtocolLockState('reclaim-blocked'));
           return;
         }
@@ -156,12 +153,12 @@ export const useProtocolTabLock = (
         // A stage editor this tab opened while the other tab held the protocol
         // was never granted its stage: it holds no draft and simply re-opens
         // for editing once the reclaim lands (`StageEditorPage`).
-        if (!readStageDraft().editing) {
+        if (!openStage.getSnapshot().editing) {
           void finishReclaim();
           return;
         }
 
-        if (readStageDraft().dirty) {
+        if (openStage.getSnapshot().dirty) {
           // In-progress work that exists nowhere else, and no honest way to
           // combine it with what the other tab saved. Stop here and let the
           // researcher decide (StageDraftConflictDialog). Nothing is written,
@@ -185,12 +182,12 @@ export const useProtocolTabLock = (
   // editor opened on releases a blocked reclaim, and nothing dispatches when
   // that happens.
   const draftEditing = useSyncExternalStore(
-    subscribeToStageDraft,
-    () => readStageDraft().editing,
+    openStage.subscribe,
+    () => openStage.getSnapshot().editing,
   );
   const draftDirty = useSyncExternalStore(
-    subscribeToStageDraft,
-    () => readStageDraft().dirty,
+    openStage.subscribe,
+    () => openStage.getSnapshot().dirty,
   );
   // Re-read whenever a nested editor opens or closes — the two transitions that
   // can answer the question this blocks on.

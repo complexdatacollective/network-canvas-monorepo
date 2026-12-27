@@ -301,7 +301,7 @@ const mockProtocol = {
   stages: [
     {
       type: 'NameGenerator',
-      label: { en: 'Name Generator' },
+      label: 'Name Generator',
       subject: {
         entity: 'node',
         types: [PERSON],

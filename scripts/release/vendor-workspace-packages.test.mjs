@@ -8,6 +8,7 @@ import { test } from 'vitest';
 
 import {
   assertBranchResolutionsCarried,
+  assertMembersShareInstances,
   assertSpecifierDrivenChanges,
   assertVendoredLockfile,
   collectClosure,
@@ -136,6 +137,123 @@ test('the closure seeds from the app’s optional dependencies as well', () => {
       '@x/ui',
     ]);
   });
+});
+
+// The workspace with a private editor that the app runs. The editor runs a
+// nested private package, and only that one uses the public @x/icons.
+const withMembers = {
+  ...wsPackages,
+  '@x/editor': { version: '0.1.0', private: true, dir: 'packages/editor' },
+  '@x/core': { version: '0.1.0', private: true, dir: 'packages/core' },
+  '@x/icons': { version: '6.0.0', private: false, dir: 'packages/icons' },
+};
+
+function writeMembers(root) {
+  const write = (dir, manifest) => {
+    mkdirSync(join(root, dir), { recursive: true });
+    writeFileSync(join(root, dir, 'package.json'), JSON.stringify(manifest));
+  };
+  write('packages/icons', { name: '@x/icons', version: '6.0.0' });
+  write('packages/core', {
+    name: '@x/core',
+    version: '0.1.0',
+    private: true,
+    peerDependencies: { '@x/icons': 'workspace:^' },
+    dependencies: { left: '^1.0.0' },
+    devDependencies: { tool: '^1.0.0' },
+  });
+  write('packages/editor', {
+    name: '@x/editor',
+    version: '0.1.0',
+    private: true,
+    dependencies: { '@x/core': 'workspace:^' },
+    devDependencies: { '@x/config': 'workspace:^' },
+  });
+  write('apps/app', {
+    name: 'app',
+    version: '4.0.0',
+    dependencies: { '@x/editor': 'workspace:^', '@x/exporters': 'workspace:^' },
+    devDependencies: { '@x/config': 'workspace:^' },
+  });
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'use the editor');
+  git(root, 'tag', '-f', 'app@4.0.0');
+}
+
+test('the closure includes the public packages that only a member uses', () => {
+  inWorkspace((root) => {
+    writeMembers(root);
+    const expected = ['@x/exporters', '@x/icons'];
+    assert.deepEqual(collectClosure(withMembers, 'apps/app'), expected);
+    assert.deepEqual(
+      collectClosure(withMembers, join(root, 'apps/app')),
+      expected,
+    );
+  });
+});
+
+test('a public package that depends on a private one is still refused', () => {
+  inWorkspace((root) => {
+    writeMembers(root);
+    writeFileSync(
+      join(root, 'packages/icons/package.json'),
+      JSON.stringify({
+        name: '@x/icons',
+        version: '6.0.0',
+        dependencies: { '@x/core': 'workspace:^' },
+      }),
+    );
+    assert.throws(
+      () => collectClosure(withMembers, 'apps/app'),
+      /@x\/icons has a runtime workspace dependency on private package @x\/core/,
+    );
+  });
+});
+
+test('a changed member counts as a change', () => {
+  inWorkspace((root) => {
+    writeMembers(root);
+    const members = ['@x/core', '@x/editor'];
+    assert.deepEqual(
+      packagesChangedSince('app@4.0.0', members, withMembers),
+      [],
+    );
+    writeFileSync(join(root, 'packages/core/fix.ts'), 'export {};\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-qm', 'fix');
+    assert.deepEqual(packagesChangedSince('app@4.0.0', members, withMembers), [
+      '@x/core',
+    ]);
+  });
+});
+
+const repinInCore = (field, range) =>
+  inWorkspace((root) => {
+    writeMembers(root);
+    const path = join(root, 'packages/core/package.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    Object.assign(manifest[field], range);
+    writeFileSync(path, JSON.stringify(manifest));
+    writeFileSync(join(root, 'pnpm-lock.yaml'), '# re-pin\n');
+    git(root, 'add', '.');
+    git(root, 'commit', '-qm', 're-pin');
+    assertSpecifierDrivenChanges(
+      'app@4.0.0',
+      'apps/app',
+      collectClosure(withMembers, 'apps/app'),
+      withMembers,
+      { members: ['@x/core', '@x/editor'] },
+    );
+  });
+
+// A member's source is in the image and its devDependencies are not, unlike a
+// closure package's, which shape the tarball that is packed from it.
+test('a lockfile change is explained by what a member runs, not by its tools', () => {
+  repinInCore('dependencies', { left: '^1.0.1' });
+  assert.throws(
+    () => repinInCore('devDependencies', { tool: '^1.0.1' }),
+    /cannot reach the image/,
+  );
 });
 
 test('nothing has changed right after the release', () => {
@@ -486,13 +604,62 @@ test('the lockfile guard leaves the exact release the schema 8 interview pins', 
   );
 });
 
-// The lines of apps/fresco/Dockerfile the patches anchor on, in order.
+// The lines the patches anchor on, in order, as a Dockerfile from a Fresco 4
+// release has them.
 const DOCKERFILE = [
   'COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml prisma.config.ts env.js ./',
   'COPY --from=builder /app/pnpm-lock.yaml /tmp/pnpm-lock.yaml',
   '      "@codaco/protocol-validation@$(LV @codaco/protocol-validation)"; \\',
   '    npm pack --silent --pack-destination /tmp "@codaco/interview@$(LV @codaco/interview)"; \\',
+  '    cd /app && rm -rf /tmp/runtime /root/.cache /tmp/package.json \\',
+  '      /tmp/pnpm-lock.yaml',
 ].join('\n');
+
+const FRESCO_DOCKERFILE = readFileSync(
+  new URL('../../apps/fresco/Dockerfile', import.meta.url),
+  'utf8',
+);
+
+const depsStage = (dockerfile) =>
+  dockerfile.slice(
+    dockerfile.indexOf(' AS deps'),
+    dockerfile.indexOf(' AS builder'),
+  );
+
+test('the image installs the vendored packages before it builds', () => {
+  const patched = patchDockerfileForVendor(FRESCO_DOCKERFILE, {
+    '@codaco/protocol-validation': 'codaco-protocol-validation-16.0.0.tgz',
+  });
+  for (const dockerfile of [FRESCO_DOCKERFILE, patched]) {
+    const deps = depsStage(dockerfile);
+    assert.deepEqual(deps.match(/^COPY vendor.*$/gm), ['COPY vendor ./vendor']);
+    assert.ok(deps.indexOf('COPY vendor') < deps.indexOf('pnpm i '));
+    // The links that the install made in each member have to be there too.
+    const links = dockerfile.indexOf('COPY --from=deps /app/vendor ./vendor');
+    assert.ok(links !== -1 && links < dockerfile.indexOf('\nCOPY . .'));
+  }
+});
+
+const runnerVendorLines = (dockerfile) =>
+  dockerfile
+    .slice(dockerfile.indexOf('AS runner'))
+    .split('\n')
+    .filter((line) => /vendor/.test(line) && !line.startsWith('#'));
+
+test('the runner stage takes only tarballs from vendor, and removes them', () => {
+  assert.deepEqual(runnerVendorLines(FRESCO_DOCKERFILE), []);
+  assert.deepEqual(
+    runnerVendorLines(
+      patchDockerfileForVendor(FRESCO_DOCKERFILE, {
+        '@codaco/fresco-ui': 'codaco-fresco-ui-9.0.0.tgz',
+      }),
+    ),
+    [
+      'COPY --from=builder /app/vendor/*.tgz /tmp/vendor/',
+      '    cd /app && rm -rf /tmp/vendor /tmp/runtime /root/.cache /tmp/package.json \\',
+    ],
+  );
+});
 
 test('a vendored protocol-validation pins shared-consts to the lock when it is not vendored', () => {
   const patched = patchDockerfileForVendor(DOCKERFILE, {
@@ -544,7 +711,10 @@ test('packages outside the runner stage leave its install lines alone', () => {
     /cp \/tmp\/vendor\/codaco-interview-9\.0\.1\.tgz \/tmp\/codaco-interview-vendored\.tgz; \\/,
   );
   assert.match(patched, /^COPY vendor \.\/vendor$/m);
-  assert.match(patched, /^COPY --from=builder \/app\/vendor \/tmp\/vendor$/m);
+  assert.match(
+    patched,
+    /^COPY --from=builder \/app\/vendor\/\*\.tgz \/tmp\/vendor\/$/m,
+  );
 });
 
 test('a Dockerfile without the expected anchor fails loudly', () => {
@@ -802,6 +972,11 @@ const lock = ({ importers = {}, devImporters = {}, snapshots = {} }) => {
     ...Object.keys(devImporters),
   ]);
   for (const path of paths) {
+    const all = { ...importers[path], ...devImporters[path] };
+    if (Object.keys(all).length === 0) {
+      out.push(`  ${path}: {}`);
+      continue;
+    }
     out.push(`  ${path}:`);
     for (const [field, source] of Object.entries({
       dependencies: importers,
@@ -821,8 +996,11 @@ const lock = ({ importers = {}, devImporters = {}, snapshots = {} }) => {
   }
   out.push('', 'packages:', '', 'snapshots:');
   for (const [key, deps] of Object.entries(snapshots)) {
-    out.push(`  ${key}:`);
-    if (Object.keys(deps).length) out.push('    dependencies:');
+    if (Object.keys(deps).length === 0) {
+      out.push(`  ${key}: {}`);
+      continue;
+    }
+    out.push(`  ${key}:`, '    dependencies:');
     for (const [dep, version] of Object.entries(deps)) {
       out.push(`      ${dep}: ${version}`);
     }
@@ -1265,4 +1443,114 @@ test('the walk follows npm aliases to the snapshot they name', () => {
       [],
     );
   });
+});
+
+test('a member’s importer in the mirror must carry what the branch resolved for it', () => {
+  const branch = (left, tool) =>
+    lock({
+      importers: { 'packages/core': { left } },
+      devImporters: { 'packages/core': { tool } },
+    });
+  const args = {
+    ...graphArgs,
+    memberImporters: { 'packages/core': 'vendor/core' },
+    refLock: branch('1.0.0', '1.0.0'),
+    headLock: branch('1.0.1', '1.0.1'),
+  };
+  assert.throws(
+    () =>
+      assertBranchResolutionsCarried({
+        ...args,
+        mirrorLock: lock({
+          importers: { 'vendor/core': { left: '1.0.0', tool: '1.0.0' } },
+        }),
+      }),
+    (error) =>
+      /vendor\/core → left: the branch resolves 1\.0\.1; the image would keep 1\.0\.0/.test(
+        error.message,
+      ) && !/tool/.test(error.message),
+  );
+  assertBranchResolutionsCarried({
+    ...args,
+    mirrorLock: lock({ importers: { 'vendor/core': { left: '1.0.1' } } }),
+  });
+});
+
+const lockWithMember = (memberUi) =>
+  lock({
+    importers: {
+      '.': {
+        "'@x/ui'": 'file:vendor/x-ui-1.0.0.tgz(react@19.0.0)',
+        "'@x/core'": 'link:vendor/core',
+      },
+      'vendor/editor': {
+        "'@x/ui'": memberUi,
+        "'@x/core'": 'link:../core',
+        'only-here': '1.0.0',
+      },
+      'vendor/core': {},
+    },
+  });
+
+test('the app and a member must install the same copy of a package', () => {
+  const members = ['vendor/core', 'vendor/editor'];
+  assertMembersShareInstances(
+    lockWithMember('file:vendor/x-ui-1.0.0.tgz(react@19.0.0)'),
+    members,
+  );
+  assert.throws(
+    () =>
+      assertMembersShareInstances(
+        lockWithMember('file:vendor/x-ui-1.0.0.tgz(react@18.0.0)'),
+        members,
+      ),
+    /vendor\/editor → @x\/ui: file:vendor\/x-ui-1\.0\.0\.tgz\(react@18\.0\.0\).*file:vendor\/x-ui-1\.0\.0\.tgz\(react@19\.0\.0\)/,
+  );
+  assert.throws(
+    () => assertMembersShareInstances(lockWithMember('1.0.0'), ['vendor/gone']),
+    /vendor\/gone.*no importer/,
+  );
+});
+
+// What an unversioned tree produced: the pending network-query has the
+// published one's version number, the bundled schema 8 interview keeps that
+// published version, and so its registry copy alone proves nothing.
+test('a vendored package or a member may not use a registry copy of a vendored package', () => {
+  const stage = mkdtempSync(join(tmpdir(), 'stage-'));
+  const manifest = {
+    vendored: {
+      '@x/exporters': 'x-exporters-3.0.0.tgz',
+      '@x/query': 'x-query-1.2.6.tgz',
+    },
+    registry: [],
+    kept: { '@x/query': '1.2.6' },
+  };
+  const query = 'file:vendor/x-query-1.2.6.tgz';
+  const guard = ({ exporters = query, member = query }) => {
+    writeFileSync(
+      join(stage, 'pnpm-lock.yaml'),
+      lock({
+        importers: { 'vendor/core': { "'@x/query'": member } },
+        snapshots: {
+          "'@x/exporters@file:vendor/x-exporters-3.0.0.tgz(react@19.0.0)'": {
+            "'@x/query'": exporters,
+          },
+          "'@x/query@file:vendor/x-query-1.2.6.tgz'": {},
+          // The schema 8 stack's own registry packages.
+          "'@x/interview@10.0.0'": { "'@x/query'": '1.2.6' },
+          "'@x/query@1.2.6'": {},
+        },
+      }),
+    );
+    return assertVendoredLockfile(stage, manifest);
+  };
+  assert.match(guard({}), /2 vendored/);
+  assert.throws(
+    () => guard({ exporters: '1.2.6' }),
+    /@x\/exporters@file:vendor\S+ → @x\/query: registry copy 1\.2\.6/,
+  );
+  assert.throws(
+    () => guard({ member: '1.2.6(react@19.0.0)' }),
+    /vendor\/core → @x\/query: registry copy 1\.2\.6/,
+  );
 });

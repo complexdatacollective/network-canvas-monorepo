@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { Variable, VariableType } from '@codaco/protocol-validation';
 
-import { testId } from '../../testing/testId.ts';
 import { InputControlPreview } from './InputControlPreview.tsx';
 
 const LOCALIZATION = { defaultLocale: 'en-US', locales: ['en-US'] };

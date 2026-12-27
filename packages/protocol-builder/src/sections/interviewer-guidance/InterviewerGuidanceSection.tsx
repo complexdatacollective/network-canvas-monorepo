@@ -81,7 +81,10 @@ export default function InterviewerGuidanceSection() {
       <Field
         name="interviewScript"
         component={RichTextField}
+        // The section says what the field is for: the label names it to a
+        // screen reader and in the list of problems.
         label={intl.formatMessage(messages.fieldLabel)}
+        labelHidden
         placeholder={intl.formatMessage(messages.placeholder)}
       />
     </BuilderSection>

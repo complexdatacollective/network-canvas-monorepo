@@ -214,7 +214,9 @@ describe('LocalizedStringField', () => {
     const user = userEvent.setup();
     const saved = renderTitle({ initialValue: { en: 'Hello' } });
 
-    expect(screen.getByText('1 translation missing')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Editing language/ }),
+    ).toHaveTextContent('1 translation missing');
 
     await chooseLanguage(/^español/);
     expect(

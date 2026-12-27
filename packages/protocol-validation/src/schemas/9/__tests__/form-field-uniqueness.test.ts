@@ -38,7 +38,7 @@ const field = (variable: string, prompt: string) => {
 
 const pedigreeStage = (form?: ReturnType<typeof field>[]) => ({
   id: testId('fp1'),
-  label: localized('Family Pedigree'),
+  label: 'Family Pedigree',
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
   subject: { entity: 'node' as const, types: ['person'] },
@@ -194,7 +194,7 @@ describe('form field variable uniqueness', () => {
           {
             id: testId('af1'),
             type: 'AlterForm',
-            label: localized('Alter form'),
+            label: 'Alter form',
             subject: { entity: 'node', types: ['person'] },
             form: formOf([field('name', 'Name?'), field('age', 'Age?')]),
           },
@@ -234,7 +234,7 @@ describe('form field variable uniqueness', () => {
           {
             id: testId('af1'),
             type: 'AlterForm',
-            label: localized('Alter form'),
+            label: 'Alter form',
             subject: { entity: 'node', types: ['person'] },
             form: formOf([field('name', 'Name?'), field('name', 'Again?')]),
           },
@@ -271,7 +271,7 @@ describe('form field id uniqueness', () => {
   const alterForm = (id: string, fields: object[]) => ({
     id: testId(id),
     type: 'AlterForm',
-    label: localized('Alter form'),
+    label: 'Alter form',
     subject: { entity: 'node', types: ['person'] },
     form: formOf(fields),
   });
@@ -299,7 +299,7 @@ describe('form field id uniqueness', () => {
         ...protocol.stages,
         {
           id: testId('nc1'),
-          label: localized('Build the network'),
+          label: 'Build the network',
           type: 'NetworkComposer',
           nodes: [
             {

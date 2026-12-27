@@ -13,9 +13,8 @@ import { StageChrome } from '../StageChrome';
 
 const stageScope: DynamicValueScope = {
   sources: {
-    intrinsics: { now: new Date(0) },
+    interviewValues: {},
     attributes: { ego: { name: 'Ada' } },
-    variablesFor: () => undefined,
   },
   showsValues: true,
 };

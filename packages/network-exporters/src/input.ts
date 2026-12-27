@@ -1,9 +1,7 @@
 import type {
   Codebook,
   FinishOutcome,
-  InterfaceText,
   LocalizationDeclaration,
-  SuppliedWordingCatalogues,
 } from '@codaco/protocol-validation';
 import type {
   NcEdge,
@@ -19,6 +17,7 @@ import type {
   nodeExportIDProperty,
   protocolName,
   protocolProperty,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -38,6 +37,7 @@ export type SessionVariables = {
   [sessionProperty]: string;
   [protocolProperty]: string;
   [protocolName]: string;
+  [protocolVersionProperty]?: number;
   [codebookHashProperty]: string;
   [finishOutcomeProperty]: FinishOutcome | null;
   [sessionExportTimeProperty]: string;
@@ -48,6 +48,7 @@ export type SessionVariables = {
 };
 
 export type FormattedSession = NcNetwork & {
+  protocolKey: string;
   sessionVariables: SessionVariables;
 };
 
@@ -103,27 +104,12 @@ export type Schema8ProtocolExportInput = ExportedProtocolIdentity & {
 /**
  * A protocol of the current schema. GraphML labels each node with its type's
  * Label in the protocol's default language, so the export needs the
- * protocol's languages and wording, and Network Canvas's own wording, which
- * words the default Label. Without Network Canvas's wording, a node whose
- * type uses the default Label has no label (and the export warns of it,
- * `node-label-unworded`) unless the protocol rewords the default Label.
+ * protocol's languages.
  */
 export type CurrentProtocolExportInput = ExportedProtocolIdentity & {
   schemaVersion?: undefined;
   /** The protocol's languages. */
   localization: LocalizationDeclaration;
-  /**
-   * The protocol's own wording of Network Canvas's text (`interfaceText`),
-   * which may reword the default Label (`messages.defaultNodeLabel`).
-   */
-  interfaceText?: InterfaceText;
-  /**
-   * Network Canvas's wording in each language it supplies
-   * (`@codaco/interview/supplied-wording`'s `SUPPLIED_WORDING`), for the
-   * default Label of a node type where the protocol does not reword it.
-   * Catalogues rather than a function, so the input can be sent to a worker.
-   */
-  suppliedWording: SuppliedWordingCatalogues;
 };
 
 export type ProtocolExportInput =
@@ -131,9 +117,12 @@ export type ProtocolExportInput =
   | CurrentProtocolExportInput;
 
 /**
- * The codebook as the formatters read it, with each layout's node types. The
- * export pipeline always gives them; a formatter called on its own without
- * them exports the layouts that rows hold positions in.
+ * The protocol's own codebook, with each layout's node types. The formatters
+ * read a node's Label with it, and make their columns from the codebook that
+ * `columnCodebook` derives from it, which has the dynamic attributes among the
+ * attributes. The export pipeline always gives the node types; a formatter
+ * called on its own without them exports the layouts in which rows have
+ * positions.
  */
 export type ExportCodebook = Codebook &
   Partial<Pick<ProtocolExportInput, 'layoutNodeTypes'>>;
@@ -144,7 +133,17 @@ export type InterviewExportInput = {
   startTime: Date;
   finishTime: Date | null;
   network: NcNetwork;
-  protocolHash: string;
+  /**
+   * What the host calls the interview's protocol: `ProtocolRepository` is asked
+   * for it, and returns the protocol under it. Two protocols can have the same
+   * hash, so a host that stores versions gives each version a key of its own.
+   */
+  protocolKey: string;
+  /**
+   * The number of the protocol's version. A host that has no versions leaves it
+   * out, and its files then do not mention one.
+   */
+  protocolVersion?: number;
   /**
    * How the interview ended: the outcome of the finish stage it ended at, or
    * `null` for an interview that is not finished, or was finished before

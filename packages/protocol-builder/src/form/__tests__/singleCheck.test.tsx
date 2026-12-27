@@ -14,6 +14,7 @@ import type {
   SectionDoc,
 } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 
 import {
   narrativePedigreeHolding,
@@ -46,7 +47,6 @@ import {
   type RenderStageEditorOptions,
   type StageEditorHarness,
 } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 import {
   type OwnCommandsResult,
   useStageEditorForm,
@@ -355,7 +355,7 @@ describe('a stage whose name is edited', () => {
 
     await previewBecomes('enabled');
     const saved = await harness.submit();
-    expect(saved?.stageDocument.label).toEqual({ 'en-US': 'Welcome page' });
+    expect(saved?.stageDocument.label).toBe('Welcome page');
   });
 });
 
@@ -434,7 +434,7 @@ describe('a problem the draft causes in another stage', () => {
 
     await waitFor(() =>
       expect(rowsElsewhere()).toEqual([
-        expect.stringMatching(/^Stage \d+: Categorical Bin: /),
+        expect.stringMatching(/^Stage “Categorical Bin”: /),
       ]),
     );
     expect(preview()).toBe('listed');
@@ -448,7 +448,7 @@ describe('a problem the draft causes in another stage', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/^Stage \d+: Categorical Bin — Prompt 1 /),
+      screen.getByText(/^Stage “Categorical Bin” — Prompt 1 /),
     ).toBeInTheDocument();
     expect({
       stage: stored(harness, pedigree),
@@ -496,9 +496,7 @@ describe('a problem the draft causes in another stage', () => {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      expect.stringMatching(/^Stage \d+: Categorical Bin — Prompt 1 /),
-    ]);
+    ).toEqual([expect.stringMatching(/^Stage “Categorical Bin” — Prompt 1 /)]);
   });
 });
 
@@ -634,7 +632,7 @@ describe('a stage being created', () => {
         type: 'Information',
         position: 1,
         fields: {
-          label: { 'en-US': 'A new page' },
+          label: 'A new page',
           content: { 'en-US': '![A map](asset:missing-file)' },
         },
       },
@@ -652,7 +650,7 @@ describe('a stage being created', () => {
       create: {
         type: 'Information',
         position: 1,
-        fields: { label: { 'en-US': 'A new page' } },
+        fields: { label: 'A new page' },
       },
       sections: <></>,
     });

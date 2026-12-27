@@ -40,14 +40,17 @@ keyboard operation is a separate requirement (2.1.1), and both apply.
 - **Reorderable lists** use `useKeyboardReorder` and
   `useAccessibilityAnnouncements` from `@codaco/fresco-ui`. Arrow keys move the
   item, each move is announced with the item's new position, and focus stays on
-  the moved item, including at both ends of the list. Architect's timeline is
-  the reference implementation. Dragging also needs a click or tap alternative,
-  such as move buttons or a menu, for 2.5.7.
+  the moved item, including at both ends of the list. `ArrayField` in
+  `@codaco/fresco-ui` is the reference implementation. Dragging also needs a
+  click or tap alternative, such as move buttons or a menu, for 2.5.7.
 - **Data tables** use `@codaco/fresco-ui/DataTable`. Sortable column headers
   carry `aria-sort`, headers are `<th scope="col">`, selected rows carry
   `aria-selected`, page changes are announced, a horizontally scrolling table
   sits in a named, keyboard-reachable region, and every table has an accessible
-  name.
+  name. Architect's Codebook page is an exception: it uses
+  `@codaco/fresco-ui/Table`, because its rows are grouped under section headings
+  and open to an editor in place, which `DataTable` cannot express. Its rows have
+  a fixed order, so its headings do not sort.
 - **Validation problems** are controls that move focus to the field they
   describe, and a change in the number of problems is announced politely.
 - **Lock state.** A change that affects what the researcher can do (gaining

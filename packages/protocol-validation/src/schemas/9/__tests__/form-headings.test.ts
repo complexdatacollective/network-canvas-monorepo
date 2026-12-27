@@ -112,7 +112,7 @@ describe('a heading above the limit', () => {
   const problemOf = (message: string) =>
     findContentDocumentTextProblem(message, SHAPE);
 
-  it('is found in a version of a logic block', () => {
+  it('is found in a version of a conditional section', () => {
     expect(
       problemOf(
         `${FIELD}\n\n{${condition}, select, true {## Health\n\n${FIELD}} other {}}`,
@@ -125,7 +125,7 @@ describe('a heading above the limit', () => {
     ).toBeUndefined();
   });
 
-  it('is found in a version of inline logic that starts a line', () => {
+  it('is found in a version of conditional text that starts a line', () => {
     expect(
       problemOf(
         `Some words.\n{${condition}, select, true {# Health} other {Diet}}\n\n${FIELD}`,
@@ -133,7 +133,7 @@ describe('a heading above the limit', () => {
     ).toBe(BELOW_TITLE);
   });
 
-  it('is not found in a version of inline logic inside a sentence', () => {
+  it('is not found in a version of conditional text inside a sentence', () => {
     expect(
       problemOf(
         `Count the {${condition}, select, true {# of people} other {people}} here.\n\n${FIELD}`,

@@ -15,15 +15,15 @@ describe('startupProtocolFailureQueue', () => {
     const listener = vi.fn();
     const unsubscribe = subscribeStartupProtocolFailures(listener);
 
-    reportStartupProtocolFailure({
+    const refusal = {
       status: 'validation-error',
       message: 'Invalid legacy protocol',
-    });
+      failure: { reason: 'issues', protocol: {}, issues: [] },
+    } as const;
+    reportStartupProtocolFailure(refusal);
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(takeStartupProtocolFailures()).toEqual([
-      { status: 'validation-error', message: 'Invalid legacy protocol' },
-    ]);
+    expect(takeStartupProtocolFailures()).toEqual([refusal]);
     expect(takeStartupProtocolFailures()).toEqual([]);
     unsubscribe();
   });

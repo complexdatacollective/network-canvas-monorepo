@@ -97,6 +97,25 @@ export const suppliedTextFor = <Text>(
 };
 
 /**
+ * The entry of a table of wording Network Canvas supplies for something that
+ * is written once as a plain string and never translated, such as a stage's
+ * name. Unlike `suppliedTextFor`, a regional variant is given its base
+ * language's entry (`suppliedBaseLanguage`): a British English protocol, or a
+ * researcher who uses Architect in British English, gets stage names from
+ * the English wording. `undefined` when there is no entry for the language or
+ * its base language.
+ */
+export const suppliedNameWordingFor = <Wording>(
+  table: Readonly<Record<string, Wording>>,
+  locale: LocaleTag,
+): Wording | undefined => {
+  const own = suppliedTextFor(table, locale);
+  if (own !== undefined) return own;
+  const base = suppliedBaseLanguage(locale);
+  return base === undefined ? undefined : suppliedTextFor(table, base);
+};
+
+/**
  * The supplied language a regional variant belongs to, which a researcher
  * adding the variant may also add, so that the variant falls back to
  * Network Canvas's wording in it for any text it lacks: the tag's shorter

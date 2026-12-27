@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { testTypeId } from '@codaco/protocol-builder-core/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
-import { testTypeId } from '../../testing/testId.ts';
 import {
   NodeTypeChoice,
   type NodeTypeChoiceSource,
@@ -48,7 +48,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The first step of a Label pill for one end of an edge, whose node can be of any type: the node types whose label can be edited, each with the stages that connect its nodes with the edge type, or every node type where no stage does. Both the Label popover of the stage editor and the wording popover of the translation table ask it.',
+          'The first step of a label pill for one end of an edge, whose node can be of any type: the node types whose label can be edited, each with the stages that connect its nodes with the edge type, or every node type where no stage does. The wording popover of the translation table asks it, and the dialog of the label offers the same node types.',
       },
     },
   },

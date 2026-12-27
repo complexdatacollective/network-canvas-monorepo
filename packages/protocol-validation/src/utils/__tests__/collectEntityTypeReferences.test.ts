@@ -151,7 +151,7 @@ describe('collectEntityTypeReferences', () => {
   });
 });
 
-describe('the conditions of a node type’s own Label', () => {
+describe('the conditions of a node type’s own label', () => {
   const labelled = {
     schemaVersion: 9,
     stages: [],

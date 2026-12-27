@@ -17,7 +17,11 @@ import { createFormStore, type FormStoreApi } from './formStore';
 
 // Re-exported through the provider because that is the entry consumers already
 // import to reach a form store — the selector is useless without one.
-export { selectIsFormDirty } from './formStore';
+export {
+  type FormFieldsSnapshot,
+  formValuesOf,
+  selectIsFormDirty,
+} from './formStore';
 
 export const FormStoreContext: Context<FormStoreApi | undefined> =
   createContext<FormStoreApi | undefined>(undefined);

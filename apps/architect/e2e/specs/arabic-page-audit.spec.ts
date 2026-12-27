@@ -26,6 +26,26 @@ test('accepts a page in Arabic', async ({ page }) => {
   expect(await audit(page, '<h1>البروتوكول</h1><p>المراحل</p>')).toEqual([]);
 });
 
+test('accepts a message that has no Arabic yet, and only as the whole of a text', async ({
+  page,
+}) => {
+  const pending = { pending: ['Create a field'] };
+  expect(await audit(page, '<p>Create a field</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>Create a field</p>')).toHaveLength(1);
+  expect(await audit(page, '<p>Create a field now</p>', pending)).toHaveLength(
+    1,
+  );
+});
+
+test('accepts a count that has no Arabic yet, whatever the number', async ({
+  page,
+}) => {
+  const pending = { pending: ['# issue', '# issues'] };
+  expect(await audit(page, '<p>1 issue</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>12 issues</p>', pending)).toEqual([]);
+  expect(await audit(page, '<p>some issues</p>', pending)).toHaveLength(1);
+});
+
 test('reports a page that is not marked Arabic or not right to left', async ({
   page,
 }) => {

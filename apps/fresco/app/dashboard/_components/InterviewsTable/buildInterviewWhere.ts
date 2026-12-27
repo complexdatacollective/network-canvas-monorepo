@@ -59,7 +59,12 @@ export function buildInterviewWhere(
   }
 
   if (params.protocol && params.protocol.length > 0) {
-    conditions.push(Prisma.sql`p."name" IN (${Prisma.join(params.protocol)})`);
+    const selections = params.protocol.map(({ lineageId, versions }) =>
+      versions === 'all'
+        ? Prisma.sql`COALESCE(p."lineageId", p."id") = ${lineageId}`
+        : Prisma.sql`(COALESCE(p."lineageId", p."id") = ${lineageId} AND COALESCE(p."versionNumber", 1) IN (${Prisma.join(versions)}))`,
+    );
+    conditions.push(Prisma.sql`(${Prisma.join(selections, ' OR ')})`);
   }
 
   const started = parseRange(params.started);
@@ -110,11 +115,14 @@ export function buildInterviewWhere(
   return Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
 }
 
+/** The name that screens show (`displayNameOf`). Assumes the alias `p`. */
+export const PROTOCOL_NAME_SQL = `COALESCE(p."ownName", regexp_replace(p."name", '\\.netcanvas$', '', 'i'))`;
+
 const DEFAULT_SORT_COLUMN = 'i."lastUpdated"';
 
 const SORT_COLUMN: Record<string, string | undefined> = {
   identifier: 'par."identifier"',
-  protocolName: 'p."name"',
+  protocolName: PROTOCOL_NAME_SQL,
   startTime: 'i."startTime"',
   lastUpdated: 'i."lastUpdated"',
   exportTime: 'i."exportTime"',

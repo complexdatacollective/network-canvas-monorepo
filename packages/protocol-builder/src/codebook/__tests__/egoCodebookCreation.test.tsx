@@ -14,6 +14,7 @@ import { AppI18nProvider, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
@@ -24,7 +25,6 @@ import {
   type InMemoryHost,
 } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
-import { testVariableId } from '../../testing/testId.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
 
 const FIXTURE: Record<string, unknown> = allInterfaces;

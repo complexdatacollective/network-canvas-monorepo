@@ -10,11 +10,11 @@ import type { VariablePickerGroup } from './VariablePickerList.tsx';
 
 /**
  * The headings of the groups in an attribute list, in one place, so that the
- * Insert attribute menu in text, the field picker of a form and the rule
+ * Insert attribute menu in text, the settings of a form's field and the rule
  * pickers name each group in the same words.
  *
  * A list of the attributes of an entity heads them with the entity
- * (`entityHeading`: Participant, Node, Edge, First node…) and then
+ * (`entityHeading`: Ego, Node, Edge, First node…) and then
  * "Attributes" (`entityGroupMessages`), as the Insert attribute menu does
  * for each entity in context. Rule pickers inside a form put the answers on
  * the form first.
@@ -26,31 +26,31 @@ export const attributeGroupMessages = defineMessages({
     description:
       'Heading of a group in an attribute list inside a form, above the attributes collected by the fields of that form. A rule that uses one of them reads the answer while the participant fills in the form.',
   },
-  earlierAnswers: {
-    id: 'protocolBuilder.attributeGroups.earlierAnswers',
-    defaultMessage: 'Answers from earlier stages',
+  otherAttributes: {
+    id: 'protocolBuilder.attributeGroups.otherAttributes',
+    defaultMessage: 'Other attributes',
     description:
-      'Heading of a group in an attribute list inside a form, above the attributes whose values were recorded before this form.',
-  },
-  dynamic: {
-    id: 'protocolBuilder.attributeGroups.dynamic',
-    defaultMessage: 'Dynamic attributes',
-    description:
-      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s Label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading of a group in an attribute list inside a form, below the group “Answers on this form”. It contains the attributes whose values were recorded before this form, and the dynamic attributes. A dynamic attribute is a value that the codebook defines and that is worked out during the interview from other values.',
   },
 });
 
 /**
  * The headings of the Insert attribute menu of researcher text: one for each
- * entity in context, above that entity's groups, then the groups of an
- * entity, then the groups that belong to no entity.
+ * entity in context and one for the interview, above the groups of each, then
+ * the groups themselves.
  */
 export const entityGroupMessages = defineMessages({
-  contextual: {
-    id: 'protocolBuilder.entityGroups.contextual',
-    defaultMessage: 'Contextual attributes',
+  thisWording: {
+    id: 'protocolBuilder.entityGroups.thisWording',
+    defaultMessage: 'This wording',
     description:
-      'Heading in the list of what can be inserted into built-in wording, above the values that Network Canvas supplies where that wording is shown, such as the name of the stage’s node type or the minimum number of nodes.',
+      'First heading in the list of what can be inserted into built-in wording, beside headings such as “Node” and “Interview”. It is above the attributes that only this wording can use, whose values Network Canvas supplies where the wording is shown, such as the name of the stage’s node type or the minimum number of nodes. Built-in wording is text that Network Canvas supplies, such as the text of a button.',
+  },
+  allNodeTypes: {
+    id: 'protocolBuilder.entityGroups.allNodeTypes',
+    defaultMessage: 'All node types',
+    description:
+      'First heading in the “Sort by” list of a sort rule, beside headings that name one node type, such as “Person”. It is above the attributes that nodes of every type have, such as Node number.',
   },
   node: {
     id: 'protocolBuilder.entityGroups.node',
@@ -84,27 +84,27 @@ export const entityGroupMessages = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.entityGroups.participant',
-    defaultMessage: 'Participant',
+    defaultMessage: 'Ego',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the participant (the person being interviewed).',
+      'Heading in the list of what can be inserted into text, above the attributes, dynamic attributes and functions of the ego, which is the term of social network analysis for the person being interviewed.',
   },
   attributes: {
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and that is recorded during the interview.',
+      'Heading in the lists of what can be inserted into text and of what a rule can compare, and in the “Sort by” list of a sort rule, above the attributes of one node, edge, the participant or the interview: first those that are recorded during the interview, then the dynamic attributes, then the contextual attributes. A dynamic attribute is worked out during the interview from other values. A contextual attribute is a value that Network Canvas supplies, such as the interview ID or the node number.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and, under the heading “Interview”, above the functions that are about no one in particular, such as Number of nodes. Also a heading in the list of what the cases of a conditional section in a form can depend on, above functions such as Number of nodes, and in the “Sort by” list of a sort rule, above functions such as Number of edges. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the facts about the interview itself that can be shown in text, such as the interview ID and the protocol name.',
+      'Heading in the list of what can be inserted into text, above the groups of what is about the interview itself and no one in particular: its attributes, such as the interview ID, the protocol name and today’s date, its dynamic attributes, and functions such as Number of nodes.',
   },
 });
 
@@ -133,8 +133,8 @@ export const nodeTypeColor = (
 
 /**
  * The heading of the entity of `role` in every attribute list that groups by
- * entity (the Insert attribute menu, the field picker of a form), so that
- * each list names the entity in the same words: Participant, Node, Edge,
+ * entity (the Insert attribute menu, the settings of a form's field), so that
+ * each list names the entity in the same words: Ego, Node, Edge,
  * First node… `color` is its node type's colour, drawn beside it.
  */
 export const entityHeading = (
@@ -145,4 +145,23 @@ export const entityHeading = (
   id: role,
   label: intl.formatMessage(ENTITY_HEADINGS[role]),
   ...(color !== undefined && { color }),
+});
+
+/** The heading of the attributes that only one built-in wording can use. */
+export const wordingHeading = (
+  intl: IntlShape,
+): NonNullable<VariablePickerGroup['entity']> => ({
+  id: 'wording',
+  label: intl.formatMessage(entityGroupMessages.thisWording),
+});
+
+/**
+ * The heading of what is about the interview and no entity in it, in the same
+ * lists. It has the same groups as an entity.
+ */
+export const interviewHeading = (
+  intl: IntlShape,
+): NonNullable<VariablePickerGroup['entity']> => ({
+  id: 'interview',
+  label: intl.formatMessage(entityGroupMessages.interview),
 });

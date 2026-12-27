@@ -1,8 +1,10 @@
 import { Schema } from 'effect';
 
+import { OperationRefusalSchema } from './editingSchemas.ts';
 import {
   PresenceSchema,
   ProtocolIdSchema,
+  ReadOnlyReasonSchema,
   ResourceGatewayFailureSchema,
   SectionHolderSchema,
   SectionIdSchema,
@@ -117,6 +119,25 @@ export class ReferencesRemain extends Schema.TaggedError<ReferencesRemain>()(
 ) {
   override get message(): string {
     return 'the change would leave references this host cannot remove';
+  }
+}
+
+/** The protocol does not allow the operation, so nothing was written. */
+export class OperationRefused extends Schema.TaggedError<OperationRefused>()(
+  'OperationRefused',
+  { refusal: OperationRefusalSchema },
+) {
+  override get message(): string {
+    return 'the protocol does not allow this operation';
+  }
+}
+
+/** The caller can read the protocol but not change it. */
+export class NotEditing extends Schema.TaggedError<NotEditing>()('NotEditing', {
+  reason: ReadOnlyReasonSchema,
+}) {
+  override get message(): string {
+    return 'the caller is not editing this protocol';
   }
 }
 

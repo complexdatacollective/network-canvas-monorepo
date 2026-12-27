@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 
+import type { StageType } from '@codaco/protocol-validation';
 import { documentationUrl } from '~/lib/siteUrls';
 
 import type { AccentColor } from './summerUpdateColors';
@@ -33,20 +34,12 @@ export type InterfaceMotif =
   | 'advanced-export-filtering'
   | 'secure-data-api';
 
-type ScreenshotType =
-  | 'Geospatial'
-  | 'Anonymisation'
-  | 'OneToManyDyadCensus'
-  | 'FamilyPedigree'
-  | 'NarrativePedigree'
-  | 'NetworkComposer';
-
 type FeatureDefinition = {
   id: string;
   group: FeatureGroup;
   href: string;
   motif: InterfaceMotif;
-  screenshotType?: ScreenshotType;
+  illustrationType?: StageType;
 };
 
 const featureDefinitions = [
@@ -55,42 +48,42 @@ const featureDefinitions = [
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/geospatial`,
     motif: 'geospatial',
-    screenshotType: 'Geospatial',
+    illustrationType: 'Geospatial',
   },
   {
     id: 'anonymisation',
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/anonymisation`,
     motif: 'anonymisation',
-    screenshotType: 'Anonymisation',
+    illustrationType: 'Anonymisation',
   },
   {
     id: 'oneToMany',
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/one-to-many-dyad-census`,
     motif: 'one-to-many',
-    screenshotType: 'OneToManyDyadCensus',
+    illustrationType: 'OneToManyDyadCensus',
   },
   {
     id: 'familyPedigree',
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/family-pedigree`,
     motif: 'family-pedigree',
-    screenshotType: 'FamilyPedigree',
+    illustrationType: 'FamilyPedigree',
   },
   {
     id: 'narrativePedigree',
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/narrative-pedigree`,
     motif: 'narrative-pedigree',
-    screenshotType: 'NarrativePedigree',
+    illustrationType: 'NarrativePedigree',
   },
   {
     id: 'networkComposer',
     group: 'interfaces',
     href: `${documentationRoot}/design-protocols/interface-documentation/network-composer`,
     motif: 'network-composer',
-    screenshotType: 'NetworkComposer',
+    illustrationType: 'NetworkComposer',
   },
   {
     id: 'validation',

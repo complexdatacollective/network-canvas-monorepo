@@ -550,7 +550,7 @@ function makeUserColumns(
           >
             <span>{row.original.username}</span>
             {isCurrentUser && (
-              <span className="text-sm text-current/50">
+              <span className="text-sm text-current/70">
                 {intl.formatMessage(messages.you)}
               </span>
             )}
@@ -1021,7 +1021,6 @@ export default function UserManagement({
                 onClick={() => setIsChangingPassword(true)}
                 size="sm"
                 className="tablet-landscape:w-auto w-full"
-                color="primary"
               >
                 {intl.formatMessage(messages.changePassword)}
               </Button>
@@ -1113,7 +1112,6 @@ export default function UserManagement({
           <Button
             onClick={() => setIsCreating(true)}
             size="sm"
-            color="primary"
             icon={<Plus />}
             className="shrink-0"
           >
@@ -1129,6 +1127,7 @@ export default function UserManagement({
           floatingBar={
             <DataTableFloatingBar table={table}>
               <Button
+                size="sm"
                 onClick={() =>
                   handleDeleteSelected(
                     table.getSelectedRowModel().rows.map((r) => r.original),
@@ -1448,7 +1447,7 @@ export default function UserManagement({
             </FormWithoutProvider>
           ) : (
             <div className="flex flex-col items-center gap-4 py-4">
-              <Paragraph className="text-center">
+              <Paragraph margin="none" className="text-center">
                 {intl.formatMessage(messages.verifyYourIdentityWithAPasskeyTo)}
               </Paragraph>
               {switchToPasswordReauthError && (

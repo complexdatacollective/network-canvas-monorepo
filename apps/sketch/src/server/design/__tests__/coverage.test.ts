@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { isDefaultNodeLabel } from '@codaco/protocol-validation';
+import {
+  defaultNodeLabel,
+  englishNodeLabelWording,
+} from '@codaco/protocol-validation';
 
 import { coverageDesign } from '../__fixtures__/cases.ts';
 import { buildProtocol, preflight } from '../build.ts';
@@ -54,12 +57,14 @@ describe('the coverage design', () => {
     expect(result.protocol).toEqual(readJsonFixture('coverage.protocol.json'));
   });
 
-  it('gives every node type the default Label', async () => {
+  it('gives every node type the starting Label', async () => {
     const { protocol } = await preflight(design, { now: NOW });
     const nodeTypes = Object.values(protocol.codebook.node ?? {});
     expect(nodeTypes).not.toHaveLength(0);
     for (const nodeType of nodeTypes) {
-      expect(isDefaultNodeLabel(nodeType), nodeType.name).toBe(true);
+      expect(nodeType, nodeType.name).toMatchObject(
+        defaultNodeLabel(englishNodeLabelWording()),
+      );
     }
   });
 

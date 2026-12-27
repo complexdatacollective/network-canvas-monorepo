@@ -142,8 +142,8 @@ function renderInShell(
 }
 
 const SORT_PROPERTIES: PropertyField[] = [
-  { fieldName: 'property', control: 'input', label: 'Property' },
-  { fieldName: 'direction', control: 'input', label: 'Direction' },
+  { fieldName: 'property', control: 'localizedInput', label: 'Property' },
+  { fieldName: 'direction', control: 'localizedInput', label: 'Direction' },
 ];
 
 const SORT_VALIDATION = makeMultiSelectValidation(SORT_PROPERTIES);
@@ -233,8 +233,8 @@ describe('a row removal confirm', () => {
     const { user, draft } = renderInShell(
       {
         sortOrder: [
-          { property: 'name', direction: 'asc' },
-          { property: 'age', direction: 'desc' },
+          { property: { 'en-US': 'name' }, direction: { 'en-US': 'asc' } },
+          { property: { 'en-US': 'age' }, direction: { 'en-US': 'desc' } },
         ],
       },
       <Field

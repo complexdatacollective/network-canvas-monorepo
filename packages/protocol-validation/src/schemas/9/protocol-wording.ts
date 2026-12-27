@@ -2,6 +2,7 @@ import type {
   LocaleTag,
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
+import { DEFAULT_NODE_LABEL_WORDING } from './default-node-label.ts';
 import { INTERFACE_TEXT_ENTRIES, interfaceTextWith } from './interface-text.ts';
 import type { LocalizedString } from './localized-string.ts';
 import type { FamilyPedigreeWording } from './stages/family-pedigree.ts';
@@ -236,11 +237,18 @@ export type SuppliedTextSite = SuppliedText &
   Readonly<
     | { kind: 'interfaceText'; group: string; key: string }
     | { kind: 'stageSetting'; stageType: string; path: readonly string[] }
+    /**
+     * The Label that a new node type starts with, which authoring tools copy
+     * into each node type in the protocol's languages
+     * (`defaultNodeLabelWording`).
+     */
+    | { kind: 'nodeLabel' }
   >;
 
 /**
  * Every text Network Canvas words for this schema version: each interface
- * text and each stage setting, with the interview message that words it and
+ * text, each stage setting and the Label that a new node type starts with,
+ * with the interview message that words it and
  * the regional variants it is also worded in. The set is closed, and so is
  * the list of languages (`SUPPLIED_LANGUAGES`). What the interview's
  * catalogues are held to: every text has words in every supplied language and
@@ -268,4 +276,5 @@ export const SUPPLIED_TEXTS: readonly SuppliedTextSite[] = [
       ...(variants !== undefined && { variants }),
     }),
   ),
+  { kind: 'nodeLabel', wording: DEFAULT_NODE_LABEL_WORDING.id },
 ];

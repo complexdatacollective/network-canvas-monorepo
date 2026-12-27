@@ -136,6 +136,7 @@ export default function TwoFactorVerify({
       )}
       {allowRecoveryCodes && (
         <Button
+          size="sm"
           type="button"
           onClick={() => setUseRecovery((prev) => !prev)}
           variant="link"

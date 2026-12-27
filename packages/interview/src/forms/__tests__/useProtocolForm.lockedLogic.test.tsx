@@ -176,7 +176,7 @@ const stageWith = (form: ReturnType<typeof formOf<FormField>>) =>
   ({
     id: 'stage',
     type: 'NameGenerator',
-    label: { en: 'People' },
+    label: 'People',
     subject: { entity: 'node', types: [NODE_TYPE] },
     form,
     prompts: [{ id: 'prompt', text: { en: 'Who?' } }],

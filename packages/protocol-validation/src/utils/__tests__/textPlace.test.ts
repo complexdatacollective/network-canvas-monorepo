@@ -30,18 +30,26 @@ describe('textPlaceOf', () => {
     });
   });
 
-  it('reads a node type’s Label and the text of each codebook entity type’s dynamic attributes as text of the type', () => {
+  it('reads a node type’s label as text of the type, and the label of a dynamic attribute’s option as text without an owner', () => {
     const PERSON_TYPE = ['codebook', 'node', 'person'] as const;
     const KNOWS_TYPE = ['codebook', 'edge', 'knows'] as const;
     const EGO = ['codebook', 'ego'] as const;
+    const INTERVIEW = ['codebook', 'interview'] as const;
     expect(textPlaceOf([...PERSON_TYPE, 'label'])).toEqual({
       kind: 'text',
       owner: PERSON_TYPE,
     });
-    for (const owner of [PERSON_TYPE, KNOWS_TYPE, EGO]) {
+    for (const owner of [PERSON_TYPE, KNOWS_TYPE, EGO, INTERVIEW]) {
       expect(
-        textPlaceOf([...owner, 'dynamicAttributes', 'id-1', 'text']),
-      ).toEqual({ kind: 'text', owner });
+        textPlaceOf([
+          ...owner,
+          'dynamicAttributes',
+          'id-1',
+          'options',
+          0,
+          'label',
+        ]),
+      ).toEqual({ kind: 'text', owner: undefined });
     }
     expect(textPlaceOf([...PERSON_TYPE, 'variables', 'v', 'name']).kind).toBe(
       'text',
@@ -49,7 +57,7 @@ describe('textPlaceOf', () => {
   });
 
   it('reads any other text as text, with its owner where it has one', () => {
-    expect(textPlaceOf([...STAGE, 'label'])).toEqual({
+    expect(textPlaceOf([...STAGE, 'content'])).toEqual({
       kind: 'text',
       owner: STAGE,
     });
@@ -58,7 +66,7 @@ describe('textPlaceOf', () => {
     for (const path of [
       [...FORM, 'fields', 1, 'variable'],
       [...STAGE, 'fields', 1, 'prompt'],
-      [...STAGE, 'content'],
+      [...STAGE, 'panelTitle'],
     ]) {
       expect(textPlaceOf(path).kind).toBe('text');
     }
@@ -88,16 +96,21 @@ describe('the place of a localized string', () => {
       stages: [
         {
           type: 'EgoForm',
-          label: { en: 'About you' },
+          label: 'About you',
           form: formOf([{ id: 'f1', variable: 'v1', prompt: { en: 'Name?' } }]),
+        },
+        {
+          type: 'Information',
+          label: 'Welcome',
+          content: { en: 'Hello' },
         },
       ],
     });
     expect(hits.map(({ path, place }) => [path.join('.'), place.kind])).toEqual(
       expect.arrayContaining([
-        ['stages.0.label', 'text'],
         ['stages.0.form.content', 'formContent'],
         ['stages.0.form.fields.0.prompt', 'formFieldText'],
+        ['stages.1.content', 'text'],
       ]),
     );
   });

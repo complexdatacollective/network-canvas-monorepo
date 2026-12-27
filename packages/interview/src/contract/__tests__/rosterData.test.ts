@@ -101,7 +101,7 @@ function rosterStage(
 ): Stage {
   return {
     id: testId(id),
-    label: { en: 'Roster' },
+    label: 'Roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
     panelTitle: { en: 'Available to add' },
@@ -119,7 +119,7 @@ function nameGeneratorStage(
 ): Stage {
   return {
     id: testId(id),
-    label: { en: 'Name Generator' },
+    label: 'Name Generator',
     type: 'NameGenerator',
     form: { title: { en: 'Add people' }, ...formOf([nameField]) },
     subject: { entity: 'node', types: [subjectType] },
@@ -1415,7 +1415,7 @@ describe('collectRosterExternalData', () => {
         rosterStage('as-person-b', 'roster'),
         {
           id: testId('as-place'),
-          label: { en: 'Roster' },
+          label: 'Roster',
           type: 'NameGeneratorRoster',
           allAddedNotice: {
             en: 'There is nothing left to add from this list.',
@@ -1801,7 +1801,7 @@ describe('collectRosterExternalData', () => {
       stages: [
         {
           id: testId('info'),
-          label: { en: 'Info' },
+          label: 'Info',
           type: 'Information',
           content: { en: '# Info' },
         },

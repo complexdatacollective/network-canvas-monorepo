@@ -1,5 +1,5 @@
-import { Check, Eye, Loader2, Settings, X } from 'lucide-react';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import { Check, Loader2, X } from 'lucide-react';
+import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
@@ -7,36 +7,35 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
+import HistoryToolbarGroup from '@codaco/fresco-ui/HistoryToolbarGroup';
 import {
   defineToolbarChild,
   ToolbarButton,
-  ToolbarGroup,
-  ToolbarIconButton,
-  ToolbarPopover,
-  ToolbarSeparator,
   type ToolbarButtonProps,
+  ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
+import { useEditorHost } from '@codaco/protocol-builder/host/EditorHostProvider';
+import type { PreviewStart } from '@codaco/protocol-builder/preview/previewStart';
+import PreviewToolbarGroup from '@codaco/protocol-builder/preview/PreviewToolbarGroup';
 import type {
   StageElsewhereStore,
+  StageHistoryStore,
   StageProblemsStore,
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
+import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
+import { useStageUndoRedo } from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
-import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
-import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { useStageDraft } from '~/protocolBuilder/editorDrafts';
 import { getProtocolName } from '~/selectors/protocol';
 
 import { useActionToolbar } from './ActionToolbar';
 import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
 import NavShell from './NavShell';
+
 const chromeMessages = defineMessages({
   untitledProtocol: {
     id: 'architect.chrome.projectNav.stageEditorNav.untitledProtocol',
@@ -50,20 +49,14 @@ const messages = defineMessages({
     id: 'architect.projectNav.stageEditorNav.finishedEditing',
     defaultMessage: 'Finished Editing',
     description:
-      'Button in the stage editor toolbar that saves the stage and returns to the timeline. Finished is the past tense: the researcher has finished editing.',
-  },
-  preview: {
-    id: 'architect.projectNav.stageEditorNav.preview',
-    defaultMessage: 'Preview',
-    description:
-      'Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here.',
+      'Button in the stage editor toolbar that saves the stage and returns to the Stages page. Finished is the past tense: the researcher has finished editing.',
   },
   previewNeedsFixes: {
-    id: 'architect.projectNav.stageEditorNav.previewNeedsFixes',
+    id: 'architect.projectNav.stageEditorNav.fixIssuesBeforePreview',
     defaultMessage:
-      'Fix the problems listed under Issues before you preview this stage.',
+      'Fix the issues listed in the toolbar before you preview this stage.',
     description:
-      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems.',
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. The issues are listed by the button at the end of the same toolbar, whose label is their number, such as “2 issues”.',
   },
   previewNeedsFinishing: {
     id: 'architect.projectNav.stageEditorNav.previewNeedsFinishing',
@@ -84,16 +77,7 @@ const messages = defineMessages({
     description:
       'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because parts of the protocol other than this stage have problems that were there before the stage was opened. Architect refuses changes that leave a protocol with problems, so this appears only for a protocol that was stored with problems. A stage is one step of an interview.',
   },
-  previewSettings: {
-    id: 'architect.projectNav.stageEditorNav.previewSettings',
-    defaultMessage: 'Preview settings',
-    description:
-      'Accessible name of the icon button next to the Preview button that opens the preview settings; read only by screen readers.',
-  },
 });
-
-const previewButtonClassName =
-  'bg-slate-blue! text-white! ui-enabled:hover:bg-slate-blue! ui-enabled:hover:text-white!';
 
 type StageEditorNavProps = {
   stageName: string;
@@ -154,8 +138,8 @@ const FinishedEditingControl = defineToolbarChild(
         type="submit"
         variant="default"
         color="primary"
+        collapsible="last"
         icon={isSubmitting ? <Loader2 className="animate-spin" /> : <Check />}
-        className="bg-sea-green rounded-full text-white"
         disabled={!canCommit || isSubmitting}
         aria-busy={isSubmitting}
         onClick={openIssues}
@@ -166,59 +150,11 @@ const FinishedEditingControl = defineToolbarChild(
   },
 );
 
-type PreviewControlProps = {
-  label: string;
-  isOpening: boolean;
-  /**
-   * Why the stage cannot be previewed now, or undefined while it can. Shown
-   * as the button's tooltip, and read as its description, so that a keyboard
-   * or screen-reader user who reaches the unavailable button hears it too.
-   */
-  unavailableReason: string | undefined;
-  onPreview: () => void;
-  ref?: ToolbarButtonProps['ref'];
-};
-
-/**
- * The Preview button. While the stage cannot be previewed it stays in the
- * toolbar's focus order (`aria-disabled`), and says why.
- */
-const PreviewControl = defineToolbarChild(function PreviewControl({
-  label,
-  isOpening,
-  unavailableReason,
-  onPreview,
-  ref,
-}: PreviewControlProps) {
-  const reasonId = useId();
-  const button = (
-    <ToolbarButton
-      ref={ref}
-      className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
-      // The walkthrough's Preview step points at this button.
-      data-walkthrough-control="preview"
-      disabled={isOpening || unavailableReason !== undefined}
-      aria-describedby={unavailableReason === undefined ? undefined : reasonId}
-      icon={isOpening ? <Loader2 className="animate-spin" /> : <Eye />}
-      onClick={onPreview}
-    >
-      {label}
-      {/* The description only: a hidden element is left out of the name. */}
-      {unavailableReason !== undefined && (
-        <span hidden id={reasonId}>
-          {unavailableReason}
-        </span>
-      )}
-    </ToolbarButton>
-  );
-  if (unavailableReason === undefined) return button;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={button} />
-      <TooltipContent>{unavailableReason}</TooltipContent>
-    </Tooltip>
-  );
-});
+const cancelButton = (label: string, onCancel: () => void) => (
+  <ToolbarButton key="cancel" icon={<X />} collapsible onClick={onCancel}>
+    {label}
+  </ToolbarButton>
+);
 
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
@@ -231,22 +167,20 @@ export type StageEditorToolbarProps = Readonly<{
   sections: StageSectionsStore;
   /** The problems the draft causes elsewhere, which the issues panel lists. */
   elsewhere?: StageElsewhereStore;
+  /** The changes made since the stage was opened, for Undo and Redo. */
+  history: StageHistoryStore;
   onCancel: () => void;
   onPreview: () => void;
-  previewLabel: string;
-  previewOptionsContent?: ReactNode;
   /** Why the stage cannot be previewed now, or undefined while it can. */
   previewBlock: PreviewBlock | undefined;
+  /** What the last check would preview, or undefined when it would not. */
+  previewStart: PreviewStart | undefined;
   isOpeningPreview: boolean;
-  /**
-   * The walkthrough's control, if the stage has one: its own group, between
-   * the editing actions and the preview.
-   */
-  walkthrough?: ReactNode;
 }>;
 
 /**
- * The stage editor's actions, published to the protocol toolbar.
+ * The stage editor's actions and its ways out, published to the toolbars along
+ * the foot of the window.
  *
  * Rendered inside the editor's action slot, which is inside the stage form: the
  * save control is a `<button form={formId} type="submit">` and the issues
@@ -259,13 +193,12 @@ export const StageEditorToolbar = ({
   problems,
   sections,
   elsewhere,
+  history,
   onCancel,
   onPreview,
-  previewLabel,
-  previewOptionsContent,
   previewBlock,
+  previewStart,
   isOpeningPreview,
-  walkthrough,
 }: StageEditorToolbarProps) => {
   const intl = useAppIntl();
   const {
@@ -298,9 +231,8 @@ export const StageEditorToolbar = ({
     return undefined;
   })();
   const [location] = useLocation();
-  const [previewOptionsOpen, setPreviewOptionsOpen] = useState(false);
   const isSubmitting = useFormStore((state) => state.isSubmitting);
-  const hasUnsavedChanges = useStageDraft((beacon) => beacon.dirty);
+  const hasUnsavedChanges = useStageDraft((draft) => draft.dirty);
   // A new stage is always something to save — saving it is what adds it —
   // even while it holds nothing the researcher would lose by cancelling.
   const isNewStage = useStageEditorForm().creation !== undefined;
@@ -319,77 +251,61 @@ export const StageEditorToolbar = ({
     accessMode === 'editable' ? 'authoring' : 'locked',
   );
 
+  const { preview } = useEditorHost();
+  const isChecking = previewBlock?.reason === 'checking';
+
+  const { canUndo, canRedo, undo, redo } = useStageUndoRedo(history);
+  const showHistoryActions = canUndo || canRedo;
+
   const toolbarProps = useMemo(
     () => ({
-      'aria-label': 'Stage editor actions',
-      'children': [
+      actions: [
+        <PreviewToolbarGroup
+          key="preview"
+          preview={preview}
+          start={previewStart}
+          isOpening={isOpeningPreview}
+          unavailableReason={previewUnavailable}
+          isChecking={isChecking}
+          onPreview={onPreview}
+        />,
         reviewControl,
-        reviewControl ? <ToolbarSeparator key="review-separator" /> : null,
-        issuesControl,
-        issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
-        <ToolbarGroup key="stage-editing" aria-label={'Editing actions'}>
-          <ToolbarButton icon={<X />} collapsible onClick={onCancel}>
-            {intl.formatMessage(commonMessages.cancel)}
-          </ToolbarButton>
-          {hasUnsavedChanges || isNewStage ? (
-            <FinishedEditingControl
-              key="finished-editing"
-              formId={formId}
-              openIssues={openIssues}
-              isSubmitting={isSubmitting}
-              canCommit={canCommit}
-            />
-          ) : null}
-        </ToolbarGroup>,
-        walkthrough ? <ToolbarSeparator key="walkthrough-separator" /> : null,
-        walkthrough ? (
-          <ToolbarGroup key="walkthrough" aria-label={'Walkthrough'}>
-            {walkthrough}
-          </ToolbarGroup>
-        ) : null,
-        <ToolbarSeparator key="stage-preview-separator" />,
-        <ToolbarGroup
-          key="stage-preview"
-          aria-label={'Preview actions'}
-          className="gap-[0.16em]"
-        >
-          <PreviewControl
-            key="preview"
-            isOpening={isOpeningPreview}
-            label={
-              isOpeningPreview
-                ? previewLabel
-                : intl.formatMessage(messages.preview)
-            }
-            // Why the stage cannot be previewed, which the researcher has to
-            // be told: the button gives no other sign of it.
-            unavailableReason={
-              isOpeningPreview ? undefined : previewUnavailable
-            }
-            onPreview={onPreview}
+      ],
+      issues: issuesControl,
+      // Undo and Redo as the pages of the protocol have them, under the same
+      // keys, so that they stay where they are when both pages show them.
+      navigation: [
+        showHistoryActions ? (
+          <HistoryToolbarGroup
+            key="history"
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={undo}
+            onRedo={redo}
           />
-          <ToolbarPopover
-            open={previewOptionsOpen}
-            onOpenChange={setPreviewOptionsOpen}
-            contentProps={{ side: 'top', align: 'end' }}
-            trigger={
-              <ToolbarIconButton
-                aria-label={intl.formatMessage(messages.previewSettings)}
-                className={`${previewButtonClassName} relative rounded-s-none! focus-visible:z-10 [&>.lucide]:-translate-x-0.5 rtl:[&>.lucide]:translate-x-0.5`}
-                disabled={!previewOptionsContent}
-                icon={<Settings />}
-              />
-            }
-          >
-            {previewOptionsContent}
-          </ToolbarPopover>
-        </ToolbarGroup>,
+        ) : null,
+        showHistoryActions ? (
+          <ToolbarSeparator key="history-separator" />
+        ) : null,
+        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
+        hasUnsavedChanges || isNewStage ? (
+          <FinishedEditingControl
+            key="finished-editing"
+            formId={formId}
+            openIssues={openIssues}
+            isSubmitting={isSubmitting}
+            canCommit={canCommit}
+          />
+        ) : null,
       ],
     }),
     [
       canCommit,
+      canRedo,
+      canUndo,
       formId,
       hasUnsavedChanges,
+      isChecking,
       isNewStage,
       isOpeningPreview,
       isSubmitting,
@@ -397,14 +313,60 @@ export const StageEditorToolbar = ({
       onCancel,
       onPreview,
       openIssues,
-      previewLabel,
-      reviewControl,
-      previewOptionsContent,
-      previewOptionsOpen,
+      preview,
+      previewStart,
       previewUnavailable,
-      walkthrough,
+      redo,
+      reviewControl,
+      showHistoryActions,
+      undo,
       intl,
     ],
+  );
+
+  useActionToolbar(toolbarProps);
+
+  return null;
+};
+
+const NO_PREVIEW = () => undefined;
+
+/**
+ * The stage editor's toolbars while the editor reads its stage, before
+ * `StageEditorToolbar` can say anything about it: the controls that every
+ * stage has. They keep Preview and the navigation toolbar in place as the
+ * researcher goes from the Stages page to a stage.
+ */
+export const StageEditorOpeningToolbar = ({
+  onCancel,
+}: Readonly<{ onCancel: () => void }>) => {
+  const intl = useAppIntl();
+  const [location] = useLocation();
+  const accessMode = useProtocolAccessMode();
+  const reviewControl = useReviewProtocolToolbarAction(
+    location,
+    accessMode === 'editable' ? 'authoring' : 'locked',
+  );
+  const { preview } = useEditorHost();
+  const toolbarProps = useMemo(
+    () => ({
+      actions: [
+        <PreviewToolbarGroup
+          key="preview"
+          preview={preview}
+          start={undefined}
+          isOpening={false}
+          unavailableReason={intl.formatMessage(messages.previewChecking)}
+          isChecking
+          onPreview={NO_PREVIEW}
+        />,
+        reviewControl,
+      ],
+      navigation: [
+        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
+      ],
+    }),
+    [intl, onCancel, preview, reviewControl],
   );
 
   useActionToolbar(toolbarProps);

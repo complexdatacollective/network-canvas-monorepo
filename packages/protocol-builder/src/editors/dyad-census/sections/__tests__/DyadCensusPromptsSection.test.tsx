@@ -1,13 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
+
+import { chooseSelectOption } from '../../../../testing/chooseSelectOption.ts';
 import {
   fixtureStageId,
   fixtureTypeId,
   loadFixtureStage,
 } from '../../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../../testing/testId.ts';
 import { writeInto } from '../../../__tests__/writeInto.ts';
 import DyadCensusPromptsSection from '../DyadCensusPromptsSection.tsx';
 
@@ -111,7 +113,7 @@ describe('the questions a dyad census asks about a pair', () => {
         id: testId('DyadCensus-stage'),
         type: 'DyadCensus',
         fields: {
-          label: { 'en-US': 'Dyad Census' },
+          label: 'Dyad Census',
           prompts: [
             {
               id: testId('prompt-a'),
@@ -331,7 +333,7 @@ const twoTypeStage = (
     id: testId('two-type-dyad-census'),
     type: 'DyadCensus' as const,
     fields: {
-      label: { 'en-US': 'People and family' },
+      label: 'People and family',
       prompts: [
         {
           id: testId('two-type-dyad-census-prompt'),
@@ -372,7 +374,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes. Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.',
+        'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes. Write a yes-or-no question about the two nodes. To show the labels of the two nodes in the question, open the Insert menu and choose Attribute, then “First node: label” or “Second node: label”.',
       ),
     ).toBeInTheDocument();
   });
@@ -440,13 +442,15 @@ describe('the pairs that a dyad census prompt asks about', () => {
     await harness.user.click(
       editor.getByRole('button', { name: 'Add connection' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'Between' }),
-      FAMILY_MEMBER,
+      'family member',
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       editor.getByRole('combobox', { name: 'and' }),
-      FAMILY_MEMBER,
+      'family member',
     );
     await harness.user.click(
       editor.getByRole('button', { name: 'Save entity' }),
@@ -509,7 +513,7 @@ describe('the node types of a dyad census prompt', () => {
     ...twoTypeStage(KNOWS),
     stage: {
       ...twoTypeStage(KNOWS).stage,
-      fields: { label: { 'en-US': 'Dyad Census' }, prompts: [] },
+      fields: { label: 'Dyad Census', prompts: [] },
     },
   });
 

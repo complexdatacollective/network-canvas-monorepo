@@ -11,6 +11,7 @@ import {
   parseSectionId,
   sectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
@@ -72,11 +73,11 @@ function NodeTypeCreator() {
           // Only the entity KIND is settled while creating: the host mints the
           // type id with the section.
           subject={{ entity: 'node', type: 'pending' }}
-          initialDraft={{
+          initialDraft={withDefaultNodeLabel({
             color: 'node-color-seq-1',
             icon: 'add-a-person',
             shape: { default: 'circle' },
-          }}
+          })}
           existingEntityNames={nodeTypes.map((type) => type.name)}
           onSubmit={(document) => createEntity('node', document)}
           onApplied={() => setCreating(false)}

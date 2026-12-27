@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { testVariableId } from '../../../testing/testId.ts';
+import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
+
 import {
   fitPresetsToNodeTypes,
   fitPromptsToNodeTypes,
@@ -135,7 +136,7 @@ describe('fitting prompts to the node types a stage shows', () => {
   const [A, B, C] = ['type-a', 'type-b', 'type-c'];
   const byType = (order: readonly string[]) => ({
     id: 'rule-type',
-    property: '@type',
+    contextual: 'nodeType',
     order,
   });
   const byAttribute = (type: string) => ({
@@ -178,6 +179,21 @@ describe('fitting prompts to the node types a stage shows', () => {
         [A],
       ),
     ).toEqual([{ id: 'prompt-1', sortOrder: [byAttribute(A)] }]);
+  });
+
+  it('keeps a rule by a function, which names no node type', () => {
+    const byFunction = {
+      id: 'rule-function',
+      function: 'existing-order',
+      direction: 'desc',
+    };
+    expect(
+      fitPromptsToNodeTypes(
+        [{ id: 'prompt-1', sortOrder: [byAttribute(B), byFunction] }],
+        [B],
+        [A],
+      ),
+    ).toEqual([{ id: 'prompt-1', sortOrder: [byFunction] }]);
   });
 
   it('removes a list that is left empty', () => {

@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
@@ -18,6 +19,7 @@ import {
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { stageFieldsOf } from '../../stageDocument.ts';
+import { chooseFromInsertMenu } from '../../testing/insertMenu.ts';
 import {
   loadFixtureStage,
   fixtureStageId,
@@ -25,7 +27,6 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
-import { testId } from '../../testing/testId.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
@@ -43,9 +44,10 @@ const FIRST_CONTACT_FREQ = dynamicValueNameFor({
 /** A use of a function, the first node's number, and text that shows it. */
 const NUMBER = testId('function/number');
 const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
-const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
 
-/** The name of the list that the toolbar's Attribute button opens. */
+const USES_NUMBER = `Are these {${NUMBER_NAME}} people friends?`;
+
+/** The name of the list that Attribute in the Insert menu opens. */
 const ATTRIBUTE_MENU = 'Insert an attribute';
 
 const openCensus = () => {
@@ -84,7 +86,11 @@ const openAttributeMenu = async (
   harness: Harness,
   dialog: ReturnType<typeof within>,
 ) => {
-  await harness.user.click(dialog.getByRole('button', { name: 'Attribute' }));
+  await chooseFromInsertMenu(
+    harness.user,
+    /^Attribute/,
+    dialog.getByRole('textbox', { name: /^Prompt text/ }),
+  );
   return within(await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }));
 };
 
@@ -145,7 +151,7 @@ describe('values inserted in a row dialog', () => {
     // Put in before the text was clicked: at its end.
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({
-        text: { 'en-US': 'Who do you know?{now}' },
+        text: { 'en-US': `Who do you know?{today}` },
       }),
     ]);
   });
@@ -168,7 +174,7 @@ describe('conditions and functions edited in a row dialog', () => {
       [CONDITION]: { about: 'dyadTarget', rules: RULES },
       [ADDED_CONDITION]: { about: 'dyadSource', rules: RULES },
     },
-    functions: { [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' } },
+    functions: { [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' } },
   };
 
   /**
@@ -266,7 +272,7 @@ describe('a deleted row', () => {
         fields: {
           ...fields,
           functions: {
-            [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+            [NUMBER]: { function: 'numberOfEdges', about: 'dyadSource' },
           },
           prompts: [
             {
@@ -331,10 +337,12 @@ describe('a yes-or-no value without labels for its answers', () => {
 
     const asItself = menu.getByRole('option', { name: /^First node: flagged/ });
     expect(asItself).toHaveAttribute('aria-disabled', 'true');
-    expect(asItself).toHaveTextContent(
-      'Add labels for its yes and no answers first',
-    );
     await harness.user.click(asItself);
+    await waitFor(() =>
+      expect(asItself).toHaveTextContent(
+        'Add labels for its true and false answers first',
+      ),
+    );
     expect(
       dialog.getByRole('textbox', { name: /^Prompt text/ }),
     ).not.toHaveTextContent('flagged');
@@ -353,7 +361,7 @@ describe("a census prompt's preview", () => {
           prompts: [
             {
               id: testId('dated'),
-              text: { 'en-US': 'Who did you see on {now}?' },
+              text: { 'en-US': 'Who did you see on {today}?' },
               createEdge: KNOWS,
               nodeTypes: [PERSON],
             },
@@ -366,10 +374,10 @@ describe("a census prompt's preview", () => {
 
     await waitFor(() =>
       expect(
-        document.querySelector('data[data-attribute-type="function"]'),
+        document.querySelector('data[data-attribute-contextual]'),
       ).toHaveTextContent('Today’s date'),
     );
-    expect(screen.queryByText(/\{now\}/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\{today\}/)).not.toBeInTheDocument();
   });
 });
 
@@ -392,7 +400,7 @@ describe("a form's text", () => {
     const [first] = fixtureFields();
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
@@ -417,7 +425,7 @@ describe("a form's text", () => {
     const [first] = fixtureFields();
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
@@ -435,11 +443,11 @@ describe("a form's text", () => {
     });
     await waitFor(() =>
       expect(
-        question.querySelector('data[data-attribute-type="function"]'),
+        question.querySelector('data[data-attribute-contextual]'),
       ).toHaveTextContent('Today’s date'),
     );
     expect(question).toHaveTextContent("What is this person's relationship");
-    expect(question).not.toHaveTextContent('{now}');
+    expect(question).not.toHaveTextContent('{today}');
 
     const saved = await harness.submit();
     const form = saved?.stageDocument.form as
@@ -447,11 +455,11 @@ describe("a form's text", () => {
       | undefined;
     expect(
       form?.fields.find((field) => field.id === first.id)?.prompt['en-US'],
-    ).toBe(`{now}${first.prompt['en-US']}`);
+    ).toBe(`{today}${first.prompt['en-US']}`);
   });
 });
 
-describe('a function inserted in a form’s text', () => {
+describe('a value that is no attribute of the type, inserted in a form’s text', () => {
   /** Opens the Attribute menu at the start of the first field's question. */
   const openMenu = async () => {
     const harness = renderStageEditor({
@@ -466,7 +474,7 @@ describe('a function inserted in a form’s text', () => {
     const [first] = form.fields;
     if (first === undefined) throw new Error('The fixture has no field.');
     await caretInQuestion(harness, editor, first.id);
-    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    await chooseFromInsertMenu(harness.user, /^Attribute/);
     const menu = within(
       await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
@@ -494,20 +502,13 @@ describe('a function inserted in a form’s text', () => {
     };
   };
 
-  it('puts in a function without parameters at once, and declares it on the stage', async () => {
+  it('puts in a contextual attribute by its name, and declares nothing on the stage', async () => {
     const { harness, first, menu } = await openMenu();
     await harness.user.click(menu.getByRole('option', { name: /Node number/ }));
 
     const { functions, prompt } = await savedText(harness, first.id);
-    const ids = Object.keys(functions);
-    expect(ids).toHaveLength(1);
-    expect(functions[ids[0]!]).toEqual({
-      function: 'nodeNumber',
-      about: 'node',
-    });
-    expect(prompt).toBe(
-      `{${dynamicValueNameFor({ kind: 'function', id: ids[0]! })}}${first.prompt['en-US']}`,
-    );
+    expect(functions).toEqual({});
+    expect(prompt).toBe(`{node_number}${first.prompt['en-US']}`);
   });
 
   it('puts in a function with parameters at once, with the keyboard in its first parameter', async () => {
@@ -570,7 +571,7 @@ describe('a value inserted in default-language text that is translated', () => {
     expect(saved).not.toBeNull();
     expect(screen.queryByText(/must show/)).not.toBeInTheDocument();
     const text = promptsText(saved?.stageDocument.prompts);
-    expect(text).toContain('{now}');
+    expect(text).toContain('{today}');
     expect(text).toContain('Qui connaissez-vous ?');
   });
 });

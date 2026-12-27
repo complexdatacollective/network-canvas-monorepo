@@ -5,6 +5,10 @@ import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract
 import { ResourceDescriptorSchema } from '@codaco/protocol-builder-core/contract/schemas';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testId,
+  testTypeId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import type { StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
@@ -14,7 +18,6 @@ import {
   type HandlerOverrides,
   type InMemoryHost,
 } from '../../../testing/host/createInMemoryHost.ts';
-import { testId, testTypeId } from '../../../testing/testId.ts';
 import type { ResourceKind } from '../../types.ts';
 
 const STAGE_ID = testId('resource-host-stage');
@@ -59,7 +62,7 @@ function sequentialIds(prefix = 'staged-resource'): () => string {
  * was never attempted.
  */
 const DEFAULT_INFORMATION_FIELDS: SectionDoc = {
-  label: { 'en-US': 'Welcome' },
+  label: 'Welcome',
   content: { 'en-US': 'Welcome' },
 };
 
@@ -113,7 +116,7 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
       [sectionId({ kind: 'stage', stageId: FINISH_ID })]: {
         id: FINISH_ID,
         type: 'FinishSession',
-        label: { 'en-US': 'Finish' },
+        label: 'Finish',
       },
       [STAGE_SECTION]: {
         id: STAGE_ID,

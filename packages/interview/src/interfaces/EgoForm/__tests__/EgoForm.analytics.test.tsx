@@ -77,7 +77,7 @@ const notesField = {
 const stage = {
   id: 'ego-form',
   type: 'EgoForm',
-  label: { en: 'About you' },
+  label: 'About you',
   form: {
     fields: [...englishForm.fields, notesField],
     content: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { FramingId } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,13 +19,12 @@ import {
 import { pedigreeWordsIn } from '../../FamilyPedigree/__tests__/pedigreeWords';
 import { evaluateCompleteness } from '../../FamilyPedigree/completeness';
 import {
-  generateLabels,
-  labelEveryone,
-  labelWrites,
+  wordWrites,
+  wordsForUnnamed,
+  wordsToSave,
 } from '../../FamilyPedigree/generatedLabels';
-import { planAddRelative, readFamily } from '../../FamilyPedigree/model';
+import { planAddRelative } from '../../FamilyPedigree/model';
 import {
-  participantsFamily,
   peopleCutOff,
   peopleCutOffByChange,
   planRemovePerson,
@@ -54,7 +54,7 @@ const friendship = (from: string, to: string): NcEdge => ({
   [entityAttributesProperty]: {},
 });
 
-describe('participantsFamily', () => {
+describe('readParticipantsFamily', () => {
   it('keeps the participant and everyone connected to them through family relationships', () => {
     const result = readParticipantsFamily(family, familyLinks, config);
     expect(result.people.map((p) => p.id)).toEqual(['ego', 'mum', 'dad']);
@@ -117,12 +117,10 @@ describe('participantsFamily', () => {
 
   it('marks only the participant as them', () => {
     const stray = person('stray', { isEgo: true, name: 'Ann' });
-    const result = participantsFamily(
-      readFamily(
-        [...family, stray],
-        [...familyLinks, link('mum', 'stray', 'biological')],
-        config,
-      ),
+    const result = readParticipantsFamily(
+      [...family, stray],
+      [...familyLinks, link('mum', 'stray', 'biological')],
+      config,
     );
     expect(result.byId.get('stray')?.isEgo).toBe(false);
     expect(result.byId.get('ego')?.isEgo).toBe(true);
@@ -131,9 +129,9 @@ describe('participantsFamily', () => {
 
 /** The participant's family as the Family Pedigree reads it. */
 const familyOf = (
-  nodes: Parameters<typeof readFamily>[0],
-  edges: Parameters<typeof readFamily>[1],
-) => participantsFamily(readFamily(nodes, edges, config));
+  nodes: Parameters<typeof readParticipantsFamily>[0],
+  edges: Parameters<typeof readParticipantsFamily>[1],
+) => readParticipantsFamily(nodes, edges, config);
 
 describe('the Family Pedigree and people who are not family', () => {
   // A colleague of the same type, added by a later stage and left unnamed.
@@ -141,11 +139,14 @@ describe('the Family Pedigree and people who are not family', () => {
   const nodes = [...family, colleague];
   const edges = [...familyLinks, friendship('ego', 'colleague')];
 
-  it('gives no label to someone who is not family, and writes none as their name', () => {
+  it('gives no words to someone who is not family, and writes none as their name', () => {
     const drawn = familyOf(nodes, edges);
-    const labels = generateLabels(drawn, 'gendered', intl, words);
+    const labels = wordsToSave(
+      drawn,
+      wordsForUnnamed(drawn, 'gendered', intl, words),
+    );
     expect(labels.has('colleague')).toBe(false);
-    const { toWrite } = labelWrites(drawn, labels, 'name', new Map());
+    const { toWrite } = wordWrites(drawn, labels, 'name', new Map());
     expect(toWrite.has('colleague')).toBe(false);
     expect(toWrite.has('dad')).toBe(true);
   });
@@ -165,24 +166,20 @@ describe('the Family Pedigree and people who are not family', () => {
 
 describe('twins in the participant’s family', () => {
   it('someone joined to the family only as a twin is in it', () => {
-    const f = participantsFamily(
-      readFamily(
-        [...family, person('twin', { name: 'Tam' })],
-        [...familyLinks, link('ego', 'twin', 'fraternalTwin')],
-        config,
-      ),
+    const f = readParticipantsFamily(
+      [...family, person('twin', { name: 'Tam' })],
+      [...familyLinks, link('ego', 'twin', 'fraternalTwin')],
+      config,
     );
     expect(f.byId.has('twin')).toBe(true);
     expect(f.twins.map((twin) => twin.id)).toEqual(['ego-twin-fraternalTwin']);
   });
 
   it('taking away the only twin link cuts the twin off', () => {
-    const f = participantsFamily(
-      readFamily(
-        [...family, person('twin', { name: 'Tam' })],
-        [...familyLinks, link('ego', 'twin', 'fraternalTwin')],
-        config,
-      ),
+    const f = readParticipantsFamily(
+      [...family, person('twin', { name: 'Tam' })],
+      [...familyLinks, link('ego', 'twin', 'fraternalTwin')],
+      config,
     );
     expect(peopleCutOff(f, { linkIds: ['ego-twin-fraternalTwin'] })).toEqual([
       'twin',
@@ -194,20 +191,18 @@ describe('twins in the participant’s family', () => {
   it('removing someone does not keep those reached only through their twin link', () => {
     // Tam is joined to the family only through Kit's twin link; removing Kit
     // cuts Tam off too.
-    const f = participantsFamily(
-      readFamily(
-        [
-          ...family,
-          person('kit', { name: 'Kit' }),
-          person('tam', { name: 'Tam' }),
-        ],
-        [
-          ...familyLinks,
-          link('mum', 'kit', 'biological'),
-          link('kit', 'tam', 'fraternalTwin'),
-        ],
-        config,
-      ),
+    const f = readParticipantsFamily(
+      [
+        ...family,
+        person('kit', { name: 'Kit' }),
+        person('tam', { name: 'Tam' }),
+      ],
+      [
+        ...familyLinks,
+        link('mum', 'kit', 'biological'),
+        link('kit', 'tam', 'fraternalTwin'),
+      ],
+      config,
     );
     expect(peopleCutOff(f, { personId: 'kit' })).toEqual(['tam']);
   });
@@ -317,62 +312,52 @@ describe('planRemovePerson', () => {
   });
 });
 
-describe('labels after the Family Pedigree', () => {
-  it('shows the participant as "You" and everyone else by the name saved for them', () => {
-    // The Family Pedigree saves a label as the name of anyone left unnamed.
+describe('names after the Family Pedigree', () => {
+  const read = (...args: Parameters<typeof readParticipantsFamily>) => {
+    const people = readParticipantsFamily(...args);
+    return {
+      nameOf: (id: string) => people.byId.get(id)?.name,
+      wordsFor: (id: string, framing: FramingId = 'gendered') =>
+        wordsForUnnamed(people, framing, intl, words).get(id),
+    };
+  };
+
+  it('reads the words saved for someone left unnamed as their name', () => {
     const saved = person('dad', { name: 'Father', sex: ['male'] });
-    const labels = labelEveryone(
-      readParticipantsFamily([ego, mum, saved], familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
+    const { nameOf, wordsFor } = read(
+      [ego, mum, saved],
+      familyLinks,
+      labelConfig,
     );
-    expect(labels.get('ego')).toBe('You');
-    expect(labels.get('mum')).toBe('Rose');
-    expect(labels.get('dad')).toBe('Father');
+    expect(nameOf('mum')).toBe('Rose');
+    expect(nameOf('dad')).toBe('Father');
+    expect(wordsFor('dad')).toBeUndefined();
+    expect(wordsFor('ego')).toBe('You');
   });
 
   it('describes someone still without a name by how they are related, in the framing’s words', () => {
-    const labels = labelEveryone(
-      readParticipantsFamily(family, familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
-    );
-    expect(labels.get('dad')).toBe('Father');
-    const gamete = labelEveryone(
-      readParticipantsFamily(family, familyLinks, labelConfig),
-      'gamete',
-      intl,
-      words,
-    );
-    expect(gamete.get('dad')).toBe('Sperm parent');
+    const { wordsFor } = read(family, familyLinks, labelConfig);
+    expect(wordsFor('dad')).toBe('Father');
+    expect(wordsFor('dad', 'gamete')).toBe('Sperm parent');
   });
 
-  it('shows someone whose name is encrypted by it once decrypted, and by a kinship label until then', async () => {
+  it('reads an encrypted name once it is decrypted, and gives kinship words until then', async () => {
     const encryptedDad = await encryptedPerson('dad', 'David', 'secret', {
       sex: ['male'],
     });
     const nodes = [ego, mum, encryptedDad];
-    const locked = labelEveryone(
-      readParticipantsFamily(nodes, familyLinks, labelConfig),
-      'gendered',
-      intl,
-      words,
+    const locked = read(nodes, familyLinks, labelConfig);
+    expect(locked.nameOf('dad')).toBeUndefined();
+    expect(locked.wordsFor('dad')).toBe('Father');
+    const unlocked = read(
+      nodes,
+      familyLinks,
+      labelConfig,
+      {},
+      new Map([['dad', 'David']]),
     );
-    expect(locked.get('dad')).toBe('Father');
-    const unlocked = labelEveryone(
-      readParticipantsFamily(
-        nodes,
-        familyLinks,
-        labelConfig,
-        new Map([['dad', 'David']]),
-      ),
-      'gendered',
-      intl,
-      words,
-    );
-    expect(unlocked.get('dad')).toBe('David');
+    expect(unlocked.nameOf('dad')).toBe('David');
+    expect(unlocked.wordsFor('dad')).toBeUndefined();
   });
 });
 
@@ -382,12 +367,17 @@ describe('labels after the Family Pedigree', () => {
 describe('peopleCutOffByChange', () => {
   const SEX = config.sexAssignedAtBirthAttribute;
   const marked = (
-    nodes: Parameters<typeof readFamily>[0],
-    edges: Parameters<typeof readFamily>[1],
+    nodes: Parameters<typeof readParticipantsFamily>[0],
+    edges: Parameters<typeof readParticipantsFamily>[1],
     standIns: string[] = [],
   ) =>
-    participantsFamily(
-      readFamily(nodes, edges, config, {}, new Map(), new Set(standIns)),
+    readParticipantsFamily(
+      nodes,
+      edges,
+      config,
+      {},
+      new Map(),
+      new Set(standIns),
     );
 
   it('names a twin reached only through the twin link the person form unticks', () => {

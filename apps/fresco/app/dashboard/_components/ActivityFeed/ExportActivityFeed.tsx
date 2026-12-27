@@ -7,8 +7,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import { useToast } from '@codaco/fresco-ui/Toast';
+import { downloadBlob } from '@codaco/fresco-ui/utils/saveBlob';
 import { getActivitiesForExport } from '~/actions/activityFeed';
-import { useDownload } from '~/hooks/useDownload';
 import stringifyCSV from '~/utils/stringifyCSV';
 
 const messages = defineMessages({
@@ -47,7 +47,6 @@ const messages = defineMessages({
 export default function ExportActivityFeed() {
   const intl = useAppIntl();
 
-  const download = useDownload();
   const { add } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -63,10 +62,10 @@ export default function ExportActivityFeed() {
         }));
 
         const csv = stringifyCSV(csvData);
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = URL.createObjectURL(blob);
-        download(url, 'activity-feed.csv');
-        URL.revokeObjectURL(url);
+        downloadBlob(
+          new Blob([csv], { type: 'text/csv' }),
+          'activity-feed.csv',
+        );
 
         add({
           title: <AppMessage message={messages.success} />,
@@ -91,6 +90,7 @@ export default function ExportActivityFeed() {
 
   return (
     <Button
+      size="sm"
       disabled={isPending}
       onClick={exportActivityFeed}
       icon={<FileUp />}

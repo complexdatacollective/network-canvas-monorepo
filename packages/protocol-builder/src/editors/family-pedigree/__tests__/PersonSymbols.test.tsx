@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
@@ -11,6 +11,8 @@ import {
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
+import { UntilTheEditorIsReadOnly } from '../../../testing/UntilTheEditorIsReadOnly.tsx';
+import PersonSymbolsControl from '../sections/PersonSymbolsControl.tsx';
 import {
   familyPedigreeEditor,
   shimMarkdownEditorMeasurement,
@@ -60,8 +62,10 @@ const GENDER_SYMBOLS = {
 };
 
 const CODEBOOK = {
-  notMappedCircle: 'Everyone is drawn as a circle.',
-  notMappedDiamond: 'Everyone is drawn as a diamond.',
+  notMappedCircle:
+    'Everyone is drawn as a circle until you create your own attribute mapping by editing the node type.',
+  notMappedDiamond:
+    'Everyone is drawn as a diamond until you create your own attribute mapping by editing the node type.',
   customSex:
     'Follows sex assigned at birth, with shapes set differently in the codebook.',
   other: 'Follows the attribute is_ego, set in the codebook.',
@@ -107,12 +111,12 @@ const receiveShape = (harness: StageEditorHarness, shape: unknown): void => {
 
 /** The symbols choice: one card per answer. */
 const symbols = async () =>
-  within(await screen.findByRole('listbox', { name: 'Symbols' }));
+  within(await screen.findByRole('listbox', { name: 'Map node shape' }));
 
 const OPTION = {
   sex: /^Sex assigned at birth/,
   gender: /^Gender identity/,
-  codebook: /^Set in the codebook/,
+  codebook: /^Set manually in the codebook/,
 } as const;
 
 const option = async (name: RegExp) =>
@@ -135,7 +139,9 @@ const choose = async (harness: StageEditorHarness, name: RegExp) => {
 describe('the pedigree symbols choice', () => {
   it('comes last in the person attributes, after the gender identity subsection', async () => {
     await openFixture();
-    const listbox = await screen.findByRole('listbox', { name: 'Symbols' });
+    const listbox = await screen.findByRole('listbox', {
+      name: 'Map node shape',
+    });
     const genderSwitch = screen.getByRole('switch', {
       name: 'Ask about gender identity',
     });
@@ -316,8 +322,11 @@ describe('the pedigree symbols choice', () => {
         name: 'Edit gender identity options',
       }),
     );
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Edit option 1' }),
+    );
     await harness.user.selectOptions(
-      dialog.getByRole('combobox', { name: 'Option 1 kinship words' }),
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
       'neutral',
     );
     await harness.user.click(
@@ -393,11 +402,58 @@ describe('the pedigree symbols choice', () => {
     await waitFor(() => expect(shapeOf(harness)).toEqual(SEX_SYMBOLS));
   });
 
+  it('says why nothing was replaced when the editor becomes read-only first', async () => {
+    const stopWriting = { now: () => undefined as void };
+    const harness = renderStageEditor({
+      stageId: 'family-pedigree-1',
+      sections: (
+        <UntilTheEditorIsReadOnly
+          onStop={(now) => {
+            stopWriting.now = now;
+          }}
+        >
+          <PersonSymbolsControl
+            personSubject={{ entity: 'node', type: FAMILY_MEMBER }}
+          />
+        </UntilTheEditorIsReadOnly>
+      ),
+    });
+    await harness.opened();
+    const handMade = {
+      default: 'circle',
+      dynamic: {
+        variable: IS_EGO,
+        type: 'discrete',
+        map: [{ value: true, shape: 'square' }],
+      },
+    };
+    receiveShape(harness, handMade);
+    await waitFor(async () =>
+      expect(await expectChosen(OPTION.codebook)).toHaveTextContent(
+        CODEBOOK.other,
+      ),
+    );
+
+    await choose(harness, OPTION.sex);
+    const replace = await screen.findByRole('button', {
+      name: 'Replace symbols',
+    });
+    act(() => stopWriting.now());
+    await harness.user.click(replace);
+
+    expect(
+      await screen.findByText(
+        'This stage is read-only, so your change was not made. It belongs to published version 3 of the protocol.',
+      ),
+    ).toBeInTheDocument();
+    expect(shapeOf(harness)).toEqual(handMade);
+  });
+
   it('is disabled for a spectator', async () => {
     await openFixture({ readOnly: true });
     await expectChosen(OPTION.codebook);
     expect(
-      await screen.findByRole('listbox', { name: 'Symbols' }),
+      await screen.findByRole('listbox', { name: 'Map node shape' }),
     ).toHaveAttribute('aria-disabled', 'true');
   });
 });

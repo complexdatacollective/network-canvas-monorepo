@@ -1,3 +1,9 @@
+import {
+  type DefinitionOwner,
+  definitionOwnersOf,
+  ownerDefinitionOf,
+  ownerPath,
+} from '../schemas/9/codebook/owners.ts';
 import { findDuplicateDiseaseLabels } from '../schemas/9/stages/narrative-pedigree.ts';
 import type { CurrentProtocol } from '../schemas/index.ts';
 import type { ProtocolValidationIssue } from '../validation/validate-protocol.ts';
@@ -8,8 +14,8 @@ import {
 
 /**
  * Two labels a participant would read the same way, where they choose between
- * them: two options of one attribute, or two diseases of one Narrative
- * Pedigree stage (`findDuplicateLocalizedLabels`).
+ * them: two options of one attribute or dynamic attribute, or two diseases of
+ * one Narrative Pedigree stage (`findDuplicateLocalizedLabels`).
  *
  * A protocol being written may hold one: a change of the protocol's
  * languages can make two labels read the same through fallback, and is made
@@ -29,9 +35,8 @@ export type LabelCollision = Readonly<
   } & (
     | {
         kind: 'option';
-        subject:
-          | Readonly<{ entity: 'ego' }>
-          | Readonly<{ entity: 'node' | 'edge'; type: string }>;
+        subject: DefinitionOwner;
+        /** The id of the attribute or dynamic attribute. */
         variableId: string;
         /** The attribute's name, or its id where it has none. */
         variableName: string;
@@ -40,24 +45,20 @@ export type LabelCollision = Readonly<
   )
 >;
 
-type Subject = Extract<LabelCollision, { kind: 'option' }>['subject'];
-
 const optionCollisions = (
   protocol: CurrentProtocol,
-  subject: Subject,
-  variables: Readonly<Record<string, unknown>> | undefined,
+  subject: DefinitionOwner,
+  key: 'variables' | 'dynamicAttributes',
+  attributes: Readonly<Record<string, unknown>> | undefined,
 ): LabelCollision[] => {
-  const at =
-    subject.entity === 'ego'
-      ? ['codebook', 'ego']
-      : ['codebook', subject.entity, subject.type];
-  return Object.entries(variables ?? {}).flatMap(([variableId, variable]) => {
+  return Object.entries(attributes ?? {}).flatMap(([variableId, variable]) => {
     if (typeof variable !== 'object' || variable === null) return [];
     const name: unknown = Reflect.get(variable, 'name');
     const options: unknown = Reflect.get(variable, 'options');
     const labelPath = (index: number) => [
-      ...at,
-      'variables',
+      'codebook',
+      ...ownerPath(subject),
+      key,
       variableId,
       'options',
       index,
@@ -78,9 +79,10 @@ const optionCollisions = (
 
 /**
  * Every pair of labels in `protocol` a participant would read the same way:
- * the stages' diseases in stage order, then the codebook's options, node
- * types, edge types and then ego. Each pair once per language it reads the
- * same in.
+ * the stages' diseases in stage order, then the options in the codebook, of the
+ * node types, the edge types, the participant and then the interview, and for
+ * each of these its attributes before its dynamic attributes. Each pair once per
+ * language it reads the same in.
  */
 export const findLabelCollisions = (
   protocol: CurrentProtocol,
@@ -108,22 +110,14 @@ export const findLabelCollisions = (
       });
     }
   });
-  for (const entity of ['node', 'edge'] as const) {
-    for (const [type, definition] of Object.entries(
-      protocol.codebook[entity] ?? {},
-    )) {
+  for (const owner of definitionOwnersOf(protocol.codebook)) {
+    const definition = ownerDefinitionOf(protocol.codebook, owner);
+    for (const key of ['variables', 'dynamicAttributes'] as const) {
       collisions.push(
-        ...optionCollisions(protocol, { entity, type }, definition.variables),
+        ...optionCollisions(protocol, owner, key, definition?.[key]),
       );
     }
   }
-  collisions.push(
-    ...optionCollisions(
-      protocol,
-      { entity: 'ego' },
-      protocol.codebook.ego?.variables,
-    ),
-  );
   return collisions;
 };
 

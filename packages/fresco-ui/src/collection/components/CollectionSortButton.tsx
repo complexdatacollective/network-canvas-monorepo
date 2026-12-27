@@ -58,7 +58,7 @@ export function CollectionSortButton({
   showDirectionIndicator = true,
   className,
   variant = 'default',
-  size = 'md',
+  size,
 }: CollectionSortButtonProps) {
   const sortManager = useOptionalSortManager();
 

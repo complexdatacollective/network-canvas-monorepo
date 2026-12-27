@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Editor } from '@tiptap/core';
 import {
   Fragment,
@@ -16,34 +17,37 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import type { JSONContent } from '@tiptap/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { OPENS_NOTHING } from '../../../testing/versions';
 import { insertAtCaret } from '../richText/allowedHere';
 import {
   assetBlockInsertion,
   type RichTextAssetBlockViewProps,
 } from '../richText/assetBlockNode';
+import { conditionalSectionInsertion } from '../richText/conditionalSectionNode';
 import { fieldBlockInsertion } from '../richText/fieldBlockNode';
-import { logicBlockInsertion } from '../richText/logicBlockNode';
 import {
-  branch,
+  sectionCase,
   doc,
   field,
-  logic,
+  conditionalSection,
   paragraph,
   paste,
   renderSections,
   text,
 } from './sectionEditor';
+import { menuOffers, pressMenuItem } from './toolbarMenus';
 
 /**
- * Josh's ruling of 2 December 2026 (§23): the toolbar offers only what can
- * be done where the caret is, and nothing is put in anywhere but at the
- * caret. With the caret in a field's question or hint, no field (and no
- * logic block) can be put in.
+ * The toolbar offers only what can be done where the caret is, and what is
+ * put in goes at the caret, or below the caret's line. With the caret in a
+ * field's question or hint, a block goes below the whole field; pasted,
+ * dropped or typed there, which would put it in the line itself, it does not
+ * go in at all.
  *
  * For every place the caret can be and every control, this checks that one
  * answer comes from each way of asking or acting:
  *
- * - the toolbar button, or the flag the consumer's insert tools are drawn
+ * - the toolbar button or menu item, or the flag the consumer's insert tools are drawn
  *   with (`RichTextInsertState`);
  * - `editor.can()` of the command the control runs;
  * - running that command (through the toolbar or the consumer's commands);
@@ -51,14 +55,14 @@ import {
  * - its Markdown typing rule, typed at the start of the same line;
  * - pasting the content the control puts in.
  *
- * After every action the field `f1` and the logic block are whole: nothing
+ * After every action the field `f1` and the conditional section are whole: nothing
  * split either of them.
  */
 
 const FIELD = field('f1', 'age', 'How old?', 'In years');
-const LOGIC = logic(
+const LOGIC = conditionalSection(
   { kind: 'conditions' },
-  branch('if', paragraph(text('Shown'))),
+  sectionCase('if', paragraph(text('Shown'))),
 );
 const VERSIONS: JSONContent = {
   type: 'versions',
@@ -93,7 +97,7 @@ function AssetView({ attributes }: RichTextAssetBlockViewProps) {
 const draw = () =>
   renderSections({
     value: FORM,
-    versions: { onActivate: () => undefined },
+    versions: OPENS_NOTHING,
     assetBlocks: { View: AssetView, pick: () => Promise.resolve('a2') },
     toolbarOptions: {
       headings: true,
@@ -159,7 +163,7 @@ const CONTROLS = [
   'file',
   'attribute',
   'field',
-  'logicBlock',
+  'conditionalSection',
   'versions',
 ] as const;
 
@@ -181,6 +185,8 @@ type Position = Readonly<{
   /** Puts the caret at the start of the same line, for typing a rule. */
   lineStart: (target: Editor) => void;
   expected: Expected;
+  /** The controls whose content cannot be typed, pasted or dropped there. */
+  onlyFromControl?: readonly ControlName[];
 }>;
 
 const onMain =
@@ -190,14 +196,17 @@ const onMain =
     return Promise.resolve(main);
   };
 
-// In a field's question or hint: words, bold, italic, values and inline
-// logic only. Nothing that is a block, and no link.
+const BLOCK_CONTROLS = ['rule', 'file', 'field', 'conditionalSection'] as const;
+
+// In a field's question or hint: words, bold, italic, values and conditional
+// text, and the blocks, which go below the field. No link, and nothing that
+// changes the line.
 const IN_FIELD_TEXT: Expected = {
-  ...all(false),
-  bold: true,
-  italic: true,
-  attribute: true,
-  versions: true,
+  ...all(true),
+  link: false,
+  textStyle: false,
+  bulletList: false,
+  orderedList: false,
 };
 
 const POSITIONS: readonly Position[] = [
@@ -213,13 +222,13 @@ const POSITIONS: readonly Position[] = [
     kind: 'text',
     place: onMain(caretIn('One', 1)),
     lineStart: caretIn('One', 0),
-    // A list item holds no field or logic block. Its first line becomes a
+    // A list item holds no field or conditional section. Its first line becomes a
     // heading once it is lifted out of the list, as nothing but a list is
     // ever lifted.
     expected: {
       ...all(true),
       field: false,
-      logicBlock: false,
+      conditionalSection: false,
     },
   },
   {
@@ -236,6 +245,7 @@ const POSITIONS: readonly Position[] = [
     place: onMain(caretIn('How old?', 3)),
     lineStart: caretIn('How old?', 0),
     expected: IN_FIELD_TEXT,
+    onlyFromControl: BLOCK_CONTROLS,
   },
   {
     where: 'in a field’s hint',
@@ -243,9 +253,10 @@ const POSITIONS: readonly Position[] = [
     place: onMain(caretIn('In years', 2)),
     lineStart: caretIn('In years', 0),
     expected: IN_FIELD_TEXT,
+    onlyFromControl: BLOCK_CONTROLS,
   },
   {
-    where: 'in a branch of a logic block',
+    where: 'in a case of a conditional section',
     kind: 'text',
     place: onMain(caretIn('Shown', 2)),
     lineStart: caretIn('Shown', 0),
@@ -364,7 +375,7 @@ const markedText = (editor: Editor, mark: string, words: string) =>
   );
 
 /**
- * The field `f1` and the logic block are each still one block, with their
+ * The field `f1` and the conditional section are each still one block, with their
  * words in them: no action split either, or moved part of either into
  * another block.
  */
@@ -395,25 +406,27 @@ const expectWhole = (main: Editor, action: string) => {
     });
   }
 
-  const logicBlocks = nodes.filter((node) => node.type === 'logicBlock');
-  const conditions = logicBlocks.filter(
+  const conditionalSections = nodes.filter(
+    (node) => node.type === 'conditionalSection',
+  );
+  const conditions = conditionalSections.filter(
     (node) =>
       (node.attrs?.meta as { kind?: string } | null)?.kind === 'conditions',
   );
-  expect({ action, logicBlocks: conditions.length }).toEqual({
+  expect({ action, conditionalSections: conditions.length }).toEqual({
     action,
-    logicBlocks: 1,
+    conditionalSections: 1,
   });
   const [ownLogic] = conditions;
   expect({
     action,
-    branches: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
-  }).toEqual({ action, branches: ['if'] });
+    cases: (ownLogic?.content ?? []).map((part) => part.attrs?.key),
+  }).toEqual({ action, cases: ['if'] });
   expect({ action, words: textOf(ownLogic ?? {}) }).toEqual({
     action,
     words: expect.stringMatching(/Sh[\s\S]*own/),
   });
-  for (const other of logicBlocks.filter((node) => node !== ownLogic)) {
+  for (const other of conditionalSections.filter((node) => node !== ownLogic)) {
     expect({ action, other: textOf(other) }).not.toEqual({
       action,
       other: expect.stringMatching(/Sh|own/),
@@ -569,8 +582,8 @@ const marked = (mark: JSONContent['marks']): JSONContent => ({
 });
 
 type Control = Readonly<{
-  /** The toolbar button's state, or the flag the insert tools are drawn with. */
-  shown: (context: Context) => boolean;
+  /** The control's state, or the flag the insert tools are given. */
+  shown: (context: Context) => boolean | Promise<boolean>;
   /**
    * `editor.can()` of the command the control runs. Absent where the
    * command is not one a test can name (the versions command is the
@@ -582,7 +595,7 @@ type Control = Readonly<{
    * whether it did something, where that is not a change to the text (a
    * popover that opens); otherwise the text is compared.
    */
-  run: (context: Context) => boolean | void;
+  run: (context: Context) => boolean | void | Promise<void>;
   /** The control's keyboard shortcut, and the command it runs. */
   key?: Readonly<{
     key: string;
@@ -764,12 +777,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   bulletList: {
-    shown: () => enabled('Bullet list'),
+    shown: () => menuOffers(userEvent.setup(), 'List', /^Bullet list/),
     can: (editor) =>
       canRun(editor, 'toggleBulletList', (can) => can.toggleBulletList()),
-    run: () => {
-      fireEvent.click(toolbarButton('Bullet list'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'List', /^Bullet list/),
     key: {
       key: '8',
       shift: true,
@@ -787,12 +798,10 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   orderedList: {
-    shown: () => enabled('Numbered list'),
+    shown: () => menuOffers(userEvent.setup(), 'List', /^Numbered list/),
     can: (editor) =>
       canRun(editor, 'toggleOrderedList', (can) => can.toggleOrderedList()),
-    run: () => {
-      fireEvent.click(toolbarButton('Numbered list'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'List', /^Numbered list/),
     key: {
       key: '7',
       shift: true,
@@ -810,16 +819,25 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   rule: {
-    shown: () => enabled('Thematic break'),
+    shown: () => menuOffers(userEvent.setup(), 'Insert', /^Horizontal line/),
     can: (editor) =>
       canRun(editor, 'setHorizontalRule', (can) => can.setHorizontalRule()),
-    run: () => {
-      fireEvent.click(toolbarButton('Thematic break'));
-    },
+    run: () => pressMenuItem(userEvent.setup(), 'Insert', /^Horizontal line/),
     rule: {
       typed: '---',
-      can: (editor) =>
-        canRun(editor, 'setHorizontalRule', (can) => can.setHorizontalRule()),
+      // Typed at the start of a line, the rule goes where it was typed, before
+      // the words. The command puts it after the line instead, so it can run
+      // in a list item, whose first block has to be a paragraph, where the
+      // typed rule cannot.
+      can: ({ schema, state: { selection } }) => {
+        const { $from } = selection;
+        const type = schema.nodes.horizontalRule;
+        const index = $from.index(-1);
+        return (
+          type !== undefined &&
+          $from.node(-1).canReplaceWith(index, index, type)
+        );
+      },
       fired: ({ target }, before) =>
         countOf(target, 'horizontalRule') >
         nodesOf(before.target.toJSON() as JSONContent).filter(
@@ -834,16 +852,18 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
     },
   },
   file: {
-    shown: () => {
-      const states = ['Insert image', 'Insert audio', 'Insert video'].map(
-        enabled,
-      );
-      // The three file buttons are one decision.
+    shown: async () => {
+      const user = userEvent.setup();
+      const states: boolean[] = [];
+      for (const item of [/^Image/, /^Audio/, /^Video/]) {
+        states.push(await menuOffers(user, 'Insert', item));
+      }
+      // The three kinds of file are one decision.
       expect(new Set(states).size).toBe(1);
       return states[0] ?? false;
     },
     can: (editor) => editor.can().command(assetBlockInsertion('x')),
-    // What the file buttons run once a file is picked.
+    // What the file items run once a file is picked.
     run: ({ target }) => {
       act(() => {
         target.commands.command(assetBlockInsertion('a2'));
@@ -911,29 +931,34 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
         ),
     },
   },
-  logicBlock: {
-    shown: ({ view }) => view.insert().canInsertLogicBlocks,
+  conditionalSection: {
+    shown: ({ view }) => view.insert().canInsertConditionalSections,
     can: (editor) =>
       editor
         .can()
-        .command(logicBlockInsertion(null, [{ key: 'a', meta: null }])),
+        .command(conditionalSectionInsertion(null, [{ key: 'a', meta: null }])),
     run: ({ view }) => {
       act(() => {
-        view.commands().insertLogicBlock(null, [{ key: 'a', meta: null }]);
+        view
+          .commands()
+          .insertConditionalSection(null, [{ key: 'a', meta: null }]);
       });
     },
     paste: {
       html: (main) =>
         blockHtml(
           main,
-          logic({ kind: 'pasted' }, branch('if', paragraph(text('Pasted')))),
+          conditionalSection(
+            { kind: 'pasted' },
+            sectionCase('if', paragraph(text('Pasted'))),
+          ),
         ),
-      count: (target) => countOf(target, 'logicBlock'),
+      count: (target) => countOf(target, 'conditionalSection'),
       find: (target) =>
         positionOf(
           target,
           (node) =>
-            node.type.name === 'logicBlock' &&
+            node.type.name === 'conditionalSection' &&
             (node.attrs.meta as { kind?: string } | null)?.kind === 'pasted',
         ),
     },
@@ -948,8 +973,8 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
         });
       });
     },
-    // A set of versions pasted over a selected block is the content the
-    // Logic control puts in, so it is checked there too.
+    // A set of versions pasted over a selected block is what the
+    // Conditional text control puts in, so it is checked here too.
     paste: {
       html: (main) =>
         inlineHtml(main, [
@@ -988,11 +1013,14 @@ describe('what each control can do at the caret', () => {
     async ({ position, control: name }) => {
       const control = CONTROL[name];
       const expected = position.expected[name];
+      const inTheLine =
+        expected && position.onlyFromControl?.includes(name) !== true;
 
       // The toolbar (or the insert tools' flag), and `editor.can()` of the
       // command the control runs.
       let context = await setUp(position);
-      expect({ shown: control.shown(context) }).toEqual({ shown: expected });
+      const shown = await control.shown(context);
+      expect({ shown }).toEqual({ shown: expected });
       if (control.can !== undefined) {
         expect({ can: control.can(context.target) }).toEqual({
           can: expected,
@@ -1002,7 +1030,7 @@ describe('what each control can do at the caret', () => {
       // Running the control changes the text exactly where it is
       // available, and splits nothing.
       let before = snapshot(context);
-      const did = control.run(context);
+      const did = await control.run(context);
       expect({
         ran: typeof did === 'boolean' ? did : changedSince(context, before),
       }).toEqual({
@@ -1026,12 +1054,14 @@ describe('what each control can do at the caret', () => {
         expectWhole(context.main, 'key');
       }
 
-      // Its Markdown rule, typed at the start of the line, fires where its
-      // command can run there.
+      // Its Markdown rule, typed at the start of the line, fires where what
+      // it makes can go there.
       if (control.rule !== undefined && position.kind === 'text') {
         context = await setUp(position);
         position.lineStart(context.target);
-        const canRule = control.rule.can(context.target);
+        const canRule =
+          control.rule.can(context.target) &&
+          position.onlyFromControl?.includes(name) !== true;
         before = snapshot(context);
         typeAtCaret(context.target, control.rule.typed);
         expect({ rule: control.rule.fired(context, before) }).toEqual({
@@ -1040,8 +1070,8 @@ describe('what each control can do at the caret', () => {
         expectWhole(context.main, 'rule');
       }
 
-      // Pasting what the control puts in brings it where the control is
-      // available, and only its words (or nothing) where it is not.
+      // Pasting what the control puts in brings it where it can stand at the
+      // caret, and only its words (or nothing) where it cannot.
       if (
         control.paste !== undefined &&
         (position.kind === 'text' || control.paste.textOnly !== true)
@@ -1055,8 +1085,8 @@ describe('what each control can do at the caret', () => {
         });
         expect({
           pasted: control.paste.count(context.target) > count,
-        }).toEqual({ pasted: expected });
-        if (expected && control.paste.find !== undefined) {
+        }).toEqual({ pasted: inTheLine });
+        if (inTheLine && control.paste.find !== undefined) {
           expectAtCaret(
             context.target,
             beforePaste,
@@ -1077,8 +1107,8 @@ describe('what each control can do at the caret', () => {
         dropAtCaret(context.target, html);
         expect({
           dropped: control.paste.count(context.target) > count,
-        }).toEqual({ dropped: expected });
-        if (expected && control.paste.find !== undefined) {
+        }).toEqual({ dropped: inTheLine });
+        if (inTheLine && control.paste.find !== undefined) {
           expectAtCaret(
             context.target,
             beforeDrop,
@@ -1092,35 +1122,51 @@ describe('what each control can do at the caret', () => {
   );
 });
 
-describe('Josh’s ruling: no field goes in from a field’s question or hint', () => {
-  it.each(POSITIONS.filter(({ where }) => /question|hint/.test(where)))(
-    '$where, Insert field and Insert logic block are unavailable and do nothing',
-    async (position) => {
-      const context = await setUp(position);
-      const { view, main } = context;
-      const insert = view.insert();
-      expect(insert.canInsertFieldBlocks).toBe(false);
-      expect(insert.canInsertLogicBlocks).toBe(false);
+describe('a block put in from a field’s question or hint', () => {
+  const cases = POSITIONS.filter(({ where }) => /question|hint/.test(where));
+  /** The place of the field `f1` among the blocks of the text. */
+  const indexOfField = (main: Editor) => {
+    let index = -1;
+    main.state.doc.forEach((node, _offset, at) => {
+      if (node.attrs.fieldId === 'f1') index = at;
+    });
+    return index;
+  };
 
-      const before = main.state.doc;
-      let element: HTMLElement | null = null;
+  it.each(cases)(
+    '$where, goes right below the field, and a new field takes the caret',
+    async (position) => {
+      const { view, main } = await setUp(position);
+      const below = indexOfField(main) + 1;
+      const blocks = main.state.doc.childCount;
+
       act(() => {
-        element = view.commands().insertFieldBlock({
-          fieldId: 'n',
-          variable: '',
-        });
+        view.commands().insertFieldBlock({ fieldId: 'n', variable: '' });
       });
-      expect(element).toBeNull();
+
+      expect(main.state.doc.childCount).toBe(blocks + 1);
+      expect(main.state.doc.child(below).attrs.fieldId).toBe('n');
+      const { $from } = main.state.selection;
+      expect($from.parent.type.name).toBe('fieldLabel');
+      expect($from.node(-1).attrs.fieldId).toBe('n');
+      expectWhole(main, 'field');
+    },
+  );
+
+  it.each(cases)(
+    '$where, a conditional section goes right below the field',
+    async (position) => {
+      const { view, main } = await setUp(position);
+      const below = indexOfField(main) + 1;
+
       act(() => {
-        element = view
+        view
           .commands()
-          .insertLogicBlock(null, [{ key: 'a', meta: null }]);
+          .insertConditionalSection(null, [{ key: 'a', meta: null }]);
       });
-      expect(element).toBeNull();
-      pressKey(main, 'f', { shift: true });
-      expect(main.state.doc.eq(before)).toBe(true);
-      expect(view.onInsert).not.toHaveBeenCalled();
-      expectWhole(main, 'ruling');
+
+      expect(main.state.doc.child(below).type.name).toBe('conditionalSection');
+      expectWhole(main, 'conditional section');
     },
   );
 });

@@ -14,9 +14,7 @@
     ]
   },
   "id": "id-3",
-  "label": {
-    "en": "About Each Relationship"
-  },
+  "label": "About Each Relationship",
   "subject": {
     "entity": "edge",
     "type": "id-4"

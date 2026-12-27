@@ -29,12 +29,6 @@ const messages = defineMessages({
     description:
       'Title of the Storage card in Settings, where the researcher sees and edits where uploaded files are stored.',
   },
-  storageProvider: {
-    id: 'fresco.settings.StorageProviderSection.storageProvider',
-    defaultMessage: 'Storage Provider',
-    description:
-      'Label of the first field in the Storage card of Settings; names the service (S3-compatible storage or UploadThing) that stores uploaded files.',
-  },
   filesAreStoredUsing: {
     id: 'fresco.settings.StorageProviderSection.filesAreStoredUsing',
     defaultMessage: 'Files are stored using {value1}.',
@@ -100,7 +94,7 @@ export default async function StorageProviderSection() {
         divideChildren
       >
         <SettingsField
-          label={intl.formatMessage(messages.storageProvider)}
+          label={intl.formatMessage(storageMessages.storageProvider)}
           description={intl.formatMessage(messages.filesAreStoredUsing, {
             value1: providerLabel,
           })}
@@ -125,7 +119,7 @@ export default async function StorageProviderSection() {
       divideChildren
     >
       <SettingsField
-        label={intl.formatMessage(messages.storageProvider)}
+        label={intl.formatMessage(storageMessages.storageProvider)}
         description={intl.formatMessage(messages.filesAreStoredUsing, {
           value1: providerLabel,
         })}

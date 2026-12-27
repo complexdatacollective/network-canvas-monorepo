@@ -160,12 +160,28 @@ describe('entity-attribute reference coverage', () => {
       (descriptor) => descriptor.existence === 'unchecked',
     );
     // The typed sort rule `property` and the shared sort rule `property`.
-    // Only these admit a magic key: `'*'` everywhere, and the node type key
-    // only in the typed sort rule of a stage showing several types.
-    expect(unchecked.map((descriptor) => descriptor.ignoreValues)).toEqual([
-      ['*', '@type'],
-      ['*'],
+    expect(unchecked.map((descriptor) => descriptor.subject)).toEqual([
+      { sibling: 'type', entity: 'node' },
+      'stageSubject',
     ]);
+  });
+
+  // A field that can name a dynamic attribute and does not say so hides that
+  // use, so that a dynamic attribute in use could be deleted.
+  it('lets a rule and every sort rule name a dynamic attribute, and no other field', () => {
+    const subjects = collectDescriptors(CurrentProtocolSchema).flatMap(
+      ({ dynamicAttributes, subject }) =>
+        dynamicAttributes === true ? [subject] : [],
+    );
+    expect(subjects).toHaveLength(4);
+    expect(subjects).toEqual(
+      expect.arrayContaining([
+        'filterRule',
+        // The sort rules of the bins, and of a roster.
+        'stageSubject',
+        { sibling: 'type', entity: 'node' },
+      ]),
+    );
   });
 
   it('declares exactly the expected interface-owned option sets', () => {

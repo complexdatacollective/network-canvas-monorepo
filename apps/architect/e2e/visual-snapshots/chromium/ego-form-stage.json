@@ -14,8 +14,6 @@
     ]
   },
   "id": "id-3",
-  "label": {
-    "en": "About You"
-  },
+  "label": "About You",
   "type": "EgoForm"
 }

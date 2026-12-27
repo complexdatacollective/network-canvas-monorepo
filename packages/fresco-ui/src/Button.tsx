@@ -4,6 +4,11 @@ import { Slot, Slottable } from '@radix-ui/react-slot';
 import { motion } from 'motion/react';
 import * as React from 'react';
 
+import {
+  useButtonColor,
+  useDefaultButtonSize,
+  useDefaultIconButtonSize,
+} from './ContainerButtonSize';
 import { Skeleton } from './Skeleton';
 import {
   controlVariants,
@@ -23,6 +28,7 @@ import { cva, cx, type VariantProps } from './utils/cva';
 const buttonSpecificVariants = cva({
   base: cx(
     'font-heading inline-flex cursor-pointer border-0 font-bold tracking-wide',
+    '[&>.lucide]:h-[1.25em] [&>.lucide]:stroke-[2.5]',
     // A button must never force its container to overflow.
     // `max-w-full` caps it even where nothing
     // shrinks it. Buttons that genuinely must hold their size — icon buttons
@@ -60,6 +66,14 @@ const buttonSpecificVariants = cva({
         'border-2 border-dashed border-(--component-text) text-(--component-text)',
       'glass':
         'control-glass border-(--component-text) text-(--component-text)',
+      // A pale tint of the colour under dark text: a state that is worth
+      // noticing, beside the buttons that act.
+      'soft':
+        'elevation-none bg-[color-mix(in_oklab,var(--component-text)_30%,var(--surface))] text-[color-mix(in_oklab,var(--component-text)_35%,var(--color-black))]',
+      // A border that runs through three of the brand's colours, around the
+      // surface colour. Its paint is a compound variant below, so that a
+      // selected or an open control takes the selected treatment instead.
+      'gradient-outline': 'elevation-none border-2',
       'link': cx(
         NATIVE_LINK_ROOT_CLASS_NAME,
         'font-body elevation-none hover:elevation-none! ui-disabled:[&>span]:bg-size-[0%_2px]! h-auto! overflow-visible p-0! tracking-normal hover:translate-none! active:translate-none!',
@@ -141,6 +155,27 @@ const buttonSpecificVariants = cva({
       selected: false,
       className:
         'ui-enabled:hover:bg-(--component-text) ui-enabled:hover:text-(--component-bg)',
+    },
+    {
+      variant: 'soft',
+      selected: false,
+      className:
+        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))]',
+    },
+    // Pale amber: a tint of the warning colour itself is a peach.
+    {
+      variant: 'soft',
+      color: 'warning',
+      className: '[--component-text:oklch(var(--mustard))]',
+    },
+    // The fill and the border are both background images, the fill clipped to
+    // the padding box. In forced colors neither is drawn: the browser gives
+    // the button its own border, fill and text colours.
+    {
+      variant: 'gradient-outline',
+      selected: false,
+      className:
+        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
     },
     // The default fill is close to the surface, so the border follows the text.
     {
@@ -263,7 +298,36 @@ const buttonBaseVariants = [
   buttonSpecificVariants,
 ] as const;
 
-const buttonVariants = cva({ composes: [...buttonBaseVariants] });
+// A label that wraps between its words: the button then grows from the height
+// of its size (`heightVariants`) instead of keeping it.
+const wrappingLabelVariants = cva({
+  variants: {
+    wrap: {
+      true: 'h-auto max-w-full py-1.5 text-wrap',
+      false: '',
+    },
+    size: {
+      sm: '',
+      md: '',
+      lg: '',
+      xl: '',
+    },
+  },
+  defaultVariants: {
+    wrap: false,
+    size: 'md',
+  },
+  compoundVariants: [
+    { wrap: true, size: 'sm', className: 'min-h-10' },
+    { wrap: true, size: 'md', className: 'min-h-12' },
+    { wrap: true, size: 'lg', className: 'min-h-16' },
+    { wrap: true, size: 'xl', className: 'min-h-20' },
+  ],
+});
+
+const buttonVariants = cva({
+  composes: [...buttonBaseVariants, wrappingLabelVariants],
+});
 
 type BaseButtonProps = {
   variant?: VariantProps<typeof buttonVariants>['variant'];
@@ -271,6 +335,13 @@ type BaseButtonProps = {
   asChild?: boolean;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
+  /**
+   * Lets a label that is wider than the button's container wrap between its
+   * words, instead of being cut short. The button is then at least as high as
+   * its size, and as much higher as its label needs.
+   * @default false
+   */
+  wrap?: boolean;
 };
 
 export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
@@ -331,21 +402,25 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       iconPosition = 'left',
       selected,
       textStyle,
+      wrap = false,
       type = 'button',
       ...props
     },
     ref,
   ) => {
     const isLinkVariant = variant === 'link';
+    const defaultSize = useDefaultButtonSize(color);
+    const drawnColor = useButtonColor(color, size, defaultSize);
     const classes = buttonVariants({
       variant,
-      color,
-      size,
+      color: drawnColor,
+      size: size ?? defaultSize,
       iconPosition,
       // Either source counts. `selected={false}` on a control that is also an
       // open disclosure describes the prop's own concern, not the ARIA one.
       selected: selected || hasAriaSelectedState(props),
       textStyle,
+      wrap,
       className,
     });
 
@@ -402,6 +477,7 @@ type IconButtonProps = Omit<
   | 'iconPosition'
   | 'color'
   | 'textStyle'
+  | 'wrap'
   | 'aria-label'
   | 'aria-labelledby'
 > &
@@ -446,7 +522,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     {
       icon,
       className,
-      size = 'md',
+      size,
       variant,
       color,
       selected,
@@ -455,15 +531,17 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     },
     ref,
   ) => {
+    const defaultSize = useDefaultIconButtonSize();
+    const drawnColor = useButtonColor(color, size, defaultSize);
     return (
       <button
         ref={ref}
         type={type}
         className={cx(
           iconButtonVariants({
-            size,
+            size: size ?? defaultSize,
             variant,
-            color,
+            color: drawnColor,
             selected: selected || hasAriaSelectedState(props),
           }),
           className,
@@ -478,12 +556,14 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 IconButton.displayName = 'IconButton';
 
 const ButtonSkeleton = (props: ButtonProps) => {
+  const defaultSize = useDefaultButtonSize(props.color);
   const classes = cx(
     buttonVariants({
       variant: props.variant,
       color: props.color,
-      size: props.size,
+      size: props.size ?? defaultSize,
       textStyle: props.textStyle,
+      wrap: props.wrap,
     }),
     props.className,
   );

@@ -19,7 +19,7 @@ import { getAssetBlobUrl } from '~/utils/assetUtils';
 import {
   getGeoJsonVariables,
   getNetworkColumns,
-} from '~/utils/protocols/assetTools';
+} from '~/utils/protocols/storedAssets';
 
 import type { ArchitectStore } from './architectStore.ts';
 

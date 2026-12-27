@@ -6,6 +6,7 @@ import type { JSONContent } from '@tiptap/react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
+import { ScrollArea } from '../../../ScrollArea';
 import { cx } from '../../../utils/cva';
 
 const messages = defineMessages({
@@ -66,6 +67,7 @@ export function EmojiMenuList({
       inline
       open
       autoHighlight="always"
+      keepHighlight
       {...(limit !== undefined && { limit })}
       itemToStringValue={(item: RichTextEmojiMenuItem) =>
         [item.label, item.description].filter(Boolean).join(' ')
@@ -86,7 +88,8 @@ export function EmojiMenuList({
         </Autocomplete.Empty>
         <Autocomplete.List
           aria-label={menu.label}
-          className="max-h-72 overflow-y-auto outline-none data-empty:hidden"
+          className="-mx-4 max-h-72 overflow-hidden has-data-empty:hidden"
+          render={<ScrollArea viewportClassName="flex flex-col px-4" />}
         >
           {(item: RichTextEmojiMenuItem) => (
             <Autocomplete.Item
@@ -94,7 +97,7 @@ export function EmojiMenuList({
               value={item}
               onClick={() => onPick(item)}
               className={cx(
-                'flex cursor-default flex-col rounded-sm px-2 py-1.5 text-sm select-none',
+                'flex cursor-default flex-col rounded-sm px-2 py-1.5 text-sm wrap-anywhere select-none',
                 'data-highlighted:bg-primary data-highlighted:text-primary-contrast',
               )}
             >

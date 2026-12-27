@@ -59,7 +59,7 @@ const EDGE_TYPE = testTypeId('friend');
 const twoPromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
-  label: { en: 'Dyad Census' },
+  label: 'Dyad Census',
   prompts: [
     {
       id: testId('p1'),
@@ -79,7 +79,7 @@ const twoPromptStage = {
 const onePromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
-  label: { en: 'Dyad Census' },
+  label: 'Dyad Census',
   prompts: [
     {
       id: testId('p1'),

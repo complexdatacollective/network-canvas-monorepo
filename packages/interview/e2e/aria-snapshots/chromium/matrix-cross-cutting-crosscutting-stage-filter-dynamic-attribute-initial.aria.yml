@@ -1,0 +1,17 @@
+- main:
+  - application "Placement area":
+    - button "Ada"
+    - button "Ari"
+  - text: 0 unplaced
+  - status:
+    - heading "Position each adult." [level=4]
+  - button "Hide instructions" [expanded]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status: You can continue to the next step.
+  - region "Interview notifications"

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { PortalContainerProvider } from '@codaco/fresco-ui/PortalContainer';
+import { TooltipProvider } from '@codaco/fresco-ui/Tooltip';
 
 import App from './App';
 
@@ -25,11 +26,13 @@ createRoot(root).render(
       viewport layer; the `root` (isolation: isolate) wrapper keeps the app's
       own stacking contexts from competing with that layer. */}
     <PortalContainerProvider>
-      <DialogProvider>
-        <div className="root h-full">
-          <App />
-        </div>
-      </DialogProvider>
+      <TooltipProvider>
+        <DialogProvider>
+          <div className="root h-full">
+            <App />
+          </div>
+        </DialogProvider>
+      </TooltipProvider>
     </PortalContainerProvider>
   </AnimationProvider>,
 );

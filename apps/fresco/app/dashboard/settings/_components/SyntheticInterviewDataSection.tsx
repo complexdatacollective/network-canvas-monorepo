@@ -355,6 +355,7 @@ export default function SyntheticInterviewDataSection({
           <SelectField
             aria-label={intl.formatMessage(messages.selectAProtocol)}
             name="Protocol"
+            size="sm"
             options={protocols.map((p) => ({
               value: p.id,
               label: p.name,
@@ -371,6 +372,7 @@ export default function SyntheticInterviewDataSection({
           <InputField
             aria-label={intl.formatMessage(messages.countLabel)}
             name="count"
+            size="sm"
             type="number"
             min={1}
             max={MAX_SYNTHETIC_INTERVIEWS}
@@ -384,6 +386,7 @@ export default function SyntheticInterviewDataSection({
             className="shrink-0"
           />
           <Button
+            size="sm"
             disabled={!selectedProtocolId || isGenerating}
             onClick={handleGenerate}
             className="shrink-0"
@@ -457,6 +460,7 @@ export default function SyntheticInterviewDataSection({
         testId="delete-synthetic-interviews"
         control={
           <Button
+            size="sm"
             color="destructive"
             disabled={syntheticCounts.interviewCount === 0 || isDeleting}
             onClick={handleDelete}

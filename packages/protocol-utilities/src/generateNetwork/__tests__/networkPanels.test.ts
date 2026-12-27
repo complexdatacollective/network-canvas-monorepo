@@ -52,7 +52,7 @@ const codebook: Codebook = {
 const firstStage = {
   id: 'stage-first',
   type: 'NameGenerator',
-  label: en('People'),
+  label: 'People',
   subject: { entity: 'node', types: [PERSON] },
   form: {
     content: en(
@@ -72,7 +72,7 @@ const panelStage = (maxNodes: number, withFilter = true): Stage =>
   ({
     id: 'stage-panel',
     type: 'NameGeneratorQuickAdd',
-    label: en('Met'),
+    label: 'Met',
     subject: { entity: 'node', types: [PERSON] },
     quickAdd: KEPT,
     prompts: [
@@ -204,7 +204,7 @@ describe('a Name Generator panel that lists the interview network', () => {
     const stage = {
       id: 'stage-full',
       type: 'NameGeneratorQuickAdd',
-      label: en('Met'),
+      label: 'Met',
       subject: { entity: 'node', types: [PERSON] },
       quickAdd: KEPT,
       prompts: [

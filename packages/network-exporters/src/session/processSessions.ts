@@ -13,8 +13,11 @@ import type {
 import type { ExportOptions } from '../options';
 import type { ExportFailure } from '../output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
-import { collectProtocolHashes } from './collectProtocolHashes';
-import groupByProtocolProperty from './groupByProtocolProperty';
+import { exportedInterviewDate } from '../utils/exportedInterviewDate';
+import { exportedInterviewValues } from '../utils/exportedInterviewValues';
+import { addDynamicAttributeValues } from './addDynamicAttributeValues';
+import { collectProtocolKeys } from './collectProtocolKeys';
+import groupByProtocolKey from './groupByProtocolKey';
 import { insertEgoIntoSessionNetwork } from './insertEgoIntoSessionNetworks';
 import { partitionByProtocolAvailability } from './partitionByProtocolAvailability';
 import { perSession } from './perSession';
@@ -39,9 +42,9 @@ export const processSessions = (
   Effect.gen(function* () {
     const protocolRepo = yield* ProtocolRepository;
 
-    const hashes = collectProtocolHashes(sessions);
+    const keys = collectProtocolKeys(sessions);
     const protocols = yield* protocolRepo
-      .getProtocols(hashes)
+      .getProtocols(keys)
       .pipe(Effect.withSpan('format.fetchProtocols'));
 
     const { resolvable, missing } = partitionByProtocolAvailability(
@@ -54,21 +57,26 @@ export const processSessions = (
       'format',
       (s: InterviewExportInput) =>
         Effect.try(() => {
-          const protocol = protocols[s.protocolHash];
+          const protocol = protocols[s.protocolKey];
           if (!protocol) {
             throw new Error(
-              `unreachable: protocol ${s.protocolHash} dropped earlier`,
+              `unreachable: protocol ${s.protocolKey} dropped earlier`,
             );
           }
-          const parsedSession = {
-            ...s,
-            network: NcNetworkSchema.parse(s.network),
-          };
-          return formatExportableSession(
-            parsedSession,
+          const session = formatExportableSession(
+            { ...s, network: NcNetworkSchema.parse(s.network) },
             protocol,
             exportOptions,
           );
+          return {
+            ...session,
+            ...addDynamicAttributeValues(
+              session,
+              protocol,
+              exportedInterviewDate(session.sessionVariables),
+              exportedInterviewValues(session.sessionVariables),
+            ),
+          };
         }),
       getInterviewId,
     )(resolvable).pipe(Effect.withSpan('format.buildVariables'));
@@ -109,7 +117,7 @@ export const processSessions = (
       });
     }
 
-    const grouped = groupByProtocolProperty(resequenced);
+    const grouped = groupByProtocolKey(resequenced);
 
     return { grouped, protocols, failures } satisfies ProcessSessionsResult;
   });

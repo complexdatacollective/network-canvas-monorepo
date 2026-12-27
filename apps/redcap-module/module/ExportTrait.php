@@ -179,8 +179,8 @@ trait ExportTrait
         $files = [];
         if ($r['networkFileAllowed']) {
             // The "fields" source uses the file only for what fields cannot
-            // hold (attributes from external data, the order of nodes and
-            // edges). The files are keyed as the rows are: by the record ID,
+            // hold (attributes from external data, encrypted answers, the
+            // order of nodes and edges). The files are keyed as the rows are: by the record ID,
             // hashed by REDCap in the same way when this user's rights hash
             // it (full rights on the interview do not mean full rights on the
             // first instrument), and in a longitudinal project by the unique

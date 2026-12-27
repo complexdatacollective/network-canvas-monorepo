@@ -3,12 +3,12 @@
  * document root.
  *
  * The title — the interface thumbnail, where the stage sits in the interview,
- * its name and its badges — is drawn at the top of the editor's own column,
+ * its name and its type — is drawn at the top of the editor's own column,
  * and the list of the stage's sections sits in the column beside it. The list
  * starts below the title rather than level with the top of the column, which
  * means knowing how much room the title took; nothing about that is a constant
  * a stylesheet could carry, because the name is an input whose text wraps, the
- * badge row wraps, and the whole block turns from one column into two at
+ * type’s panel wraps, and the whole block turns from one column into two at
  * `48rem`. So it is measured where it is drawn (`StageTitle`) and read from
  * here by the route that lays the two columns out.
  *

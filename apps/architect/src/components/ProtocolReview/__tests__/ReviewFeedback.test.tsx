@@ -5,29 +5,23 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { posthog, sendFeedbackEvent } from '~/analytics';
-import { setActiveProtocolId } from '~/ducks/modules/app';
 import {
-  cancelReview,
-  checkFixAvailability,
-  getProtocolReviewFindings,
-  sendFeedback,
-  setShareReviews,
-  startReview,
-} from '~/ducks/modules/protocolReview';
+  fixesChecked,
+  makeReviewStore,
+  openProtocol,
+  type ReviewStore,
+  sessionOf,
+  stateOf,
+  stopReview,
+} from '~/ducks/modules/__tests__/protocolReviewStore';
+import { setActiveProtocolId } from '~/ducks/modules/app';
 import {
   COMMENT,
   REVIEW_SURVEY_ID,
   surveyEvents,
 } from '~/protocolReview/__tests__/surveyEvents';
 
-import {
-  makeStore,
-  openProtocol,
-  RESULT,
-  renderToolbar,
-  reviewButton,
-  type TestStore,
-} from './reviewTestHarness';
+import { RESULT, renderToolbar, reviewButton } from './reviewTestHarness';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
 vi.mock('~/analytics', () => ({
@@ -48,17 +42,17 @@ vi.mock('~/protocolReview/reviewClient', async (importOriginal) => ({
 }));
 
 /** Opens a protocol and completes a review of it, shared or not. */
-const reviewed = async (store: TestStore, share: boolean) => {
+const reviewed = async (store: ReviewStore, share: boolean) => {
   await openProtocol(store);
-  await store.dispatch(setShareReviews(share));
+  await sessionOf(store).setShareReviews(share);
   client.requestReview.mockResolvedValueOnce({
     kind: 'result',
     result: RESULT,
   });
-  expect(await store.dispatch(startReview())).toMatchObject({
+  expect(await sessionOf(store).start()).toMatchObject({
     status: 'completed',
   });
-  await store.dispatch(checkFixAvailability());
+  await fixesChecked(store);
 };
 
 const openPanel = async () => {
@@ -75,8 +69,8 @@ const openProblem = async (title: string) => {
   return within(await screen.findByRole('dialog', { name: title }));
 };
 
-const ratingOf = (store: TestStore, id: string) => {
-  const finding = getProtocolReviewFindings(store.getState()).find(
+const ratingOf = (store: ReviewStore, id: string) => {
+  const finding = stateOf(store).findings.find(
     (candidate) => candidate.id === id,
   );
   return [finding?.rating, finding?.ratingReason];
@@ -85,19 +79,19 @@ const ratingOf = (store: TestStore, id: string) => {
 /** The `survey sent` events carrying written feedback. */
 const sentComments = () => surveyEvents(REVIEW_SURVEY_ID);
 
-let store: TestStore;
+let store: ReviewStore;
 
 beforeEach(() => {
   client.requestReview.mockReset();
   client.requestProviderStatus.mockReset().mockResolvedValue(null);
   vi.mocked(posthog.capture).mockClear();
   vi.mocked(sendFeedbackEvent).mockReset().mockResolvedValue(undefined);
-  store = makeStore();
+  store = makeReviewStore();
   localStorage.clear();
 });
 
 afterEach(() => {
-  store.dispatch(cancelReview());
+  stopReview(store);
   store.dispatch(setActiveProtocolId(null));
 });
 
@@ -116,7 +110,9 @@ describe('a review that was not shared', () => {
     await waitFor(() =>
       expect(ratingOf(store, 'prompt')).toEqual(['useful', null]),
     );
-    await store.dispatch(sendFeedback());
+    await waitFor(() => expect(surveyEvents()).not.toEqual([]), {
+      timeout: 5000,
+    });
     const [event, ...rest] = surveyEvents();
     expect(rest).toEqual([]);
     expect(event).toMatchObject({ finding_id: 'prompt', shared: false });

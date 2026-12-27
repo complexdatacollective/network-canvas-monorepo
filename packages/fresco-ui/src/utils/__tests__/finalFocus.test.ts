@@ -147,6 +147,20 @@ describe('asFinalFocusTarget — the DESTINATION question', () => {
     expect(resolveFinalFocus(remove, () => add)).toBe(add);
   });
 
+  it('refuses an element inside a hidden subtree, which cannot take focus', () => {
+    // The popup of a combobox stays in the document once it has been opened.
+    const popup = document.createElement('div');
+    popup.setAttribute('hidden', '');
+    const search = document.createElement('input');
+    popup.append(search);
+    const trigger = document.createElement('button');
+    document.body.append(popup, trigger);
+
+    expect(asFinalFocusTarget(search)).toBeNull();
+    // A dialog opened from it hands focus to its fallback instead.
+    expect(resolveFinalFocus(search, () => trigger)).toBe(trigger);
+  });
+
   it('accepts an HTML element from another document', () => {
     const inner = otherRealm();
     const button = inner.createElement('button');

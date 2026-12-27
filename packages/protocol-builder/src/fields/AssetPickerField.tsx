@@ -2,7 +2,7 @@ import { Redacted } from 'effect';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 
-import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
@@ -18,16 +18,14 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 
 import { useResourceClient } from '../resources/client.tsx';
+import ChosenResourceCard from '../resources/components/ChosenResourceCard.tsx';
 import ResourceBrowserDialog from '../resources/components/ResourceBrowserDialog.tsx';
-import ResourceCard from '../resources/components/ResourceCard.tsx';
 import ResourceFailureNotice from '../resources/components/ResourceFailureNotice.tsx';
 import {
   RESOURCE_PICKER_COPY,
   type ResourcePickerKind,
 } from '../resources/components/resourceKinds.ts';
-import { useResourceAttempt } from '../resources/components/useResourceAttempt.ts';
 import { useResourceInspection } from '../resources/components/useResourceInspection.ts';
-import { useStageResourceUsage } from '../resources/components/useStageResourceUsage.ts';
 import type { ResourceDescriptor } from '../resources/types.ts';
 import { takeChosenResource } from './chosenResource.ts';
 import { ResourceRefusal } from './ResourceRefusal.tsx';
@@ -56,24 +54,6 @@ const pickerChromeVariants = cva({
 
 const messages = defineMessages({
   /**
-   * Said when the researcher asks to discard an imported resource another
-   * field on the same stage is still using. Whole, so it can be translated: it
-   * names what happened and what can be done instead.
-   *
-   * Moving the other field off it first is not among the offers, because the
-   * other field is in exactly this state too: both name the resource, so
-   * neither can discard it, and each would be told to go and do what the other
-   * cannot. Letting this field go of it is the way out that always exists, so
-   * it is offered here as a control rather than described as a chore.
-   */
-  stillInUse: {
-    id: 'protocolBuilder.resourcePicker.stillInUse',
-    defaultMessage:
-      'This resource is still used elsewhere on this stage, so it was not discarded. Remove it from this field instead, or choose a different resource here.',
-    description:
-      'Refusal shown when a researcher asks to discard an imported resource another field of the same stage still names. "Stage" is one step of an interview.',
-  },
-  /**
    * Said beside the failure when a field's resource could not be looked up at
    * all, which is the one state where nothing on the card can describe what
    * the field is holding.
@@ -94,7 +74,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.resourcePicker.noSelection',
     defaultMessage: 'No resource selected.',
     description:
-      'Shown in place of a resource summary when this stage field holds nothing yet.',
+      'Shown in place of a resource card when this stage field holds nothing yet.',
   },
   retryInspection: {
     id: 'protocolBuilder.resourcePicker.retryInspection',
@@ -102,23 +82,11 @@ const messages = defineMessages({
     description:
       'Button beside a failure notice, which asks the host again for the details of the resource this field holds. Named rather than generic because several parts of one field can be failing at once.',
   },
-  retryAction: {
-    id: 'protocolBuilder.resourcePicker.retryAction',
-    defaultMessage: 'Try that again',
-    description:
-      'Button beside a failure notice, which repeats the discard the researcher just asked for.',
-  },
   remove: {
     id: 'protocolBuilder.resourcePicker.remove',
     defaultMessage: 'Remove this resource',
     description:
       'Button that clears this stage field, leaving the resource itself in the protocol. Offered beside a failure or a refusal, where choosing a replacement is not the only thing a researcher can reasonably want to do.',
-  },
-  discard: {
-    id: 'protocolBuilder.resourcePicker.discard',
-    defaultMessage: 'Discard this resource',
-    description:
-      'Button that throws away a resource imported while this stage has been open, for the whole edit rather than only for this field.',
   },
   interviewNetworkOption: {
     id: 'protocolBuilder.resourcePicker.interviewNetworkOption',
@@ -146,30 +114,20 @@ export type AssetPickerFieldProps = CreateFormFieldProps<
      */
     canUseExisting?: boolean;
     /**
-     * Frames the preview as the interview canvas the image will be drawn on —
-     * 16:9, in the interview theme, the picture fitted inside it — rather than
-     * as a plain thumbnail of a file. Architect's own background field does
-     * this (`Form/Fields/Image.tsx:9`), and it is the only way a researcher
-     * can see what a participant will: a background sized for a phone shown on
-     * a white card tells them nothing about how much of it the canvas keeps.
-     */
-    canvasBackgroundPreview?: boolean;
-    /**
      * Told when the resource browser opens and closes. For a field drawn in
      * a popup, which would otherwise stand over the browser it opened.
      */
     onBrowserOpenChange?: (open: boolean) => void;
     /**
-     * Whether the field offers its own ways to let go of its resource:
-     * discarding a file imported in this edit, and removing a reference to
-     * one that cannot be found. Off where the field stands inside something
+     * Whether the field offers to remove a reference to a resource that
+     * cannot be found or used. Off where the field stands inside something
      * that has its own Delete, such as the settings of an image in a text, so
      * that there is one way to take it away rather than two that differ in
      * what they keep.
      */
     canRemove?: boolean;
     /**
-     * Whether the card of the chosen resource shows the resource itself. Off
+     * Whether the card of the chosen resource shows a picture of it. Off
      * where the resource is already shown beside the field, such as the
      * settings of an image in a text, which stand beside the image.
      */
@@ -196,7 +154,6 @@ export default function AssetPickerField({
   onFocus,
   kind,
   canUseExisting = false,
-  canvasBackgroundPreview = false,
   onBrowserOpenChange,
   canRemove = true,
   showPreview = true,
@@ -211,8 +168,6 @@ export default function AssetPickerField({
 }: AssetPickerFieldProps) {
   const resources = useResourceClient();
   const intl = useAppIntl();
-  const action = useResourceAttempt();
-  const referenceCount = useStageResourceUsage();
   const [browserOpen, setBrowserOpenState] = useState(false);
   const setBrowserOpen = (open: boolean) => {
     setBrowserOpenState(open);
@@ -250,14 +205,6 @@ export default function AssetPickerField({
     useResourceInspection(selectedId);
   const descriptor: ResourceDescriptor | undefined = inspection?.descriptor;
   const locked = disabled || readOnly;
-  /**
-   * Whether another resource may be chosen right now.
-   *
-   * Not while a discard of the resource this field holds is undecided:
-   * choosing again disowns that call, and the field would be left naming a
-   * resource the host goes on to delete.
-   */
-  const canBrowse = !locked && !action.busy;
 
   const handleSelect = (chosen: ResourceDescriptor) => {
     setBrowserOpen(false);
@@ -268,41 +215,14 @@ export default function AssetPickerField({
       return;
     }
     setRefusal(undefined);
-    action.clear();
     onChange?.(taken.id);
     setStatus(`${Redacted.value(chosen.name)} is now selected.`);
   };
 
   const handleRemove = () => {
-    // Whatever was in flight was about the resource this field no longer
-    // holds, so its failure has nothing on screen to be about and its retry
-    // would act on a removed selection.
-    action.clear();
     setRefusal(undefined);
     onChange?.(undefined);
     setStatus('The resource was removed from this field.');
-  };
-
-  const handleDiscard = () => {
-    if (selectedId === undefined) return;
-    // Discarding drops the resource for the whole edit, not just for this
-    // field, so a resource another field still names is refused —
-    // dropping it would leave that field pointing at nothing and the stage
-    // unable to save, which is not what "discard this one" asked for.
-    if (referenceCount(selectedId) > 1) {
-      setRefusal(createMessageError(messages.stillInUse));
-      return;
-    }
-    setRefusal(undefined);
-    action.run(
-      () => resources.discardStaged(selectedId),
-      () => {
-        // The field goes with it: a discarded resource is gone from the host,
-        // so a reference left behind could only ever be dangling.
-        onChange?.(undefined);
-        setStatus('The imported resource was discarded.');
-      },
-    );
   };
 
   const handleSourceChange = (next: string | number | undefined) => {
@@ -310,13 +230,11 @@ export default function AssetPickerField({
     if (next === INTERVIEW_NETWORK) {
       setAskedForResource(false);
       setRefusal(undefined);
-      action.clear();
       onChange?.(INTERVIEW_NETWORK);
       setStatus('This stage will use the network from the interview itself.');
       return;
     }
     if (next === 'resource') {
-      if (!canBrowse) return;
       // Only the asking is recorded: the field keeps the interview network
       // until a file is actually chosen, so closing the browser without
       // choosing one leaves the stage exactly as the researcher found it.
@@ -334,14 +252,14 @@ export default function AssetPickerField({
 
   const showPicker = !usesInterviewNetwork || askedForResource;
 
-  // The one way to choose another resource, under the card.
+  // The one way to choose another resource, under the box that shows the
+  // chosen one, as the buttons of the node type picker and of a list are.
   const browseButton = (
     <Button
       type="button"
       color="primary"
-      className="self-start"
       icon={<Plus aria-hidden="true" />}
-      disabled={!canBrowse}
+      disabled={locked}
       onClick={() => setBrowserOpen(true)}
     >
       {intl.formatMessage(
@@ -418,118 +336,92 @@ export default function AssetPickerField({
       {showPicker && (
         <div
           className={cx(
-            pickerChromeVariants({
-              state: getInputState({
-                disabled,
-                readOnly,
-                'aria-invalid': ariaInvalid,
-              }),
-            }),
-            'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            'flex w-full flex-col items-start gap-4',
             // Spaced from the choice of source above it; with no such
             // choice, it is the field's control, under its label.
             canUseExisting && 'mt-3',
           )}
         >
-          {selectedId === undefined && (
-            <Paragraph margin="none" emphasis="muted">
-              {intl.formatMessage(messages.noSelection)}
-            </Paragraph>
-          )}
-
-          {failure !== undefined && (
-            <ResourceFailureNotice
-              failure={failure}
-              onRetry={retry}
-              retryLabel={intl.formatMessage(messages.retryInspection)}
-              busy={busy}
-            />
-          )}
-
-          {/* The reference outlives the resource, so the way off it has to
-              outlive the resource too: the card below describes a resource
-              there is none of here, and it is not drawn at all. */}
-          {canRemove &&
-            selectedId !== undefined &&
-            inspection === undefined &&
-            failure !== undefined && (
-              <div className="flex flex-col items-start gap-2">
-                <Paragraph margin="none" emphasis="muted">
-                  {intl.formatMessage(messages.unresolvedReference)}
-                </Paragraph>
-                <Button
-                  type="button"
-                  color="destructive"
-                  size="sm"
-                  disabled={locked}
-                  onClick={handleRemove}
-                >
-                  {intl.formatMessage(messages.remove)}
-                </Button>
-              </div>
+          <div
+            className={cx(
+              pickerChromeVariants({
+                state: getInputState({
+                  disabled,
+                  readOnly,
+                  'aria-invalid': ariaInvalid,
+                }),
+              }),
+              'flex w-full min-w-0 flex-col items-start overflow-visible whitespace-normal',
+            )}
+          >
+            {selectedId === undefined && (
+              <Paragraph margin="none" emphasis="muted">
+                {intl.formatMessage(messages.noSelection)}
+              </Paragraph>
             )}
 
-          {inspection !== undefined && descriptor !== undefined && (
-            /*
-                Nothing on the card manages the resource: saving a copy and
-                deleting one are the resource library's own actions. The
-                exception is a file imported since this stage was opened,
-                which is not in the protocol yet and which this card is the
-                only place to undo.
-              */
-            <ResourceCard
-              inspection={inspection}
-              previewShape={canvasBackgroundPreview ? 'canvas' : 'thumbnail'}
-              showPreview={showPreview}
-              {...(canRemove && descriptor.status === 'staged'
-                ? {
-                    actions: (
-                      <Button
-                        type="button"
-                        size="sm"
-                        color="destructive"
-                        disabled={locked || action.busy}
-                        onClick={handleDiscard}
-                      >
-                        {intl.formatMessage(messages.discard)}
-                      </Button>
-                    ),
-                  }
-                : {})}
-            />
-          )}
+            {failure !== undefined && (
+              <ResourceFailureNotice
+                margin="none"
+                failure={failure}
+                onRetry={retry}
+                retryLabel={intl.formatMessage(messages.retryInspection)}
+                busy={busy}
+              />
+            )}
 
-          {refusal !== undefined && (
-            <div className="flex flex-col items-start gap-2">
-              <ResourceRefusal message={refusal} />
-              {/* Offered only when there is something to remove. A refusal can
+            {/* The reference outlives the resource, so the way off it has to
+              outlive the resource too: the card below describes a resource
+              there is none of here, and it is not drawn at all. */}
+            {canRemove &&
+              selectedId !== undefined &&
+              inspection === undefined &&
+              failure !== undefined && (
+                <div className="flex flex-col items-start gap-2">
+                  <Paragraph margin="none" emphasis="muted">
+                    {intl.formatMessage(messages.unresolvedReference)}
+                  </Paragraph>
+                  <Button
+                    type="button"
+                    color="destructive"
+                    disabled={locked}
+                    onClick={handleRemove}
+                  >
+                    {intl.formatMessage(messages.remove)}
+                  </Button>
+                </div>
+              )}
+
+            {/* Nothing on the card manages the resource: saving a copy and
+              deleting one are the resource library's own actions. */}
+            {descriptor !== undefined && (
+              <ChosenResourceCard
+                descriptor={descriptor}
+                showPreview={showPreview}
+              />
+            )}
+
+            {refusal !== undefined && (
+              <div className="flex flex-col items-start gap-2">
+                <ResourceRefusal message={refusal} />
+                {/* Offered only when there is something to remove. A refusal can
                   also reach a field that holds nothing — one that tried to
                   take a resource another field is discarding — and letting go
                   of a resource this field never had is not a way out of
                   anything. */}
-              {canRemove && selectedId !== undefined && (
-                <Button
-                  type="button"
-                  color="destructive"
-                  size="sm"
-                  disabled={locked}
-                  onClick={handleRemove}
-                >
-                  {intl.formatMessage(messages.remove)}
-                </Button>
-              )}
-            </div>
-          )}
-
-          {action.failure !== undefined && (
-            <ResourceFailureNotice
-              failure={action.failure}
-              onRetry={action.retry}
-              retryLabel={intl.formatMessage(messages.retryAction)}
-              busy={action.busy}
-            />
-          )}
-
+                {canRemove && selectedId !== undefined && (
+                  <Button
+                    type="button"
+                    color="destructive"
+                    disabled={locked}
+                    onClick={handleRemove}
+                  >
+                    {intl.formatMessage(messages.remove)}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
           {browseButton}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -138,9 +139,14 @@ describe('Routes', () => {
   it('should render Home component on root path', () => {
     mockLocation.mockReturnValue('/');
 
-    render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     expect(screen.getByTestId('home')).toBeInTheDocument();
   });
@@ -158,9 +164,14 @@ describe('Routes', () => {
 
     mockLocation.mockReturnValue('/protocol');
 
-    render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     // The editor routes are loaded on demand.
     expect(await screen.findByTestId('protocol')).toBeInTheDocument();
@@ -173,16 +184,26 @@ describe('Routes', () => {
   it('renders no protocol route, and leaves for Home, when no protocol is open', () => {
     mockLocation.mockReturnValue('/protocol');
 
-    const { container } = render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    const { container } = render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     expect(screen.queryByTestId('protocol')).not.toBeInTheDocument();
     // Nothing but RouteFocus's always-mounted (and empty) announcement region:
     // a live region has to exist before its content changes to be announced at
-    // all, so it is deliberately outside the guard and outside the Switch.
-    expect(container.textContent).toBe('');
-    expect(container.querySelector(':scope > *:not([aria-live])')).toBeNull();
+    // all, so it is deliberately outside the guard and outside the Switch. And
+    // the toolbar, with only the Feedback button that every page has.
+    const page = container.querySelectorAll(':scope > *:not([aria-live])');
+    expect(page).toHaveLength(1);
+    expect(page[0]?.textContent).toBe('Feedback');
+    expect(page[0]).toContainElement(
+      screen.getByRole('button', { name: 'Feedback' }),
+    );
     expect(mockBrowserNavigate).toHaveBeenCalledWith('/', { replace: true });
   });
 
@@ -190,9 +211,14 @@ describe('Routes', () => {
     store.dispatch(setActiveProtocol(mockProtocol));
     mockLocation.mockReturnValue('/protocol/non-existent-id');
 
-    render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     // Should still render the Protocol component, which will handle the missing protocol
     expect(await screen.findByTestId('protocol')).toBeInTheDocument();
@@ -201,9 +227,14 @@ describe('Routes', () => {
   it('should handle root path with trailing slash', () => {
     mockLocation.mockReturnValue('/');
 
-    render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     expect(screen.getByTestId('home')).toBeInTheDocument();
   });
@@ -213,9 +244,14 @@ describe('Routes', () => {
   it('renders the Sketch import page without a protocol open', () => {
     mockLocation.mockReturnValue('/import-from-sketch');
 
-    render(<Routes />, {
-      wrapper: createWrapper(store),
-    });
+    render(
+      <Toast.Provider>
+        <Routes />
+      </Toast.Provider>,
+      {
+        wrapper: createWrapper(store),
+      },
+    );
 
     expect(screen.getByTestId('sketch-import')).toBeInTheDocument();
     expect(screen.queryByTestId('home')).not.toBeInTheDocument();

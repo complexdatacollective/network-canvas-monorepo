@@ -9,7 +9,11 @@ import {
   dynamicValueNameFor,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
-import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
+import {
+  attributeName,
+  formOf,
+  nodeTypeFixture,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -26,13 +30,10 @@ const GUESS = testVariableId('guess');
 const COLOUR = testVariableId('colour');
 const RED = testId('option red');
 
-/** The name text gives an attribute of the participant. */
-const egoName = (variableId: string) =>
-  dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId });
 const N = {
-  name: egoName(NAME),
-  nickname: egoName(NICKNAME),
-  colour: egoName(COLOUR),
+  name: attributeName('ego', NAME),
+  nickname: attributeName('ego', NICKNAME),
+  colour: attributeName('ego', COLOUR),
 };
 
 vi.mock('../interfaces', async () => {
@@ -103,7 +104,7 @@ const BODY = `Thanks for **joining**{${N.name}, select, missing {.} other {, {${
 const information = {
   id: testId('welcome'),
   type: 'Information' as const,
-  label: { en: 'Welcome' },
+  label: 'Welcome',
   content: { en: `# ${GREETING.en}\n\n${BODY}` },
 };
 
@@ -111,7 +112,7 @@ const finishStage = {
   id: testId('finish'),
   type: 'FinishSession' as const,
   mode: 'confirmation' as const,
-  label: { en: 'Finish' },
+  label: 'Finish',
   content: { en: '# All done\n\nThank you.' },
   finishedContent: { en: 'This interview is finished.' },
   finishLabel: { en: 'Finish' },
@@ -299,7 +300,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: 'about-you',
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -442,7 +443,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -498,7 +499,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -536,7 +537,7 @@ describe('dynamic values in a stage’s text', () => {
       {
         id: testId('about-you'),
         type: 'EgoForm',
-        label: { en: 'About you' },
+        label: 'About you',
         form: formOf(
           [
             {
@@ -658,7 +659,7 @@ describe('dynamic values in a stage’s text', () => {
     expect(heading).toHaveTextContent('Favourite: Deep red');
   });
 
-  it('shows the interview attributes: the protocol’s name, the interview language and the interview’s id', async () => {
+  it('shows the contextual attributes of the interview: the protocol’s name, the interview language and the interview’s id', async () => {
     const payload = makePayload({});
     payload.protocol.stages = [
       {
@@ -678,7 +679,7 @@ describe('dynamic values in a stage’s text', () => {
     );
   });
 
-  it('chooses inline logic by a rule on a function’s result, and shows the result', async () => {
+  it('chooses conditional text by a rule on a function’s result, and shows the result', async () => {
     const people = testTypeId('person');
     const count = testId('function count');
     const several = testId('condition several');

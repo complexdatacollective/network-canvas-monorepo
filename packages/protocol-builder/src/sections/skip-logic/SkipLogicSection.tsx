@@ -2,6 +2,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
+import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 
 import { QueryRuleSetField } from '../../fields/RuleSetField.tsx';
 import StageDestinationPickerField from '../../fields/StageDestinationPickerField.tsx';
@@ -145,8 +146,12 @@ export type SkipLogicSectionProps = Readonly<{
 export default function SkipLogicSection({ position }: SkipLogicSectionProps) {
   const intl = useAppIntl();
   const { creation } = useStageEditorForm();
+  const action = useFormValue(['skipLogic.action'])['skipLogic.action'];
   const insertionPosition = position ?? creation?.position;
-  const rulesValidation = useRuleSetValidation(SKIP_LOGIC_RULES_FIELD, 'query');
+  const rulesValidation = useRuleSetValidation(
+    SKIP_LOGIC_RULES_FIELD,
+    'skipLogic',
+  );
 
   return (
     <BuilderSection
@@ -171,6 +176,7 @@ export default function SkipLogicSection({ position }: SkipLogicSectionProps) {
         label={intl.formatMessage(messages.rulesLabel)}
         hint={intl.formatMessage(messages.rulesHint)}
         component={QueryRuleSetField}
+        action={action === 'SHOW' || action === 'SKIP' ? action : undefined}
         // The rule set's own words for holding nothing, so a capability
         // switched on and left empty is refused in the same sentence as one
         // whose last rule was deleted.

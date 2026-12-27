@@ -6,6 +6,7 @@ import {
   finishOutcomeProperty,
   protocolName,
   protocolProperty,
+  protocolVersionProperty,
   sessionExportTimeProperty,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -30,6 +31,9 @@ export const formatExportableSession = (
     [sessionProperty]: session.id,
     [protocolProperty]: protocol.hash,
     [protocolName]: protocol.name,
+    ...(session.protocolVersion !== undefined && {
+      [protocolVersionProperty]: session.protocolVersion,
+    }),
     [codebookHashProperty]: hash(protocol.codebook),
     [finishOutcomeProperty]: session.finishOutcome,
     [sessionStartTimeProperty]: session.startTime.toISOString(),
@@ -41,6 +45,7 @@ export const formatExportableSession = (
 
   return {
     ...session.network,
+    protocolKey: session.protocolKey,
     sessionVariables,
   };
 };

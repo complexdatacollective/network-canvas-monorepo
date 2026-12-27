@@ -1,12 +1,21 @@
 import { useCallback, useMemo } from 'react';
 
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
+import { confirmDiscardNestedDraft } from '@codaco/protocol-builder/stagePage/confirmDiscardNestedDraft';
+import { useSingleFlight } from '@codaco/protocol-builder/stagePage/useSingleFlight';
 import { useAppDispatch, useAppSelector } from '~/ducks/hooks';
 import {
   redoWithNavigation,
   undoWithNavigation,
 } from '~/ducks/modules/activeProtocol';
+import {
+  hasDirtyNestedDraft,
+  nestedDrafts,
+} from '~/protocolBuilder/editorDrafts';
 import { getCanRedo, getCanUndo } from '~/selectors/protocol';
+import { codebookView } from '~/utils/codebookView';
+
 type ProtocolUndoRedo = {
   canUndo: boolean;
   canRedo: boolean;
@@ -53,19 +62,29 @@ const redoAnnouncement = (navigatedTo: string | null): string => {
 };
 
 /**
+ * The Codebook page keeps its search and its closed sections while the
+ * researcher is elsewhere, and either could hide what they are moved there to
+ * see.
+ */
+const showWholeCodebook = (navigatedTo: string | null) => {
+  if (navigatedTo === '/protocol/codebook') codebookView.clear();
+};
+
+/**
  * Undo/redo for the protocol timeline.
  *
- * This used to branch on the route because the stage editor's draft history
- * was also driven from Redux. It is now driven from the stage form store, so
- * the stage editor uses `useStageDraftHistory` from inside `StageForm`
- * instead — and `StageEditorPage` renders outside `ProjectLayout`, so this
- * hook's remaining consumers are never on screen in the stage editor.
+ * The open stage editor has a history of its own, over the changes that are
+ * not saved yet (`useStageUndoRedo`): saving them is one step here.
  *
  * An applied operation is announced politely: undo and redo change protocol
  * state without a reload, and can move the researcher to another page to show
  * the result, neither of which a screen reader would otherwise report. The
  * announcement is skipped when the timeline refused the operation, so it can
  * never claim a change that did not happen.
+ *
+ * An editor that is open on the page with unsaved changes, such as an
+ * attribute's row on the Codebook page, was opened on the protocol as it is
+ * now. The researcher is asked before the operation discards those changes.
  */
 export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
   const dispatch = useAppDispatch();
@@ -74,17 +93,43 @@ export const useProtocolUndoRedo = (): ProtocolUndoRedo => {
   const canUndo = useAppSelector(getCanUndo);
   const canRedo = useAppSelector(getCanRedo);
 
+  const { openDialog } = useDialog();
+  // One question at a time, whichever of the two is pressed meanwhile.
+  const askFirst = useSingleFlight(
+    useCallback(
+      async (operation: () => void) => {
+        if (!(await confirmDiscardNestedDraft(openDialog))) return;
+        nestedDrafts.discardAll();
+        operation();
+      },
+      [openDialog],
+    ),
+  );
+  const perform = useCallback(
+    (operation: () => void) => {
+      if (hasDirtyNestedDraft()) void askFirst(operation);
+      else operation();
+    },
+    [askFirst],
+  );
+
   const undo = useCallback(() => {
-    const outcome = dispatch(undoWithNavigation());
-    if (!outcome.applied) return;
-    announce(undoAnnouncement(outcome.navigatedTo));
-  }, [announce, dispatch]);
+    perform(() => {
+      const outcome = dispatch(undoWithNavigation());
+      if (!outcome.applied) return;
+      showWholeCodebook(outcome.navigatedTo);
+      announce(undoAnnouncement(outcome.navigatedTo));
+    });
+  }, [announce, dispatch, perform]);
 
   const redo = useCallback(() => {
-    const outcome = dispatch(redoWithNavigation());
-    if (!outcome.applied) return;
-    announce(redoAnnouncement(outcome.navigatedTo));
-  }, [announce, dispatch]);
+    perform(() => {
+      const outcome = dispatch(redoWithNavigation());
+      if (!outcome.applied) return;
+      showWholeCodebook(outcome.navigatedTo);
+      announce(redoAnnouncement(outcome.navigatedTo));
+    });
+  }, [announce, dispatch, perform]);
 
   return useMemo(
     () => ({ canUndo, canRedo, undo, redo }),

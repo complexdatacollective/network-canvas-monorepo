@@ -197,7 +197,7 @@ function buildAdScenario(): SyntheticInterview {
   person('aunt', { name: 'Margaret', sex: 'female' });
   person('parent', { name: 'Rose', sex: 'female' });
   person('parent-partner', { name: 'David', sex: 'male' });
-  person('ego', { name: 'Jo', isEgo: true, sex: 'female' });
+  person('ego', { isEgo: true, sex: 'female' });
   partnerEdge('u1', 'grandparent', 'grandparent-partner');
   bioEdge('b1', 'grandparent', 'parent');
   bioEdge('b2', 'grandparent-partner', 'parent');
@@ -250,7 +250,7 @@ function buildCousinUnion(
   person('paternal-grandmother', { name: 'Vera', sex: 'female' });
   person('mother', { name: 'Diane', sex: 'female' });
   person('father', { name: 'Roy', sex: 'male' });
-  person('ego', { name: 'Jo', isEgo: true, sex: 'female', affected: [CF] });
+  person('ego', { isEgo: true, sex: 'female', affected: [CF] });
 
   partnerEdge('u1', 'great-grandfather', 'great-grandmother');
   partnerEdge('u2', 'maternal-grandmother', 'maternal-grandfather');
@@ -311,7 +311,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
           scaffoldPedigree([HD, CF]);
         person('mother', { name: 'Rose', sex: 'female' });
         person('father', { name: 'David', sex: 'male' });
-        person('ego', { name: 'Jo', isEgo: true, sex: 'female' });
+        person('ego', { isEgo: true, sex: 'female' });
         partnerEdge('u1', 'mother', 'father');
         bioEdge('b1', 'mother', 'ego');
         bioEdge('b2', 'father', 'ego');
@@ -351,7 +351,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         await expect(page.locator('[data-pedigree-member="true"]')).toHaveCount(
           3,
         );
-        // The participant is "You", whatever name they gave themselves.
+        // The participant has no name, so is "You".
         await expect(member(page, 'You')).toBeVisible();
         await expect(member(page, 'Rose')).toBeVisible();
         // Nothing is announced before a condition is chosen.
@@ -688,7 +688,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         });
         person('mother', { name: 'Diane', sex: 'female' });
 
-        person('ego', { name: 'Jo', isEgo: true, sex: 'male' });
+        person('ego', { isEgo: true, sex: 'male' });
         person('sister', { name: 'Helen', sex: 'female' });
 
         partnerEdge('u1', 'paternal-grandfather', 'paternal-grandmother');
@@ -863,7 +863,6 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         person('mother', { name: 'Diane', sex: 'female', affected: [MULTI] });
         person('father', { name: 'Roy', sex: 'male', affected: [UNKNOWN] });
         person('ego', {
-          name: 'Jo',
           isEgo: true,
           sex: 'female',
           affected: [MULTI],
@@ -949,7 +948,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         } = scaffoldPedigree([HD]);
         person('mother', { name: 'Rose', sex: 'female' });
         person('father', { name: 'David', sex: 'male' });
-        person('ego', { name: 'Jo', isEgo: true, sex: 'female' });
+        person('ego', { isEgo: true, sex: 'female' });
         partnerEdge('u1', 'mother', 'father');
         bioEdge('b1', 'mother', 'ego');
         bioEdge('b2', 'father', 'ego');
@@ -1073,7 +1072,6 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         person('mother', { name: 'Rose', sex: 'female' });
         person('father', { name: 'David', sex: 'male' });
         person('ego', {
-          name: 'Jo',
           isEgo: true,
           sex: 'female',
           affected: [HD],

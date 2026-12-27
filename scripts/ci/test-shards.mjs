@@ -39,10 +39,10 @@
 // 34452953003, 34453233041). The `seconds` below were then RE-MEASURED cold
 // on the sharded job itself, run 34484836350, which ran every one of the 23
 // packages with the cache forced off — so unlike the historical runs it has a
-// real number for the five that are almost always a cache hit (the two
+// real number for the four that are almost always a cache hit (the two
 // Classic apps deliberately depend on published protocol-validation rather
-// than the workspace copy, so nothing else invalidates them; app-i18n,
-// interface-images and the ingress worker are tiny and stable).
+// than the workspace copy, so nothing else invalidates them; app-i18n and
+// the ingress worker are tiny and stable).
 //
 // Turbo buffers a task's whole output and flushes it as one group when the
 // task ends, so a package's elapsed time is the gap between its group and the

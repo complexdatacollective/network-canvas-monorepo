@@ -34,7 +34,9 @@
 //                     finishes it; the researcher exports it, then imports a
 //                     copy of the schema 8 fixture, which is stored as it is,
 //                     and a schema 7 protocol, which is upgraded to schema 8
-//                     and no further, neither of them asking anything.
+//                     and no further. Fresco asks nothing about the first,
+//                     and asks once how to import the second, because it
+//                     resembles the stored sample protocol.
 //
 // The seed phase's interview is one of the seeded interviews the upgrade lane
 // compares before and after the upgrade, so it is created before the seed
@@ -134,8 +136,8 @@ const PEDIGREE = 'family';
 /**
  * The protocols the researcher imports after the upgrade, by the schema each
  * is made for (make-fixtures.mjs builds them): a relabelled copy of this
- * lane's schema 8 fixture, and one of the schema 7 sample protocol. Fresco
- * names a protocol after its file.
+ * lane's schema 8 fixture, and one of the schema 7 sample protocol. Each
+ * has the same name as its file.
  */
 const IMPORTS = {
   schema8: 'release-test-kept-schema-8',
@@ -731,13 +733,24 @@ async function resume() {
       result.exportPath = archivePath;
       exported = await readInterviewExport(archivePath);
       const outcomes = finishOutcomesByFormat(exported.files);
+      // The editing lane started an interview on a schema 9 version, whose
+      // export has the column.
+      const isSchema8 = new Set(
+        psql(
+          `select i.id from "Interview" i join "Protocol" p on p.id = i."protocolId" where p."schemaVersion" = ${KEPT_SCHEMA};`,
+        ).split('\n'),
+      );
       const recorded = [
-        ...Object.keys(outcomes.csv).map(
-          (session) =>
-            `an ego CSV has a finish outcome column (interview ${session}: "${outcomes.csv[session]}")`,
-        ),
+        ...Object.keys(outcomes.csv)
+          .filter((session) => isSchema8.has(session))
+          .map(
+            (session) =>
+              `an ego CSV has a finish outcome column (interview ${session}: "${outcomes.csv[session]}")`,
+          ),
         ...Object.entries(outcomes.graphml)
-          .filter(([, outcome]) => outcome !== '')
+          .filter(
+            ([session, outcome]) => isSchema8.has(session) && outcome !== '',
+          )
           .map(
             ([session, outcome]) =>
               `GraphML records interview ${session} as "${outcome}"`,
@@ -780,7 +793,7 @@ async function resume() {
                   ? `no GraphML graph is interview ${seeded.interviewId}'s`
                   : recorded.length
                     ? recorded.join('; ')
-                    : 'no exported interview carries a finish outcome, as schema 8 exports none',
+                    : 'no exported interview of a schema 8 protocol carries a finish outcome, as schema 8 exports none',
                 missing.length
                   ? `the export does not carry: ${missing.join(' | ')}`
                   : "the ego's name is in this interview's one ego row and graph, and each person's name and hours in that person's one CSV row and one GraphML node",
@@ -858,12 +871,15 @@ async function resume() {
     }),
   );
 
-  // An older protocol imported now goes in without a question and is never
-  // made schema 9: a schema 8 one is stored as it is, and a schema 7 one is
-  // upgraded to schema 8 and no further. Either runs in the schema 8
-  // interview, like the one carried across. An import that waited on a
-  // question would never be stored, so whatever dialog is open by then is
-  // reported.
+  // An older protocol imported now goes in without a question about its schema
+  // and is never made schema 9: a schema 8 one is stored as it is, and a
+  // schema 7 one is upgraded to schema 8 and no further. Either runs in the
+  // schema 8 interview, like the one carried across. The schema 7 copy has the
+  // resources of the sample protocol that the seed imported, so Fresco asks
+  // whether it is the next version of that protocol; the schema 8 copy has
+  // none, so nothing is asked. Any other question would keep the import
+  // waiting, so whatever dialog is open by then is reported.
+  const resembled = { schema8: 0, schema7: 0 };
   const importOf = (key) =>
     importProtocol(desk, {
       baseUrl: config.baseUrl,
@@ -871,6 +887,9 @@ async function resume() {
       path: join(fixtures, `${IMPORTS[key]}.netcanvas`),
       fileStem: IMPORTS[key],
       upload: uploadProtocol,
+      onQuestion: () => {
+        resembled[key] += 1;
+      },
     });
   // Fresco's notifications are dialogs to assistive technology too, and an
   // import ends with one ("Protocol imported successfully"). It asks nothing,
@@ -887,14 +906,16 @@ async function resume() {
     }
     return null;
   };
-  // The schema badges a protocol's row in the protocols table carries, or
-  // null when the table has no row for it: an absent row carries no badge
+  // The schema badges a protocol's row in the list of protocols carries, or
+  // null when the list has no row for it: an absent row carries no badge
   // either, and must not read as a protocol that needs none.
   const badgesOf = async (name) => {
     await desk.goto(`${config.baseUrl}/dashboard/protocols`, {
       waitUntil: 'networkidle',
     });
-    const row = desk.getByRole('row').filter({ hasText: name }).first();
+    const row = desk
+      .getByRole('listitem')
+      .filter({ has: desk.getByRole('link', { name, exact: true }) });
     const listed = await row
       .waitFor({ timeout: 30_000 })
       .then(() => true)
@@ -922,18 +943,16 @@ async function resume() {
         ),
       ).stages.map((stage) => stage.id);
       const badges = await badgesOf(IMPORTS.schema8);
-      // The protocol carried across the upgrade is marked the same way.
-      const carried = await badgesOf(protocol?.name ?? '(no seeded protocol)');
       return {
         pass:
           Boolean(id) &&
           asked === null &&
+          resembled.schema8 === 0 &&
           row.schema === String(KEPT_SCHEMA) &&
           same(row.stages, source) &&
-          same(badges, [badge]) &&
-          same(carried, [badge]),
+          same(badges, [badge]),
         detail: id
-          ? `stored ${IMPORTS.schema8} as ${id} at schema ${row.schema} with stages ${JSON.stringify(row.stages)} (expected schema ${KEPT_SCHEMA} with the fixture's ${JSON.stringify(source)}); ${asked === null ? 'nothing was asked' : `a dialog was open: "${asked}"`}; in the protocols table it is ${listing(badges)}, and the protocol carried across the upgrade ${listing(carried)} (expected badged ["${badge}"] for both)`
+          ? `stored ${IMPORTS.schema8} as ${id} at schema ${row.schema} with stages ${JSON.stringify(row.stages)} (expected schema ${KEPT_SCHEMA} with the fixture's ${JSON.stringify(source)}); Fresco asked ${resembled.schema8} times whether it resembles a stored protocol (expected 0); ${asked === null ? 'nothing else was asked' : `a dialog was open: "${asked}"`}; in the list of protocols it is ${listing(badges)} (expected badged ["${badge}"])`
           : `${IMPORTS.schema8} never appeared in the database within 120s${asked === null ? '' : `, while a dialog was open: "${asked}"`}`,
       };
     }),
@@ -956,11 +975,12 @@ async function resume() {
         pass:
           Boolean(id) &&
           asked === null &&
+          resembled.schema7 === 1 &&
           row.schema === String(KEPT_SCHEMA) &&
           last !== 'FinishSession' &&
           same(badges, [badge]),
         detail: id
-          ? `stored ${IMPORTS.schema7} as ${id} at schema ${row.schema} (expected ${KEPT_SCHEMA}), ending in a ${last || '(no)'} stage; ${asked === null ? 'nothing was asked' : `a dialog was open: "${asked}"`}; in the protocols table it is ${listing(badges)} (expected badged ["${badge}"])`
+          ? `stored ${IMPORTS.schema7} as ${id} at schema ${row.schema} (expected ${KEPT_SCHEMA}), ending in a ${last || '(no)'} stage; Fresco asked ${resembled.schema7} times whether it resembles a stored protocol (expected 1); ${asked === null ? 'nothing else was asked' : `a dialog was open: "${asked}"`}; in the list of protocols it is ${listing(badges)} (expected badged ["${badge}"])`
           : `${IMPORTS.schema7} never appeared in the database within 120s${asked === null ? '' : `, while a dialog was open: "${asked}"`}`,
       };
     }),

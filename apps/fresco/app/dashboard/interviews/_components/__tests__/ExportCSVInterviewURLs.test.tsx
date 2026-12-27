@@ -2,39 +2,23 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { AppI18nProvider } from '@codaco/app-i18n/react';
-import type { ProtocolWithInterviews } from '~/app/dashboard/_components/ProtocolsTable/ProtocolsTableClient';
 import { frescoLocales } from '~/i18n/locales';
+import type { ProtocolOption } from '~/queries/protocols';
 import { frescoCatalogSource } from '~/src/locales/catalogs';
 
 import ExportCSVInterviewURLs from '../ExportCSVInterviewURLs';
 
-vi.mock('~/hooks/useDownload', () => ({ useDownload: () => vi.fn() }));
+const { downloadBlob } = vi.hoisted(() => ({
+  downloadBlob: vi.fn((_blob: Blob, _name: string) => undefined),
+}));
+vi.mock('@codaco/fresco-ui/utils/saveBlob', () => ({ downloadBlob }));
 vi.mock('@codaco/fresco-ui/Toast', () => ({
   useToast: () => ({ add: vi.fn() }),
 }));
 
-const protocol: ProtocolWithInterviews = {
-  id: 'protocol-1',
-  hash: 'hash',
-  name: 'My Protocol.netcanvas',
-  schemaVersion: 9,
-  description: null,
-  importedAt: new Date(0),
-  lastModified: new Date(0),
-  stages: [],
-  codebook: {},
-  localization: { defaultLocale: 'en', locales: ['en'] },
-  interfaceText: null,
-  experiments: null,
-  originalFileKey: null,
-  originalFileUrl: null,
-  interviews: [],
-};
+const protocol: ProtocolOption = { id: 'protocol-1', name: 'Wave 1.5' };
 
 it('stops a spreadsheet from running an identifier as a formula', async () => {
-  const createObjectURL = vi.fn((_blob: Blob) => 'blob:url');
-  URL.createObjectURL = createObjectURL;
-  URL.revokeObjectURL = vi.fn();
   render(
     <AppI18nProvider
       locale="en"
@@ -50,7 +34,11 @@ it('stops a spreadsheet from running an identifier as a formula', async () => {
 
   fireEvent.click(screen.getByRole('button'));
 
-  await expect(createObjectURL.mock.calls[0]?.[0].text()).resolves.toBe(
+  await expect(downloadBlob.mock.calls[0]?.[0].text()).resolves.toBe(
     "identifier,interview_url\r\n'=1+1,http://localhost:3000/interview/interview-1",
+  );
+  expect(downloadBlob).toHaveBeenCalledWith(
+    expect.any(Blob),
+    'incomplete_interview_urls_Wave 1.5.csv',
   );
 });

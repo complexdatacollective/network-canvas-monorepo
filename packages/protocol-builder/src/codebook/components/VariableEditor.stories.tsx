@@ -1,16 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  testTypeId,
+  testVariableId,
+  testId,
+} from '@codaco/protocol-builder-core/testing/testId';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
-import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
 import type { OptionSeed } from '../optionRowChoice.ts';
 import type { CodebookWriteOutcome } from '../writes.ts';
 import VariableEditor from './VariableEditor.tsx';
@@ -331,28 +336,31 @@ function VariableEditorDemo({
             Start a fresh open
           </Button>
         </div>
-        {mode === 'create' ? (
-          <VariableEditor
-            {...common}
-            mode="create"
-            variableId={NEW_ATTRIBUTE}
-            initialDraft={{
-              name: locked ? 'biologicalSex' : '',
-              type: 'categorical',
-              options: [],
-            }}
-            protocolContext={contextIn(localization)}
-            lockedOptions={locked ? LOCKED_OPTIONS : null}
-          />
-        ) : (
-          <VariableEditor
-            {...common}
-            mode="update"
-            layouts={undefined}
-            variableId={held.variableId}
-            initialDraft={held.draft}
-          />
-        )}
+        {/* The options list asks before it removes an option. */}
+        <DialogProvider>
+          {mode === 'create' ? (
+            <VariableEditor
+              {...common}
+              mode="create"
+              variableId={NEW_ATTRIBUTE}
+              initialDraft={{
+                name: locked ? 'biologicalSex' : '',
+                type: 'categorical',
+                options: [],
+              }}
+              protocolContext={contextIn(localization)}
+              lockedOptions={locked ? LOCKED_OPTIONS : null}
+            />
+          ) : (
+            <VariableEditor
+              {...common}
+              mode="update"
+              codebook={{}}
+              variableId={held.variableId}
+              initialDraft={held.draft}
+            />
+          )}
+        </DialogProvider>
       </main>
     </ProtocolLocalizationProvider>
   );
@@ -398,13 +406,11 @@ const resolved = (element: Element, property: string): string =>
   getComputedStyle(element).getPropertyValue(property).trim();
 
 /**
- * The destructive ink as each option field on a tinted row resolves it.
+ * The destructive ink as each field on a tinted card resolves it.
  *
  * The page's own destructive ink is too faint to read on the accent surface,
- * so the row points `--destructive-ink` at the accent surface's own
- * `--surface-accent-destructive`. An error on that row is boxed rather than
- * drawn in the ink, so what is painted with it there is the required-field
- * asterisk; `expectRequiredMarkInAccentInk` measures that paint.
+ * so the card points `--destructive-ink` at the accent surface's own
+ * `--surface-accent-destructive`.
  */
 async function expectAccentInk(
   canvasElement: HTMLElement,
@@ -431,79 +437,54 @@ async function expectAccentInk(
   }
 }
 
-/** The colour `color` resolves to when it is set to this value beside `host`. */
-const paintedColour = (host: Element, color: string): string => {
-  const probe = document.createElement('span');
-  probe.style.color = color;
-  host.append(probe);
-  const painted = getComputedStyle(probe).color;
-  probe.remove();
-  return painted;
-};
-
-/**
- * Each field's required-field asterisk, as it is painted, against probes
- * painted with the accent surface's destructive ink and the page's own.
- */
-async function expectRequiredMarkInAccentInk(
-  canvasElement: HTMLElement,
-  fieldNames: readonly string[],
-): Promise<void> {
-  const pageInk = paintedColour(canvasElement, 'var(--destructive-ink)');
-  for (const fieldName of fieldNames) {
-    const field = canvasElement.querySelector(
-      `[data-field-name="${fieldName}"]`,
-    );
-    if (field === null) throw new Error(`no field named "${fieldName}"`);
-    const marks = [...field.querySelectorAll('[aria-hidden="true"]')].filter(
-      (element) => element.textContent?.trim() === '*',
-    );
-    await expect(marks).toHaveLength(1);
-    for (const mark of marks) {
-      const accentInk = paintedColour(
-        field,
-        'var(--surface-accent-destructive)',
-      );
-      await expect(getComputedStyle(mark).color).toBe(accentInk);
-      await expect(accentInk).not.toBe(pageInk);
-    }
-  }
-}
-
 export const NewCategoricalVariable: Story = {};
 
 /**
- * An attribute whose choices are already written. Each option field sits on
- * a tinted row, and its required-field mark is drawn in the destructive ink
- * that row can carry, while the button that removes the option keeps the
- * page's destructive fill.
+ * An attribute whose options are already written: the same section, with the
+ * same list, as the settings of a field and the prompts show them in. An
+ * option is deleted from its one line, and an open option is cancelled or
+ * finished with the buttons after its fields, on the same line.
  */
 export const ExistingVariable: Story = {
   args: { mode: 'update' },
+  ...inEnglish,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const removeButtons = await canvas.findAllByRole('button', {
-      name: /^Remove option \d+$/,
-    });
-    await expect(removeButtons).toHaveLength(2);
-    for (const button of removeButtons) {
-      await expect(resolved(button, '--destructive')).toBe(
-        resolved(canvasElement, '--destructive'),
-      );
-    }
+    const section = await canvas.findByRole('region', { name: 'Options' });
+    const options = within(section);
+    await expect(
+      options.getAllByRole('button', { name: /^Remove option \d+$/ }),
+    ).toHaveLength(2);
 
-    await expectAccentInk(canvasElement, [
-      'option-1-label',
-      'option-1-value',
-      'option-2-label',
-      'option-2-value',
-    ]);
-    await expectRequiredMarkInAccentInk(canvasElement, [
-      'option-1-label',
-      'option-1-value',
-      'option-2-label',
-      'option-2-value',
-    ]);
+    await userEvent.click(
+      options.getByRole('button', { name: 'Edit option 1' }),
+    );
+    const value = options.getByRole('textbox', { name: 'Value' });
+    await waitFor(() =>
+      expect(options.getByRole('textbox', { name: 'Label' })).toHaveFocus(),
+    );
+    await expect(
+      options.queryByRole('button', { name: 'Remove option 1' }),
+    ).toBeNull();
+    // The buttons that close the option follow its fields on the same line,
+    // which there is room for here.
+    const cancel = options.getByRole('button', {
+      name: 'Cancel editing option',
+    });
+    await expect(cancel.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      value.getBoundingClientRect().right,
+    );
+    await expect(cancel.getBoundingClientRect().top).toBeLessThan(
+      value.getBoundingClientRect().bottom,
+    );
+
+    await userEvent.clear(value);
+    await userEvent.type(value, '7');
+    await userEvent.click(cancel);
+    await expect(
+      await options.findByRole('button', { name: 'Edit option 1' }),
+    ).toHaveFocus();
+    await expect(section).toHaveTextContent('Not close — 1');
   },
 };
 
@@ -679,6 +660,15 @@ export const RefusedByContradiction: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole('button', { name: 'Remove option 3' }),
+    );
+    // Drawn in a portal, outside the canvas.
+    await userEvent.click(
+      await within(document.body).findByRole('button', {
+        name: 'Delete option',
+      }),
+    );
+    await waitFor(() =>
+      expect(within(document.body).queryByRole('dialog')).toBeNull(),
     );
     await userEvent.click(
       canvas.getByRole('button', { name: 'Save attribute' }),

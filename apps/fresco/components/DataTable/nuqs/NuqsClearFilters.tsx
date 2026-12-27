@@ -66,6 +66,7 @@ export default function NuqsClearFilters({
 
   return (
     <Button
+      size="sm"
       variant="text"
       icon={<X className="size-4" aria-hidden="true" />}
       onClick={() => {

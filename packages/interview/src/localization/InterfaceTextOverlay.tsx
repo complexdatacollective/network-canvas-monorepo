@@ -21,7 +21,6 @@ import {
 } from '../wording/addedText';
 import { interfaceTextShown } from '../wording/suppliedWording';
 import {
-  ProtocolInterfaceTextProvider,
   useProtocolLocalization,
   useResolveAddedText,
   useResolveLocalizedString,
@@ -74,13 +73,10 @@ const plainValues = (
  * holds them, and as Network Canvas words them where it does not. A message
  * with no text in any of the protocol's languages keeps its catalog wording.
  *
- * The protocol's wording shows the interview attributes (the interview's
- * dynamic values outside a stage, `InterviewDynamicValues`) and the values
+ * The protocol's wording shows the attributes of the interview (its values
+ * outside a stage, `StageDynamicValues`) and the values
  * the interface gives the message, as its contextual values.
- *
- * The protocol's interface text is also given to the protocol text that
- * `children` show, which words the default Label with it (see
- * `useTextFormatting`).
+
  *
  * Text a correction added to the interview, which no protocol holds, is shown
  * as Network Canvas words it, in the first language the participant would be
@@ -134,11 +130,5 @@ export function InterfaceTextOverlay({
     [shown, added, resolve, resolveAdded],
   );
 
-  return (
-    <AppIntlOverlay override={override}>
-      <ProtocolInterfaceTextProvider interfaceText={interfaceText}>
-        {children}
-      </ProtocolInterfaceTextProvider>
-    </AppIntlOverlay>
-  );
+  return <AppIntlOverlay override={override}>{children}</AppIntlOverlay>;
 }

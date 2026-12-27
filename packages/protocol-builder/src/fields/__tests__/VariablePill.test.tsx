@@ -6,7 +6,6 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
-  dynamicAttributePillName,
   VariableKindMark,
   VariablePill,
   variablePillDescription,
@@ -35,7 +34,6 @@ const EXPECTED: ReadonlyArray<
   ['ordinal', 'ordinal-variable.svg', 'oklch(var(--sea-green))'],
   ['scalar', 'scalar-variable.svg', 'oklch(var(--kiwi))'],
   ['text', 'text-variable.svg', 'oklch(var(--cerulean-blue))'],
-  ['dynamic', 'dynamic-variable.svg', 'oklch(var(--navy-taupe))'],
 ];
 
 const ICON_FILES = [
@@ -92,7 +90,7 @@ const iconSourceOf = (container: HTMLElement) => {
  * specification: an element per array, attributes from the second entry,
  * strings as text.
  */
-const domFromSpec = (spec: unknown): Node => {
+const domFromSpec = (spec: unknown, inNamespace?: string): Node => {
   if (typeof spec === 'string') return document.createTextNode(spec);
   if (!Array.isArray(spec)) throw new Error('Not a DOM specification.');
   const [tag, attributes, ...children] = spec as [
@@ -100,11 +98,16 @@ const domFromSpec = (spec: unknown): Node => {
     Record<string, string>,
     ...unknown[],
   ];
-  const element = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    element.setAttribute(name, value);
+  // A tag can name its namespace, which its children then have too.
+  const [name = tag, namespace = inNamespace] = tag.split(' ').toReversed();
+  const element =
+    namespace === undefined
+      ? document.createElement(name)
+      : document.createElementNS(namespace, name);
+  for (const [key, value] of Object.entries(attributes)) {
+    element.setAttribute(key, value);
   }
-  for (const child of children) element.append(domFromSpec(child));
+  for (const child of children) element.append(domFromSpec(child, namespace));
   return element;
 };
 
@@ -226,7 +229,15 @@ describe('VariablePill', () => {
 
   it.each([
     ['an attribute', { name: 'age_at_interview', kind: 'number' }],
-    ['a dynamic attribute', { name: 'their / her / his', kind: 'dynamic' }],
+    [
+      'a dynamic attribute',
+      { name: 'pronoun', kind: 'categorical', dynamic: true },
+    ],
+    [
+      'a contextual attribute',
+      { name: 'Node number', kind: 'number', contextual: true },
+    ],
+    ['a Label', { name: 'Label', kind: 'label' }],
     ['a deleted attribute', { name: 'closeness', missing: true }],
   ] as const)(
     'says the name of %s once, then its kind, to a screen reader',
@@ -256,22 +267,54 @@ describe('VariablePill', () => {
     ],
   ] as const)('says an inline pill’s name once in %s', (_, draw) => {
     const props: VariablePillProps = {
-      name: 'their / her / his',
-      kind: 'dynamic',
+      name: 'pronoun',
+      kind: 'categorical',
+      dynamic: true,
       size: 'inline',
       describeKind: true,
     };
     expect(spokenText(draw(props))).toBe(
-      'their / her / his (dynamic attribute)',
+      'pronoun (dynamic attribute, type: Categorical)',
     );
   });
 
+  it.each(['lg', 'md', 'sm', 'inline'] as const)(
+    'marks a contextual attribute after its name at size %s, in React and in the editor',
+    (size) => {
+      const props: VariablePillProps = {
+        name: 'Node number',
+        kind: 'number',
+        contextual: true,
+        size,
+        describeKind: true,
+      };
+      const { container } = render(<VariablePill {...props} />);
+      const built = domFromSpec(variablePillSpec(props));
+      if (!(built instanceof Element)) throw new Error('No element.');
+      for (const pill of [pillOf(container), built]) {
+        const mark = pill.querySelector('svg');
+        expect(mark).toBeInstanceOf(SVGSVGElement);
+        expect(mark?.previousElementSibling).toHaveTextContent('Node number');
+        expect(pill).toHaveAttribute('data-attribute-contextual');
+        expect(spokenText(pill)).toBe(
+          'Node number (contextual attribute, type: Number)',
+        );
+      }
+      expect(shapeOf(built)).toEqual(shapeOf(pillOf(container)));
+    },
+  );
+
   it('says a dynamic attribute, a missing one and a deleted function in plain English', () => {
     const { container, rerender } = render(
-      <VariablePill name="their / her / his" kind="dynamic" describeKind />,
+      <VariablePill name="pronoun" kind="datetime" dynamic describeKind />,
     );
     expect(pillOf(container).querySelector('.sr-only')).toHaveTextContent(
-      /^\(dynamic attribute\)$/,
+      /^\(dynamic attribute, type: Date\)$/,
+    );
+
+    rerender(<VariablePill name="Label" kind="label" describeKind />);
+    expect(pillOf(container).querySelector('.sr-only')).toHaveTextContent(
+      /^\(label\)$/,
     );
 
     rerender(<VariablePill name="closeness" missing describeKind />);
@@ -319,6 +362,38 @@ describe('VariablePill', () => {
   });
 });
 
+describe('a dynamic attribute', () => {
+  const drawn = (props: Partial<VariablePillProps>) => {
+    const { container } = render(
+      <VariablePill name="pronoun" kind="categorical" {...props} />,
+    );
+    return pillOf(container);
+  };
+
+  it('keeps the mark and accent of its type, with a border that turns', () => {
+    const pill = drawn({ dynamic: true });
+    expect(pill).toHaveAttribute('data-attribute-type', 'categorical');
+    expect(pill).toHaveAttribute('data-attribute-dynamic');
+    expect(pill).toHaveClass(accentClass('oklch(var(--mustard))'));
+    expect(pill).toHaveClass('animate-text-glow');
+    expect(iconSourceOf(pill)).toContain(probeFor('categorical-variable.svg'));
+  });
+
+  it('has no such border when it is missing, and neither does an ordinary attribute or a Label', () => {
+    expect(drawn({ dynamic: true, missing: true })).not.toHaveClass(
+      'animate-text-glow',
+    );
+    expect(drawn({})).not.toHaveClass('animate-text-glow');
+    expect(drawn({ kind: 'label' })).not.toHaveClass('animate-text-glow');
+  });
+
+  it('draws a Label as an attribute of type Text', () => {
+    const label = drawn({ kind: 'label' });
+    expect(label).toHaveClass(accentClass('oklch(var(--cerulean-blue))'));
+    expect(iconSourceOf(label)).toContain(probeFor('text-variable.svg'));
+  });
+});
+
 describe('variablePillSpec', () => {
   const CASES: readonly (readonly [string, VariablePillProps])[] = [
     ['a text attribute', { name: 'name', kind: 'text' }],
@@ -326,8 +401,9 @@ describe('variablePillSpec', () => {
     [
       'a dynamic attribute with its description',
       {
-        name: 'their / her / his',
-        kind: 'dynamic',
+        name: 'pronoun',
+        kind: 'categorical',
+        dynamic: true,
         size: 'inline',
         describeKind: true,
       },
@@ -383,32 +459,4 @@ describe('VariableKindMark', () => {
       expect(iconSourceOf(container)).toContain(probeFor(iconFile));
     },
   );
-});
-
-describe('dynamicAttributePillName', () => {
-  it('lists the distinct wordings in branch order', () => {
-    expect(dynamicAttributePillName(['their', 'her', 'his', 'her'])).toBe(
-      'their / her / his',
-    );
-  });
-
-  it('leaves out wordings that are blank', () => {
-    expect(dynamicAttributePillName(['school', ' ', 'work '])).toBe(
-      'school / work',
-    );
-  });
-
-  it('ends in an ellipsis after 30 characters', () => {
-    expect(
-      dynamicAttributePillName(['partner', 'friend', 'colleague', 'neighbour']),
-    ).toBe('partner / friend / colleague…');
-  });
-
-  it('counts characters as a reader does, never cutting one in half', () => {
-    // Each "é" here is two code points: an "e" and a combining acute accent.
-    const accented = 'é'.repeat(31);
-    const name = dynamicAttributePillName([accented]);
-
-    expect(name).toBe(`${'é'.repeat(30)}…`);
-  });
 });
