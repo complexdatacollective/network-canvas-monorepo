@@ -30,6 +30,8 @@ export type StageToolbarSlot = Readonly<{
     /** Saves the changes and leaves the stage open. Null without changes. */
     save: (() => Promise<boolean>) | null;
   }> | null;
+  /** Whether the stage has nothing that closing it would lose, or not add. */
+  isUnchanged: boolean;
   onCancel: () => void;
 }>;
 

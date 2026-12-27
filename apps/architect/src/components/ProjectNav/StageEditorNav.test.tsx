@@ -235,19 +235,21 @@ describe('Undo and Redo of the open stage', () => {
   it('are not there until something has been changed', () => {
     renderToolbar({});
 
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Return to Stages' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Redo' })).toBeNull();
   });
 
-  it('come before Cancel, and stay, with focus, as they step', async () => {
+  it('come before the way out, and stay, with focus, as they step', async () => {
     const user = userEvent.setup();
     const history = historyStore({ canUndo: true, canRedo: false });
     renderToolbar({ history });
 
     expect(
       undoButton().compareDocumentPosition(
-        screen.getByRole('button', { name: 'Cancel' }),
+        screen.getByRole('button', { name: 'Return to Stages' }),
       ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(redoButton()).toHaveAttribute('aria-disabled', 'true');
@@ -267,7 +269,7 @@ describe('Undo and Redo of the open stage', () => {
     const history = historyStore({ canUndo: true, canRedo: false });
     renderToolbar({ history });
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Return to Stages' }));
     await user.keyboard('{Meta>}z{/Meta}');
     expect(history.undo).toHaveBeenCalledTimes(1);
     await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}');
@@ -318,7 +320,7 @@ describe('Undo and Redo of the open stage', () => {
     expect(history.undo).toHaveBeenCalledOnce();
     history.undo.mockClear();
 
-    screen.getByRole('button', { name: 'Cancel' }).focus();
+    screen.getByRole('button', { name: 'Return to Stages' }).focus();
     const dialog = document.createElement('div');
     dialog.setAttribute('role', 'dialog');
     document.body.append(dialog);

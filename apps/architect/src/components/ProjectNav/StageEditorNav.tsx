@@ -1,4 +1,4 @@
-import { Check, Loader2, X } from 'lucide-react';
+import { ArrowLeft, Check, Loader2, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
@@ -25,6 +25,7 @@ import type {
   StageSectionsStore,
 } from '@codaco/protocol-builder/stage-editor-contract';
 import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlock';
+import { useAnnounceNewLabel } from '@codaco/protocol-builder/stagePage/useAnnounceNewLabel';
 import { useStageUndoRedo } from '@codaco/protocol-builder/stagePage/useStageUndoRedo';
 import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
@@ -35,6 +36,7 @@ import { getProtocolName } from '~/selectors/protocol';
 import { useActionToolbar } from './ActionToolbar';
 import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
 import NavShell from './NavShell';
+import { returnToStagesMessages } from './returnToStagesMessages';
 
 const chromeMessages = defineMessages({
   untitledProtocol: {
@@ -150,11 +152,43 @@ const FinishedEditingControl = defineToolbarChild(
   },
 );
 
-const cancelButton = (label: string, onCancel: () => void) => (
-  <ToolbarButton key="cancel" icon={<X />} collapsible onClick={onCancel}>
-    {label}
-  </ToolbarButton>
-);
+/**
+ * The way out of the stage without saving it. It is called Cancel only where
+ * there is something to save, and so only beside Finished Editing. One button
+ * under one key, so that it keeps focus when an undo changes what it is called.
+ */
+type LeaveControlProps = {
+  hasSomethingToSave: boolean;
+  onLeave: () => void;
+  ref?: ToolbarButtonProps['ref'];
+};
+
+const LeaveControl = defineToolbarChild(function LeaveControl({
+  hasSomethingToSave,
+  onLeave,
+  ref,
+}: LeaveControlProps) {
+  const intl = useAppIntl();
+  const label = intl.formatMessage(
+    hasSomethingToSave
+      ? commonMessages.cancel
+      : returnToStagesMessages.returnToStages,
+  );
+  const announceNewLabel = useAnnounceNewLabel(label);
+  return (
+    <ToolbarButton
+      ref={ref}
+      {...announceNewLabel}
+      icon={
+        hasSomethingToSave ? <X /> : <ArrowLeft className="rtl:-scale-x-100" />
+      }
+      collapsible
+      onClick={onLeave}
+    >
+      {label}
+    </ToolbarButton>
+  );
+});
 
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
@@ -236,6 +270,7 @@ export const StageEditorToolbar = ({
   // A new stage is always something to save — saving it is what adds it —
   // even while it holds nothing the researcher would lose by cancelling.
   const isNewStage = useStageEditorForm().creation !== undefined;
+  const hasSomethingToSave = hasUnsavedChanges || isNewStage;
   // A tab demoted while it was in the stage editor keeps that editor (see
   // ProtocolRouteGuard) so the draft is not thrown away, but it must not be
   // able to commit: this is the one action that claims to make work durable,
@@ -287,8 +322,12 @@ export const StageEditorToolbar = ({
         showHistoryActions ? (
           <ToolbarSeparator key="history-separator" />
         ) : null,
-        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
-        hasUnsavedChanges || isNewStage ? (
+        <LeaveControl
+          key="leave"
+          hasSomethingToSave={hasSomethingToSave}
+          onLeave={onCancel}
+        />,
+        hasSomethingToSave ? (
           <FinishedEditingControl
             key="finished-editing"
             formId={formId}
@@ -304,9 +343,8 @@ export const StageEditorToolbar = ({
       canRedo,
       canUndo,
       formId,
-      hasUnsavedChanges,
+      hasSomethingToSave,
       isChecking,
-      isNewStage,
       isOpeningPreview,
       isSubmitting,
       issuesControl,
@@ -320,7 +358,6 @@ export const StageEditorToolbar = ({
       reviewControl,
       showHistoryActions,
       undo,
-      intl,
     ],
   );
 
@@ -338,8 +375,9 @@ const NO_PREVIEW = () => undefined;
  * researcher goes from the Stages page to a stage.
  */
 export const StageEditorOpeningToolbar = ({
+  isNewStage,
   onCancel,
-}: Readonly<{ onCancel: () => void }>) => {
+}: Readonly<{ isNewStage: boolean; onCancel: () => void }>) => {
   const intl = useAppIntl();
   const [location] = useLocation();
   const accessMode = useProtocolAccessMode();
@@ -363,10 +401,14 @@ export const StageEditorOpeningToolbar = ({
         reviewControl,
       ],
       navigation: [
-        cancelButton(intl.formatMessage(commonMessages.cancel), onCancel),
+        <LeaveControl
+          key="leave"
+          hasSomethingToSave={isNewStage}
+          onLeave={onCancel}
+        />,
       ],
     }),
-    [intl, onCancel, preview, reviewControl],
+    [intl, isNewStage, onCancel, preview, reviewControl],
   );
 
   useActionToolbar(toolbarProps);
