@@ -52,9 +52,11 @@ vi.mock('~/ducks/modules/userActions/userActions', () => ({
 
 const useProtocolLibraryMock = vi.fn();
 
-// Architect 8's library is empty unless a test says otherwise.
+// Architect 8's library is empty, and both have been read, unless a test says
+// otherwise.
 vi.mock('~/hooks/useProtocolLibrary', () => ({
   useProtocolLibrary: () => ({
+    status: 'read',
     legacyProtocols: [],
     legacyChoices: [],
     ...(useProtocolLibraryMock() as object),
@@ -439,6 +441,114 @@ describe('<ProtocolsPanel /> list', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     // The focus was in what has gone.
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+});
+
+describe('<ProtocolsPanel /> without a library that has been read', () => {
+  const clearAll = () =>
+    screen.queryByRole('button', { name: 'Clear all locally saved protocols' });
+
+  it('says that the protocols are being read, politely, until they have been', async () => {
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      isLoaded: true,
+      status: 'reading',
+    });
+    const { rerender } = renderPanel();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your protocols are being read.',
+    );
+    expect(screen.queryByText(/no saved protocols/)).not.toBeInTheDocument();
+
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: makeRows(1),
+      isLoaded: true,
+    });
+    rerender(<SavedProtocols {...callbacks} />);
+    expect(await screen.findByRole('grid')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(clearAll()).toBeInTheDocument();
+  });
+
+  it('says that they could not be read, and reads them again', async () => {
+    const readAgain = vi.fn();
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      isLoaded: true,
+      status: 'unreadable',
+      readAgain,
+    });
+    const { rerender } = renderPanel();
+    const alert = screen.getByRole('alert');
+    expect(
+      within(alert).getByRole('heading', {
+        name: 'Your protocols could not be read',
+      }),
+    ).toBeInTheDocument();
+    expect(alert).not.toHaveTextContent(/Architect 8/);
+    expect(screen.queryByText(/no saved protocols/)).not.toBeInTheDocument();
+    expect(clearAll()).not.toBeInTheDocument();
+
+    const retry = within(alert).getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(readAgain).toHaveBeenCalledOnce();
+
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      isLoaded: true,
+      status: 'reading',
+    });
+    rerender(<SavedProtocols {...callbacks} />);
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    // The focus was in what has gone.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
+  it('shows a new error when another attempt fails at once', async () => {
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      isLoaded: true,
+      status: 'unreadable',
+      readAgain: vi.fn(),
+    });
+    renderPanel();
+    const alert = screen.getByRole('alert');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(alert).not.toBeInTheDocument());
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('still lists Architect 8’s protocols, without the button that clears the others', async () => {
+    const legacyProtocols = [makeLegacyRow()];
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      legacyProtocols,
+      isLoaded: true,
+      status: 'unreadable',
+    });
+    const { rerender } = renderPanel();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The list below contains only your Architect 8 protocols.',
+    );
+    expect(
+      screen.getByRole('gridcell', { name: /Schema 8 Study/ }),
+    ).toBeInTheDocument();
+    expect(clearAll()).not.toBeInTheDocument();
+
+    useProtocolLibraryMock.mockReturnValue({
+      protocols: [],
+      legacyProtocols,
+      isLoaded: true,
+    });
+    rerender(<SavedProtocols {...callbacks} />);
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(clearAll()).toBeInTheDocument();
   });
 });
 

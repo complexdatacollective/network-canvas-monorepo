@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { LibraryStatus } from '~/hooks/useProtocolLibrary';
 import { BUNDLED_TEMPLATES } from '~/templates';
 
 import type { ProtocolRowItem } from '../library/useProtocolRows';
@@ -16,9 +17,11 @@ const makeRows = (count: number): ProtocolRowItem[] =>
     onOpen: vi.fn(),
   }));
 
-const panel = (count: number) => (
+const panel = (count: number, status: LibraryStatus = 'read') => (
   <MainPanel
     rows={makeRows(count)}
+    status={status}
+    onReadAgain={vi.fn()}
     templates={BUNDLED_TEMPLATES}
     onUseTemplate={vi.fn()}
   />
@@ -95,6 +98,109 @@ describe('<MainPanel /> tabs', () => {
       screen.queryByRole('list', { name: 'Protocol templates' }),
     ).not.toBeInTheDocument();
     await waitFor(() => expect(filter()).not.toBeInTheDocument());
+  });
+});
+
+describe('<MainPanel /> while the library is still being read', () => {
+  it('opens the protocols when they arrive, and stays there', async () => {
+    const { rerender } = render(panel(0, 'reading'));
+    expect(openTab()).toBe('Templates');
+    expect(await wall()).toBeInTheDocument();
+
+    rerender(panel(2, 'reading'));
+    expect(openTab()).toBe('Your protocols');
+    expect(
+      await screen.findByRole('grid', { name: 'Your protocols' }),
+    ).toBeInTheDocument();
+
+    rerender(panel(0, 'read'));
+    expect(openTab()).toBe('Your protocols');
+  });
+
+  it('stays on the templates when there turn out to be no protocols', async () => {
+    const { rerender } = render(panel(0, 'reading'));
+    rerender(panel(0, 'read'));
+    expect(openTab()).toBe('Templates');
+    rerender(panel(1, 'read'));
+    expect(openTab()).toBe('Templates');
+    expect(await wall()).toBeInTheDocument();
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    [
+      'has chosen a tab',
+      async () => {
+        await userEvent.click(tab('Your protocols'));
+        await userEvent.click(tab('Templates'));
+      },
+    ],
+    [
+      'has opened a template',
+      async () => {
+        await userEvent.click(face());
+      },
+    ],
+    ['has used the filter', () => filterBy('World map')],
+    [
+      'has the focus there',
+      async () => {
+        await Promise.resolve();
+        act(() => face().focus());
+      },
+    ],
+    [
+      'has pressed the pointer there',
+      async () => {
+        await userEvent.pointer({
+          keys: '[MouseLeft]',
+          target: screen.getByText('Filter by feature'),
+        });
+      },
+    ],
+  ])('leaves a researcher on the templates who %s', async (_, takePart) => {
+    const { rerender } = render(panel(0, 'reading'));
+    await wall();
+    await takePart();
+    rerender(panel(2, 'read'));
+    expect(openTab()).toBe('Templates');
+    expect(await wall()).toBeInTheDocument();
+  });
+
+  it('does not say that there are no protocols before that is known', async () => {
+    const { rerender } = render(panel(0, 'reading'));
+    await userEvent.click(tab('Your protocols'));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your protocols are being read.',
+    );
+    expect(screen.queryByText(/no saved protocols/)).not.toBeInTheDocument();
+
+    rerender(panel(0, 'read'));
+    expect(
+      await screen.findByText('You have no saved protocols yet'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(openTab()).toBe('Your protocols');
+  });
+});
+
+describe('<MainPanel /> with a library that cannot be read', () => {
+  it('opens the protocols, and stays there while it is read again', () => {
+    const { rerender } = render(panel(0, 'unreadable'));
+    expect(openTab()).toBe('Your protocols');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    rerender(panel(0, 'reading'));
+    expect(openTab()).toBe('Your protocols');
+    rerender(panel(0, 'read'));
+    expect(openTab()).toBe('Your protocols');
+  });
+
+  it('opens the protocols when the failure is known only later', async () => {
+    const { rerender } = render(panel(0, 'reading'));
+    await wall();
+    rerender(panel(0, 'unreadable'));
+    expect(openTab()).toBe('Your protocols');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });
 

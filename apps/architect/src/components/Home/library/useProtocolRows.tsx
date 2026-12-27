@@ -121,7 +121,8 @@ export const useProtocolRows = ({
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const { openDialog } = useDialog();
-  const { protocols, legacyProtocols, isLoaded } = useProtocolLibrary();
+  const { protocols, legacyProtocols, isLoaded, status, readAgain } =
+    useProtocolLibrary();
   const { downloadProtocol, downloadingKeys } = useProtocolDownload();
   const [info, setInfo] = useState<ProtocolInfo | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -335,6 +336,8 @@ export const useProtocolRows = ({
   return {
     rows,
     isLoaded,
+    status,
+    readAgain,
     infoDialog: {
       open: infoOpen,
       info,

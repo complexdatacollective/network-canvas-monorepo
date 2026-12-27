@@ -76,6 +76,8 @@ vi.mock('~/hooks/useProtocolLibrary', () => ({
     legacyProtocols: [],
     legacyChoices: [],
     isLoaded: true,
+    status: 'read',
+    readAgain: vi.fn(),
   }),
 }));
 vi.mock('~/utils/downloadNetcanvas', async () => {

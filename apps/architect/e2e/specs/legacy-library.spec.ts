@@ -230,10 +230,10 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   expect(await readLegacyLibraryFingerprint(architectPage)).toBe(before);
 });
 
-for (const { speed, delay } of [
-  { speed: 'answers at once', delay: 0 },
+for (const { speed, held } of [
+  { speed: 'answers at once', held: false },
   // The start screen waits for its libraries for at most a second.
-  { speed: 'takes longer than the start screen waits for', delay: 1500 },
+  { speed: 'takes longer than the start screen waits for', held: true },
 ]) {
   test(`never opens Architect 8’s library when there is none, and the check for it ${speed}`, async ({
     architectPage,
@@ -241,7 +241,7 @@ for (const { speed, delay } of [
     // Opening a missing database creates it. Dexie deletes a database it
     // created by mistake again, so its absence afterwards alone would not show
     // that it was never opened: record every open the page makes as well.
-    await architectPage.addInitScript((wait) => {
+    await architectPage.addInitScript((hold) => {
       const opens: string[] = [];
       window.__indexedDbOpens = opens;
       const open = indexedDB.open.bind(indexedDB);
@@ -250,9 +250,15 @@ for (const { speed, delay } of [
         return open(name, version);
       };
 
+      // The browser lists its databases only once the test lets it.
       const databases = indexedDB.databases.bind(indexedDB);
+      const released = hold
+        ? new Promise<void>((release) => {
+            window.__releaseDatabaseList = release;
+          })
+        : Promise.resolve();
       indexedDB.databases = async () => {
-        if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+        await released;
         return databases();
       };
 
@@ -266,7 +272,7 @@ for (const { speed, delay } of [
         );
         return transaction.call(this, names, ...rest);
       };
-    }, delay);
+    }, held);
     await architectPage.goto('/');
     await expect(
       architectPage.getByRole('heading', {
@@ -283,7 +289,10 @@ for (const { speed, delay } of [
       architectPage.evaluate(() =>
         window.__indexedDbTransactions?.includes('legacyProtocolChoices'),
       );
-    if (delay > 0) expect(await choicesAreRead()).toBe(false);
+    if (held) {
+      expect(await choicesAreRead()).toBe(false);
+      await architectPage.evaluate(() => window.__releaseDatabaseList?.());
+    }
     await expect.poll(choicesAreRead).toBe(true);
 
     const opens = await architectPage.evaluate(() => window.__indexedDbOpens);

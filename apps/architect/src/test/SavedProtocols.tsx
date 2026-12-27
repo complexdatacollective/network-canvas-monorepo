@@ -11,12 +11,17 @@ const LIST_NAME = 'Your protocols';
 
 /** The saved protocols as the start screen lists them, without the rest of it. */
 const SavedProtocols = (actions: ProtocolLibraryActions) => {
-  const { rows, infoDialog } = useProtocolRows(actions);
+  const { rows, status, readAgain, infoDialog } = useProtocolRows(actions);
   return (
     <>
       <h1 {...routeFocusTargetProps}>{TITLE}</h1>
       <span id="saved-protocols">{LIST_NAME}</span>
-      <ProtocolsPanel rows={rows} labelledBy="saved-protocols" />
+      <ProtocolsPanel
+        rows={rows}
+        status={status}
+        onReadAgain={readAgain}
+        labelledBy="saved-protocols"
+      />
       <ProtocolInfoDialog {...infoDialog} />
     </>
   );

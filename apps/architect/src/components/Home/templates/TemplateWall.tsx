@@ -44,6 +44,23 @@ const OPEN_ROWS = 2;
 const OPEN_POPUP =
   '[role="dialog"]:not([data-closed]), [role="alertdialog"]:not([data-closed]), [aria-haspopup][aria-expanded="true"]';
 
+/** What is on its way out of the page, and takes the focus with it. */
+const LEAVING = '[inert], [data-leaving], [data-closed]';
+
+/**
+ * Whether the open card has to give the focus back when it closes: the focus is
+ * in the card, or it is lost. Anywhere else on the page it stays.
+ */
+const givesFocusBack = (wall: HTMLElement | null): boolean => {
+  const { activeElement } = document;
+  return (
+    activeElement === null ||
+    activeElement === document.body ||
+    activeElement.closest(LEAVING) !== null ||
+    (wall?.querySelector('li[data-open]')?.contains(activeElement) ?? false)
+  );
+};
+
 /** Whether the open card needs more height for its text than `OPEN_ROWS`. */
 const needsWholeHeight = (wall: HTMLElement): boolean => {
   const text = wall.querySelector<HTMLElement>('[data-open-text]:not([inert])');
@@ -115,7 +132,7 @@ const TemplateWall = ({
 }: TemplateWallProps) => {
   const wall = useRef<HTMLUListElement>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  // The card that was closed last, which takes the focus back.
+  // The card that was closed last, if it takes the focus back.
   const [closedIndex, setClosedIndex] = useState<number | null>(null);
   // Whether the open card takes the whole height of a wall that is too low.
   const [wholeHeight, setWholeHeight] = useState(false);
@@ -131,7 +148,7 @@ const TemplateWall = ({
   };
   const close = useCallback(() => {
     remember();
-    setClosedIndex(openIndex);
+    setClosedIndex(givesFocusBack(wall.current) ? openIndex : null);
     setOpenIndex(null);
   }, [openIndex, remember]);
 

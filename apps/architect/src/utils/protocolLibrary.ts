@@ -18,6 +18,10 @@ import { reportError } from './reportError';
 // Dexie collection) so the lint autofixer doesn't rewrite a Dexie `.reverse()`
 // into the Array-only `.toReversed()`, which the collection doesn't implement.
 export const listProtocols = async (): Promise<StoredProtocolRow[]> => {
+  // Once an attempt to open the database has failed, Dexie refuses every read
+  // without another attempt, unless it is asked to open the database. It does
+  // nothing if the database is open already.
+  await assetDb.open();
   const rows = await assetDb.protocols.orderBy('updatedAt').toArray();
   return rows.toReversed();
 };

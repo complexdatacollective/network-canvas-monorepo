@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { LegacyProtocolChoice, StoredProtocolRow } from '~/utils/assetDB';
 import {
@@ -16,13 +16,25 @@ import { reportError } from '~/utils/reportError';
 /** In milliseconds. The start screen shows nothing of the library before. */
 const LONGEST_WAIT = 1000;
 
+/**
+ * What is known about the saved protocols. Only with `read` does an empty list
+ * mean that there are none.
+ *
+ * - `reading`: at least one of the libraries has not been read yet.
+ * - `unreadable`: this app's own library could not be read, and never was.
+ * - `read`: the first reads have finished. It stays so, also when a later read
+ *   fails.
+ */
+export type LibraryStatus = 'reading' | 'unreadable' | 'read';
+
 // Reactively read the saved-protocol library. Dexie's `liveQuery` re-emits
 // whenever the `protocols` table changes (add/update/delete), so the home
 // screen stays in sync without manual refetching. `isLoaded` flips true once
 // every source has emitted, so callers can distinguish "still loading" from
 // "empty". A read may never settle, for example while another tab blocks an
 // upgrade of the database, so after `LONGEST_WAIT` the library counts as loaded
-// with what is known; whatever is read later is still listed.
+// with what is known; whatever is read later is still listed. `status` says
+// whether the reads have really finished, without that limit.
 //
 // Architect 8's library is a second, read-only source: its protocols are
 // listed beside this app's own, with what the researcher decided about each.
@@ -37,13 +49,19 @@ export function useProtocolLibrary(): {
   legacyProtocols: LegacyStoredProtocolRow[];
   legacyChoices: LegacyProtocolChoice[];
   isLoaded: boolean;
+  status: LibraryStatus;
+  /** Reads both libraries again, for a library that is `unreadable`. */
+  readAgain: () => void;
 } {
   const [protocols, setProtocols] = useState<StoredProtocolRow[]>([]);
   const [legacy, setLegacy] = useState<{
     protocols: LegacyStoredProtocolRow[];
     choices: LegacyProtocolChoice[];
   }>({ protocols: [], choices: [] });
-  const [ownLoaded, setOwnLoaded] = useState(false);
+  const [ownStatus, setOwnStatus] = useState<LibraryStatus>('reading');
+  // Counts the attempts to read this app's own library, each of which
+  // subscribes afresh.
+  const [ownSubscription, setOwnSubscription] = useState(0);
   const [legacyLoaded, setLegacyLoaded] = useState(false);
   const [waitIsOver, setWaitIsOver] = useState(false);
   // Whether the last read found Architect 8's library, and a counter that
@@ -57,23 +75,35 @@ export function useProtocolLibrary(): {
   }, []);
 
   useEffect(() => {
-    const subscription = liveQuery(() => listProtocols()).subscribe({
+    const subscription = liveQuery(async () => {
+      try {
+        return await listProtocols();
+      } catch (cause) {
+        // Dexie does not report an error with the name `DatabaseClosedError` or
+        // `AbortError`, and a database that cannot be opened gives the first.
+        throw new Error('The protocol library could not be read', { cause });
+      }
+    }).subscribe({
       next: (rows) => {
         setProtocols(rows);
-        setOwnLoaded(true);
+        setOwnStatus('read');
       },
       // A library that cannot be read counts as loaded, because the start screen
-      // waits for it before it shows its buttons. It is empty if it was never
-      // read. Otherwise the protocols that were read last stay listed: without
-      // them the page would look as if the researcher had none. The query goes
-      // on after an error, so the next change to the table reads it again.
+      // waits for it before it shows its buttons. If it was never read, the
+      // start screen says so. Otherwise the protocols that were read last stay
+      // listed: without them the page would look as if the researcher had none.
+      // The query goes on after an error, so the next change to the table reads
+      // it again.
       error: (error: unknown) => {
-        reportError(error, { operation: 'library-list' });
-        setOwnLoaded(true);
+        reportError(error instanceof Error ? error.cause : error, {
+          operation: 'library-list',
+        });
+        setOwnStatus((status) => (status === 'read' ? 'read' : 'unreadable'));
       },
     });
     return () => subscription.unsubscribe();
-  }, []);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each time that `ownSubscription` is increased, the library is read again
+  }, [ownSubscription]);
 
   useEffect(() => {
     const subscription = liveQuery(async () => ({
@@ -100,7 +130,7 @@ export function useProtocolLibrary(): {
       },
     });
     return () => subscription.unsubscribe();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `legacySubscription` counts the times Architect 8's library has appeared since the last read; each one subscribes afresh, so the query reads its tables
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each time that `legacySubscription` is increased, because Architect 8's library has appeared or is to be read again, the query reads its tables afresh
   }, [legacySubscription]);
 
   useEffect(() => {
@@ -122,10 +152,22 @@ export function useProtocolLibrary(): {
     };
   }, [legacyFound]);
 
+  const readAgain = useCallback(() => {
+    // The page is there already, and stays while the library is read again.
+    setWaitIsOver(true);
+    setOwnStatus('reading');
+    setOwnSubscription((count) => count + 1);
+    // What the researcher decided about Architect 8's protocols is stored in
+    // the database that could not be read.
+    setLegacySubscription((count) => count + 1);
+  }, []);
+
   return {
     protocols,
     legacyProtocols: legacy.protocols,
     legacyChoices: legacy.choices,
-    isLoaded: waitIsOver || (ownLoaded && legacyLoaded),
+    isLoaded: waitIsOver || (ownStatus !== 'reading' && legacyLoaded),
+    status: ownStatus === 'read' && !legacyLoaded ? 'reading' : ownStatus,
+    readAgain,
   };
 }

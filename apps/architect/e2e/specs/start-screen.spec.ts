@@ -362,6 +362,9 @@ test('Escape closes a template from the other side of the page, but not from und
   await expect(create).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
+  // The closed card can be reached again, but does not take the focus.
+  await expect(template(page, NAME)).toBeVisible();
+  await expect(create).toBeFocused();
 });
 
 test.describe('for a researcher who has not asked for less motion', () => {

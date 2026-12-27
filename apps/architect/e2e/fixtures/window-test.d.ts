@@ -20,6 +20,9 @@ interface Window {
   // began, joined with commas, so the spec can wait until the look for
   // Architect 8's library has ended.
   __indexedDbTransactions?: string[];
+  // Set by the same spec: lets the list of the browser's databases, which the
+  // spec has held back, be read.
+  __releaseDatabaseList?: () => void;
   // Set by the start-screen spec: every place that the ground of a card has
   // taken, in each frame since the spec began to look.
   __groundPlaces?: Set<string>;

@@ -317,7 +317,7 @@ const Home = () => {
     },
     [dispatch, openDialog],
   );
-  const { rows, isLoaded, infoDialog } = useProtocolRows({
+  const { rows, isLoaded, status, readAgain, infoDialog } = useProtocolRows({
     onOpenProtocol: handleOpenLibraryProtocol,
     onOpenLegacyProtocol: handleOpenLegacyProtocol,
     onUpgradeLegacyProtocol: handleUpgradeLegacyProtocol,
@@ -393,7 +393,7 @@ const Home = () => {
             Feedback in it. */}
         <main className="phone-landscape:px-6 laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4">
           {/* Nothing is shown until the library counts as loaded, because the
-              heading and the tab that is open depend on it. */}
+              heading and the tab that is open at first depend on it. */}
           {isLoaded && (
             <div className="laptop:grid laptop:h-full laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:grid-rows-[minmax(0,1fr)] laptop:pb-5 mx-auto flex max-w-7xl flex-col gap-8 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
               <div className="laptop:min-h-0 laptop:pb-[calc(var(--architect-action-toolbar-reach,4.25rem)-1.25rem)] min-w-0">
@@ -408,6 +408,8 @@ const Home = () => {
               <div className="laptop:min-h-0 min-w-0">
                 <MainPanel
                   rows={rows}
+                  status={status}
+                  onReadAgain={readAgain}
                   templates={BUNDLED_TEMPLATES}
                   onUseTemplate={handleOpenTemplate}
                 />

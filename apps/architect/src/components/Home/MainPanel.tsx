@@ -6,6 +6,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { Tabs, TabsPanel } from '@codaco/fresco-ui/Tabs';
 import { useMediaQuery } from '~/hooks/useMediaQuery';
+import type { LibraryStatus } from '~/hooks/useProtocolLibrary';
 import type { BundledTemplate } from '~/templates';
 
 import { libraryMessages } from './library/libraryMessages';
@@ -30,24 +31,44 @@ const messages = defineMessages({
 const FILTER_FITS = '(min-width: 900px)';
 
 type MainPanelProps = {
-  /** The saved protocols, once they have been read. */
+  /** The saved protocols that have been read. */
   rows: ProtocolRowItem[];
+  status: LibraryStatus;
+  onReadAgain: () => void;
   templates: BundledTemplate[];
   onUseTemplate: (template: BundledTemplate) => void;
 };
 
 /**
  * The researcher's own protocols and the bundled templates, each in a tab. The
- * tab that is open at first depends on whether there are any protocols. After
- * that only the researcher changes it.
+ * tab that is open at first depends on whether there are any protocols, or a
+ * library that could not be read. Until that is known, the protocols still take
+ * the place of the templates when they arrive, unless the researcher has done
+ * something here. After that only the researcher changes the tab.
  */
-const MainPanel = ({ rows, templates, onUseTemplate }: MainPanelProps) => {
+const MainPanel = ({
+  rows,
+  status,
+  onReadAgain,
+  templates,
+  onUseTemplate,
+}: MainPanelProps) => {
   const intl = useAppIntl();
   const protocolsLabelId = useId();
-  const [tab, setTab] = useState(rows.length > 0 ? 'protocols' : 'templates');
+  const firstTab =
+    rows.length > 0 || status === 'unreadable' ? 'protocols' : 'templates';
+  // The tab that stays open whatever is read from now on, once there is one.
+  const [settledTab, setSettledTab] = useState<string | null>(null);
+  const tab = settledTab ?? firstTab;
   const [feature, setFeature] = useState<TemplateFeature | null>(null);
   // The first content waits for the container around it.
   const [entering, setEntering] = useState(true);
+  const [tabAtEntry] = useState(tab);
+  if (settledTab === null && (rows.length > 0 || status !== 'reading')) {
+    setSettledTab(firstTab);
+    if (firstTab !== tabAtEntry) setEntering(false);
+  }
+  const settleTab = () => setSettledTab((settled) => settled ?? tab);
   const { group, rise } = useStartScreenMotion();
   const filterFits = useMediaQuery(FILTER_FITS, true);
 
@@ -68,6 +89,8 @@ const MainPanel = ({ rows, templates, onUseTemplate }: MainPanelProps) => {
       animate="visible"
       spacing="none"
       noContainer
+      onPointerDownCapture={settleTab}
+      onFocusCapture={settleTab}
       className="laptop:h-full p-4"
     >
       <motion.div variants={rise(0.2)} className="laptop:h-full">
@@ -76,7 +99,7 @@ const MainPanel = ({ rows, templates, onUseTemplate }: MainPanelProps) => {
           layout="top"
           value={tab}
           onValueChange={(value) => {
-            setTab(value);
+            setSettledTab(value);
             setEntering(false);
           }}
           tabs={[
@@ -110,7 +133,12 @@ const MainPanel = ({ rows, templates, onUseTemplate }: MainPanelProps) => {
                   variants={rise(entering ? 0.3 : 0)}
                   className="flex min-h-0 flex-1 flex-col"
                 >
-                  <ProtocolsPanel rows={rows} labelledBy={protocolsLabelId} />
+                  <ProtocolsPanel
+                    rows={rows}
+                    status={status}
+                    onReadAgain={onReadAgain}
+                    labelledBy={protocolsLabelId}
+                  />
                 </Part>
               ) : (
                 // The cards of the wall animate themselves, with these labels.

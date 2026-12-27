@@ -82,6 +82,52 @@ describe('<TemplateWall />', () => {
     expect(closedCard(0)).toHaveFocus();
   });
 
+  it('leaves the focus where it is when Escape is pressed elsewhere on the page', async () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    try {
+      renderWall();
+      await userEvent.click(closedCard(4));
+      act(() => outside.focus());
+      await userEvent.keyboard('{Escape}');
+      expect(
+        screen.queryByRole('region', { name: nameOf(4) }),
+      ).not.toBeInTheDocument();
+      expect(outside).toHaveFocus();
+
+      // Nor does it move from another card of the wall.
+      await userEvent.click(closedCard(4));
+      act(() => closedCard(0).focus());
+      await userEvent.keyboard('{Escape}');
+      expect(closedCard(4)).toBeInTheDocument();
+      expect(closedCard(0)).toHaveFocus();
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('gives the focus back to the card when it is lost, or in something that is leaving', async () => {
+    const leaving = document.createElement('div');
+    leaving.dataset.leaving = '';
+    const inside = document.createElement('button');
+    leaving.append(inside);
+    document.body.append(leaving);
+    try {
+      renderWall();
+      for (const loseFocus of [
+        () => screen.getByRole('heading', { name: nameOf(4) }).blur(),
+        () => inside.focus(),
+      ]) {
+        await userEvent.click(closedCard(4));
+        act(loseFocus);
+        await userEvent.keyboard('{Escape}');
+        expect(closedCard(4)).toHaveFocus();
+      }
+    } finally {
+      leaving.remove();
+    }
+  });
+
   it('leaves Escape to an open dialog, but not to one that is leaving', async () => {
     renderWall();
     const dialog = document.createElement('div');
