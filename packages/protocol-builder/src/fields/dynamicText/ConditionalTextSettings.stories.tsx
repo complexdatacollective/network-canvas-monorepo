@@ -464,14 +464,21 @@ export const APressBelowStaysInPlace: Story = {
     if (defaultView === null) throw new Error('No window');
     const next = canvas.getByText(/^Your answers are private/);
     next.scrollIntoView({ block: 'center' });
-    // The settings scroll smoothly into sight as they open.
+    // The settings scroll smoothly into sight as they open, and what is left of
+    // that moves the page in the next frame. Only a frame that has been drawn
+    // tells whether the page is still, and a slow machine draws none for a while.
+    const frame = () =>
+      new Promise((resolve) => {
+        defaultView.requestAnimationFrame(resolve);
+      });
     const settled = async () => {
       let top = Number.NaN;
-      await waitFor(() => {
-        const now = next.getBoundingClientRect().top;
-        const still = now === top;
-        top = now;
-        expect(still).toBe(true);
+      await waitFor(async () => {
+        const was = top;
+        await frame();
+        await frame();
+        top = next.getBoundingClientRect().top;
+        expect(top).toBe(was);
       });
       return top;
     };
