@@ -12,7 +12,7 @@ the model for future illustrations. They are on the cards of the page "Choose a
 template" of Architect's start screen. Three of them also lie on the card "Use a
 template" of the page before it.
 
-The start screen has two more pictures in the same style, in
+The start screen has three more pictures in the same style, in
 `apps/architect/src/components/Home/cover/`: the compasses on graph paper, which
 fill the first page (`Compasses.tsx`), the sheet with a pencil on the card "Start from scratch"
 (`BlankSheet.tsx`), and the folder on the card "Choose a file" (`FileFolder.tsx`). Sections 1 to 7 describe a drawing on a
