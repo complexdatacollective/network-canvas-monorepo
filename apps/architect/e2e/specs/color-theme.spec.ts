@@ -4,6 +4,7 @@ import { COLOR_THEME_KEY } from '../../src/utils/storageNames.js';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { informationProtocol } from '../fixtures/information-page.js';
 import { emptyProtocol } from '../fixtures/seed.js';
+import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { StagePreview } from '../pageobjects/preview.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
 
@@ -209,26 +210,47 @@ test.describe('on a dark device', () => {
     architectPage: page,
     seed,
   }) => {
-    await seed(emptyProtocol(), { name: 'On paper' });
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'On paper', assets });
     await page.goto('/protocol/summary');
-    const contents = page.getByRole('heading', {
-      name: 'Contents',
-      exact: true,
-    });
     const title = page.getByRole('heading', {
       name: 'Protocol Summary',
       level: 1,
     });
-    await expect(contents).toBeVisible();
+    // The table of the roster is the last thing that is read from a file.
+    await expect(
+      page.locator('#asset-roster_data').getByText('Attributes'),
+    ).toBeVisible();
+
+    // What every element of the paper is painted with. A correction for the
+    // dark theme must not reach any of them.
+    const paint = () =>
+      page.locator('.page-break-marker').evaluateAll((pages) =>
+        pages
+          .flatMap((one) => [one, ...one.querySelectorAll('*')])
+          .map((element) => {
+            const style = getComputedStyle(element);
+            return [
+              element.tagName,
+              style.color,
+              style.backgroundColor,
+              style.backgroundImage,
+              style.borderTopColor,
+              style.borderInlineEndColor,
+              style.fill,
+              style.stroke,
+              style.opacity,
+              style.colorScheme,
+            ].join(' | ');
+          }),
+      );
     await expectTheme(page, 'dark');
-    const dark = {
-      paper: await colorsOf(contents),
-      page: await colorsOf(title),
-    };
+    const dark = { paper: await paint(), page: await colorsOf(title) };
 
     await page.emulateMedia({ colorScheme: 'light' });
     await expectTheme(page, 'light');
-    expect(await colorsOf(contents)).toEqual(dark.paper);
+    expect(dark.paper.length).toBeGreaterThan(1000);
+    expect(await paint()).toEqual(dark.paper);
     // The page around the paper does change, so the comparison means something.
     expect(await colorsOf(title)).not.toEqual(dark.page);
   });

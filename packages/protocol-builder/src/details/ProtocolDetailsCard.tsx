@@ -400,11 +400,11 @@ export default function ProtocolDetailsCard({
   return (
     <ProtocolCard
       background={background}
-      gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45% [[data-theme=dark]_&]:via-surface/50 [[data-theme=dark]_&]:to-surface"
+      gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45% dark:via-surface/50 dark:to-surface"
       initial={animate ? { scale: 0, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
       transition={springs.bouncy}
-      className="[[data-theme=dark]_&]:border-outline [[data-theme=dark]_&]:bg-surface [[data-theme=dark]_&]:text-surface-contrast mx-auto max-w-3xl shadow-xl"
+      className="dark:border-outline dark:bg-surface dark:text-surface-contrast mx-auto max-w-3xl shadow-xl"
     >
       <div className="relative z-10 flex flex-col gap-5 p-7">
         {/* Top controls row — reserves space above the heading (pushing the

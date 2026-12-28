@@ -464,7 +464,7 @@ export function DynamicMessageEditor({
   if (opened.problem !== undefined) {
     return (
       <div className="flex flex-col gap-2" data-unreadable-text={name}>
-        <p className="text-destructive [[data-theme=dark]_&]:text-destructive-ink text-sm">
+        <p className="text-destructive dark:text-destructive-ink text-sm">
           {intl.formatMessage(messages.unreadable)}
         </p>
         <pre className="text-sm break-words whitespace-pre-wrap">{message}</pre>
@@ -739,7 +739,7 @@ export function DynamicMessageEditor({
         {problem !== undefined && (
           <output
             aria-live="polite"
-            className="text-destructive [[data-theme=dark]_&]:text-destructive-ink block text-sm"
+            className="text-destructive dark:text-destructive-ink block text-sm"
           >
             {problem}
           </output>

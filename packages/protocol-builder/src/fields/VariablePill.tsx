@@ -201,7 +201,7 @@ const DYNAMIC_GLOW_CLASS = cx(
 );
 
 const NEUTRAL_ACCENT_CLASS =
-  '[--variable-pill-accent:oklch(var(--charcoal))] [[data-theme=dark]_&:not([data-theme=light]_*)]:[--variable-pill-accent:var(--neutral)]';
+  '[--variable-pill-accent:oklch(var(--charcoal))] dark:[--variable-pill-accent:var(--neutral)]';
 const MISSING_ACCENT_CLASS = '[--variable-pill-accent:var(--destructive)]';
 
 /**

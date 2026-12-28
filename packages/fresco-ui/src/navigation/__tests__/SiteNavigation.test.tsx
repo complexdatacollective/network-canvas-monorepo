@@ -305,7 +305,7 @@ describe('SiteNavigation', () => {
       'gap-4',
       'p-5',
       'hover:bg-cyber-grape/10',
-      '[[data-theme=dark]_&]:hover:bg-platinum-dark/10',
+      'dark:hover:bg-platinum-dark/10',
     );
     expect(architectClassicLink.querySelector('img')).toHaveAttribute(
       'alt',
@@ -313,10 +313,7 @@ describe('SiteNavigation', () => {
     );
     expect(
       within(architectClassicLink).getByText('Architect Classic'),
-    ).toHaveClass(
-      'text-cyber-grape',
-      '[[data-theme=dark]_&]:text-platinum-dark',
-    );
+    ).toHaveClass('text-cyber-grape', 'dark:text-platinum-dark');
     expect(
       within(architectClassicLink).getByText('Get Architect Classic'),
     ).toHaveClass('mt-auto');

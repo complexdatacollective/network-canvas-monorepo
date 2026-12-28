@@ -22,7 +22,7 @@ const tagVariants = cva({
       default:
         '[--badge-color:color-mix(in_oklab,var(--text)_15%,transparent)] [--badge-contrast:var(--text)]',
       light:
-        'dashboard:[[data-theme=dark]_&:not([data-theme=light]_*)]:[--badge-color:var(--surface-2)] [--badge-color:var(--color-platinum)] [--badge-contrast:var(--surface-2-contrast)]',
+        'dashboard:dark:[--badge-color:var(--surface-2)] [--badge-color:var(--color-platinum)] [--badge-contrast:var(--surface-2-contrast)]',
       pressed:
         '[--badge-color:var(--text)] [--badge-contrast:var(--background)]',
     },

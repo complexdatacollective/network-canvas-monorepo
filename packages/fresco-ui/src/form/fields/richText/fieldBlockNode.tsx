@@ -520,7 +520,7 @@ function FieldBlockView({
 // the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
   'relative rounded-[calc(var(--radius-sm)-10px)] outline-offset-8',
-  'data-[ring=hovered]:outline-platinum [[data-theme=dark]_&]:data-[ring=hovered]:outline-outline data-[ring=hovered]:outline-2',
+  'data-[ring=hovered]:outline-platinum dark:data-[ring=hovered]:outline-outline data-[ring=hovered]:outline-2',
   'data-[ring=focused]:outline-2 data-[ring=focused]:outline-(--focus-color,currentColor)',
   'data-[ring=focused]:has-[[data-field-invalid]]:outline-destructive',
   'data-[ring=focused]:in-data-[focused-part=inline]:outline-none',

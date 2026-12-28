@@ -133,7 +133,7 @@ const CodebookToolbar = ({
                           aria-current={
                             section.key === current ? 'location' : undefined
                           }
-                          className="aria-[current=location]:bg-selected/12 [[data-theme=dark]_&]:aria-[current=location]:bg-accent/20 relative"
+                          className="aria-[current=location]:bg-selected/12 dark:aria-[current=location]:bg-accent/20 relative"
                           onClick={() => {
                             chose.current = true;
                             onSelect(section.key);

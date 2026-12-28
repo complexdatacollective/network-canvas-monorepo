@@ -256,3 +256,9 @@
    (Chrome 88+, Firefox 84+, Safari 16.4+). */
 @custom-variant interview ([data-theme-interview] &);
 @custom-variant dashboard (&:not([data-theme-interview] *):not([data-theme-interview]));
+
+/* `dark:` follows the theme of the page (`data-theme`), and not the device as
+   Tailwind's own variant does. An element with `data-theme="light"` inside a
+   dark page is light, with everything in it, so the variant leaves it alone.
+   `:where()` keeps the specificity that `interview:` has too. */
+@custom-variant dark ([data-theme='dark'] &:not(:where([data-theme='light'], [data-theme='light'] *)));

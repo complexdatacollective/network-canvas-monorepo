@@ -108,7 +108,7 @@ export function StageFace({
           <span
             className={cx(
               kindClassName,
-              'text-(--kind-color) [[data-theme=dark]_&]:text-[oklch(from_var(--kind-color)_max(l,0.75)_c_h)]',
+              'text-(--kind-color) dark:text-[oklch(from_var(--kind-color)_max(l,0.75)_c_h)]',
             )}
             style={kindStyle}
           >

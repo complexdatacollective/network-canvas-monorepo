@@ -78,7 +78,7 @@ export const ConditionalSectionIcon = ({
 
 /** The logic mark at the start of a conditional text pill. */
 export const ConditionalTextPillMark = () => (
-  <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--conditional-text-tone,var(--color-info)) [[data-theme=dark]_&:not([data-theme=light]_*)]:text-(--conditional-text-tone,color-mix(in_oklab,var(--info)_55%,var(--text)))" />
+  <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--conditional-text-tone,var(--color-info)) dark:text-(--conditional-text-tone,color-mix(in_oklab,var(--info)_55%,var(--text)))" />
 );
 
 /**
@@ -90,7 +90,7 @@ export const ConditionalTextPillSeparator = () => (
   <span
     aria-hidden
     data-conditional-text-separator=""
-    className="mx-1 font-normal text-(--conditional-text-tone,var(--color-info))/70 [[data-theme=dark]_&:not([data-theme=light]_*)]:text-(--conditional-text-tone,color-mix(in_oklab,var(--info)_55%,var(--text)))/70"
+    className="mx-1 font-normal text-(--conditional-text-tone,var(--color-info))/70 dark:text-(--conditional-text-tone,color-mix(in_oklab,var(--info)_55%,var(--text)))/70"
   >
     /
   </span>

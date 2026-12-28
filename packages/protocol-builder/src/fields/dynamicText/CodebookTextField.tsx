@@ -214,7 +214,7 @@ export function CodebookTextField({
         {problem !== undefined && (
           <output
             aria-live="polite"
-            className="text-destructive [[data-theme=dark]_&]:text-destructive-ink block text-sm"
+            className="text-destructive dark:text-destructive-ink block text-sm"
           >
             {formatMessageError(problem.message, intl) ?? problem.message}
           </output>

@@ -31,7 +31,7 @@ const SectionOutlineItem = ({
     className={cx(
       'focusable relative flex w-full cursor-pointer items-center gap-2 rounded-sm px-3 py-2 text-start text-sm hover:bg-current/5',
       current !== undefined &&
-        'bg-selected/12 hover:bg-selected/12 [[data-theme=dark]_&]:bg-accent/20 [[data-theme=dark]_&]:hover:bg-accent/20',
+        'bg-selected/12 hover:bg-selected/12 dark:bg-accent/20 dark:hover:bg-accent/20',
     )}
   >
     {children}

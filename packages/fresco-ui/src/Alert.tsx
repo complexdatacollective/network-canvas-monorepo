@@ -57,15 +57,15 @@ const alertVariants = cva({
     variant: {
       default:
         'interview:[--alert-bg:var(--surface)] interview:text-surface-contrast [--alert-color:currentColor]',
-      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--info)] [--link:var(--info)]',
+      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast dashboard:dark:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--info)] [--link:var(--info)]',
       destructive:
-        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--destructive)] [--link:var(--destructive)]',
+        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast dashboard:dark:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--destructive)] [--link:var(--destructive)]',
       success:
         'interview:[--alert-bg:var(--success)] interview:text-success-contrast [--alert-color:var(--success)] [--link:var(--success)]',
       warning:
         'interview:[--alert-bg:var(--warning)] interview:text-white [--alert-color:var(--warning)] [--link:var(--warning)]',
       accent:
-        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--accent)] [--link:var(--accent)]',
+        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast dashboard:dark:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--accent)] [--link:var(--accent)]',
     },
     fullWidth: {
       // A card among other content: rounded, with its edge and margins.

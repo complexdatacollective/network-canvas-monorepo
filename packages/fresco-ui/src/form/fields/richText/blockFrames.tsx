@@ -1901,7 +1901,7 @@ export function BlockFrameLayer({
               FRAME_CLASSES,
               name === 'hovered'
                 ? // The same ring as a field under the pointer.
-                  'border-platinum [[data-theme=dark]_&]:border-outline'
+                  'border-platinum dark:border-outline'
                 : 'border-(--focus-color,currentColor)',
             )}
             style={frameStyle(frame)}

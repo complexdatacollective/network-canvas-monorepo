@@ -104,7 +104,7 @@ export function LogicCaption({
       caption={caption}
       naming={naming}
       conditionReading={conditionReading}
-      className="text-info inline-block max-w-full rounded-sm bg-[color-mix(in_oklab,var(--info)_10%,var(--input))] px-3.5 py-1 text-sm font-bold wrap-break-word [[data-theme=dark]_&:not([data-theme=light]_*)]:text-[color-mix(in_oklab,var(--info)_55%,var(--text))]"
+      className="text-info inline-block max-w-full rounded-sm bg-[color-mix(in_oklab,var(--info)_10%,var(--input))] px-3.5 py-1 text-sm font-bold wrap-break-word dark:text-[color-mix(in_oklab,var(--info)_55%,var(--text))]"
     />
   );
 }

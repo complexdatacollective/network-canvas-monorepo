@@ -161,7 +161,7 @@ const buttonSpecificVariants = cva({
       variant: 'soft',
       selected: false,
       className:
-        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))] dashboard:[[data-theme=dark]_&]:text-[color-mix(in_oklab,var(--component-text)_35%,var(--surface-contrast))]',
+        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))] dashboard:dark:text-[color-mix(in_oklab,var(--component-text)_35%,var(--surface-contrast))]',
     },
     // Pale amber: a tint of the warning colour itself is a peach.
     {
@@ -176,7 +176,7 @@ const buttonSpecificVariants = cva({
       variant: 'gradient-outline',
       selected: false,
       className:
-        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] dashboard:[[data-theme=dark]_&]:text-[color-mix(in_oklab,oklch(var(--purple-pizazz)),var(--surface-contrast)_65%)] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
+        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] dashboard:dark:text-[color-mix(in_oklab,oklch(var(--purple-pizazz)),var(--surface-contrast)_65%)] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
     },
     // The default fill is close to the surface, so the border follows the text.
     {
@@ -210,8 +210,7 @@ const buttonSpecificVariants = cva({
       variant: ['text', 'dashed', 'glass'],
       color: 'destructive',
       selected: false,
-      className:
-        'dashboard:[[data-theme=dark]_&]:not-hover:text-destructive-ink',
+      className: 'dashboard:dark:not-hover:text-destructive-ink',
     },
     // A link keeps the link colour unless a colour is chosen.
     {

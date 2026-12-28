@@ -208,7 +208,7 @@ const linkClasses = cx(
   headingVariants({ level: 'h4', variant: 'all-caps', margin: 'none' }),
   'focusable text-text hover:text-neon-coral aria-[current=page]:text-neon-coral whitespace-nowrap transition-colors',
   // On a dark surface the coral is drawn lighter, as in the names below.
-  '[[data-theme=dark]_&]:hover:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)] [[data-theme=dark]_&]:aria-[current=page]:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
+  'dark:hover:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)] dark:aria-[current=page]:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]',
 );
 
 // `not-sr-only` resets padding, margin, and white-space, and under a `focus:`
@@ -244,22 +244,21 @@ const appBreakpointClasses = {
 // are drawn lighter.
 const accentClasses: Record<SiteNavigationSoftwareId, string> = {
   architect: 'text-sea-green',
-  architectClassic: 'text-cyber-grape [[data-theme=dark]_&]:text-platinum-dark',
+  architectClassic: 'text-cyber-grape dark:text-platinum-dark',
   interviewer:
-    'text-neon-coral [[data-theme=dark]_&]:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
-  interviewerClassic:
-    'text-cyber-grape [[data-theme=dark]_&]:text-platinum-dark',
+    'text-neon-coral dark:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
+  interviewerClassic: 'text-cyber-grape dark:text-platinum-dark',
   fresco:
-    'text-slate-blue [[data-theme=dark]_&]:text-[oklch(from_var(--color-slate-blue)_calc(l_+_0.15)_c_h)]',
+    'text-slate-blue dark:text-[oklch(from_var(--color-slate-blue)_calc(l_+_0.15)_c_h)]',
 };
 
 const hoverAccentClasses: Record<SiteNavigationSoftwareId, string> = {
   architect: 'hover:bg-sea-green/10 focus-visible:bg-sea-green/10',
   architectClassic:
-    'hover:bg-cyber-grape/10 focus-visible:bg-cyber-grape/10 [[data-theme=dark]_&]:hover:bg-platinum-dark/10 [[data-theme=dark]_&]:focus-visible:bg-platinum-dark/10',
+    'hover:bg-cyber-grape/10 focus-visible:bg-cyber-grape/10 dark:hover:bg-platinum-dark/10 dark:focus-visible:bg-platinum-dark/10',
   interviewer: 'hover:bg-neon-coral/10 focus-visible:bg-neon-coral/10',
   interviewerClassic:
-    'hover:bg-cyber-grape/10 focus-visible:bg-cyber-grape/10 [[data-theme=dark]_&]:hover:bg-platinum-dark/10 [[data-theme=dark]_&]:focus-visible:bg-platinum-dark/10',
+    'hover:bg-cyber-grape/10 focus-visible:bg-cyber-grape/10 dark:hover:bg-platinum-dark/10 dark:focus-visible:bg-platinum-dark/10',
   fresco: 'hover:bg-slate-blue/10 focus-visible:bg-slate-blue/10',
 };
 
@@ -422,7 +421,7 @@ function ResourcesMenu({
             aria-current={active ? 'page' : undefined}
             className={cx(
               linkClasses,
-              'data-popup-open:text-neon-coral group flex items-center gap-1 [[data-theme=dark]_&]:data-popup-open:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
+              'data-popup-open:text-neon-coral group flex items-center gap-1 dark:data-popup-open:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]',
             )}
           >
             {label}
@@ -476,7 +475,7 @@ function ResourcesMenu({
           collisionPadding={16}
           className="z-3000 outline-none"
         >
-          <NavigationMenu.Popup className="bg-surface [[data-theme=dark]_&]:ring-outline h-(--popup-height) w-(--popup-width) origin-top rounded-[1.75rem] p-3 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <NavigationMenu.Popup className="bg-surface dark:ring-outline h-(--popup-height) w-(--popup-width) origin-top rounded-[1.75rem] p-3 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
             <NavigationMenu.Viewport className="relative" />
           </NavigationMenu.Popup>
         </NavigationMenu.Positioner>
@@ -603,7 +602,7 @@ function SoftwareMenu({
             aria-current={active ? 'page' : undefined}
             className={cx(
               linkClasses,
-              'data-popup-open:text-neon-coral group flex items-center gap-1 [[data-theme=dark]_&]:data-popup-open:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
+              'data-popup-open:text-neon-coral group flex items-center gap-1 dark:data-popup-open:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]',
             )}
           >
             {label}
@@ -654,7 +653,7 @@ function SoftwareMenu({
         >
           <NavigationMenu.Popup
             className={cx(
-              'bg-surface [[data-theme=dark]_&]:ring-outline h-(--popup-height) w-(--popup-width) origin-top overflow-y-auto rounded p-5 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              'bg-surface dark:ring-outline h-(--popup-height) w-(--popup-width) origin-top overflow-y-auto rounded p-5 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
               // A host's bar need not be at the top of the window.
               menuBar
                 ? 'max-h-(--available-height)'
@@ -699,7 +698,7 @@ function MobileLinkGroup({
             margin: 'none',
           }),
           active
-            ? 'text-neon-coral [[data-theme=dark]_&]:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]'
+            ? 'text-neon-coral dark:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]'
             : 'text-text/60',
         )}
       >
@@ -714,7 +713,7 @@ function MobileLinkGroup({
               linkClasses,
               'ps-3',
               link.active &&
-                'text-neon-coral [[data-theme=dark]_&]:text-[oklch(from_var(--color-neon-coral)_calc(l_+_0.13)_c_h)]',
+                'text-neon-coral dark:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]',
             ),
             'onClick': closeMenu,
             'target': link.target,

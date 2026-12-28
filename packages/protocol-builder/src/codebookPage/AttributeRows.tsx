@@ -184,9 +184,9 @@ export const RowFrame = ({
         'h-12 transition-none',
         !unavailable && 'cursor-pointer',
         expanded === true &&
-          'bg-selected/12 hover:bg-selected/12! [[data-theme=dark]_&]:bg-accent/20 [[data-theme=dark]_&]:hover:bg-accent/20! border-b-0',
+          'bg-selected/12 hover:bg-selected/12! dark:bg-accent/20 dark:hover:bg-accent/20! border-b-0',
         highlighted &&
-          'bg-selected/35 hover:bg-selected/35! [[data-theme=dark]_&]:bg-selected/35 [[data-theme=dark]_&]:hover:bg-selected/35!',
+          'bg-selected/35 hover:bg-selected/35! dark:bg-selected/35 dark:hover:bg-selected/35!',
       )}
     >
       <TableHead
@@ -440,7 +440,7 @@ export const RowDetails = ({
       // The tint of the open row, mixed with the surface so that what is in the
       // cell takes its own colors from what is seen. The theme's color for links
       // has too little contrast on it, so they are underlined instead.
-      className="publish-colors w-auto bg-[color-mix(in_srgb,var(--selected)_12%,var(--surface))] px-4 pt-4 pb-6 whitespace-normal [--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor] [[data-theme=dark]_&]:bg-[color-mix(in_srgb,var(--accent)_20%,var(--surface))]"
+      className="publish-colors w-auto bg-[color-mix(in_srgb,var(--selected)_12%,var(--surface))] px-4 pt-4 pb-6 whitespace-normal [--link-underline-active:100%_3px] [--link-underline-rest:100%_1px] [--link:currentColor] dark:bg-[color-mix(in_srgb,var(--accent)_20%,var(--surface))]"
     >
       <EnclosingHeadingLevel level="h2">{children}</EnclosingHeadingLevel>
     </TableCell>

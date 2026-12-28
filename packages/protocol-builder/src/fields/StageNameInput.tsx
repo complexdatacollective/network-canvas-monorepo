@@ -193,9 +193,9 @@ const StageNameInput = ({
         className={cx(
           sharedTextLayout,
           direction.className,
-          'focusable h-full resize-none overflow-hidden bg-transparent outline-none placeholder:opacity-40 [[data-theme=dark]_&]:placeholder:opacity-100',
+          'focusable h-full resize-none overflow-hidden bg-transparent outline-none placeholder:opacity-40 dark:placeholder:opacity-100',
           ariaInvalid &&
-            'text-destructive-ink [[data-theme=dark]_&]:placeholder:text-current/70',
+            'text-destructive-ink dark:placeholder:text-current/70',
         )}
       />
     </div>

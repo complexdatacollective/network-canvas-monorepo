@@ -180,7 +180,7 @@ export default function ResourceCard({
       className={cx(
         'focusable relative flex w-full min-w-0 flex-col gap-3 border-3 border-transparent p-2.5',
         'transition-[border-color,background-color,box-shadow,translate] duration-200 motion-reduce:transition-none',
-        'data-current:border-primary data-focused:border-primary data-selected:border-primary data-selected:bg-selected [[data-theme=dark]_&]:data-selected:text-selected-contrast',
+        'data-current:border-primary data-focused:border-primary data-selected:border-primary data-selected:bg-selected dark:data-selected:text-selected-contrast',
       )}
     >
       {shownPicture}
