@@ -83,9 +83,29 @@ describe('the scopes of an app', () => {
     expect(hex(dark, '--link')).toBe('#00f');
   });
 
+  it('uses a block that is for the light theme alone on a light page', () => {
+    const alone = join(directory, 'alone.css');
+    writeFileSync(
+      alone,
+      `:root { --surface: #ff0000; }
+       [data-theme='light'] { --surface: #00ff00; }
+       [data-theme='dark'] { --surface: #0000ff; }`,
+    );
+    const app = buildAppScopes([alone]);
+    expect(hex(app.light, '--surface')).toBe('#0f0');
+    expect(hex(app['light-in-dark'], '--surface')).toBe('#0f0');
+    expect(hex(app.dark, '--surface')).toBe('#00f');
+  });
+
   it('needs a block for each of the three selectors', () => {
     const half = join(directory, 'half.css');
     writeFileSync(half, ':root { --surface: #ff0000; }');
-    expect(() => buildAppScopes([half])).toThrow(/data-theme='dark'/);
+    expect(() => buildAppScopes([half])).toThrow(/data-theme='light'/);
+    const noDark = join(directory, 'no-dark.css');
+    writeFileSync(
+      noDark,
+      ":root, [data-theme='light'] { --surface: #ff0000; }",
+    );
+    expect(() => buildAppScopes([noDark])).toThrow(/data-theme='dark'/);
   });
 });

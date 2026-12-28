@@ -657,7 +657,8 @@ export function buildAppScopes(
   const light = new Scope('light', [
     palette,
     themeColorAliases(),
-    ...layers([':root']),
+    // A light page says so on its root element, which both selectors match.
+    ...layers([':root', "[data-theme='light']"]),
   ]);
   const dark = new Scope('dark', [
     palette,
