@@ -49,13 +49,17 @@ const LEAVING = '[inert], [data-leaving], [data-closed]';
 
 /**
  * Whether the open card has to give the focus back when it closes: the focus is
- * in the card, or it is lost. Anywhere else on the page it stays.
+ * in the card, or it is lost. Anywhere else on the page it stays. The focus is
+ * also lost when it is on something around the whole wall, such as the panel of
+ * the tab. A click on plain text puts it there, and in Safari so does a click on
+ * a button.
  */
 const givesFocusBack = (wall: HTMLElement | null): boolean => {
   const { activeElement } = document;
   return (
     activeElement === null ||
     activeElement === document.body ||
+    activeElement.contains(wall) ||
     activeElement.closest(LEAVING) !== null ||
     (wall?.querySelector('li[data-open]')?.contains(activeElement) ?? false)
   );

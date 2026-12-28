@@ -419,6 +419,23 @@ test('Escape closes a template from the other side of the page, but not from und
   await expect(create).toBeFocused();
 });
 
+test('a closed template takes the focus back when a click left it on no control', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/');
+  await template(page, NAME).click();
+  const card = openTemplate(page, NAME);
+  await expect(card.getByRole('heading', { name: NAME })).toBeFocused();
+
+  // A click on plain text puts the focus on the panel around the templates.
+  // Safari does the same for a click on any button, also the one that closes.
+  await card.getByRole('paragraph').first().click();
+  await expect(page.getByRole('tabpanel', { name: 'Templates' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await expect(template(page, NAME)).toBeFocused();
+});
+
 test.describe('for a researcher who has not asked for less motion', () => {
   test.use({ reducedMotion: 'no-preference' });
 
