@@ -472,6 +472,38 @@ describe('<ProtocolsPanel /> without a library that has been read', () => {
     expect(clearAll()).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'Architect 8’s protocols are',
+      () => ({ protocols: makeRows(1), legacyProtocols: [] }),
+    ],
+    [
+      'its own protocols are',
+      () => ({ protocols: [], legacyProtocols: [makeLegacyRow()] }),
+    ],
+  ])(
+    'says below the list that it may not be complete while %s still being read',
+    async (_, listed) => {
+      const library = { ...listed(), isLoaded: true };
+      useProtocolLibraryMock.mockReturnValue({ ...library, status: 'reading' });
+      const { rerender } = renderPanel();
+      const list = screen.getByRole('grid');
+      expect(within(list).getAllByRole('row')).toHaveLength(1);
+      const status = screen.getByRole('status');
+      expect(status).toHaveTextContent('Your protocols are being read.');
+      expect(
+        list.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(clearAll()).not.toBeInTheDocument();
+
+      useProtocolLibraryMock.mockReturnValue(library);
+      rerender(<SavedProtocols {...callbacks} />);
+      await waitFor(() => expect(clearAll()).toBeInTheDocument());
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.getByRole('grid')).toBe(list);
+    },
+  );
+
   it('says that they could not be read, and reads them again', async () => {
     const readAgain = vi.fn();
     useProtocolLibraryMock.mockReturnValue({

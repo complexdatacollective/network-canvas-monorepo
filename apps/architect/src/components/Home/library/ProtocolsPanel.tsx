@@ -59,7 +59,7 @@ const messages = defineMessages({
     id: 'architect.home.protocolsPanel.protocolsAreBeingRead',
     defaultMessage: 'Your protocols are being read.',
     description:
-      'Sentence on the page “Open a protocol” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any.',
+      'Sentence on the page “Open a protocol” of the start screen, shown while Architect is still reading the protocols that are saved on this device. It is in place of the list, or below the list when some of the protocols have been read already.',
   },
   protocolsCouldNotBeRead: {
     id: 'architect.home.protocolsPanel.protocolsCouldNotBeRead',
@@ -102,7 +102,8 @@ type ProtocolsPanelProps = {
 
 /**
  * Every saved protocol, with where protocols are stored and the way to remove
- * them all. It says that there are none only if the library has been read.
+ * them all. It says that there are none only if the library has been read, and
+ * that the protocols are being read for as long as some may be missing.
  */
 const ProtocolsPanel = ({
   rows,
@@ -170,7 +171,20 @@ const ProtocolsPanel = ({
             </ScrollArea>
             {/* Not while some of the protocols may be missing from the list,
                 because the button clears those too. */}
-            <AnimatePresence initial={false}>
+            <AnimatePresence mode="wait" initial={false}>
+              {status === 'reading' && (
+                <Part
+                  key="reading"
+                  role="status"
+                  variants={rise()}
+                  className="flex shrink-0 items-center gap-3 border-t border-current/15 px-2 pt-3"
+                >
+                  <Spinner size="sm" aria-hidden />
+                  <Paragraph emphasis="muted" margin="none">
+                    {intl.formatMessage(messages.protocolsAreBeingRead)}
+                  </Paragraph>
+                </Part>
+              )}
               {status === 'read' && (
                 <Part key="storage" variants={rise()} className="shrink-0">
                   <footer className="flex flex-col gap-1 border-t border-current/15 px-2 pt-2">

@@ -465,7 +465,7 @@
   },
   "architect.home.protocolsPanel.protocolsAreBeingRead": {
     "defaultMessage": "Your protocols are being read.",
-    "description": "Sentence on the page “Open a protocol” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any."
+    "description": "Sentence on the page “Open a protocol” of the start screen, shown while Architect is still reading the protocols that are saved on this device. It is in place of the list, or below the list when some of the protocols have been read already."
   },
   "architect.home.protocolsPanel.protocolsAreListedHere": {
     "defaultMessage": "Every protocol that you create or open is saved on this device and listed here.",
