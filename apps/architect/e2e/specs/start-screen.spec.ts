@@ -74,8 +74,9 @@ const wall = (page: Page) =>
 const template = (page: Page, name: string) =>
   wall(page).getByRole('button', { name: startsWith(name) });
 
+// While the card grows its text can scroll, and is then a region of that name too.
 const openTemplate = (page: Page, name: string) =>
-  page.getByRole('region', { name });
+  page.getByRole('region', { name }).and(page.locator('[data-open-text]'));
 
 const filter = (page: Page) =>
   page.getByRole('combobox', { name: 'Filter by feature' });
@@ -952,12 +953,14 @@ test('an open template covers three of the others, and any of the rest opens dir
   await expect(wall(page).getByRole('button', { expanded: false })).toHaveCount(
     beside.length,
   );
-  expect(await tabStopsOnWall(page)).toEqual([
-    ...beside.slice(0, 4),
-    'Close the preview',
-    'Use this template',
-    ...beside.slice(4),
-  ]);
+  await expect
+    .poll(() => tabStopsOnWall(page))
+    .toEqual([
+      ...beside.slice(0, 4),
+      'Close the preview',
+      'Use this template',
+      ...beside.slice(4),
+    ]);
 
   // The cards beside it stay where they were, and the open one takes the place
   // of four cards and the spaces between them.
@@ -995,13 +998,15 @@ test('in a low window an open template takes the whole height of two columns', a
   await gotoTemplates(page);
   await template(page, NAME).click();
   await expect(openTemplate(page, NAME)).toBeVisible();
-  expect(await tabStopsOnWall(page)).toEqual([
-    'Transnational Networks',
-    'Behavioural Influence Networks',
-    'Close the preview',
-    'Use this template',
-    'Help-Seeking After Intimate Partner Violence',
-  ]);
+  await expect
+    .poll(() => tabStopsOnWall(page))
+    .toEqual([
+      'Transnational Networks',
+      'Behavioural Influence Networks',
+      'Close the preview',
+      'Use this template',
+      'Help-Seeking After Intimate Partner Violence',
+    ]);
 
   // The arrow keys also lead to the templates that it covers.
   await page.getByRole('button', { name: 'Close the preview' }).focus();
