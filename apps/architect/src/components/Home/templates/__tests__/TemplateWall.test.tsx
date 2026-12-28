@@ -1,6 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AnimatePresence, motion } from 'motion/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
@@ -186,37 +185,6 @@ describe('<TemplateWall />', () => {
         screen.queryByRole('button', { name: 'Close the preview' }),
       ).not.toBeInTheDocument();
       await vi.waitFor(() => expect(text).not.toBeInTheDocument());
-    });
-  });
-
-  it('leaves with the Motion element around it', async () => {
-    const wall = (shown: boolean) => (
-      <AnimatePresence>
-        {shown && (
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            variants={{}}
-          >
-            <TemplateWall
-              templates={BUNDLED_TEMPLATES}
-              feature={null}
-              onUseTemplate={vi.fn()}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    );
-    const { rerender } = render(wall(true));
-    const [card] = screen.getAllByRole('listitem');
-    if (!card) throw new Error('No card');
-    await vi.waitFor(() => expect(card).toBeVisible());
-    await withAnimationsEnabled(async () => {
-      act(() => rerender(wall(false)));
-      expect(card).toBeInTheDocument();
-      await vi.waitFor(() => expect(card.style.opacity).not.toBe('1'));
-      await vi.waitFor(() => expect(card).not.toBeInTheDocument());
     });
   });
 });

@@ -13,14 +13,14 @@ import { useCardParallax } from '../templates/useCardParallax';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import ChoiceTile from './ChoiceTile';
 import Compasses from './Compasses';
-import { MEASURE } from './StartPage';
+import { MEASURE, type Page } from './StartPage';
 
 const messages = defineMessages({
   designYourNetworkInterview: {
     id: 'architect.home.cover.designYourNetworkInterview',
     defaultMessage: 'Design your network interview',
     description:
-      'Large line under the name Architect on the start screen. A network interview is an interview about the people in a participant’s life and how they are connected.',
+      'Main heading of the start screen. A network interview is an interview about the people in a participant’s life and how they are connected.',
   },
   createANewProtocol: {
     id: 'architect.home.cover.createANewProtocol',
@@ -68,13 +68,20 @@ const messages = defineMessages({
 });
 
 type CoverProps = {
+  /** The page that the researcher has just come back from. */
+  cameBackFrom: Page | null;
   onCreate: () => void;
   onOpenExisting: () => void;
   onOpenSample: () => void;
 };
 
 /** The first page of the start screen: a picture, and the ways into a protocol. */
-const Cover = ({ onCreate, onOpenExisting, onOpenSample }: CoverProps) => {
+const Cover = ({
+  cameBackFrom,
+  onCreate,
+  onOpenExisting,
+  onOpenSample,
+}: CoverProps) => {
   const intl = useAppIntl();
   const scene = useRef<HTMLDivElement>(null);
   const { style, onPointerMove, onPointerLeave } = useCardParallax(
@@ -96,7 +103,8 @@ const Cover = ({ onCreate, onOpenExisting, onOpenSample }: CoverProps) => {
         aria-hidden
         data-direction-exempt
         data-mirrors
-        className="paper-art pointer-events-none absolute inset-0"
+        // The drawing continues beyond the page, which would scroll without this.
+        className="paper-art pointer-events-none absolute inset-0 overflow-hidden"
       >
         <Compasses />
       </div>
@@ -105,20 +113,21 @@ const Cover = ({ onCreate, onOpenExisting, onOpenSample }: CoverProps) => {
         variants={group()}
         initial="hidden"
         animate="visible"
-        className="pointer-events-none absolute inset-0 flex flex-col justify-center pt-27 pb-20 [@container_(orientation:portrait)]:justify-start [@container_(orientation:portrait)]:pt-36"
+        className="stacked-cover:justify-start stacked-cover:pt-36 absolute inset-0 flex scroll-pt-27 scroll-pb-20 flex-col justify-center-safe overflow-y-auto pt-27 pb-20"
       >
         <div className={MEASURE}>
           <div
             className={cx(
               'flex w-[min(47cqw,54rem)] flex-col gap-[clamp(1.25rem,3.8cqh,2.75rem)]',
-              '[@container_(orientation:portrait)]:w-auto',
+              'stacked-cover:w-auto',
             )}
           >
             <motion.div variants={rise()}>
               <Heading
                 level="h1"
                 margin="none"
-                className="text-[clamp(2.5rem,min(5.4cqw,10cqh),6.25rem)] leading-[0.95] font-black tracking-[-0.03em] text-balance [@container_(orientation:portrait)]:text-[8.4cqw]"
+                // Arabic lines have to be further apart, so they are set smaller.
+                className="stacked-cover:text-[8.4cqw] stacked-cover:rtl:text-[8.4cqw] text-[clamp(2.5rem,min(5.4cqw,10cqh),6.25rem)] leading-[0.95] font-black tracking-[-0.03em] text-balance rtl:text-[clamp(2.5rem,min(4.7cqw,8cqh),5.5rem)] rtl:leading-[1.4]"
                 {...routeFocusTargetProps}
               >
                 {intl.formatMessage(messages.designYourNetworkInterview)}
@@ -126,7 +135,7 @@ const Cover = ({ onCreate, onOpenExisting, onOpenSample }: CoverProps) => {
             </motion.div>
             <motion.div
               variants={rise()}
-              className="pointer-events-auto grid grid-cols-3 gap-[clamp(0.6rem,1cqw,1.1rem)]"
+              className="grid grid-cols-3 gap-[clamp(0.6rem,1cqw,1.1rem)] @max-[22rem]:grid-cols-1"
             >
               <ChoiceTile
                 main
@@ -135,12 +144,14 @@ const Cover = ({ onCreate, onOpenExisting, onOpenSample }: CoverProps) => {
                 description={intl.formatMessage(
                   messages.fromScratchOrATemplate,
                 )}
+                takesFocus={cameBackFrom === 'create'}
                 onClick={onCreate}
               />
               <ChoiceTile
                 icon={<FolderOpen />}
                 label={intl.formatMessage(messages.openAnExistingProtocol)}
                 description={intl.formatMessage(messages.fromThisDeviceOrAFile)}
+                takesFocus={cameBackFrom === 'open'}
                 onClick={onOpenExisting}
               />
               <ChoiceTile

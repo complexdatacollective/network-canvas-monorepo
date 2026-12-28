@@ -21,6 +21,7 @@ import {
   readLibraryRows,
   readStoreCounts,
 } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Architect 8's protocols, as Architect 9 shows them (spec item 13).
@@ -70,9 +71,7 @@ test('lists an Architect 8 protocol among the saved protocols with a badge namin
   await seed(protocol, { name: 'Current Study' });
   await seedLegacyStudy(architectPage);
 
-  await expect(
-    architectPage.getByRole('heading', { level: 1, name: 'Welcome back' }),
-  ).toBeVisible();
+  await new StartScreen(architectPage).openProtocols();
   const row = libraryRow(architectPage, LEGACY_NAME);
   await expect(row).toBeVisible();
   await expect(row).toContainText('Schema 8');
@@ -105,6 +104,7 @@ test('upgrading makes a copy in this library and leaves Architect 8’s library 
     assets: 0,
   });
 
+  await new StartScreen(architectPage).openProtocols();
   await libraryRow(architectPage, LEGACY_NAME).click();
   const dialog = architectPage.getByRole('dialog');
   const upgrade = dialog.getByRole('button', { name: 'Upgrade to schema 9' });
@@ -151,6 +151,7 @@ test('upgrading makes a copy in this library and leaves Architect 8’s library 
 
   // Back home, both are listed: the original, still schema 8, and the copy.
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
   await expect(
     libraryRow(architectPage, LEGACY_NAME).filter({ hasText: 'Schema 8' }),
   ).toHaveCount(1);
@@ -205,6 +206,7 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
     protocols: 1,
     assets: 0,
   });
+  await new StartScreen(architectPage).openProtocols();
   await expect(libraryRow(architectPage, 'To Be Cleared')).toBeVisible();
 
   await architectPage
@@ -218,7 +220,7 @@ test('Clear all removes this library and leaves Architect 8’s alone', async ({
   );
   await dialog.getByTestId('dialog-primary').click();
 
-  // Clearing reloads the page; the legacy row is still listed afterwards.
+  // Clearing loads the page again, on which the legacy row is still listed.
   await expect(libraryRow(architectPage, 'To Be Cleared')).toHaveCount(0);
   await expect(libraryRow(architectPage, LEGACY_NAME)).toContainText(
     'Schema 8',
@@ -290,8 +292,20 @@ for (const { speed, held } of [
         window.__indexedDbTransactions?.includes('legacyProtocolChoices'),
       );
     if (held) {
+      // Until the look has ended, the page does not say that there are none.
+      await architectPage
+        .getByRole('button', { name: 'Open an existing protocol' })
+        .click();
+      await expect(
+        architectPage.getByText('Your protocols are being read.'),
+      ).toBeVisible();
       expect(await choicesAreRead()).toBe(false);
       await architectPage.evaluate(() => window.__releaseDatabaseList?.());
+      await expect(
+        architectPage.getByRole('heading', {
+          name: 'You have no saved protocols yet',
+        }),
+      ).toBeVisible();
     }
     await expect.poll(choicesAreRead).toBe(true);
 

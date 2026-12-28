@@ -50,9 +50,8 @@ const LEAVING = '[inert], [data-leaving], [data-closed]';
 /**
  * Whether the open card has to give the focus back when it closes: the focus is
  * in the card, or it is lost. Anywhere else on the page it stays. The focus is
- * also lost when it is on something around the whole wall, such as the panel of
- * the tab. A click on plain text puts it there, and in Safari so does a click on
- * a button.
+ * also lost when it is on something around the whole wall, where a click on
+ * plain text can put it, and in Safari also a click on a button.
  */
 const givesFocusBack = (wall: HTMLElement | null): boolean => {
   const { activeElement } = document;
@@ -110,9 +109,6 @@ const fitOpenCard = (
   return scrollTop;
 };
 
-/** The seconds between the cards when the wall leaves. */
-const EXIT_STAGGER = 0.02;
-
 type TemplateWallProps = {
   templates: BundledTemplate[];
   /** The feature that the wall is filtered by. */
@@ -126,8 +122,8 @@ type TemplateWallProps = {
  * and the cards that it covers leave until it is closed. In a smaller window it
  * has a row of its own.
  *
- * The wall enters and leaves with a Motion element around it that uses the
- * labels `hidden`, `visible` and `exit`. Without one it is there at once.
+ * The wall enters with a Motion element around it that uses the labels `hidden`
+ * and `visible`. Without one it is there at once.
  */
 const TemplateWall = ({
   templates,
@@ -292,27 +288,26 @@ const TemplateWall = ({
     '--wall-columns': `repeat(${shape.columns}, minmax(0, 1fr))`,
   };
 
-  /** From the first corner of the wall to the last. */
-  const inTurn = (step: number) => ({
-    transition: {
-      delayChildren: (index: number) => {
-        const { column, row } = homeCell(index, shape.columns);
-        return reduceMotion ? 0 : (column + row) * step;
+  const entrance: Variants = {
+    hidden: {},
+    visible: {
+      transition: {
+        // From the first corner of the wall to the last.
+        delayChildren: (index: number) => {
+          const { column, row } = homeCell(index, shape.columns);
+          return reduceMotion ? 0 : (column + row) * stagger.tight;
+        },
       },
     },
-  });
-  const presence: Variants = {
-    hidden: {},
-    visible: inTurn(stagger.tight),
-    exit: inTurn(EXIT_STAGGER),
   };
 
   return (
-    // The margin and padding leave room for the shadows of the cards.
-    <div className="laptop:@container-size/template-wall laptop:-m-4 laptop:min-h-0 laptop:flex-1 laptop:overflow-x-hidden laptop:overflow-y-auto laptop:p-4">
+    // The padding is at least as wide as the shadow of an open card reaches on
+    // each side, and the margin takes it back.
+    <div className="laptop:@container-size/template-wall laptop:-mx-8 laptop:-mt-4 laptop:-mb-12 laptop:min-h-0 laptop:flex-1 laptop:overflow-x-hidden laptop:overflow-y-auto laptop:px-8 laptop:pt-4 laptop:pb-12">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move between the buttons in the list, which Tab reaches too */}
       <motion.ul
-        variants={presence}
+        variants={entrance}
         ref={wall}
         aria-label="Protocol templates"
         lang="en"

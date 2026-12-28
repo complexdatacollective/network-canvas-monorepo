@@ -43,7 +43,7 @@ type TemplateCardProps = {
 
 /**
  * One card of the wall: a sheet of paper with the template's artwork on it, and
- * its text. It enters and leaves with the wall, whose labels its variants have.
+ * its text. It enters with the wall, whose labels its variants have.
  */
 const TemplateCard = ({
   template,
@@ -95,19 +95,13 @@ const TemplateCard = ({
     '--cells-above': home.row - place.row,
     '--cells-below': place.row + place.rows - home.row - home.rows,
   };
-  const presence: Variants = {
+  const entrance: Variants = {
     hidden: { opacity: 0, y: 28, scale: 0.96 },
     visible: {
       opacity: 1,
       y: 0,
       scale: 1,
       transition: reduced(springs.settle, reduceMotion),
-    },
-    exit: {
-      opacity: 0,
-      y: 12,
-      scale: 0.97,
-      transition: reduced(exitTween, reduceMotion),
     },
   };
 
@@ -121,7 +115,7 @@ const TemplateCard = ({
       data-open={isOpen || undefined}
       data-dimmed={(matches === false && !isOpen) || undefined}
       data-alone={alone || undefined}
-      variants={presence}
+      variants={entrance}
       className="group/card paper-card laptop:min-h-32 tablet-portrait:max-laptop:data-alone:col-span-full max-laptop:data-open:col-span-full relative grid min-h-80 min-w-0 data-open:z-2 data-open:min-h-0 data-[growing=closing]:z-1"
       style={cardStyle}
       onPointerMove={onPointerMove}

@@ -90,7 +90,7 @@ const ClosedTemplate = ({
             className={cx(
               'font-heading text-match-parent block max-w-5/6 text-(length:--card-name) leading-none font-extrabold tracking-tight text-balance',
               template.name.length > LONG_NAME
-                ? 'laptop:max-w-none laptop:text-[calc(var(--card-name)*0.79)]'
+                ? 'laptop:max-w-none laptop:text-(length:--card-long-name)'
                 : 'laptop:max-w-[28cqw]',
             )}
           >

@@ -1,6 +1,6 @@
 ---
 name: drawing-cut-paper-illustrations
-description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the nine template cards on the Architect start screen: flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
+description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the pictures on the Architect start screen (the compasses on its first page and the nine template cards): flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, compasses, construction lines, graph paper, full-page picture, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
 ---
 
 # Drawing cut-paper illustrations
@@ -8,7 +8,15 @@ description: 'Use when drawing, designing, changing or reviewing an illustration
 ![The nine drawings on the template cards](images/nine-drawings.png)
 
 Look at this image before you draw. The maintainer chose these nine drawings as
-the model for future illustrations.
+the model for future illustrations. They are on the cards of the page "Choose a
+template" of Architect's start screen. Three of them also lie on the card "Use a
+template" of the page before it.
+
+The start screen has two more pictures in the same style, in
+`apps/architect/src/components/Home/cover/`: the compasses on graph paper, which
+fill the first page (`Compasses.tsx`), and the sheet with a pencil on the card
+"Start from scratch" (`BlankSheet.tsx`). Sections 1 to 7 describe a drawing on a
+template card. Section 8 explains what is different in a large picture.
 
 Each picture looks like a few sheets of coloured paper that somebody has cut
 with scissors and laid on top of each other. The colours are flat. The edges
@@ -25,10 +33,10 @@ so the picture stays readable when it is very small.
 - [`references/cutting-paths.md`](references/cutting-paths.md) contains a script
   that cuts the shapes. Read it before you write a path.
 - [`references/adding-a-drawing.md`](references/adding-a-drawing.md) has the steps
-  and a complete example, for a card and for other places. Read it before you
+  and a complete example, for a card, a page and other places. Read it before you
   write a component.
 - The source is `apps/architect/src/components/Home/templates/artwork/` (the
-  drawings, and the components in `paper.tsx`) and
+  drawings, and the components in `paper.tsx`), `cover/` beside `templates/`, and
   `apps/architect/src/styles/cut-paper.css` (colours, shadows and entrances). If
   this document and the source disagree, the source is right.
 
@@ -62,7 +70,9 @@ The drawing space is 600 units wide and 510 high (`viewBox="0 0 600 510"`).
 `x` grows to the right and `y` grows downwards.
 
 - **The drawing stands in the lower right corner of the card.** The card is
-  usually wider than the drawing, so there is empty ground on the left.
+  usually wider than the drawing, so there is empty ground on the left. The card
+  is a rectangle with round corners of 20 pixels, which cut off the drawing. Only
+  the pieces of the drawing look cut by hand, not the card.
 - **The text is in the upper left.** Keep the area with `x` below 440 and `y`
   below 250 empty: on a narrow card the text is as wide as that. High pieces
   belong at the right-hand edge.
@@ -86,8 +96,8 @@ Use 4 to 8 levels. Use one focal point, one or two secondary shapes, and ground.
 | Slit                                   | about 10 wide and 60 long                |
 | Dot (only as a hidden name on a label) | radius 6.6                               |
 
-Leave out anything smaller. In a window of 1280 by 800 pixels, a card can be about
-245 by 160 pixels, and a drawing under a long name only 60 to 90 pixels high.
+Leave out anything smaller. In a window of 1280 by 720 pixels, a card is about
+373 by 135 pixels, and its drawing is 90 to 120 pixels high.
 
 ## 3. Cut the shapes
 
@@ -126,12 +136,13 @@ earlier one: `z` does not change the order.
 | The focal point, or the nearest piece       | 0.55 to 1   | 3 to 6 |
 
 At `z` = 1 a level slides up to 14 pixels to each side and 12 up or down. On the
-smallest cards that is 100 units or more, so:
+smallest cards that is about 80 units, so:
 
 - Pieces that must stay together, such as a hole and the discs around it, need
   `z` values within about 0.15 of each other, or the same level.
 - Where two levels touch, let them overlap by about 100 units multiplied by the
-  difference between their `z` values: 20 units for 0.3 and 0.5.
+  difference between their `z` values: 20 units for 0.3 and 0.5. This leaves a
+  small margin.
 - A piece that is woven over and under another one is drawn twice, in two levels
   with the same `z` (see `BehaviouralInfluenceNetworks.tsx`).
 
@@ -225,21 +236,50 @@ pale on a dark sheet, and ink or purple on a pale one.
   such a drawing to `x` = 2600 as well, and give its left side enough to look at,
   because it stands at the left edge of the card.
 
-## 8. Build it
+## 8. A large picture
+
+![The first page of the start screen, with the compasses](images/compasses.png)
+
+`Compasses.tsx` fills a whole page. It uses the same components, colours and
+shadows as a card, and these things are different:
+
+- **More depth.** It has nine levels, with a `lift` of up to 11 and a `z` between
+  -0.35 and 0.5. A large picture has room for longer shadows, and needs less
+  movement.
+- **A drawn object.** The compasses are made of several sheets: two legs, a
+  pencil, a needle and a hinge. Each leg has a lighter half. Detail of this size is
+  possible because the picture is more than 500 pixels high.
+- **Construction lines.** The thin circles and the vertical line on the lowest
+  level continue over the whole page, behind the text, as a draughtsman's lines
+  do. They are narrow filled rings about 1.6 units wide, not strokes. They have no
+  shadow and a quiet colour: 24% `--cut-slate` in `--cut-table`. They share their
+  centre with the circles of the sociogram. Use lines only for this purpose, and
+  never to draw an object.
+- **Graph paper.** `paper-squares` draws the squares behind the picture. It
+  belongs to the page and not to the drawing, and it does not move.
+- **One subject.** The coral disc is still the only focal point, and the people
+  are still discs.
+- **Space for the text.** `--art-height` of `paper-scene` limits the size of the
+  drawing, so that the pencil stays clear of the buttons. In a portrait window the
+  drawing lies below the text.
+
+## 9. Build it
 
 [`references/adding-a-drawing.md`](references/adding-a-drawing.md) has the steps
 for a new template card, with a complete example in code. It also explains how to
-use the style outside the cards, for example in an empty state or on a page of the
-website, as a plain SVG without parallax.
+draw a picture for a page or a large card of the start screen, and how to use the
+style elsewhere, for example in an empty state or on a page of the website, as a
+plain SVG without parallax.
 
 ## What to avoid
 
 - Drawn people, faces, bodies or hands. Use discs, petals, dots or strips.
 - Gradients, blur, glows, transparency, textures and paper grain.
 - Outlines and strokes used as line drawing. The only outline is `outlined`, a
-  slightly larger dark sheet under the coasts of the map.
+  slightly larger dark sheet under the coasts of the map, and the only thin lines
+  are the construction lines of a large picture (section 8).
 - Words, letters, digits, emoji and icons in the drawing.
-- Detail that is smaller than the sizes in section 2.
+- Detail that is smaller than the sizes in section 2, in a drawing on a card.
 - Perfect ellipses and rectangles, repeated copies of one shape, and noise along
   an edge.
 - Perspective and shading. The only depth is one sheet above another.
@@ -259,7 +299,7 @@ Look at the pictures yourself, beside three of the existing cards.
       empty ground as its neighbours.
 - [ ] The edges look cut: not mechanical, and not wavy.
 - [ ] The shadows show which sheet is above, on dark paper too.
-- [ ] It works on the smallest card, about 245 by 160 pixels, with a name that
+- [ ] It works on the smallest card, about 373 by 128 pixels, with a name that
       takes two lines, and on a large card.
 - [ ] It works in greyscale (`filter: grayscale(1)`), and the focal point is still
       visible.

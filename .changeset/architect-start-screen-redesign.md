@@ -4,20 +4,23 @@
 
 Architect has a new start screen.
 
-- The tabs are now **Your protocols** and **Templates**. **Your protocols**,
-  which was called **Recent**, opens first if you have saved protocols.
-  Otherwise, **Templates** opens first.
+- The first page has three buttons: **Create a new protocol**, **Open an
+  existing protocol** and **Open the Sample Protocol**.
+- **Create a new protocol** now asks whether you want to start from scratch or
+  use a template. The **Templates** tab has been removed.
 - Each template has an illustrated card. Select a card to read a description of
   the template and an example question before you decide to use it.
 - **Filter by feature** highlights the templates that have a particular feature,
   such as encrypted names or a family pedigree.
+- **Open an existing protocol** shows the list of your saved protocols, which
+  was on the **Recent** tab. To open a protocol file, click **Choose a file** on
+  the same page. If you have no saved protocols, **Open an existing protocol**
+  opens the file picker immediately. You can still drop a `.netcanvas` file
+  anywhere on the page.
+- Each step has a page of its own. **Back** returns to the previous page, and so
+  does the Back button of your browser.
 - The explanation of where your protocols are stored, and the button that clears
   all of them, are now below the list of your protocols.
 - Screen readers can find the button for the actions of each protocol in the
   list.
-- **Create a new protocol** is now **Create a blank protocol**, and **Open
-  existing protocol** is now **Open a protocol file**. You can still drop a
-  `.netcanvas` file anywhere on the page.
-- The Sample Protocol has its own card below these buttons, and the link to the
-  Protocol Gallery is always shown.
-- The animated timeline has been removed.
+- The animated timeline and the links to the Protocol Gallery have been removed.

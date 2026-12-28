@@ -1,4 +1,4 @@
 interface:
   display_name: 'Drawing Cut-Paper Illustrations'
   short_description: 'Draw artwork in the Network Canvas cut-paper style'
-  default_prompt: 'Use $drawing-cut-paper-illustrations to draw an illustration in the cut-paper style of the template cards on the Architect start screen.'
+  default_prompt: 'Use $drawing-cut-paper-illustrations to draw an illustration in the cut-paper style of the Architect start screen.'

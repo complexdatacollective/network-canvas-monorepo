@@ -6,16 +6,19 @@ import {
 } from '~/components/Home/library/useProtocolRows';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 
-const TITLE = 'Start screen';
-const LIST_NAME = 'Your protocols';
+const TITLE = 'Open a protocol';
 
-/** The saved protocols as the start screen lists them, without the rest of it. */
+/**
+ * The saved protocols as the page “Open a protocol” of the start screen lists
+ * them, under a title that names the list, without the rest of the page.
+ */
 const SavedProtocols = (actions: ProtocolLibraryActions) => {
   const { rows, status, readAgain, infoDialog } = useProtocolRows(actions);
   return (
     <>
-      <h1 {...routeFocusTargetProps}>{TITLE}</h1>
-      <span id="saved-protocols">{LIST_NAME}</span>
+      <h1 id="saved-protocols" {...routeFocusTargetProps}>
+        {TITLE}
+      </h1>
       <ProtocolsPanel
         rows={rows}
         status={status}

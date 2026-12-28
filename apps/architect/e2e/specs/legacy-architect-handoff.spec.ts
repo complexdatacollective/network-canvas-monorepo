@@ -19,6 +19,7 @@ import {
   readLibraryRows,
   readStoreCounts,
 } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Following a protocol out to Architect 8 (spec item 13).
@@ -113,6 +114,7 @@ test('keeping a library protocol in Architect 8 opens it there and is remembered
   const before = await readLegacyLibraryFingerprint(architectPage);
   expect(before).not.toBeNull();
 
+  await new StartScreen(architectPage).openProtocols();
   const row = libraryRow(architectPage);
   await row.getByRole('button', { name: `Actions for ${LEGACY_NAME}` }).click();
   await expect(
@@ -148,6 +150,7 @@ test('keeping a library protocol in Architect 8 opens it there and is remembered
 
   // Next time the row goes straight to Architect 8, without asking.
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
   await libraryRow(architectPage).click();
   await expect(architectPage).toHaveURL(`/v8/?open=${LEGACY_ID}`);
   await expectOnStub(architectPage);

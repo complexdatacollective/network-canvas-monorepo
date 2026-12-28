@@ -5,12 +5,16 @@ import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '~/utils/cva';
 
+import { useFocusOnArrival } from './useFocusOnArrival';
+
 type ChoiceTileProps = {
   icon: ReactNode;
   label: string;
   description: string;
   /** Whether this is the main choice of the page. */
   main?: boolean;
+  /** Whether the researcher has just come back from the page that it opens. */
+  takesFocus?: boolean;
   onClick: () => void;
 };
 
@@ -20,11 +24,14 @@ const ChoiceTile = ({
   label,
   description,
   main = false,
+  takesFocus = false,
   onClick,
 }: ChoiceTileProps) => {
   const reduceMotion = usePrefersReducedMotion();
+  const tile = useFocusOnArrival<HTMLButtonElement>(takesFocus);
   return (
     <motion.button
+      ref={tile}
       type="button"
       onClick={onClick}
       whileHover={reduceMotion ? undefined : { y: -4 }}
@@ -49,10 +56,10 @@ const ChoiceTile = ({
       >
         {icon}
       </span>
-      <span className="font-heading text-[clamp(1.05rem,1.5cqw,1.6rem)] leading-[1.1] font-extrabold tracking-tight text-balance">
+      <span className="font-heading text-[clamp(1.05rem,1.5cqw,1.6rem)] leading-[1.1] font-extrabold tracking-tight text-balance wrap-anywhere hyphens-auto [hyphenate-limit-chars:10] rtl:leading-[1.4]">
         {label}
       </span>
-      <span className="mt-1.5 text-[clamp(0.8rem,0.98cqw,1.05rem)] leading-snug text-pretty">
+      <span className="mt-1.5 text-[clamp(0.8rem,0.98cqw,1.05rem)] leading-snug text-pretty wrap-anywhere">
         {description}
       </span>
     </motion.button>

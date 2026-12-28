@@ -1,8 +1,11 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import JSZip from 'jszip';
 
 import { expect, test } from '../fixtures/architect-test.js';
+import { emptyProtocol } from '../fixtures/seed.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 const NAME = 'Care & Support Networks';
 
@@ -22,8 +25,47 @@ const TEMPLATES = [
 const startsWith = (name: string) =>
   new RegExp(`^${name.replaceAll(/[()]/g, String.raw`\$&`)}`);
 
-const tab = (page: Page, name: 'Your protocols' | 'Templates') =>
-  page.getByRole('tab', { name });
+/** Opens the start screen, and from its first page the templates. */
+const gotoTemplates = async (page: Page) => {
+  await page.goto('/');
+  await new StartScreen(page).openTemplates();
+};
+
+/** One of the buttons of the start screen, by how its name begins. */
+const choice = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('button', { name: startsWith(name) });
+
+const FILE_NAME = 'From a file';
+
+/**
+ * A protocol file without resources, because WebKit under Playwright cannot
+ * store those.
+ */
+const protocolFile = async () => {
+  const zip = new JSZip();
+  zip.file(
+    'protocol.json',
+    JSON.stringify({ ...emptyProtocol(), name: FILE_NAME }),
+  );
+  return {
+    name: `${FILE_NAME}.netcanvas`,
+    mimeType: 'application/octet-stream',
+    buffer: await zip.generateAsync({ type: 'nodebuffer' }),
+  };
+};
+
+const expectFileOpened = async (page: Page) => {
+  await expect(page).toHaveURL(/\/protocol$/);
+  await expect(
+    page.getByRole('textbox', { name: 'Protocol name' }),
+  ).toHaveValue(FILE_NAME);
+};
+
+const title = (page: Page, name: string) =>
+  page.getByRole('heading', { level: 1, name, exact: true });
+
+const back = (page: Page) =>
+  page.getByRole('button', { name: 'Back', exact: true });
 
 const wall = (page: Page) =>
   page.getByRole('list', { name: 'Protocol templates' });
@@ -60,25 +102,128 @@ const tabStopsOnWall = async (page: Page) => {
   throw new Error(`Tab does not leave the wall: ${stops.join(', ')}`);
 };
 
-test('opens the templates on a first visit, with an empty list of protocols beside them', async ({
+test('the first page offers three ways into a protocol', async ({
   architectPage: page,
 }) => {
   await page.goto('/');
-  await expect(tab(page, 'Templates')).toHaveAttribute('aria-selected', 'true');
-  await expect(wall(page).getByRole('button')).toHaveCount(TEMPLATES.length);
-
-  await tab(page, 'Your protocols').click();
-  const panel = page.getByRole('tabpanel', { name: 'Your protocols' });
-  await expect(
-    panel.getByRole('heading', { name: 'You have no saved protocols yet' }),
-  ).toBeVisible();
-  // There is nothing to clear, and nothing to filter.
-  await expect(panel.getByRole('button')).toHaveCount(0);
-  await expect(wall(page)).toHaveCount(0);
+  await expect(page.getByRole('heading')).toHaveText([
+    'Design your network interview',
+  ]);
+  // The order that `StartScreen` relies on.
+  await expect(new StartScreen(page).choices).toHaveText([
+    /^Create a new protocol/,
+    /^Open an existing protocol/,
+    /^Open the Sample Protocol/,
+  ]);
   await expect(filter(page)).toHaveCount(0);
+  await expect(wall(page)).toHaveCount(0);
 });
 
-test('opens the protocols when there are any, lists every one, and filters only the templates', async ({
+test('each page takes the focus, and Back gives it to the button that opened the page', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
+  await page.goto('/');
+
+  await choice(page, 'Create a new protocol').click();
+  await expect(title(page, 'How do you want to start?')).toBeFocused();
+  // One page at a time: the one before it is gone.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(new StartScreen(page).choices).toHaveText([
+    'Back',
+    /^Start from scratch/,
+    /^Use a template/,
+  ]);
+  await choice(page, 'Use a template').click();
+  await expect(title(page, 'Choose a template')).toBeFocused();
+
+  await back(page).click();
+  await expect(choice(page, 'Use a template')).toBeFocused();
+  await expect(title(page, 'How do you want to start?')).toBeVisible();
+  await back(page).click();
+  await expect(choice(page, 'Create a new protocol')).toBeFocused();
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+
+  // The same with the keyboard, on the way to the saved protocols.
+  await choice(page, 'Open an existing protocol').focus();
+  await page.keyboard.press('Enter');
+  await expect(title(page, 'Open a protocol')).toBeFocused();
+  await back(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(choice(page, 'Open an existing protocol')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+});
+
+test('the buttons of the browser turn the pages, and lead back to the one that a protocol was opened from', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
+  await page.goto('/');
+  await new StartScreen(page).openTemplates();
+  await page.goBack();
+  await expect(choice(page, 'Use a template')).toBeFocused();
+  await page.goBack();
+  await expect(choice(page, 'Create a new protocol')).toBeFocused();
+  await page.goForward();
+  await expect(title(page, 'How do you want to start?')).toBeFocused();
+  await expect(page).toHaveURL(/\/$/);
+  await back(page).click();
+
+  await choice(page, 'Open an existing protocol').click();
+  await page.getByRole('gridcell', { name: /Study/ }).click();
+  await expect(page).toHaveURL(/\/protocol$/);
+  // Leaving a protocol leads to the first page, and the page before the
+  // protocol is one step further back.
+  await page.goBack();
+  await page.getByTestId('dialog-primary').click();
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+  await page.goBack();
+  await expect(title(page, 'Open a protocol')).toBeVisible();
+});
+
+test('the second half of a double click does nothing on the page that the first half opened', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol } = loadAllInterfacesFixture();
+  for (const name of ['Study 1', 'Study 2', 'Study 3', 'Study 4', 'Study 5']) {
+    await seed(protocol, { id: name, name });
+  }
+  await page.goto('/');
+  const tile = await boxOf(choice(page, 'Open an existing protocol'));
+  const at = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+  await page.mouse.click(at.x, at.y);
+  await expect(title(page, 'Open a protocol')).toBeFocused();
+  // A protocol is under the cursor now.
+  const row = page.getByRole('gridcell', { name: /Study/ }).filter({
+    has: page.locator(':hover'),
+  });
+  await expect(row).toHaveCount(1);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  // The same click works when it is the first of its own.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(title(page, 'Open a protocol')).toBeVisible();
+  await page.mouse.click(at.x, at.y);
+  await expect(page).toHaveURL(/\/protocol$/);
+});
+
+test('with nothing saved, opening an existing protocol goes straight to the file picker', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/');
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    choice(page, 'Open an existing protocol').click(),
+  ]);
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+  await picker.setFiles(await protocolFile());
+  await expectFileOpened(page);
+});
+
+test('lists every saved protocol, and opens another from a file', async ({
   architectPage: page,
   seed,
 }) => {
@@ -91,44 +236,501 @@ test('opens the protocols when there are any, lists every one, and filters only 
     );
   }
   await page.goto('/');
+  await choice(page, 'Open an existing protocol').click();
 
-  await expect(tab(page, 'Your protocols')).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  const panel = page.getByRole('tabpanel', { name: 'Your protocols' });
-  const rows = panel.getByRole('gridcell');
+  const rows = page
+    .getByRole('grid', { name: 'Open a protocol' })
+    .getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
   for (const name of names) {
     await expect(rows.filter({ hasText: name })).toContainText(
       `The description of ${name}`,
     );
   }
-  await expect(
-    panel.getByText('Your protocols are saved only on this device.'),
-  ).toBeInViewport({ ratio: 1 });
-  await expect(
-    panel.getByRole('link', { name: 'saving and backing up your work' }),
-  ).toBeInViewport({ ratio: 1 });
-  await expect(
-    panel.getByRole('button', { name: 'Clear all locally saved protocols' }),
-  ).toBeInViewport({ ratio: 1 });
+  for (const part of [
+    page.getByText('Your protocols are saved only on this device.'),
+    page.getByRole('link', { name: 'saving and backing up your work' }),
+    page.getByRole('button', { name: 'Clear all locally saved protocols' }),
+  ]) {
+    await expect(part).toBeInViewport({ ratio: 1 });
+  }
   await expect(filter(page)).toHaveCount(0);
 
-  await tab(page, 'Templates').click();
-  await expect(rows).toHaveCount(0);
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Choose a file' }).click(),
+  ]);
+  await picker.setFiles(await protocolFile());
+  await expectFileOpened(page);
+});
+
+test('the page of the saved protocols stays, and keeps the focus, when the last one is deleted', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Only Study' });
+  await page.goto('/');
+  await choice(page, 'Open an existing protocol').click();
+  await page.getByRole('button', { name: 'Actions for Only Study' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete', exact: true })
+    .click();
+
+  await expect(
+    page.getByRole('heading', { name: 'You have no saved protocols yet' }),
+  ).toBeVisible();
+  await expect(page.getByRole('grid')).toHaveCount(0);
+  // There is nothing left to clear.
+  await expect(
+    page.getByRole('button', { name: 'Clear all locally saved protocols' }),
+  ).toHaveCount(0);
+  await expect(title(page, 'Open a protocol')).toBeFocused();
+});
+
+test('a file that is dropped on any page of the start screen opens', async ({
+  architectPage: page,
+}) => {
+  const { name, buffer } = await protocolFile();
+  const file = { name, base64: buffer.toString('base64') };
+  const start = new StartScreen(page);
+  for (const open of [
+    async () => {},
+    () => start.openCreate(),
+    () => start.openTemplates(),
+  ]) {
+    await page.goto('/');
+    await expect(title(page, 'Design your network interview')).toBeVisible();
+    await open();
+    const dataTransfer = await page.evaluateHandle((dropped) => {
+      const bytes = Uint8Array.from(atob(dropped.base64), (character) =>
+        character.charCodeAt(0),
+      );
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([bytes], dropped.name));
+      return transfer;
+    }, file);
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      await start.title.dispatchEvent(type, { dataTransfer });
+    }
+    await expectFileOpened(page);
+  }
+});
+
+test('filters the templates, and only on their own page', async ({
+  architectPage: page,
+}) => {
+  await gotoTemplates(page);
+  await expect(wall(page).getByRole('button')).toHaveCount(TEMPLATES.length);
+  const count = page.getByText(/of 9 templates$/);
+  await expect(count).toHaveCount(0);
   await filter(page).click();
   await page.getByRole('option', { name: 'Family pedigree' }).click();
-  const count = page.getByText('1 of 9 templates');
-  await expect(count).toBeVisible();
+  await expect(count).toHaveText('1 of 9 templates');
   await expect(
     wall(page).getByRole('button', { name: /Matches the filter$/ }),
   ).toHaveAccessibleName(/^Colored Eco-Genetic Relationship Map/);
 
-  await tab(page, 'Your protocols').click();
-  await expect(rows).toHaveCount(names.length);
+  await back(page).click();
   await expect(count).toHaveCount(0);
   await expect(filter(page)).toHaveCount(0);
+});
+
+/** Where an element is drawn, in pixels of the window. */
+const boxOf = async (locator: Locator) => {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error(`${locator.toString()} is not drawn`);
+  return box;
+};
+
+/** The most that the artwork slides with the cursor (`useCardParallax`). */
+const MOST_SLIDE = 14;
+
+for (const locale of ['en', 'ar']) {
+  test.describe(`the first page in the language ${locale}`, () => {
+    test.use({ locale });
+
+    for (const [width, height] of [
+      [1024, 768],
+      [1180, 820],
+      [1280, 720],
+      [1440, 900],
+      [820, 1180],
+    ] as const) {
+      test(`fits a window of ${width} by ${height}, with the drawing beside or below the words`, async ({
+        architectPage: page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await page.goto('/');
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        const { current, title: headline, choices } = new StartScreen(page);
+        await expect(choices).toHaveCount(3);
+        await page.evaluate(() => document.fonts.ready);
+
+        // Everything is in the window, clear of the navigation bar above it and
+        // of the toolbar below it.
+        const bar = await boxOf(page.getByRole('banner').locator('> div'));
+        const toolbar = await boxOf(page.getByRole('toolbar'));
+        const words = [
+          headline,
+          ...(await choices.all()),
+          current.getByRole('paragraph'),
+        ];
+        for (const part of words) {
+          await expect(part).toBeInViewport({ ratio: 1 });
+          const box = await boxOf(part);
+          expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+          expect(box.y + box.height).toBeLessThanOrEqual(toolbar.y);
+        }
+
+        // Letters of an Arabic line reach further above and below it.
+        if (locale === 'ar') {
+          for (const part of [
+            headline,
+            choices.first().locator('span').nth(1),
+          ]) {
+            const spacing = await part.evaluate((element) => {
+              const { lineHeight, fontSize } = getComputedStyle(element);
+              return (
+                Number.parseFloat(lineHeight) / Number.parseFloat(fontSize)
+              );
+            });
+            expect(spacing).toBeGreaterThan(1.3);
+          }
+        }
+
+        // Nothing scrolls: neither the window nor anything in it.
+        expect(
+          await page.evaluate(() =>
+            Array.from(document.querySelectorAll('html, main, main *'))
+              .filter((element) => {
+                const { overflowX, overflowY } = getComputedStyle(element);
+                const root = element === document.documentElement;
+                const scrolls = (overflow: string) =>
+                  root || overflow === 'auto' || overflow === 'scroll';
+                return (
+                  (scrolls(overflowY) &&
+                    element.scrollHeight > element.clientHeight) ||
+                  (scrolls(overflowX) &&
+                    element.scrollWidth > element.clientWidth)
+                );
+              })
+              .map(({ outerHTML }) => outerHTML.slice(0, 200)),
+          ),
+        ).toEqual([]);
+
+        // The compasses stay clear of the words, also when the cursor moves
+        // them. They are the last two of the nine levels of the drawing, each
+        // of which is drawn twice: as its shadows and as its pieces.
+        const compasses = await current
+          .locator('svg[viewBox="0 0 600 510"]')
+          .evaluateAll((drawings) => {
+            if (drawings.length !== 18) {
+              throw new Error(`The drawing has ${drawings.length} parts`);
+            }
+            return drawings.slice(-4).flatMap((drawing) =>
+              Array.from(drawing.querySelectorAll('path, circle'), (piece) => {
+                const box = piece.getBoundingClientRect();
+                return {
+                  x: box.x,
+                  y: box.y,
+                  width: box.width,
+                  height: box.height,
+                };
+              }),
+            );
+          });
+        expect(compasses.length).toBeGreaterThan(0);
+        for (const part of words) {
+          const box = await boxOf(part);
+          const nearest = Math.min(
+            ...compasses.map((piece) =>
+              Math.max(
+                piece.x - box.x - box.width,
+                box.x - piece.x - piece.width,
+                piece.y - box.y - box.height,
+                box.y - piece.y - piece.height,
+              ),
+            ),
+          );
+          expect(nearest, part.toString()).toBeGreaterThan(MOST_SLIDE);
+        }
+      });
+    }
+  });
+}
+
+test('in a window that is too low for a page, every control can still be reached', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('/');
+  // A click scrolls to the control, and fails if anything covers it there. It
+  // also scrolls what a researcher cannot scroll, which is ruled out here.
+  const reachAll = async (names: readonly string[]) => {
+    for (const name of names) {
+      const control = choice(page, name);
+      await control.click({ trial: true });
+      const outOfReach = await control.evaluate((element) => {
+        for (let box = element.parentElement; box; box = box.parentElement) {
+          const { overflowY } = getComputedStyle(box);
+          if (box.scrollTop > 0 && overflowY === 'hidden') return box.outerHTML;
+        }
+        return null;
+      });
+      expect(outOfReach, name).toBeNull();
+    }
+  };
+  await reachAll(['Open the Sample Protocol', 'Create a new protocol']);
+  await choice(page, 'Open an existing protocol').click();
+  await expect(title(page, 'Open a protocol')).toBeFocused();
+  await reachAll([
+    'Clear all locally saved protocols',
+    'Actions for Study',
+    'Choose a file',
+  ]);
+  await back(page).click();
+  await choice(page, 'Create a new protocol').click();
+  await expect(title(page, 'How do you want to start?')).toBeFocused();
+  await reachAll(['Start from scratch']);
+  await choice(page, 'Use a template').click();
+  await expect(title(page, 'Choose a template')).toBeFocused();
+  await reachAll(TEMPLATES.toReversed());
+  await template(page, NAME).click();
+  const card = openTemplate(page, NAME);
+  await card.getByRole('button', { name: 'Use this template' }).click({
+    trial: true,
+  });
+  await card.getByRole('button', { name: 'Close the preview' }).click();
+  await expect(template(page, NAME)).toBeFocused();
+  await back(page).click();
+  await expect(title(page, 'How do you want to start?')).toBeVisible();
+});
+
+/** The words that are broken over two lines, without a hyphen. */
+const brokenWords = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const broken: string[] = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      for (const { 0: word, index } of (node.textContent ?? '').matchAll(
+        /\S+/g,
+      )) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        const lines = new Set(
+          Array.from(range.getClientRects(), ({ top }) => Math.round(top)),
+        );
+        if (lines.size > 1) broken.push(word);
+      }
+    }
+    return broken;
+  });
+
+/** How much wider the content of an element is than the element. */
+const overflow = (locator: Locator) =>
+  locator.evaluate((element) => element.scrollWidth - element.clientWidth);
+
+for (const [width, height] of [
+  [320, 256],
+  [427, 267],
+  [512, 320],
+  [320, 640],
+  [390, 844],
+] as const) {
+  test(`the words of the first page fit their tiles in a window of ${width} by ${height}`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const { title: headline, choices } = new StartScreen(page);
+    await expect(choices).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await brokenWords(headline)).toEqual([]);
+    for (const tile of await choices.all()) {
+      expect(await overflow(tile), await tile.innerText()).toBe(0);
+      expect(await brokenWords(tile)).toEqual([]);
+      // A longer word, as other languages have, does not run out of the tile.
+      const label = tile.locator('span').nth(1);
+      await label.evaluate((element) => {
+        element.textContent = 'Voorbeeldprotocolverzameling openen';
+      });
+      expect(await overflow(tile)).toBe(0);
+    }
+  });
+}
+
+for (const [width, height, language] of [
+  [768, 1024, 'en'],
+  [820, 1180, 'en'],
+  [768, 1024, 'fr'],
+  [1024, 768, 'ar'],
+] as const) {
+  test.describe(`a window of ${width} by ${height} in the language ${language}`, () => {
+    test.use({ locale: language });
+    test('has Back at the end of the line of the title on every page', async ({
+      architectPage: page,
+      seed,
+    }) => {
+      await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const start = new StartScreen(page);
+      const bar = await boxOf(page.getByRole('banner').locator('> div'));
+      const goBack = start.current
+        .getByRole('button')
+        .filter({ has: page.locator('.lucide-arrow-left') });
+      const isOnTheLine = async () => {
+        const button = await boxOf(goBack);
+        const heading = await boxOf(start.title);
+        expect(button.y + button.height / 2).toBeCloseTo(
+          heading.y + heading.height / 2,
+          0,
+        );
+        const [end, barEnd] =
+          language === 'ar'
+            ? [button.x, bar.x]
+            : [button.x + button.width, bar.x + bar.width];
+        expect(end).toBeCloseTo(barEnd, 0);
+        expect(await brokenWords(start.title)).toEqual([]);
+      };
+      await start.openProtocols();
+      await isOnTheLine();
+      await goBack.click();
+      await start.openTemplates();
+      await isOnTheLine();
+      // The number of matching templates takes room as well.
+      await start.current.getByRole('combobox').click();
+      await page.getByRole('option').nth(3).click();
+      await expect(start.current.locator('[data-dimmed]')).toHaveCount(8);
+      await isOnTheLine();
+      await goBack.click();
+      await expect(start.choices).toHaveCount(3);
+      await isOnTheLine();
+    });
+  });
+}
+
+for (const [width, height] of [
+  [320, 640],
+  [427, 267],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const) {
+  test(`the drawings on the two large cards are clear of the text in a window of ${width} by ${height}`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    if (height < 600) {
+      // It leaves no room for anything else in so low a window.
+      await page
+        .getByRole('status', { name: 'Install Architect' })
+        .getByRole('button', { name: 'Dismiss' })
+        .click();
+    }
+    await new StartScreen(page).openCreate();
+    const card = choice(page, 'Use a template');
+    const [text, drawings] = await card.evaluate((element) => {
+      const words = Array.from(element.children).at(-1);
+      if (!words) throw new Error('The card has no text');
+      const range = document.createRange();
+      range.selectNodeContents(words);
+      return [
+        Math.max(...Array.from(range.getClientRects(), ({ bottom }) => bottom)),
+        Array.from(element.querySelectorAll('[data-template]'), (drawing) =>
+          drawing.getBoundingClientRect(),
+        )
+          .filter(({ height: drawn }) => drawn > 0)
+          .map(({ top }) => top),
+      ] as const;
+    });
+    for (const top of drawings) expect(top).toBeGreaterThanOrEqual(text);
+    // They give way only on a low card.
+    expect(drawings).toHaveLength((await boxOf(card)).height < 208 ? 0 : 3);
+  });
+}
+
+test.describe('on a phone', () => {
+  test.use({ locale: 'fr' });
+
+  for (const [width, height] of [
+    [390, 844],
+    [320, 640],
+  ] as const) {
+    test(`the page of the saved protocols scrolls, and shows all of it, at ${width} by ${height}`, async ({
+      architectPage: page,
+      seed,
+    }) => {
+      const { protocol } = loadAllInterfacesFixture();
+      const names = ['Study 1', 'Study 2', 'Study 3'];
+      for (const name of names) await seed(protocol, { id: name, name });
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const start = new StartScreen(page);
+      await start.openProtocols();
+      const rows = start.protocols.getByRole('gridcell');
+      await expect(rows).toHaveCount(names.length);
+      // Nothing between the list and the page scrolls or cuts the list off.
+      const cutOff = await start.protocols.evaluate((list) => {
+        const inner: string[] = [];
+        for (
+          let box = list.parentElement;
+          box && !box.parentElement?.matches('main');
+          box = box.parentElement
+        ) {
+          if (box.scrollHeight > box.clientHeight + 1) {
+            inner.push(`${box.scrollHeight} px in ${box.clientHeight} px`);
+          }
+        }
+        return inner;
+      });
+      expect(cutOff).toEqual([]);
+      const last = start.current.getByRole('paragraph').last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last.getByRole('link')).toBeInViewport({ ratio: 1 });
+
+      const clear = start.current.getByRole('button').last();
+      await expect(clear).toHaveCSS('white-space', 'normal');
+      expect(await overflow(clear)).toBe(0);
+    });
+  }
+});
+
+test('the name of a template is never smaller than its description', async ({
+  architectPage: page,
+}) => {
+  await gotoTemplates(page);
+  for (const [width, height] of [
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const sizes = await wall(page)
+      .locator('.paper-text')
+      .evaluateAll((texts) =>
+        texts.map((text) =>
+          Array.from(
+            text.querySelectorAll('[lang="en"], [lang="en"] + span'),
+            (part) => Number.parseFloat(getComputedStyle(part).fontSize),
+          ),
+        ),
+      );
+    expect(sizes).toHaveLength(TEMPLATES.length);
+    for (const [index, [name = 0, description = 0]] of sizes.entries()) {
+      expect(description).toBeGreaterThan(0);
+      expect(name, `${TEMPLATES[index]} at ${width}`).toBeGreaterThan(
+        description,
+      );
+    }
+  }
 });
 
 for (const viewport of [
@@ -140,7 +742,7 @@ for (const viewport of [
       architectPage: page,
     }) => {
       await page.setViewportSize(viewport);
-      await page.goto('/');
+      await gotoTemplates(page);
       const install = page.getByRole('status', { name: 'Install Architect' });
       await expect(install).toBeVisible();
       if (notice === 'without') {
@@ -173,7 +775,7 @@ test('an open template covers three of the others, and any of the rest opens dir
   architectPage: page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await gotoTemplates(page);
   const cards = wall(page).locator('> li');
   await expect(cards).toHaveCount(TEMPLATES.length);
   const boxes = () =>
@@ -240,7 +842,7 @@ test('in a low window an open template takes the whole height of two columns', a
   architectPage: page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/');
+  await gotoTemplates(page);
   await template(page, NAME).click();
   await expect(openTemplate(page, NAME)).toBeVisible();
   expect(await tabStopsOnWall(page)).toEqual([
@@ -270,7 +872,7 @@ test('the arrow keys move between the templates in the direction of the key', as
   architectPage: page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await gotoTemplates(page);
 
   // With no card open they move the focus, in three columns.
   await template(page, 'Transnational Networks').focus();
@@ -307,7 +909,7 @@ test('in two columns the arrow keys go to the card that is drawn there', async (
   architectPage: page,
 }) => {
   await page.setViewportSize({ width: 1000, height: 900 });
-  await page.goto('/');
+  await gotoTemplates(page);
   const cards = page
     .getByRole('list', { name: 'Protocol templates' })
     .locator('> li');
@@ -346,8 +948,9 @@ test('in two columns the arrow keys go to the card that is drawn there', async (
 test('the drawings have the same size after a change of the language as after a fresh start in it', async ({
   architectPage: page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  // At this size the text of a card is close enough to a drawing to limit it.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoTemplates(page);
   const cards = wall(page).getByRole('listitem');
   const drawingHeights = () =>
     cards.evaluateAll((items) =>
@@ -368,69 +971,83 @@ test('the drawings have the same size after a change of the language as after a 
   await expect.poll(drawingHeights).not.toEqual(leftToRight);
   const switched = await drawingHeights();
 
+  // The page is still the one with the templates.
   await page.reload();
   await expect(cards).toHaveCount(TEMPLATES.length);
   await expect.poll(drawingHeights).toEqual(switched);
 });
 
-test('the content is as wide as the window, beside a navigation bar that is not', async ({
+test('the content of every page is as wide as the navigation bar', async ({
   architectPage: page,
+  seed,
 }) => {
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
-  const templates = await wall(page).boundingBox();
-  const bar = await page
-    .getByRole('banner')
-    .locator('> div')
-    .first()
-    .boundingBox();
-  const feedback = await page
-    .getByRole('button', { name: 'Feedback' })
-    .boundingBox();
-  if (!templates || !bar || !feedback) throw new Error('Nothing is drawn');
+  const start = new StartScreen(page);
+  const bar = await boxOf(page.getByRole('banner').locator('> div'));
+  expect(bar.width).toBeCloseTo(1600, 0);
+  expect(bar.x).toBeCloseTo(160, 0);
+  const end = bar.x + bar.width;
 
-  expect(bar.width).toBeLessThanOrEqual(1280);
-  // Only the padding of the page and of the container is outside the cards.
-  expect(1920 - templates.x - templates.width).toBeLessThan(50);
-  expect(feedback.x).toBeLessThan(50);
+  // The first page only begins there, because the drawing is beside it.
+  expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);
+  await start.openCreate();
+  expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);
+  const useATemplate = await boxOf(choice(page, 'Use a template'));
+  expect(useATemplate.x + useATemplate.width).toBeCloseTo(end, 0);
+  await choice(page, 'Use a template').click();
+  const cards = await boxOf(wall(page));
+  expect(cards.x).toBeCloseTo(bar.x, 0);
+  expect(cards.x + cards.width).toBeCloseTo(end, 0);
 });
 
-test('Escape closes a template from the other side of the page, but not from under a dialog', async ({
+test('Escape closes a template from the other side of the page, but not from under a dialog or a list', async ({
   architectPage: page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await gotoTemplates(page);
   await template(page, NAME).click();
   const card = openTemplate(page, NAME);
 
-  const create = page.getByRole('button', { name: 'Create a blank protocol' });
-  await create.click();
-  const dialog = page.getByRole('dialog');
+  const use = card.getByRole('button', { name: 'Use this template' });
+  await use.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Name your protocol' });
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(card).toBeVisible();
+  await expect(use).toBeFocused();
 
-  await expect(create).toBeFocused();
+  await filter(page).click();
+  const list = page.getByRole('listbox');
+  await expect(list).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(card).toBeVisible();
+
+  await expect(filter(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   // The closed card can be reached again, but does not take the focus.
   await expect(template(page, NAME)).toBeVisible();
-  await expect(create).toBeFocused();
+  await expect(filter(page)).toBeFocused();
 });
 
 test('a closed template takes the focus back when a click left it on no control', async ({
   architectPage: page,
 }) => {
-  await page.goto('/');
+  await gotoTemplates(page);
   await template(page, NAME).click();
   const card = openTemplate(page, NAME);
   await expect(card.getByRole('heading', { name: NAME })).toBeFocused();
 
-  // A click on plain text puts the focus on the panel around the templates.
-  // Safari does the same for a click on any button, also the one that closes.
+  // A click on plain text takes the focus from the heading and gives it to no
+  // control. Safari does the same for a click on any button, also the one that
+  // closes.
   await card.getByRole('paragraph').first().click();
-  await expect(page.getByRole('tabpanel', { name: 'Templates' })).toBeFocused();
+  await expect(page.locator(':focus')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(card).toHaveCount(0);
   await expect(template(page, NAME)).toBeFocused();
@@ -443,7 +1060,7 @@ test.describe('for a researcher who has not asked for less motion', () => {
     architectPage: page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
+    await gotoTemplates(page);
     const card = wall(page)
       .getByRole('listitem')
       .filter({ has: page.getByRole('button', { name: startsWith(NAME) }) });
@@ -521,74 +1138,112 @@ test.describe('for a researcher who has not asked for less motion', () => {
   });
 });
 
+/**
+ * Expects that nothing cuts off the shadow of the nearest element around this
+ * one that has a shadow, or of this one.
+ */
+const expectWholeShadow = async (locator: Locator) => {
+  const sides = await locator.evaluate((element) => {
+    let container: Element | null = element;
+    while (container && getComputedStyle(container).boxShadow === 'none') {
+      container = container.parentElement;
+    }
+    if (!container) throw new Error('The container has no shadow');
+    // How far the visible part of the shadow reaches beyond each side of the
+    // container: half of the blur, beyond which it is too faint to be seen.
+    const shadows = Array.from(
+      getComputedStyle(container).boxShadow.matchAll(
+        /(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g,
+      ),
+      ([, x, y, blur, spread]) => {
+        const size = Number(spread) + Number(blur) / 2;
+        return {
+          below: size + Number(y),
+          left: size - Number(x),
+          right: size + Number(x),
+        };
+      },
+    );
+    const clearance = {
+      below: Number.POSITIVE_INFINITY,
+      left: Number.POSITIVE_INFINITY,
+      right: Number.POSITIVE_INFINITY,
+    };
+    for (let box = container.parentElement; box; box = box.parentElement) {
+      if (getComputedStyle(box).overflowY === 'visible') continue;
+      box.scrollTop = box.scrollHeight;
+      const outer = box.getBoundingClientRect();
+      const inner = container.getBoundingClientRect();
+      clearance.below = Math.min(clearance.below, outer.bottom - inner.bottom);
+      clearance.left = Math.min(clearance.left, inner.left - outer.left);
+      clearance.right = Math.min(clearance.right, outer.right - inner.right);
+    }
+    return (['below', 'left', 'right'] as const).map((side) => ({
+      side,
+      reach: Math.max(...shadows.map((shadow) => shadow[side])),
+      clearance: clearance[side],
+    }));
+  });
+  expect(sides).toHaveLength(3);
+  for (const { side, reach, clearance } of sides) {
+    expect(reach, side).toBeGreaterThan(0);
+    expect(clearance, side).toBeGreaterThanOrEqual(reach);
+  }
+};
+
 for (const width of [1440, 1000]) {
-  test(`the shadow of the container is not cut off at ${width} px`, async ({
+  test(`the shadow of the container of the saved protocols is not cut off at ${width} px`, async ({
     architectPage: page,
+    seed,
   }) => {
+    await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    const sides = await page
-      .getByRole('tabpanel', { name: 'Templates' })
-      .evaluate((panel) => {
-        let container = panel.parentElement;
-        while (container && getComputedStyle(container).boxShadow === 'none') {
-          container = container.parentElement;
-        }
-        if (!container) throw new Error('The container has no shadow');
-        // How far the visible part of the shadow reaches beyond each side of
-        // the container: half of the blur, beyond which it is too faint to be
-        // seen.
-        const shadows = Array.from(
-          getComputedStyle(container).boxShadow.matchAll(
-            /(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g,
-          ),
-          ([, x, y, blur, spread]) => {
-            const size = Number(spread) + Number(blur) / 2;
-            return {
-              below: size + Number(y),
-              left: size - Number(x),
-              right: size + Number(x),
-            };
-          },
-        );
-        const clearance = {
-          below: Number.POSITIVE_INFINITY,
-          left: Number.POSITIVE_INFINITY,
-          right: Number.POSITIVE_INFINITY,
-        };
-        for (let box = container.parentElement; box; box = box.parentElement) {
-          if (getComputedStyle(box).overflowY === 'visible') continue;
-          box.scrollTop = box.scrollHeight;
-          const outer = box.getBoundingClientRect();
-          const inner = container.getBoundingClientRect();
-          clearance.below = Math.min(
-            clearance.below,
-            outer.bottom - inner.bottom,
-          );
-          clearance.left = Math.min(clearance.left, inner.left - outer.left);
-          clearance.right = Math.min(
-            clearance.right,
-            outer.right - inner.right,
-          );
-        }
-        return (['below', 'left', 'right'] as const).map((side) => ({
-          side,
-          reach: Math.max(...shadows.map((shadow) => shadow[side])),
-          clearance: clearance[side],
-        }));
-      });
-    expect(sides).toHaveLength(3);
-    for (const { side, reach, clearance } of sides) {
-      expect(reach, side).toBeGreaterThan(0);
-      expect(clearance, side).toBeGreaterThanOrEqual(reach);
-    }
+    await new StartScreen(page).openProtocols();
+    await expectWholeShadow(
+      page.getByRole('grid', { name: 'Open a protocol' }),
+    );
   });
 }
+
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 720],
+  [1000, 900],
+  [390, 844],
+] as const) {
+  test(`the shadow of an open template in the last corner is not cut off in a window of ${width} by ${height}`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await gotoTemplates(page);
+    const last = 'Colored Eco-Genetic Relationship Map (CEGRM)';
+    await template(page, last).click();
+    await expect(page.getByRole('heading', { name: last })).toBeFocused();
+    await expectWholeShadow(
+      wall(page).locator('li[data-open] .paper-ground-shadow'),
+    );
+  });
+}
+
+test('the Sample Protocol asks for a name before it opens', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/');
+  await choice(page, 'Open the Sample Protocol').click();
+  const dialog = page.getByRole('dialog', { name: 'Name your protocol' });
+  await expect(dialog.getByRole('textbox')).toHaveValue('Sample Protocol');
+  await expect(page).toHaveURL(/\/$/);
+  await dialog.getByRole('textbox').fill('My sample');
+  await dialog.getByRole('button', { name: 'Create Protocol' }).click();
+  await expect(page).toHaveURL(/\/protocol$/);
+  expect((await readProtocolJson(page)).name).toBe('My sample');
+});
 
 test('a template asks for a name before it starts a protocol', async ({
   architectPage: page,
 }) => {
-  await page.goto('/');
+  await gotoTemplates(page);
   await template(page, NAME).click();
   const card = openTemplate(page, NAME);
   await expect(card.getByRole('heading', { name: NAME })).toBeFocused();
@@ -612,9 +1267,10 @@ test('the button of a row that is partly out of view opens its menu, not the pro
     await seed(protocol, { id: name, name });
   }
   await page.goto('/');
+  await new StartScreen(page).openProtocols();
 
   const rows = page
-    .getByRole('grid', { name: 'Your protocols' })
+    .getByRole('grid', { name: 'Open a protocol' })
     .getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
   // The first row that the bottom of the scrolled area cuts off.

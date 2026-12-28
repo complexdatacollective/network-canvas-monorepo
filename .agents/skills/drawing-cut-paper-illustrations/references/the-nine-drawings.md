@@ -41,3 +41,7 @@ drawing.
 Map, frond and thorns, crowd with a gap, linked rings, flower, overlapping
 strips, path to a lit door, torn and folded sheet, pedigree. Do not use one of
 these for another subject that is shown beside them.
+
+The start screen also uses a pair of compasses that draws a sociogram, and a blank
+sheet with one person and a pencil. They stand for Architect itself and for an
+empty protocol. Do not use them for a template.

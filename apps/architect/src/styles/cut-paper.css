@@ -1,9 +1,10 @@
 /*
- * The start screen's cut-paper cards: their shapes, their colours, the levels
- * of their artwork and the movement of those levels. Everything that a
+ * The start screen's cut-paper drawings: the cards of the templates, and the
+ * first page and large cards that are one drawing (`paper-scene`), with their
+ * colours, the levels of their artwork and the movement of those levels. Everything that a
  * utility can express is written as utilities in the components in
  * `src/components/Home`; this file has only what depends on `calc()` with
- * several variables, on elliptical corners or on keyframes.
+ * several variables or on keyframes.
  *
  * `useCardParallax` sets --px, --py (pixels that the nearest level slides),
  * --nx, --ny (pixels that the text slides) and --up (how far the levels are
@@ -87,6 +88,11 @@
   --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* The first page puts its words beside the drawing. That needs a page that is
+   both wider than it is high and wide enough for the three tiles; on any other
+   page the words are above the drawing, over the whole width. */
+@custom-variant stacked-cover (@container (orientation: portrait) or (width < 36rem));
+
 /* The list of templates. From the laptop breakpoint it fills the window with
    equal cells, which an open card lies over. */
 @utility paper-wall {
@@ -103,12 +109,18 @@
 
   @variant laptop {
     --wall-gap: 16px;
-    --card-name: clamp(15px, min(2.85cqw, 3.7cqh), 36px);
+    --card-name-least: 15px;
+    --card-name: clamp(var(--card-name-least), min(2.85cqw, 3.7cqh), 36px);
+    /* A long name is set smaller, but never smaller than its description. */
+    --card-long-name: max(
+      var(--card-name-least),
+      calc(var(--card-name) * 0.79)
+    );
     --card-text: clamp(12.5px, min(1.4cqw, 1.82cqh), 16px);
 
     /* On a low wall the text is set closer, to leave room for the drawings. */
     @container template-wall (height < 560px) {
-      --card-name: clamp(15px, min(2.85cqw, 3.4cqh), 36px);
+      --card-name: clamp(var(--card-name-least), min(2.85cqw, 3.4cqh), 36px);
       --card-leading: 1.25;
       --card-space: 4px;
     }
@@ -551,8 +563,13 @@
     opacity: 0;
   }
 }
-/* The cover of the start screen: a drawing as high as the window, whose
-   colours and levels work as those of a card do. */
+
+/* A drawing over a whole page of the start screen, or over one of its large
+   cards, whose colours and levels work as those of a template's card do. On the
+   first page the headline and the tiles take the first 52cqw of a landscape
+   window, so --art-height also keeps the pencil of the compasses, which reaches
+   0.77 of that height from the end, clear of them. Where the first page is
+   stacked the drawing lies below them. */
 @utility paper-scene {
   --px: 0;
   --py: 0;
@@ -560,9 +577,13 @@
   --ny: 0px;
   --up: 0;
   --shadow-strength: 0.2;
-  --art-height: min(91cqh, 68cqw);
-  @container (orientation: portrait) {
-    --art-height: min(58cqh, 84cqw);
+  --art-height: min(91cqh, 62cqw - 48px);
+  @variant stacked-cover {
+    --art-height: min(58cqh, 84cqw, 115cqh - 640px);
+    /* Arabic lines are further apart, so the words above are higher. */
+    @variant rtl {
+      --art-height: min(58cqh, 84cqw, 115cqh - 710px);
+    }
   }
   --cut-paper: oklch(var(--white));
   --cut-table: oklch(var(--platinum));

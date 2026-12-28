@@ -6,6 +6,7 @@ import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
@@ -40,50 +41,69 @@ const { protocol, assets } = loadAllInterfacesFixture();
 
 type PageCase = {
   name: string;
-  /** Whether the researcher has no protocols. */
-  firstVisit?: boolean;
   /** Opens the page and waits until everything it shows has loaded. */
   open: (page: Page) => Promise<void>;
 };
 
-/** Opens the start screen, whose two tabs are the protocols and the templates. */
+/** Opens the first page of the start screen. */
 const openStartScreen = async (page: Page) => {
   await page.goto('/');
   await expect(page.locator('#boot-loader')).toBeHidden();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  const start = new StartScreen(page);
+  await expect(start.choices).toHaveCount(3);
+  return start;
 };
 
 const openTemplates = async (page: Page) => {
-  await openStartScreen(page);
-  await page.getByRole('tab').last().click();
-  // The name of the list is only for screen readers, so it is in English.
+  const start = await openStartScreen(page);
+  await start.openTemplates();
   await expect(
-    page
-      .getByRole('list', { name: 'Protocol templates' })
-      .getByRole('button', { expanded: false }),
+    start.templates.getByRole('button', { expanded: false }),
   ).toHaveCount(9);
+};
+
+const openProtocols = async (page: Page) => {
+  const start = await openStartScreen(page);
+  await start.openProtocols();
+  await expect(
+    page.getByRole('gridcell').filter({ hasText: protocol.name }),
+  ).toBeVisible();
+  return start;
 };
 
 const PAGES: PageCase[] = [
   {
-    name: 'home',
+    name: 'start',
     open: async (page) => {
       await openStartScreen(page);
-      await expect(
-        page.getByRole('gridcell').filter({ hasText: protocol.name }),
-      ).toBeVisible();
     },
   },
   {
-    name: 'empty list of protocols',
-    firstVisit: true,
+    name: 'create a protocol',
     open: async (page) => {
-      await openStartScreen(page);
-      await page.getByRole('tab').first().click();
-      await expect(
-        page.getByRole('tabpanel').getByRole('heading', { level: 2 }),
-      ).toBeVisible();
+      await (await openStartScreen(page)).openCreate();
+    },
+  },
+  {
+    name: 'saved protocols',
+    open: async (page) => {
+      await openProtocols(page);
+    },
+  },
+  {
+    // Which is there only once the last protocol has been deleted.
+    name: 'empty list of protocols',
+    open: async (page) => {
+      const { current } = await openProtocols(page);
+      // The name of the button is for screen readers, so it is in English.
+      await page
+        .getByRole('button', { name: `Actions for ${protocol.name}` })
+        .click();
+      await page.getByRole('menuitem').last().click();
+      await page.getByTestId('dialog-primary').click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(current.getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(page.getByRole('grid')).toHaveCount(0);
     },
   },
   { name: 'templates', open: openTemplates },
@@ -158,14 +178,14 @@ const PAGES: PageCase[] = [
   })),
 ];
 
-for (const { name, firstVisit = false, open } of PAGES) {
+for (const { name, open } of PAGES) {
   test(`the ${name} page reads right to left in Arabic`, async ({
     architectPage: page,
     seed,
   }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    if (!firstVisit) await seed(protocol, { assets });
+    await seed(protocol, { assets });
 
     await open(page);
     // Boxes are measured in the Arabic typeface, not a fallback.

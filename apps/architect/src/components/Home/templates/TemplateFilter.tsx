@@ -106,38 +106,42 @@ const TemplateFilter = ({
   const reduceMotion = usePrefersReducedMotion() ?? false;
 
   return (
-    <div className="flex flex-wrap items-center gap-y-1">
-      <span aria-live="polite">
-        <AnimatePresence initial={false}>
-          {feature !== null && (
-            <motion.span
-              key="count"
-              {...popupPresence}
-              transition={reduced(springs.pop, reduceMotion)}
-              className="me-3 inline-block"
-            >
-              <Badge color="platinum">
-                {intl.formatMessage(messages.matchingTemplates, {
-                  matching: templates.filter((template) =>
-                    templateHasFeature(template, feature),
-                  ).length,
-                  total: templates.length,
-                })}
-              </Badge>
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </span>
-      <Paragraph
-        id={labelId}
-        intent="smallText"
-        margin="none"
-        render={<span />}
-        className="me-3"
-      >
-        {intl.formatMessage(messages.filterByFeature)}
-      </Paragraph>
-      <div className="w-52">
+    // Where the line of the title is too short, the count goes below the label,
+    // and only then does the title take two lines.
+    <div className="tablet-portrait:shrink-99999 tablet-portrait:flex-nowrap flex flex-wrap items-center gap-y-1">
+      <div className="flex flex-wrap-reverse items-center gap-y-1">
+        <span aria-live="polite">
+          <AnimatePresence initial={false}>
+            {feature !== null && (
+              <motion.span
+                key="count"
+                {...popupPresence}
+                transition={reduced(springs.pop, reduceMotion)}
+                className="me-3 inline-block"
+              >
+                <Badge color="platinum" className="whitespace-nowrap">
+                  {intl.formatMessage(messages.matchingTemplates, {
+                    matching: templates.filter((template) =>
+                      templateHasFeature(template, feature),
+                    ).length,
+                    total: templates.length,
+                  })}
+                </Badge>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </span>
+        <Paragraph
+          id={labelId}
+          intent="smallText"
+          margin="none"
+          render={<span />}
+          className="tablet-portrait:whitespace-nowrap me-3"
+        >
+          {intl.formatMessage(messages.filterByFeature)}
+        </Paragraph>
+      </div>
+      <div className="tablet-portrait:max-tablet-landscape:w-48 w-52 shrink-0">
         <Select
           size="sm"
           aria-labelledby={labelId}

@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { type CSSProperties, type ReactNode, useRef } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -9,8 +9,9 @@ import { templateDetails } from '../templates/templateDetails';
 import { useCardParallax } from '../templates/useCardParallax';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import BlankSheet from './BlankSheet';
-import { MEASURE } from './StartPage';
+import { MEASURE, type Page } from './StartPage';
 import StepHeader from './StepHeader';
+import { useFocusOnArrival } from './useFocusOnArrival';
 
 const messages = defineMessages({
   howDoYouWantToStart: {
@@ -51,6 +52,8 @@ type ChoiceProps = {
   title: string;
   description: string;
   onChoose: () => void;
+  /** Whether the researcher has just come back from the page that it opens. */
+  takesFocus?: boolean;
   className: string;
   children: ReactNode;
 };
@@ -60,10 +63,11 @@ const Choice = ({
   title,
   description,
   onChoose,
+  takesFocus = false,
   className,
   children,
 }: ChoiceProps) => {
-  const card = useRef<HTMLButtonElement>(null);
+  const card = useFocusOnArrival<HTMLButtonElement>(takesFocus);
   const { style, onPointerMove, onPointerLeave, onFocusVisible } =
     useCardParallax(card, card);
   const { rise } = useStartScreenMotion();
@@ -87,15 +91,16 @@ const Choice = ({
         aria-hidden
         data-direction-exempt
         data-mirrors
-        className="paper-art pointer-events-none absolute inset-0 block"
+        // The drawing gives way to the text on a card that is too low for both.
+        className="paper-art pointer-events-none absolute inset-0 block [@container_(height<13rem)]:hidden"
       >
         {children}
       </span>
       <span className="absolute inset-0 flex flex-col gap-3 p-[clamp(1.25rem,5cqw,2.5rem)]">
-        <span className="font-heading text-[clamp(1.6rem,min(6.4cqw,9cqh),2.75rem)] leading-none font-extrabold tracking-tight">
+        <span className="font-heading text-[clamp(1.6rem,min(6.4cqw,9cqh),2.75rem)] leading-none font-extrabold tracking-tight wrap-anywhere hyphens-auto [hyphenate-limit-chars:10] rtl:leading-[1.4]">
           {title}
         </span>
-        <span className="max-w-[24em] text-[clamp(0.95rem,2.6cqw,1.1rem)] leading-snug text-pretty">
+        <span className="max-w-[24em] text-[clamp(0.95rem,2.6cqw,1.1rem)] leading-snug text-pretty wrap-anywhere">
           {description}
         </span>
       </span>
@@ -141,22 +146,34 @@ const TemplateFan = () =>
   });
 
 type CreateStepProps = {
+  /** The page that the researcher has just come back from. */
+  cameBackFrom: Page | null;
   onBack: () => void;
   onScratch: () => void;
   onTemplate: () => void;
 };
 
 /** The two ways to create a protocol, side by side like an open magazine. */
-const CreateStep = ({ onBack, onScratch, onTemplate }: CreateStepProps) => {
+const CreateStep = ({
+  cameBackFrom,
+  onBack,
+  onScratch,
+  onTemplate,
+}: CreateStepProps) => {
   const intl = useAppIntl();
   const { group } = useStartScreenMotion();
+  const fromTemplates = cameBackFrom === 'templates';
   return (
     <div
-      className={cx(MEASURE, 'flex h-full flex-col gap-[2.6cqh] pt-30 pb-24')}
+      className={cx(
+        MEASURE,
+        'tablet-landscape:min-h-116 flex h-full min-h-160 flex-col gap-[2.6cqh] pt-30 pb-24',
+      )}
     >
       <StepHeader
         title={intl.formatMessage(messages.howDoYouWantToStart)}
         onBack={onBack}
+        takesFocus={!fromTemplates}
       />
       <motion.div
         variants={group(0.2)}
@@ -176,6 +193,7 @@ const CreateStep = ({ onBack, onScratch, onTemplate }: CreateStepProps) => {
           title={intl.formatMessage(messages.fromATemplate)}
           description={intl.formatMessage(messages.changeWhatYouNeed)}
           onChoose={onTemplate}
+          takesFocus={fromTemplates}
           className="text-cyber-grape bg-[color-mix(in_oklab,var(--cut-slate)_20%,var(--cut-table))]"
         >
           <TemplateFan />

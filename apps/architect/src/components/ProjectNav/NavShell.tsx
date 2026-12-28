@@ -65,9 +65,8 @@ type NavShellProps = {
    * narrow bar it moves to the foot of the drawer.
    */
   end?: React.ReactNode;
-  /** EXPERIMENT: the width of the bar, and the space around it. */
+  /** Classes of the bar, for a page whose content has a width of its own. */
   className?: string;
-  headerClassName?: string;
 };
 
 // The bar reaches from the top of the header to its own foot: down past the
@@ -75,13 +74,7 @@ type NavShellProps = {
 const reachOfBar = (bar: HTMLElement, height: number): number =>
   bar.offsetTop + height;
 
-const NavShell = ({
-  leading,
-  items,
-  end,
-  className,
-  headerClassName,
-}: NavShellProps) => {
+const NavShell = ({ leading, items, end, className }: NavShellProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
@@ -122,10 +115,7 @@ const NavShell = ({
   return (
     <header
       ref={navHeight}
-      className={cx(
-        'phone-landscape:px-6 pointer-events-none sticky top-0 z-20 w-full px-4 py-5 print:static print:hidden',
-        headerClassName,
-      )}
+      className="phone-landscape:px-6 pointer-events-none sticky top-0 z-20 w-full px-4 py-5 print:static print:hidden"
     >
       <motion.div
         ref={barReach}

@@ -14,6 +14,7 @@ import {
 import { readProtocolJson } from '../helpers/read-store.js';
 import { anyNodeOfFirstType } from '../helpers/skip-logic.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 // No `@visual` tag: these assertions are measurements read out of the layout,
 // not rasterised pixels, so they belong in the native lane and need no
@@ -910,6 +911,7 @@ for (const viewport of NAME_VIEWPORTS) {
       height: viewport.height,
     });
     await architectPage.goto('/');
+    await new StartScreen(architectPage).openProtocols();
 
     const label = architectPage.getByTitle(longRtlName);
     await expect(label).toBeVisible();

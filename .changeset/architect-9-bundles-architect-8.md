@@ -18,5 +18,5 @@ in the background, after it has finished loading itself.
   file or show its details. Architect remembers when you chose to keep a protocol in
   Architect 8 and opens it there next time.
 - Architect 9 keeps its own library, separate from Architect 8's. It never
-  changes or deletes a protocol saved in Architect 8, and **Clear all**
-  removes only what is saved in Architect 9.
+  changes or deletes a protocol saved in Architect 8, and **Clear all locally
+  saved protocols** removes only what is saved in Architect 9.

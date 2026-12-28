@@ -5,7 +5,7 @@
  * constant: the toolbar is drawn smaller below the tablet-landscape
  * breakpoint, and its controls change from page to page. So it is measured
  * where it is drawn (`ActionToolbar`), and set only while a toolbar is; read
- * by the stage editor, whose settings over the page keep clear of it, and by
- * the start screen, whose content ends above it.
+ * by the pages of a protocol that scroll, and by the stage editor, whose
+ * settings over the page keep clear of it.
  */
 export const ACTION_TOOLBAR_REACH_VARIABLE = '--architect-action-toolbar-reach';

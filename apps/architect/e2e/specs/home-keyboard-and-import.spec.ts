@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { expect, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readStoreCounts } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Home's keyboard model and its protocol-import error copy (issue #1395).
@@ -48,6 +49,7 @@ test('arrow keys move between row menu actions, and Escape returns to the Action
 }) => {
   await seedOneProtocol(seed, 'Keyboard Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const trigger = architectPage.getByRole('button', {
     name: 'Actions for Keyboard Study',
@@ -85,6 +87,7 @@ test('closing See more info returns focus to the row Actions button', async ({
 }) => {
   await seedOneProtocol(seed, 'Info Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const trigger = architectPage.getByRole('button', {
     name: 'Actions for Info Study',
@@ -118,6 +121,7 @@ test('closing a dialog of the start screen restores its exact trigger', async ({
 }) => {
   await seedOneProtocol(seed, 'Dialog Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const clearAll = architectPage.getByRole('button', {
     name: 'Clear all locally saved protocols',
@@ -134,8 +138,12 @@ test('closing a dialog of the start screen restores its exact trigger', async ({
 
   // "Every Home dialog restores its exact trigger" includes the ones that are
   // not row actions at all.
+  await architectPage
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await new StartScreen(architectPage).openCreate();
   const createNew = architectPage.getByRole('button', {
-    name: 'Create a blank protocol',
+    name: 'Start from scratch',
   });
   await createNew.click();
   const createDialog = architectPage.getByRole('dialog', {
@@ -154,6 +162,7 @@ test.describe('malformed protocol import', () => {
   }) => {
     await seedOneProtocol(seed, 'Untouched Study');
     await architectPage.goto('/');
+    await new StartScreen(architectPage).openProtocols();
     const before = await readStoreCounts(architectPage);
     // Pin the "before" read to the state we just seeded. Without this the
     // untouched-library assertion below is satisfied by any pair of equal

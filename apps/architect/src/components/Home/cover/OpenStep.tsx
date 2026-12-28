@@ -50,7 +50,11 @@ const OpenStep = ({
   const { rise } = useStartScreenMotion();
   return (
     <div
-      className={cx(MEASURE, 'flex h-full flex-col gap-[2.6cqh] pt-30 pb-24')}
+      className={cx(
+        MEASURE,
+        // On a phone the page scrolls, and not the list in it.
+        'tablet-portrait:h-full tablet-portrait:min-h-160 tablet-landscape:min-h-116 flex min-h-full flex-col gap-[2.6cqh] pt-30 pb-24',
+      )}
     >
       <StepHeader
         id={titleId}

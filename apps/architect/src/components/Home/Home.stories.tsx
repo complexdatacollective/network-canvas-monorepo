@@ -65,52 +65,83 @@ const meta = {
   title: 'Screens/Home',
   component: StartScreen,
   parameters: { layout: 'fullscreen' },
-  beforeEach: () => saveProtocols(0),
+  beforeEach: () => {
+    // The page that the last story ended on is kept in the browser's history.
+    window.history.replaceState(null, '');
+    return saveProtocols(0);
+  },
 } satisfies Meta<typeof StartScreen>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A researcher who has not saved a protocol yet starts at the templates. */
-export const FirstVisit: Story = {
+type Canvas = Parameters<NonNullable<Story['play']>>[0]['canvas'];
+
+/** The button whose name starts with this. A tile has a second line. */
+const press = async (canvas: Canvas, name: string) =>
+  userEvent.click(
+    await canvas.findByRole('button', {
+      name: (accessibleName) => accessibleName.startsWith(name),
+    }),
+  );
+/** Waits until this is the only page. */
+const page = (canvas: Canvas, title: string) =>
+  waitFor(async () => {
+    const titles = canvas.getAllByRole('heading', { level: 1, hidden: true });
+    await expect(titles.map(({ textContent }) => textContent)).toEqual([title]);
+  });
+const goToTemplates = async (canvas: Canvas) => {
+  await press(canvas, 'Create a new protocol');
+  await page(canvas, 'How do you want to start?');
+  await press(canvas, 'Use a template');
+  await page(canvas, 'Choose a template');
+};
+const goToSavedProtocols = async (canvas: Canvas) => {
+  await press(canvas, 'Open an existing protocol');
+  await page(canvas, 'Open a protocol');
+};
+
+/** The first page, with the three ways into a protocol. */
+export const Cover: Story = {
   play: async ({ canvas }) => {
-    await canvas.findByRole('heading', {
-      name: 'Design your network interview',
+    await page(canvas, 'Design your network interview');
+    for (const name of [
+      /^Create a new protocol/,
+      /^Open an existing protocol/,
+      /^Open the Sample Protocol/,
+    ]) {
+      await expect(canvas.getByRole('button', { name })).toBeVisible();
+    }
+  },
+};
+
+/** The page “How do you want to start?”, and the way back from it. */
+export const Create: Story = {
+  play: async ({ canvas }) => {
+    await press(canvas, 'Create a new protocol');
+    await page(canvas, 'How do you want to start?');
+    await press(canvas, 'Back');
+    await page(canvas, 'Design your network interview');
+    const create = canvas.getByRole('button', {
+      name: /^Create a new protocol/,
     });
+    await expect(create).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await page(canvas, 'How do you want to start?');
     await expect(
-      canvas.getByRole('tab', { name: 'Templates', selected: true }),
-    ).toBeVisible();
-    await canvas.findByRole('list', { name: 'Protocol templates' });
+      canvas.getByRole('heading', { name: 'How do you want to start?' }),
+    ).toHaveFocus();
   },
 };
 
-/** A researcher who has saved protocols starts at the list of them. */
-export const Returning: Story = {
-  beforeEach: async () => {
-    await saveProtocols(PROTOCOL_NAMES.length);
-    return () => saveProtocols(0);
-  },
+/** The page with the templates. */
+export const Templates: Story = {
   play: async ({ canvas }) => {
-    await canvas.findByRole('heading', { name: 'Welcome back' });
-    const list = await canvas.findByRole('grid', { name: 'Your protocols' });
-    await expect(within(list).getAllByRole('gridcell')).toHaveLength(
-      PROTOCOL_NAMES.length,
-    );
-  },
-};
-
-/** The tab “Your protocols” before there are any. */
-export const NoProtocols: Story = {
-  play: async ({ canvas }) => {
-    await userEvent.click(
-      await canvas.findByRole('tab', { name: 'Your protocols' }),
-    );
-    await canvas.findByText('You have no saved protocols yet');
-    await waitFor(() =>
-      expect(
-        canvas.queryByRole('list', { name: 'Protocol templates' }),
-      ).not.toBeInTheDocument(),
+    await goToTemplates(canvas);
+    const wall = canvas.getByRole('list', { name: 'Protocol templates' });
+    await expect(within(wall).getAllByRole('listitem')).toHaveLength(
+      BUNDLED_TEMPLATES.length,
     );
   },
 };
@@ -118,9 +149,8 @@ export const NoProtocols: Story = {
 /** A template that has been opened to see what is in it. */
 export const OpenTemplate: Story = {
   play: async ({ canvas }) => {
-    await userEvent.click(
-      await canvas.findByRole('button', { name: /^Care & Support Networks/ }),
-    );
+    await goToTemplates(canvas);
+    await press(canvas, 'Care & Support Networks');
     const card = canvas.getByRole('region', {
       name: 'Care & Support Networks',
     });
@@ -133,12 +163,45 @@ export const OpenTemplate: Story = {
 /** The templates that have a feature stand out from the others. */
 export const Filtered: Story = {
   play: async ({ canvas }) => {
+    await goToTemplates(canvas);
     await userEvent.click(
-      await canvas.findByRole('combobox', { name: 'Filter by feature' }),
+      canvas.getByRole('combobox', { name: 'Filter by feature' }),
     );
     await userEvent.click(
       await screen.findByRole('option', { name: 'Encrypted names' }),
     );
     await canvas.findByText('2 of 9 templates');
+  },
+};
+
+/** The page with the saved protocols. */
+export const SavedProtocols: Story = {
+  beforeEach: async () => {
+    await saveProtocols(PROTOCOL_NAMES.length);
+    return () => saveProtocols(0);
+  },
+  play: async ({ canvas }) => {
+    await goToSavedProtocols(canvas);
+    const list = canvas.getByRole('grid', { name: 'Open a protocol' });
+    await expect(within(list).getAllByRole('gridcell')).toHaveLength(
+      PROTOCOL_NAMES.length,
+    );
+  },
+};
+
+/** The same page after the last saved protocol has been removed. */
+export const NoSavedProtocols: Story = {
+  beforeEach: async () => {
+    await saveProtocols(1);
+    return () => saveProtocols(0);
+  },
+  play: async ({ canvas }) => {
+    await goToSavedProtocols(canvas);
+    await saveProtocols(0);
+    await canvas.findByText('You have no saved protocols yet');
+    await waitFor(() =>
+      expect(canvas.queryByRole('grid')).not.toBeInTheDocument(),
+    );
+    await page(canvas, 'Open a protocol');
   },
 };

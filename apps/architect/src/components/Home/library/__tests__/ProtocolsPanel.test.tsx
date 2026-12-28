@@ -246,7 +246,9 @@ describe('<ProtocolsPanel /> row action focus', () => {
 
   it('falls through to the enclosing list when the confirmed delete removes the row', async () => {
     const resolved = await resolveFocusAfterDeleting(makeRows(1));
-    expect(resolved).toBe(screen.getByRole('grid', { name: 'Your protocols' }));
+    expect(resolved).toBe(
+      screen.getByRole('grid', { name: 'Open a protocol' }),
+    );
   });
 
   it('moves the focus to the list when the row that it is in is removed', async () => {

@@ -10,6 +10,7 @@ import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 test('keeps actions apart from navigation, and returns project subpages to the Stages page', async ({
@@ -196,6 +197,7 @@ test('downloads the active protocol while returning to the start screen', async 
     /^Download_On_Exit-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.netcanvas$/,
   );
   await expect(architectPage).toHaveURL(/\/$/);
+  await new StartScreen(architectPage).openProtocols();
   await expect(architectPage.getByText('Download On Exit')).toBeVisible();
 });
 
@@ -237,6 +239,7 @@ test('discards an invalid stage draft before returning to the start screen', asy
     .click();
 
   await expect(architectPage).toHaveURL(/\/$/);
+  await new StartScreen(architectPage).openProtocols();
   await expect(architectPage.getByText('Discard Invalid Draft')).toBeVisible();
 
   const persistedProtocol = await readProtocolJson(architectPage);
@@ -253,6 +256,7 @@ test('clears all stored protocols', async ({ architectPage, seed }) => {
   // IndexedDB before writing the library row); re-navigating here is
   // harmless and makes the starting point of the test explicit.
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   await expect(architectPage.getByText('To Be Cleared')).toBeVisible();
 
@@ -264,14 +268,20 @@ test('clears all stored protocols', async ({ architectPage, seed }) => {
   await architectPage.getByTestId('dialog-primary').click();
 
   // `clearAllStorage()` calls `location.reload()` on success, so the library
-  // re-renders from a now-empty IndexedDB, as on a first visit.
+  // re-renders from a now-empty IndexedDB, on the same page.
   await expect(
     architectPage.getByRole('heading', {
-      level: 1,
-      name: 'Design your network interview',
+      name: 'You have no saved protocols yet',
     }),
   ).toBeVisible();
-  await expect(architectPage.getByText('To Be Cleared')).toHaveCount(0);
+  await architectPage.goBack();
+  // The button opens the list if there is a protocol in the library, and goes
+  // straight to the file picker only if there is none.
+  const picker = architectPage.waitForEvent('filechooser');
+  await architectPage
+    .getByRole('button', { name: 'Open an existing protocol' })
+    .click();
+  await picker;
 });
 
 test('imports a .netcanvas via the home dropzone', async ({
@@ -328,6 +338,7 @@ test('does not leave a cleared protocol in browser history', async ({
   // rendered. Reload so the list of protocols reads the new library row.
   await architectPage.reload();
 
+  await new StartScreen(architectPage).openProtocols();
   await architectPage
     .getByText('Browser History Seed', { exact: true })
     .click();
@@ -351,8 +362,10 @@ test('does not leave a cleared protocol in browser history', async ({
   await architectPage.getByTestId('dialog-primary').click();
   await expect(architectPage).toHaveURL(/\/$/);
 
+  // The entry before is the list that the protocol was opened from.
   await architectPage.goBack();
   await expect(architectPage).toHaveURL(/\/$/);
+  await expect(new StartScreen(architectPage).protocols).toBeVisible();
   await expect(
     architectPage.getByText('Browser History Seed', { exact: true }),
   ).toBeVisible();

@@ -53,8 +53,9 @@ import { reportError } from '~/utils/reportError';
 import Cover from './cover/Cover';
 import CreateStep from './cover/CreateStep';
 import OpenStep from './cover/OpenStep';
-import StartPage, { MEASURE, type Turn } from './cover/StartPage';
+import StartPage, { MEASURE } from './cover/StartPage';
 import TemplatesStep from './cover/TemplatesStep';
+import { useStartPlace } from './cover/useStartPlace';
 import ProtocolInfoDialog from './library/ProtocolInfoDialog';
 import { useProtocolRows } from './library/useProtocolRows';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
@@ -108,16 +109,7 @@ const NAV_LINKS = [
 /** The name of a protocol that is written in English. */
 const DEVELOPMENT_PROTOCOL = 'Development Protocol';
 
-/** The pages of the start screen. */
-type Page = 'cover' | 'create' | 'templates' | 'open';
-
 const Home = () => {
-  const [{ page, turn }, setPlace] = useState<{ page: Page; turn: Turn }>({
-    page: 'cover',
-    turn: 1,
-  });
-  const goTo = (next: Page) => setPlace({ page: next, turn: 1 });
-  const goBackTo = (next: Page) => setPlace({ page: next, turn: -1 });
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const reduceMotion = usePrefersReducedMotion() ?? false;
@@ -359,6 +351,11 @@ const Home = () => {
     onUpgradeLegacyProtocol: handleUpgradeLegacyProtocol,
     onOpenInLegacyArchitect: handleOpenInLegacyArchitect,
   });
+  const {
+    place: { page, turn, cameBackFrom },
+    goTo,
+    goBack,
+  } = useStartPlace(isLoaded);
 
   return (
     <>
@@ -432,6 +429,7 @@ const Home = () => {
               {page === 'cover' && (
                 <StartPage key="cover" turn={turn}>
                   <Cover
+                    cameBackFrom={cameBackFrom}
                     onCreate={() => goTo('create')}
                     // With nothing in the library the only protocol to open is a file.
                     onOpenExisting={() =>
@@ -446,7 +444,8 @@ const Home = () => {
               {page === 'create' && (
                 <StartPage key="create" turn={turn}>
                   <CreateStep
-                    onBack={() => goBackTo('cover')}
+                    cameBackFrom={cameBackFrom}
+                    onBack={goBack}
                     onScratch={() => setShowNewDialog(true)}
                     onTemplate={() => goTo('templates')}
                   />
@@ -456,7 +455,7 @@ const Home = () => {
                 <StartPage key="templates" turn={turn}>
                   <TemplatesStep
                     templates={BUNDLED_TEMPLATES}
-                    onBack={() => goBackTo('create')}
+                    onBack={goBack}
                     onUseTemplate={handleOpenTemplate}
                   />
                 </StartPage>
@@ -468,7 +467,7 @@ const Home = () => {
                     status={status}
                     onReadAgain={readAgain}
                     onOpenFile={openFileDialog}
-                    onBack={() => goBackTo('cover')}
+                    onBack={goBack}
                   />
                 </StartPage>
               )}

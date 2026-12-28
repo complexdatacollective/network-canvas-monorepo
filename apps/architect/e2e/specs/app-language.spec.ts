@@ -19,6 +19,7 @@ import { StagePreview } from '../pageobjects/preview.js';
 import { writeHeadingAndText } from '../pageobjects/rich-text.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 test.use({ locale: 'es-MX' });
 
@@ -130,6 +131,7 @@ test('lays Architect out right to left in Arabic, with a protocol name written i
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('link', { name: 'المجتمع' })).toBeVisible();
+  await new StartScreen(page).openProtocols();
   // The name is the researcher's own text. It keeps its own reading direction
   // and still starts where the Arabic around it starts.
   const name = page.getByTitle('Research_Name_1');
@@ -283,6 +285,7 @@ test('updates an open protocol-info table when another tab changes the device la
 }) => {
   await seed(emptyProtocol(), { name: 'Metadata_Study_Á1' });
   await page.goto('/');
+  await new StartScreen(page).openProtocols();
   await page
     .getByRole('button', { name: 'Actions for Metadata_Study_Á1' })
     .click();

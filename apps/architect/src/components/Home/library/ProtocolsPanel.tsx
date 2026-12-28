@@ -46,39 +46,39 @@ const messages = defineMessages({
     id: 'architect.home.protocolsPanel.noProtocolsYet',
     defaultMessage: 'You have no saved protocols yet',
     description:
-      'Heading in the tab “Your protocols” of the start screen, shown in place of the list when the researcher has no saved protocols.',
+      'Heading on the page “Open a protocol” of the start screen, shown in place of the list when the researcher has no saved protocols.',
   },
   protocolsAreListedHere: {
     id: 'architect.home.protocolsPanel.protocolsAreListedHere',
     defaultMessage:
       'Every protocol that you create or open is saved on this device and listed here.',
     description:
-      'Sentence in the tab “Your protocols” of the start screen, under the heading “You have no saved protocols yet”.',
+      'Sentence on the page “Open a protocol” of the start screen, under the heading “You have no saved protocols yet”.',
   },
   protocolsAreBeingRead: {
     id: 'architect.home.protocolsPanel.protocolsAreBeingRead',
     defaultMessage: 'Your protocols are being read.',
     description:
-      'Sentence in the tab “Your protocols” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any.',
+      'Sentence on the page “Open a protocol” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any.',
   },
   protocolsCouldNotBeRead: {
     id: 'architect.home.protocolsPanel.protocolsCouldNotBeRead',
     defaultMessage: 'Your protocols could not be read',
     description:
-      'Title of the error message in the tab “Your protocols” of the start screen, shown when Architect cannot read the protocols that are saved on this device.',
+      'Title of the error message on the page “Open a protocol” of the start screen, shown when Architect cannot read the protocols that are saved on this device.',
   },
   architectCouldNotReadProtocols: {
     id: 'architect.home.protocolsPanel.architectCouldNotReadProtocols',
     defaultMessage:
       'Architect could not read the protocols that are saved on this device. Architect has not deleted or changed them.',
     description:
-      'Error message in the tab “Your protocols” of the start screen, under the title “Your protocols could not be read”. The button “Try again” follows it.',
+      'Error message on the page “Open a protocol” of the start screen, under the title “Your protocols could not be read”. The button “Try again” follows it.',
   },
   onlyArchitect8ProtocolsAreListed: {
     id: 'architect.home.protocolsPanel.onlyArchitect8ProtocolsAreListed',
     defaultMessage: 'The list below contains only your Architect 8 protocols.',
     description:
-      'Second paragraph of the error message in the tab “Your protocols” of the start screen, after “Architect could not read the protocols that are saved on this device.” It is shown when the protocols of the earlier version, Architect 8, could be read and are listed below the message.',
+      'Second paragraph of the error message on the page “Open a protocol” of the start screen, after “Architect could not read the protocols that are saved on this device.” It is shown when the protocols of the earlier version, Architect 8, could be read and are listed below the message.',
   },
 });
 
@@ -189,7 +189,7 @@ const ProtocolsPanel = ({
                         variant="text"
                         size="sm"
                         color="destructive"
-                        className="max-tablet-portrait:-ms-4 tablet-portrait:-me-4 shrink-0"
+                        className="max-tablet-portrait:-ms-4 max-tablet-portrait:h-auto max-tablet-portrait:text-start max-tablet-portrait:whitespace-normal tablet-portrait:-me-4 shrink-0"
                         onClick={(event) =>
                           void clearLibrary(captureFocus(event.currentTarget))
                         }

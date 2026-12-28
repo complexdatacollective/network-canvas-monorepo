@@ -18,9 +18,15 @@ Architect is the browser-based version of Architect, the protocol designer for N
 
 Architect is available at [architect.networkcanvas.com](https://architect.networkcanvas.com). Open it in any modern web browser. There is nothing to install.
 
-When you open Architect, you are greeted by the **home screen**. The panel on the left contains the buttons that create a protocol and open one from a file, the **Sample Protocol**, and a link to the Protocol Gallery. The area on the right has two tabs. **Your protocols** lists the protocols that are saved in this browser, and **Templates** contains ready-made protocols that you can adapt. If you have saved protocols, the **Your protocols** tab is open at first. Otherwise, the **Templates** tab is open. In a narrow window, the tabs are below the panel. The bar across the top of the window contains links to the documentation, the community forum, and the code repository.
+When you open Architect, you are greeted by the **home screen**, which has three buttons:
 
-![The Architect home screen on a first visit. A panel on the left, headed Design your network interview, contains the buttons Create a blank protocol and Open a protocol file and the Sample Protocol card. On the right, the Templates tab is open and shows nine illustrated cards.](/assets/img/architect/home-screen.png)
+- **Create a new protocol** opens a page on which you choose whether to start from scratch or to use a template.
+- **Open an existing protocol** opens a page that lists the protocols saved in this browser. You can also open a protocol file from that page.
+- **Open the Sample Protocol** creates a copy of a complete example protocol for you to explore.
+
+To return to the previous page, click **Back**. The bar across the top of the window contains links to the documentation, the community forum, and the code repository.
+
+![The Architect home screen. Below the heading Design your network interview are three buttons: Create a new protocol, Open an existing protocol, and Open the Sample Protocol. Beside them is a drawing of a pair of compasses that draws circles around a small network.](/assets/img/architect/home-screen.png)
 
 ## Changing the interface language
 
@@ -30,38 +36,13 @@ The interface language changes Architect's own controls, guidance, dialogs and r
 
 ## Creating a new protocol
 
-To build a protocol from scratch, click **Create a blank protocol**. A dialog appears asking you to give your protocol a name — a name is required before you can continue. Under **Protocol languages**, choose the languages in which participants can take the protocol. Architect suggests the language in which its own interface is shown. If you choose more than one, also choose the **Default language**. You can change the languages later (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol)). Click **Create Protocol**, and your new, empty protocol opens in the editor.
+To build a protocol from scratch, click **Create a new protocol** on the home screen, and then click **Start from scratch**. A dialog appears asking you to give your protocol a name — a name is required before you can continue. Under **Protocol languages**, choose the languages in which participants can take the protocol. Architect suggests the language in which its own interface is shown. If you choose more than one, also choose the **Default language**. You can change the languages later (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol)). Click **Create Protocol**, and your new, empty protocol opens in the editor.
 
 ![The new protocol dialog.](/assets/img/architect/new-protocol-dialog.png)
 
-## Opening an existing protocol
-
-If you already have a protocol saved as a `.netcanvas` file, click **Open a protocol file** and choose the file, or simply drag and drop a `.netcanvas` file anywhere on the home screen.
-
-Architect also opens protocols made for earlier schema versions, including those made in Architect Classic. When you open one, Architect asks how you want to open it:
-
-- **Keep editing as schema 8** opens the protocol, without upgrading it to schema 9, in the previous version of Architect, which is built in. A schema 7 protocol is migrated to schema 8 when you do this. Fresco and Interviewer run the protocol as schema 8.
-- **Upgrade to schema 9** lists the changes that the upgrade makes, then creates an upgraded copy and opens it. Your original protocol is not changed.
-
-See [Protocol Schema Information](/en/get-started/protocol-schema-information#migrating-a-protocol) for what each choice involves.
-
-## Your protocol library
-
-Architect keeps a **library** of your protocols, saved in this browser. The **Your protocols** tab of the home screen lists every protocol in the library, with the protocol that you edited most recently at the top. Each entry shows the protocol's name and description, when it was last edited, and its number of stages. Click a protocol to open it. The three-dots menu beside each protocol contains actions such as **See more info**, **Download**, and **Delete**.
-
-The text below the list explains where your protocols are stored. The **Clear all locally saved protocols** button removes every schema 9 protocol in the library at once.
-
-Schema 8 protocols that you keep editing are listed too, with a **Schema 8** badge. Their menu offers **Open in Architect 8** and **Upgrade to schema 9**. The **Clear all locally saved protocols** button does not remove them.
-
-![The home screen after protocols have been saved. The Your protocols tab is open and lists the saved protocols, each with a three-dots menu. Below the list are an explanation of where protocols are stored and the Clear all locally saved protocols button.](/assets/img/architect/library-tabs.png)
-
-Because this library lives in your browser rather than on a server, it is important to understand what that means for backing up and moving your work. See [Saving and backing up](/en/design-protocols/saving-and-backing-up).
-
 ### Starting from a template
 
-The **Sample Protocol** is a good starting point if this is your first time using Architect. It is an example that introduces the key features and techniques available in Network Canvas. To open a copy of it, click the **Sample Protocol** card and give your copy a name.
-
-The **Templates** tab contains research-grounded starter templates, each modeling a different study design. To find the templates that have a particular feature, choose the feature from the **Filter by feature** list. The cards of the other templates turn gray.
+A template is a ready-made protocol that you can adapt. Each one is grounded in research and models a different study design. To see the templates, click **Create a new protocol** on the home screen, and then click **Use a template**. To find the templates that have a particular feature, choose the feature from the **Filter by feature** list. The cards of the other templates turn gray.
 
 Click a template's card to preview it. The card becomes larger and shows a description of the template and an example question. In a wide window, it covers some of the other cards until you close it. To use the template, click **Use this template** and give your copy a name. The copy then opens ready to edit. To return to the cards without using the template, click **Close the preview** (the cross) or press Escape.
 
@@ -80,6 +61,33 @@ The following templates are available:
 | [**Colored Eco-Genetic Relationship Map (CEGRM)**](/en/design-protocols/tutorials/implementing-cegrm) | A family pedigree combined with support and family health communication networks            |
 
 Beyond these ready-made templates, the [Protocol Gallery](https://protocolgallery.networkcanvas.com) showcases complete, real-world study protocols shared by other researchers, which you can browse for inspiration.
+
+### Exploring the Sample Protocol
+
+The **Sample Protocol** is a good starting point if this is your first time using Architect. It is an example that introduces the key features and techniques available in Network Canvas. To open a copy of it, click **Open the Sample Protocol** on the home screen and give your copy a name.
+
+## Opening an existing protocol
+
+If you already have a protocol saved as a `.netcanvas` file, click **Open an existing protocol** on the home screen, click **Choose a file**, and choose the file. If you have no saved protocols, the window for choosing a file opens as soon as you click **Open an existing protocol**. You can also drag and drop a `.netcanvas` file anywhere on the home screen.
+
+Architect also opens protocols made for earlier schema versions, including those made in Architect Classic. When you open one, Architect asks how you want to open it:
+
+- **Keep editing as schema 8** opens the protocol, without upgrading it to schema 9, in the previous version of Architect, which is built in. A schema 7 protocol is migrated to schema 8 when you do this. Fresco and Interviewer run the protocol as schema 8.
+- **Upgrade to schema 9** lists the changes that the upgrade makes, then creates an upgraded copy and opens it. Your original protocol is not changed.
+
+See [Protocol Schema Information](/en/get-started/protocol-schema-information#migrating-a-protocol) for what each choice involves.
+
+## Your protocol library
+
+Architect keeps a **library** of your protocols, saved in this browser. To see it, click **Open an existing protocol** on the home screen. The **Open a protocol** page lists every protocol in the library, with the protocol that you edited most recently at the top. Each entry shows the protocol's name and description, when it was last edited, and its number of stages. Click a protocol to open it. The three-dots menu beside each protocol contains actions such as **See more info**, **Download**, and **Delete**.
+
+The text below the list explains where your protocols are stored. The **Clear all locally saved protocols** button removes every schema 9 protocol in the library at once.
+
+Schema 8 protocols that you keep editing are listed too, with a **Schema 8** badge. Their menu offers **Open in Architect 8** and **Upgrade to schema 9**. The **Clear all locally saved protocols** button does not remove them.
+
+![The Open a protocol page, which lists the saved protocols, each with a three-dots menu. Above the list are the Choose a file and Back buttons. Below the list are an explanation of where protocols are stored and the Clear all locally saved protocols button.](/assets/img/architect/library-tabs.png)
+
+Because this library lives in your browser rather than on a server, it is important to understand what that means for backing up and moving your work. See [Saving and backing up](/en/design-protocols/saving-and-backing-up).
 
 ## The protocol overview screen
 

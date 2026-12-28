@@ -267,6 +267,58 @@
     "defaultMessage": "These resources could not be read, so your protocol was not downloaded: {assetList}. Add the files again in Resources, then download it.",
     "description": "Body of the dialog shown when downloading the protocol is refused because some uploaded resources cannot be read. assetList is the list of those resources' names."
   },
+  "architect.home.cover.aCompleteExample": {
+    "defaultMessage": "A complete example to explore",
+    "description": "Second line on the button “Open the Sample Protocol” of the start screen."
+  },
+  "architect.home.cover.createANewProtocol": {
+    "defaultMessage": "Create a new protocol",
+    "description": "Main button of the start screen. It opens a page on which the researcher chooses to start from scratch or to use a template."
+  },
+  "architect.home.cover.designYourNetworkInterview": {
+    "defaultMessage": "Design your network interview",
+    "description": "Main heading of the start screen. A network interview is an interview about the people in a participant’s life and how they are connected."
+  },
+  "architect.home.cover.fromScratchOrATemplate": {
+    "defaultMessage": "From scratch or from a template",
+    "description": "Second line on the button “Create a new protocol” of the start screen."
+  },
+  "architect.home.cover.fromThisDeviceOrAFile": {
+    "defaultMessage": "From this device or from a file",
+    "description": "Second line on the button “Open an existing protocol” of the start screen. Saved protocols are kept on the device; a file is a protocol file (.netcanvas)."
+  },
+  "architect.home.cover.openAnExistingProtocol": {
+    "defaultMessage": "Open an existing protocol",
+    "description": "Button of the start screen. It opens a page with the saved protocols and a button to choose a protocol file."
+  },
+  "architect.home.cover.openTheSampleProtocol": {
+    "defaultMessage": "Open the Sample Protocol",
+    "description": "Button on the start screen that opens the Sample Protocol, a complete example."
+  },
+  "architect.home.cover.youCanAlsoDropAFile": {
+    "defaultMessage": "You can also drop a .netcanvas file anywhere on this page.",
+    "description": "Hint under the buttons of the start screen: a protocol file can also be dragged onto the page to open it. The file extension .netcanvas is not translated."
+  },
+  "architect.home.create.addYourOwnStages": {
+    "defaultMessage": "Begin with an empty protocol, and add each stage of the interview yourself.",
+    "description": "Description on the card “Start from scratch” of the start screen. A stage is one step of an interview."
+  },
+  "architect.home.create.changeWhatYouNeed": {
+    "defaultMessage": "Begin with a protocol for a common kind of study, and change it to suit yours.",
+    "description": "Description on the card “Use a template” of the start screen."
+  },
+  "architect.home.create.howDoYouWantToStart": {
+    "defaultMessage": "How do you want to start?",
+    "description": "Title of the page of the start screen on which the researcher chooses how to create a new protocol: from scratch or from a template."
+  },
+  "architect.home.create.startFromScratch": {
+    "defaultMessage": "Start from scratch",
+    "description": "Title of the large card that creates a new, empty protocol. The other card is “Use a template”."
+  },
+  "architect.home.create.useATemplate": {
+    "defaultMessage": "Use a template",
+    "description": "Title of the large card that opens the page with the protocol templates. The other card is “Start from scratch”."
+  },
   "architect.home.home.config.community": {
     "defaultMessage": "Community",
     "description": "Link in the top navigation bar of the start screen that opens the Network Canvas community forum in a new tab."
@@ -286,10 +338,6 @@
   "architect.home.library.rowMeta": {
     "defaultMessage": "Edited {updated}, {count, plural, one {# stage} other {# stages}}",
     "description": "Summary line under the name of a protocol on the start screen. updated is when the protocol was last edited, either relative to now (“2 hours ago”) or as a date; count is the number of its stages (interview screens)."
-  },
-  "architect.home.library.yourProtocols": {
-    "defaultMessage": "Your protocols",
-    "description": "Tab of the start screen that shows all the protocols that the researcher has saved on this device. The other tab is “Templates”."
   },
   "architect.home.libraryPanel.added": {
     "defaultMessage": "Added",
@@ -351,10 +399,6 @@
     "defaultMessage": "Edited",
     "description": "Row label in the protocol info dialog, followed by the date the protocol was last changed."
   },
-  "architect.home.libraryPanel.includesExamplesOfEveryStageType": {
-    "defaultMessage": "Includes examples of every stage type",
-    "description": "Description on the card of the Development Protocol on the start screen; shown only in development builds of the app."
-  },
   "architect.home.libraryPanel.nodeTypes": {
     "defaultMessage": "Node types",
     "description": "Row label in the protocol info dialog, followed by the number of node types in the protocol's codebook."
@@ -399,65 +443,37 @@
     "defaultMessage": "Your protocols are saved only on this device. They are never uploaded to a server.",
     "description": "First paragraph under the list of the researcher’s protocols on the start screen: protocols are kept only on this device and are never uploaded."
   },
+  "architect.home.openStep.chooseAFile": {
+    "defaultMessage": "Choose a file",
+    "description": "Button on the page of the start screen that lists the saved protocols. It opens the computer's file picker to choose a protocol file (.netcanvas)."
+  },
+  "architect.home.openStep.openAProtocol": {
+    "defaultMessage": "Open a protocol",
+    "description": "Title of the page of the start screen that lists the saved protocols. A button beside it opens a protocol file."
+  },
   "architect.home.protocolsPanel.architectCouldNotReadProtocols": {
     "defaultMessage": "Architect could not read the protocols that are saved on this device. Architect has not deleted or changed them.",
-    "description": "Error message in the tab “Your protocols” of the start screen, under the title “Your protocols could not be read”. The button “Try again” follows it."
+    "description": "Error message on the page “Open a protocol” of the start screen, under the title “Your protocols could not be read”. The button “Try again” follows it."
   },
   "architect.home.protocolsPanel.noProtocolsYet": {
     "defaultMessage": "You have no saved protocols yet",
-    "description": "Heading in the tab “Your protocols” of the start screen, shown in place of the list when the researcher has no saved protocols."
+    "description": "Heading on the page “Open a protocol” of the start screen, shown in place of the list when the researcher has no saved protocols."
   },
   "architect.home.protocolsPanel.onlyArchitect8ProtocolsAreListed": {
     "defaultMessage": "The list below contains only your Architect 8 protocols.",
-    "description": "Second paragraph of the error message in the tab “Your protocols” of the start screen, after “Architect could not read the protocols that are saved on this device.” It is shown when the protocols of the earlier version, Architect 8, could be read and are listed below the message."
+    "description": "Second paragraph of the error message on the page “Open a protocol” of the start screen, after “Architect could not read the protocols that are saved on this device.” It is shown when the protocols of the earlier version, Architect 8, could be read and are listed below the message."
   },
   "architect.home.protocolsPanel.protocolsAreBeingRead": {
     "defaultMessage": "Your protocols are being read.",
-    "description": "Sentence in the tab “Your protocols” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any."
+    "description": "Sentence on the page “Open a protocol” of the start screen, shown in place of the list while Architect is still reading the protocols that are saved on this device. It is not known yet whether there are any."
   },
   "architect.home.protocolsPanel.protocolsAreListedHere": {
     "defaultMessage": "Every protocol that you create or open is saved on this device and listed here.",
-    "description": "Sentence in the tab “Your protocols” of the start screen, under the heading “You have no saved protocols yet”."
+    "description": "Sentence on the page “Open a protocol” of the start screen, under the heading “You have no saved protocols yet”."
   },
   "architect.home.protocolsPanel.protocolsCouldNotBeRead": {
     "defaultMessage": "Your protocols could not be read",
-    "description": "Title of the error message in the tab “Your protocols” of the start screen, shown when Architect cannot read the protocols that are saved on this device."
-  },
-  "architect.home.startPanel.aCompleteExample": {
-    "defaultMessage": "A complete example that introduces the main features of Network Canvas.",
-    "description": "Description on the card of the Sample Protocol on the start screen."
-  },
-  "architect.home.startPanel.createABlankProtocol": {
-    "defaultMessage": "Create a blank protocol",
-    "description": "Button on the start screen that opens the dialog for creating a new, empty protocol."
-  },
-  "architect.home.startPanel.designYourNetworkInterview": {
-    "defaultMessage": "Design your network interview",
-    "description": "Main heading of the start screen for a researcher who has no saved protocols yet. A network interview is an interview about the people in a participant’s life and how they are connected."
-  },
-  "architect.home.startPanel.findProtocolsSharedByOthers": {
-    "defaultMessage": "Find protocols shared by other researchers in the <ExternalLink>Protocol Gallery</ExternalLink>.",
-    "description": "Note below the card of the Sample Protocol on the start screen. ExternalLink wraps the words Protocol Gallery, which link to the online gallery of protocols."
-  },
-  "architect.home.startPanel.openAProtocolFile": {
-    "defaultMessage": "Open a protocol file",
-    "description": "Button on the start screen that opens the computer's file picker to choose a protocol file (.netcanvas) to open."
-  },
-  "architect.home.startPanel.openAProtocolOrStart": {
-    "defaultMessage": "Open one of your protocols, or start a new one.",
-    "description": "Sentence under the main heading of the start screen for a researcher who has saved protocols. The protocols are listed beside it, and a button below it creates a blank protocol."
-  },
-  "architect.home.startPanel.startWithATemplate": {
-    "defaultMessage": "Start with a template or a blank protocol.",
-    "description": "Sentence under the main heading of the start screen for a researcher who has no saved protocols yet. The templates are cards beside it, and a button below it creates a blank protocol."
-  },
-  "architect.home.startPanel.welcomeBack": {
-    "defaultMessage": "Welcome back",
-    "description": "Main heading of the start screen for a researcher who has saved protocols on this device."
-  },
-  "architect.home.startPanel.youCanAlsoDropAFile": {
-    "defaultMessage": "You can also drop a .netcanvas file anywhere on this page.",
-    "description": "Hint under the buttons of the start screen: a protocol file can also be dragged onto the page to open it. The file extension .netcanvas is not translated."
+    "description": "Title of the error message on the page “Open a protocol” of the start screen, shown when Architect cannot read the protocols that are saved on this device."
   },
   "architect.home.templates.allFeatures": {
     "defaultMessage": "All features",
@@ -575,13 +591,13 @@
     "defaultMessage": "Map the important people in a migrant’s life, both nearby and abroad.",
     "description": "Summary on the card of the template “Transnational Networks” on the start screen, shown under that name. It tells the researcher what an interview built from the template does."
   },
-  "architect.home.templates.title": {
-    "defaultMessage": "Templates",
-    "description": "Tab of the start screen that shows the protocol templates that a researcher can start from. The other tab is “Your protocols”."
-  },
   "architect.home.templates.useThisTemplate": {
     "defaultMessage": "Use this template",
     "description": "Button on an opened template on the start screen. It asks for a name, and then makes a new protocol from the template."
+  },
+  "architect.home.templatesStep.chooseATemplate": {
+    "defaultMessage": "Choose a template",
+    "description": "Title of the page of the start screen that shows the protocol templates that a researcher can start from."
   },
   "architect.hooks.useJsonPreview.protocolJSON": {
     "defaultMessage": "Protocol JSON",

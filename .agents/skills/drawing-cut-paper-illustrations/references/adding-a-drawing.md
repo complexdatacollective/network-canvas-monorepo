@@ -7,6 +7,7 @@ Read this file when you have an image, a focal point and a list of levels.
 - [Adding a drawing to a card](#adding-a-drawing-to-a-card)
 - [Looking at a drawing](#looking-at-a-drawing)
 - [A complete example](#a-complete-example)
+- [Drawing for a page or a large card](#drawing-for-a-page-or-a-large-card)
 - [Using the style outside the cards](#using-the-style-outside-the-cards)
 
 ## Adding a drawing to a card
@@ -64,7 +65,10 @@ const [id, out] = process.argv.slice(2);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await page.goto('http://localhost:5310/');
-const card = page.locator(`[data-template="${id}"]`);
+await page.getByRole('button', { name: /^Create a new protocol/ }).click();
+await page.getByRole('button', { name: /^Use a template/ }).click();
+// Only a card in the list. The page before has three of the drawings too.
+const card = page.locator(`li[data-template="${id}"]`);
 await card.waitFor();
 await page.waitForTimeout(2000); // the entrances
 await page.screenshot({ path: `${out}-wall.png` });
@@ -91,8 +95,9 @@ await card.screenshot({ path: `${out}-dimmed.png` });
 await browser.close();
 ```
 
-Run it again with a viewport of 1920 by 1080, and with the language of the
-application set to Arabic.
+Run it again with a viewport of 1920 by 1080. For Arabic, choose the language in the
+navigation bar and follow the same two buttons by their position, because their
+names are then translated.
 
 ## A complete example
 
@@ -165,11 +170,22 @@ export default SharedMealNetworks;
 Its placement is
 `{ max: 80, outline: [[0.38, 0.53], [0.56, 0.45], [0.71, 0.27]], beside: 0.72, mirrors: true }`.
 
+## Drawing for a page or a large card
+
+The utility `paper-scene` in `cut-paper.css` gives an element the variables that a
+template card has: the colours, `--art-height` and `--shadow-strength`. Its default
+colours are those of the compasses. Set other ones on the element itself, as the
+card "Start from scratch" does. Put the drawing in an element with `paper-art`
+inside it, and pass the outer element to `useCardParallax`. `Cover.tsx` is the
+example for a page and `CreateStep.tsx` the one for a large card. Neither uses
+`templateDetails.ts` or `artworkFit.ts`, so check yourself that the drawing stays
+clear of the text in wide, low and portrait windows, and in Arabic.
+
 ## Using the style outside the cards
 
-`PaperLevel` needs the variables and the hook of the cards. For an empty state, a
-web page or an image, draw a plain SVG instead. Define each piece once, and use it
-twice: as its shadow and as itself.
+`PaperLevel` needs the variables and the hook of a card or of `paper-scene`. For an
+empty state, a web page or an image, draw a plain SVG instead. Define each piece
+once, and use it twice: as its shadow and as itself.
 
 ```html
 <svg viewBox="0 0 600 510" aria-hidden="true">
