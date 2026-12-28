@@ -5,7 +5,7 @@ import {
   useSpring,
   useTransform,
 } from 'motion/react';
-import { type PointerEvent, type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect } from 'react';
 
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
@@ -33,9 +33,12 @@ type CardParallax = {
       '--px' | '--py' | '--nx' | '--ny' | '--up',
       MotionValue<number> | MotionValue<string>
     >;
-  onPointerMove: (
-    event: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType'>,
-  ) => void;
+  /** For an event of React, or one of the window. */
+  onPointerMove: (event: {
+    clientX: number;
+    clientY: number;
+    pointerType: string;
+  }) => void;
   onPointerLeave: () => void;
   /** Call when the card gains keyboard focus, and with false when it loses it. */
   onFocusVisible: (focused: boolean) => void;
