@@ -130,11 +130,11 @@ test('each page takes the focus, and Back gives it to the button that opened the
   await expect(title(page, 'How do you want to start?')).toBeFocused();
   // One page at a time: the one before it is gone.
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(new StartScreen(page).choices).toHaveText([
-    'Back',
-    /^Start from scratch/,
-    /^Use a template/,
-  ]);
+  const { choices } = new StartScreen(page);
+  await expect(choices).toHaveCount(3);
+  await expect(choices.nth(0)).toHaveAccessibleName('Back');
+  await expect(choices.nth(1)).toHaveText(/^Start from scratch/);
+  await expect(choices.nth(2)).toHaveText(/^Use a template/);
   await choice(page, 'Use a template').click();
   await expect(title(page, 'Choose a template')).toBeFocused();
 
@@ -187,27 +187,28 @@ test('the second half of a double click does nothing on the page that the first 
   architectPage: page,
   seed,
 }) => {
-  const { protocol } = loadAllInterfacesFixture();
-  for (const name of ['Study 1', 'Study 2', 'Study 3', 'Study 4', 'Study 5']) {
-    await seed(protocol, { id: name, name });
-  }
+  await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
   await page.goto('/');
+  let pickers = 0;
+  page.on('filechooser', () => {
+    pickers += 1;
+  });
   const tile = await boxOf(choice(page, 'Open an existing protocol'));
   const at = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
   await page.mouse.click(at.x, at.y);
   await expect(title(page, 'Open a protocol')).toBeFocused();
-  // A protocol is under the cursor now.
-  const row = page.getByRole('gridcell', { name: /Study/ }).filter({
-    has: page.locator(':hover'),
-  });
-  await expect(row).toHaveCount(1);
+  // The card that opens the file picker is under the cursor now.
+  await expect(
+    choice(page, 'Choose a file').and(page.locator(':hover')),
+  ).toHaveCount(1);
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
-  // The same click works when it is the first of its own.
-  await expect(page).toHaveURL(/\/$/);
   await expect(title(page, 'Open a protocol')).toBeVisible();
+  // The same click works when it is the first of its own, and only that one
+  // has opened the picker.
   await page.mouse.click(at.x, at.y);
-  await expect(page).toHaveURL(/\/protocol$/);
+  await expect.poll(() => pickers).toBeGreaterThan(0);
+  expect(pickers).toBe(1);
 });
 
 test('with nothing saved, opening an existing protocol goes straight to the file picker', async ({
@@ -239,7 +240,7 @@ test('lists every saved protocol, and opens another from a file', async ({
   await choice(page, 'Open an existing protocol').click();
 
   const rows = page
-    .getByRole('grid', { name: 'Open a protocol' })
+    .getByRole('grid', { name: 'Your protocols' })
     .getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
   for (const name of names) {
@@ -258,7 +259,7 @@ test('lists every saved protocol, and opens another from a file', async ({
 
   const [picker] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: 'Choose a file' }).click(),
+    choice(page, 'Choose a file').click(),
   ]);
   await picker.setFiles(await protocolFile());
   await expectFileOpened(page);
@@ -344,8 +345,11 @@ const boxOf = async (locator: Locator) => {
   return box;
 };
 
-/** The most that the artwork slides with the cursor (`useCardParallax`). */
-const MOST_SLIDE = 14;
+/**
+ * The most that the compasses slide with the cursor: the 56 pixels of `Cover`
+ * for the nearest level, times the 0.72 of the leg with the needle.
+ */
+const MOST_SLIDE = 56 * 0.72;
 
 for (const locale of ['en', 'ar']) {
   test.describe(`the first page in the language ${locale}`, () => {
@@ -421,12 +425,12 @@ for (const locale of ['en', 'ar']) {
         ).toEqual([]);
 
         // The compasses stay clear of the words, also when the cursor moves
-        // them. They are the last two of the nine levels of the drawing, each
+        // them. They are the last two of the eight levels of the drawing, each
         // of which is drawn twice: as its shadows and as its pieces.
         const compasses = await current
           .locator('svg[viewBox="0 0 600 510"]')
           .evaluateAll((drawings) => {
-            if (drawings.length !== 18) {
+            if (drawings.length !== 16) {
               throw new Error(`The drawing has ${drawings.length} parts`);
             }
             return drawings.slice(-4).flatMap((drawing) =>
@@ -572,7 +576,7 @@ for (const [width, height, language] of [
 ] as const) {
   test.describe(`a window of ${width} by ${height} in the language ${language}`, () => {
     test.use({ locale: language });
-    test('has Back at the end of the line of the title on every page', async ({
+    test('has Back at the start of the line of the title on every page', async ({
       architectPage: page,
       seed,
     }) => {
@@ -591,11 +595,11 @@ for (const [width, height, language] of [
           heading.y + heading.height / 2,
           0,
         );
-        const [end, barEnd] =
+        const [edge, barEdge] =
           language === 'ar'
-            ? [button.x, bar.x]
-            : [button.x + button.width, bar.x + bar.width];
-        expect(end).toBeCloseTo(barEnd, 0);
+            ? [button.x + button.width, bar.x + bar.width]
+            : [button.x, bar.x];
+        expect(edge).toBeCloseTo(barEdge, 0);
         expect(await brokenWords(start.title)).toEqual([]);
       };
       await start.openProtocols();
@@ -651,8 +655,10 @@ for (const [width, height] of [
       ] as const;
     });
     for (const top of drawings) expect(top).toBeGreaterThanOrEqual(text);
-    // They give way only on a low card.
-    expect(drawings).toHaveLength((await boxOf(card)).height < 208 ? 0 : 3);
+    // They give way only on a low card, and sooner on one that is narrow too.
+    const box = await boxOf(card);
+    const isLow = box.height < (box.width < 544 ? 288 : 160);
+    expect(drawings).toHaveLength(isLow ? 0 : 3);
   });
 }
 
@@ -681,7 +687,7 @@ test.describe('on a phone', () => {
         const inner: string[] = [];
         for (
           let box = list.parentElement;
-          box && !box.parentElement?.matches('main');
+          box && !box.parentElement?.parentElement?.matches('main');
           box = box.parentElement
         ) {
           if (box.scrollHeight > box.clientHeight + 1) {
@@ -993,7 +999,11 @@ test('the content of every page is as wide as the navigation bar', async ({
   // The first page only begins there, because the drawing is beside it.
   expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);
   await start.openCreate();
-  expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);
+  expect((await boxOf(back(page))).x).toBeCloseTo(bar.x, 0);
+  expect((await boxOf(choice(page, 'Start from scratch'))).x).toBeCloseTo(
+    bar.x,
+    0,
+  );
   const useATemplate = await boxOf(choice(page, 'Use a template'));
   expect(useATemplate.x + useATemplate.width).toBeCloseTo(end, 0);
   await choice(page, 'Use a template').click();
@@ -1200,9 +1210,7 @@ for (const width of [1440, 1000]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await new StartScreen(page).openProtocols();
-    await expectWholeShadow(
-      page.getByRole('grid', { name: 'Open a protocol' }),
-    );
+    await expectWholeShadow(page.getByRole('grid', { name: 'Your protocols' }));
   });
 }
 
@@ -1270,7 +1278,7 @@ test('the button of a row that is partly out of view opens its menu, not the pro
   await new StartScreen(page).openProtocols();
 
   const rows = page
-    .getByRole('grid', { name: 'Open a protocol' })
+    .getByRole('grid', { name: 'Your protocols' })
     .getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
   // The first row that the bottom of the scrolled area cuts off.

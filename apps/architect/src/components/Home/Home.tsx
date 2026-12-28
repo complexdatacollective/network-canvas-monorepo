@@ -425,7 +425,7 @@ const Home = () => {
             button that opens a protocol depends on it. */}
         <main className="absolute inset-0 overflow-hidden">
           {isLoaded && (
-            <AnimatePresence initial={false} custom={turn}>
+            <AnimatePresence custom={turn}>
               {page === 'cover' && (
                 <StartPage key="cover" turn={turn}>
                   <Cover
@@ -444,6 +444,7 @@ const Home = () => {
               {page === 'create' && (
                 <StartPage key="create" turn={turn}>
                   <CreateStep
+                    templateCount={BUNDLED_TEMPLATES.length}
                     cameBackFrom={cameBackFrom}
                     onBack={goBack}
                     onScratch={() => setShowNewDialog(true)}

@@ -35,6 +35,7 @@ import { cx } from '~/utils/cva';
 import { reportError } from '~/utils/reportError';
 
 import { captureFocus, type ResolveFocus, useLeaving } from '../useLeaving';
+import ProtocolMark from './ProtocolMark';
 
 const messages = defineMessages({
   open: {
@@ -81,6 +82,8 @@ export type ProtocolRowFields = {
   onShowInfo?: (resolveFocus: ResolveFocus) => void;
 };
 type ProtocolRowProps = ProtocolRowFields & {
+  /** What the mark of the protocol is made from. */
+  id: string;
   itemProps: ItemProps;
   /** Whether a line separates the row from the one above it. */
   divided?: boolean;
@@ -88,6 +91,7 @@ type ProtocolRowProps = ProtocolRowFields & {
 
 /** One saved protocol: opens on a click or Enter, with its actions in a menu. */
 const ProtocolRow = ({
+  id,
   itemProps,
   name,
   description,
@@ -180,12 +184,13 @@ const ProtocolRow = ({
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       className={cx(
-        'focusable short:py-1.5 flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-2.5 text-start hover:bg-current/8 data-focused:bg-current/8',
+        'focusable short:py-1.5 flex w-full cursor-pointer items-center gap-4 rounded-2xl px-2 py-3 text-start hover:bg-current/8 data-focused:bg-current/8',
         divided &&
           'relative before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-current/15',
       )}
     >
-      <div className="w-full min-w-0 flex-1 gap-2">
+      <ProtocolMark id={id} />
+      <div className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
         {/* Already height-bounded by `line-clamp-2`. A name and description
             are written by a researcher in a language of their own, so each
             takes its base direction from its own text (`dir="auto"`): without
@@ -199,7 +204,7 @@ const ProtocolRow = ({
           render={<span />}
           title={name}
           dir="auto"
-          className="text-match-parent line-clamp-2 wrap-anywhere"
+          className="text-match-parent line-clamp-2 text-lg wrap-anywhere"
           margin="none"
         >
           {name}
@@ -227,7 +232,7 @@ const ProtocolRow = ({
         {description && (
           <span
             dir="auto"
-            className="text-match-parent line-clamp-2 text-sm text-current/70"
+            className="text-match-parent line-clamp-1 text-sm wrap-anywhere text-current/70"
           >
             {description}
           </span>

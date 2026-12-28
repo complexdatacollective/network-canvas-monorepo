@@ -303,9 +303,9 @@
     "defaultMessage": "Begin with an empty protocol, and add each stage of the interview yourself.",
     "description": "Description on the card “Start from scratch” of the start screen. A stage is one step of an interview."
   },
-  "architect.home.create.changeWhatYouNeed": {
-    "defaultMessage": "Begin with a protocol for a common kind of study, and change it to suit yours.",
-    "description": "Description on the card “Use a template” of the start screen."
+  "architect.home.create.chooseFromTemplates": {
+    "defaultMessage": "{count, plural, one {Begin with a ready-made protocol for a common kind of study, and change it to suit yours.} other {Choose from # ready-made protocols for common kinds of study, and change one to suit yours.}}",
+    "description": "Description on the card “Use a template” of the start screen. count is the number of templates."
   },
   "architect.home.create.howDoYouWantToStart": {
     "defaultMessage": "How do you want to start?",
@@ -445,11 +445,19 @@
   },
   "architect.home.openStep.chooseAFile": {
     "defaultMessage": "Choose a file",
-    "description": "Button on the page of the start screen that lists the saved protocols. It opens the computer's file picker to choose a protocol file (.netcanvas)."
+    "description": "Title of the large card on the page “Open a protocol” of the start screen. The card opens the computer's file picker to choose a protocol file (.netcanvas)."
+  },
+  "architect.home.openStep.openANetcanvasFile": {
+    "defaultMessage": "Open a .netcanvas file from this device, or drop one anywhere on this page.",
+    "description": "Description on the card “Choose a file” of the start screen. The file extension .netcanvas is not translated."
   },
   "architect.home.openStep.openAProtocol": {
     "defaultMessage": "Open a protocol",
-    "description": "Title of the page of the start screen that lists the saved protocols. A button beside it opens a protocol file."
+    "description": "Title of the page of the start screen that lists the saved protocols, beside a card that opens a protocol file."
+  },
+  "architect.home.openStep.yourProtocols": {
+    "defaultMessage": "Your protocols",
+    "description": "Heading above the list of the protocols that are saved on this device, on the page “Open a protocol” of the start screen."
   },
   "architect.home.protocolsPanel.architectCouldNotReadProtocols": {
     "defaultMessage": "Architect could not read the protocols that are saved on this device. Architect has not deleted or changed them.",

@@ -464,21 +464,23 @@
 }
 
 /* The shadow of a level moves less than the level, and lies further away from
-   it when the levels are raised. */
+   it when the levels are raised. Behind the ground (--z below 0) it moves with
+   the level, or it would come out on the side that the light comes from. */
 @utility paper-level-shadow {
+  --shadow-z: calc(max(var(--z), 0) * 0.52 + min(var(--z), 0));
   opacity: var(--shadow-strength);
   fill: var(--paper-shade);
   --cut-rim: var(--paper-shade);
   transform: translate(
     calc(
       (
-          var(--px) * var(--z) * 0.52px + (1px + var(--lift) * 0.65px) *
+          var(--px) * var(--shadow-z) * 1px + (1px + var(--lift) * 0.65px) *
             (1 + var(--up) * 0.7)
         ) *
         var(--mirror)
     ),
     calc(
-      var(--py) * var(--z) * 0.52px + (2px + var(--lift) * 1.05px) *
+      var(--py) * var(--shadow-z) * 1px + (2px + var(--lift) * 1.05px) *
         (1 + var(--up) * 0.7)
     )
   );
@@ -501,6 +503,9 @@
     animation-play-state: paused;
   }
 
+  &[data-from='above'] {
+    animation-name: paper-from-above;
+  }
   &[data-from='left'] {
     animation-name: paper-from-left;
   }
@@ -525,8 +530,60 @@
   &[data-from='nowhere'] {
     animation-name: paper-appear-last;
   }
+
+  /* The pieces of the first page come after the last page has left, and leave
+     the way they came. An animation starts again only under another name. */
+  [data-flies] & {
+    animation-delay: calc(0.24s + var(--enter-delay));
+  }
+  [data-leaving] [data-flies] & {
+    animation: 0.3s cubic-bezier(0.5, 0, 0.9, 0.5)
+      calc(var(--enter-delay) * 0.3) both;
+    &[data-from='above'] {
+      animation-name: paper-to-above;
+    }
+    &[data-from='left'] {
+      animation-name: paper-to-left;
+    }
+    &[data-from='right'] {
+      animation-name: paper-to-right;
+    }
+    &[data-from='below'] {
+      animation-name: paper-to-below;
+    }
+    &[data-from='nowhere'] {
+      animation: none;
+      opacity: 0;
+    }
+  }
 }
 
+@keyframes paper-to-above {
+  to {
+    transform: translate(30px, -620px) rotate(9deg);
+  }
+}
+@keyframes paper-to-left {
+  to {
+    transform: translate(-520px, 60px) rotate(-16deg);
+  }
+}
+@keyframes paper-to-right {
+  to {
+    transform: translate(520px, 60px) rotate(14deg);
+  }
+}
+@keyframes paper-to-below {
+  to {
+    transform: translateY(640px) rotate(10deg);
+  }
+}
+
+@keyframes paper-from-above {
+  from {
+    transform: translate(30px, -620px) rotate(9deg);
+  }
+}
 @keyframes paper-from-left {
   from {
     transform: translate(-520px, 60px) rotate(-16deg);
@@ -568,7 +625,7 @@
    cards, whose colours and levels work as those of a template's card do. On the
    first page the headline and the tiles take the first 52cqw of a landscape
    window, so --art-height also keeps the pencil of the compasses, which reaches
-   0.77 of that height from the end, clear of them. Where the first page is
+   0.77 of that height from the end, clear of them when the cursor moves it. Where the first page is
    stacked the drawing lies below them. */
 @utility paper-scene {
   --px: 0;
@@ -577,7 +634,7 @@
   --ny: 0px;
   --up: 0;
   --shadow-strength: 0.2;
-  --art-height: min(91cqh, 62cqw - 48px);
+  --art-height: min(91cqh, 62cqw - 58px);
   @variant stacked-cover {
     --art-height: min(58cqh, 84cqw, 115cqh - 640px);
     /* Arabic lines are further apart, so the words above are higher. */

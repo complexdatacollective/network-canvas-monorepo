@@ -564,7 +564,7 @@ describe('<Home /> double click', () => {
 });
 
 describe('<Home /> saved protocols', () => {
-  const list = () => screen.findByRole('grid', { name: OPEN });
+  const list = () => screen.findByRole('grid', { name: 'Your protocols' });
   const goToOpen = async () => {
     await press('Open an existing protocol');
     return await page(OPEN);

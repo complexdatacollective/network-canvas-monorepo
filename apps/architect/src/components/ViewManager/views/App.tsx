@@ -6,10 +6,10 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
-import BackgroundLights from '~/components/BackgroundLights';
 import InstallBanner from '~/components/InstallBanner';
 import { JsonPreviewOverlay } from '~/components/JsonPreviewOverlay';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
+import PaperBackground from '~/components/PaperBackground';
 import ProtocolGuardedRouter from '~/components/ProtocolGuardedRouter';
 import ProtocolLockBanner from '~/components/ProtocolLockBanner';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -174,14 +174,9 @@ const AppContents = () => {
     if (location === '/') resetRunOnce();
   }, [location]);
 
-  const lightsIntensity = location.startsWith('/protocol/stage/')
-    ? 'dim'
-    : 'medium';
-
   return (
     <>
-      {/* The start screen has a plain background. */}
-      {location !== '/' && <BackgroundLights intensity={lightsIntensity} />}
+      <PaperBackground />
       <FileLaunchFailureReporter />
       <AutosaveFailureReporter />
       <StartupProtocolFailureReporter />

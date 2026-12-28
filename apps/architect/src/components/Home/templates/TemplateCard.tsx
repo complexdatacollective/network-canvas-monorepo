@@ -103,6 +103,12 @@ const TemplateCard = ({
       scale: 1,
       transition: reduced(springs.settle, reduceMotion),
     },
+    exit: {
+      opacity: 0,
+      y: 16,
+      scale: 0.96,
+      transition: reduced(exitTween, reduceMotion),
+    },
   };
 
   return (

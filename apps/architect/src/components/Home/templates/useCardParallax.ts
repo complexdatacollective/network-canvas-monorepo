@@ -10,8 +10,8 @@ import { type PointerEvent, type RefObject, useEffect } from 'react';
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
-/** The most that the nearest level of the artwork slides, in pixels. */
-const SLIDE = 14;
+/** The most that the nearest level of a card's artwork slides, in pixels. */
+const CARD_SLIDE = 14;
 
 /** The pose of a card that has keyboard focus. */
 const FOCUS_POSE = { x: -0.5, y: -0.6, up: 0.8 };
@@ -33,7 +33,9 @@ type CardParallax = {
       '--px' | '--py' | '--nx' | '--ny' | '--up',
       MotionValue<number> | MotionValue<string>
     >;
-  onPointerMove: (event: PointerEvent<HTMLElement>) => void;
+  onPointerMove: (
+    event: Pick<PointerEvent, 'clientX' | 'clientY' | 'pointerType'>,
+  ) => void;
   onPointerLeave: () => void;
   /** Call when the card gains keyboard focus, and with false when it loses it. */
   onFocusVisible: (focused: boolean) => void;
@@ -49,6 +51,8 @@ export const useCardParallax = (
   card: RefObject<HTMLElement | null>,
   /** The sheet of paper, over which the cursor moves. */
   paper: RefObject<HTMLElement | null>,
+  /** The most that the nearest level slides, in pixels. */
+  slide = CARD_SLIDE,
 ): CardParallax => {
   const reduceMotion = usePrefersReducedMotion();
 
@@ -59,8 +63,8 @@ export const useCardParallax = (
   const y = useSpring(targetY, springs.snap);
   const up = useSpring(targetUp, springs.snap);
 
-  const px = useTransform(() => x.get() * SLIDE);
-  const py = useTransform(() => y.get() * SLIDE * 0.85);
+  const px = useTransform(() => x.get() * slide);
+  const py = useTransform(() => y.get() * slide * 0.85);
   const nx = useTransform(() => toDevicePixels(px.get()));
   const ny = useTransform(() => toDevicePixels(py.get()));
 

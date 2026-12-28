@@ -12,7 +12,7 @@ import {
 // subject. Mirrors the interview suite's VISUAL_STYLES.
 const VISUAL_STYLES = `
   /* BackgroundLights are decorative app chrome, not part of these assertions. */
-  [data-testid="background-lights"] { visibility: hidden !important; }
+  [data-testid="paper-background"] { visibility: hidden !important; }
   *:focus-visible, *:has(:focus-visible) { outline: none !important; }
   *:focus-visible { box-shadow: none !important; }
 `;

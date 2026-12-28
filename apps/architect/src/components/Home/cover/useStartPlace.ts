@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { navigate, useHistoryState } from 'wouter/use-browser-location';
 
-import type { Page, Turn } from './StartPage';
+import type { Turn } from '../startTurn';
+import type { Page } from './StartPage';
 
 /** The page that each page is laid on, which is where its Back button leads. */
 const BELOW: Record<Page, Page | null> = {

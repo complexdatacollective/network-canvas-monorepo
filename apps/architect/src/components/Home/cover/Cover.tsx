@@ -1,6 +1,6 @@
 import { FilePlus, FolderOpen, Shapes } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -87,33 +87,51 @@ const Cover = ({
   const { style, onPointerMove, onPointerLeave } = useCardParallax(
     scene,
     scene,
+    56,
   );
-  const { group, rise } = useStartScreenMotion();
+  const { group, slide, around } = useStartScreenMotion();
+
+  // The drawing follows the cursor over the whole window, also where it is over
+  // the header or the toolbar, which lie in front of the page.
+  const follow = useRef({ onPointerMove, onPointerLeave });
+  useEffect(() => {
+    follow.current = { onPointerMove, onPointerLeave };
+  });
+  useEffect(() => {
+    const move = (event: PointerEvent) => follow.current.onPointerMove(event);
+    const leave = () => follow.current.onPointerLeave();
+    window.addEventListener('pointermove', move);
+    document.documentElement.addEventListener('pointerleave', leave);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      document.documentElement.removeEventListener('pointerleave', leave);
+    };
+  }, []);
 
   return (
     <motion.div
       ref={scene}
       style={style}
-      onPointerMove={onPointerMove}
-      onPointerLeave={onPointerLeave}
+      variants={group()}
       className="paper-scene absolute inset-0"
     >
-      <div aria-hidden className="paper-squares absolute inset-0" />
-      <div
+      <motion.div
         aria-hidden
+        // Its pieces fly in and out by themselves (`paper-enter`). This only
+        // keeps the page until they have left.
+        variants={around}
+        data-flies
         data-direction-exempt
         data-mirrors
         // The drawing continues beyond the page, which would scroll without this.
         className="paper-art pointer-events-none absolute inset-0 overflow-hidden"
       >
         <Compasses />
-      </div>
+      </motion.div>
 
       <motion.div
         variants={group()}
-        initial="hidden"
-        animate="visible"
-        className="stacked-cover:justify-start stacked-cover:pt-36 absolute inset-0 flex scroll-pt-27 scroll-pb-20 flex-col justify-center-safe overflow-y-auto pt-27 pb-20"
+        className="stacked-cover:justify-start stacked-cover:pt-36 absolute inset-0 flex scroll-pt-27 scroll-pb-20 flex-col justify-center-safe overflow-y-auto mask-[linear-gradient(to_bottom,transparent_4.5rem,black_6.5rem)] pt-27 pb-20"
       >
         <div className={MEASURE}>
           <div
@@ -122,7 +140,7 @@ const Cover = ({
               'stacked-cover:w-auto',
             )}
           >
-            <motion.div variants={rise()}>
+            <motion.div variants={slide()}>
               <Heading
                 level="h1"
                 margin="none"
@@ -134,7 +152,7 @@ const Cover = ({
               </Heading>
             </motion.div>
             <motion.div
-              variants={rise()}
+              variants={group()}
               className="grid grid-cols-3 gap-[clamp(0.6rem,1cqw,1.1rem)] @max-[22rem]:grid-cols-1"
             >
               <ChoiceTile
@@ -161,7 +179,7 @@ const Cover = ({
                 onClick={onOpenSample}
               />
             </motion.div>
-            <motion.div variants={rise()}>
+            <motion.div variants={slide()}>
               <Paragraph intent="smallText" emphasis="muted" margin="none">
                 {intl.formatMessage(messages.youCanAlsoDropAFile)}
               </Paragraph>

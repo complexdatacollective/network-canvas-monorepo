@@ -4,14 +4,12 @@ import { useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { BundledTemplate } from '~/templates';
-import { cx } from '~/utils/cva';
 
 import type { TemplateFeature } from '../templates/templateFeatures';
 import TemplateFilter from '../templates/TemplateFilter';
 import TemplateWall from '../templates/TemplateWall';
 import { useStartScreenMotion } from '../useStartScreenMotion';
-import { MEASURE } from './StartPage';
-import StepHeader from './StepHeader';
+import Step from './Step';
 
 const messages = defineMessages({
   chooseATemplate: {
@@ -38,26 +36,20 @@ const TemplatesStep = ({
   const { group } = useStartScreenMotion();
   const [feature, setFeature] = useState<TemplateFeature | null>(null);
   return (
-    <div
-      className={cx(
-        MEASURE,
-        'tablet-landscape:min-h-116 flex h-full min-h-160 flex-col gap-[2.2cqh] pt-30 pb-25',
-      )}
-    >
-      <StepHeader
-        title={intl.formatMessage(messages.chooseATemplate)}
-        onBack={onBack}
-      >
+    <Step
+      title={intl.formatMessage(messages.chooseATemplate)}
+      onBack={onBack}
+      controls={
         <TemplateFilter
           templates={templates}
           feature={feature}
           onFeatureChange={setFeature}
         />
-      </StepHeader>
+      }
+      className="tablet-landscape:min-h-116 h-full min-h-160 gap-[2.6cqh]"
+    >
       <motion.div
-        variants={group(0.2)}
-        initial="hidden"
-        animate="visible"
+        variants={group()}
         // The padding leaves room for the shadow of an open card.
         className="max-laptop:-mx-4 max-laptop:overflow-y-auto max-laptop:px-4 max-laptop:pb-12 flex min-h-0 flex-1 flex-col"
       >
@@ -67,7 +59,7 @@ const TemplatesStep = ({
           onUseTemplate={onUseTemplate}
         />
       </motion.div>
-    </div>
+    </Step>
   );
 };
 

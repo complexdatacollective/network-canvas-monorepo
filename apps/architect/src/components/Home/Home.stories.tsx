@@ -111,7 +111,10 @@ export const Cover: Story = {
       /^Open an existing protocol/,
       /^Open the Sample Protocol/,
     ]) {
-      await expect(canvas.getByRole('button', { name })).toBeVisible();
+      // It arrives after the page does.
+      await waitFor(() =>
+        expect(canvas.getByRole('button', { name })).toBeVisible(),
+      );
     }
   },
 };
@@ -132,6 +135,12 @@ export const Create: Story = {
     await expect(
       canvas.getByRole('heading', { name: 'How do you want to start?' }),
     ).toHaveFocus();
+    // The last part of the page to arrive.
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: /^Use a template/ }),
+      ).toHaveStyle({ opacity: '1', transform: 'none' }),
+    );
   },
 };
 
@@ -182,7 +191,7 @@ export const SavedProtocols: Story = {
   },
   play: async ({ canvas }) => {
     await goToSavedProtocols(canvas);
-    const list = canvas.getByRole('grid', { name: 'Open a protocol' });
+    const list = canvas.getByRole('grid', { name: 'Your protocols' });
     await expect(within(list).getAllByRole('gridcell')).toHaveLength(
       PROTOCOL_NAMES.length,
     );

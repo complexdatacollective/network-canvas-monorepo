@@ -5,6 +5,7 @@ import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '~/utils/cva';
 
+import { useStartScreenMotion } from '../useStartScreenMotion';
 import { useFocusOnArrival } from './useFocusOnArrival';
 
 type ChoiceTileProps = {
@@ -29,10 +30,12 @@ const ChoiceTile = ({
 }: ChoiceTileProps) => {
   const reduceMotion = usePrefersReducedMotion();
   const tile = useFocusOnArrival<HTMLButtonElement>(takesFocus);
+  const { slide } = useStartScreenMotion();
   return (
     <motion.button
       ref={tile}
       type="button"
+      variants={slide(3)}
       onClick={onClick}
       whileHover={reduceMotion ? undefined : { y: -4 }}
       whileTap={reduceMotion ? undefined : { y: 0 }}

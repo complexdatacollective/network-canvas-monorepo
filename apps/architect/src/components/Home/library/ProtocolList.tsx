@@ -13,6 +13,7 @@ const getKey = (item: ListItem) => item.id;
 const getTextValue = (item: ListItem) => item.textValue;
 const renderRow = (item: ListItem, itemProps: ItemProps) => (
   <ProtocolRow
+    id={item.id}
     itemProps={itemProps}
     name={item.name}
     description={item.description}

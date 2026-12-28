@@ -157,7 +157,15 @@ export const Clipped = ({
 
 type EnterProps = {
   /** Where the pieces come from when the start screen opens. */
-  from: 'left' | 'right' | 'below' | 'horizon' | 'centre' | 'fold' | 'nowhere';
+  from:
+    | 'above'
+    | 'left'
+    | 'right'
+    | 'below'
+    | 'horizon'
+    | 'centre'
+    | 'fold'
+    | 'nowhere';
   /** In seconds, after the entrance of the card itself. */
   delay?: number;
   children: ReactNode;

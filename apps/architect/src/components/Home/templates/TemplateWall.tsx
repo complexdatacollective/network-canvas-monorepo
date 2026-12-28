@@ -122,8 +122,8 @@ type TemplateWallProps = {
  * and the cards that it covers leave until it is closed. In a smaller window it
  * has a row of its own.
  *
- * The wall enters with a Motion element around it that uses the labels `hidden`
- * and `visible`. Without one it is there at once.
+ * The wall enters and leaves with a Motion element around it that uses the labels
+ * `hidden`, `visible` and `exit`. Without one it is there at once.
  */
 const TemplateWall = ({
   templates,
@@ -288,17 +288,20 @@ const TemplateWall = ({
     '--wall-columns': `repeat(${shape.columns}, minmax(0, 1fr))`,
   };
 
-  const entrance: Variants = {
-    hidden: {},
-    visible: {
-      transition: {
-        // From the first corner of the wall to the last.
-        delayChildren: (index: number) => {
-          const { column, row } = homeCell(index, shape.columns);
-          return reduceMotion ? 0 : (column + row) * stagger.tight;
-        },
+  // From the first corner of the wall to the last.
+  const inOrder = (between: number) => ({
+    transition: {
+      delayChildren: (index: number) => {
+        const { column, row } = homeCell(index, shape.columns);
+        return reduceMotion ? 0 : (column + row) * between;
       },
     },
+  });
+  const entrance: Variants = {
+    hidden: {},
+    visible: inOrder(stagger.tight),
+    // Quicker, because the next page waits for it.
+    exit: inOrder(stagger.tight / 2),
   };
 
   return (
