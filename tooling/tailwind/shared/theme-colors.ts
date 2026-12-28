@@ -131,28 +131,32 @@ function blocksOf(file: string) {
 }
 
 /**
- * The custom properties `selector` declares in `file`, merged in source order
- * (a later declaration of the same property wins). Throws if the selector or
- * its custom properties are not there, so a renamed selector cannot make a
- * scope silently empty.
+ * The custom properties that `selectors` declare in `file`, for an element that
+ * all of them match. The rules are merged in source order, whichever of the
+ * selectors each one has, because that is what a browser does with selectors of
+ * the same specificity (`:root` and `[data-theme='dark']` have the same one).
+ * Throws if a selector or its custom properties are not there, so a renamed
+ * selector cannot make a scope silently empty.
  */
 export function declarationsFor(
   file: string,
-  selector: string,
+  ...selectors: readonly string[]
 ): ReadonlyMap<string, string> {
-  const wanted = normaliseSelector(selector);
+  const wanted = selectors.map(normaliseSelector);
+  const missing = new Set(wanted);
   const merged = new Map<string, string>();
-  let matched = 0;
   for (const block of blocksOf(file)) {
-    if (!block.selectors.includes(wanted)) continue;
-    matched++;
+    const matched = wanted.filter((one) => block.selectors.includes(one));
+    if (matched.length === 0) continue;
     for (const [name, value] of block.declarations) {
-      if (name.startsWith('--')) merged.set(name, value);
+      if (!name.startsWith('--')) continue;
+      merged.set(name, value);
+      for (const one of matched) missing.delete(one);
     }
   }
-  if (matched === 0 || merged.size === 0) {
+  if (missing.size > 0) {
     throw new Error(
-      `No custom properties found for \`${selector}\` in ${file}`,
+      `No custom properties found for \`${[...missing].join('`, `')}\` in ${file}`,
     );
   }
   return merged;
@@ -642,8 +646,8 @@ export function buildAppScopes(
   files: readonly string[],
 ): Record<AppScopeName, Scope> {
   const layers = (selectors: readonly string[]) =>
-    [THEME_FILES.default, ...files].flatMap((file) =>
-      selectors.map((selector) => declarationsFor(file, selector)),
+    [THEME_FILES.default, ...files].map((file) =>
+      declarationsFor(file, ...selectors),
     );
   const palette = declarationsFor(PALETTE_FILE, ':root');
   const interviewBlock = declarationsFor(

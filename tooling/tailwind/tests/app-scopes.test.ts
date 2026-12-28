@@ -69,6 +69,20 @@ describe('the scopes of an app', () => {
     }
   });
 
+  it('uses the later of two blocks in one file, whichever theme it is for', () => {
+    const later = join(directory, 'later.css');
+    writeFileSync(
+      later,
+      `:root, [data-theme='light'] { --surface: #ff0000; }
+       [data-theme='dark'] { --surface: #0000ff; --link: #0000ff; }
+       :root { --surface: #00ff00; }`,
+    );
+    const { dark, light } = buildAppScopes([later]);
+    expect(hex(dark, '--surface')).toBe('#0f0');
+    expect(hex(light, '--surface')).toBe('#0f0');
+    expect(hex(dark, '--link')).toBe('#00f');
+  });
+
   it('needs a block for each of the three selectors', () => {
     const half = join(directory, 'half.css');
     writeFileSync(half, ':root { --surface: #ff0000; }');
