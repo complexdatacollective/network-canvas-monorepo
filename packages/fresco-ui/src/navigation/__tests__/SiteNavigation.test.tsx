@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createPortal } from 'react-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PortalContainerProvider } from '../../PortalContainer';
@@ -610,6 +611,85 @@ describe('SiteNavigation inside an app', () => {
     expect(
       screen.queryByRole('link', { name: 'Open Architect' }),
     ).not.toBeInTheDocument();
+  });
+
+  describe('the compact menu', () => {
+    const toggle = () =>
+      screen.getByRole('button', { name: /^(Open|Close) site navigation$/ });
+    const openCompactMenu = async (product?: 'architect') => {
+      render(
+        <>
+          <SiteNavigation
+            locale="en-US"
+            product={product}
+            site="external"
+            renderUtility={({ view }) =>
+              view === 'mobile' &&
+              createPortal(
+                <button type="button">Spanish</button>,
+                document.body,
+              )
+            }
+          />
+          <button type="button">Create a new protocol</button>
+        </>,
+      );
+      await user.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    };
+
+    it('gives the focus back to its button when a link opens another tab', async () => {
+      await openCompactMenu('architect');
+      screen.getByRole('link', { name: 'Open Interviewer' }).focus();
+      await user.keyboard('{Enter}');
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle()).toHaveFocus();
+    });
+
+    it.each([
+      ['on its button', () => expect(toggle()).toHaveFocus()],
+      ['on nothing', () => act(() => toggle().blur())],
+    ])('closes with Escape while the focus is %s', async (_place, place) => {
+      await openCompactMenu('architect');
+      place();
+      await user.keyboard('{Escape}');
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle()).toHaveFocus();
+    });
+
+    it('closes when a control outside it is pressed or takes the focus', async () => {
+      await openCompactMenu('architect');
+      const outside = screen.getByRole('button', {
+        name: 'Create a new protocol',
+      });
+      fireEvent.pointerDown(outside);
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      act(() => outside.focus());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(outside).toHaveFocus();
+    });
+
+    it('stays open for what one of its controls opens elsewhere in the document', async () => {
+      await openCompactMenu('architect');
+      await user.click(screen.getByRole('button', { name: 'Spanish' }));
+
+      expect(screen.getByRole('button', { name: 'Spanish' })).toHaveFocus();
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes only with its button, a link or Escape on a website', async () => {
+      await openCompactMenu();
+      await user.click(
+        screen.getByRole('button', { name: 'Create a new protocol' }),
+      );
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
   });
 
   it.each(['Resources', 'Software'])(

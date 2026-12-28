@@ -16,6 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  type SyntheticEvent,
 } from 'react';
 
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
@@ -153,7 +154,9 @@ type HeaderLayoutProps = MenuPlacement & {
    * leaves the app. The app is marked as the current one in the Software menu
    * and left out of the compact menu, and "Get started" is left out. The skip
    * link moves the focus without adding an entry to the browser's history,
-   * which belongs to the app.
+   * which belongs to the app. The page of an app stays when a link is
+   * followed, so the compact menu gives the focus back to its button, and it
+   * closes when the work goes on outside it.
    */
   product?: SiteNavigationSoftwareId;
 };
@@ -951,6 +954,8 @@ export default function SiteNavigation({
 }: SiteNavigationProps) {
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const compactMenuRef = useRef<HTMLDivElement>(null);
+  const eventInHeaderRef = useRef<Event>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
   const animationsDisabled = useAnimationsDisabled();
   const labels = siteNavigationMessages[locale];
@@ -968,6 +973,40 @@ export default function SiteNavigation({
     site === 'website' ? '/updates' : `/${locale}/updates/`,
   );
   const closeMenu = () => setOpen(false);
+  // React passes on the events of what the header opens elsewhere in the
+  // document, such as a list of languages, and those are not outside the menu.
+  const noteEventInHeader = (event: SyntheticEvent) => {
+    eventInHeaderRef.current = event.nativeEvent;
+  };
+  const closesFromOutside = open && product !== undefined;
+  useEffect(() => {
+    const button = menuButtonRef.current;
+    const menu = compactMenuRef.current;
+    const host = button?.ownerDocument;
+    if (!closesFromOutside || !host) return undefined;
+
+    const closeFromOutside = (event: Event) => {
+      if (event !== eventInHeaderRef.current) setOpen(false);
+    };
+    // The focus is still on the button after the menu opens, and on nothing
+    // after a press on the menu itself, or on the button in Safari.
+    const closeWithEscape = ({ key, target }: globalThis.KeyboardEvent) => {
+      if (key !== 'Escape' || (target !== button && target !== host.body))
+        return;
+      setOpen(false);
+      button.focus();
+    };
+    host.addEventListener('pointerdown', closeFromOutside);
+    host.addEventListener('focusin', closeFromOutside);
+    host.addEventListener('keydown', closeWithEscape);
+    return () => {
+      host.removeEventListener('pointerdown', closeFromOutside);
+      host.removeEventListener('focusin', closeFromOutside);
+      host.removeEventListener('keydown', closeWithEscape);
+      // The link that was followed goes away with the menu, and the page stays.
+      if (menu?.contains(host.activeElement)) button.focus();
+    };
+  }, [closesFromOutside]);
   // A fragment link only moves focus to a target the browser already considers
   // focusable; every other browser merely sets the sequential focus navigation
   // starting point, which Safari does not honour. The target belongs to the
@@ -1226,6 +1265,8 @@ export default function SiteNavigation({
       variants={entranceVariants}
       className={cx('@container relative z-50', className)}
       style={style}
+      onPointerDown={noteEventInHeader}
+      onFocus={noteEventInHeader}
     >
       <div className="absolute inset-s-2 top-2 z-50">
         <a
@@ -1303,6 +1344,7 @@ export default function SiteNavigation({
       <AnimatePresence>
         {open ? (
           <motion.div
+            ref={compactMenuRef}
             onKeyDown={handleCompactMenuKeyDown}
             initial={animationsDisabled ? false : mobileInitial}
             animate={mobileVisible}

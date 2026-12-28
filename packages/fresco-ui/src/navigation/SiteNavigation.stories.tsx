@@ -69,7 +69,9 @@ import SiteNavigation from '@codaco/fresco-ui/navigation/SiteNavigation';
   for the community forum.
 - **\`product\`** is for an app that renders the header: the app's name
   replaces the words beside the logo, which is no longer a link, the Software
-  menu marks the app as the current one, and "Get started" is left out.
+  menu marks the app as the current one, and "Get started" is left out. The
+  compact menu also closes when a control outside it is pressed or takes the
+  focus, because the page of an app stays when a link is followed.
 - **\`menuBar\`** is the bar that a host has put the header in: the menus open
   below it, and the Software menu lines up with its end. **\`menusOpenOn\`** is
   \`click\` for an app, where a menu must not open as the pointer passes.
