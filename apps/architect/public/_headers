@@ -30,6 +30,8 @@
   Cache-Control: no-store, no-cache, max-age=0, must-revalidate
 /preview/index.html
   Cache-Control: no-store, no-cache, max-age=0, must-revalidate
+/theme.js
+  Cache-Control: no-store, no-cache, max-age=0, must-revalidate
 /manifest.webmanifest
   Cache-Control: no-store, no-cache, max-age=0, must-revalidate
 # PWA icons are not content-hashed, so never store a renamed-in-place icon.

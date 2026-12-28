@@ -87,10 +87,16 @@ const toggleThumbVariants = cva({
   ),
   variants: {
     state: {
-      normal: 'bg-input interview:bg-input-contrast',
+      // The input colour is dark in a dark theme, and a dark thumb would look
+      // like a hole in the track.
+      normal:
+        'bg-input interview:bg-input-contrast [[data-theme=dark]_&]:bg-input-contrast',
       disabled: 'bg-input-contrast/30',
       readOnly: 'bg-input-contrast/40',
-      invalid: 'bg-input interview:bg-input-contrast',
+      // The track of an invalid switch that is on is light in a dark theme, so
+      // its thumb stays dark there.
+      invalid:
+        'bg-input interview:bg-input-contrast [[data-theme=dark]_&]:data-unchecked:bg-input-contrast',
     },
   },
   defaultVariants: {

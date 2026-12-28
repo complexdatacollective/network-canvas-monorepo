@@ -60,4 +60,68 @@ describe('ThemeSwitcher', () => {
     fireEvent.click(darkOption);
     expect(onThemeChange).toHaveBeenCalledWith('dark');
   });
+
+  it.each([
+    ['desktop', 'dark', ''],
+    ['mobile', 'dark', 'Color theme: dark'],
+  ] as const)(
+    'opens its menu from the trigger of a host: %s view',
+    (view, theme, text) => {
+      const onThemeChange = vi.fn();
+      render(
+        <ThemeSwitcher
+          labels={labels}
+          onThemeChange={onThemeChange}
+          // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the switcher names it
+          renderTrigger={<button type="button" className="text-lg" />}
+          theme={theme}
+          view={view}
+        />,
+      );
+
+      // The host's element is the only button, with nothing of the switcher's
+      // own look on it.
+      const trigger = screen.getByRole('button');
+      expect(trigger).toHaveAccessibleName('Color theme: dark');
+      expect(trigger).toHaveAttribute('class', 'text-lg');
+      expect(trigger).toHaveTextContent(text);
+      expect(trigger.querySelectorAll('svg')).toHaveLength(1);
+      expect(trigger.querySelector('.lucide-moon')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Light' }));
+      expect(onThemeChange).toHaveBeenCalledWith('light');
+    },
+  );
+
+  it('has the size of the controls beside it, with lighter strokes below the default', () => {
+    const trigger = (size?: 'sm' | 'lg') => {
+      const { unmount } = render(
+        <ThemeSwitcher
+          labels={labels}
+          onThemeChange={vi.fn()}
+          size={size}
+          theme="dark"
+          view="desktop"
+        />,
+      );
+      const { className } = screen.getByRole('button');
+      unmount();
+      return className;
+    };
+    const heavy = 'stroke-[3.5]';
+    expect(trigger('lg')).toBe(trigger());
+    expect(trigger()).toContain(heavy);
+    expect(trigger('sm')).not.toContain(heavy);
+    const withoutStrokes = (className: string) =>
+      className.split(' ').filter((name) => !name.includes('stroke'));
+    expect(withoutStrokes(trigger('sm'))).not.toEqual(
+      withoutStrokes(trigger('lg')),
+    );
+  });
 });

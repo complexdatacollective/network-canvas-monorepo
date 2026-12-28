@@ -45,9 +45,20 @@ The default theme writes its values under `:root`; the interview and studio them
 
 Light and dark: the default and studio themes are light/dark pairs, both keyed off `data-theme='dark'` (the attribute `next-themes` writes with `attribute="data-theme"`). Studio's dark block matches the attribute on the studio region itself **or** on any ancestor, so a studio region inside a dark-mode host switches with the host. Interview is dark-only and ignores the attribute.
 
+Use `data-theme="light"` for an element that stays light on a dark page, such as a document that is printed as it is seen. The default theme declares its light colors and shadows for `[data-theme='light']` as well as for `:root`, so every color inside that element is the light one. Add `text-text` to the element, because it would otherwise inherit the color of the text around it. Studio and Interview regions do not use the attribute in this way.
+
 ### Theming
 
 The `@theme` block (bundled in `fresco.css`) exposes semantic CSS variables (`--background`, `--primary`, `--surface-*`, `--destructive`, etc.) that resolve against values declared in a theme file. Apps can supply their own theme by re-declaring the same variables inside an `@layer theme` block — see `fresco/themes/default.css`, `fresco/themes/interview.css`, and `fresco/themes/studio.css` (all loaded by the barrel) for the full set of slots.
+
+An app that supports dark mode has to follow two rules when it declares its own values:
+
+- Declare the light values for `:root, [data-theme='light']`, and not for `:root` alone. Without the second selector, an element with `data-theme="light"` gets the values of the default theme.
+- For each token that the app sets for `:root`, decide its value for `[data-theme='dark']` too. The app's `:root` block comes after the shared dark block and has the same specificity, so a token that is missing from the app's dark block keeps the app's light value on a dark page.
+
+Declare `color-scheme: only light` for the light theme and `color-scheme: dark` for the dark one. A browser can recolor a page that does not declare its color scheme when the device is set to dark; Safari 27.3 does so.
+
+`apps/architect/src/styles/architect-theme.css` is an example, and `apps/architect/src/styles/__tests__/theme-colors.test.ts` checks that it follows both rules.
 
 One rule governs every theme file: a `var()` inside a custom property resolves at the element the **declaration** sits on, not at the element that reads it. A derived value left on `:root` (`--surface-2: oklch(from var(--background) …)`) therefore snapshots `:root`'s inputs and cascades that snapshot into a themed region, ignoring the region's overrides. Scoped themes must restate every derived token — including `--spacing-base`, which is why each theme declares it alongside `--theme-root-size`.
 
@@ -68,6 +79,8 @@ Three exports, `theme-colors`, `elevation` and `type-scale`, give build tools th
 ### Resolving tokens to colours
 
 `@codaco/tailwind-config/theme-colors` turns a theme token into the concrete colour a browser would paint, for build tools that cannot hand the CSS to a browser. `buildScopes()` returns one `Scope` per theme and mode (`default-light`, `default-dark`, and the interview and studio regions); `scope.computed('--primary')` gives the token's CSS with every `var()` substituted, and `toDisplayColor(scope.token('--primary'))` gives it as clipped sRGB. The community forum's Discourse theme (`apps/community-theme`) uses it to write its colour palettes.
+
+`buildAppScopes(files)` does the same for an app that declares its own values over the default theme. It takes the app's stylesheets and returns the light page, the dark page, a light element on a dark page, and an interview on each of the two pages.
 
 ### Elevation shadows outside Tailwind
 

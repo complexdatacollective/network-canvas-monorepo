@@ -119,7 +119,7 @@ const TemplateFilter = ({
                 transition={reduced(springs.pop, reduceMotion)}
                 className="me-3 inline-block"
               >
-                <Badge color="platinum" className="whitespace-nowrap">
+                <Badge tone="neutral" className="whitespace-nowrap">
                   {intl.formatMessage(messages.matchingTemplates, {
                     matching: templates.filter((template) =>
                       templateHasFeature(template, feature),

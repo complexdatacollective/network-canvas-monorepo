@@ -44,7 +44,13 @@ const fail = (msg) => {
 // scripts/buildtime/legacy-app.ts), so its stable entry points and hashed
 // assets are held to the same contract as this app's, whether or not this
 // build bundles it.
+// The script that chooses the light or the dark colors is this app's alone.
+const headers = readFileSync(path.join(dist, '_headers'), 'utf8');
 try {
+  assertPwaCacheHeaders({
+    additionalStablePaths: ['/theme.js'],
+    text: headers,
+  });
   assertPwaCacheHeaders({
     additionalStablePaths: [
       '/preview/',
@@ -52,7 +58,7 @@ try {
       '/architect-icon.png',
     ],
     nestedBases: ['/v8/'],
-    text: readFileSync(path.join(dist, '_headers'), 'utf8'),
+    text: headers,
   });
   assertLegacyRedirects(
     legacyArchitect,
@@ -271,6 +277,24 @@ if (scriptSrc !== "script-src 'self'") {
 const entry = (html.match(/assets\/[^"']+\.js/) || [])[0];
 if (!entry) fail('no entry chunk referenced in dist/index.html');
 if (!precached.has(entry)) fail(`entry chunk excluded from precache: ${entry}`);
+
+// The colors have to be chosen before the page is first drawn, also offline: by
+// a plain script (a module runs too late), before any stylesheet or content.
+const themeScript = html.indexOf('<script src="/theme.js"></script>');
+if (themeScript === -1) {
+  fail('dist/index.html does not load /theme.js as a blocking script');
+}
+if (themeScript > html.search(/<link\b[^>]*rel="stylesheet"|<body/)) {
+  fail('dist/index.html loads /theme.js after its styles or its content');
+}
+if (!precached.has('theme.js')) fail('theme.js excluded from precache');
+if (
+  !readFileSync(path.join(dist, 'preview/index.html'), 'utf8').includes(
+    '<script src="/theme.js"></script>',
+  )
+) {
+  fail('dist/preview/index.html does not load /theme.js');
+}
 
 if (!/url:"preview\/index\.html"/.test(sw)) {
   fail('preview/index.html missing from precache manifest');

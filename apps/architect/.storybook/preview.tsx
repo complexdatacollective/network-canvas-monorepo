@@ -8,6 +8,11 @@ import { definePreview } from '@storybook/react-vite';
 import { StrictMode } from 'react';
 
 import './preview.css';
+import {
+  colorSchemeGlobalTypes,
+  colorSchemeInitialGlobals,
+  withColorScheme,
+} from './colorScheme';
 import { globalTypes, initialGlobals, mirrorAddon, withAppI18n } from './i18n';
 import Providers from './Providers';
 
@@ -32,12 +37,13 @@ export default definePreview({
     },
   },
   decorators: [
-    // Three decorators, innermost first. The language and direction sit
-    // between the other two: inside the root element, so that element is
-    // still the first thing in the canvas, as it was before the toolbar and
-    // as a play function that sizes the canvas's first child relies on; and
-    // around the providers, so a dialog or toast they render is in the
-    // toolbar's language and direction too.
+    // Four decorators, innermost first. The language and direction sit
+    // between the providers and the root element: inside the root element, so
+    // that element is still the first thing in the canvas, as it was before the
+    // toolbar and as a play function that sizes the canvas's first child relies
+    // on; and around the providers, so a dialog or toast they render is in the
+    // toolbar's language and direction too. The color scheme is outermost: it
+    // draws no element and sets an attribute on the document.
     (Story) => (
       <Providers>
         <Story />
@@ -51,7 +57,8 @@ export default definePreview({
         </div>
       </StrictMode>
     ),
+    withColorScheme,
   ],
-  globalTypes,
-  initialGlobals,
+  globalTypes: { ...globalTypes, ...colorSchemeGlobalTypes },
+  initialGlobals: { ...initialGlobals, ...colorSchemeInitialGlobals },
 });

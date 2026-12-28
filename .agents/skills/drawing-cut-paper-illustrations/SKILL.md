@@ -202,6 +202,13 @@ reason to keep the usual roles, and `--cut-c` for the focal point.
 - **Contrast.** The text has a contrast of at least 5.2 with every ground. Keep
   it above 4.5.
 
+- **Dark theme.** A drawing is never recoloured by hand for the dark theme. The
+  papers that depend on the theme are the `--paper-*` variables in
+  `cut-paper.css`, which have a value for each theme. Use them for a sheet that
+  has to stay close to the page or to a surface. Look at every new drawing in
+  both themes: a pale sheet that disappears in the light theme can be the
+  brightest thing on the page in the dark one.
+
 Lightness carries the picture for readers who cannot see the difference in hue:
 
 | Accent     | on slate | on purple | on ink | on lavender (17%) |

@@ -79,15 +79,15 @@ type TableProps = {
 };
 
 const tableClasses = cx(
-  'bg-platinum max-h-[60vh] overflow-auto rounded',
+  'bg-platinum [[data-theme=dark]_&]:bg-surface-2 max-h-[60vh] overflow-auto rounded',
   '[&_td]:min-w-32 [&_th]:min-w-32',
   '[&_th]:text-sm [&_th]:font-semibold [&_th]:tracking-wider [&_th]:break-keep [&_th]:whitespace-nowrap [&_th]:uppercase',
   '[&_th]:px-5 [&_th]:py-2.5 [&_th]:leading-10',
   '[&_th_svg]:text-builder-highlight [&_th_svg]:size-4',
-  '[&_th:not(:last-child)]:border-e-[3px] [&_th:not(:last-child)]:border-e-white',
+  '[[data-theme=dark]_&]:[&_th:not(:last-child)]:border-e-surface-popover [&_th:not(:last-child)]:border-e-[3px] [&_th:not(:last-child)]:border-e-white',
   '[&_td]:p-5',
-  '[&_td:not(:last-child)]:border-e-[3px] [&_td:not(:last-child)]:border-e-white',
-  '[&_tbody>tr:nth-child(odd)>td]:bg-platinum-dark',
+  '[[data-theme=dark]_&]:[&_td:not(:last-child)]:border-e-surface-popover [&_td:not(:last-child)]:border-e-[3px] [&_td:not(:last-child)]:border-e-white',
+  '[&_tbody>tr:nth-child(odd)>td]:bg-platinum-dark [[data-theme=dark]_&]:[&_tbody>tr:nth-child(odd)>td]:bg-surface-3',
 );
 
 const Table = ({ data, columns }: TableProps) => {

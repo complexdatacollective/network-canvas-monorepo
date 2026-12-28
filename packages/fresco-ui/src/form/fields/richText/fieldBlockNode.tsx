@@ -507,7 +507,7 @@ function FieldBlockView({
 
 // A field has no box of its own at rest: it is drawn as wide as the text
 // round it. While the pointer is over it, it has a ring outside it in
-// platinum. While the researcher is working in it (the caret is in its
+// platinum (the outline colour in a dark theme). While the researcher is working in it (the caret is in its
 // question or hint, it is selected, or its settings are open: `framed`), it
 // has the same ring as a form field with focus, which the editor then does not
 // have (`data-focused-part`), unless a value or conditional text in its text is
@@ -520,7 +520,7 @@ function FieldBlockView({
 // the view (see `addNodeView`).
 const FIELD_BLOCK_CLASSES = cx(
   'relative rounded-[calc(var(--radius-sm)-10px)] outline-offset-8',
-  'data-[ring=hovered]:outline-platinum data-[ring=hovered]:outline-2',
+  'data-[ring=hovered]:outline-platinum [[data-theme=dark]_&]:data-[ring=hovered]:outline-outline data-[ring=hovered]:outline-2',
   'data-[ring=focused]:outline-2 data-[ring=focused]:outline-(--focus-color,currentColor)',
   'data-[ring=focused]:has-[[data-field-invalid]]:outline-destructive',
   'data-[ring=focused]:in-data-[focused-part=inline]:outline-none',

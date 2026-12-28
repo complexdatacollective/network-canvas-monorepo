@@ -119,6 +119,18 @@ export const Cover: Story = {
   },
 };
 
+/** The first page in the dark theme. */
+export const DarkCover: Story = {
+  globals: { colorScheme: 'dark' },
+  play: async (context) => {
+    await Cover.play?.(context);
+    await expect(document.documentElement).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+  },
+};
+
 /** The page “How do you want to start?”, and the way back from it. */
 export const Create: Story = {
   play: async ({ canvas }) => {
@@ -153,6 +165,12 @@ export const Templates: Story = {
       BUNDLED_TEMPLATES.length,
     );
   },
+};
+
+/** The same page in the dark theme, in which each card has other papers. */
+export const DarkTemplates: Story = {
+  globals: { colorScheme: 'dark' },
+  play: Templates.play,
 };
 
 /** A template that has been opened to see what is in it. */

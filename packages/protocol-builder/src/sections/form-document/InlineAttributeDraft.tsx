@@ -117,7 +117,7 @@ function AttributeDraft({
       />
       {children}
       {refusal !== undefined && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-destructive-ink text-sm">
           {refusal}
         </p>
       )}

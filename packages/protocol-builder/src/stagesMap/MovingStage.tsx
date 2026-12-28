@@ -188,7 +188,7 @@ export function MoveNotice({
   return (
     <div
       className={cx(
-        'bg-surface text-text elevation-high inset-x-4 z-30 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-sm py-2 ps-4 pe-2',
+        'bg-surface-popover text-text elevation-high [[data-theme=dark]_&]:outline-outline inset-x-4 z-30 mx-auto flex w-fit max-w-lg items-center gap-3 rounded-sm py-2 ps-4 pe-2 [[data-theme=dark]_&]:outline-2',
         className,
       )}
     >

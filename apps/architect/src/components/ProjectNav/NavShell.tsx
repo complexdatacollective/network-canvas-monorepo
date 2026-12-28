@@ -58,7 +58,8 @@ type NavShellProps = {
   /**
    * The navigation list's entries, each a `NavLink` (or, for a state the bar
    * reports instead of a destination, plain content), keyed. The language
-   * switcher and the color theme close the list. On a narrow bar they move into the drawer.
+   * switcher and the color theme close the list. On a narrow bar they move into
+   * the drawer.
    */
   items?: React.ReactElement[];
 };
@@ -70,6 +71,9 @@ const reachOfBar = (bar: HTMLElement, height: number): number =>
 
 /** The bar of an open protocol's pages. The start screen has a header of its own. */
 const NavShell = ({ leading, items }: NavShellProps) => {
+  // The tabs of a protocol and the two menus after them need a wide bar; the
+  // two menus alone also fit on a tablet that is held upright.
+  const hasTabs = items !== undefined;
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
@@ -134,7 +138,10 @@ const NavShell = ({ leading, items }: NavShellProps) => {
           lang="en"
           aria-expanded={menuOpen}
           icon={<Menu strokeWidth={2.5} />}
-          className="tablet-portrait:hidden -me-2 [&>.lucide]:size-6"
+          className={cx(
+            '-me-2 [&>.lucide]:size-6',
+            hasTabs ? 'tablet-landscape:hidden' : 'tablet-portrait:hidden',
+          )}
         />
         <Modal open={menuOpen} onOpenChange={setMenuOpen}>
           <ModalPopup
@@ -204,9 +211,12 @@ const NavShell = ({ leading, items }: NavShellProps) => {
         <LayoutGroup id={inlineLayoutId}>
           <NavigationMenu.Root
             aria-label={'Main navigation'}
-            className="tablet-portrait:block hidden shrink-0"
+            className={cx(
+              'hidden shrink-0',
+              hasTabs ? 'tablet-landscape:block' : 'tablet-portrait:block',
+            )}
           >
-            <NavigationMenu.List className="tablet-landscape:gap-10 flex items-center gap-7">
+            <NavigationMenu.List className="flex items-center gap-8">
               {items?.map((item) => (
                 <NavigationMenu.Item
                   key={item.key}

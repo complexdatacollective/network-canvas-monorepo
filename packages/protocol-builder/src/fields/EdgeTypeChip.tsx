@@ -190,7 +190,10 @@ export function EdgeChip({
           )}
         >
           <Funnel
-            className={cx('text-surface-2', small ? 'size-2.5' : 'size-3')}
+            className={cx(
+              'text-surface-2 [[data-theme=dark]_&:not([data-theme=light]_*)]:text-surface-2-contrast',
+              small ? 'size-2.5' : 'size-3',
+            )}
             fill="currentColor"
             strokeWidth={3}
           />

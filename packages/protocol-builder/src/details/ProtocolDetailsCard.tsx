@@ -400,11 +400,11 @@ export default function ProtocolDetailsCard({
   return (
     <ProtocolCard
       background={background}
-      gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45%"
+      gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45% [[data-theme=dark]_&]:via-surface/50 [[data-theme=dark]_&]:to-surface"
       initial={animate ? { scale: 0, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
       transition={springs.bouncy}
-      className="mx-auto max-w-3xl shadow-xl"
+      className="[[data-theme=dark]_&]:border-outline [[data-theme=dark]_&]:bg-surface [[data-theme=dark]_&]:text-surface-contrast mx-auto max-w-3xl shadow-xl"
     >
       <div className="relative z-10 flex flex-col gap-5 p-7">
         {/* Top controls row — reserves space above the heading (pushing the
@@ -450,7 +450,7 @@ export default function ProtocolDetailsCard({
               variant: 'page-heading',
               margin: 'none',
               className: cx(
-                'text-navy-taupe placeholder:text-navy-taupe/50 focus-visible:ring-sea-green field-sizing-content w-full resize-none rounded-sm border-none bg-transparent p-0 font-black outline-none focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-sea-green field-sizing-content w-full resize-none rounded-sm border-none bg-transparent p-0 font-black text-current outline-none placeholder:text-current/50 focus-visible:ring-2 focus-visible:outline-none',
                 'text-own-direction max-h-[3lh] overflow-hidden wrap-break-word',
                 // WebKit on iOS greys a disabled field's text through this
                 // property rather than `color`, which would fade the title.
@@ -541,7 +541,7 @@ export default function ProtocolDetailsCard({
             id={allowanceId}
             className={cx(
               'font-monospace text-xs tracking-wide uppercase',
-              notice?.isRefusal ? errorClass : 'text-navy-taupe/70',
+              notice?.isRefusal ? errorClass : 'text-current/70',
               !notice &&
                 PROTOCOL_NAME_MAX_LENGTH - nameGraphemes >
                   ALLOWANCE_VISIBLE_FROM &&
@@ -585,7 +585,7 @@ export default function ProtocolDetailsCard({
         />
         <EditFailure error={descriptionCommits.failure} />
 
-        <div className="text-navy-taupe/70 font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide uppercase">
+        <div className="font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide text-current/70 uppercase">
           <span>
             {intl.formatMessage(messages.stages, { count: stageCount })}
           </span>

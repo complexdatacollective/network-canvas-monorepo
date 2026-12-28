@@ -35,8 +35,12 @@ const SummaryPage = () => {
         />
       </div>
       {/* The summary is a document on paper: light in the dark theme too, and
-          printed as it is seen. */}
-      <div data-theme="light" className="text-text">
+          printed as it is seen. The colors that a parent publishes for what is
+          inside it are published again, because those of the page are dark. */}
+      <div
+        data-theme="light"
+        className="text-text publish-colors [--scoped-bg:var(--background)]"
+      >
         <ProtocolSummaryPage />
       </div>
     </div>

@@ -200,7 +200,8 @@ const DYNAMIC_GLOW_CLASS = cx(
   "before:pointer-events-none before:absolute before:-z-1 before:rounded-[inherit] before:bg-(image:--variable-pill-gradient) before:content-[''] print:before:hidden",
 );
 
-const NEUTRAL_ACCENT_CLASS = '[--variable-pill-accent:oklch(var(--charcoal))]';
+const NEUTRAL_ACCENT_CLASS =
+  '[--variable-pill-accent:oklch(var(--charcoal))] [[data-theme=dark]_&:not([data-theme=light]_*)]:[--variable-pill-accent:var(--neutral)]';
 const MISSING_ACCENT_CLASS = '[--variable-pill-accent:var(--destructive)]';
 
 /**

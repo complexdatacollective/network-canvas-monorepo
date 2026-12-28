@@ -217,7 +217,7 @@ function FieldControlPreview({
         <p
           role="alert"
           {...interfaceLanguage}
-          className="text-destructive mt-2 text-sm"
+          className="text-destructive-ink mt-2 text-sm"
         >
           {chooser.refusal}
         </p>

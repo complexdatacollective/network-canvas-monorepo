@@ -72,8 +72,19 @@
     --secondary-contrast: oklch(var(--white));
     --accent: oklch(var(--slate-blue));
     --selected: oklch(var(--mustard));
-    --link: oklch(from oklch(var(--neon-coral)) calc(l + 0.13) c h);
+    --link: oklch(from oklch(var(--neon-coral)) calc(l + 0.2) c h);
+    --success: oklch(var(--sea-green));
     --warning: oklch(var(--neon-carrot));
+    --warning-contrast: oklch(var(--white));
+    /* The fill is the brand color, which is too dark to be read as text here.
+       The words of an error therefore have a lighter red of their own. */
+    --destructive: oklch(var(--tomato));
+    --destructive-box-contrast: oklch(var(--white));
+    --destructive-strong: oklch(
+      from oklch(var(--tomato)) calc(l + 0.18) calc(c - 0.07) h
+    );
+    --destructive-ink: var(--destructive-strong);
+    --surface-destructive: var(--destructive-strong);
     --info: oklch(var(--cerulean-blue));
     --surface: oklch(0.265 0.062 var(--night-hue));
     --surface-contrast: var(--text);
@@ -85,7 +96,9 @@
     --surface-3-contrast: var(--text);
     --surface-4: oklch(0.41 0.072 var(--night-hue));
     --surface-4-contrast: var(--text);
-    --surface-popover: oklch(0.3 0.066 var(--night-hue));
+    /* The same as a surface, as in the light theme, so that a card inside a
+       dialog and the highlighted item of a menu are lighter than it. */
+    --surface-popover: var(--surface);
     --surface-popover-contrast: var(--text);
     --surface-accent: oklch(var(--slate-blue));
     --surface-accent-contrast: oklch(var(--white));
@@ -115,6 +128,7 @@
 /* What the browser draws itself (scroll bars, the controls of a form), and
    what tells a browser with dark colors of its own to leave these alone. */
 @layer base {
+  :root,
   [data-theme='light'] {
     color-scheme: only light;
   }

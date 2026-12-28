@@ -23,7 +23,8 @@ import { cva, cx, type VariantProps } from './utils/cva';
  * Outside the interview theme an alert is a light tint of its colour with a
  * darker band along the bottom edge, and the text keeps the colour of the text
  * around it; links take the alert's colour (a default alert keeps the theme's
- * link colour).
+ * link colour), made lighter where that colour is too dark to read on a dark
+ * theme's tint.
  * The interview theme (`interview:`) keeps the solid treatment: a full fill in
  * the alert's colour, its contrast ink and a pressed-in edge, with links in
  * the ink, since the alert's colour would not show against the fill.
@@ -56,15 +57,15 @@ const alertVariants = cva({
     variant: {
       default:
         'interview:[--alert-bg:var(--surface)] interview:text-surface-contrast [--alert-color:currentColor]',
-      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast [--alert-color:var(--info)] [--link:var(--info)]',
+      info: 'interview:[--alert-bg:var(--info)] interview:text-info-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--info)] [--link:var(--info)]',
       destructive:
-        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast [--alert-color:var(--destructive)] [--link:var(--destructive)]',
+        'interview:[--alert-bg:var(--destructive)] interview:text-destructive-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--destructive)] [--link:var(--destructive)]',
       success:
         'interview:[--alert-bg:var(--success)] interview:text-success-contrast [--alert-color:var(--success)] [--link:var(--success)]',
       warning:
         'interview:[--alert-bg:var(--warning)] interview:text-white [--alert-color:var(--warning)] [--link:var(--warning)]',
       accent:
-        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast [--alert-color:var(--accent)] [--link:var(--accent)]',
+        'interview:[--alert-bg:var(--accent)] interview:text-accent-contrast dashboard:[[data-theme=dark]_&]:[--link:color-mix(in_oklab,var(--alert-color)_60%,var(--text))] [--alert-color:var(--accent)] [--link:var(--accent)]',
     },
     fullWidth: {
       // A card among other content: rounded, with its edge and margins.

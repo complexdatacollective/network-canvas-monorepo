@@ -26,4 +26,7 @@ interface Window {
   // Set by the start-screen spec: every place that the ground of a card has
   // taken, in each frame since the spec began to look.
   __groundPlaces?: Set<string>;
+  // Set by the color-theme spec: every value that the `data-theme` attribute of
+  // the page has had since the document was created.
+  __colorThemes?: (string | null)[];
 }

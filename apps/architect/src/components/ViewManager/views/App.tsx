@@ -194,7 +194,9 @@ const AppContents = () => {
       <div className="flex h-dvh flex-col">
         {/* The install banner urges installation when running in a browser tab;
             it self-hides (rendering nothing) when installed or dismissed. */}
-        <InstallBanner />
+        <div className="shrink-0 print:hidden">
+          <InstallBanner />
+        </div>
         {/* Sits directly beneath the install banner (both are shrink-0 strips);
             self-hides unless the open protocol is also open in another tab. */}
         <ProtocolLockBanner />

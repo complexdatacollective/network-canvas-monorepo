@@ -212,7 +212,10 @@ export function CodebookTextField({
           )}
         </LocalizedStringField>
         {problem !== undefined && (
-          <output aria-live="polite" className="text-destructive block text-sm">
+          <output
+            aria-live="polite"
+            className="text-destructive [[data-theme=dark]_&]:text-destructive-ink block text-sm"
+          >
             {formatMessageError(problem.message, intl) ?? problem.message}
           </output>
         )}

@@ -743,7 +743,7 @@ export function DynamicMessageSummary({
                         sectionCase.meta ?? undefined,
                         Math.max(rowIndex, 0),
                       )}
-                      className="text-info text-xs font-semibold"
+                      className="text-info text-xs font-semibold [[data-theme=dark]_&:not([data-theme=light]_*)]:text-[color-mix(in_oklab,var(--info)_55%,var(--text))]"
                     />
                     <div className="min-w-0">
                       {isEmptyContent(sectionCase.content)

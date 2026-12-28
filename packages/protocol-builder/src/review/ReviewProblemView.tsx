@@ -355,7 +355,7 @@ const AfterFixBox = ({
         )}
       </div>
       {invalid && (
-        <span id={errorId} className="text-destructive text-sm">
+        <span id={errorId} className="text-destructive-ink text-sm">
           {notANumber}
         </span>
       )}

@@ -132,7 +132,7 @@ function SkipDecision({
             className={
               isMoving
                 ? 'stroke-text/45 stroke-2 [stroke-dasharray:6_5]'
-                : 'fill-accent group-hover/item:fill-[color-mix(in_oklab,var(--accent)_80%,var(--text))]'
+                : 'fill-accent group-hover/item:fill-[color-mix(in_oklab,var(--accent)_80%,var(--text))] [[data-theme=dark]_&]:group-hover/item:fill-[color-mix(in_oklab,var(--accent)_90%,var(--text))]'
             }
           />
         </svg>

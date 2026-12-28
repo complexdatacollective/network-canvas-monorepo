@@ -136,7 +136,10 @@ function blocksOf(file: string) {
  * its custom properties are not there, so a renamed selector cannot make a
  * scope silently empty.
  */
-function declarationsFor(file: string, selector: string) {
+export function declarationsFor(
+  file: string,
+  selector: string,
+): ReadonlyMap<string, string> {
   const wanted = normaliseSelector(selector);
   const merged = new Map<string, string>();
   let matched = 0;
@@ -615,6 +618,58 @@ export function buildScopes(): Record<ScopeName, Scope> {
       [studioBlock, studioDarkHostBlock],
       defaultDark,
     ),
+  };
+}
+
+export type AppScopeName =
+  | 'light'
+  | 'dark'
+  | 'light-in-dark'
+  | 'interview'
+  | 'interview-in-dark';
+
+/**
+ * The scopes of an app that layers its own light and dark values over the
+ * default theme, from the stylesheets that contain them, in the order in which
+ * the app loads them. Each has to declare values for `:root`,
+ * `[data-theme='light']` and `[data-theme='dark']`.
+ *
+ * The app's `:root` block comes after the shared dark block and has the same
+ * specificity. A token that the app sets for `:root` and not for dark therefore
+ * has the app's light value on a dark page, and not the shared dark one.
+ */
+export function buildAppScopes(
+  files: readonly string[],
+): Record<AppScopeName, Scope> {
+  const layers = (selectors: readonly string[]) =>
+    [THEME_FILES.default, ...files].flatMap((file) =>
+      selectors.map((selector) => declarationsFor(file, selector)),
+    );
+  const palette = declarationsFor(PALETTE_FILE, ':root');
+  const interviewBlock = declarationsFor(
+    THEME_FILES.interview,
+    '[data-theme-interview]',
+  );
+  const light = new Scope('light', [
+    palette,
+    themeColorAliases(),
+    ...layers([':root']),
+  ]);
+  const dark = new Scope('dark', [
+    palette,
+    themeColorAliases(),
+    ...layers([':root', "[data-theme='dark']"]),
+  ]);
+  return {
+    light,
+    dark,
+    'light-in-dark': new Scope(
+      'light-in-dark',
+      layers(["[data-theme='light']"]),
+      dark,
+    ),
+    'interview': new Scope('interview', [interviewBlock], light),
+    'interview-in-dark': new Scope('interview-in-dark', [interviewBlock], dark),
   };
 }
 

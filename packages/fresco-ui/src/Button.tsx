@@ -66,8 +66,9 @@ const buttonSpecificVariants = cva({
         'border-2 border-dashed border-(--component-text) text-(--component-text)',
       'glass':
         'control-glass border-(--component-text) text-(--component-text)',
-      // A pale tint of the colour under dark text: a state that is worth
-      // noticing, beside the buttons that act.
+      // A tint of the colour under text in the same hue (dark text in a light
+      // theme, light text in a dark one): a state that is worth noticing,
+      // beside the buttons that act.
       'soft':
         'elevation-none bg-[color-mix(in_oklab,var(--component-text)_30%,var(--surface))] text-[color-mix(in_oklab,var(--component-text)_35%,var(--color-black))]',
       // A border that runs through three of the brand's colours, around the
@@ -160,7 +161,7 @@ const buttonSpecificVariants = cva({
       variant: 'soft',
       selected: false,
       className:
-        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))]',
+        'ui-enabled:hover:bg-[color-mix(in_oklab,var(--component-text)_42%,var(--surface))] dashboard:[[data-theme=dark]_&]:text-[color-mix(in_oklab,var(--component-text)_35%,var(--surface-contrast))]',
     },
     // Pale amber: a tint of the warning colour itself is a peach.
     {
@@ -175,7 +176,7 @@ const buttonSpecificVariants = cva({
       variant: 'gradient-outline',
       selected: false,
       className:
-        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
+        'ui-enabled:hover:[--gradient-outline-fill:color-mix(in_oklab,oklch(var(--slate-blue))_12%,var(--surface))] dashboard:[[data-theme=dark]_&]:text-[color-mix(in_oklab,oklch(var(--purple-pizazz)),var(--surface-contrast)_65%)] border-transparent text-[color-mix(in_oklab,oklch(var(--purple-pizazz--dark)),oklch(var(--cyber-grape))_45%)] [--gradient-outline-fill:var(--surface)] [background:linear-gradient(var(--gradient-outline-fill),var(--gradient-outline-fill))_padding-box,linear-gradient(100deg,oklch(var(--slate-blue)),oklch(var(--purple-pizazz--dark))_55%,oklch(var(--neon-coral)))_border-box] forced-colors:border-[ButtonBorder] forced-colors:[background:ButtonFace]',
     },
     // The default fill is close to the surface, so the border follows the text.
     {
@@ -202,6 +203,15 @@ const buttonSpecificVariants = cva({
       variant: 'default-inverted',
       color: 'default',
       className: 'text-black [--focus-color:var(--text)]',
+    },
+    // The fill of a destructive button is too dark to be read as text on a dark
+    // surface, so a button without a fill takes the colour of error text there.
+    {
+      variant: ['text', 'dashed', 'glass'],
+      color: 'destructive',
+      selected: false,
+      className:
+        'dashboard:[[data-theme=dark]_&]:not-hover:text-destructive-ink',
     },
     // A link keeps the link colour unless a colour is chosen.
     {

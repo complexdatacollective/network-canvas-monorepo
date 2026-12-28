@@ -44,7 +44,7 @@ export default function AppUpdatePill() {
       onInstall={install}
       unsavedWorkCaveat={intl.formatMessage(UNSAVED_WORK_CAVEAT)}
       size="md"
-      className="bg-platinum text-charcoal shadow-sm"
+      className="bg-surface-1 text-charcoal [[data-theme=dark]_&]:text-surface-1-contrast shadow-sm"
       idleIcon={<span className="bg-active h-2 w-2 rounded-full" />}
     />
   );
