@@ -951,6 +951,22 @@
     "defaultMessage": "Your protocol couldn't be downloaded. Please try again.",
     "description": "Body of the Download failed dialog, shown when downloading the protocol failed unexpectedly. Asks the researcher to try again."
   },
+  "architect.theme.colorThemeSwitcher.current": {
+    "defaultMessage": "Color theme: {theme, select, light {light} dark {dark} other {system}}",
+    "description": "Label of the button that opens the menu for the colors of Architect, with the current choice."
+  },
+  "architect.theme.colorThemeSwitcher.dark": {
+    "defaultMessage": "Dark",
+    "description": "Choice in the menu for the colors of Architect: light text on a dark background."
+  },
+  "architect.theme.colorThemeSwitcher.light": {
+    "defaultMessage": "Light",
+    "description": "Choice in the menu for the colors of Architect: dark text on a light background."
+  },
+  "architect.theme.colorThemeSwitcher.system": {
+    "defaultMessage": "System",
+    "description": "Choice in the menu for the colors of Architect: light or dark, whichever the device is set to."
+  },
   "architect.utility.hooks.useProtocolNavGuard.discardChangesAndLeave": {
     "defaultMessage": "Discard Changes and Leave",
     "description": "Button in the warning dialog for leaving an editor (stage editor, or the previous version of Architect); throws away the unsaved changes."

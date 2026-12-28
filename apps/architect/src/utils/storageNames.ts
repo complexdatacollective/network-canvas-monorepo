@@ -39,6 +39,12 @@ export const PROTOCOL_REVIEW_OWN_MODEL_KEY =
   'architect-v9-protocol-review-own-model';
 
 /**
+ * The localStorage key for the choice between light and dark colors. It is
+ * absent while Architect follows the device. `public/theme.js` reads it too.
+ */
+export const COLOR_THEME_KEY = 'architect-v9-color-theme';
+
+/**
  * redux-remember's key prefix. Its default, `@@remember-`, is what Architect 8
  * keeps using — and a tab that moves between `/` and `/v8/` shares one
  * sessionStorage, so the same prefix would hand each app the other's session.

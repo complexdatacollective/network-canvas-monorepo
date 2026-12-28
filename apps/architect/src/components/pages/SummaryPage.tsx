@@ -34,7 +34,11 @@ const SummaryPage = () => {
           )}
         />
       </div>
-      <ProtocolSummaryPage />
+      {/* The summary is a document on paper: light in the dark theme too, and
+          printed as it is seen. */}
+      <div data-theme="light" className="text-text">
+        <ProtocolSummaryPage />
+      </div>
     </div>
   );
 };

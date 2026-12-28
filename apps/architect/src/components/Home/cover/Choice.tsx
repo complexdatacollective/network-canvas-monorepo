@@ -52,7 +52,7 @@ const Choice = ({
       onFocus={({ target }) => onFocusVisible(target.matches(':focus-visible'))}
       onBlur={() => onFocusVisible(false)}
       className={cx(
-        'paper-scene focusable text-cyber-grape @container-size relative min-h-0 cursor-pointer overflow-hidden rounded-[28px] text-start',
+        'paper-scene focusable text-text @container-size relative min-h-0 cursor-pointer overflow-hidden rounded-[28px] text-start',
         'shadow-[0_2px_0_color-mix(in_oklab,var(--paper-shade)_16%,transparent),0_10px_24px_-10px_color-mix(in_oklab,var(--paper-shade)_40%,transparent)]',
         className,
       )}
@@ -75,7 +75,7 @@ const Choice = ({
       <span className="absolute inset-0 flex items-start gap-[0.9em] p-[1.5em]">
         <span
           aria-hidden
-          className="text-cyber-grape flex size-[2.75em] shrink-0 items-center justify-center rounded-full bg-white [&>svg]:size-1/2 [&>svg]:stroke-[2.4]"
+          className="text-surface-contrast bg-surface flex size-[2.75em] shrink-0 items-center justify-center rounded-full [&>svg]:size-1/2 [&>svg]:stroke-[2.4]"
         >
           {icon}
         </span>

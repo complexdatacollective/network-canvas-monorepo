@@ -94,7 +94,7 @@ const CreateStep = ({
           })}
           onChoose={onTemplate}
           takesFocus={fromTemplates}
-          className="bg-[color-mix(in_oklab,var(--cut-slate)_20%,var(--cut-table))]"
+          className="bg-(--paper-templates)"
         >
           <TemplateFan />
         </Choice>

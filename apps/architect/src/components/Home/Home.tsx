@@ -42,6 +42,7 @@ import {
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
+import ColorThemeSwitcher from '~/theme/ColorThemeSwitcher';
 import { cx } from '~/utils/cva';
 import {
   describeImportFailure,
@@ -396,6 +397,7 @@ const Home = () => {
                 <ArchitectLocaleSwitcher
                   display={view === 'desktop' ? 'icon' : 'label'}
                 />
+                <ColorThemeSwitcher view={view} />
                 <AppUpdatePill />
               </div>
             )}

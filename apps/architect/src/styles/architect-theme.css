@@ -9,7 +9,8 @@
 
 /* 1. Brand overrides (shared variable names, Architect values). */
 @layer theme {
-  :root {
+  :root,
+  [data-theme='light'] {
     --background: oklch(var(--platinum));
     --text: oklch(var(--cyber-grape));
     --primary: oklch(var(--sea-green));
@@ -52,6 +53,74 @@
     /* Focus rings stay mustard through the shared focus-styles machinery. */
     --focus-color: oklch(var(--mustard));
   }
+
+  /*
+   * The dark theme: the same colors at night. The page is the darkest sheet,
+   * and each surface that lies on another one is lighter than it, in the hue of
+   * the text of the light theme. The brand colors of fills stay as they are,
+   * with their white text. Only what is read as text on a dark surface is
+   * lighter. A token that is not here has the value of the shared dark theme.
+   */
+  [data-theme='dark'] {
+    --night-hue: var(--cyber-grape-hue);
+    --background: oklch(0.205 0.052 var(--night-hue));
+    --text: oklch(0.94 0.012 var(--night-hue));
+    --primary: oklch(var(--sea-green));
+    --neutral: oklch(0.43 0.075 var(--night-hue));
+    --neutral-contrast: oklch(var(--white));
+    --secondary: oklch(var(--slate-blue));
+    --secondary-contrast: oklch(var(--white));
+    --accent: oklch(var(--slate-blue));
+    --selected: oklch(var(--mustard));
+    --link: oklch(from oklch(var(--neon-coral)) calc(l + 0.13) c h);
+    --warning: oklch(var(--neon-carrot));
+    --info: oklch(var(--cerulean-blue));
+    --surface: oklch(0.265 0.062 var(--night-hue));
+    --surface-contrast: var(--text);
+    --surface-1: oklch(0.305 0.066 var(--night-hue));
+    --surface-1-contrast: var(--text);
+    --surface-2: oklch(0.34 0.068 var(--night-hue));
+    --surface-2-contrast: var(--text);
+    --surface-3: oklch(0.375 0.07 var(--night-hue));
+    --surface-3-contrast: var(--text);
+    --surface-4: oklch(0.41 0.072 var(--night-hue));
+    --surface-4-contrast: var(--text);
+    --surface-popover: oklch(0.3 0.066 var(--night-hue));
+    --surface-popover-contrast: var(--text);
+    --surface-accent: oklch(var(--slate-blue));
+    --surface-accent-contrast: oklch(var(--white));
+    --surface-accent-1: oklch(var(--slate-blue--dark));
+    --surface-accent-1-contrast: oklch(var(--white));
+    --surface-accent-2: oklch(var(--slate-blue--dark));
+    --surface-accent-2-contrast: oklch(var(--white));
+    --surface-accent-3: oklch(var(--slate-blue--dark));
+    --surface-accent-3-contrast: oklch(var(--white));
+    --surface-accent-4: oklch(var(--slate-blue--dark));
+    --surface-accent-4-contrast: oklch(var(--white));
+    --surface-accent-link: oklch(var(--white));
+    --surface-accent-destructive: color-mix(
+      in oklch,
+      var(--destructive) 8%,
+      oklch(var(--white))
+    );
+    --input: oklch(0.225 0.055 var(--night-hue));
+    --input-contrast: var(--text);
+    --outline: oklch(0.43 0.065 var(--night-hue));
+    --shadow-color: oklch(0.05 0.03 var(--night-hue));
+    --overlay: oklch(0.1 0.04 var(--night-hue));
+    --focus-color: oklch(var(--mustard));
+  }
+}
+
+/* What the browser draws itself (scroll bars, the controls of a form), and
+   what tells a browser with dark colors of its own to leave these alone. */
+@layer base {
+  [data-theme='light'] {
+    color-scheme: only light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
 }
 
 /* 2. Architect-only semantic tokens (no shared concept). Split exactly like
@@ -65,7 +134,8 @@
    (theme.css:12-26). Runtime code must read the bare vars, never
    var(--color-*). */
 @layer theme {
-  :root {
+  :root,
+  [data-theme='light'] {
     --rules-assert: oklch(var(--sea-green));
     --sortable-contrast: oklch(var(--white));
     --action: oklch(var(--sea-green));

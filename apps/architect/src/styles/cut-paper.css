@@ -80,12 +80,49 @@
 }
 
 :root {
+  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The papers that change with the theme. At night the table and the sheets on
+   it are dark, the words are light, and a shadow is nearly black. */
+:root,
+[data-theme='light'] {
   --paper-shade: color-mix(
     in oklab,
     oklch(var(--cyber-grape)) 45%,
     oklch(var(--rich-black))
   );
-  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --paper-table: oklch(var(--platinum));
+  --paper-words: oklch(var(--cyber-grape));
+  --paper-dark: oklch(var(--cyber-grape));
+  --paper-purple: var(--fresco-purple);
+  --paper-folder: color-mix(
+    in oklab,
+    oklch(var(--mustard)) 24%,
+    var(--paper-table)
+  );
+  --paper-templates: color-mix(
+    in oklab,
+    oklch(var(--slate-blue)) 20%,
+    var(--paper-table)
+  );
+  --paper-page: color-mix(in oklab, oklch(var(--platinum)) 50%, white);
+  --paper-lines: color-mix(in oklab, oklch(var(--slate-blue)) 15%, white);
+}
+[data-theme='dark'] {
+  --paper-shade: oklch(0.08 0.03 var(--cyber-grape-hue));
+  --paper-table: oklch(0.27 0.055 var(--cyber-grape-hue));
+  --paper-words: oklch(var(--platinum));
+  --paper-dark: oklch(var(--platinum));
+  --paper-purple: oklch(0.42 0.24 285);
+  --paper-folder: oklch(0.34 0.11 315);
+  --paper-templates: color-mix(
+    in oklab,
+    oklch(var(--slate-blue)) 42%,
+    var(--paper-table)
+  );
+  --paper-page: var(--background);
+  --paper-lines: oklch(0.26 0.06 var(--cyber-grape-hue));
 }
 
 /* The first page puts its words beside the drawing. That needs a page that is
@@ -160,7 +197,7 @@
   --art-beside-text: calc(42cqw / var(--art-beside) * 510 / 600);
 
   --cut-paper: oklch(var(--white));
-  --cut-table: oklch(var(--platinum));
+  --cut-table: var(--paper-table);
   --cut-ink: oklch(var(--cyber-grape));
   --cut-slate: oklch(var(--slate-blue));
   --cut-slate-dark: oklch(var(--slate-blue--dark));
@@ -220,9 +257,9 @@
   }
   &[data-template='mental-health-networks'] {
     --cut-ground: var(--cut-lavender);
-    --cut-text: var(--cut-ink);
+    --cut-text: var(--paper-words);
     --cut-a: oklch(var(--sea-green));
-    --cut-b: var(--fresco-purple);
+    --cut-b: var(--paper-purple);
     --cut-c: oklch(var(--neon-coral));
     --cut-d: var(--cut-lavender-2);
     --cut-deep: var(--cut-lavender-3);
@@ -245,7 +282,7 @@
       oklch(var(--sea-green)) 20%,
       var(--cut-table)
     );
-    --cut-text: var(--cut-ink);
+    --cut-text: var(--paper-words);
     --cut-a: var(--cut-slate);
     --cut-b: oklch(var(--cerulean-blue));
     --cut-c: var(--cut-ink);
@@ -258,15 +295,16 @@
     --cut-ground: var(--cut-ink);
     --cut-text: var(--cut-paper);
     --cut-a: var(--cut-slate);
-    --cut-b: var(--cut-lavender-2);
+    /* Pale in both themes, because this card is dark in both. */
+    --cut-b: color-mix(in oklab, var(--cut-slate) 17%, oklch(var(--platinum)));
     --cut-c: oklch(var(--neon-coral));
     --cut-d: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-ink));
     --cut-e: var(--cut-paper);
   }
   &[data-template='sexual-injection-risk-networks'] {
     --cut-ground: var(--cut-lavender-2);
-    --cut-text: var(--cut-ink);
-    --cut-a: var(--fresco-purple);
+    --cut-text: var(--paper-words);
+    --cut-a: var(--paper-purple);
     --cut-b: var(--cut-slate);
     --cut-c: oklch(var(--mustard));
     --cut-d: var(--cut-lavender-3);
@@ -298,7 +336,7 @@
       oklch(var(--cerulean-blue)) 17%,
       var(--cut-table)
     );
-    --cut-text: var(--cut-ink);
+    --cut-text: var(--paper-words);
     --cut-a: var(--cut-slate);
     --cut-b: var(--cut-ink);
     --cut-c: oklch(var(--neon-coral));
@@ -323,17 +361,17 @@
   /* A template without the feature that the wall is filtered by. */
   &[data-dimmed] {
     --shadow-strength: 0.16;
-    --cut-ground: color-mix(in oklab, var(--cut-ink) 9%, var(--cut-table));
-    --cut-text: color-mix(in oklab, var(--cut-ink) 80%, var(--cut-table));
-    --cut-a: color-mix(in oklab, var(--cut-ink) 28%, var(--cut-table));
-    --cut-b: color-mix(in oklab, var(--cut-ink) 40%, var(--cut-table));
-    --cut-c: color-mix(in oklab, var(--cut-ink) 55%, var(--cut-table));
-    --cut-d: color-mix(in oklab, var(--cut-ink) 14%, var(--cut-table));
-    --cut-deep: color-mix(in oklab, var(--cut-ink) 19%, var(--cut-table));
+    --cut-ground: color-mix(in oklab, var(--paper-words) 9%, var(--cut-table));
+    --cut-text: color-mix(in oklab, var(--paper-words) 80%, var(--cut-table));
+    --cut-a: color-mix(in oklab, var(--paper-words) 28%, var(--cut-table));
+    --cut-b: color-mix(in oklab, var(--paper-words) 40%, var(--cut-table));
+    --cut-c: color-mix(in oklab, var(--paper-words) 55%, var(--cut-table));
+    --cut-d: color-mix(in oklab, var(--paper-words) 14%, var(--cut-table));
+    --cut-deep: color-mix(in oklab, var(--paper-words) 19%, var(--cut-table));
     --cut-near: var(--cut-deep);
     --cut-e: var(--cut-table);
     --cut-f: var(--cut-b);
-    --cut-rim: color-mix(in oklab, var(--cut-ink) 46%, var(--cut-table));
+    --cut-rim: color-mix(in oklab, var(--paper-words) 46%, var(--cut-table));
     --cut-inside: var(--cut-table);
   }
 }
@@ -629,7 +667,7 @@
     }
   }
   --cut-paper: oklch(var(--white));
-  --cut-table: oklch(var(--platinum));
+  --cut-table: var(--paper-table);
   --cut-ink: oklch(var(--cyber-grape));
   --cut-slate: oklch(var(--slate-blue));
   --cut-slate-dark: oklch(var(--slate-blue--dark));
@@ -638,16 +676,16 @@
   --cut-c: oklch(var(--neon-coral));
   --cut-d: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
   --cut-deep: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
-  --cut-near: var(--cut-ink);
+  --cut-near: var(--paper-dark);
   --cut-e: var(--cut-paper);
-  --cut-f: var(--fresco-purple);
+  --cut-f: var(--paper-purple);
   --cut-rim: var(--cut-slate);
   --cut-inside: var(--cut-paper);
 }
 
 /* Squared paper: thin lines, with a thicker one at every fifth. */
 @utility paper-squares {
-  --squares: color-mix(in oklab, oklch(var(--slate-blue)) 15%, white);
+  --squares: var(--paper-lines);
   --square: clamp(18px, 1.7cqw, 30px);
   background-image:
     linear-gradient(var(--squares) 2px, transparent 2px),

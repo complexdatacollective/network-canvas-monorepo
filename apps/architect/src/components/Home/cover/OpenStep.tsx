@@ -80,7 +80,7 @@ const OpenStep = ({
           description={intl.formatMessage(messages.openANetcanvasFile)}
           onChoose={onOpenFile}
           hasDrawingBeside
-          className="tablet-landscape:[--art-height:min(64cqh,86cqw)] size-full bg-[color-mix(in_oklab,var(--cut-b)_24%,var(--cut-table))] [--art-height:max(min(64cqh,86cqw),9rem)] [--shadow-strength:0.26]"
+          className="tablet-landscape:[--art-height:min(64cqh,86cqw)] size-full bg-(--paper-folder) [--art-height:max(min(64cqh,86cqw),9rem)] [--shadow-strength:0.26]"
         >
           <FileFolder />
         </Choice>

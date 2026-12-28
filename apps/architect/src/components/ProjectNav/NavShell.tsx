@@ -15,6 +15,7 @@ import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/useP
 import Brand from '~/components/Brand';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
+import ColorThemeSwitcher from '~/theme/ColorThemeSwitcher';
 import { cx } from '~/utils/cva';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
@@ -57,7 +58,7 @@ type NavShellProps = {
   /**
    * The navigation list's entries, each a `NavLink` (or, for a state the bar
    * reports instead of a destination, plain content), keyed. The language
-   * switcher closes the list. On a narrow bar they move into the drawer.
+   * switcher and the color theme close the list. On a narrow bar they move into the drawer.
    */
   items?: React.ReactElement[];
 };
@@ -185,6 +186,15 @@ const NavShell = ({ leading, items }: NavShellProps) => {
                         )}
                       />
                     </NavigationMenu.Item>
+                    <NavigationMenu.Item className="w-full">
+                      <ColorThemeSwitcher
+                        view="mobile"
+                        className={cx(
+                          DRAWER_ROW_CLASS_NAME,
+                          'text-start [&>.lucide]:size-4',
+                        )}
+                      />
+                    </NavigationMenu.Item>
                   </NavigationMenu.List>
                 </div>
               </LayoutGroup>
@@ -213,6 +223,15 @@ const NavShell = ({ leading, items }: NavShellProps) => {
                     // Below laptop width only the globe stays; the accessible
                     // name still says which language is current.
                     'max-laptop:[&>:not(.lucide-globe)]:hidden',
+                  )}
+                />
+              </NavigationMenu.Item>
+              <NavigationMenu.Item className="flex items-center">
+                <ColorThemeSwitcher
+                  view="desktop"
+                  className={cx(
+                    NAV_ITEM_CLASS_NAME,
+                    'focusable hover:text-action rounded-full [&>.lucide]:size-4',
                   )}
                 />
               </NavigationMenu.Item>
