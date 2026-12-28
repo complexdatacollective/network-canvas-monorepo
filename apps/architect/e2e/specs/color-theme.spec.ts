@@ -243,8 +243,7 @@ test.describe('on a dark device', () => {
     await new StagesMap(page).openStage('About This Study');
     await expectTheme(page, 'dark');
 
-    const look = async (theme: Theme) => {
-      const preview = await new StagePreview(page).open();
+    const look = async (preview: Page, theme: Theme) => {
       const heading = preview.getByRole('heading', { name: 'Welcome' });
       await expect(heading).toBeVisible();
       // The page around the interview follows the theme, for what is shown
@@ -262,15 +261,19 @@ test.describe('on a dark device', () => {
           (element) => getComputedStyle(element).colorScheme,
         ),
       };
-      await preview.close();
       return colors;
     };
 
-    const dark = await look('dark');
+    const first = await new StagePreview(page).open();
+    const dark = await look(first, 'dark');
     expect(dark.scheme).toBe('dark');
     // Chosen in the menu, because the window that opens has the device's setting.
     await choose(page, 'system', 'Light');
     await expectTheme(page, 'light');
-    expect(await look('light')).toEqual(dark);
+    // A preview that is already open follows the choice too.
+    expect(await look(first, 'light')).toEqual(dark);
+    await first.close();
+    const second = await new StagePreview(page).open();
+    expect(await look(second, 'light')).toEqual(dark);
   });
 });
