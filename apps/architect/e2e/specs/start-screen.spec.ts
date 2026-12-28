@@ -792,11 +792,14 @@ test.describe('on a phone', () => {
         return inner;
       });
       expect(cutOff).toEqual([]);
-      const last = start.current.getByRole('paragraph').last();
-      await last.scrollIntoViewIfNeeded();
-      await expect(last.getByRole('link')).toBeInViewport({ ratio: 1 });
+      const guide = start.current.getByRole('paragraph').getByRole('link');
+      await guide.scrollIntoViewIfNeeded();
+      await expect(guide).toBeInViewport({ ratio: 1 });
 
+      // The button is the last thing on the page.
       const clear = start.current.getByRole('button').last();
+      await clear.scrollIntoViewIfNeeded();
+      await expect(clear).toBeInViewport({ ratio: 1 });
       await expect(clear).toHaveCSS('white-space', 'normal');
       expect(await overflow(clear)).toBe(0);
     });
