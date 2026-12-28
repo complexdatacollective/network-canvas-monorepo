@@ -328,7 +328,6 @@ const TemplateWall = ({
             <TemplateCard
               key={template.id}
               template={template}
-              wall={shape}
               home={home}
               openOver={isOpen ? block : null}
               covered={

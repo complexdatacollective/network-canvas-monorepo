@@ -81,7 +81,7 @@ const ClosedTemplate = ({
       )}
       className="paper-card-text max-laptop:group-data-open/card:absolute max-laptop:group-data-open/card:inset-x-0 max-laptop:group-data-open/card:top-0 relative block size-full cursor-pointer rounded-[inherit] text-start outline-none"
     >
-      <span className="paper-text laptop:px-[clamp(12px,2.2cqw,26px)] laptop:py-[clamp(8px,2.4cqh,22px)] flex h-full flex-col items-start p-5">
+      <span className="paper-text laptop:px-[clamp(12px,2.2cqw,26px)] laptop:py-[clamp(12px,2.6cqh,22px)] flex h-full flex-col items-start p-5">
         <span ref={text} className="block w-full">
           <span
             // A template's name is English in every language.

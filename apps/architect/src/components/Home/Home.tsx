@@ -1,6 +1,6 @@
-import { BookOpen, CodeXml, Users } from 'lucide-react';
+import { BookOpen, CodeXml, FlaskConical, Users } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -9,6 +9,7 @@ import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
 import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
@@ -19,10 +20,7 @@ import type {
 } from '@codaco/protocol-validation';
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
-import {
-  type ActionToolbarProps,
-  useActionToolbar,
-} from '~/components/ProjectNav/ActionToolbar';
+import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
 import NavLink from '~/components/ProjectNav/NavLink';
 import NavShell from '~/components/ProjectNav/NavShell';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -52,14 +50,14 @@ import {
 } from '~/utils/importFailure';
 import { reportError } from '~/utils/reportError';
 
+import Cover from './cover/Cover';
+import CreateStep from './cover/CreateStep';
+import OpenStep from './cover/OpenStep';
+import StartPage, { MEASURE, type Turn } from './cover/StartPage';
+import TemplatesStep from './cover/TemplatesStep';
 import ProtocolInfoDialog from './library/ProtocolInfoDialog';
 import { useProtocolRows } from './library/useProtocolRows';
-import MainPanel from './MainPanel';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
-import StartPanel from './StartPanel';
-
-// The page has no controls of its own: the toolbar contains only Feedback.
-const TOOLBAR: ActionToolbarProps = { fullWidth: true };
 
 const configMessages = defineMessages({
   docs: {
@@ -107,8 +105,19 @@ const NAV_LINKS = [
     Icon: CodeXml,
   },
 ];
+/** The name of a protocol that is written in English. */
+const DEVELOPMENT_PROTOCOL = 'Development Protocol';
+
+/** The pages of the start screen. */
+type Page = 'cover' | 'create' | 'templates' | 'open';
+
 const Home = () => {
-  useActionToolbar(TOOLBAR);
+  const [{ page, turn }, setPlace] = useState<{ page: Page; turn: Turn }>({
+    page: 'cover',
+    turn: 1,
+  });
+  const goTo = (next: Page) => setPlace({ page: next, turn: 1 });
+  const goBackTo = (next: Page) => setPlace({ page: next, turn: -1 });
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const reduceMotion = usePrefersReducedMotion() ?? false;
@@ -220,12 +229,31 @@ const Home = () => {
         setPendingTemplate({
           protocol: developmentProtocol,
           loadAssets: loadDevelopmentAssets,
-          defaultName: 'Development Protocol',
+          defaultName: DEVELOPMENT_PROTOCOL,
           sourceRef: { kind: 'development', id: 'development' },
         });
       })();
     }
   }, []);
+  // The page has no actions of its own beside Feedback.
+  useActionToolbar(
+    useMemo(
+      () => ({
+        rowClassName: MEASURE,
+        developerActions: import.meta.env.DEV ? (
+          <ToolbarButton
+            key="development-protocol"
+            icon={<FlaskConical />}
+            collapsible
+            onClick={handleOpenDevProtocol}
+          >
+            {DEVELOPMENT_PROTOCOL}
+          </ToolbarButton>
+        ) : undefined,
+      }),
+      [handleOpenDevProtocol],
+    ),
+  );
   const handleOpenTemplate = useCallback((template: BundledTemplate) => {
     setPendingTemplate({
       protocol: template.protocol,
@@ -354,7 +382,7 @@ const Home = () => {
 
       <div
         {...getRootProps()}
-        className="flex h-full min-w-0 flex-col overflow-x-hidden"
+        className="relative h-full min-w-0 overflow-hidden"
       >
         <input {...getInputProps()} aria-hidden="true" tabIndex={-1} />
 
@@ -380,6 +408,7 @@ const Home = () => {
         </AnimatePresence>
 
         <NavShell
+          className={MEASURE}
           items={formatConfig(NAV_LINKS, intl).map(({ href, label, Icon }) => (
             <NavLink
               key={href}
@@ -395,34 +424,55 @@ const Home = () => {
           ))}
           end={<AppUpdatePill />}
         />
-
-        {/* As wide as the window, unlike the navigation bar above it. Below the
-            laptop breakpoint the page scrolls, and its end stays clear of the
-            toolbar with Feedback in it. */}
-        <main className="laptop:overflow-visible min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4">
-          {/* Nothing is shown until the library counts as loaded, because the
-              heading and the tab that is open at first depend on it. */}
+        {/* Nothing is shown until the library counts as loaded, because the
+            button that opens a protocol depends on it. */}
+        <main className="absolute inset-0 overflow-hidden">
           {isLoaded && (
-            <div className="laptop:grid laptop:h-full laptop:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] laptop:grid-rows-[minmax(0,1fr)] laptop:pb-5 flex flex-col gap-8 pb-[calc(var(--architect-action-toolbar-reach,4.25rem)+0.75rem)]">
-              <div className="laptop:min-h-0 laptop:pb-[calc(var(--architect-action-toolbar-reach,4.25rem)-1.25rem)] laptop:ps-6 laptop:pe-2 min-w-0">
-                <StartPanel
-                  returning={rows.length > 0}
-                  onCreate={() => setShowNewDialog(true)}
-                  onOpenFile={openFileDialog}
-                  onOpenSample={handleOpenSample}
-                  onOpenDevProtocol={handleOpenDevProtocol}
-                />
-              </div>
-              <div className="laptop:min-h-0 min-w-0">
-                <MainPanel
-                  rows={rows}
-                  status={status}
-                  onReadAgain={readAgain}
-                  templates={BUNDLED_TEMPLATES}
-                  onUseTemplate={handleOpenTemplate}
-                />
-              </div>
-            </div>
+            <AnimatePresence initial={false} custom={turn}>
+              {page === 'cover' && (
+                <StartPage key="cover" turn={turn}>
+                  <Cover
+                    onCreate={() => goTo('create')}
+                    // With nothing in the library the only protocol to open is a file.
+                    onOpenExisting={() =>
+                      rows.length === 0 && status === 'read'
+                        ? openFileDialog()
+                        : goTo('open')
+                    }
+                    onOpenSample={handleOpenSample}
+                  />
+                </StartPage>
+              )}
+              {page === 'create' && (
+                <StartPage key="create" turn={turn}>
+                  <CreateStep
+                    onBack={() => goBackTo('cover')}
+                    onScratch={() => setShowNewDialog(true)}
+                    onTemplate={() => goTo('templates')}
+                  />
+                </StartPage>
+              )}
+              {page === 'templates' && (
+                <StartPage key="templates" turn={turn}>
+                  <TemplatesStep
+                    templates={BUNDLED_TEMPLATES}
+                    onBack={() => goBackTo('create')}
+                    onUseTemplate={handleOpenTemplate}
+                  />
+                </StartPage>
+              )}
+              {page === 'open' && (
+                <StartPage key="open" turn={turn}>
+                  <OpenStep
+                    rows={rows}
+                    status={status}
+                    onReadAgain={readAgain}
+                    onOpenFile={openFileDialog}
+                    onBack={() => goBackTo('cover')}
+                  />
+                </StartPage>
+              )}
+            </AnimatePresence>
           )}
         </main>
       </div>

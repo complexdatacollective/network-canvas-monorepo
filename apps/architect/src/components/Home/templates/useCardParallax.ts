@@ -1,4 +1,5 @@
 import {
+  type MotionStyle,
   type MotionValue,
   useMotionValue,
   useSpring,
@@ -27,10 +28,11 @@ const toDevicePixels = (value: number) => {
 type Pose = typeof REST_POSE;
 
 type CardParallax = {
-  style: Record<
-    '--px' | '--py' | '--nx' | '--ny' | '--up',
-    MotionValue<number> | MotionValue<string>
-  >;
+  style: MotionStyle &
+    Record<
+      '--px' | '--py' | '--nx' | '--ny' | '--up',
+      MotionValue<number> | MotionValue<string>
+    >;
   onPointerMove: (event: PointerEvent<HTMLElement>) => void;
   onPointerLeave: () => void;
   /** Call when the card gains keyboard focus, and with false when it loses it. */

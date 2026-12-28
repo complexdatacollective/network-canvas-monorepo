@@ -8,6 +8,7 @@ import { Tabs, TabsPanel } from '@codaco/fresco-ui/Tabs';
 import { useMediaQuery } from '~/hooks/useMediaQuery';
 import type { LibraryStatus } from '~/hooks/useProtocolLibrary';
 import type { BundledTemplate } from '~/templates';
+import { cx } from '~/utils/cva';
 
 import { libraryMessages } from './library/libraryMessages';
 import ProtocolsPanel from './library/ProtocolsPanel';
@@ -37,6 +38,8 @@ type MainPanelProps = {
   onReadAgain: () => void;
   templates: BundledTemplate[];
   onUseTemplate: (template: BundledTemplate) => void;
+  /** EXPERIMENT: whether the panel has a container of its own. */
+  contained?: boolean;
 };
 
 /**
@@ -52,6 +55,7 @@ const MainPanel = ({
   onReadAgain,
   templates,
   onUseTemplate,
+  contained = true,
 }: MainPanelProps) => {
   const intl = useAppIntl();
   const protocolsLabelId = useId();
@@ -91,7 +95,13 @@ const MainPanel = ({
       noContainer
       onPointerDownCapture={settleTab}
       onFocusCapture={settleTab}
-      className="laptop:h-full p-4"
+      className={cx(
+        'laptop:h-full',
+        contained
+          ? 'p-4'
+          : 'overflow-visible rounded-none bg-transparent p-0 shadow-none',
+      )}
+      shadow={contained ? undefined : 'none'}
     >
       <motion.div variants={rise(0.2)} className="laptop:h-full">
         <Tabs

@@ -46,6 +46,8 @@ export type ActionToolbarProps = {
    * project page.
    */
   fullWidth?: boolean;
+  /** EXPERIMENT: the width of the row of toolbars. */
+  rowClassName?: string;
 };
 
 type ToolbarRegistration = {
@@ -171,6 +173,7 @@ const ActionToolbar = ({
   issues,
   navigation,
   fullWidth = false,
+  rowClassName,
 }: ActionToolbarProps) => {
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
   const reach = usePublishedBlockHeight<HTMLDivElement>(
@@ -199,7 +202,9 @@ const ActionToolbar = ({
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <ToolbarRow className={cx('gap-2', !fullWidth && 'mx-auto max-w-7xl')}>
+      <ToolbarRow
+        className={cx('gap-2', !fullWidth && 'mx-auto max-w-7xl', rowClassName)}
+      >
         <SegmentedToolbar
           aria-label="Actions"
           size={size}

@@ -49,9 +49,9 @@ const SampleCard = ({ name, description, onOpen }: SampleCardProps) => (
   <button
     type="button"
     onClick={onOpen}
-    className="paper-note focusable flex w-full cursor-pointer items-center gap-3.5 bg-white px-4 py-3.5 text-start hover:bg-[color-mix(in_oklab,var(--color-slate-blue)_9%,white)]"
+    className="focusable flex w-full cursor-pointer items-center gap-3 rounded-[20px] bg-[color-mix(in_oklab,var(--color-slate-blue)_9%,var(--color-platinum))] px-4 py-3.5 text-start hover:bg-[color-mix(in_oklab,var(--color-slate-blue)_17%,var(--color-platinum))]"
   >
-    <SampleArtwork className="h-auto w-17 shrink-0" />
+    <SampleArtwork className="h-auto w-14 shrink-0" />
     <span className="flex min-w-0 flex-col gap-0.5">
       <Heading
         level="label"
@@ -69,7 +69,7 @@ const SampleCard = ({ name, description, onOpen }: SampleCardProps) => (
         emphasis="muted"
         margin="none"
         render={<span />}
-        className="text-balance"
+        className="text-sm leading-snug text-pretty"
       >
         {description}
       </Paragraph>

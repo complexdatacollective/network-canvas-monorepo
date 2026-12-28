@@ -166,15 +166,7 @@
     --cut-ground, --cut-text, --cut-a, --cut-b, --cut-c, --cut-d, --cut-deep,
     --cut-near, --cut-e, --cut-f, --cut-rim, --cut-inside, --shadow-strength;
 
-  &:nth-child(3n + 1) {
-    border-radius: 160px 5px 240px 4px / 4px 130px 5px 170px;
-  }
-  &:nth-child(3n + 2) {
-    border-radius: 5px 220px 4px 180px / 150px 4px 190px 5px;
-  }
-  &:nth-child(3n) {
-    border-radius: 4px 180px 6px 260px / 110px 5px 160px 4px;
-  }
+  border-radius: 20px;
 
   /* An open card with a row of its own: a band of artwork below the text, or
      beside it where there is room, below the button that closes the card. */
@@ -201,14 +193,6 @@
       --beyond-bottom: calc(
         var(--cells-below) * (100% + var(--wall-gap)) - var(--cut-bottom)
       );
-    }
-
-    /* The lower corners of the wall follow the corners of its container. */
-    &[data-corner-start] {
-      border-end-start-radius: 14px;
-    }
-    &[data-corner-end] {
-      border-end-end-radius: 14px;
     }
   }
 
@@ -369,14 +353,10 @@
 }
 
 @utility paper-ground-shadow {
-  background: var(--paper-shade);
-  opacity: 0.24;
-  translate: 2px 4px;
-  transition: translate 0.35s var(--paper-ease);
-
-  /* An open card lies higher, on top of the others. */
+  /* Only an open card lies above the others. */
   [data-open] > * > & {
-    translate: 5px 9px;
+    box-shadow: 0 18px 40px -12px
+      color-mix(in oklab, var(--paper-shade) 55%, transparent);
   }
 }
 
@@ -571,12 +551,50 @@
     opacity: 0;
   }
 }
-/* A small loose piece of paper, such as the Sample Protocol's card. */
-@utility paper-note {
-  border-radius: 5px 90px 4px 110px / 60px 4px 70px 5px;
-  filter: drop-shadow(
-    2px 4px 0 color-mix(in oklab, var(--paper-shade) 22%, transparent)
-  );
+/* The cover of the start screen: a drawing as high as the window, whose
+   colours and levels work as those of a card do. */
+@utility paper-scene {
+  --px: 0;
+  --py: 0;
+  --nx: 0px;
+  --ny: 0px;
+  --up: 0;
+  --shadow-strength: 0.2;
+  --art-height: min(91cqh, 68cqw);
+  @container (orientation: portrait) {
+    --art-height: min(58cqh, 84cqw);
+  }
+  --cut-paper: oklch(var(--white));
+  --cut-table: oklch(var(--platinum));
+  --cut-ink: oklch(var(--cyber-grape));
+  --cut-slate: oklch(var(--slate-blue));
+  --cut-slate-dark: oklch(var(--slate-blue--dark));
+  --cut-a: oklch(var(--sea-green));
+  --cut-b: oklch(var(--mustard));
+  --cut-c: oklch(var(--neon-coral));
+  --cut-d: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
+  --cut-deep: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
+  --cut-near: var(--cut-ink);
+  --cut-e: var(--cut-paper);
+  --cut-f: var(--fresco-purple);
+  --cut-rim: var(--cut-slate);
+  --cut-inside: var(--cut-paper);
+}
+
+/* Squared paper: thin lines, with a thicker one at every fifth. */
+@utility paper-squares {
+  --squares: color-mix(in oklab, oklch(var(--slate-blue)) 15%, white);
+  --square: clamp(18px, 1.7cqw, 30px);
+  background-image:
+    linear-gradient(var(--squares) 2px, transparent 2px),
+    linear-gradient(90deg, var(--squares) 2px, transparent 2px),
+    linear-gradient(var(--squares) 1px, transparent 1px),
+    linear-gradient(90deg, var(--squares) 1px, transparent 1px);
+  background-size:
+    calc(5 * var(--square)) calc(5 * var(--square)),
+    calc(5 * var(--square)) calc(5 * var(--square)),
+    var(--square) var(--square),
+    var(--square) var(--square);
 }
 
 /* Fades the ends of a `ScrollArea` where there is more to scroll to, over

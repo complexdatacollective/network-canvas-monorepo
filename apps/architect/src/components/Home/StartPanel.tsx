@@ -10,7 +10,6 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import ExternalLink from '@codaco/protocol-builder/display/ExternalLink';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
-import { useMediaQuery } from '~/hooks/useMediaQuery';
 
 import SampleCard from './SampleCard';
 import SwappedText from './SwappedText';
@@ -90,9 +89,6 @@ const renderProtocolGalleryLink = (chunks: ReactNode[]) => (
   </ExternalLink>
 );
 
-/** The same height as the `short` variant. */
-const SHORT_WINDOW = '(max-height: 760px)';
-
 type StartPanelProps = {
   /** Whether the researcher has saved protocols. */
   returning: boolean;
@@ -101,6 +97,8 @@ type StartPanelProps = {
   onOpenSample: () => void;
   /** Open the Development Protocol; offered in development builds only. */
   onOpenDevProtocol: () => void;
+  /** EXPERIMENT: a column beside the templates, or a band above them. */
+  band?: boolean;
 };
 
 /** The ways into a protocol: a blank one, a file, or the Sample Protocol. */
@@ -109,15 +107,24 @@ const StartPanel = ({
   onCreate,
   onOpenFile,
   onOpenSample,
-  onOpenDevProtocol,
+  band = false,
 }: StartPanelProps) => {
   const intl = useAppIntl();
   const titleId = useId();
   const { group, rise, layout, layoutTransition } = useStartScreenMotion();
-  const short = useMediaQuery(SHORT_WINDOW);
   const visit = returning ? 'returning' : 'first';
   // The parts below the heading move when the wording above takes more lines.
   const part = { variants: rise(), layout, transition: layoutTransition };
+
+  const gallery = (
+    <motion.div {...part}>
+      <Paragraph intent="smallText" margin="none" className="text-balance">
+        {intl.formatMessage(messages.findProtocolsSharedByOthers, {
+          ExternalLink: renderProtocolGalleryLink,
+        })}
+      </Paragraph>
+    </motion.div>
+  );
 
   return (
     <ScrollArea
@@ -132,14 +139,22 @@ const StartPanel = ({
         variants={group()}
         initial="hidden"
         animate="visible"
-        className="flex flex-col gap-[clamp(1rem,3vh,2rem)]"
+        className={
+          band
+            ? 'laptop:flex-row laptop:items-center laptop:gap-8 flex flex-col gap-6'
+            : 'flex flex-col gap-[clamp(1rem,3vh,2rem)]'
+        }
       >
-        <div className="flex flex-col gap-3">
+        <div
+          className={
+            band ? 'flex flex-1 flex-col gap-2' : 'flex flex-col gap-3'
+          }
+        >
           <motion.div variants={rise()}>
             <Heading
               id={titleId}
               level="h1"
-              variant={short ? 'default' : 'section-heading'}
+              variant="default"
               margin="none"
               className="relative leading-none font-black tracking-tight text-balance"
               {...routeFocusTargetProps}
@@ -170,29 +185,29 @@ const StartPanel = ({
           </motion.div>
         </div>
 
-        <div className="tablet-portrait:max-laptop:grid-cols-2 grid gap-3">
+        <div
+          className={
+            band
+              ? 'laptop:w-[32rem] flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2'
+              : 'tablet-portrait:max-laptop:flex-row flex flex-col flex-wrap items-start gap-3'
+          }
+        >
           <motion.div {...part}>
             <Button
               color="primary"
-              size={short ? 'md' : 'lg'}
+              size="md"
               icon={<FilePlus />}
               onClick={onCreate}
-              className="w-full"
             >
               {intl.formatMessage(messages.createABlankProtocol)}
             </Button>
           </motion.div>
           <motion.div {...part}>
-            <Button
-              size={short ? 'md' : 'lg'}
-              icon={<FolderOpen />}
-              onClick={onOpenFile}
-              className="w-full"
-            >
+            <Button size="md" icon={<FolderOpen />} onClick={onOpenFile}>
               {intl.formatMessage(messages.openAProtocolFile)}
             </Button>
           </motion.div>
-          <motion.div {...part} className="col-span-full">
+          <motion.div {...part} className="basis-full">
             <Paragraph
               intent="smallText"
               emphasis="muted"
@@ -202,9 +217,10 @@ const StartPanel = ({
               {intl.formatMessage(messages.youCanAlsoDropAFile)}
             </Paragraph>
           </motion.div>
+          {band && gallery}
         </div>
 
-        <div className="tablet-portrait:max-laptop:auto-cols-fr tablet-portrait:max-laptop:grid-flow-col grid gap-3">
+        <div className={band ? 'laptop:w-72 grid shrink-0' : 'grid gap-3'}>
           <motion.div {...part}>
             <SampleCard
               name="Sample Protocol"
@@ -212,26 +228,9 @@ const StartPanel = ({
               onOpen={onOpenSample}
             />
           </motion.div>
-          {import.meta.env.DEV && (
-            <motion.div {...part}>
-              <SampleCard
-                name="Development Protocol"
-                description={intl.formatMessage(
-                  messages.includesExamplesOfEveryStageType,
-                )}
-                onOpen={onOpenDevProtocol}
-              />
-            </motion.div>
-          )}
         </div>
 
-        <motion.div {...part}>
-          <Paragraph intent="smallText" margin="none" className="text-balance">
-            {intl.formatMessage(messages.findProtocolsSharedByOthers, {
-              ExternalLink: renderProtocolGalleryLink,
-            })}
-          </Paragraph>
-        </motion.div>
+        {!band && gallery}
       </motion.div>
     </ScrollArea>
   );

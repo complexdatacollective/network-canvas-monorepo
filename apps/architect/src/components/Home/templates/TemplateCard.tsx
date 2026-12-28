@@ -17,12 +17,10 @@ import ClosedTemplate from './ClosedTemplate';
 import OpenTemplate from './OpenTemplate';
 import { templateDetails } from './templateDetails';
 import { useCardParallax } from './useCardParallax';
-import { lowerCorners, type WallBlock } from './wallLayout';
+import type { WallBlock } from './wallLayout';
 
 type TemplateCardProps = {
   template: BundledTemplate;
-  /** The size of the wall, in cells. */
-  wall: { columns: number; rows: number };
   /** The cell of the card. */
   home: WallBlock;
   /** The cells that the card lies over while it is open; null when it is not. */
@@ -49,7 +47,6 @@ type TemplateCardProps = {
  */
 const TemplateCard = ({
   template,
-  wall,
   home,
   openOver,
   covered,
@@ -71,7 +68,6 @@ const TemplateCard = ({
   const Artwork = details?.Artwork;
   const isOpen = openOver !== null;
   const place = openOver ?? home;
-  const corners = lowerCorners(place, wall);
 
   // The pieces of the artwork come in when the card does, which may be after
   // other parts of the page.
@@ -125,8 +121,6 @@ const TemplateCard = ({
       data-open={isOpen || undefined}
       data-dimmed={(matches === false && !isOpen) || undefined}
       data-alone={alone || undefined}
-      data-corner-start={corners.start || undefined}
-      data-corner-end={corners.end || undefined}
       variants={presence}
       className="group/card paper-card laptop:min-h-32 tablet-portrait:max-laptop:data-alone:col-span-full max-laptop:data-open:col-span-full relative grid min-h-80 min-w-0 data-open:z-2 data-open:min-h-0 data-[growing=closing]:z-1"
       style={cardStyle}
