@@ -354,7 +354,8 @@ export const ChangingTheFunction: Story = {
       name: 'Text to look for, Find attribute',
     });
     await waitFor(() => expect(body.queryByRole('option')).toBeNull());
-    await expect(slot).toHaveFocus();
+    // The slot takes the focus in the frame after the list has let it go.
+    await waitFor(() => expect(slot).toHaveFocus());
   },
 };
 

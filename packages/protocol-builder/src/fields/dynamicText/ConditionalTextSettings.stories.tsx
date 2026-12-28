@@ -27,6 +27,7 @@ import {
   pressBesideDialog,
   rulesIn,
 } from '../../testing/logicStories.ts';
+import { onceStill } from '../../testing/onceStillStories.ts';
 import { hostBarsStyle } from '../hostBars.ts';
 import { functionValueName } from './functionDraft.ts';
 
@@ -460,29 +461,9 @@ export const APressBelowStaysInPlace: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await openSettings(canvasElement);
-    const { defaultView } = canvasElement.ownerDocument;
-    if (defaultView === null) throw new Error('No window');
     const next = canvas.getByText(/^Your answers are private/);
     next.scrollIntoView({ block: 'center' });
-    // The settings scroll smoothly into sight as they open, and what is left of
-    // that moves the page in the next frame. Only a frame that has been drawn
-    // tells whether the page is still, and a slow machine draws none for a while.
-    const frame = () =>
-      new Promise((resolve) => {
-        defaultView.requestAnimationFrame(resolve);
-      });
-    const settled = async () => {
-      let top = Number.NaN;
-      await waitFor(async () => {
-        const was = top;
-        await frame();
-        await frame();
-        top = next.getBoundingClientRect().top;
-        expect(top).toBe(was);
-      });
-      return top;
-    };
-    const before = await settled();
+    const before = await onceStill(() => next.getBoundingClientRect().top);
     await userEvent.click(next);
     await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
     await expect(

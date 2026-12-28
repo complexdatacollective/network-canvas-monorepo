@@ -529,12 +529,19 @@ export const ChooseInputControlWithTheKeyboard: Story = {
 
     await userEvent.keyboard('{Enter}');
     const list = await body.findByRole('listbox');
+    // A key goes to the option that has the focus, which can follow the
+    // highlight a frame later.
     await waitFor(() =>
       expect(
         within(list).getByRole('option', { name: 'Text Input' }),
-      ).toHaveAttribute('data-highlighted'),
+      ).toHaveFocus(),
     );
     await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() =>
+      expect(
+        within(list).getByRole('option', { name: 'Text Area' }),
+      ).toHaveFocus(),
+    );
     await userEvent.keyboard('{Enter}');
 
     await waitFor(() =>

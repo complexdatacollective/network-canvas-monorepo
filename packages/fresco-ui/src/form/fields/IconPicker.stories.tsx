@@ -100,6 +100,8 @@ export const SearchAndChoose: Story = {
     await userEvent.click(canvas.getByRole('combobox', { name: 'Icon' }));
 
     const search = await body.findByPlaceholderText('Search icons…');
+    // The popup is drawn before it takes the focus and the pointer.
+    await waitFor(() => expect(search).toHaveFocus());
     await userEvent.type(search, 'user plus');
 
     const option = await body.findByRole('option', { name: /UserPlus/ });
@@ -121,10 +123,9 @@ export const NoMatches: Story = {
     const body = within(document.body);
 
     await userEvent.click(canvas.getByRole('combobox', { name: 'Icon' }));
-    await userEvent.type(
-      await body.findByPlaceholderText('Search icons…'),
-      'not-a-rendered-icon',
-    );
+    const search = await body.findByPlaceholderText('Search icons…');
+    await waitFor(() => expect(search).toHaveFocus());
+    await userEvent.type(search, 'not-a-rendered-icon');
 
     await expect(await body.findByText('No icons found')).toBeVisible();
   },
