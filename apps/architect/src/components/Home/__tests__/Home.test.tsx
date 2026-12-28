@@ -312,7 +312,7 @@ describe('<Home /> header', () => {
     const links = await waitFor(() => {
       const found = screen
         .getAllByRole<HTMLAnchorElement>('link')
-        .filter((link) => link.hostname.endsWith('networkcanvas.com'));
+        .filter((link) => link.origin !== window.location.origin);
       const addresses = found.map(({ hostname }) => hostname);
       expect(addresses).toContain('documentation.networkcanvas.com');
       expect(addresses).toContain('community.networkcanvas.com');
