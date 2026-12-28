@@ -15,6 +15,8 @@ import {
   type MouseEvent,
   type ReactElement,
   type ReactNode,
+  type RefObject,
+  type SyntheticEvent,
 } from 'react';
 
 import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
@@ -93,7 +95,7 @@ export type SiteNavigationHostMenu = {
   onToggle: (trigger: HTMLElement) => void;
 };
 
-type SoftwareId =
+export type SiteNavigationSoftwareId =
   | 'architect'
   | 'architectClassic'
   | 'interviewer'
@@ -110,11 +112,13 @@ type ResourceLink = {
 };
 
 type SoftwareLink = {
-  id: SoftwareId;
+  id: SiteNavigationSoftwareId;
   name: string;
   action: string;
   description: string;
   href: string;
+  /** The software that the header belongs to (`product`). */
+  current: boolean;
 };
 
 type InternalNavigationItem =
@@ -125,12 +129,48 @@ type InternalNavigationItem =
       render: (view: 'desktop' | 'mobile') => ReactNode;
     };
 
-export type SiteNavigationProps = {
+/** Where the menus open, and what opens them. */
+type MenuPlacement = {
+  /**
+   * The bar that a host has put the header in, where the page has a width of
+   * its own. The menus open below the bar and not below their links, and the
+   * Software menu, which is wide, ends where the bar ends and is never wider
+   * than the bar.
+   */
+  menuBar?: RefObject<HTMLElement | null>;
+  /**
+   * `click` is for an app, where a menu that opens as the pointer passes over
+   * its link would cover the work behind it.
+   */
+  menusOpenOn?: 'hover' | 'click';
+};
+
+type HeaderLayoutProps = MenuPlacement & {
+  layout?: 'header';
+  /**
+   * The software that this header belongs to, when an app and not a website
+   * renders it. The app's name takes the place of the words "Network Canvas"
+   * beside the logo, at every width, and the logo is no longer a link that
+   * leaves the app. The app is marked as the current one in the Software menu
+   * and left out of the compact menu, and "Get started" is left out. The skip
+   * link moves the focus without adding an entry to the browser's history,
+   * which belongs to the app. The page of an app stays when a link is
+   * followed, so the compact menu gives the focus back to its button, and it
+   * closes when the work goes on outside it.
+   */
+  product?: SiteNavigationSoftwareId;
+};
+
+/** A host's own bar or menu names the host, and has room for the menus. */
+type HostLayoutProps = {
+  layout: Exclude<SiteNavigationLayout, 'header'>;
+} & { [Name in Exclude<keyof HeaderLayoutProps, 'layout'>]?: undefined };
+
+export type SiteNavigationProps = (HeaderLayoutProps | HostLayoutProps) & {
   activeItemId?: SiteNavigationItemId;
   entranceVariants?: Variants;
   /** The embedded layout only. */
   hostMenu?: SiteNavigationHostMenu;
-  layout?: SiteNavigationLayout;
   locale: SiteNavigationLocale;
   mobileAccessory?: ReactNode;
   /** The embedded layout only: called whenever what fits changes. */
@@ -182,12 +222,23 @@ const skipLinkClasses = cx(
   'sr-only focus:not-sr-only focus:px-5 focus:py-3 focus:whitespace-nowrap',
 );
 
-const breakpointClasses = {
+// The widths at which the links take the place of the menu button, and the
+// pages the place of Resources. Without "Get started", and with a shorter name
+// beside the logo, the header of an app has room for both at a smaller width.
+const siteBreakpointClasses = {
   desktop: 'hidden @min-[64rem]:block',
   mobile: '@min-[64rem]:hidden',
+  pages: 'hidden @min-[88rem]:block',
+  resources: '@min-[88rem]:hidden',
+} as const;
+const appBreakpointClasses = {
+  desktop: 'hidden @min-[46rem]:block',
+  mobile: '@min-[46rem]:hidden',
+  pages: 'hidden @min-[80rem]:block',
+  resources: '@min-[80rem]:hidden',
 } as const;
 
-const accentClasses: Record<SoftwareId, string> = {
+const accentClasses: Record<SiteNavigationSoftwareId, string> = {
   architect: 'text-sea-green',
   architectClassic: 'text-cyber-grape [[data-theme=dark]_&]:text-platinum-dark',
   interviewer: 'text-neon-coral',
@@ -196,7 +247,7 @@ const accentClasses: Record<SoftwareId, string> = {
   fresco: 'text-slate-blue',
 };
 
-const hoverAccentClasses: Record<SoftwareId, string> = {
+const hoverAccentClasses: Record<SiteNavigationSoftwareId, string> = {
   architect: 'hover:bg-sea-green/10 focus-visible:bg-sea-green/10',
   architectClassic:
     'hover:bg-cyber-grape/10 focus-visible:bg-cyber-grape/10 [[data-theme=dark]_&]:hover:bg-platinum-dark/10 [[data-theme=dark]_&]:focus-visible:bg-platinum-dark/10',
@@ -226,7 +277,7 @@ const softwareCardVariants: Variants = {
   },
 };
 
-const softwareIcons: Record<SoftwareId, string> = {
+const softwareIcons: Record<SiteNavigationSoftwareId, string> = {
   architect: new URL('./assets/architect.png', import.meta.url).href,
   architectClassic: new URL('./assets/architect-classic.png', import.meta.url)
     .href,
@@ -244,6 +295,17 @@ function defaultRenderLink({
 }: SiteNavigationLinkRenderProps) {
   return <a {...props}>{children}</a>;
 }
+
+/** How far below its link, or below the host's bar, a menu opens. */
+const MENU_OFFSET = 14;
+
+/** For menus that open on a click: the pointer neither opens nor closes them. */
+const ignoreHover: NavigationMenu.Root.Props['onValueChange'] = (
+  _value,
+  details,
+) => {
+  if (details.reason === 'trigger-hover') details.cancel();
+};
 
 function appendPath(rootHref: string, path: string) {
   return `${rootHref.replace(/\/$/, '')}${path}`;
@@ -272,6 +334,15 @@ function NavigationBrand({ showName }: { showName?: boolean }) {
       >
         Network Canvas
       </span>
+    </span>
+  );
+}
+
+/** The name of the software that the header belongs to, beside the logo. */
+function ProductName({ name }: { name: string }) {
+  return (
+    <span className="font-heading text-text ms-3 border-s border-current/30 ps-3 text-xl leading-none font-black whitespace-nowrap">
+      {name}
     </span>
   );
 }
@@ -312,25 +383,36 @@ function ResourcesMenu({
   active,
   label,
   links,
+  menuBar,
+  menusOpenOn,
   renderLink,
-}: {
+}: MenuPlacement & {
   active: boolean;
   label: string;
   links: ResourceLink[];
   renderLink: (props: SiteNavigationLinkRenderProps) => ReactElement;
 }) {
   const portalContainer = usePortalContainer();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Centred on its link, and below the bar that the link is in.
+  const belowBar = () => {
+    const bar = menuBar?.current?.getBoundingClientRect().bottom ?? 0;
+    const link = triggerRef.current?.getBoundingClientRect().bottom ?? 0;
+    return MENU_OFFSET + Math.max(0, bar - link);
+  };
 
   return (
     <NavigationMenu.Root
       delay={100}
       closeDelay={120}
+      onValueChange={menusOpenOn === 'click' ? ignoreHover : undefined}
       render={<div />}
       className="relative"
     >
       <NavigationMenu.List className="flex">
         <NavigationMenu.Item>
           <NavigationMenu.Trigger
+            ref={triggerRef}
             aria-current={active ? 'page' : undefined}
             className={cx(
               linkClasses,
@@ -383,7 +465,7 @@ function ResourcesMenu({
 
       <NavigationMenu.Portal container={portalContainer ?? undefined}>
         <NavigationMenu.Positioner
-          sideOffset={14}
+          sideOffset={menuBar ? belowBar : MENU_OFFSET}
           align="center"
           collisionPadding={16}
           className="z-3000 outline-none"
@@ -407,8 +489,8 @@ function SoftwareCard({
   // No `transition-colors`: the hover tint is a 10% wash on the popup surface,
   // and easing it in over 150ms reads as the highlight lagging the pointer.
   const className = cx(
-    'focusable flex h-full w-[23rem] items-start gap-4 rounded p-5',
-    hoverAccentClasses[link.id],
+    'focusable flex h-full w-full items-start gap-4 rounded p-5',
+    link.current ? 'bg-text/5' : hoverAccentClasses[link.id],
   );
   const content = (
     <>
@@ -438,18 +520,29 @@ function SoftwareCard({
         >
           {link.description}
         </Paragraph>
-        <span
-          className={cx(
-            'font-heading mt-auto inline-flex items-center gap-1.5 pt-2.5 text-xs font-bold tracking-[0.12em] uppercase',
-            accentClasses[link.id],
-          )}
-        >
-          {link.action}
-          <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
-        </span>
+        {link.current ? null : (
+          <span
+            className={cx(
+              'font-heading mt-auto inline-flex items-center gap-1.5 pt-2.5 text-xs font-bold tracking-[0.12em] uppercase',
+              accentClasses[link.id],
+            )}
+          >
+            {link.action}
+            <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
+          </span>
+        )}
       </div>
     </>
   );
+  // The reader is already there, so it is not a link.
+  if (link.current) {
+    return (
+      <div aria-current="true" className={className}>
+        {content}
+      </div>
+    );
+  }
+
   const props: SiteNavigationLinkRenderProps = {
     'href': link.href,
     'children': content,
@@ -477,8 +570,10 @@ function SoftwareMenu({
   active,
   label,
   links,
+  menuBar,
+  menusOpenOn,
   renderLink,
-}: {
+}: MenuPlacement & {
   active: boolean;
   label: string;
   links: SoftwareLink[];
@@ -492,6 +587,7 @@ function SoftwareMenu({
     <NavigationMenu.Root
       delay={100}
       closeDelay={120}
+      onValueChange={menusOpenOn === 'click' ? ignoreHover : undefined}
       render={<div />}
       className="relative"
     >
@@ -520,7 +616,13 @@ function SoftwareMenu({
               }
               animate="visible"
               variants={softwareMenuVariants}
-              className="grid max-w-[min(70rem,calc(100vw-4.5rem))] grid-cols-[repeat(auto-fill,23rem)] gap-1 p-1"
+              className={cx(
+                'grid gap-1 p-1',
+                menuBar
+                  ? // The width of the bar, less the popup's padding.
+                    'w-[min(70rem,calc(var(--anchor-width)-2.5rem))] grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))]'
+                  : 'max-w-[min(70rem,calc(100vw-4.5rem))] grid-cols-[repeat(auto-fill,23rem)]',
+              )}
             >
               {links.map((link) => (
                 <motion.li
@@ -538,12 +640,21 @@ function SoftwareMenu({
 
       <NavigationMenu.Portal container={portalContainer ?? undefined}>
         <NavigationMenu.Positioner
-          sideOffset={14}
-          align="center"
+          {...(menuBar && { anchor: menuBar })}
+          sideOffset={MENU_OFFSET}
+          align={menuBar ? 'end' : 'center'}
           collisionPadding={16}
           className="z-3000 outline-none"
         >
-          <NavigationMenu.Popup className="bg-surface h-(--popup-height) max-h-[calc(100vh-7rem)] w-(--popup-width) origin-top overflow-y-auto rounded p-5 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0">
+          <NavigationMenu.Popup
+            className={cx(
+              'bg-surface h-(--popup-height) w-(--popup-width) origin-top overflow-y-auto rounded p-5 shadow-2xl ring-1 ring-black/5 transition-[opacity,transform,scale] duration-200 ease-out data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              // A host's bar need not be at the top of the window.
+              menuBar
+                ? 'max-h-(--available-height)'
+                : 'max-h-[calc(100vh-7rem)]',
+            )}
+          >
             <NavigationMenu.Viewport className="relative" />
           </NavigationMenu.Popup>
         </NavigationMenu.Positioner>
@@ -828,8 +939,11 @@ export default function SiteNavigation({
   hostMenu,
   layout = 'header',
   locale,
+  menuBar,
+  menusOpenOn = 'hover',
   mobileAccessory,
   onFitChange,
+  product,
   renderLink = defaultRenderLink,
   renderUtility,
   site,
@@ -840,11 +954,16 @@ export default function SiteNavigation({
 }: SiteNavigationProps) {
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const compactMenuRef = useRef<HTMLDivElement>(null);
+  const eventInHeaderRef = useRef<Event>(null);
   const shouldReduceMotion = usePrefersReducedMotion();
   const animationsDisabled = useAnimationsDisabled();
   const labels = siteNavigationMessages[locale];
   const networkCanvasRootHref =
     site === 'website' ? '/' : destinations.networkCanvas;
+  const breakpointClasses = product
+    ? appBreakpointClasses
+    : siteBreakpointClasses;
   const documentationRootHref =
     site === 'documentation' ? '/' : destinations.documentation;
   // Another host cannot read the website's locale cookie, so the link says
@@ -854,6 +973,40 @@ export default function SiteNavigation({
     site === 'website' ? '/updates' : `/${locale}/updates/`,
   );
   const closeMenu = () => setOpen(false);
+  // React passes on the events of what the header opens elsewhere in the
+  // document, such as a list of languages, and those are not outside the menu.
+  const noteEventInHeader = (event: SyntheticEvent) => {
+    eventInHeaderRef.current = event.nativeEvent;
+  };
+  const closesFromOutside = open && product !== undefined;
+  useEffect(() => {
+    const button = menuButtonRef.current;
+    const menu = compactMenuRef.current;
+    const host = button?.ownerDocument;
+    if (!closesFromOutside || !host) return undefined;
+
+    const closeFromOutside = (event: Event) => {
+      if (event !== eventInHeaderRef.current) setOpen(false);
+    };
+    // The focus is still on the button after the menu opens, and on nothing
+    // after a press on the menu itself, or on the button in Safari.
+    const closeWithEscape = ({ key, target }: globalThis.KeyboardEvent) => {
+      if (key !== 'Escape' || (target !== button && target !== host.body))
+        return;
+      setOpen(false);
+      button.focus();
+    };
+    host.addEventListener('pointerdown', closeFromOutside);
+    host.addEventListener('focusin', closeFromOutside);
+    host.addEventListener('keydown', closeWithEscape);
+    return () => {
+      host.removeEventListener('pointerdown', closeFromOutside);
+      host.removeEventListener('focusin', closeFromOutside);
+      host.removeEventListener('keydown', closeWithEscape);
+      // The link that was followed goes away with the menu, and the page stays.
+      if (menu?.contains(host.activeElement)) button.focus();
+    };
+  }, [closesFromOutside]);
   // A fragment link only moves focus to a target the browser already considers
   // focusable; every other browser merely sets the sequential focus navigation
   // starting point, which Safari does not honour. The target belongs to the
@@ -868,6 +1021,9 @@ export default function SiteNavigation({
 
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
     target.focus();
+    // The link would add an entry of its own to the browser's history, without
+    // the state that an app keeps in it.
+    if (product) event.preventDefault();
   };
   const handleCompactMenuKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== 'Escape') return;
@@ -924,6 +1080,7 @@ export default function SiteNavigation({
     id,
     ...labels.softwareLinks[id],
     href: destinations[id],
+    current: id === product,
   }));
   const resourcesActive =
     activeItemId === 'resources' || resourceLinks.some((link) => link.active);
@@ -936,17 +1093,19 @@ export default function SiteNavigation({
   const items: InternalNavigationItem[] = [
     ...resourceLinks.map((link) => ({
       ...link,
-      className: 'hidden @min-[88rem]:block',
+      className: breakpointClasses.pages,
     })),
     {
       id: 'resources',
-      className: '@min-[88rem]:hidden',
+      className: breakpointClasses.resources,
       render: (view) =>
         view === 'desktop' ? (
           <ResourcesMenu
             active={resourcesActive}
             label={labels.resources}
             links={resourceLinks}
+            menuBar={menuBar}
+            menusOpenOn={menusOpenOn}
             renderLink={renderLink}
           />
         ) : (
@@ -967,6 +1126,8 @@ export default function SiteNavigation({
             active={activeItemId === 'software'}
             label={labels.software}
             links={softwareLinks}
+            menuBar={menuBar}
+            menusOpenOn={menusOpenOn}
             renderLink={renderLink}
           />
         ) : (
@@ -974,13 +1135,15 @@ export default function SiteNavigation({
             active={activeItemId === 'software'}
             closeMenu={closeMenu}
             label={labels.software}
-            links={softwareLinks.map((link) => ({
-              id: link.id,
-              label: link.action,
-              href: link.href,
-              target: '_blank',
-              rel: 'noreferrer',
-            }))}
+            links={softwareLinks
+              .filter((link) => !link.current)
+              .map((link) => ({
+                id: link.id,
+                label: link.action,
+                href: link.href,
+                target: '_blank',
+                rel: 'noreferrer',
+              }))}
             renderLink={renderLink}
           />
         ),
@@ -995,25 +1158,31 @@ export default function SiteNavigation({
           },
         ]
       : []),
-    {
-      id: 'getStarted',
-      render: (view) =>
-        renderLink({
-          'href': getStartedHref,
-          'children': labels.getStarted,
-          'className': cx(
-            buttonVariants({ color: 'primary', size: 'sm' }),
-            'rounded-full',
-            headingVariants({
-              level: 'h4',
-              variant: 'all-caps',
-              margin: 'none',
-            }),
-          ),
-          'onClick': view === 'mobile' ? closeMenu : undefined,
-          'aria-current': activeItemId === 'getStarted' ? 'page' : undefined,
-        }),
-    },
+    // Someone who is using the software has already started.
+    ...(product
+      ? []
+      : [
+          {
+            id: 'getStarted' as const,
+            render: (view: 'desktop' | 'mobile') =>
+              renderLink({
+                'href': getStartedHref,
+                'children': labels.getStarted,
+                'className': cx(
+                  buttonVariants({ color: 'primary', size: 'sm' }),
+                  'rounded-full',
+                  headingVariants({
+                    level: 'h4',
+                    variant: 'all-caps',
+                    margin: 'none',
+                  }),
+                ),
+                'onClick': view === 'mobile' ? closeMenu : undefined,
+                'aria-current':
+                  activeItemId === 'getStarted' ? 'page' : undefined,
+              }),
+          },
+        ]),
   ];
 
   const renderItem = (
@@ -1096,6 +1265,8 @@ export default function SiteNavigation({
       variants={entranceVariants}
       className={cx('@container relative z-50', className)}
       style={style}
+      onPointerDown={noteEventInHeader}
+      onFocus={noteEventInHeader}
     >
       <div className="absolute inset-s-2 top-2 z-50">
         <a
@@ -1113,13 +1284,20 @@ export default function SiteNavigation({
           containerClassName,
         )}
       >
-        {renderLink({
-          'href': networkCanvasRootHref,
-          'children': <NavigationBrand />,
-          'className': 'focusable shrink-0 rounded-sm',
-          'aria-label': labels.home,
-          'aria-current': activeItemId === 'home' ? 'page' : undefined,
-        })}
+        {product ? (
+          <span className="flex shrink-0 items-center">
+            <NavigationBrand showName={false} />
+            <ProductName name={labels.softwareLinks[product].name} />
+          </span>
+        ) : (
+          renderLink({
+            'href': networkCanvasRootHref,
+            'children': <NavigationBrand />,
+            'className': 'focusable shrink-0 rounded-sm',
+            'aria-label': labels.home,
+            'aria-current': activeItemId === 'home' ? 'page' : undefined,
+          })
+        )}
 
         <NavigationMenu.Root
           aria-label={labels.navigationLabel}
@@ -1166,13 +1344,15 @@ export default function SiteNavigation({
       <AnimatePresence>
         {open ? (
           <motion.div
+            ref={compactMenuRef}
             onKeyDown={handleCompactMenuKeyDown}
             initial={animationsDisabled ? false : mobileInitial}
             animate={mobileVisible}
             exit={mobileInitial}
             transition={{ duration: shouldReduceMotion ? 0 : 0.18 }}
             className={cx(
-              'bg-surface absolute inset-x-4 top-full z-50 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[1.75rem] p-6 shadow-xl',
+              // A host whose page is lower than the window sets its height.
+              'bg-surface absolute inset-x-4 top-full z-50 max-h-[calc(var(--site-navigation-page-height,100dvh)-7rem)] overflow-y-auto rounded-[1.75rem] p-6 shadow-xl',
               breakpointClasses.mobile,
             )}
           >

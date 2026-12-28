@@ -65,8 +65,8 @@ it('keeps a submitted refusal, focus, and authored draft while translating its n
   function Editor() {
     const intl = useAppIntl();
     const label = intl.formatMessage({
-      id: 'architect.home.home.config.docs',
-      defaultMessage: 'Docs',
+      id: 'architect.projectNav.projectNav.config.stages',
+      defaultMessage: 'Stages',
       description: 'Any label that every catalog contains.',
     });
     return (
@@ -91,7 +91,7 @@ it('keeps a submitted refusal, focus, and authored draft while translating its n
   const english =
     'The minimum and maximum rules for Research_Name leave no permitted answer. Adjust the bounds or the required-answer rule.';
   expect(await screen.findByText(english)).toBeVisible();
-  const input = screen.getByRole('textbox', { name: 'Docs' });
+  const input = screen.getByRole('textbox', { name: 'Stages' });
   expect(input).toHaveAttribute('aria-invalid', 'true');
   input.focus();
   switchDeviceLocale('es');

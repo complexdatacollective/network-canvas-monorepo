@@ -23,7 +23,7 @@ import { StartScreen } from '../pageobjects/start-screen.js';
 
 test.use({ locale: 'es-MX' });
 
-/** The header's language pill, whatever language it is currently named in. */
+/** The language control of the header, whatever language it currently names. */
 function languageSwitcher(page: Page) {
   return page.getByRole('combobox', {
     name: /^Interface language:/,
@@ -61,8 +61,11 @@ async function selectLanguage(page: Page, locale: string) {
 
 test('negotiates regional Spanish before interaction, persists a choice, and restores automatic mode', async ({
   architectPage: page,
+  seed,
 }) => {
-  await page.goto('/');
+  // The bar of an open protocol, which names the language beside the globe.
+  await seed(emptyProtocol(), { name: 'Research_Name_1' });
+  await gotoProtocol(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   const switcher = languageSwitcher(page);
@@ -121,6 +124,34 @@ test('negotiates regional Spanish before interaction, persists a choice, and res
   );
 });
 
+test('changes the language from the globe of the start screen, and names it in the menu of a narrow window', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/');
+  const switcher = languageSwitcher(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(switcher).toHaveAccessibleName(
+    'Interface language: Automático (Español)',
+  );
+  await expect(switcher).toHaveText('');
+  await selectLanguage(page, 'en-GB');
+  await expect(switcher).toBeFocused();
+  await expect(switcher).toHaveAccessibleName(
+    'Interface language: English (UK)',
+  );
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(switcher).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open site navigation' }).click();
+  await expect(switcher).toHaveText(/^English \(UK\)$/);
+  await expect(switcher.locator('[lang]')).toHaveAttribute('lang', 'en-GB');
+  await selectLanguage(page, '__automatic');
+  await expect(switcher).toHaveText(/^Español$/);
+  await expect(switcher.locator('[lang]')).toHaveAttribute('lang', 'es');
+});
+
 test('lays Architect out right to left in Arabic, with a protocol name written in Latin script on the same side as the rest', async ({
   architectPage: page,
   seed,
@@ -130,7 +161,12 @@ test('lays Architect out right to left in Arabic, with a protocol name written i
   await selectLanguage(page, 'ar');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  // The link to the community, which is under Resources at this width.
+  const resources = page.getByRole('button', { name: 'الموارد' });
+  await resources.click();
   await expect(page.getByRole('link', { name: 'المجتمع' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(resources).toHaveAttribute('aria-expanded', 'false');
   await new StartScreen(page).openProtocols();
   // The name is the researcher's own text. It keeps its own reading direction
   // and still starts where the Arabic around it starts.

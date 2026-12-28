@@ -119,6 +119,91 @@ test('the first page offers three ways into a protocol', async ({
   await expect(wall(page)).toHaveCount(0);
 });
 
+test('the header has a way past it, and the menus of the websites in new tabs', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/');
+  await choice(page, 'Create a new protocol').click();
+  await expect(title(page, 'How do you want to start?')).toBeFocused();
+  const { header } = new StartScreen(page);
+  await expect(header).toHaveCount(1);
+  await expect(page.getByRole('main')).toHaveCount(1);
+
+  // The page stays, although its place is in the browser's history.
+  const address = page.url();
+  await header.getByRole('link', { name: 'Skip to main content' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect(title(page, 'How do you want to start?')).toBeVisible();
+  expect(page.url()).toBe(address);
+  await page.keyboard.press('Tab');
+  await expect(back(page)).toBeFocused();
+
+  const software = header.getByRole('button', { name: 'Software' });
+  await software.click();
+  await expect(
+    page.getByRole('link', { name: 'Interviewer', exact: true }),
+  ).toHaveAttribute('target', '_blank');
+  // Architect is there too, but it does not open another Architect.
+  await expect(
+    page.getByRole('link', { name: 'Architect', exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(software).toHaveAttribute('aria-expanded', 'false');
+  await header.getByRole('button', { name: 'Resources' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Documentation', exact: true }),
+  ).toHaveAttribute('target', '_blank');
+});
+
+for (const notice of ['with', 'without'] as const) {
+  test(`all of the menu of the header can be reached in a low window ${notice} the notice about installing Architect`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.goto('/');
+    const install = page.getByRole('status', { name: 'Install Architect' });
+    await expect(install).toBeVisible();
+    if (notice === 'without') {
+      await install.getByRole('button', { name: 'Dismiss' }).click();
+      await expect(install).toHaveCount(0);
+    }
+    const { header } = new StartScreen(page);
+    await header.getByRole('button', { name: 'Open site navigation' }).click();
+    const menu = header.getByRole('navigation');
+    await expect(menu.getByRole('link').first()).toBeVisible();
+    // The language is in the last row. With the menu scrolled to its end, and
+    // nothing else scrolled, all of the control is in the window and nothing
+    // covers it.
+    const language = menu.getByRole('combobox', {
+      name: /^Interface language:/,
+    });
+    await expect(language).toHaveText('English');
+    const inReach = await menu.evaluate((links) => {
+      const box = links.parentElement;
+      const control = links.querySelector('[role="combobox"]');
+      if (!box || !control) throw new Error('The menu has no language control');
+      box.scrollTop = box.scrollHeight;
+      const { left, right, top, bottom } = control.getBoundingClientRect();
+      const [middle, centre] = [(top + bottom) / 2, (left + right) / 2];
+      // Its corners are round, so these are the middles of its edges.
+      return [
+        [left + 8, middle],
+        [right - 8, middle],
+        [centre, top + 4],
+        [centre, bottom - 4],
+      ].map(([x = 0, y = 0]) =>
+        control.contains(document.elementFromPoint(x, y)),
+      );
+    });
+    expect(inReach).toEqual([true, true, true, true]);
+    await language.click();
+    await expect(
+      page.getByRole('dialog', { name: 'Interface language' }),
+    ).toBeVisible();
+  });
+}
+
 test('each page takes the focus, and Back gives it to the button that opened the page', async ({
   architectPage: page,
   seed,
@@ -250,11 +335,16 @@ test('lists every saved protocol, and opens another from a file', async ({
   }
   for (const part of [
     page.getByText('Your protocols are saved only on this device.'),
-    page.getByRole('link', { name: 'saving and backing up your work' }),
     page.getByRole('button', { name: 'Clear all locally saved protocols' }),
   ]) {
     await expect(part).toBeInViewport({ ratio: 1 });
   }
+  // The longer explanation follows the last protocol.
+  const guide = page.getByRole('link', {
+    name: 'saving and backing up your work',
+  });
+  await guide.scrollIntoViewIfNeeded();
+  await expect(guide).toBeInViewport({ ratio: 1 });
   await expect(filter(page)).toHaveCount(0);
 
   const [picker] = await Promise.all([
@@ -368,13 +458,18 @@ for (const locale of ['en', 'ar']) {
         await page.setViewportSize({ width, height });
         await page.goto('/');
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
-        const { current, title: headline, choices } = new StartScreen(page);
+        const {
+          header,
+          current,
+          title: headline,
+          choices,
+        } = new StartScreen(page);
         await expect(choices).toHaveCount(3);
         await page.evaluate(() => document.fonts.ready);
 
-        // Everything is in the window, clear of the navigation bar above it and
-        // of the toolbar below it.
-        const bar = await boxOf(page.getByRole('banner').locator('> div'));
+        // Everything is in the window, clear of the header above it and of the
+        // toolbar below it.
+        const bar = await boxOf(header);
         const toolbar = await boxOf(page.getByRole('toolbar'));
         const words = [
           headline,
@@ -584,7 +679,7 @@ for (const [width, height, language] of [
       await page.setViewportSize({ width, height });
       await page.goto('/');
       const start = new StartScreen(page);
-      const bar = await boxOf(page.getByRole('banner').locator('> div'));
+      const bar = await boxOf(start.header);
       const goBack = start.current
         .getByRole('button')
         .filter({ has: page.locator('.lucide-arrow-left') });
@@ -983,7 +1078,7 @@ test('the drawings have the same size after a change of the language as after a 
   await expect.poll(drawingHeights).toEqual(switched);
 });
 
-test('the content of every page is as wide as the navigation bar', async ({
+test('the content of every page is as wide as the header', async ({
   architectPage: page,
   seed,
 }) => {
@@ -991,10 +1086,15 @@ test('the content of every page is as wide as the navigation bar', async ({
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
   const start = new StartScreen(page);
-  const bar = await boxOf(page.getByRole('banner').locator('> div'));
+  const bar = await boxOf(start.header);
   expect(bar.width).toBeCloseTo(1600, 0);
   expect(bar.x).toBeCloseTo(160, 0);
   const end = bar.x + bar.width;
+  // The header has no edges of its own: the logo and the version are at them.
+  const logo = await boxOf(start.header.locator('[data-brand-mark]'));
+  expect(logo.x).toBeCloseTo(bar.x, 0);
+  const links = await boxOf(start.header.getByRole('navigation'));
+  expect(links.x + links.width).toBeCloseTo(end, 0);
 
   // The first page only begins there, because the drawing is beside it.
   expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);

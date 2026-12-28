@@ -33,8 +33,8 @@ import {
 /** A configuration with a message that every catalog contains. */
 const CONFIG = {
   label: {
-    id: 'architect.home.home.config.docs',
-    defaultMessage: 'Docs',
+    id: 'architect.projectNav.projectNav.config.stages',
+    defaultMessage: 'Stages',
     description: 'Any label that every catalog contains.',
   },
 };
@@ -97,7 +97,7 @@ describe('Architect device language', () => {
       );
     });
     expect(await screen.findByTestId('locale')).toHaveTextContent('es');
-    expect(screen.getByTestId('label')).toHaveTextContent('Documentación');
+    expect(screen.getByTestId('label')).toHaveTextContent('Etapas');
     expect(document.documentElement).toHaveAttribute('lang', 'es');
     expect(document.documentElement).toHaveAttribute('dir', 'ltr');
   });
@@ -113,7 +113,7 @@ describe('Architect device language', () => {
       await screen.findByText('Enter at most 3 characters.'),
     ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Spanish' }));
-    expect(screen.getByTestId('label')).toHaveTextContent('Documentación');
+    expect(screen.getByTestId('label')).toHaveTextContent('Etapas');
     expect(
       await screen.findByText('Introduce como máximo 3 caracteres.'),
     ).toBeVisible();

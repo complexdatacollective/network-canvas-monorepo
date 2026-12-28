@@ -27,7 +27,6 @@ const UNTRANSLATED = [
   'Network Canvas',
   'Architect',
   'Interviewer',
-  'GitHub',
   'Mapbox',
   'API',
   'GeoJSON',
@@ -102,7 +101,7 @@ const PAGES: PageCase[] = [
       await page.getByRole('menuitem').last().click();
       await page.getByTestId('dialog-primary').click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
-      await expect(current.getByRole('heading', { level: 2 })).toBeVisible();
+      await expect(current.getByRole('heading', { level: 3 })).toBeVisible();
       await expect(page.getByRole('grid')).toHaveCount(0);
     },
   },

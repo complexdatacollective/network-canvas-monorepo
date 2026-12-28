@@ -130,7 +130,7 @@ const ProtocolsPanel = ({
         {status === 'unreadable' && (
           <Part key={attempt} variants={rise()} className="shrink-0 pb-4">
             <Alert variant="destructive" className="my-0">
-              <AlertTitle headingLevel="h2">
+              <AlertTitle headingLevel="h3">
                 {intl.formatMessage(messages.protocolsCouldNotBeRead)}
               </AlertTitle>
               <AlertDescription className="flex flex-col items-start gap-3">
@@ -168,6 +168,20 @@ const ProtocolsPanel = ({
               viewportClassName="px-4"
             >
               <ProtocolList rows={rows} aria-labelledby={labelledBy} />
+              {/* With the list, so that the list has the room in a low window. */}
+              {status === 'read' && (
+                <Paragraph
+                  intent="caption"
+                  emphasis="muted"
+                  margin="none"
+                  className="px-2 pt-3"
+                >
+                  {intl.formatMessage(messages.becauseYourWorkIsStoredLocally, {
+                    code: renderCode,
+                    ExternalLink: renderSavingAndBackingUpLink,
+                  })}
+                </Paragraph>
+              )}
             </ScrollArea>
             {/* Not while some of the protocols may be missing from the list,
                 because the button clears those too. */}
@@ -213,15 +227,6 @@ const ProtocolsPanel = ({
                         )}
                       </Button>
                     </div>
-                    <Paragraph intent="caption" emphasis="muted" margin="none">
-                      {intl.formatMessage(
-                        messages.becauseYourWorkIsStoredLocally,
-                        {
-                          code: renderCode,
-                          ExternalLink: renderSavingAndBackingUpLink,
-                        },
-                      )}
-                    </Paragraph>
                   </footer>
                 </Part>
               )}
@@ -255,7 +260,7 @@ const ProtocolsPanel = ({
               <Heading
                 level="h3"
                 // oxlint-disable-next-line jsx-a11y/heading-has-content -- Heading renders its children into this element
-                render={<h2 />}
+                render={<h3 />}
                 margin="none"
               >
                 {intl.formatMessage(messages.noProtocolsYet)}

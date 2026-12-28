@@ -10,6 +10,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * that the buttons are in this order.
  */
 export class StartScreen {
+  /** The header that the websites share. It is as wide as what is below it. */
+  readonly header: Locator;
   /** The page that is shown, without the one that is on its way out. */
   readonly current: Locator;
   /** The title of the page that is shown. */
@@ -22,6 +24,7 @@ export class StartScreen {
   readonly templates: Locator;
 
   constructor(page: Page) {
+    this.header = page.getByRole('banner');
     this.current = page.getByRole('main').locator('> :not([inert])');
     this.title = this.current.getByRole('heading', { level: 1 });
     this.choices = this.current.getByRole('button');

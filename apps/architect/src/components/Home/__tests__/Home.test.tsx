@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, Ref } from 'react';
+import type { Ref } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
@@ -27,22 +27,6 @@ vi.mock('~/components/ProjectNav/FeedbackAction', async () => {
   return {
     default: defineToolbarChild(
       (_props: { ref?: Ref<HTMLButtonElement> }) => null,
-    ),
-  };
-});
-
-// The items are `NavLink`s, which need the navigation menu around them.
-vi.mock('~/components/ProjectNav/NavShell', async () => {
-  const { NavigationMenu } = await import('@base-ui/react/navigation-menu');
-  return {
-    default: ({ items }: { items: ReactElement[] }) => (
-      <NavigationMenu.Root>
-        <NavigationMenu.List>
-          {items.map((item) => (
-            <NavigationMenu.Item key={item.key}>{item}</NavigationMenu.Item>
-          ))}
-        </NavigationMenu.List>
-      </NavigationMenu.Root>
     ),
   };
 });
@@ -306,6 +290,53 @@ describe('<Home /> first page', () => {
         expect.objectContaining({ result: { status: 'opened' } }),
       ),
     );
+  });
+});
+
+describe('<Home /> header', () => {
+  it('is the only banner, beside one main region', () => {
+    renderHome();
+    const header = screen.getByRole('banner');
+    expect(within(header).getByText('Architect')).toBeInTheDocument();
+    expect(screen.getByRole('main')).not.toContainElement(header);
+  });
+
+  it('opens every link in a new tab', async () => {
+    renderHome();
+    const header = within(screen.getByRole('banner'));
+    await userEvent.click(header.getByRole('button', { name: 'Resources' }));
+    await userEvent.click(header.getByRole('button', { name: 'Software' }));
+    await userEvent.click(
+      header.getByRole('button', { name: 'Open site navigation' }),
+    );
+    const links = await waitFor(() => {
+      const found = screen
+        .getAllByRole<HTMLAnchorElement>('link')
+        .filter((link) => link.hostname.endsWith('networkcanvas.com'));
+      const addresses = found.map(({ hostname }) => hostname);
+      expect(addresses).toContain('documentation.networkcanvas.com');
+      expect(addresses).toContain('community.networkcanvas.com');
+      expect(addresses).toContain('interviewer.networkcanvas.com');
+      return found;
+    });
+    for (const link of links) {
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noreferrer');
+    }
+  });
+
+  it('lets a keyboard user skip to the page that is shown, and stays on it', async () => {
+    renderHome();
+    await press('Create a new protocol');
+    await page(CREATE);
+    const entries = window.history.length;
+
+    await userEvent.click(
+      screen.getByRole('link', { name: 'Skip to main content' }),
+    );
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(window.history).toHaveLength(entries);
+    await page(CREATE);
   });
 });
 
