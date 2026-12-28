@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Monitor, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { siteLocales } from '@codaco/shared-consts';
@@ -67,8 +67,17 @@ import SiteNavigation from '@codaco/fresco-ui/navigation/SiteNavigation';
   **\`hostMenu\`** turns the embedded header's active entry into the button
   that opens the host's menu. \`@codaco/site-navigation-element\` exposes both
   for the community forum.
+- **\`product\`** is for an app that renders the header: the app's name
+  replaces the words beside the logo, which is no longer a link, the Software
+  menu marks the app as the current one, and "Get started" is left out.
+- **\`menuBar\`** is the bar that a host has put the header in: the menus open
+  below it, and the Software menu lines up with its end. **\`menusOpenOn\`** is
+  \`click\` for an app, where a menu must not open as the pointer passes.
+  These three are for the \`header\` layout only.
 - **Layout and motion** can be adapted with \`className\`,
-  \`containerClassName\`, \`style\`, and \`entranceVariants\`.
+  \`containerClassName\`, \`style\`, and \`entranceVariants\`. A host whose page
+  is lower than the window sets \`--site-navigation-page-height\`, so that the
+  compact menu ends inside the page.
 
 The header uses its compact layout below the 64rem container breakpoint.
 Base UI supplies desktop menu semantics, while the compact disclosure closes
@@ -228,6 +237,58 @@ export const SoftwareExpanded: Story = {
       expect(getComputedStyle(finalCard).opacity).toBe('1');
       expect(getComputedStyle(finalCard).transform).toBe('none');
     });
+  },
+};
+
+const AppHeader = ({
+  containerWidth,
+  locale,
+}: Pick<StoryArgs, 'containerWidth' | 'locale'>) => {
+  const bar = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      ref={bar}
+      style={{ width: `${containerWidth}px`, marginInline: 'auto' }}
+    >
+      <SiteNavigation
+        product="architect"
+        locale={locale}
+        site="external"
+        menuBar={bar}
+        menusOpenOn="click"
+        className="bg-background text-text"
+      />
+    </div>
+  );
+};
+
+export const InsideAnApp: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The header of an app, not of a website. `product` puts the name of the app beside the logo, marks the app in the Software menu and leaves out “Get started”.',
+      },
+    },
+  },
+  render: ({ containerWidth, locale }) => (
+    <AppHeader containerWidth={containerWidth} locale={locale} />
+  ),
+  play: async ({ canvas }) => {
+    const trigger = canvas.getByRole('button', { name: 'Software' });
+    await userEvent.click(trigger);
+    const card = await screen.findByRole('link', { name: 'Fresco' });
+    const header = canvas.getByRole('banner');
+    // Below the header, and no wider than it.
+    await waitFor(() => {
+      const { top, right } = card.getBoundingClientRect();
+      const bar = header.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(right).toBeLessThanOrEqual(bar.right);
+    });
+    await expect(
+      screen.queryByRole('link', { name: 'Architect' }),
+    ).not.toBeInTheDocument();
   },
 };
 

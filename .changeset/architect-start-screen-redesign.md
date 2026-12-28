@@ -21,6 +21,11 @@ Architect has a new start screen.
   does the Back button of your browser.
 - The explanation of where your protocols are stored, and the button that clears
   all of them, are now below the list of your protocols.
+- The start screen has the same header as the Network Canvas websites. It
+  contains links to the community forum, the documentation, the project updates,
+  the Protocol Gallery and the other Network Canvas software. Each link opens in
+  a new tab. Click the globe to change the language of Architect.
 - Screen readers can find the button for the actions of each protocol in the
   list.
-- The animated timeline and the links to the Protocol Gallery have been removed.
+- The animated timeline, the **Looking for more?** card and the link to GitHub
+  have been removed.

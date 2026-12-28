@@ -32,7 +32,12 @@ export default function AppUpdatePill() {
     <AppUpdateIndicator
       status={status}
       appName="Architect"
-      label={intl.formatMessage(messages.v, { appVersion: appVersion })}
+      // A version reads from left to right in every language.
+      label={
+        <span dir="ltr">
+          {intl.formatMessage(messages.v, { appVersion: appVersion })}
+        </span>
+      }
       currentVersion={appVersion}
       availableVersion={availableVersion}
       releaseNotes={releaseNotes}

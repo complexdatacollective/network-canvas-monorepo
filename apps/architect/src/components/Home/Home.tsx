@@ -1,6 +1,6 @@
-import { BookOpen, CodeXml, FlaskConical, Users } from 'lucide-react';
+import { FlaskConical } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -8,9 +8,9 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
+import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
-import { documentationLinks } from '@codaco/protocol-builder/display/documentationLinks';
 import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
 import type {
@@ -18,11 +18,9 @@ import type {
   LocaleTag,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
-import { COMMUNITY_FORUM_URL } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
 import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
-import NavLink from '~/components/ProjectNav/NavLink';
-import NavShell from '~/components/ProjectNav/NavShell';
+import ArchitectSiteNavigation from '~/components/ProjectNav/ArchitectSiteNavigation';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
 import {
   confirmLegacyProtocolUpgrade,
@@ -37,13 +35,14 @@ import {
   openLibraryProtocol,
   type ProtocolOpenResult,
 } from '~/ducks/modules/userActions/userActions';
-import { formatConfig } from '~/i18n/formatConfig';
+import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
 import {
   BUNDLED_TEMPLATES,
   type BundledTemplate,
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
+import { cx } from '~/utils/cva';
 import {
   describeImportFailure,
   getImportFailureKind,
@@ -60,20 +59,6 @@ import ProtocolInfoDialog from './library/ProtocolInfoDialog';
 import { useProtocolRows } from './library/useProtocolRows';
 import ProtocolLoadingOverlay from './ProtocolLoadingOverlay';
 
-const configMessages = defineMessages({
-  docs: {
-    id: 'architect.home.home.config.docs',
-    defaultMessage: 'Docs',
-    description:
-      'Link in the top navigation bar of the start screen that opens the Network Canvas documentation website in a new tab.',
-  },
-  community: {
-    id: 'architect.home.home.config.community',
-    defaultMessage: 'Community',
-    description:
-      'Link in the top navigation bar of the start screen that opens the Network Canvas community forum in a new tab.',
-  },
-});
 const messages = defineMessages({
   protocolImportError: {
     id: 'architect.home.home.protocolImportError',
@@ -89,27 +74,11 @@ const messages = defineMessages({
   },
 });
 
-const NAV_LINKS = [
-  {
-    href: documentationLinks.home,
-    label: configMessages.docs,
-    Icon: BookOpen,
-  },
-  {
-    href: COMMUNITY_FORUM_URL,
-    label: configMessages.community,
-    Icon: Users,
-  },
-  {
-    href: 'https://github.com/complexdatacollective',
-    label: 'GitHub',
-    Icon: CodeXml,
-  },
-];
 /** The name of a protocol that is written in English. */
 const DEVELOPMENT_PROTOCOL = 'Development Protocol';
 
 const Home = () => {
+  const headerRef = useRef<HTMLDivElement>(null);
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const reduceMotion = usePrefersReducedMotion() ?? false;
@@ -404,26 +373,35 @@ const Home = () => {
           )}
         </AnimatePresence>
 
-        <NavShell
-          className={MEASURE}
-          items={formatConfig(NAV_LINKS, intl).map(({ href, label, Icon }) => (
-            <NavLink
-              key={href}
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span className="relative inline-flex items-center gap-2">
-                <Icon className="size-4 shrink-0" aria-hidden />
-                {label}
-              </span>
-            </NavLink>
-          ))}
-          end={<AppUpdatePill />}
-        />
+        {/* In front of the pages, which are placed over the whole window, and
+            of the toolbar, which the menu of a narrow window reaches. */}
+        <div
+          ref={headerRef}
+          className={cx(
+            MEASURE,
+            'relative z-30 [--site-navigation-page-height:var(--architect-route-height,100dvh)]',
+          )}
+        >
+          <ArchitectSiteNavigation
+            menuBar={headerRef}
+            // The icon of the menu button, and not its box, ends at the edge.
+            containerClassName="tablet-landscape:px-0 min-h-27 w-auto px-0 @max-[46rem]:-me-4 @min-[30rem]:px-0"
+            renderUtility={({ view }) => (
+              <div className="flex items-center gap-4">
+                <ArchitectLocaleSwitcher
+                  display={view === 'desktop' ? 'icon' : 'label'}
+                />
+                <AppUpdatePill />
+              </div>
+            )}
+          />
+        </div>
         {/* Nothing is shown until the library counts as loaded, because the
             button that opens a protocol depends on it. */}
-        <main className="absolute inset-0 overflow-hidden">
+        <main
+          id={SITE_NAVIGATION_SKIP_TARGET_ID}
+          className="absolute inset-0 overflow-hidden"
+        >
           {isLoaded && (
             <AnimatePresence initial={false} custom={turn}>
               {page === 'cover' && (

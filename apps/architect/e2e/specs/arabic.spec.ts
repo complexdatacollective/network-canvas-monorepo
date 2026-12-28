@@ -27,7 +27,6 @@ const UNTRANSLATED = [
   'Network Canvas',
   'Architect',
   'Interviewer',
-  'GitHub',
   'Mapbox',
   'API',
   'GeoJSON',

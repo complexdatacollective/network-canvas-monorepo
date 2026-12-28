@@ -5,7 +5,7 @@ import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react';
 import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
-/** One width for the navigation bar and what is below it, never the window's. */
+/** One width for the header and what is below it, never the window's. */
 export const MEASURE = 'mx-auto w-full max-w-[min(90vw,100rem)]';
 
 /** The pages of the start screen. */

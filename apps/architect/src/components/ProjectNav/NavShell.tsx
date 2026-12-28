@@ -60,13 +60,6 @@ type NavShellProps = {
    * switcher closes the list. On a narrow bar they move into the drawer.
    */
   items?: React.ReactElement[];
-  /**
-   * Chrome after the navigation list, such as Home's version pill. On a
-   * narrow bar it moves to the foot of the drawer.
-   */
-  end?: React.ReactNode;
-  /** Classes of the bar, for a page whose content has a width of its own. */
-  className?: string;
 };
 
 // The bar reaches from the top of the header to its own foot: down past the
@@ -74,11 +67,12 @@ type NavShellProps = {
 const reachOfBar = (bar: HTMLElement, height: number): number =>
   bar.offsetTop + height;
 
-const NavShell = ({ leading, items, end, className }: NavShellProps) => {
+/** The bar of an open protocol's pages. The start screen has a header of its own. */
+const NavShell = ({ leading, items }: NavShellProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeMenuFromLinkEvent = useCallback(
@@ -106,7 +100,6 @@ const NavShell = ({ leading, items, end, className }: NavShellProps) => {
     reachOfBar,
   );
 
-  const isAtStart = location === '/';
   const handleReturnToStart = useCallback(
     () => setLocation('/'),
     [setLocation],
@@ -122,7 +115,6 @@ const NavShell = ({ leading, items, end, className }: NavShellProps) => {
         className={cx(
           NAV_SURFACE,
           'phone-landscape:pe-10 phone-landscape:ps-6 @container mx-auto flex max-w-7xl flex-wrap items-center gap-5 rounded-full py-3 ps-6 pe-6',
-          className,
         )}
         variants={containerVariants}
         initial={animate ? 'hidden' : false}
@@ -130,13 +122,7 @@ const NavShell = ({ leading, items, end, className }: NavShellProps) => {
       >
         <div className="flex min-w-0 flex-1 items-center justify-start gap-5">
           <motion.div variants={itemVariants}>
-            <Brand
-              variant={isAtStart ? 'inline' : 'icon'}
-              onClick={isAtStart ? undefined : handleReturnToStart}
-              // Between the drawer and the full-width bar the wordmark gives
-              // its room to the navigation list; the drawer brings it back.
-              className="tablet-portrait:max-tablet-landscape:[&>span]:hidden"
-            />
+            <Brand onClick={handleReturnToStart} />
           </motion.div>
           {leading}
         </div>
@@ -200,7 +186,6 @@ const NavShell = ({ leading, items, end, className }: NavShellProps) => {
                       />
                     </NavigationMenu.Item>
                   </NavigationMenu.List>
-                  {end && <div className="mt-auto p-4">{end}</div>}
                 </div>
               </LayoutGroup>
             </NavigationMenu.Root>
@@ -234,7 +219,6 @@ const NavShell = ({ leading, items, end, className }: NavShellProps) => {
             </NavigationMenu.List>
           </NavigationMenu.Root>
         </LayoutGroup>
-        {end && <div className="tablet-portrait:contents hidden">{end}</div>}
       </motion.div>
     </header>
   );

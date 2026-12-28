@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -546,5 +553,113 @@ describe('SiteNavigation inside a host', () => {
       'aria-expanded',
       'true',
     );
+  });
+});
+
+describe('SiteNavigation inside an app', () => {
+  const user = userEvent.setup();
+
+  it('names the app, and neither links the logo out of it nor offers “Get started”', () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+
+    expect(
+      within(screen.getByRole('banner')).getByText('Architect'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Network Canvas home' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Get Started' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('marks the app as the current one in the Software menu, where the others are links', async () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Software' }));
+
+    const interviewer = await screen.findByRole('link', {
+      name: 'Interviewer',
+    });
+    expect(interviewer).toHaveAttribute(
+      'href',
+      'https://interviewer.networkcanvas.com/',
+    );
+    const current = document.querySelector('[aria-current="true"]');
+    expect(current).toHaveTextContent(/^Architect/);
+    expect(current).not.toHaveTextContent('Open Architect');
+    expect(
+      screen.queryByRole('link', { name: 'Architect' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the app out of the compact menu', async () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Open site navigation' }),
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Open Interviewer' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Open Architect' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(['Resources', 'Software'])(
+    'opens the %s menu on a click, and as the pointer passes only where a site leaves that on',
+    async (name) => {
+      const { rerender } = render(
+        <SiteNavigation locale="en-US" menusOpenOn="click" site="external" />,
+      );
+      const trigger = screen.getByRole('button', { name });
+
+      await user.hover(trigger);
+      // Longer than the 100 ms after which a pointer opens the menu.
+      await act(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(resolve, 300);
+          }),
+      );
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.unhover(trigger);
+
+      rerender(<SiteNavigation locale="en-US" site="external" />);
+      await user.hover(trigger);
+      await waitFor(() =>
+        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
+      );
+    },
+  );
+
+  it('moves the focus to the content and leaves the address and the history to the app', () => {
+    const page = (product?: 'architect') => (
+      <>
+        <SiteNavigation locale="en-US" product={product} site="external" />
+        <main id={SITE_NAVIGATION_SKIP_TARGET_ID}>Page content</main>
+      </>
+    );
+    // `false` is a click whose own effect, following the link, was prevented.
+    const follow = () =>
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Skip to main content' }),
+      );
+    const { rerender } = render(page('architect'));
+    expect(follow()).toBe(false);
+    expect(screen.getByRole('main')).toHaveFocus();
+
+    rerender(page());
+    expect(follow()).toBe(true);
   });
 });
