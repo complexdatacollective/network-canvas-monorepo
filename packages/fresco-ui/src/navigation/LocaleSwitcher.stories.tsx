@@ -207,7 +207,8 @@ export const WithSearch: Story = {
   play: async ({ canvasElement }) => {
     const { popup } = await openSwitcher(canvasElement);
     const search = within(popup).getByRole('combobox', { name: 'Search' });
-    await expect(search).toHaveFocus();
+    // The popup is drawn before the focus moves into it.
+    await waitFor(() => expect(search).toHaveFocus());
     await expect(within(popup).getAllByRole('option')).toHaveLength(
       manyLocales.length + 1,
     );
@@ -259,7 +260,7 @@ export const OpensAndSelects: Story = {
     await choose(popup, 'Español');
     await expect(trigger).toHaveTextContent('Español');
     await expect(trigger).toHaveAccessibleName('Interface language: Español');
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
 
     const { popup: reopened } = await openSwitcher(canvasElement);
     await expect(
@@ -272,7 +273,7 @@ export const OpensAndSelects: Story = {
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(reopened).not.toBeInTheDocument());
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 
