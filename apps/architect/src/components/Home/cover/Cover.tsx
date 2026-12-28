@@ -98,7 +98,11 @@ const Cover = ({
     follow.current = { onPointerMove, onPointerLeave };
   });
   useEffect(() => {
-    const move = (event: PointerEvent) => follow.current.onPointerMove(event);
+    const move = (event: PointerEvent) => {
+      // It is at rest behind an open dialog.
+      if (scene.current?.closest('[inert]')) follow.current.onPointerLeave();
+      else follow.current.onPointerMove(event);
+    };
     const leave = () => follow.current.onPointerLeave();
     window.addEventListener('pointermove', move);
     document.documentElement.addEventListener('pointerleave', leave);

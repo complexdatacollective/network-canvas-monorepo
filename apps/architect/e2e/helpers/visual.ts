@@ -11,7 +11,7 @@ import {
 // Hide ambient chrome and focus indicators that are outside the snapshot's
 // subject. Mirrors the interview suite's VISUAL_STYLES.
 const VISUAL_STYLES = `
-  /* BackgroundLights are decorative app chrome, not part of these assertions. */
+  /* The graph paper is decorative app chrome, not part of these assertions. */
   [data-testid="paper-background"] { visibility: hidden !important; }
   *:focus-visible, *:has(:focus-visible) { outline: none !important; }
   *:focus-visible { box-shadow: none !important; }
@@ -139,7 +139,7 @@ export function makeCapture(page: Page): CaptureFn {
     }
     // Re-inject on every capture, not just once per page instance: a
     // page.reload()/second goto() drops the injected <style>, which would
-    // silently un-hide the background lights/focus-rings for a later
+    // silently un-hide the graph paper and the focus rings for a later
     // capture() in the same test.
     await page.addStyleTag({ content: VISUAL_STYLES });
     // skipAnimations commits Motion's final variants from an effect after the

@@ -42,17 +42,12 @@ export const useStartScreenMotion = () => {
     /** For what is on a page: it follows the last page out. */
     const arrival = group(ARRIVAL_DELAY);
     /** Rises into place as it fades in, and fades out where it is. */
-    const rise = (delay = 0): Variants => ({
+    const rise = (): Variants => ({
       hidden: { opacity: 0, y: reduceMotion ? 0 : 12 },
       visible: {
         opacity: 1,
         y: 0,
-        transition: {
-          ...reduced(springs.settle, reduceMotion),
-          // Only where there is one: it would replace the delay that a part is
-          // given by its group.
-          ...(after(delay) > 0 && { delay }),
-        },
+        transition: reduced(springs.settle, reduceMotion),
       },
       exit: leave,
     });

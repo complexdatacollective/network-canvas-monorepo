@@ -201,32 +201,28 @@ const ProtocolsPanel = ({
               )}
               {status === 'read' && (
                 <Part key="storage" variants={rise()} className="shrink-0">
-                  <footer className="flex flex-col gap-1 border-t border-current/15 px-2 pt-2">
-                    <div className="max-tablet-portrait:flex-col max-tablet-portrait:items-start flex items-center justify-between gap-x-2">
-                      <Paragraph
-                        intent="caption"
-                        emphasis="muted"
-                        margin="none"
-                        className="text-balance"
-                      >
-                        {intl.formatMessage(
-                          messages.yourProtocolsAreSavedOnlyOn,
-                        )}
-                      </Paragraph>
-                      <Button
-                        variant="text"
-                        size="sm"
-                        color="destructive"
-                        className="max-tablet-portrait:-ms-4 max-tablet-portrait:h-auto max-tablet-portrait:text-start max-tablet-portrait:whitespace-normal tablet-portrait:-me-4 shrink-0"
-                        onClick={(event) =>
-                          void clearLibrary(captureFocus(event.currentTarget))
-                        }
-                      >
-                        {intl.formatMessage(
-                          messages.clearAllLocallySavedProtocols,
-                        )}
-                      </Button>
-                    </div>
+                  <footer className="max-tablet-portrait:flex-col max-tablet-portrait:items-start flex items-center justify-between gap-x-2 border-t border-current/15 px-2 pt-2">
+                    <Paragraph
+                      intent="caption"
+                      emphasis="muted"
+                      margin="none"
+                      className="text-balance"
+                    >
+                      {intl.formatMessage(messages.yourProtocolsAreSavedOnlyOn)}
+                    </Paragraph>
+                    <Button
+                      variant="text"
+                      size="sm"
+                      color="destructive"
+                      className="max-tablet-portrait:-ms-4 max-tablet-portrait:h-auto max-tablet-portrait:text-start max-tablet-portrait:whitespace-normal tablet-portrait:-me-4 shrink-0"
+                      onClick={(event) =>
+                        void clearLibrary(captureFocus(event.currentTarget))
+                      }
+                    >
+                      {intl.formatMessage(
+                        messages.clearAllLocallySavedProtocols,
+                      )}
+                    </Button>
                   </footer>
                 </Part>
               )}

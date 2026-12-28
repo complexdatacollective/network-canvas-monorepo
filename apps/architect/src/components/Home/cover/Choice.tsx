@@ -14,6 +14,8 @@ type ChoiceProps = {
   onChoose: () => void;
   /** Whether the researcher has just come back from the page that it opens. */
   takesFocus?: boolean;
+  /** Whether the drawing has room beside the text on a wide card. */
+  hasDrawingBeside?: boolean;
   className: string;
   /** The drawing on the card. */
   children: ReactNode;
@@ -30,6 +32,7 @@ const Choice = ({
   description,
   onChoose,
   takesFocus = false,
+  hasDrawingBeside = false,
   className,
   children,
 }: ChoiceProps) => {
@@ -58,8 +61,14 @@ const Choice = ({
         aria-hidden
         data-direction-exempt
         data-mirrors
-        // The drawing gives way to the text on a card that is too low for both.
-        className="paper-art pointer-events-none absolute inset-0 block [@container_(height<10rem)]:hidden [@container_(width<34rem)_and_(height<18rem)]:hidden"
+        // The drawing gives way to the text on a card that is too low for both,
+        // which depends on the size of the text.
+        className={cx(
+          'paper-art pointer-events-none absolute inset-0 block [@container_(width<24em)_and_(height<22em)]:hidden',
+          hasDrawingBeside
+            ? '[@container_(width<42em)_and_(height<19em)]:hidden'
+            : '[@container_(height<19em)]:hidden',
+        )}
       >
         {children}
       </span>

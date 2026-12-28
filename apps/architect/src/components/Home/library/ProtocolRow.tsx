@@ -20,6 +20,7 @@ import {
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { Pattern } from '@codaco/art';
 import { Badge } from '@codaco/fresco-ui/Badge';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
@@ -35,7 +36,6 @@ import { cx } from '~/utils/cva';
 import { reportError } from '~/utils/reportError';
 
 import { captureFocus, type ResolveFocus, useLeaving } from '../useLeaving';
-import ProtocolMark from './ProtocolMark';
 
 const messages = defineMessages({
   open: {
@@ -82,8 +82,6 @@ export type ProtocolRowFields = {
   onShowInfo?: (resolveFocus: ResolveFocus) => void;
 };
 type ProtocolRowProps = ProtocolRowFields & {
-  /** What the mark of the protocol is made from. */
-  id: string;
   itemProps: ItemProps;
   /** Whether a line separates the row from the one above it. */
   divided?: boolean;
@@ -91,7 +89,6 @@ type ProtocolRowProps = ProtocolRowFields & {
 
 /** One saved protocol: opens on a click or Enter, with its actions in a menu. */
 const ProtocolRow = ({
-  id,
   itemProps,
   name,
   description,
@@ -189,7 +186,14 @@ const ProtocolRow = ({
           'relative before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-current/15',
       )}
     >
-      <ProtocolMark id={id} />
+      {/* The same picture as at the top of the open protocol. */}
+      <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl">
+        <Pattern
+          aria-hidden
+          seed={name}
+          className="absolute inset-0 size-full"
+        />
+      </span>
       <div className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
         {/* Already height-bounded by `line-clamp-2`. A name and description
             are written by a researcher in a language of their own, so each
@@ -232,7 +236,7 @@ const ProtocolRow = ({
         {description && (
           <span
             dir="auto"
-            className="text-match-parent line-clamp-1 text-sm wrap-anywhere text-current/70"
+            className="text-match-parent truncate text-sm text-current/70 contain-inline-size"
           >
             {description}
           </span>

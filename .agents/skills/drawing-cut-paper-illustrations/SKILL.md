@@ -1,6 +1,6 @@
 ---
 name: drawing-cut-paper-illustrations
-description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the pictures on the Architect start screen (the compasses on its first page and the nine template cards): flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, compasses, construction lines, graph paper, full-page picture, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
+description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the pictures on the Architect start screen (the compasses on its first page and the nine template cards): flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, compasses, graph paper, full-page picture, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
 ---
 
 # Drawing cut-paper illustrations
@@ -254,7 +254,8 @@ shadows as a card, and these things are different:
   belongs to the whole app (`PaperBackground.tsx`) and not to the drawing, and it
   does not move.
 - **Exits.** Inside an element with `data-flies`, the pieces also leave the way they
-  came, when the page does. `above` is for a tool that is set down on the paper.
+  came, when the page does. `above` works only there, and is for a tool that is set
+  down on the paper.
 - **One subject.** The coral disc is still the only focal point, and the people
   are still discs.
 - **Space for the text.** `--art-height` of `paper-scene` limits the size of the

@@ -503,9 +503,6 @@
     animation-play-state: paused;
   }
 
-  &[data-from='above'] {
-    animation-name: paper-from-above;
-  }
   &[data-from='left'] {
     animation-name: paper-from-left;
   }
@@ -532,58 +529,47 @@
   }
 
   /* The pieces of the first page come after the last page has left, and leave
-     the way they came. An animation starts again only under another name. */
+     the way they came. These are transitions, so that a piece turns back where
+     it is when its page is called back before it has left. */
   [data-flies] & {
-    animation-delay: calc(0.24s + var(--enter-delay));
+    --away: none;
+    animation: none;
+    transition: transform 0.75s var(--paper-ease)
+      calc(0.24s + var(--enter-delay));
+    @starting-style {
+      transform: var(--away);
+    }
   }
   [data-leaving] [data-flies] & {
-    animation: 0.3s cubic-bezier(0.5, 0, 0.9, 0.5)
-      calc(var(--enter-delay) * 0.3) both;
-    &[data-from='above'] {
-      animation-name: paper-to-above;
-    }
-    &[data-from='left'] {
-      animation-name: paper-to-left;
-    }
-    &[data-from='right'] {
-      animation-name: paper-to-right;
-    }
-    &[data-from='below'] {
-      animation-name: paper-to-below;
-    }
-    &[data-from='nowhere'] {
-      animation: none;
+    transform: var(--away);
+    transition: transform 0.3s cubic-bezier(0.5, 0, 0.9, 0.5)
+      calc(var(--enter-delay) * 0.3);
+  }
+  [data-flies] &[data-from='above'] {
+    --away: translate(30px, -620px) rotate(9deg);
+  }
+  [data-flies] &[data-from='left'] {
+    --away: translate(-520px, 60px) rotate(-16deg);
+  }
+  [data-flies] &[data-from='right'] {
+    --away: translate(520px, 60px) rotate(14deg);
+  }
+  [data-flies] &[data-from='below'] {
+    --away: translateY(560px) rotate(10deg);
+  }
+  /* Its place depends on the other pieces, so it comes last and goes first. */
+  [data-flies] &[data-from='nowhere'] {
+    transition: opacity 0.15s ease-out 0.95s;
+    @starting-style {
       opacity: 0;
     }
   }
-}
-
-@keyframes paper-to-above {
-  to {
-    transform: translate(30px, -620px) rotate(9deg);
-  }
-}
-@keyframes paper-to-left {
-  to {
-    transform: translate(-520px, 60px) rotate(-16deg);
-  }
-}
-@keyframes paper-to-right {
-  to {
-    transform: translate(520px, 60px) rotate(14deg);
-  }
-}
-@keyframes paper-to-below {
-  to {
-    transform: translateY(640px) rotate(10deg);
+  [data-leaving] [data-flies] &[data-from='nowhere'] {
+    opacity: 0;
+    transition: opacity 0.12s ease-out;
   }
 }
 
-@keyframes paper-from-above {
-  from {
-    transform: translate(30px, -620px) rotate(9deg);
-  }
-}
 @keyframes paper-from-left {
   from {
     transform: translate(-520px, 60px) rotate(-16deg);
@@ -625,8 +611,8 @@
    cards, whose colours and levels work as those of a template's card do. On the
    first page the headline and the tiles take the first 52cqw of a landscape
    window, so --art-height also keeps the pencil of the compasses, which reaches
-   0.77 of that height from the end, clear of them when the cursor moves it. Where the first page is
-   stacked the drawing lies below them. */
+   0.77 of that height from the end, clear of them when the cursor moves it.
+   Where the first page is stacked the drawing lies below them. */
 @utility paper-scene {
   --px: 0;
   --py: 0;

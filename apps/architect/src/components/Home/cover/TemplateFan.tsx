@@ -7,8 +7,7 @@ import { templateDetails } from '../templates/templateDetails';
 /**
  * The templates whose cards lie on the card “Use a template”, from below to
  * above. `lean` is in degrees. The cards spread while the cursor is over them:
- * `spread` is how far, and `place` is how far a card is
- * from the middle, both in hundredths of the width of a card.
+ * `spread` is how far, and `place` is how far a card is from the middle, both in hundredths of the width of a card.
  */
 const FANNED = [
   {
@@ -16,7 +15,7 @@ const FANNED = [
     place: -50,
     lean: -6,
     spread: -4,
-    art: '104%',
+    art: '94%',
   },
   {
     id: 'transnational-networks',

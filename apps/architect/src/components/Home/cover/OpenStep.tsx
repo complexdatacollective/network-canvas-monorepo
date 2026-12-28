@@ -66,8 +66,9 @@ const OpenStep = ({
     <Step
       title={intl.formatMessage(messages.openAProtocol)}
       onBack={onBack}
-      // On a phone the page scrolls, and not the list in it.
-      className="tablet-portrait:h-full tablet-portrait:min-h-160 tablet-landscape:min-h-116 min-h-full gap-[clamp(1.25rem,4cqh,2.5rem)]"
+      // On a phone the page scrolls, and not the list in it. In a larger window
+      // it scrolls where the list would have almost no room.
+      className="tablet-portrait:h-full tablet-portrait:min-h-212 tablet-landscape:min-h-152 min-h-full gap-[clamp(1.25rem,4cqh,2.5rem)]"
     >
       <motion.div
         variants={group()}
@@ -78,6 +79,7 @@ const OpenStep = ({
           title={intl.formatMessage(messages.chooseAFile)}
           description={intl.formatMessage(messages.openANetcanvasFile)}
           onChoose={onOpenFile}
+          hasDrawingBeside
           className="tablet-landscape:[--art-height:min(64cqh,86cqw)] size-full bg-[color-mix(in_oklab,var(--cut-b)_24%,var(--cut-table))] [--art-height:max(min(64cqh,86cqw),9rem)] [--shadow-strength:0.26]"
         >
           <FileFolder />

@@ -273,11 +273,20 @@ test('the second half of a double click does nothing on the page that the first 
   seed,
 }) => {
   await seed(loadAllInterfacesFixture().protocol, { name: 'Study' });
-  await page.goto('/');
-  let pickers = 0;
-  page.on('filechooser', () => {
-    pickers += 1;
+  // The page counts how often it opens the file picker. The event of the
+  // browser comes too late to show that nothing has opened it.
+  await page.addInitScript(() => {
+    HTMLInputElement.prototype.click = function (this: HTMLInputElement) {
+      if (this.type === 'file') {
+        const { dataset } = document.documentElement;
+        dataset.pickers = String(Number(dataset.pickers ?? 0) + 1);
+      }
+      HTMLElement.prototype.click.call(this);
+    };
   });
+  const pickers = () =>
+    page.evaluate(() => Number(document.documentElement.dataset.pickers ?? 0));
+  await page.goto('/');
   const tile = await boxOf(choice(page, 'Open an existing protocol'));
   const at = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
   await page.mouse.click(at.x, at.y);
@@ -289,11 +298,13 @@ test('the second half of a double click does nothing on the page that the first 
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
   await expect(title(page, 'Open a protocol')).toBeVisible();
-  // The same click works when it is the first of its own, and only that one
-  // has opened the picker.
-  await page.mouse.click(at.x, at.y);
-  await expect.poll(() => pickers).toBeGreaterThan(0);
-  expect(pickers).toBe(1);
+  expect(await pickers()).toBe(0);
+  // The same click works when it is the first of its own.
+  await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.mouse.click(at.x, at.y),
+  ]);
+  expect(await pickers()).toBe(1);
 });
 
 test('with nothing saved, opening an existing protocol goes straight to the file picker', async ({
@@ -718,7 +729,9 @@ for (const [width, height] of [
   [320, 640],
   [427, 267],
   [390, 844],
+  [700, 800],
   [768, 1024],
+  [1280, 540],
   [1440, 900],
 ] as const) {
   test(`the drawings on the two large cards are clear of the text in a window of ${width} by ${height}`, async ({
@@ -750,10 +763,43 @@ for (const [width, height] of [
       ] as const;
     });
     for (const top of drawings) expect(top).toBeGreaterThanOrEqual(text);
-    // They give way only on a low card, and sooner on one that is narrow too.
+    // They give way only on a card that is low for the size of its text.
     const box = await boxOf(card);
-    const isLow = box.height < (box.width < 544 ? 288 : 160);
+    const em = await card.evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).fontSize),
+    );
+    const isLow = box.height < (box.width < 24 * em ? 22 : 19) * em;
     expect(drawings).toHaveLength(isLow ? 0 : 3);
+  });
+}
+
+for (const [width, height, visible] of [
+  [960, 540, 2],
+  [768, 700, 2],
+  // Beside the card, where the list scrolls sooner than the page does.
+  [1024, 600, 1],
+] as const) {
+  test(`at least ${visible} of the saved protocols can be read at once in a window of ${width} by ${height}`, async ({
+    architectPage: page,
+    seed,
+  }) => {
+    const { protocol } = loadAllInterfacesFixture();
+    for (const name of ['Study 1', 'Study 2', 'Study 3', 'Study 4']) {
+      await seed(protocol, { id: name, name });
+    }
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const start = new StartScreen(page);
+    await start.openProtocols();
+    const rows = start.protocols.getByRole('gridcell');
+    await expect(rows).toHaveCount(4);
+    // To the end of the page, which leaves the list where it was.
+    await page
+      .getByRole('button', { name: 'Clear all locally saved protocols' })
+      .scrollIntoViewIfNeeded();
+    for (let index = 0; index < visible; index += 1) {
+      await expect(rows.nth(index)).toBeInViewport({ ratio: 0.9 });
+    }
   });
 }
 
