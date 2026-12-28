@@ -82,9 +82,6 @@ released versions do not have, was hidden:
 - `cegrm-tutorial/template-library.jpg`: the **Choose a template** page with the
   CEGRM template open (window of 1440 by 987, scale 2).
 
-All three are outstanding again. The start screen now has the header of the
-Network Canvas websites, and the images show the purple bar that it had before.
-
 The Spanish and French pages use the same files, and are outstanding: their text and
 descriptions still describe the old screen. They are updated in the next
 translation pass: `getting-started.es.mdx`, `getting-started.fr.mdx`,
