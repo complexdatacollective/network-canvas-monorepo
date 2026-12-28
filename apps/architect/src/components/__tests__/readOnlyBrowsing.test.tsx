@@ -51,6 +51,7 @@ const ALLOWED: readonly AllowedControl[] = [
   { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
+  { role: 'button', name: /^color theme:/i },
   // Feedback about the app goes to the team; it writes nothing here.
   { role: 'button', name: /^feedback$/i },
   // Its Download and Send to Interviewer items read the saved copy; neither
