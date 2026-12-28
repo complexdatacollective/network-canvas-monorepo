@@ -13,12 +13,15 @@ Architect has a new start screen.
 - **Filter by feature** highlights the templates that have a particular feature,
   such as encrypted names or a family pedigree.
 - **Open an existing protocol** shows the list of your saved protocols, which
-  was on the **Recent** tab. To open a protocol file, click **Choose a file** on
+  was on the **Recent** tab. Each protocol has a small picture of its own, so
+  that you can recognize it. To open a protocol file, click **Choose a file** on
   the same page. If you have no saved protocols, **Open an existing protocol**
   opens the file picker immediately. You can still drop a `.netcanvas` file
   anywhere on the page.
-- Each step has a page of its own. **Back** returns to the previous page, and so
-  does the Back button of your browser.
+- Each step has a page of its own. The arrow beside the title returns to the
+  previous page, and so does the Back button of your browser.
+- All the pages of Architect, including those of an open protocol, now have a
+  background of graph paper.
 - The explanation of where your protocols are stored, and the button that clears
   all of them, are now below the list of your protocols.
 - Screen readers can find the button for the actions of each protocol in the

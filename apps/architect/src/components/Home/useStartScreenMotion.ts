@@ -2,8 +2,8 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import type { Variants } from 'motion/react';
 import { useContext, useMemo } from 'react';
 
+import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { exitTween, reduced, springs, stagger } from '@codaco/fresco-ui/motion';
-import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 import { StartTurnContext, type Turn } from './startTurn';
 
@@ -20,7 +20,7 @@ const ARRIVAL_DELAY = 0.24;
  * motion everything appears, leaves and moves at once.
  */
 export const useStartScreenMotion = () => {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
+  const reduceMotion = useShouldSkipAnimations();
   const arrived = useContext(StartTurnContext);
   const end = useDirection() === 'rtl' ? -1 : 1;
 

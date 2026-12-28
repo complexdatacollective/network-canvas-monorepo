@@ -14,8 +14,8 @@ template" of the page before it.
 
 The start screen has two more pictures in the same style, in
 `apps/architect/src/components/Home/cover/`: the compasses on graph paper, which
-fill the first page (`Compasses.tsx`), and the sheet with a pencil on the card
-"Start from scratch" (`BlankSheet.tsx`). Sections 1 to 7 describe a drawing on a
+fill the first page (`Compasses.tsx`), the sheet with a pencil on the card "Start from scratch"
+(`BlankSheet.tsx`), and the folder on the card "Choose a file" (`FileFolder.tsx`). Sections 1 to 7 describe a drawing on a
 template card. Section 8 explains what is different in a large picture.
 
 Each picture looks like a few sheets of coloured paper that somebody has cut
@@ -243,20 +243,18 @@ pale on a dark sheet, and ink or purple on a pale one.
 `Compasses.tsx` fills a whole page. It uses the same components, colours and
 shadows as a card, and these things are different:
 
-- **More depth.** It has nine levels, with a `lift` of up to 11 and a `z` between
-  -0.35 and 0.5. A large picture has room for longer shadows, and needs less
-  movement.
+- **More depth.** It has eight levels, with a `lift` of up to 11 and a `z` between
+  -0.5 and 0.72, and it slides up to 56 pixels at `z` = 1. A large picture has room
+  for longer shadows and for more movement. The needle still has to stay on the
+  coral disc, and the pencil near the line that it draws.
 - **A drawn object.** The compasses are made of several sheets: two legs, a
   pencil, a needle and a hinge. Each leg has a lighter half. Detail of this size is
   possible because the picture is more than 500 pixels high.
-- **Construction lines.** The thin circles and the vertical line on the lowest
-  level continue over the whole page, behind the text, as a draughtsman's lines
-  do. They are narrow filled rings about 1.6 units wide, not strokes. They have no
-  shadow and a quiet colour: 24% `--cut-slate` in `--cut-table`. They share their
-  centre with the circles of the sociogram. Use lines only for this purpose, and
-  never to draw an object.
 - **Graph paper.** `paper-squares` draws the squares behind the picture. It
-  belongs to the page and not to the drawing, and it does not move.
+  belongs to the whole app (`PaperBackground.tsx`) and not to the drawing, and it
+  does not move.
+- **Exits.** Inside an element with `data-flies`, the pieces also leave the way they
+  came, when the page does. `above` is for a tool that is set down on the paper.
 - **One subject.** The coral disc is still the only focal point, and the people
   are still discs.
 - **Space for the text.** `--art-height` of `paper-scene` limits the size of the
@@ -276,8 +274,9 @@ plain SVG without parallax.
 - Drawn people, faces, bodies or hands. Use discs, petals, dots or strips.
 - Gradients, blur, glows, transparency, textures and paper grain.
 - Outlines and strokes used as line drawing. The only outline is `outlined`, a
-  slightly larger dark sheet under the coasts of the map, and the only thin lines
-  are the construction lines of a large picture (section 8).
+  slightly larger dark sheet under the coasts of the map. The only thin lines are
+  those of graph paper, also on the sheet of the card "Start from scratch". A large
+  picture had thin circles behind it as well, and they were removed as clutter.
 - Words, letters, digits, emoji and icons in the drawing.
 - Detail that is smaller than the sizes in section 2, in a drawing on a card.
 - Perfect ellipses and rectangles, repeated copies of one shape, and noise along

@@ -177,7 +177,8 @@ template card has: the colours, `--art-height` and `--shadow-strength`. Its defa
 colours are those of the compasses. Set other ones on the element itself, as the
 card "Start from scratch" does. Put the drawing in an element with `paper-art`
 inside it, and pass the outer element to `useCardParallax`. `Cover.tsx` is the
-example for a page and `CreateStep.tsx` the one for a large card. Neither uses
+example for a page and `Choice.tsx` the one for a large card. The third argument of
+the hook is the slide at `z` = 1: 56 pixels on the page, and 26 on a large card. Neither uses
 `templateDetails.ts` or `artworkFit.ts`, so check yourself that the drawing stays
 clear of the text in wide, low and portrait windows, and in Arabic.
 
