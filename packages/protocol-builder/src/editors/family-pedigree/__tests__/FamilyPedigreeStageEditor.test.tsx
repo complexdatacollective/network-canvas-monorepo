@@ -661,22 +661,23 @@ describe('the attribute slots', () => {
     await harness.user.click(
       within(editor).getByRole('button', { name: 'Edit option 1' }),
     );
+    await harness.user.click(
+      within(editor).getByRole('combobox', { name: 'Kinship words' }),
+    );
     expect(
-      within(
-        within(editor).getByRole('combobox', {
-          name: 'Kinship words',
-        }),
-      )
+      within(await screen.findByRole('listbox'))
         .getAllByRole('option')
         .map((choice) => choice.textContent),
     ).toEqual(Object.values(WORDS));
+    await harness.user.keyboard('{Escape}');
     // Chosen here, before the attribute exists.
     await harness.user.click(
       within(editor).getByRole('button', { name: 'Edit option 6' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       within(editor).getByRole('combobox', { name: 'Kinship words' }),
-      'unknown',
+      WORDS.unknown,
     );
     // Not locked: the options can be added to.
     expect(
@@ -1234,9 +1235,9 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 5' }),
     );
-    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
-      'unknown',
-    );
+    expect(
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
+    ).toHaveTextContent(WORDS.unknown);
   });
 
   it('saves the words chosen in the dialog to the stage, and the summary follows', async () => {
@@ -1247,9 +1248,10 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 3' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       dialog.getByRole('combobox', { name: 'Kinship words' }),
-      'feminine',
+      WORDS.feminine,
     );
     await harness.user.click(
       dialog.getByRole('button', { name: 'Save attribute' }),
@@ -1278,9 +1280,9 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Create new option' }),
     );
-    expect(dialog.getByRole('combobox', { name: 'Kinship words' })).toHaveValue(
-      'neutral',
-    );
+    expect(
+      dialog.getByRole('combobox', { name: 'Kinship words' }),
+    ).toHaveTextContent(WORDS.neutral);
     await writeInto(
       harness,
       dialog.getByRole('textbox', { name: 'Label' }),
@@ -1567,9 +1569,10 @@ describe('the gender identity options, which this stage manages', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 1' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       dialog.getByRole('combobox', { name: 'Kinship words' }),
-      'neutral',
+      WORDS.neutral,
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1925,9 +1928,10 @@ describe('the gender identity words', () => {
     await harness.user.click(
       dialog.getByRole('button', { name: 'Edit option 2' }),
     );
-    await harness.user.selectOptions(
+    await chooseSelectOption(
+      harness.user,
       dialog.getByRole('combobox', { name: 'Kinship words' }),
-      'masculine',
+      WORDS.masculine,
     );
     await harness.user.click(
       dialog.getByRole('button', { name: 'Save attribute' }),
@@ -2126,9 +2130,10 @@ describe('the gender identity words', () => {
       await harness.user.click(
         dialog.getByRole('button', { name: 'Edit option 2' }),
       );
-      await harness.user.selectOptions(
+      await chooseSelectOption(
+        harness.user,
         dialog.getByRole('combobox', { name: 'Kinship words' }),
-        'masculine',
+        WORDS.masculine,
       );
       await harness.user.click(
         dialog.getByRole('button', { name: 'Save attribute' }),

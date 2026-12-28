@@ -7,7 +7,7 @@
     - button "Relative term - matrix check"
     - button "You": Me myself - matrix check
     - button "Sister term - matrix check"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"
@@ -25,7 +25,7 @@
       - button "Show the whole family"
     - toolbar "Interview controls":
       - group "Screen controls":
-        - button /Family tree \d+% complete\. Show what’s still needed\./
+        - button /Pedigree \d+% complete\. Show what’s still needed\./
       - separator
       - group "Move through the interview":
         - button "Previous Step" [disabled]

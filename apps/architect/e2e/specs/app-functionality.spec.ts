@@ -118,7 +118,7 @@ test('keeps the steps of an open stage editor out of the history of the protocol
   const undo = navigation.getByRole('button', { name: 'Undo' });
   const redo = navigation.getByRole('button', { name: 'Redo' });
   await expect(
-    navigation.getByRole('button', { name: 'Cancel' }),
+    navigation.getByRole('button', { name: 'Return to Stages' }),
   ).toBeVisible();
   await expect(undo).toHaveCount(0);
 

@@ -423,6 +423,25 @@ describe('the plans that remove part of the protocol', () => {
         [noteId]: { name: 'note', type: 'text' },
       },
     };
+    // The person type of the Family Pedigree encrypts its name attribute too.
+    const familyMember = Object.entries(development.codebook.node ?? {}).find(
+      ([, { name }]) => name === 'family member',
+    );
+    if (!familyMember) throw new Error('Not a usable protocol');
+    const [familyTypeId, { variables: familyVariables = {} }] = familyMember;
+    const FAMILY = sectionId({ kind: 'codebookNode', typeId: familyTypeId });
+    const plainFamily = {
+      ...documents[FAMILY],
+      variables: Object.fromEntries(
+        Object.entries(familyVariables).map(([id, variable]) => {
+          const { encrypted: _encrypted, ...rest } = {
+            encrypted: undefined,
+            ...variable,
+          };
+          return [id, rest];
+        }),
+      ),
+    };
     const order = documents[STAGE_ORDER_SECTION];
     const encrypted: PlanContext = {
       ...context(),
@@ -468,8 +487,12 @@ describe('the plans that remove part of the protocol', () => {
           sectionId({ kind: 'stage', stageId: last }),
           STAGE_ORDER_SECTION,
           NODE,
+          FAMILY,
         ]);
-        expect(both.writes.at(-1)).toEqual([NODE, plain]);
+        expect(both.writes.slice(-2)).toEqual([
+          [NODE, plain],
+          [FAMILY, plainFamily],
+        ]);
       },
     );
 

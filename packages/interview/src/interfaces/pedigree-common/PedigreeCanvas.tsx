@@ -13,8 +13,8 @@ import { interfaceMessages } from '../messages';
 const REGION_NAME = 'Your family';
 
 /**
- * The family tree's canvas, shared by the Family Pedigree and the Narrative
- * Pedigree. Its children are the family tree (a `PedigreeLayout`).
+ * The pedigree's canvas, shared by the Family Pedigree and the Narrative
+ * Pedigree. Its children are the pedigree (a `PedigreeLayout`).
  */
 export function PedigreeViewport(
   props: Omit<

@@ -6,7 +6,7 @@
     - button "Julie" [pressed]
     - button "Rob" [disabled]
     - button "You"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "History tools":
       - button "Undo" [disabled]
       - button "Redo" [disabled]

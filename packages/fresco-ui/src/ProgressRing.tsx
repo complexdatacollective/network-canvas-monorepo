@@ -31,7 +31,7 @@ type ProgressRingProps = {
  *
  * Presentational: the ring is drawn hidden from assistive technology, and
  * says nothing on its own. It is usually the face of a control that names the
- * progress itself (a toolbar button reading "Family tree 92% complete"), so
+ * progress itself (a toolbar button reading "Pedigree 92% complete"), so
  * the caller names it there, or adds visually hidden text among `children`.
  */
 export default function ProgressRing({

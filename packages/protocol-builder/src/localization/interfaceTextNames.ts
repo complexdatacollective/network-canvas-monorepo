@@ -8,9 +8,9 @@ const messages = defineMessages({
   interfaceTextGroup: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextGroup',
     defaultMessage:
-      '{group, select, navigation {Interview navigation} interviewer {Interviewer controls} buttons {Buttons} messages {Messages} search {Search} passphrase {Passphrase} forms {Forms} validation {Validation messages} familyTreeView {Family tree view} familyPedigree {Family Pedigree} narrativePedigree {Narrative Pedigree} categoricalBin {Categorical Bin} quickAdd {Name Generator (quick add)} networkComposer {Network Composer} narrative {Narrative} geospatial {Geospatial} other {{group}}}',
+      '{group, select, navigation {Interview navigation} interviewer {Interviewer controls} buttons {Buttons} messages {Messages} search {Search} passphrase {Passphrase} forms {Forms} validation {Validation messages} familyTreeView {Pedigree view} familyPedigree {Family Pedigree} narrativePedigree {Narrative Pedigree} categoricalBin {Categorical Bin} quickAdd {Name Generator (quick add)} networkComposer {Network Composer} narrative {Narrative} geospatial {Geospatial} other {{group}}}',
     description:
-      'Names a group of the words the interview itself shows, such as its buttons and messages, where they are listed for translation. group is which: those for moving through the interview and leaving it, those only an interviewer uses (leaving a review, showing a hidden screen), the labels of its buttons, its error messages, those of a search box, those shown when answers are protected by a passphrase, those shown with forms, or the messages that say an answer breaks one of its rules. The rest are named for the kind of stage whose every stage shows them: familyTreeView is the controls for viewing a family tree, shared by the Family Pedigree and Narrative Pedigree stages; the others are the stage types Family Pedigree, Narrative Pedigree, Categorical Bin, Name Generator (quick add), Network Composer, Narrative and Geospatial, named as the stage type menu names them.',
+      'Names a group of the words the interview itself shows, such as its buttons and messages, where they are listed for translation. group is which: those for moving through the interview and leaving it, those only an interviewer uses (leaving a review, showing a hidden screen), the labels of its buttons, its error messages, those of a search box, those shown when answers are protected by a passphrase, those shown with forms, or the messages that say an answer breaks one of its rules. The rest are named for the kind of stage whose every stage shows them: familyTreeView is the controls for viewing a pedigree, shared by the Family Pedigree and Narrative Pedigree stages; the others are the stage types Family Pedigree, Narrative Pedigree, Categorical Bin, Name Generator (quick add), Network Composer, Narrative and Geospatial, named as the stage type menu names them.',
   },
   interfaceTextName: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextName',
@@ -28,48 +28,48 @@ const messages = defineMessages({
 const hints = defineMessages({
   zoomOutDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.zoomOutDescription',
-    defaultMessage: 'Tooltip text for the zoom out button on the family tree.',
+    defaultMessage: 'Tooltip text for the zoom out button on the pedigree.',
     description:
       'Hint under the setting that contains the zoom out explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   zoomInDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.zoomInDescription',
-    defaultMessage: 'Tooltip text for the zoom in button on the family tree.',
+    defaultMessage: 'Tooltip text for the zoom in button on the pedigree.',
     description:
       'Hint under the setting that contains the zoom in explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   showWholeFamily: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.showWholeFamily',
     defaultMessage:
-      'Name of the toolbar button that fits the whole family tree on the screen. Shown in its tooltip.',
+      'Name of the toolbar button that fits the whole pedigree on the screen. Shown in its tooltip.',
     description:
       'Hint under the setting that contains the whole family button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   showWholeFamilyDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.showWholeFamilyDescription',
     defaultMessage:
-      'Tooltip text for the button that fits the whole family tree on the screen.',
+      'Tooltip text for the button that fits the whole pedigree on the screen.',
     description:
       'Hint under the setting that contains the whole family explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   pointerToolDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.pointerToolDescription',
     defaultMessage:
-      'Tooltip text for the Add and edit tool in the family tree toolbar.',
+      'Tooltip text for the Add and edit tool in the pedigree toolbar.',
     description:
       'Hint under the setting that contains the Add and edit tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   connectToolDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.connectToolDescription',
     defaultMessage:
-      'Tooltip text for the connect tool in the family tree toolbar.',
+      'Tooltip text for the connect tool in the pedigree toolbar.',
     description:
       'Hint under the setting that contains the connect tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   disconnectToolDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.disconnectToolDescription',
     defaultMessage:
-      'Tooltip text for the disconnect tool in the family tree toolbar.',
+      'Tooltip text for the disconnect tool in the pedigree toolbar.',
     description:
       'Hint under the setting that contains the disconnect tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
@@ -82,15 +82,13 @@ const hints = defineMessages({
   },
   undoDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.undoDescription',
-    defaultMessage:
-      'Tooltip text for the undo button in the family tree toolbar.',
+    defaultMessage: 'Tooltip text for the undo button in the pedigree toolbar.',
     description:
       'Hint under the setting that contains the undo explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
   redoDescription: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.redoDescription',
-    defaultMessage:
-      'Tooltip text for the redo button in the family tree toolbar.',
+    defaultMessage: 'Tooltip text for the redo button in the pedigree toolbar.',
     description:
       'Hint under the setting that contains the redo explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
@@ -132,7 +130,7 @@ const hints = defineMessages({
   connectHint: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.connectHint',
     defaultMessage:
-      'Instruction shown on the family tree while the connect tool is in use.',
+      'Instruction shown on the pedigree while the connect tool is in use.',
     description:
       'Hint under the setting that contains the connect hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
@@ -146,7 +144,7 @@ const hints = defineMessages({
   disconnectHint: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.disconnectHint',
     defaultMessage:
-      'Instruction shown on the family tree while the disconnect tool is in use.',
+      'Instruction shown on the pedigree while the disconnect tool is in use.',
     description:
       'Hint under the setting that contains the disconnect hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },
@@ -313,7 +311,7 @@ const hints = defineMessages({
   clearFocus: {
     id: 'protocolBuilder.localizedTextNames.interfaceTextHint.clearFocus',
     defaultMessage:
-      'Tooltip for the button that stops focusing the family tree on one family member.',
+      'Tooltip for the button that stops focusing the pedigree on one family member.',
     description:
       'Hint under the setting that contains the stop focusing on one family member tooltip, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for.',
   },

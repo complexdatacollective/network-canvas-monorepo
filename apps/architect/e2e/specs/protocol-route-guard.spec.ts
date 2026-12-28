@@ -335,7 +335,7 @@ test('a second tab on the same protocol can look through every page, changes not
   await map.openStage(firstStage.label);
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toBeVisible();
   expect(await editingControls(secondTab)).toEqual([]);
-  await secondTab.getByRole('button', { name: 'Cancel' }).click();
+  await secondTab.getByRole('button', { name: 'Return to Stages' }).click();
   await expect(secondTab).toHaveURL(/\/protocol$/);
 
   for (const [tab, url] of [

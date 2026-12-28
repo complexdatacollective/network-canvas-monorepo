@@ -220,8 +220,8 @@ function CompletenessTracker({
   const donePrefix = 'Done: ';
   const progressLabel = `${
     complete
-      ? 'Your family tree has everything needed'
-      : `Family tree ${Math.round(fraction * 100)}% complete`
+      ? 'Your pedigree has everything needed'
+      : `Pedigree ${Math.round(fraction * 100)}% complete`
   }. Show what’s still needed.`;
 
   // The answered item leaves the list, taking focus with it: focus moves to

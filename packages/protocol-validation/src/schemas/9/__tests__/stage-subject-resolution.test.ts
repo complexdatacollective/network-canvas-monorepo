@@ -210,7 +210,7 @@ describe('stage subjects resolve during collection', () => {
     );
     expect(hit?.subject).toBeUndefined();
     expect(issueMessagesAt(protocol, ['stages', 1, 'sourceStageId'])).toEqual([
-      `This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.`,
+      `This stage shows the pedigree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.`,
     ]);
   });
 

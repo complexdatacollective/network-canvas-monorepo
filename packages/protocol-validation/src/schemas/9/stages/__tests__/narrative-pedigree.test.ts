@@ -493,7 +493,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(
       result.error?.issues.map(({ message, path }) => ({ message, path })),
     ).toContainEqual({
-      message: `This stage must show the family tree of a Family Pedigree stage that comes before it.`,
+      message: `This stage must show the pedigree of a Family Pedigree stage that comes before it.`,
       path: ['stages', 0, 'sourceStageId'],
     });
   });
@@ -533,7 +533,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
         i.message.includes(
-          'must show the family tree of a Family Pedigree stage, but',
+          'must show the pedigree of a Family Pedigree stage, but',
         ),
       );
       expect(issue).toBeDefined();
@@ -566,7 +566,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
         i.message.includes(
-          'uses an attribute that the people in the family tree do not have',
+          'uses an attribute that the people in the pedigree do not have',
         ),
       );
       expect(issue).toBeDefined();

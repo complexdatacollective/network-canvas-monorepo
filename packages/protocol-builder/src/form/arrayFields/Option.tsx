@@ -26,7 +26,7 @@ import {
   type ArrayFieldItemProps,
 } from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import SelectField from '@codaco/fresco-ui/form/fields/Select/Styled';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { asLocalizedString } from '@codaco/protocol-builder-core/operations/localizedStrings';
@@ -376,8 +376,8 @@ const editorLayout = {
  * The same with the host's choice, which needs a wider row. In between, the
  * label is on a line of its own, above the value and the choice, and the
  * buttons are in a column of their own beside both lines, where they are when
- * there is one line. The choice is at least as wide as its longest answer
- * there.
+ * there is one line. The menu of the choice shows a long answer on more than
+ * one line.
  */
 const editorWithChoiceLayout = {
   row: 'flex flex-col @min-[35rem]:grid @min-[35rem]:grid-cols-[minmax(9rem,1fr)_minmax(18.5rem,2fr)_auto] @min-[35rem]:items-start @min-[35rem]:gap-x-3 @min-[46rem]:grid-cols-[minmax(17.5rem,4fr)_minmax(9rem,2fr)_minmax(11rem,3fr)_auto]',
@@ -540,7 +540,8 @@ function OptionEditor({
             <UnconnectedField
               name={`${rowFieldName}.choice`}
               label={rowChoice.label}
-              component={NativeSelectField}
+              component={SelectField}
+              wrapsValue
               options={[...rowChoice.choices]}
               value={rowChoice.chosenFor(item)}
               onChange={(choice) => {

@@ -7,7 +7,7 @@
     - button "Rachel"
     - button "Tom"
     - button "You"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

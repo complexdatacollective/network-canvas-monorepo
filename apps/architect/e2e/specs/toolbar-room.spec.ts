@@ -143,7 +143,7 @@ test('Preview and the navigation toolbar stay in place between the Stages page a
     exact: true,
   });
   const close = navigation.getByRole('button', { name: 'Close protocol' });
-  const cancel = navigation.getByRole('button', { name: 'Cancel' });
+  const leave = navigation.getByRole('button', { name: 'Return to Stages' });
   await expect(close).toBeVisible();
   await expect(preview).toBeVisible();
 
@@ -183,14 +183,14 @@ test('Preview and the navigation toolbar stay in place between the Stages page a
 
   const opening = await watch();
   await new StagesMap(page).openStage(stage.label);
-  await expect(cancel).toBeVisible();
+  await expect(leave).toBeVisible();
   await expect(close).toHaveCount(0);
   await expect(preview).not.toHaveAttribute('aria-disabled', 'true');
   await expectInPlace(opening);
 
   const leaving = await watch();
-  await cancel.click();
+  await leave.click();
   await expect(close).toBeVisible();
-  await expect(cancel).toHaveCount(0);
+  await expect(leave).toHaveCount(0);
   await expectInPlace(leaving);
 });

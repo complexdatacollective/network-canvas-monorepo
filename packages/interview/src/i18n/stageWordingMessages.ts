@@ -136,9 +136,9 @@ export const stageWordingMessages = defineMessages({
   'familyPedigree.wording.changeWouldCutOff': {
     id: 'interview.stageWording.familyPedigree.wording.changeWouldCutOff',
     defaultMessage:
-      '{count, plural, one {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.}}',
+      '{count, plural, one {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.}}',
     description:
-      'The notice shown when a change made in the panel, or a connection, would leave people outside the family tree, so is not made.',
+      'The notice shown when a change made in the panel, or a connection, would leave people outside the pedigree. The change or connection is not made.',
   },
   'familyPedigree.wording.childKindAdoptive': {
     id: 'interview.stageWording.familyPedigree.wording.childKindAdoptive',
@@ -200,7 +200,7 @@ export const stageWordingMessages = defineMessages({
   'familyPedigree.wording.disconnectConfirmDescription': {
     id: 'interview.stageWording.familyPedigree.wording.disconnectConfirmDescription',
     defaultMessage:
-      'Both people stay in your family tree. Only the connection between them is removed.',
+      'Both people stay in your pedigree. Only the connection between them is removed.',
     description:
       'The explanation shown before removing the connection between two people.',
   },
@@ -221,9 +221,9 @@ export const stageWordingMessages = defineMessages({
   'familyPedigree.wording.disconnectWouldCutOff': {
     id: 'interview.stageWording.familyPedigree.wording.disconnectWouldCutOff',
     defaultMessage:
-      '{count, plural, one {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.}}',
+      '{count, plural, one {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.}}',
     description:
-      'The notice shown when removing a connection would leave people outside the family tree.',
+      'The notice shown when removing a connection would leave people outside the pedigree.',
   },
   'familyPedigree.wording.genderIdentityLabel': {
     id: 'interview.stageWording.familyPedigree.wording.genderIdentityLabel',
@@ -273,7 +273,7 @@ export const stageWordingMessages = defineMessages({
     id: 'interview.stageWording.familyPedigree.wording.otherParentUnknown',
     defaultMessage: 'Someone not shown yet',
     description:
-      "The option that the child's other parent is not in the family tree yet.",
+      "The option that the child's other parent is not in the pedigree yet.",
   },
   'familyPedigree.wording.panelTitle': {
     id: 'interview.stageWording.familyPedigree.wording.panelTitle',
@@ -317,7 +317,7 @@ export const stageWordingMessages = defineMessages({
   'familyPedigree.wording.placeholderParentsNote': {
     id: 'interview.stageWording.familyPedigree.wording.placeholderParentsNote',
     defaultMessage:
-      '{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so the family tree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.}}}}',
+      '{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so that the pedigree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so that the pedigree can show these siblings together.}}}}',
     description:
       'The note shown when adding a sibling to someone who has no parents recorded yet.',
   },
@@ -331,7 +331,7 @@ export const stageWordingMessages = defineMessages({
   'familyPedigree.wording.removeConfirmDescription': {
     id: 'interview.stageWording.familyPedigree.wording.removeConfirmDescription',
     defaultMessage:
-      '{hasOthers, select, true {They will be removed from your family tree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your family tree, along with their connections to other people.}}',
+      '{hasOthers, select, true {They will be removed from your pedigree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your pedigree, along with their connections to other people.}}',
     description:
       'The explanation shown before removing a family member, naming anyone who would be removed with them.',
   },
@@ -542,7 +542,7 @@ export const stageWordingMessages = defineMessages({
     id: 'interview.stageWording.familyPedigree.wording.you',
     defaultMessage: 'You',
     description:
-      "The label shown inside the participant's own symbol in the family tree.",
+      "The label shown inside the participant's own symbol in the pedigree.",
   },
   'familyPedigree.wording.zygosityFraternal': {
     id: 'interview.stageWording.familyPedigree.wording.zygosityFraternal',

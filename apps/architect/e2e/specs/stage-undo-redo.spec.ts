@@ -59,7 +59,7 @@ test('Undo takes back every change made since the stage was opened, and Redo mak
   const prompt = editor.field('prompts').getByText(NEW_PROMPT);
 
   // Nothing has been changed, so there is nothing to offer.
-  await expect(toolbar.button('Cancel')).toBeVisible();
+  await expect(toolbar.button('return-to-timeline')).toBeVisible();
   await expect(skew).toBeChecked();
   await expect(undo).toHaveCount(0);
   await expect(redo).toHaveCount(0);
@@ -171,7 +171,7 @@ test('a stage taken back to how it was opened is left without a question', async
   await expect.poll(() => text.innerText()).toBe(original);
   await expect(toolbar.button('finished-editing')).toHaveCount(0);
 
-  await toolbar.button('Cancel').click();
+  await toolbar.returnToTimeline();
   await page.waitForURL(/\/protocol$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await readProtocolJson(page)).toEqual(before);

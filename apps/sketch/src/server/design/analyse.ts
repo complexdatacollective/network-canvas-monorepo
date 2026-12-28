@@ -1805,7 +1805,7 @@ export const analyse = (
               'adjusted',
               'NOT_A_CONDITION',
               `${path}.conditions[${i}]`,
-              `"${a}" is not a condition nominated in "${source.id}", so the family tree does not show it as one.`,
+              `"${a}" is not a condition nominated in "${source.id}", so the pedigree does not show it as one.`,
             );
             return false;
           }

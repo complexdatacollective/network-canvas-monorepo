@@ -78,7 +78,7 @@ export const stagesRewrittenByDirection = (
 
 /**
  * The Family Pedigree stages that refuse making their edge type directed: a
- * family tree's relationships have no direction.
+ * pedigree's relationships have no direction.
  */
 export const pedigreesRefusingDirection = (
   stages: readonly Stage[],

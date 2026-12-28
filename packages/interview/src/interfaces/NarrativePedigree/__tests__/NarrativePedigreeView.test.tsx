@@ -52,7 +52,7 @@ vi.mock('../export/snapshot', () => ({
     exportSnapshotMock(element, filename),
 }));
 
-// Every family tree the view lays out, as it was asked to lay it out: the
+// Every pedigree the view lays out, as it was asked to lay it out: the
 // real layout, recorded on the way through.
 type LayoutProps = {
   nodeIds: readonly string[];

@@ -139,7 +139,7 @@ const draft = (
       return {
         title: 'Your family',
         text: [
-          'On the next screen you will draw your family tree, starting with yourself. Select a person to add their parents, partners, siblings or children, and answer a few questions about each person you add.',
+          'On the next screen you will draw your family, starting with yourself. Select a person to add their parents, partners, siblings or children, and answer a few questions about each person you add.',
           ...(s.nominationPrompts.length
             ? [
                 'Once your family is drawn, you will be asked some questions about them. For each one, select everyone it applies to.',

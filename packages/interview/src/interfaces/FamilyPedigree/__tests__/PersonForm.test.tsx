@@ -1230,7 +1230,7 @@ describe('adding a sibling, as the answers stand', () => {
       adding: 'sibling',
     });
     expect(
-      screen.getByText(/so the family tree can show these siblings together/),
+      screen.getByText(/so that the pedigree can show these siblings together/),
     ).toBeVisible();
     await user.click(
       screen.getByRole('radio', { name: 'Only the biological mother' }),

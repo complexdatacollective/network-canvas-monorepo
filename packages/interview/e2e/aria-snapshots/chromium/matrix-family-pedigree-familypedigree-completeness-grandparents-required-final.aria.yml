@@ -6,7 +6,7 @@
     - button "Julie"
     - button "Rob"
     - button "You"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"
@@ -25,9 +25,9 @@
       - button "Show the whole family"
     - toolbar "Interview controls":
       - group "Screen controls":
-        - button /Family tree \d+% complete\. Show what’s still needed\./ [expanded]
-        - dialog /Family tree \d+% complete\. Show what’s still needed\./:
-          - region /Family tree \d+% complete\. Show what’s still needed\./:
+        - button /Pedigree \d+% complete\. Show what’s still needed\./ [expanded]
+        - dialog /Pedigree \d+% complete\. Show what’s still needed\./:
+          - region /Pedigree \d+% complete\. Show what’s still needed\./:
             - list:
               - listitem: "Done: Add your biological parents"
               - listitem: "Done: Add your biological brothers and sisters, or say you have none"

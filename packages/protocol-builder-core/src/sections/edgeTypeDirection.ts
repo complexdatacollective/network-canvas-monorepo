@@ -94,9 +94,9 @@ function edgeTypeWithProperties(
 }
 
 /**
- * Whether `stage` is a Family Pedigree that draws `edgeTypeId`. A family
- * tree's relationships have no direction, so such a type must stay
- * undirected. Read from a stage of any shape.
+ * Whether `stage` is a Family Pedigree that draws `edgeTypeId`. A pedigree's
+ * relationships have no direction, so such a type must stay undirected. Read
+ * from a stage of any shape.
  */
 export function pedigreeDrawsEdgeType(
   stage: unknown,

@@ -559,7 +559,7 @@ const FamilyPedigreeStage = z
       ),
   })
   .describe(
-    'The participant draws their family tree (parents, partners, children, siblings, donors and surrogates). It creates its own nodes and the family ties between them.',
+    'The participant draws their family (parents, partners, children, siblings, donors and surrogates) as a pedigree. It creates its own nodes and the family ties between them.',
   );
 
 const NarrativePedigreeStage = z
@@ -588,10 +588,10 @@ const NarrativePedigreeStage = z
             ),
         }),
       )
-      .describe('1-4 conditions shown on the family tree.'),
+      .describe('1-4 conditions shown on the pedigree.'),
   })
   .describe(
-    'Shows the family tree from a familyPedigree stage with each condition marked, for the participant (or the interviewer with them) to talk through. Collects no data.',
+    'Shows the pedigree from a familyPedigree stage with each condition marked, for the participant (or the interviewer with them) to talk through. Collects no data.',
   );
 
 export const StageSchema = z.union([

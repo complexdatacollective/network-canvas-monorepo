@@ -703,13 +703,13 @@
           "en": "{firstIsYou, select, true {How are you and {second} related?} other {How are {first} and {second} related?}}"
         },
         "disconnectConfirmDescription": {
-          "en": "Both people stay in your family tree. Only the connection between them is removed."
+          "en": "Both people stay in your pedigree. Only the connection between them is removed."
         },
         "disconnectConfirmTitle": {
           "en": "{firstIsYou, select, true {Remove the connection between you and {second}?} other {Remove the connection between {first} and {second}?}}"
         },
         "disconnectWouldCutOff": {
-          "en": "{count, plural, one {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your family tree. Connect them to someone else in your family first.}}"
+          "en": "{count, plural, one {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.} other {Removing this connection would leave {names} outside your pedigree. Connect them to someone else in your family first.}}"
         },
         "panelTitle": {
           "en": "{relation, select, edit {{isYou, select, true {About you} other {About {name}}}} parent {{isYou, select, true {Add your parent} other {Add a parent of {name}}}} sibling {{isYou, select, true {Add your sibling} other {Add a sibling of {name}}}} partner {{isYou, select, true {Add your partner} other {Add a partner of {name}}}} other {{isYou, select, true {Add your child} other {Add a child of {name}}}}}"
@@ -751,13 +751,13 @@
           "en": "Are they the partner of another parent?"
         },
         "placeholderParentsNote": {
-          "en": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so the family tree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so the family tree can show these siblings together.}}}}"
+          "en": "{shared, select, eggParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the egg parent, and is given a sperm parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the mother, and is given a biological father of their own.}}} spermParent {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later. The sibling shares the sperm parent, and is given an egg parent of their own.} other {A biological mother and a biological father will be added for you to fill in later. The sibling shares the father, and is given a biological mother of their own.}}} other {{framing, select, gamete {An egg parent and a sperm parent will be added for you to fill in later, so that the pedigree can show these siblings together.} other {A biological mother and a biological father will be added for you to fill in later, so that the pedigree can show these siblings together.}}}}"
         },
         "relativeTerm": {
           "en": "{term, select, mother {Mother} father {Father} parent {Parent} eggParent {Egg parent} spermParent {Sperm parent} biologicalMother {Bio­logical mother} biologicalFather {Bio­logical father} adoptiveMother {Adoptive mother} adoptiveFather {Adoptive father} adoptiveParent {Adoptive parent} stepmother {Step­mother} stepfather {Step­father} stepparent {Step-parent} eggDonor {Egg donor} spermDonor {Sperm donor} donor {Donor} surrogate {Surro­gate} daughter {Daughter} son {Son} child {Child} stepdaughter {Step­daughter} stepson {Stepson} stepchild {Stepchild} donorConceivedChild {Donor-conceived child} surrogacyChild {Surro­gacy child} sister {Sister} brother {Brother} sibling {Sibling} halfSister {Half-sister} halfBrother {Half-brother} halfSibling {Half-sibling} adoptiveSister {Adoptive sister} adoptiveBrother {Adoptive brother} adoptiveSibling {Adoptive sibling} stepsister {Step­sister} stepbrother {Step­brother} stepsibling {Step-sibling} partner {Partner} formerPartner {Former partner} grandmother {Grand­mother} grandfather {Grand­father} grandparent {Grand­parent} maternalGrandmother {Maternal grand­mother} maternalGrandfather {Maternal grand­father} maternalGrandparent {Maternal grand­parent} paternalGrandmother {Paternal grand­mother} paternalGrandfather {Paternal grand­father} paternalGrandparent {Paternal grand­parent} greatGrandmother {Great-grand­mother} greatGrandfather {Great-grand­father} greatGrandparent {Great-grand­parent} stepGrandmother {Step-grand­mother} stepGrandfather {Step-grand­father} stepGrandparent {Step-grand­parent} granddaughter {Grand­daughter} grandson {Grandson} grandchild {Grand­child} greatGranddaughter {Great-grand­daughter} greatGrandson {Great-grandson} greatGrandchild {Great-grand­child} aunt {Aunt} uncle {Uncle} maternalAunt {Maternal aunt} maternalUncle {Maternal uncle} paternalAunt {Paternal aunt} paternalUncle {Paternal uncle} parentsSibling {Parent’s sibling} greatAunt {Great-aunt} greatUncle {Great-uncle} grandparentsSibling {Grand­parent’s sibling} niece {Niece} nephew {Nephew} siblingsChild {Sibling’s child} cousin {Cousin} motherInLaw {Mother-in-law} fatherInLaw {Father-in-law} parentInLaw {Parent-in-law} sisterInLaw {Sister-in-law} brotherInLaw {Brother-in-law} siblingInLaw {Sibling-in-law} daughterInLaw {Daugh­ter-in-law} sonInLaw {Son-in-law} childInLaw {Child-in-law} other {Relative}}"
         },
         "removeConfirmDescription": {
-          "en": "{hasOthers, select, true {They will be removed from your family tree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your family tree, along with their connections to other people.}}"
+          "en": "{hasOthers, select, true {They will be removed from your pedigree, along with their connections to other people. {count, plural, one {{names} is connected to you only through them, so will be removed too.} other {{names} are connected to you only through them, so will be removed too.}}} other {They will be removed from your pedigree, along with their connections to other people.}}"
         },
         "removeConfirmTitle": {
           "en": "Remove {name}?"
@@ -790,7 +790,7 @@
           "en": "You"
         },
         "changeWouldCutOff": {
-          "en": "{count, plural, one {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your family tree, because it removes their only connection to you. Connect them to someone else in your family first.}}"
+          "en": "{count, plural, one {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.} other {This would leave {names} outside your pedigree, because it removes their only connection to you. Connect them to someone else in your family first.}}"
         },
         "childKindDonor": {
           "en": "{isYou, select, true {A child conceived with an egg or sperm you donated} other {A child conceived with an egg or sperm they donated}}"
@@ -1878,16 +1878,16 @@
     },
     "familyTreeView": {
       "zoomOutDescription": {
-        "en": "Make your family tree smaller, to see more of it at once."
+        "en": "Make your pedigree smaller, to see more of it at once."
       },
       "zoomInDescription": {
-        "en": "Make your family tree bigger, to see part of it more closely."
+        "en": "Make your pedigree bigger, to see part of it more closely."
       },
       "showWholeFamily": {
         "en": "Show the whole family"
       },
       "showWholeFamilyDescription": {
-        "en": "Fit your whole family tree on the screen."
+        "en": "Fit your whole pedigree on the screen."
       }
     },
     "familyPedigree": {
@@ -1916,7 +1916,7 @@
         "en": "Select a person, then select someone they are connected to, to remove that connection."
       },
       "undoDescription": {
-        "en": "Undo your last change to your family tree."
+        "en": "Undo your last change to your pedigree."
       },
       "redoDescription": {
         "en": "Bring back the change you undid."

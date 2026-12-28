@@ -422,7 +422,7 @@ export default function PersonForm({
 
   const isEgo = person?.isEgo ?? false;
   // The participant is never asked their own name: "You" stands in for it
-  // where their node has none, and only what the family tree needs is asked
+  // where their node has none, and only what the pedigree needs is asked
   // about them. Nor is anyone whose name can never be read, which the form
   // would otherwise show as blank and clear.
   const asksName = !isEgo && !unavailable.includes(config.nameAttribute);

@@ -7,7 +7,7 @@
     - button "Sperm parent"
     - button "You"
     - button "Sibling"
-  - toolbar "Family tree tools":
+  - toolbar "Pedigree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
       - button "Connect"

@@ -3127,7 +3127,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
             }}
           >
             <SegmentedToolbar
-              aria-label="Family tree tools"
+              aria-label="Pedigree tools"
               orientation="vertical"
               size="lg"
             >

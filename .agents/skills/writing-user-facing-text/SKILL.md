@@ -40,7 +40,7 @@ clause that leaves its verb out, and do not mix tenses in a comparison.
 
 | Do not write                                                                  | Write                                                                                |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The label changes as the family tree will once the changes are saved          | The label shows what the family tree will show after the changes are saved           |
+| The label changes as the pedigree will once the changes are saved             | The label shows what the pedigree will show after the changes are saved              |
 | The label follows the answers as the participant types them, as the node does | The label updates as the participant types, in the same way as the label on the node |
 
 ### 3. Put the parts of a sentence in the usual order
