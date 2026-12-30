@@ -284,4 +284,7 @@ minimumReleaseAgeExclude:
   - 'next@16.3.8'
   - '@next/bundle-analyzer@16.3.8'
   - '@next/third-parties@16.3.8'
-  - effect@4.0.6
+  - 'effect@4.0.6'
+  - 'effect@4.2.3'
+  - 'html-encoding-sniffer@7.0.0'
+  - 'jsdom@30.1.3'
