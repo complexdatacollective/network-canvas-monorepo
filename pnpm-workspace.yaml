@@ -115,7 +115,7 @@ catalog:
   dotenv: ^18.0.8
   # Pinned exactly. The `@effect/*` packages are released with the same version
   # number as `effect`, so give any that is added the same exact version.
-  effect: 4.2.2
+  effect: 4.2.3
   electron: ^45.0.0
   electron-builder: ^26.18.0
   electron-vite: ^6.0.0
