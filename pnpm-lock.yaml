@@ -3470,6 +3470,9 @@ importers:
 
   workers/posthog-proxy:
     devDependencies:
+      '@codaco/shared-consts':
+        specifier: workspace:^
+        version: link:../../packages/shared-consts
       '@codaco/tsconfig':
         specifier: workspace:^
         version: link:../../tooling/typescript

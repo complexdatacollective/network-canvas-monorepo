@@ -153,6 +153,7 @@ describe('isParticipantPath', () => {
     expect(isParticipantPath(`/interview/${INTERVIEW_ID}`)).toBe(true);
     expect(isParticipantPath(`/onboard/${INTERVIEW_ID}`)).toBe(true);
     expect(isParticipantPath('/onboard')).toBe(true);
+    expect(isParticipantPath(`/v8/interview/${INTERVIEW_ID}`)).toBe(true);
   });
 
   it('does not claim researcher routes', () => {

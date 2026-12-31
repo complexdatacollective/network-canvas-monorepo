@@ -8,7 +8,7 @@ const ASSET_HOST = 'us-assets.i.posthog.com';
 // be passed on, so this is a list of sites to include, never of apps to
 // exclude: Fresco runs on addresses that this Worker cannot know, and any
 // origin that is not listed here is treated as one where people take part in
-// interviews.
+// interviews. Fresco marks requests from its researcher pages with a header.
 const LOCATED_ORIGINS = new Set([
   'https://networkcanvas.com',
   'https://www.networkcanvas.com',
@@ -17,11 +17,15 @@ const LOCATED_ORIGINS = new Set([
   'https://architect.networkcanvas.com',
 ]);
 
+// Must equal POSTHOG_RESEARCHER_PAGE_HEADER in @codaco/shared-consts. It is
+// repeated here because that import would add the whole package to the Worker.
+const RESEARCHER_PAGE_HEADER = 'x-researcher-page';
+
 function corsHeaders(request: Request): HeadersInit {
   return {
     'Access-Control-Allow-Origin': request.headers.get('Origin') || '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': `Content-Type, ${RESEARCHER_PAGE_HEADER}`,
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -83,15 +87,16 @@ async function forwardRequest(request: Request, pathWithSearch: string) {
     'cf-connecting-ipv6',
     'true-client-ip',
     'x-real-ip',
+    RESEARCHER_PAGE_HEADER,
   ]) {
     originHeaders.delete(header);
   }
 
   // PostHog works out a person's location from this address.
-  if (
-    clientAddress &&
-    LOCATED_ORIGINS.has(request.headers.get('origin') ?? '')
-  ) {
+  const isResearcherPage =
+    LOCATED_ORIGINS.has(request.headers.get('origin') ?? '') ||
+    request.headers.get(RESEARCHER_PAGE_HEADER) === 'true';
+  if (clientAddress && isResearcherPage) {
     originHeaders.set('x-forwarded-for', clientAddress);
   }
 

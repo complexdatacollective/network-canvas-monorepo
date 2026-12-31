@@ -11,9 +11,14 @@ This Cloudflare Worker acts as a reverse proxy for PostHog analytics, forwarding
 
 ## Network Addresses
 
-A participant's network address must never reach PostHog. The Worker removes every header that contains the address of the person who sent an event, and passes the address on only for the sites listed in `LOCATED_ORIGINS` (`src/index.ts`): the websites and Architect, which participants do not use. PostHog works out a person's location from the address.
+A participant's network address must never reach PostHog. The Worker removes every header that contains the address of the person who sent an event, and passes the address on only for:
 
-Fresco and Interviewer must never be on that list. Fresco can run on any address, so the Worker removes the address for every origin that is not on the list.
+- the sites listed in `LOCATED_ORIGINS` (`src/index.ts`): the websites and Architect, which participants do not use
+- requests that have the `x-researcher-page` header, which Fresco adds on its researcher pages
+
+PostHog works out a person's location from the address.
+
+Never add Fresco or Interviewer to that list. Fresco does not add the header in a tab that has shown an interview or onboarding page. Fresco can run on any address, so the Worker removes the address from every other request.
 
 A merge does not deploy this Worker. After you change it, run `pnpm --filter posthog-proxy-worker run deploy`.
 

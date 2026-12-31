@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@codaco/shared-consts": "workspace:^",
     "@codaco/tsconfig": "workspace:^",
     "typescript": "catalog:",
     "vitest": "catalog:",

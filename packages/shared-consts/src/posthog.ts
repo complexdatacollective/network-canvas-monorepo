@@ -32,11 +32,20 @@ export const POSTHOG_API_KEY =
 export const POSTHOG_HOST = 'https://ph-relay.networkcanvas.com';
 
 /**
+ * The header that tells the relay that a request comes from a page that only
+ * researchers use, so that it may pass the network address on. Fresco needs it
+ * because its researcher and participant pages share an origin. The relay
+ * removes the address from any request that has neither this header nor an
+ * origin that it knows.
+ */
+export const POSTHOG_RESEARCHER_PAGE_HEADER = 'x-researcher-page';
+
+/**
  * Properties that posthog-js adds to every event and that show roughly where
- * the person is. Every client that runs where people take part in interviews
- * passes this as `property_denylist`, because a participant's location must
- * not be recorded. The relay removes the participant's network address, but it
- * cannot remove these.
+ * the person is. They must be left out of every event from a page where people
+ * take part in interviews, because a participant's location must not be
+ * recorded. The relay removes the participant's network address, but it cannot
+ * remove these.
  */
 export const POSTHOG_LOCATION_PROPERTIES = ['$timezone', '$timezone_offset'];
 
