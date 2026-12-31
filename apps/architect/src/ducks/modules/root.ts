@@ -8,7 +8,7 @@ import app from './app';
 import protocols from './protocols';
 import protocolValidation from './protocolValidation';
 
-const protocolPattern = /^(activeProtocol|stages|codebook|assetManifest)\//;
+const protocolPattern = /^(activeProtocol|assetManifest)\//;
 // Thunk-lifecycle actions dispatched by createAsyncThunk don't carry state mutations themselves;
 // the slice actions dispatched inside the thunk body do. Excluding the lifecycle suffixes keeps
 // one user-visible operation == one undo step. Without this, every protocol async thunk inflates

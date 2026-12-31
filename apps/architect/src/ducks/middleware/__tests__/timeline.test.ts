@@ -77,9 +77,8 @@ const seed = (): CountState => ({ count: 0 });
 /**
  * The other half of the same class, and the one reference equality cannot
  * answer: a reducer that REBUILDS its state rather than mutating a draft
- * returns a new object every time, whether or not it changed anything.
- * `activeProtocol/updateProtocol` (`{ ...state, ...payload }`), every `codebook`
- * writer, and `stages/deleteStage` are all this shape.
+ * returns a new object every time, whether or not it changed anything. A change
+ * to the protocol is this shape.
  */
 const rebuildingSlice = createSlice({
   name: 'rebuilding',
@@ -524,7 +523,7 @@ describe('setActiveProtocol and the cross-tab reclaim', () => {
     if (action?.type === 'activeProtocol/setActiveProtocol') {
       return (action as unknown as { payload: Proto }).payload;
     }
-    if (action?.type === 'stages/deleteStage' && state) {
+    if (action?.type === 'activeProtocol/deleteLastStage' && state) {
       return { ...state, stages: state.stages.slice(0, -1) };
     }
     return state;
@@ -543,7 +542,7 @@ describe('setActiveProtocol and the cross-tab reclaim', () => {
       setActive({ name: 'p', stages: ['a', 'b'] }),
     );
     // One real, undoable edit — the "delete a stage" the dialogs promise.
-    state = timelineReducer(state, { type: 'stages/deleteStage' });
+    state = timelineReducer(state, { type: 'activeProtocol/deleteLastStage' });
     return { timelineReducer, state };
   };
 

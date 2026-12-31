@@ -5,6 +5,7 @@ import type {
   UseMutationOptions,
   UseQueryOptions,
 } from '@tanstack/react-query';
+import type { Cause } from 'effect';
 import type { Rpc, RpcClientError } from 'effect/rpc';
 
 type RpcFor<Rpcs extends Rpc.Any, Tag extends Rpcs['_tag']> = Rpc.ExtractTag<
@@ -30,6 +31,13 @@ export type ChunkOf<
 export type ErrorOf<Rpcs extends Rpc.Any, Tag extends Rpcs['_tag']> =
   | Rpc.Error<RpcFor<Rpcs, Tag>>
   | RpcClientError.RpcClientError;
+
+/** A call that failed. The cause tells a declared error from a defect. */
+export type RpcFailure<Rpcs extends Rpc.Any> = {
+  readonly tag: Rpcs['_tag'];
+  readonly cause: Cause.Cause<unknown>;
+  readonly durationMs: number;
+};
 
 export type StreamState<E> = {
   readonly status: 'idle' | 'streaming' | 'done' | 'failed';

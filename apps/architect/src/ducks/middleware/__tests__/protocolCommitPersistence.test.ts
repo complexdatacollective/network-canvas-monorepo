@@ -48,17 +48,15 @@ vi.mock('wouter/use-browser-location', () => ({
 
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
+import { changeProtocol } from '../../modules/__tests__/changeProtocol';
 import activeProtocol, {
-  actionCreators,
   setActiveProtocol,
 } from '../../modules/activeProtocol';
 import app, {
   setActiveProtocolId,
   setProtocolLockState,
 } from '../../modules/app';
-import { actionCreators as stageActions } from '../../modules/protocol/stages';
 import protocolValidation from '../../modules/protocolValidation';
-import type { AppDispatch } from '../../store';
 import { protocolLibraryListenerMiddleware } from '../protocolLibraryListener';
 import { protocolValidationListenerMiddleware } from '../protocolValidationListener';
 import createTimeline, { timelineActions } from '../timeline';
@@ -87,7 +85,7 @@ const reducer = combineReducers({
     exclude: (action) =>
       action.type === 'activeProtocol/updateLastModified' ||
       /\/(pending|fulfilled|rejected)$/.test(action.type) ||
-      !/^(activeProtocol|stages|codebook|assetManifest)\//.test(action.type),
+      !/^(activeProtocol|assetManifest)\//.test(action.type),
   }),
   protocolValidation,
 });
@@ -150,9 +148,7 @@ describe('validated protocol commit persistence', () => {
       ]),
     });
 
-    store.dispatch(
-      actionCreators.updateProtocol({ description: 'invalid committed value' }),
-    );
+    changeProtocol(store, { description: 'invalid committed value' });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -168,9 +164,7 @@ describe('validated protocol commit persistence', () => {
       data: protocol,
     }));
 
-    store.dispatch(
-      actionCreators.updateProtocol({ description: 'valid committed value' }),
-    );
+    changeProtocol(store, { description: 'valid committed value' });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -203,7 +197,7 @@ describe('validated protocol commit persistence', () => {
     putStoredProtocol.mockClear();
     validateProtocol.mockImplementation(actual.validateProtocol);
 
-    store.dispatch(actionCreators.updateProtocol({ description: 'edited' }));
+    changeProtocol(store, { description: 'edited' });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -218,11 +212,9 @@ describe('validated protocol commit persistence', () => {
 
     validateProtocol.mockRejectedValue(new Error('validator crashed'));
 
-    store.dispatch(
-      actionCreators.updateProtocol({
-        description: 'unvalidated committed value',
-      }),
-    );
+    changeProtocol(store, {
+      description: 'unvalidated committed value',
+    });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -239,9 +231,7 @@ describe('validated protocol commit persistence', () => {
       data: protocol,
     }));
 
-    store.dispatch(
-      actionCreators.updateProtocol({ description: 'duplicate-tab edit' }),
-    );
+    changeProtocol(store, { description: 'duplicate-tab edit' });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -263,9 +253,7 @@ describe('validated protocol commit persistence', () => {
       ]),
     });
 
-    store.dispatch(
-      actionCreators.updateProtocol({ description: 'invalid committed value' }),
-    );
+    changeProtocol(store, { description: 'invalid committed value' });
     await waitForEffects();
 
     const [event] = takeProtocolValidationDialogEvents();
@@ -300,8 +288,8 @@ describe('validated protocol commit persistence', () => {
         data: protocol,
       }));
 
-    store.dispatch(actionCreators.updateProtocol({ description: 'first' }));
-    store.dispatch(actionCreators.updateProtocol({ description: 'second' }));
+    changeProtocol(store, { description: 'first' });
+    changeProtocol(store, { description: 'second' });
     await Promise.resolve();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -321,7 +309,7 @@ describe('validated protocol commit persistence', () => {
     });
   });
 
-  it('validates and persists an Anonymisation deletion as one atomic commit', async () => {
+  it('validates and persists a change to the stages and the codebook as one commit', async () => {
     const store = makeStore();
     const protocol = makeProtocol();
     protocol.stages = [
@@ -332,29 +320,20 @@ describe('validated protocol commit persistence', () => {
         explanationText: { en: '# Privacy\n\nChoose a passphrase.' },
       },
     ];
-    protocol.codebook = {
-      node: {
-        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
-          name: 'Person',
-          color: 'node-color-seq-1',
-          shape: { default: 'circle' },
-          variables: {
-            [FIRST]: {
-              name: 'first',
-              type: 'text',
-              encrypted: true,
-            },
-            [SECOND]: {
-              name: 'second',
-              type: 'text',
-              encrypted: true,
-            },
-          },
-        }),
-      },
-      edge: {},
-      ego: {},
+    const withoutEncryption: NodeDefinition['variables'] = {
+      [FIRST]: { name: 'first', type: 'text' },
+      [SECOND]: { name: 'second', type: 'text' },
     };
+    const person = withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+      name: 'Person',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: {
+        [FIRST]: { name: 'first', type: 'text', encrypted: true },
+        [SECOND]: { name: 'second', type: 'text', encrypted: true },
+      },
+    });
+    protocol.codebook = { node: { [PERSON]: person }, edge: {}, ego: {} };
     validateProtocol.mockImplementation(async (candidate: CurrentProtocol) => ({
       success: true,
       data: candidate,
@@ -364,9 +343,13 @@ describe('validated protocol commit persistence', () => {
     validateProtocol.mockClear();
     putStoredProtocol.mockClear();
 
-    await (store.dispatch as unknown as AppDispatch)(
-      stageActions.deleteStage(ANON_STAGE_ID),
-    );
+    changeProtocol(store, {
+      stages: [],
+      codebook: {
+        ...protocol.codebook,
+        node: { [PERSON]: { ...person, variables: withoutEncryption } },
+      },
+    });
     await waitForEffects();
 
     expect(validateProtocol).toHaveBeenCalledTimes(1);
@@ -401,11 +384,9 @@ describe('validated protocol commit persistence', () => {
     await seedValidProtocol(store);
     validateProtocol.mockRejectedValue(new Error('validator crashed'));
 
-    store.dispatch(
-      actionCreators.updateProtocol({
-        description: 'unvalidated committed value',
-      }),
-    );
+    changeProtocol(store, {
+      description: 'unvalidated committed value',
+    });
     await waitForEffects();
 
     const [event] = takeProtocolValidationDialogEvents();
@@ -436,11 +417,9 @@ describe('validated protocol commit persistence', () => {
         }),
     );
 
-    store.dispatch(
-      actionCreators.updateProtocol({
-        description: 'pending first protocol edit',
-      }),
-    );
+    changeProtocol(store, {
+      description: 'pending first protocol edit',
+    });
     await Promise.resolve();
 
     store.dispatch(setActiveProtocolId('p2'));

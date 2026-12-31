@@ -1,8 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Redacted } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigate } from 'wouter/use-browser-location';
 
+import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type {
   EditorPlace,
   Readable,
@@ -21,6 +24,7 @@ import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 import { refusedCommitError } from '~/utils/protocolLockMessages';
+import { reportError } from '~/utils/reportError';
 import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 
 import { createArchitectEditorHost } from '../architectEditorHost.ts';
@@ -545,5 +549,90 @@ describe('events', () => {
     capture.mockClear();
     host.recordEvent({ name: 'protocol_previewed', useSyntheticData: true });
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('say that a change to the whole protocol failed, without the message', async () => {
+    capture.mockClear();
+    const { store, host } = setup();
+    vi.spyOn(store, 'dispatch').mockImplementationOnce(() => {
+      throw new RangeError('Name one friend');
+    });
+    expect(
+      await host.edit({ type: 'setDetails', name: 'Friends' }),
+    ).toMatchObject({ status: 'failed' });
+    expect(capture.mock.calls).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'Apply',
+          error_type: 'RangeError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('say that a save failed unexpectedly, without the message of the error', async () => {
+    capture.mockClear();
+    const { store, host } = setup();
+    const { protocolId } = host.protocol.getSnapshot();
+    const [stage] = PROTOCOL.stages;
+    if (stage === undefined) throw new Error('No stage');
+    const id = sectionId({ kind: 'stage', stageId: stage.id });
+    const { document, revision } = await host.adapter.rpcCall('AcquireLock', {
+      protocolId,
+      sectionId: id,
+    });
+    const save = (requestId: string, label: string) =>
+      host.adapter.rpcCall('Submit', {
+        protocolId,
+        requestId,
+        sectionId: id,
+        document: Redacted.make({ ...Redacted.value(document), label }),
+        revision,
+      });
+
+    // A refusal is an answer, so it is not a failure.
+    await expect(
+      host.adapter.rpcCall('Submit', {
+        protocolId,
+        requestId: 'malformed',
+        sectionId: id,
+        document: Redacted.make({}),
+        revision,
+      }),
+    ).rejects.toHaveProperty('_tag', 'InvalidShape');
+    expect(capture).not.toHaveBeenCalled();
+
+    vi.spyOn(store, 'dispatch').mockImplementationOnce(() => {
+      throw new TypeError('Name one friend');
+    });
+    await expect(save('failing', 'Renamed')).rejects.toThrow();
+    expect(capture.mock.calls).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'Submit',
+          error_type: 'TypeError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+
+    // A defect is a failure, even one that looks like a refusal.
+    vi.spyOn(store, 'dispatch').mockImplementationOnce(() => {
+      throw new ProtocolNotFound({ protocolId });
+    });
+    await expect(save('looks-refused', 'Renamed')).rejects.toThrow();
+    expect(capture).toHaveBeenLastCalledWith(
+      'protocol_editor_call_failed',
+      expect.objectContaining({ error_type: 'ProtocolNotFound' }),
+    );
+
+    await expect(save('working', 'Renamed')).resolves.toHaveProperty(
+      'revision',
+    );
+    expect(capture).toHaveBeenCalledTimes(2);
   });
 });

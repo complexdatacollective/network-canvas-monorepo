@@ -1,4 +1,11 @@
-import { Context, Effect, Layer, ManagedRuntime, Predicate } from 'effect';
+import {
+  Cause,
+  Context,
+  Effect,
+  Layer,
+  ManagedRuntime,
+  Predicate,
+} from 'effect';
 import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import * as HttpClientRequest from 'effect/http/HttpClientRequest';
@@ -8,6 +15,7 @@ import type * as RpcGroup from 'effect/rpc/RpcGroup';
 import * as RpcSerialization from 'effect/rpc/RpcSerialization';
 
 import type { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import type { ReportCallFailure } from '@codaco/protocol-builder-core/host/callFailures';
 import { createValue } from '@codaco/protocol-builder/host/createValue';
 
 import { FrescoRpcGroup } from './frescoRpcGroup';
@@ -29,6 +37,7 @@ type ConnectionOptions = Readonly<{
   tabId: () => Promise<string>;
   /** The number of the lease that this tab has when it sends a request. */
   fence: () => bigint | null;
+  reportFailure: ReportCallFailure;
 }>;
 
 type NoAnswer = RpcClientError | HostUnauthorized;
@@ -56,7 +65,12 @@ export const isDefect = (error: unknown) =>
   );
 
 /** Every call that one page makes to `/api/protocol-editing/rpc`. */
-export function connectRemote({ url, tabId, fence }: ConnectionOptions) {
+export function connectRemote({
+  url,
+  tabId,
+  fence,
+  reportFailure,
+}: ConnectionOptions) {
   const signedOut = createValue(false);
   let calls = 0;
   let newestAnswered = 0;
@@ -97,10 +111,20 @@ export function connectRemote({ url, tabId, fence }: ConnectionOptions) {
     Effect.flatMap(runtime.contextEffect, (context) => {
       calls += 1;
       const number = calls;
-      return Effect.flatMap(RemoteClient, call).pipe(
+      let procedure = 'unknown';
+      const named = (client: Client): Client =>
+        new Proxy(client, {
+          apply: (target, thisArg, args) => {
+            procedure = String(args[0]);
+            return Reflect.apply(target, thisArg, args);
+          },
+        });
+      const startedAt = performance.now();
+      return Effect.flatMap(RemoteClient, (client) => call(named(client))).pipe(
         Effect.timeoutOrElse({
           duration: TIMEOUT,
-          orElse: () => Effect.die(new Error('The server did not answer')),
+          orElse: () =>
+            Effect.die(new Cause.TimeoutError('The server did not answer')),
         }),
         Effect.tap(() => Effect.sync(() => setSignedOut(number, false))),
         Effect.catch((error) => {
@@ -112,6 +136,11 @@ export function connectRemote({ url, tabId, fence }: ConnectionOptions) {
             setSignedOut(number, true);
           return Effect.die(error);
         }),
+        Effect.tapDefect((error) =>
+          Effect.sync(() =>
+            reportFailure(procedure, error, performance.now() - startedAt),
+          ),
+        ),
         Effect.provideContext(context),
       );
     });

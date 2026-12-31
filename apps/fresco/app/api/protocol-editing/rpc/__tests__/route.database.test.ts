@@ -922,11 +922,11 @@ describe('resources', () => {
     expect(inspect(logged, { depth: null })).not.toContain(KEY_VALUE);
   });
 
-  it('ignores the value of an API key in a submitted section', async () => {
+  it('refuses a submitted section that has a value for an API key, and stores the value nowhere', async () => {
     await startEditing();
     const id = idOf(await stageKey());
     await commit(id);
-    await answer((client) =>
+    const refused = await refusal((client) =>
       client('Submit', {
         protocolId,
         requestId: 'submit-1',
@@ -937,6 +937,12 @@ describe('resources', () => {
         revision: { sequence: 1n, contentHash: 'x' },
       }),
     );
+    expect(refused).toMatchObject({
+      _tag: 'InvalidShape',
+      sectionId: ASSETS_SECTION,
+      issues: [{ path: [id] }],
+    });
+    expect(JSON.stringify(refused)).not.toContain('another-value');
     expect(await prisma.asset.findMany()).toMatchObject([{ value: KEY_VALUE }]);
     const events = await prisma.protocolDraftEvent.findMany();
     expect(

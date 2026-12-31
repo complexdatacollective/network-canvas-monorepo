@@ -30,10 +30,13 @@ import {
 import { confirmMigration } from '~/lib/protocol-draft/openDraft';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
-const { loginOf, files } = vi.hoisted(() => ({
-  loginOf: { current: (): string | undefined => undefined },
-  files: new Map<string, Uint8Array>(),
-}));
+const { loginOf, files, captureClientEvent, captureClientException } =
+  vi.hoisted(() => ({
+    captureClientEvent: vi.fn(),
+    captureClientException: vi.fn(),
+    loginOf: { current: (): string | undefined => undefined },
+    files: new Map<string, Uint8Array>(),
+  }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({
@@ -60,8 +63,8 @@ vi.mock('~/actions/protocolEditing', () => ({
 vi.mock('~/lib/activityFeed', () => ({ addEvent: () => undefined }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: () => undefined }));
 vi.mock('~/lib/posthog-client', () => ({
-  captureClientEvent: () => undefined,
-  captureClientException: () => undefined,
+  captureClientEvent,
+  captureClientException,
 }));
 vi.mock('~/lib/uploadAssets', () => ({
   uploadAssets: (uploads: File[]) =>
@@ -211,6 +214,8 @@ const isStatus = (wanted: string) => (lease: Readonly<{ status: string }>) =>
 const wake = () => window.dispatchEvent(new Event('focus'));
 
 beforeEach(async () => {
+  captureClientEvent.mockClear();
+  captureClientException.mockClear();
   files.clear();
   people.clear();
   signedIn.clear();
@@ -239,6 +244,101 @@ beforeEach(async () => {
 afterEach(() => {
   for (const cleanup of cleanups) cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('a call that gets no answer', () => {
+  const rename = (host: Awaited<ReturnType<typeof open>>['host'], to: string) =>
+    host.edit({ type: 'setDetails', name: to });
+
+  it('is reported once, by its kind, when the server fails', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const { protocolId } = host.protocol.getSnapshot();
+    const connected = fetch;
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response('a private message', { status: 500 })),
+    );
+    await rename(host, 'Friends');
+    await expect(
+      host.adapter.rpcCall('ResourcesList', { protocolId, editId: 'edit' }),
+    ).rejects.toThrow();
+    vi.stubGlobal('fetch', connected);
+
+    const sent = captureClientEvent.mock.calls.filter(([, { procedure }]) =>
+      ['Apply', 'ResourcesList'].includes(procedure),
+    );
+    expect(sent).toEqual(
+      ['Apply', 'ResourcesList'].map((procedure) => [
+        'protocol_editor_call_failed',
+        {
+          procedure,
+          error_type: 'RpcClientError',
+          duration_ms: expect.any(Number),
+        },
+      ]),
+    );
+  });
+
+  it('is reported once, with the type that the error has on the server', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const broken = Object.assign(new Error('Invalid value "a private name"'), {
+      name: 'PrismaClientValidationError',
+    });
+    const write = vi.spyOn(prisma, '$transaction').mockRejectedValue(broken);
+    await rename(host, 'Friends');
+    write.mockRestore();
+    log.mockRestore();
+
+    const sent = captureClientEvent.mock.calls.filter(
+      ([, { procedure }]) => procedure === 'Apply',
+    );
+    expect(sent).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'Apply',
+          error_type: 'PrismaClientValidationError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+  });
+
+  it('is not also reported as an exception, which has the message', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await rename(host, 'Friends');
+    await until(host.history.state, ({ canUndo }) => canUndo);
+    const connected = fetch;
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response('a private message', { status: 500 })),
+    );
+    expect(await host.history.undo()).toMatchObject({ applied: false });
+    expect(await client.lease.startNow()).toMatchObject({ data: null });
+    vi.stubGlobal('fetch', connected);
+
+    const procedures = captureClientEvent.mock.calls.map(
+      ([, { procedure }]) => procedure,
+    );
+    expect(procedures).toEqual(
+      expect.arrayContaining(['Undo', 'AcquireLease']),
+    );
+    expect(captureClientException).not.toHaveBeenCalled();
+
+    host.reportError(new Error('Something else'), 'copyKeptStage');
+    expect(captureClientException).toHaveBeenCalledOnce();
+  });
+
+  it('is not reported when the person is offline', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    expect(await offline(() => rename(host, 'Friends'))).toMatchObject({
+      status: 'failed',
+    });
+    expect(captureClientEvent).not.toHaveBeenCalled();
+  });
 });
 
 describe('one person who edits', () => {

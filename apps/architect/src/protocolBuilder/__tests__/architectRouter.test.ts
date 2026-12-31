@@ -78,7 +78,6 @@ import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import { createEdgeAsync } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { getAssetManifest, getProtocol } from '~/selectors/protocol';
 
@@ -142,6 +141,7 @@ const NAME_VARIABLE = fixtureVariableId(
 );
 const SPARE = testVariableId('spare');
 const INVENTED_TYPE = testTypeId('invented-type');
+const KEPT_RULE = testVariableId('kept rule');
 const SETTINGS = sectionId({ kind: 'settings' });
 
 /** The language the all-interfaces protocol is written in. */
@@ -565,6 +565,39 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(undoDepth(store)).toBe(0);
   });
 
+  it('records no undo step for a save without changes, whatever empty parts the protocol has', async () => {
+    const { store, client } = openProtocol();
+    const opened = getProtocol(store.getState());
+    if (!opened) throw new Error('No protocol is open');
+    store.dispatch(
+      setActiveProtocol({
+        ...opened,
+        stages: opened.stages.filter(({ id }) =>
+          [INFORMATION_STAGE_ID, FINISH_STAGE_ID].includes(id),
+        ),
+        codebook: { node: {}, edge: {}, ego: {}, layouts: {} },
+        assetManifest: {},
+      }),
+    );
+    const before = getProtocol(store.getState());
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    const { revision } = await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+    });
+
+    expect(revision).toEqual(held.revision);
+    expect(getProtocol(store.getState())).toBe(before);
+    expect(undoDepth(store)).toBe(0);
+  });
+
   it('writes a codebook entity type whole, and refactors an unused variable out of it', async () => {
     const { store, client } = openProtocol();
     const held = await client.call('AcquireLock', {
@@ -642,10 +675,10 @@ describe("Architect's in-process protocol-builder host", () => {
   });
 
   /**
-   * Architect refuses to delete a variable a stage still names, where the
-   * contract's other hosts strip the references and delete it instead. The
-   * refusal names what is still using the variable, in the section coordinates
-   * a codebook dialog shows the researcher.
+   * A variable goes with the references that can be removed, such as a filter
+   * rule. The only field of a form cannot be, so it refuses the deletion, and
+   * the refusal names it in the section coordinates that a codebook dialog
+   * shows the researcher.
    */
   it('refuses to delete a referenced codebook variable, naming what still uses it', async () => {
     const { store, client } = openProtocol();
@@ -2310,7 +2343,7 @@ describe("Architect's in-process protocol-builder host", () => {
     );
   });
 
-  it('refuses deleting a layout a filter rule names', async () => {
+  it('deletes a layout with the filter rule that names it, as one undo step', async () => {
     const { store, client } = openProtocol();
     const created = await client.call('Create', {
       protocolId: PROTOCOL_ID,
@@ -2344,6 +2377,11 @@ describe("Architect's in-process protocol-builder host", () => {
                   operator: 'EXISTS',
                 },
               },
+              {
+                id: KEPT_RULE,
+                type: 'node',
+                options: { type: PERSON_TYPE, operator: 'EXISTS' },
+              },
             ],
           },
         },
@@ -2355,26 +2393,28 @@ describe("Architect's in-process protocol-builder host", () => {
       sectionId: INFORMATION,
     });
 
-    const { error } = await safe(
-      client.call('Delete', {
-        protocolId: PROTOCOL_ID,
-        sectionId: created.sectionId,
-      }),
-    );
+    const layouts = () => getProtocol(store.getState())?.codebook.layouts;
+    const skipLogic = () =>
+      getProtocol(store.getState())?.stages.find(
+        ({ id }) => id === INFORMATION_STAGE_ID,
+      )?.skipLogic;
+    const before = skipLogic();
+    expect(before?.filter?.rules).toHaveLength(2);
+    const depth = undoDepth(store);
 
-    // Architect's delete writes the codebook alone, so the rule is named for
-    // the researcher to remove rather than swept away as other hosts do.
-    expect(error).toBeInstanceOf(ReferencesRemain);
-    if (!(error instanceof ReferencesRemain)) return;
-    expect(error.remaining).toEqual([
-      {
-        sectionId: INFORMATION,
-        path: ['skipLogic', 'filter', 'rules', 0, 'options', 'attribute'],
-      },
-    ]);
-    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
-      ref.layoutId,
-    );
+    const deleted = await client.call('Delete', {
+      protocolId: PROTOCOL_ID,
+      sectionId: created.sectionId,
+    });
+
+    expect(deleted.changedSections).toEqual([created.sectionId, INFORMATION]);
+    expect(layouts()).toEqual(FIXTURE_LAYOUTS);
+    expect(skipLogic()?.filter?.rules.map(({ id }) => id)).toEqual([KEPT_RULE]);
+    expect(undoDepth(store)).toBe(depth + 1);
+
+    store.dispatch(timelineActions.undo());
+    expect(layouts()).toHaveProperty(ref.layoutId, { name: 'seating' });
+    expect(skipLogic()).toEqual(before);
   });
 
   it('deletes one layout of two, keeping the other', async () => {
@@ -3167,13 +3207,15 @@ describe("Architect's in-process protocol-builder host", () => {
       const { store, client } = openProtocol();
       const stream = await openStream(client);
 
+      const listing = vi
+        .spyOn(ProtocolRevisions.prototype, 'sectionIds')
+        .mockImplementation(() => {
+          throw new Error('the list failed');
+        });
       const exit = await run(client, (host) =>
-        host('RefactorDeleteEntityType', {
-          protocolId: PROTOCOL_ID,
-          entity: 'node',
-          typeId: testTypeId('no-such-type'),
-        }),
+        host('ListSections', { protocolId: PROTOCOL_ID }),
       );
+      listing.mockRestore();
       expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true);
 
       const held = await client.call('AcquireLock', {
@@ -3881,9 +3923,14 @@ describe('codebook sections saved with a stage', () => {
       const { store, client } = openProtocol();
       const edges = () => getProtocol(store.getState())?.codebook.edge ?? {};
       const before = Object.keys(edges()).length;
-      const direct = await store
-        .dispatch(createEdgeAsync({ name: 'Direct edge' }))
-        .unwrap();
+      const direct = await client.call('Create', {
+        protocolId: PROTOCOL_ID,
+        requestId: nextRequestId(),
+        kind: 'codebookEdge',
+        document: Redacted.make({ name: 'Direct edge', variables: {} }),
+      });
+      const directRef = parseSectionId(direct.sectionId);
+      if (directRef.kind !== 'codebookEdge') throw new Error('not an edge');
       const carriedId = sectionId({
         kind: 'codebookEdge',
         typeId: testTypeId('carried-edge'),
@@ -3892,16 +3939,17 @@ describe('codebook sections saved with a stage', () => {
       await carry(client, [
         {
           sectionId: carriedId,
-          document: { name: 'Direct edge', variables: {} },
+          document: { name: 'Carried edge', variables: {} },
         },
       ]);
 
       const stored = edges()[testTypeId('carried-edge')];
-      expect(stored?.name).toBe(edges()[direct.type]?.name);
+      expect(stored?.name).toBe('Carried edge');
+      expect(edges()[directRef.typeId]?.name).toBe('Direct edge');
       expect(stored?.color).toBe(
         EdgeColorSequence[(before + 1) % EdgeColorSequence.length],
       );
-      expect(edges()[direct.type]?.color).toBe(
+      expect(edges()[directRef.typeId]?.color).toBe(
         EdgeColorSequence[before % EdgeColorSequence.length],
       );
     });

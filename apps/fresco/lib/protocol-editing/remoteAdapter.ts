@@ -7,6 +7,7 @@ import {
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import type { ReportCallFailure } from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import {
   SETTINGS_SECTION,
@@ -32,6 +33,7 @@ type RemoteAdapterOptions = Readonly<{
   feed: DraftFeed;
   lease: Pick<LeaseClient, 'view' | 'fence'>;
   write: DraftWriter['write'];
+  reportFailure: ReportCallFailure;
 }>;
 
 type Lock = Readonly<{ fence: bigint; contentHash: string }>;
@@ -45,6 +47,7 @@ export function createRemoteAdapter({
   feed,
   lease,
   write,
+  reportFailure,
 }: RemoteAdapterOptions) {
   const { ask } = connection;
   const locks = new Map<ProtocolSectionId, Lock>();
@@ -243,5 +246,7 @@ export function createRemoteAdapter({
       ask((client) => client('ResourcesPreview', input)),
   });
 
-  return makeInProcessHost(handlers, fixedHostSession(PAGE_CALLER)).adapter;
+  return makeInProcessHost(handlers, fixedHostSession(PAGE_CALLER), {
+    reportFailure,
+  }).adapter;
 }

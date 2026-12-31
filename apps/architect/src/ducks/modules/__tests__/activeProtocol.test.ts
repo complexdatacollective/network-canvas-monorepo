@@ -12,8 +12,11 @@ import type {
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
-import activeProtocolReducer, { actionCreators } from '../activeProtocol';
-import { test as stagesTest } from '../protocol/stages';
+import activeProtocolReducer, {
+  actionCreators,
+  protocolOperationApplied,
+} from '../activeProtocol';
+import { deleteAsset } from '../protocol/assetManifest';
 
 const PERSON = testTypeId('person');
 
@@ -110,36 +113,13 @@ describe('activeProtocol', () => {
       expect(state).toMatchObject(mockProtocol);
     });
 
-    it('should update protocol', () => {
-      // Set initial protocol
+    it('stores the protocol as a change to it leaves it', () => {
       store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
+      const changed = { ...mockProtocol, description: 'updated description' };
 
-      // Update protocol
-      const updates = { description: 'updated description' };
-      store.dispatch(actionCreators.updateProtocol(updates));
+      store.dispatch(protocolOperationApplied(changed));
 
-      const state = store.getState().activeProtocol;
-      expect(state).not.toBeNull();
-      if (!state) return;
-      expect(state.description).toBe('updated description');
-      expect(state.schemaVersion).toBe(mockProtocol.schemaVersion); // Other fields preserved
-    });
-
-    it('should update protocol description', () => {
-      // Set initial protocol
-      store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
-
-      store.dispatch(
-        actionCreators.updateProtocol({
-          description: 'Updated Description',
-        }),
-      );
-
-      const state = store.getState().activeProtocol;
-      expect(state).not.toBeNull();
-      if (!state) return;
-      expect(state.description).toBe('Updated Description');
-      expect(state.stages).toEqual(mockProtocol.stages); // Other fields preserved
+      expect(store.getState().activeProtocol).toEqual(changed);
     });
 
     it('should clear active protocol', () => {
@@ -158,22 +138,6 @@ describe('activeProtocol', () => {
 
       const state = store.getState().activeProtocol;
       expect(state).toMatchObject(mockProtocol);
-    });
-
-    it('should handle updateProtocol action with a description', () => {
-      // Set initial protocol
-      store.dispatch(actionCreators.setActiveProtocol(mockProtocol));
-
-      store.dispatch(
-        actionCreators.updateProtocol({
-          description: 'Updated Description',
-        }),
-      );
-
-      const state = store.getState().activeProtocol;
-      expect(state).not.toBeNull();
-      if (!state) return;
-      expect(state.description).toBe('Updated Description');
     });
 
     it('should handle session reset with clearActiveProtocol', () => {
@@ -335,7 +299,13 @@ describe('activeProtocol', () => {
       store.dispatch(actionCreators.setActiveProtocol(holdingSuppliedWording));
 
       // Only a passphrase stage shows the "passphrase accepted" text.
-      store.dispatch(stagesTest.deleteStage(ANON_STAGE_ID));
+      const { stages } = holdingSuppliedWording;
+      store.dispatch(
+        protocolOperationApplied({
+          ...holdingSuppliedWording,
+          stages: stages.filter(({ id }) => id !== ANON_STAGE_ID),
+        }),
+      );
 
       const state = store.getState().activeProtocol;
       expect(state?.stages.map(({ id }) => id)).toEqual([FINISH_STAGE_ID]);
@@ -346,7 +316,7 @@ describe('activeProtocol', () => {
 
     it('should not process sub-reducers when no protocol data', () => {
       // Try to dispatch an action that would normally be handled by sub-reducers
-      store.dispatch(stagesTest.moveStage(0, 1));
+      store.dispatch(deleteAsset('resource'));
 
       const state = store.getState().activeProtocol;
 
