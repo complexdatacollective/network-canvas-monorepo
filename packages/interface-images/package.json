@@ -1,6 +1,6 @@
 {
   "name": "@codaco/interface-images",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Stylised illustrations of the Network Canvas interview interfaces, as a React component",
   "type": "module",
