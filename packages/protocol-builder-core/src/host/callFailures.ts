@@ -46,10 +46,10 @@ type CallFailureOptions = Readonly<{
 export function createCallFailureReporter({
   capture,
   isExpected = () => false,
-}: CallFailureOptions): ReportCallFailure {
+}: CallFailureOptions) {
   const seen = new WeakSet<object>();
   const reportedAt = new Map<string, number>();
-  return (procedure, error, durationMs) => {
+  const report: ReportCallFailure = (procedure, error, durationMs) => {
     if (typeof error === 'object' && error !== null) {
       if (seen.has(error)) return;
       seen.add(error);
@@ -66,5 +66,14 @@ export function createCallFailureReporter({
       error_type: errorType,
       duration_ms: Math.round(durationMs),
     });
+  };
+  return {
+    report,
+    /**
+     * Whether an error came from a call, so that no other report, which could
+     * send its message, is needed.
+     */
+    hasSeen: (error: unknown) =>
+      typeof error === 'object' && error !== null && seen.has(error),
   };
 }

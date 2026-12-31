@@ -30,11 +30,13 @@ import {
 import { confirmMigration } from '~/lib/protocol-draft/openDraft';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
-const { loginOf, files, captureClientEvent } = vi.hoisted(() => ({
-  captureClientEvent: vi.fn(),
-  loginOf: { current: (): string | undefined => undefined },
-  files: new Map<string, Uint8Array>(),
-}));
+const { loginOf, files, captureClientEvent, captureClientException } =
+  vi.hoisted(() => ({
+    captureClientEvent: vi.fn(),
+    captureClientException: vi.fn(),
+    loginOf: { current: (): string | undefined => undefined },
+    files: new Map<string, Uint8Array>(),
+  }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({
@@ -62,7 +64,7 @@ vi.mock('~/lib/activityFeed', () => ({ addEvent: () => undefined }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: () => undefined }));
 vi.mock('~/lib/posthog-client', () => ({
   captureClientEvent,
-  captureClientException: () => undefined,
+  captureClientException,
 }));
 vi.mock('~/lib/uploadAssets', () => ({
   uploadAssets: (uploads: File[]) =>
@@ -213,6 +215,7 @@ const wake = () => window.dispatchEvent(new Event('focus'));
 
 beforeEach(async () => {
   captureClientEvent.mockClear();
+  captureClientException.mockClear();
   files.clear();
   people.clear();
   signedIn.clear();
@@ -301,6 +304,31 @@ describe('a call that gets no answer', () => {
         },
       ],
     ]);
+  });
+
+  it('is not also reported as an exception, which has the message', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    await rename(host, 'Friends');
+    await until(host.history.state, ({ canUndo }) => canUndo);
+    const connected = fetch;
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response('a private message', { status: 500 })),
+    );
+    expect(await host.history.undo()).toMatchObject({ applied: false });
+    expect(await client.lease.startNow()).toMatchObject({ data: null });
+    vi.stubGlobal('fetch', connected);
+
+    const procedures = captureClientEvent.mock.calls.map(
+      ([, { procedure }]) => procedure,
+    );
+    expect(procedures).toEqual(
+      expect.arrayContaining(['Undo', 'AcquireLease']),
+    );
+    expect(captureClientException).not.toHaveBeenCalled();
+
+    host.reportError(new Error('Something else'), 'copyKeptStage');
+    expect(captureClientException).toHaveBeenCalledOnce();
   });
 
   it('is not reported when the person is offline', async () => {

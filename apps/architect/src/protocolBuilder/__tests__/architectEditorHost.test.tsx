@@ -24,6 +24,7 @@ import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 import { refusedCommitError } from '~/utils/protocolLockMessages';
+import { reportError } from '~/utils/reportError';
 import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 
 import { createArchitectEditorHost } from '../architectEditorHost.ts';
@@ -548,6 +549,28 @@ describe('events', () => {
     capture.mockClear();
     host.recordEvent({ name: 'protocol_previewed', useSyntheticData: true });
     expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('say that a change to the whole protocol failed, without the message', async () => {
+    capture.mockClear();
+    const { store, host } = setup();
+    vi.spyOn(store, 'dispatch').mockImplementationOnce(() => {
+      throw new RangeError('Name one friend');
+    });
+    expect(
+      await host.edit({ type: 'setDetails', name: 'Friends' }),
+    ).toMatchObject({ status: 'failed' });
+    expect(capture.mock.calls).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'Apply',
+          error_type: 'RangeError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   it('say that a save failed unexpectedly, without the message of the error', async () => {

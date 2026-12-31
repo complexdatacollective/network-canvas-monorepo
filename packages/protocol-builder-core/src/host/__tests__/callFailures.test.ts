@@ -27,7 +27,8 @@ it('names the kind of an error, and never repeats its message', () => {
 
 it('sends the procedure, the kind of the error and the duration, and nothing else', () => {
   const capture = vi.fn();
-  createCallFailureReporter({ capture })('Submit', new Error('secret'), 12.6);
+  const { report } = createCallFailureReporter({ capture });
+  report('Submit', new Error('secret'), 12.6);
   expect(capture.mock.calls).toEqual([
     [
       'protocol_editor_call_failed',
@@ -38,7 +39,7 @@ it('sends the procedure, the kind of the error and the duration, and nothing els
 
 it('reports one error once, though two parts of a host see it', () => {
   const capture = vi.fn();
-  const report = createCallFailureReporter({ capture });
+  const { report } = createCallFailureReporter({ capture });
   const error = new Error('x');
   report('Submit', error, 1);
   vi.advanceTimersByTime(120_000);
@@ -48,7 +49,7 @@ it('reports one error once, though two parts of a host see it', () => {
 
 it('reports a procedure that keeps failing in one way once a minute', () => {
   const capture = vi.fn();
-  const report = createCallFailureReporter({ capture });
+  const { report } = createCallFailureReporter({ capture });
   report('WatchProtocol', new Error('x'), 1);
   report('WatchProtocol', new Error('x'), 1);
   report('WatchProtocol', new TypeError('x'), 1);
@@ -59,11 +60,15 @@ it('reports a procedure that keeps failing in one way once a minute', () => {
   expect(capture).toHaveBeenCalledTimes(4);
 });
 
-it('leaves out an error that the host expects', () => {
+it('leaves out an error that the host expects, and knows that it saw it', () => {
   const capture = vi.fn();
-  createCallFailureReporter({
+  const { report, hasSeen } = createCallFailureReporter({
     capture,
     isExpected: (error) => error instanceof TypeError,
-  })('Submit', new TypeError('offline'), 1);
+  });
+  const offline = new TypeError('offline');
+  report('Submit', offline, 1);
   expect(capture).not.toHaveBeenCalled();
+  expect(hasSeen(offline)).toBe(true);
+  expect(hasSeen(new TypeError('offline'))).toBe(false);
 });

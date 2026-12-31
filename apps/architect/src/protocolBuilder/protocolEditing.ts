@@ -17,9 +17,9 @@ import {
 } from '~/ducks/modules/app';
 import { getProtocol } from '~/selectors/protocol';
 import { refusedCommitError } from '~/utils/protocolLockMessages';
-import { reportError } from '~/utils/reportError';
 
 import type { ArchitectStore } from './architectStore.ts';
+import { reportCallFailure } from './callFailures.ts';
 
 const OPEN_IN_OTHER_TAB: ReadOnlyReason = { kind: 'ownOtherTab' };
 const EDITING: EditorAccess = { state: 'editing' };
@@ -101,6 +101,7 @@ export function createProtocolEditing(store: ArchitectStore): ProtocolEditing {
     if (before.access.state !== 'editing') {
       return { status: 'readOnly', reason: OPEN_IN_OTHER_TAB };
     }
+    const startedAt = performance.now();
     try {
       const result = applyProtocolOperation(before.protocol, operation, {
         revision: before.revision,
@@ -121,7 +122,8 @@ export function createProtocolEditing(store: ArchitectStore): ProtocolEditing {
         revision: after.revision,
       };
     } catch (error) {
-      reportError(error, { operation: operation.type });
+      // The name that the contract has for a change to a whole protocol.
+      reportCallFailure('Apply', error, performance.now() - startedAt);
       return { status: 'failed', retryable: false };
     }
   };
