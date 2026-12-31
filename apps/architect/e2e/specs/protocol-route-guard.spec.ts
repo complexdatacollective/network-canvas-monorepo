@@ -230,8 +230,11 @@ async function editingControls(page: Page): Promise<string[]> {
       .map(
         (element) =>
           `<${element.tagName.toLowerCase()}> ${(
-            element.getAttribute('aria-label') ??
-            element.textContent ??
+            element.getAttribute('aria-label') ||
+            element.textContent ||
+            document.getElementById(
+              element.getAttribute('aria-labelledby') ?? '',
+            )?.textContent ||
             ''
           )
             .trim()
@@ -395,12 +398,21 @@ test('a stage editor open read-only becomes editable in place when the other tab
   const stageUrl = secondTab.url();
   const stageName = secondTab.getByRole('textbox', { name: 'Stage name' });
   await expect(stageName).toBeDisabled();
+  expect(await editingControls(secondTab)).toEqual([]);
 
   await architectPage.close();
 
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toHaveCount(0);
   expect(secondTab.url()).toBe(stageUrl);
   await expect(stageName).toBeEnabled();
+
+  // The sweep above would have found the switches in the headers of the
+  // sections, had they been enabled as they are now.
+  const sectionSwitch = secondTab
+    .locator('main header')
+    .getByRole('switch', { name: 'Skip logic' });
+  await expect(sectionSwitch).toBeEnabled();
+  expect(await editingControls(secondTab)).toContain('<button> Skip logic');
 
   // And what is typed into it now is saved.
   await stageName.fill('Renamed after the reclaim');
