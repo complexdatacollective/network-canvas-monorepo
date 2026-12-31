@@ -27,6 +27,7 @@ import type {
   ErrorOf,
   PayloadOf,
   RpcAdapter,
+  RpcFailure,
   RpcInfiniteQueryOptions,
   RpcQueryOptions,
   StreamState,
@@ -63,15 +64,18 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
     RpcClient.RpcClient.Flat<Rpcs, RpcClientError.RpcClientError>
   >;
   readonly keyPrefix?: string;
-  readonly onFailure?: (error: unknown) => void;
+  /** Called for every call or stream that fails and was not interrupted. */
+  readonly onFailure?: (failure: RpcFailure<Rpcs>) => void;
 }): RpcAdapter<Rpcs> => {
   const { client, onFailure, runtime } = options;
   const keyPrefix = options.keyPrefix ?? 'rpc';
 
   const run = async <A, E>(
+    tag: Rpcs['_tag'],
     effect: Effect.Effect<A, E, R>,
     signal?: AbortSignal,
   ): Promise<A> => {
+    const startedAt = performance.now();
     const exit = await runtime.runPromiseExit(
       effect,
       signal === undefined ? undefined : { signal },
@@ -82,11 +86,13 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
     if (Cause.hasInterruptsOnly(exit.cause)) {
       throw signal?.reason ?? new DOMException('Aborted', 'AbortError');
     }
+    onFailure?.({
+      tag,
+      cause: exit.cause,
+      durationMs: performance.now() - startedAt,
+    });
     const failure = Cause.findErrorOption(exit.cause);
-    if (Option.isSome(failure)) {
-      onFailure?.(failure.value);
-      throw failure.value;
-    }
+    if (Option.isSome(failure)) throw failure.value;
     throw new Error(Cause.pretty(exit.cause));
   };
 
@@ -96,6 +102,7 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
     signal?: AbortSignal,
   ): Promise<SuccessOf<Rpcs, Tag>> =>
     run(
+      tag,
       Effect.flatMap(client, (c) =>
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RpcClient.Flat's conditional return type does not resolve for a generic Rpcs; CallAt is that call's resolved shape, pinned by _flatClientShapeProbe
         (c as unknown as CallAt<Rpcs, Tag>)(tag, payload),
@@ -191,6 +198,7 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
     signal?: AbortSignal,
   ): Promise<void> =>
     run(
+      tag,
       Effect.flatMap(client, (c) =>
         Stream.runForEach(
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- RpcClient.Flat's conditional return type does not resolve for a generic Rpcs; StreamAt is that call's resolved shape, pinned by _flatClientShapeProbe
@@ -236,6 +244,7 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
       const settle = (next: StreamState<ErrorOf<Rpcs, Tag>>) =>
         setSettled({ runKey, state: next });
       let live = true;
+      const startedAt = performance.now();
       const fiber = runtime.runFork(
         Effect.flatMap(client, (c) =>
           Stream.runForEach(
@@ -256,9 +265,13 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
         if (Cause.hasInterruptsOnly(exit.cause)) {
           return;
         }
+        onFailure?.({
+          tag,
+          cause: exit.cause,
+          durationMs: performance.now() - startedAt,
+        });
         const failure = Cause.findErrorOption(exit.cause);
         if (Option.isSome(failure)) {
-          onFailure?.(failure.value);
           settle({ status: 'failed', error: failure.value });
           return;
         }

@@ -95,18 +95,6 @@
     "defaultMessage": "This protocol is open in another tab, which holds the saved copy, so it is read-only here. You can look through every page, but nothing can be changed. Close the other tab to edit it in this one.",
     "description": "Text of the informational banner across the protocol editor when another browser tab holds the saved copy of the protocol. This tab can only be browsed, not edited, until the other tab is closed."
   },
-  "architect.codebook.error.attributeInUse": {
-    "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the places listed under “Used in” first.",
-    "description": "Error shown in the confirmation dialog on the Codebook page of Architect when the researcher tries to delete an attribute or a dynamic attribute that a stage or another part of the codebook still uses. “Used in” is the heading of the column that lists those places."
-  },
-  "architect.codebook.error.typeInUse": {
-    "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under “Used in” first.",
-    "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
-  },
-  "architect.codebook.error.typeNamedByEndpointRule": {
-    "defaultMessage": "This node type is used in the allowed connections of the edge type \"{edgeType}\" and cannot be deleted. Remove it from those connections first.",
-    "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it."
-  },
   "architect.constants.components.nesteddraftreclaimdialog.elsewhereDescription": {
     "defaultMessage": "The other tab has been closed, so this protocol can be edited here again. Before that can happen, the editor you have open needs to be dealt with. It was filled in from the version this tab had before, so saving it now would write those older settings over what the other tab saved. Cancel that editor to continue — if you have made changes in it, you will be asked to confirm before anything is discarded.",
     "description": "Body of the dialog shown when the other tab holding this protocol has closed but an editor is still open here. Explains the editor must be cancelled before editing can resume, to avoid overwriting the other tab's changes."

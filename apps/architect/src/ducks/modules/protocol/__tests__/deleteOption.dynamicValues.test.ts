@@ -1,6 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { describe, expect, it } from 'vitest';
+import { Redacted } from 'effect';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
+import {
+  sectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import { interviewCategoricalAttribute } from '@codaco/protocol-builder-core/testing/categoricalDynamicAttribute';
 import {
   testId,
@@ -14,8 +19,9 @@ import {
 } from '@codaco/protocol-validation';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
+import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
-import { submitSection } from '~/protocolBuilder/sectionWrites';
+import { createArchitectClient } from '~/protocolBuilder/client';
 import { getProtocol } from '~/selectors/protocol';
 
 /**
@@ -61,6 +67,8 @@ const CALM_OPTION = {
 };
 const OPTIONS = [GLAD_OPTION, SAD_OPTION, CALM_OPTION];
 
+const PROTOCOL_ID = 'protocol-1';
+
 const makeStore = () => {
   const store = configureStore({
     reducer: rootReducer,
@@ -93,8 +101,27 @@ const makeStore = () => {
         }
       : stage,
   );
+  store.dispatch(setActiveProtocolId(PROTOCOL_ID));
   store.dispatch(protocolActions.setActiveProtocol(protocol));
   return store;
+};
+
+/** Saves a section of the codebook as its editor does. */
+const submitSection = async (
+  store: ReturnType<typeof makeStore>,
+  ref: SectionRef,
+  document: Readonly<Record<string, unknown>>,
+) => {
+  const { adapter, runtime } = createArchitectClient(store, 'Another tab');
+  onTestFinished(() => runtime.dispose());
+  const section = { protocolId: PROTOCOL_ID, sectionId: sectionId(ref) };
+  const { revision } = await adapter.rpcCall('AcquireLock', section);
+  await adapter.rpcCall('Submit', {
+    ...section,
+    requestId: 'submit-1',
+    document: Redacted.make(document),
+    revision,
+  });
 };
 
 const shownText = (store: ReturnType<typeof makeStore>) => {
@@ -118,7 +145,7 @@ describe('deleting an option that text has a version for', () => {
     const ego = getProtocol(store.getState())?.codebook.ego;
     if (ego === undefined) throw new Error('No ego');
 
-    const written = await submitSection(
+    await submitSection(
       store,
       { kind: 'codebookEgo' },
       {
@@ -133,7 +160,6 @@ describe('deleting an option that text has a version for', () => {
       },
     );
 
-    expect(written).toMatchObject({ status: 'written' });
     expect(shownText(store)).toEqual({
       en: ONLY_HAPPY('Hello.', 'Glad.'),
       es: ONLY_HAPPY('Hola.', 'Qué bien.'),
@@ -200,13 +226,12 @@ describe('deleting an option that text has a version for', () => {
       (await validateProtocol(getProtocol(store.getState()))).success,
     ).toBe(true);
 
-    const written = await submitSection(
+    await submitSection(
       store,
       { kind: 'codebookInterview' },
       interview(GLAD_OPTION, [], CALM_OPTION),
     );
 
-    expect(written).toMatchObject({ status: 'written' });
     expect(shownText(store)).toEqual({
       en: inInterview(ONLY_HAPPY('Hello.', 'Glad.')),
     });

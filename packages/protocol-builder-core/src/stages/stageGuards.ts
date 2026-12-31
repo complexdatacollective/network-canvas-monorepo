@@ -26,7 +26,7 @@ const isLastStageOfType = (
  * several may lose any of them but the last that remains.
  */
 export const isLastFinishStage = (
-  stages: readonly Pick<Stage, 'id' | 'type'>[],
+  stages: readonly Readonly<{ id: string; type: string }>[],
   stageId: string,
 ) => isLastStageOfType(stages, stageId, 'FinishSession');
 
