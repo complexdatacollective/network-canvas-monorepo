@@ -251,7 +251,7 @@ export default function RichSelectGroupField(props: RichSelectGroupProps) {
       optionRefs.current[targetIndex]?.focus({ preventScroll: true });
     }
     // Focus the listbox only when the field first mounts with autoFocus enabled.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- later changes to the options or the value must not move focus
   }, []);
 
   const { onOptionToggle } = useFormFeedback();

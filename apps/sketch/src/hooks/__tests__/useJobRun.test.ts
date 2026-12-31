@@ -110,7 +110,6 @@ describe('useJobRun', () => {
   it('reports the job id before the create answers, and keeps it if the answer is lost', async () => {
     let posted = '';
     const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
       posted = (JSON.parse(requestBodyText(init)) as { jobId: string }).jobId;
       throw new TypeError('network down');
     });
@@ -127,7 +126,6 @@ describe('useJobRun', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_input: unknown, init?: RequestInit) => {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
         posted = (JSON.parse(requestBodyText(init)) as { jobId: string }).jobId;
         return new Response(JSON.stringify({ error: 'Try again.' }), {
           status: 502,

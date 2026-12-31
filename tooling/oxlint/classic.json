@@ -11,6 +11,7 @@
   },
   "rules": {
     "no-console": "off",
+    "node/no-process-env": "off",
     // The classic apps have no AnimationProvider to defer to.
     "no-restricted-imports": "off",
     "no-extend-native": "off",

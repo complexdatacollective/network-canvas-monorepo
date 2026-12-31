@@ -64,7 +64,6 @@ export function useSafeAnimate<T extends Element = HTMLDivElement>() {
   const safeAnimate = useMemo(() => {
     if (!shouldSkip) return animate;
 
-    // eslint-disable-next-line @typescript-eslint/no-empty-function
     const voidFn = () => {};
     const noop = {
       stop: voidFn,

@@ -179,7 +179,8 @@ describe('selectionToSet', () => {
     expect(set.size).toBe(2);
     expect(set.has('a')).toBe(true);
     // Plain Set doesn't have anchor/current
-    expect((set as Selection).anchorKey).toBeUndefined();
+    expect(set).not.toBeInstanceOf(Selection);
+    expect(set).not.toHaveProperty('anchorKey');
   });
 
   it('should work with plain Set input', () => {

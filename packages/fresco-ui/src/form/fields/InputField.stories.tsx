@@ -161,7 +161,6 @@ export const States: Story = {
     'aria-invalid': { control: 'boolean' },
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     const [normalValue, setNormalValue] = useState('');
     const [disabledValue, setDisabledValue] = useState('Cannot edit this');
@@ -273,7 +272,6 @@ export const InputTypes: Story = {
     'placeholder': { control: false },
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     const [numberValue, setNumberValue] = useState<number | undefined>();
 
@@ -467,7 +465,6 @@ export const NumberInputFeatures: Story = {
     'placeholder': { control: false },
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     const [wholeValue, setWholeValue] = useState('10');
     const [decimalValue, setDecimalValue] = useState('0.50');
@@ -672,7 +669,6 @@ export const TypeSafeOnChange: Story = {
     'placeholder': { control: false },
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     const [textValue, setTextValue] = useState('');
     const [numberValue, setNumberValue] = useState<number | undefined>(42);

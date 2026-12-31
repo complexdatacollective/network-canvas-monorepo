@@ -99,7 +99,6 @@ const codebook = {
   },
   ego: { ...testCodebook.ego, dynamicAttributes: EGO_DYNAMIC },
   interview: { dynamicAttributes: INTERVIEW_DYNAMIC },
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test's codebook, with definitions that the rules read
 } as unknown as Readonly<Codebook>;
 
 const rule = (type: string, options: Record<string, unknown>): RuleDraft => ({

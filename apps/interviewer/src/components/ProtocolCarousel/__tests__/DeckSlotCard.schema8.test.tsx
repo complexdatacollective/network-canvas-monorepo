@@ -7,10 +7,7 @@ import type { ProtocolWithCounts } from '~/lib/db/types';
 import { DeckSlotCard, type Schema8CardActions } from '../DeckSlotCard';
 
 const { newSessionForm } = vi.hoisted(() => ({
-  newSessionForm: vi.fn((props: { protocol: { hash: string } }) => {
-    void props;
-    return null;
-  }),
+  newSessionForm: vi.fn((_props: { protocol: { hash: string } }) => null),
 }));
 vi.mock('../../NewSessionForm', () => ({
   NewSessionForm: newSessionForm,

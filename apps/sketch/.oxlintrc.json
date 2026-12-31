@@ -9,6 +9,8 @@
     }
   },
   "rules": {
+    // A prototype whose server reads its few settings where it uses them.
+    "node/no-process-env": "off",
     "tailwindcss/no-unknown-classes": "error",
     "tailwindcss/no-duplicate-classes": "error",
     // `focusable` sets its transition only under :focus-visible, a more

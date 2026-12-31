@@ -181,14 +181,16 @@ const buildFromArgs = (args: NarrativeArgs) => {
 };
 
 function ConfigurableNarrative(props: NarrativeArgs) {
+  const configKey = JSON.stringify(props);
   const rawPayload = useMemo(
     () =>
       SuperJSON.stringify(
+        // oxlint-disable-next-line react/memo-dependencies -- configKey is props serialised
         buildFromArgs(props).getInterviewPayload({ currentStep: 1 }),
       ),
     // Rebuild only when an arg actually changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(props)],
+    [configKey],
   );
 
   return (

@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { datePickerWindows, formatYmd } from '@codaco/shared-consts';
 
@@ -199,6 +206,7 @@ export default function DatePickerField(props: DatePickerFieldProps) {
   useEffect(() => {
     if (resolutionType !== 'month') {
       pendingIncompletePartsRef.current = null;
+      // oxlint-disable-next-line react/set-state-in-effect -- the two menus also show a half-made choice, which `value` cannot carry, so they are state that follows `value` only when it changes
       setSelectedYear(undefined);
       setSelectedMonth(undefined);
       return;
@@ -246,24 +254,26 @@ export default function DatePickerField(props: DatePickerFieldProps) {
     [format],
   );
 
-  const getAvailableMonths = (yearValue?: string) => {
-    if (!yearValue) return months;
-    const year = Number.parseInt(yearValue, 10);
-    let startMonth = 1;
-    let endMonth = 12;
-    if (year === coarseMinYmd.year) startMonth = coarseMinYmd.month;
-    if (year === coarseMaxYmd.year) endMonth = coarseMaxYmd.month;
-    return months.filter((m) => {
-      const monthNum = Number.parseInt(String(m.value), 10);
-      return monthNum >= startMonth && monthNum <= endMonth;
-    });
-  };
+  const getAvailableMonths = useCallback(
+    (yearValue?: string) => {
+      if (!yearValue) return months;
+      const year = Number.parseInt(yearValue, 10);
+      let startMonth = 1;
+      let endMonth = 12;
+      if (year === coarseMinYmd.year) startMonth = coarseMinYmd.month;
+      if (year === coarseMaxYmd.year) endMonth = coarseMaxYmd.month;
+      return months.filter((m) => {
+        const monthNum = Number.parseInt(String(m.value), 10);
+        return monthNum >= startMonth && monthNum <= endMonth;
+      });
+    },
+    [coarseMinYmd, coarseMaxYmd, months],
+  );
 
-  const availableMonths = useMemo(() => {
-    return getAvailableMonths(selectedYear);
-    // getAvailableMonths is a pure calculation over the listed date bounds.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedYear, coarseMinYmd, coarseMaxYmd, months]);
+  const availableMonths = useMemo(
+    () => getAvailableMonths(selectedYear),
+    [getAvailableMonths, selectedYear],
+  );
 
   const handleChange = (year?: string, month?: string) => {
     const newYear = year === '' ? undefined : (year ?? selectedYear);

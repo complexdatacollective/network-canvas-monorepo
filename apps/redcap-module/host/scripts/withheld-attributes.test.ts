@@ -88,7 +88,6 @@ const result = (functionId: string) => ({
   value: functionName(functionId),
 });
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stored codebook, whose attribute references have no brand
 const codebook = {
   node: {
     [PERSON]: {
@@ -638,7 +637,6 @@ const valuesIn = (
   from: Codebook,
   attribute: string,
 ) => {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as the export page passes it to the exporter
   const read = network as unknown as Parameters<
     typeof createInterviewReads
   >[0]['network'];

@@ -323,7 +323,6 @@ describe('Sketch flow', () => {
         const { url, method } = describeCall(input, init);
         if (url === '/api/config') return jsonResponse(configResponse(true));
         if (url === '/api/jobs' && method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as Record<
             string,
             unknown

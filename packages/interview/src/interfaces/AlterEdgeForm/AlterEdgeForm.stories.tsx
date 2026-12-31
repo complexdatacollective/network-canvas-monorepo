@@ -127,7 +127,7 @@ const AlterEdgeFormStoryWrapper = ({
 }: StoryArgs & { pairs?: [number, number][] }) => {
   const configKey = JSON.stringify(args);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- configKey changes when an arg does; the args object is new on every render, and a story never changes its pairs
   const interview = useMemo(() => buildInterview(args, pairs), [configKey]);
   const rawPayload = useMemo(
     () =>

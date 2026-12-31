@@ -3106,9 +3106,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           </PedigreeViewport>
           {/* The family's tools, on the start edge, grow into place when the
               stage first loads. */}
-          {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons. */}
           <motion.div
             ref={toolsRef}
+            // + and − zoom while focus is on any of the toolbar's own buttons.
             onKeyDown={(event) => zoomForKey(event, panZoom)}
             className="absolute inset-s-4 top-1/2 z-20 -translate-y-1/2"
             initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}

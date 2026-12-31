@@ -48,7 +48,6 @@ function readStored<T extends string>(
       return stored as T;
     }
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.warn(`Failed to read ${key} from localStorage:`, error);
   }
   return null;
@@ -58,7 +57,6 @@ function writeStored(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.warn(`Failed to save ${key} to localStorage:`, error);
   }
 }

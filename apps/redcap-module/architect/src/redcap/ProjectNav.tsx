@@ -256,7 +256,6 @@ const ProjectNav = () => {
           {label}
           {warning && (
             <span className="sr-only" lang="en">
-              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
               {`(${warning})`}
             </span>
           )}

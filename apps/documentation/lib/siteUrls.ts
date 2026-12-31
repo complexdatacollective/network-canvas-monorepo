@@ -2,6 +2,7 @@ const canonicalNetworkCanvasUrl = 'https://networkcanvas.com';
 
 function getNetworkCanvasRoot() {
   const configuredUrl =
+    // oxlint-disable-next-line node/no-process-env -- the build replaces this with its value, and the fallback below covers a missing one
     process.env.NEXT_PUBLIC_NETWORK_CANVAS_URL || canonicalNetworkCanvasUrl;
   const url = new URL(configuredUrl);
 

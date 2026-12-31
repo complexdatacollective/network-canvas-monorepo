@@ -353,7 +353,6 @@ export function CompletedInterview({
       {completedActions.map((action, index) => (
         <Button
           // Actions are fixed for the life of the completed state.
-          // eslint-disable-next-line react/no-array-index-key
           key={index}
           color={index === 0 ? 'primary' : 'default'}
           onClick={action.onAction}

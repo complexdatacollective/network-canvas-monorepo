@@ -20,7 +20,6 @@ export const localforageStorageEngine = (onPersistReady) => {
     platform: getCapacitorPlatform(),
   })
     .catch((error) => {
-      // oxlint-disable-next-line no-console -- the only diagnostic for a failed migration; the app starts regardless and retries next launch
       console.error('Migrating data from the Cordova build failed', error);
     })
     .then(onPersistReady);

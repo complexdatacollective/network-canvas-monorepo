@@ -314,7 +314,6 @@ export const DescribeScreen = ({
                 <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
                   {form.questions.map((question, index) => (
                     // Questions have no identity beyond their position.
-                    // oxlint-disable-next-line react/no-array-index-key
                     <li key={index} className="flex items-start gap-2.5">
                       <span
                         aria-hidden="true"

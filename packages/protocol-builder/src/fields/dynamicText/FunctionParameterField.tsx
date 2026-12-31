@@ -428,7 +428,7 @@ function FunctionParameterField({
   return (
     // Not a <fieldset>: Chromium stops drawing rows that are sized by a
     // container query when one inside it changes.
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role -- see above; the blur bubbles up from the controls inside
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above; the blur bubbles up from the controls inside
     <div
       ref={row}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above

@@ -157,9 +157,10 @@ export default function StageWordingSection({
   const [decided, setDecided] = useState(localization !== undefined);
   useEffect(() => {
     if (decided || localization === undefined) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- read from the form's store as it stands when the languages arrive, which a render must not do
     setStartOn(shouldStartOn());
     setDecided(true);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- decided once, when the languages arrive
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- decided once, when the languages arrive
   }, [decided, localization]);
 
   const switchOff = useCallback(async () => {

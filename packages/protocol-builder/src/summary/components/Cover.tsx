@@ -72,8 +72,6 @@ const Cover = () => {
         <div className="flex items-center justify-end">
           <NetworkCanvasMark className="size-19" />
           <span className="font-heading text-xl leading-none font-bold">
-            {/* Product name is an invariant brand. */}
-            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
             Network Canvas
           </span>
         </div>

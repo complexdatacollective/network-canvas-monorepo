@@ -37,7 +37,7 @@ const FinishSessionStoryWrapper = (args: StoryArgs) => {
   const { onCompletedAction, ...stageArgs } = args;
   const configKey = JSON.stringify(stageArgs);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- configKey changes when an arg that the interview is built from does; the args object is new on every render
   const interview = useMemo(() => buildInterview(args), [configKey]);
   const rawPayload = useMemo(
     () =>

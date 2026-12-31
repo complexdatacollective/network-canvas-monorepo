@@ -308,7 +308,6 @@ function SegmentedCodeField(props: SegmentedCodeFieldProps) {
               inputRefs.current[i] = el;
             }}
             id={i === 0 ? id : undefined}
-            // oxlint-disable-next-line jsx-a11y/no-autofocus
             autoFocus={i === 0 ? autoFocus : undefined}
             type={sensitive ? 'password' : 'text'}
             inputMode={inputMode}

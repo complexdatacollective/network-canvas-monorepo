@@ -45,8 +45,6 @@ type EdgeSummaryProps = {
 };
 
 function EdgeSummary({ color, count, typeName }: EdgeSummaryProps) {
-  // The suggested canonical form removes CSS-required subtraction whitespace.
-  /* eslint-disable tailwindcss/enforce-canonical */
   const edgeColorClasses = cx(
     color === 'edge-color-seq-1' &&
       '[--fill-dark:oklch(from_var(--edge-1)_calc(l_-_var(--dark-mod))_c_h)] [--fill:var(--edge-1)]',
@@ -67,7 +65,6 @@ function EdgeSummary({ color, count, typeName }: EdgeSummaryProps) {
     color === 'edge-color-seq-9' &&
       '[--fill-dark:oklch(from_var(--edge-9)_calc(l_-_var(--dark-mod))_c_h)] [--fill:var(--edge-9)]',
   );
-  /* eslint-enable tailwindcss/enforce-canonical */
 
   const intl = useAppIntl();
   return (

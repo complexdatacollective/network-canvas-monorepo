@@ -184,6 +184,7 @@ export default function QuickAddField({
       ) {
         // Standalone QuickAddField consumers do not have a parent success
         // counter. Preserve the original inference for them.
+        // oxlint-disable-next-line react/set-state-in-effect -- the end of a submission is seen only as a change in the form store
         resetAfterSuccessfulSubmission();
       } else {
         setShowErrors(true);
@@ -229,7 +230,7 @@ export default function QuickAddField({
       }
       resetField();
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- resetField only closes and empties the field, as the one from the first render does
     [],
   );
 
@@ -269,6 +270,7 @@ export default function QuickAddField({
     if (!keepOpenRef.current) {
       setChecked(false);
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- submissionCount is a trigger: a successful add clears keepOpenRef, and a disabled field must then close
   }, [disabled, isFormSubmitting, submissionCount]);
 
   useEffect(() => {
@@ -276,6 +278,7 @@ export default function QuickAddField({
     // Once the user has submitted successfully, they know the workflow.
     // Typing resets the timer.
     if (!checked || submissionCount > 0) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the hint follows the timer below, so it is hidden where the timer is not started
       setShowTooltip(false);
       return undefined;
     }
@@ -289,6 +292,7 @@ export default function QuickAddField({
     return () => {
       clearTimeout(timer);
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fieldProps.value is a trigger: typing restarts the timer
   }, [checked, submissionCount, fieldProps.value]);
 
   return (

@@ -154,7 +154,6 @@ export function InterviewToastViewport() {
   return (
     <Toast.Portal container={portalContainer ?? undefined}>
       <Toast.Viewport
-        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview notifications"
         className={cx(
           'pointer-events-none fixed z-3001 perspective-[60rem] perspective-origin-top',

@@ -125,9 +125,7 @@ const config: NextConfig = {
   },
 };
 
-// eslint-disable-next-line no-process-env
 const posthogPersonalApiKey = process.env.POSTHOG_PERSONAL_API_KEY;
-// eslint-disable-next-line no-process-env
 const posthogProjectId = process.env.POSTHOG_PROJECT_ID;
 
 /**

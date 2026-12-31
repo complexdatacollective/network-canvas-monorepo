@@ -68,7 +68,6 @@ export const readEventStream = async (
   signal.addEventListener('abort', stopReading, { once: true });
   try {
     for (;;) {
-      // oxlint-disable-next-line no-await-in-loop -- a stream is read one chunk after another
       const { done, value } = await reader.read();
       if (done) break;
       parser.push(decoder.decode(value, { stream: true }));

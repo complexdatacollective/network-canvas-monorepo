@@ -66,7 +66,6 @@ function stampPage(file: string) {
   const content = readFileSync(file, 'utf-8');
   const previous = readTranslatedFrom(content);
   writeFileSync(file, writeTranslatedFrom(content, blobId));
-  // oxlint-disable-next-line no-console -- the report is the script's output
   console.log(
     `${relative(root, file)}: ${previous ?? '(none)'} -> ${blobId} (${relative(root, english)})`,
   );
@@ -81,7 +80,6 @@ function stampMessages(file: string) {
     sourcesFile,
     `${JSON.stringify(sourcesFor(english, readTree(file)), null, 2)}\n`,
   );
-  // oxlint-disable-next-line no-console -- the report is the script's output
   console.log(`${relative(root, sourcesFile)}: recorded today's English`);
 }
 
@@ -102,14 +100,12 @@ function stampLabels(file: string) {
     );
     mkdirSync(dirname(sourcesFile), { recursive: true });
     writeFileSync(sourcesFile, `${JSON.stringify(sorted, null, 2)}\n`);
-    // oxlint-disable-next-line no-console -- the report is the script's output
     console.log(`${relative(root, sourcesFile)}: ${key} -> "${english}"`);
   }
 }
 
 const files = process.argv.slice(2).map((f) => resolve(f));
 if (files.length === 0) {
-  // oxlint-disable-next-line no-console -- usage
   console.error('Name the translated pages or message catalogs to stamp.');
   process.exit(1);
 }

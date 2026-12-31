@@ -70,7 +70,6 @@ describe('openInArchitect', () => {
     expect(popupPost).toHaveBeenCalledTimes(1);
     const [message, targetOrigin] = popupPost.mock.calls[0] ?? [];
     expect(targetOrigin).toBe(ARCHITECT);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reading back what the code posted
     const payload = message as SketchImportPayload;
     expect(payload.type).toBe('sketch-import:payload');
     expect(payload.version).toBe(1);

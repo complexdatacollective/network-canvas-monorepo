@@ -75,9 +75,7 @@ function RuleSentence({
 const PERSON = testTypeId('person');
 const GROUPS = testVariableId('groups');
 
-const asCodebook = (value: object): Codebook =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  value as unknown as Codebook;
+const asCodebook = (value: object): Codebook => value as unknown as Codebook;
 
 it.each(['default', 'summary'] as const)(
   'formats the whole %s operand list across languages while retaining duplicate labels, markup, and stored values',

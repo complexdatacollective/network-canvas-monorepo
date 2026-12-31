@@ -872,7 +872,8 @@ const TranslationTableForm = ({
       revealedItem !== first.key &&
       !isItemDrawn(tableRef.current, first.key)
     ) {
-      // oxlint-disable-next-line react-hooks/set-state-in-effect -- the row has to be drawn before focus can be sent to it, which only a render after this one does
+      // The row has to be drawn before focus can be sent to it, which only a
+      // render after this one does.
       setRevealedItem(first.key);
       scrollToItem(first.index);
       return;
@@ -1379,7 +1380,6 @@ const TranslationTableForm = ({
                             used === 0 ? 0 : (translated / used) * 100
                           }
                           nudge={false}
-                          // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
                           label={`${name} translation progress`}
                           className="h-1.5"
                         />
@@ -1394,7 +1394,6 @@ const TranslationTableForm = ({
                         })}
                       </span>
                       <span className="sr-only" lang="en">
-                        {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
                         {`${translated} of ${used} translated`}
                       </span>
                     </div>

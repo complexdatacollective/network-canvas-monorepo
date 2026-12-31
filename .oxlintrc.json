@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
   // ESLint-compatible plugins, run inside the same oxlint invocation. NOTE
   // that a nested `.oxlintrc.json` REPLACES this list rather than extending
   // it, so a package with its own config must repeat any plugin it needs.
@@ -9,11 +9,21 @@
     "correctness": "error",
     "suspicious": "error"
   },
-  "options": { "typeAware": true },
+  "options": {
+    "typeAware": true,
+    // A disable comment that no longer hides anything is an error. Only the
+    // root configuration can set this.
+    "reportUnusedDisableDirectives": "error"
+  },
   "env": { "browser": true, "node": true, "es2024": true },
   "rules": {
     "no-console": "error",
-    "no-process-env": "error",
+    // `NODE_ENV` and `NEXT_RUNTIME` are replaced with constants in a build, so
+    // they are not configuration that a validated `env` module should read.
+    "node/no-process-env": [
+      "error",
+      { "allowedVariables": ["NODE_ENV", "NEXT_RUNTIME"] }
+    ],
     "no-unreachable": "error",
     "no-shadow": "error",
     "no-underscore-dangle": "off",
@@ -30,16 +40,6 @@
       }
     ],
     "no-unused-vars": [
-      "error",
-      {
-        "caughtErrors": "none",
-        "argsIgnorePattern": "^_",
-        "varsIgnorePattern": "^_",
-        "destructuredArrayIgnorePattern": "^_",
-        "ignoreRestSiblings": true
-      }
-    ],
-    "typescript/no-unused-vars": [
       "error",
       {
         "caughtErrors": "none",
@@ -134,6 +134,17 @@
   },
   "overrides": [
     {
+      // An app's validated `env` module, and code that no user runs.
+      "files": [
+        "**/env.js",
+        "**/*.config.*",
+        "**/*.test.*",
+        "**/__tests__/**",
+        "**/e2e/**"
+      ],
+      "rules": { "node/no-process-env": "off" }
+    },
+    {
       "files": ["**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"],
       "plugins": ["typescript", "unicorn", "oxc", "import", "promise"]
     },
@@ -167,7 +178,7 @@
         "tooling/**"
       ],
       "rules": {
-        "no-process-env": "off",
+        "node/no-process-env": "off",
         "no-console": "off",
         "react/rules-of-hooks": "off",
         "typescript/no-floating-promises": "off"

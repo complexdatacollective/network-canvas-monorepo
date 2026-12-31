@@ -152,7 +152,6 @@ const reviewed = async (share: boolean) => {
 /** Lets the sends that have begun finish, and their answers be saved. */
 const settled = async () => {
   for (let turn = 0; turn < 50; turn += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- one turn of the event loop after another
     await new Promise((resolve) => {
       setImmediate(resolve);
     });

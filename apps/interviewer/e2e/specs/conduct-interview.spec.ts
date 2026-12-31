@@ -113,10 +113,14 @@ function readStoredNodeCount(
             const row = get.result as
               | { network?: { nodes?: unknown[] } }
               | undefined;
-            if (!row) return resolve(null);
+            if (!row) {
+              resolve(null);
+              return;
+            }
             const nodes = row.network?.nodes;
             if (!Array.isArray(nodes)) {
-              return reject(new Error('session row has no plaintext network'));
+              reject(new Error('session row has no plaintext network'));
+              return;
             }
             resolve(nodes.length);
           };
@@ -179,7 +183,10 @@ function readStoredFinish(
                   finishOutcome?: unknown;
                 }
               | undefined;
-            if (!row) return resolve(null);
+            if (!row) {
+              resolve(null);
+              return;
+            }
             resolve({
               finishedAt: row.finishedAt,
               finishStageId: row.finishStageId,

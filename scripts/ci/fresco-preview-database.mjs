@@ -598,7 +598,6 @@ function option(args, name) {
 }
 
 function requiredEnv(name) {
-  // eslint-disable-next-line no-process-env
   const value = process.env[name];
   if (!value) throw new Error(`${name} is not set`);
   return value;
@@ -666,7 +665,6 @@ async function runCli() {
     throw new Error('usage: fresco-preview-database.mjs sync|teardown');
   }
 
-  // eslint-disable-next-line no-process-env
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
   if (summaryFile) appendFileSync(summaryFile, `${summary}\n`);
 }

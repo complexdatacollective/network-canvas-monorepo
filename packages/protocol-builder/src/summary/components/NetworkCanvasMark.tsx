@@ -4,7 +4,6 @@ export const NetworkCanvasMark = ({ className }: { className?: string }) => (
     viewBox="0 0 213.27 157.99"
     className={className}
     role="img"
-    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
     aria-label="A Network Canvas project"
     lang="en"
   >

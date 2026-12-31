@@ -1,7 +1,14 @@
 'use client';
 
 import { get } from 'es-toolkit/compat';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Node from '@codaco/fresco-ui/Node';
@@ -83,8 +90,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
   const annotationLayer = useRef<AnnotationsHandle>(null);
 
   // Zustand store for real-time positions
-  const storeRef = useRef(createCanvasStore());
-  const store = storeRef.current;
+  const [store] = useState(() => createCanvasStore());
 
   // Measure the rendered node size off-screen so the layout's collision radius
   // tracks the live `--theme-root-size` scaling. A size="sm" Node matches the
@@ -149,6 +155,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
 
   useEffect(() => {
     track('narrative_preset_updated', {
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
       preset_index: presetIndex,
       changed: 'highlight',
     });
@@ -162,6 +169,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
       return;
     }
     track('narrative_preset_updated', {
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
       preset_index: presetIndex,
       changed: 'group',
     });
@@ -175,6 +183,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
       return;
     }
     track('narrative_preset_updated', {
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
       preset_index: presetIndex,
       changed: 'edge_type',
     });
@@ -257,13 +266,15 @@ const Narrative = ({ stage }: NarrativeProps) => {
     [nodesWithLayout],
   );
   const nodesWithLayoutRef = useRef(nodesWithLayout);
-  nodesWithLayoutRef.current = nodesWithLayout;
+  useLayoutEffect(() => {
+    nodesWithLayoutRef.current = nodesWithLayout;
+  }, [nodesWithLayout]);
 
   // Sync positions from nodes when the preset's layout or the node set changes. This
   // runs before useAutoLayout reads store.positions to seed the simulation.
   useEffect(() => {
     store.getState().syncFromNodes(nodesWithLayoutRef.current, layoutId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- nodeIdsKey is the trigger: the nodes are read from the ref
   }, [nodeIdsKey, layoutId, store]);
 
   // Read-only but fully interactive layout. persist:false makes syncToRedux

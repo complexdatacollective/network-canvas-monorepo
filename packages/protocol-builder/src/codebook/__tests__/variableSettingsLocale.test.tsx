@@ -219,7 +219,12 @@ describe('codebook copy produced outside React, read in Spanish', () => {
  * proves what it reaches is a catalog rather than a literal.
  */
 describe('a thrown refusal a researcher can act on', () => {
-  it.each([
+  it.each<{
+    caseName: string;
+    error: Error;
+    english: string;
+    spanish: string;
+  }>([
     {
       caseName: 'a duplicate attribute name',
       error: new DuplicateVariableNameError('Age'),

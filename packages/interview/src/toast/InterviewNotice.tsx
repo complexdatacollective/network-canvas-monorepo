@@ -178,7 +178,8 @@ export function InterviewNotice({
   const Icon = icon ?? variantIcons[variant];
 
   return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the toast or popover supplies the role, and the chevron is the button for the keyboard.
+    // The toast or popover supplies the role, and the chevron is the button
+    // for the keyboard.
     <Surface
       {...rootProps}
       // Naming the series starts the surface levels again, at the first.

@@ -52,7 +52,6 @@ describe('CompareScreen', () => {
       vi.fn(async (input: unknown, init?: RequestInit) => {
         const { url, method } = describeCall(input, init);
         if (method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as CreateJobRequest;
           posts.push(body.jobId);
           return jsonResponse({ jobId: body.jobId ?? 'job-new' });
@@ -98,7 +97,6 @@ describe('CompareScreen', () => {
       vi.fn(async (input: unknown, init?: RequestInit) => {
         const { url, method } = describeCall(input, init);
         if (url === '/api/jobs' && method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as CreateJobRequest;
           return jsonResponse({ jobId: `job-${body.provider}` });
         }
@@ -142,7 +140,6 @@ describe('CompareScreen', () => {
       vi.fn(async (input: unknown, init?: RequestInit) => {
         const { url, method } = describeCall(input, init);
         if (url === '/api/jobs' && method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as CreateJobRequest;
           created.push(body);
           return jsonResponse({ jobId: `job-${body.provider}` });
@@ -232,7 +229,6 @@ describe('CompareScreen', () => {
       vi.fn(async (input: unknown, init?: RequestInit) => {
         const { url, method } = describeCall(input, init);
         if (url === '/api/jobs' && method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as CreateJobRequest;
           if (body.provider === 'anthropic')
             return jsonResponse({ jobId: 'job-anthropic' });
@@ -280,7 +276,6 @@ describe('CompareScreen', () => {
       vi.fn(async (input: unknown, init?: RequestInit) => {
         const { url, method } = describeCall(input, init);
         if (url === '/api/jobs' && method === 'POST') {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double reading its own request
           const body = JSON.parse(requestBodyText(init)) as CreateJobRequest;
           if (body.provider === 'anthropic')
             return jsonResponse({ jobId: 'job-anthropic' });

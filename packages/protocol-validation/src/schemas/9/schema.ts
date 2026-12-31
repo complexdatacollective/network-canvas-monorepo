@@ -1304,12 +1304,10 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       stage.prompts.forEach((prompt: Prompt, promptIndex: number) => {
         // createEdge references validation (entity-type reference, not attribute)
         if ('createEdge' in prompt && prompt.createEdge) {
-          if (
-            !(
-              protocol.codebook.edge &&
-              Object.keys(protocol.codebook.edge).includes(prompt.createEdge)
-            )
-          ) {
+          if (!(
+            protocol.codebook.edge &&
+            Object.keys(protocol.codebook.edge).includes(prompt.createEdge)
+          )) {
             ctx.addIssue({
               code: 'custom' as const,
               message: `Prompt ${promptIndex + 1} creates edges of a type that is not in the codebook.`,

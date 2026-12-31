@@ -1257,7 +1257,6 @@ describe('a rule that compares the result of a function', () => {
         [NUMBER]: { function: 'numberOfNodes', nodeType: KEPT_SECRET },
       },
       // Not read: the rules below are described by `label`.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
       naming: {
         functionParts: () => undefined,
       } as unknown as FunctionRuleSource['naming'],

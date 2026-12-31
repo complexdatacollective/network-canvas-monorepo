@@ -75,10 +75,10 @@ export function useRuleProtocol(): RuleProtocol {
   // needed there where a codebook is given. Whether there is one is decided by
   // where a rule editor is mounted, and stays so.
   if (!hasHost && given !== undefined) return { ...given, stillReading: false };
-  // oxlint-disable react-hooks/rules-of-hooks -- see above: the branch never changes between renders of one mounted editor
+  // oxlint-disable react-hooks/rules-of-hooks, react/hooks -- see above: the branch never changes between renders of one mounted editor
   const { codebook, orderedStages } = useProtocolContext();
   const stillReading = useProtocolReading().status === 'reading';
-  // oxlint-enable react-hooks/rules-of-hooks
+  // oxlint-enable react-hooks/rules-of-hooks, react/hooks
   return {
     codebook,
     wholeCodebook: codebook,

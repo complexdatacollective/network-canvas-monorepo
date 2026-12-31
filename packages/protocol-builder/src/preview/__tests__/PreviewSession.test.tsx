@@ -68,7 +68,6 @@ vi.mock('@codaco/interview', async () => {
                 {props.finishConfirmationDescription}
               </span>
               {props.completedActions?.map((action, index) => (
-                // eslint-disable-next-line react/no-array-index-key
                 <button key={index} onClick={action.onAction}>
                   {action.label}
                 </button>

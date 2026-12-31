@@ -23,9 +23,16 @@ export const createLegacyAppPreviewPlugin = (app: LegacyApp): Plugin => ({
       LEGACY_APP_DIST_DIR,
     );
     server.middlewares.use((req, res, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-      if (!statSync(join(legacyRoot, 'index.html'), { throwIfNoEntry: false }))
-        return next();
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      if (
+        !statSync(join(legacyRoot, 'index.html'), { throwIfNoEntry: false })
+      ) {
+        next();
+        return;
+      }
       const url = new URL(req.url ?? '/', 'http://preview.invalid');
       const route = legacyAppPreviewRoute(url.pathname, (relativePath) => {
         try {
@@ -38,7 +45,10 @@ export const createLegacyAppPreviewPlugin = (app: LegacyApp): Plugin => ({
           return false;
         }
       });
-      if (route === null || 'serve' in route) return next();
+      if (route === null || 'serve' in route) {
+        next();
+        return;
+      }
       if ('redirect' in route) {
         res.statusCode = 301;
         res.setHeader('Location', `${route.redirect}${url.search}`);

@@ -215,7 +215,6 @@ const postWithFormatFallback = async (
   for (const format of ANSWER_FORMATS) {
     let response: Response;
     try {
-      // oxlint-disable-next-line no-await-in-loop -- each way of asking is tried only after the one before was refused
       response = await send(format, timeout.signal);
     } catch {
       const interruption = timeout.interruption();
@@ -224,7 +223,6 @@ const postWithFormatFallback = async (
         : interrupted(interruption);
     }
     if (response.ok) return response;
-    // oxlint-disable-next-line no-await-in-loop -- as above
     const body = await readJson(response);
     const interruption = timeout.interruption();
     if (interruption !== null) return interrupted(interruption);

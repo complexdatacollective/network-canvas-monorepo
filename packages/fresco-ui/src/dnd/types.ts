@@ -78,9 +78,7 @@ export type UseDropTargetReturn = {
  * was not made); anything else, or a promise of anything else, says it took
  * it, at the moment the promise resolves.
  */
-export type DropOutcome =
-  // oxlint-disable-next-line typescript/no-invalid-void-type -- a handler that returns nothing takes every drop
-  boolean | void | Promise<boolean | void>;
+export type DropOutcome = boolean | void | Promise<boolean | void>;
 
 /** Carries out a drop of everything the drag carries. */
 export type DropCallback = (items: readonly DragMetadata[]) => DropOutcome;

@@ -11,7 +11,6 @@ import {
 
 declare global {
   // Base UI checks this flag before waiting for CSS animations to finish.
-  // eslint-disable-next-line no-var
   var BASE_UI_ANIMATIONS_DISABLED: boolean;
 }
 

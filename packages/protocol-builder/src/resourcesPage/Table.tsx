@@ -162,7 +162,6 @@ const Table = ({ data, columns }: TableProps) => {
       </thead>
       <tbody>
         {sortedRows.map((row, rowIndex) => (
-          // eslint-disable-next-line react/no-array-index-key
           <tr key={rowIndex}>
             {columns.map((column) => (
               <td key={column.accessor}>
