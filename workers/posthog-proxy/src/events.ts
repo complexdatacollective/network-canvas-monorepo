@@ -3,10 +3,8 @@ type JsonObject = Record<string, unknown>;
 /** The paths that PostHog clients send events to. */
 const EVENT_PATH = /^\/(?:e|batch|capture|track|i\/v0\/e)\/?$/;
 
-/**
- * Must equal POSTHOG_LOCATION_PROPERTIES in @codaco/shared-consts. They are
- * repeated here because that import would add the whole package to the Worker.
- */
+// Must equal POSTHOG_LOCATION_PROPERTIES in @codaco/shared-consts, which would
+// add the whole package to the Worker.
 const LOCATION_PROPERTIES = ['$timezone', '$timezone_offset'];
 
 export function isEventPath(pathname: string): boolean {
@@ -17,34 +15,69 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function gunzip(body: ArrayBuffer): Promise<string> {
-  const stream = new Blob([body])
+/** Far more than PostHog accepts, and far less than the Worker's memory. */
+const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024;
+
+export class PayloadTooLargeError extends Error {}
+
+/** Stops at the limit, because a small body can expand to fill the memory. */
+async function gunzip(body: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = new Blob([body])
     .stream()
-    .pipeThrough(new DecompressionStream('gzip'));
-  return new Response(stream).text();
+    .pipeThrough(new DecompressionStream('gzip'))
+    .getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_PAYLOAD_BYTES) {
+      await reader.cancel();
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(new Uint8Array(value));
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+
+function parseJson(text: string): unknown {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value;
+  } catch {
+    return undefined;
+  }
+}
+
+function decodeBase64(encoded: string): string {
+  // A `+` that was not escaped in the form is read as a space.
+  const bytes = atob(encoded.replaceAll(' ', '+'));
+  return new TextDecoder().decode(
+    Uint8Array.from(bytes, (character) => character.charCodeAt(0)),
+  );
 }
 
 /**
- * Reads a request body in any of the formats that PostHog clients send: gzip,
- * JSON, or base64 in a form field, which `sendBeacon` uses. Returns undefined
- * for anything else.
+ * Reads a body as gzip or plain JSON, or as a form with JSON or base64 in its
+ * `data` field, which `sendBeacon` uses. Returns undefined for anything else.
  */
 export async function readPayload(body: ArrayBuffer): Promise<unknown> {
+  if (body.byteLength > MAX_PAYLOAD_BYTES) throw new PayloadTooLargeError();
   try {
-    const [first, second] = new Uint8Array(body);
-    const isGzip = first === 0x1f && second === 0x8b;
-    let text = isGzip ? await gunzip(body) : new TextDecoder().decode(body);
+    const received = new Uint8Array(body);
+    const isGzip = received[0] === 0x1f && received[1] === 0x8b;
+    const text = new TextDecoder().decode(
+      isGzip ? await gunzip(body) : received,
+    );
+    const payload = parseJson(text);
+    if (payload !== undefined) return payload;
 
-    if (text.startsWith('data=')) {
-      const encoded = new URLSearchParams(text).get('data') ?? '';
-      text = new TextDecoder().decode(
-        Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0)),
-      );
-    }
-
-    const payload: unknown = JSON.parse(text);
-    return payload;
-  } catch {
+    const data = new URLSearchParams(text).get('data');
+    if (data === null) return undefined;
+    return parseJson(data) ?? parseJson(decodeBase64(data));
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) throw error;
     return undefined;
   }
 }
@@ -63,9 +96,8 @@ function eventProperties(payload: unknown): JsonObject[] {
 }
 
 /**
- * Whether a payload may be sent with the network address of the person. It may
- * not if an event asks not to be located, as anonymous feedback does, or if the
- * payload cannot be read, because it could contain such an event.
+ * False if an event asks not to be located, as anonymous feedback does, or if
+ * the payload cannot be read, because it could contain such an event.
  */
 export function mayBeLocated(payload: unknown): boolean {
   return (
@@ -76,10 +108,7 @@ export function mayBeLocated(payload: unknown): boolean {
   );
 }
 
-/**
- * Deletes the properties that show roughly where the person is. Returns whether
- * there were any.
- */
+/** Returns whether there was anything to delete. */
 export function deleteLocations(payload: unknown): boolean {
   let deleted = false;
   for (const properties of eventProperties(payload)) {

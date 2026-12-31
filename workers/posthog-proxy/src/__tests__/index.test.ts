@@ -204,6 +204,22 @@ describe("the time zone of the person's device", () => {
   );
 
   it.each([
+    ['base64', (value: unknown) => encodeURIComponent(base64(value))],
+    ['base64 that was not escaped', (value: unknown) => base64(value)],
+    ['JSON', (value: unknown) => encodeURIComponent(JSON.stringify(value))],
+  ])(
+    'is removed from a form with %s after another field',
+    async (_kind, encode) => {
+      const request = await received({
+        origin: FRESCO,
+        path: '/e/',
+        body: `sent_at=1&data=${encode(event())}`,
+      });
+      expect(await request.json()).toEqual(withoutTimeZone);
+    },
+  );
+
+  it.each([
     ['a website', { origin: WEBSITE }],
     ['a researcher page', { origin: FRESCO, headers: RESEARCHER_PAGE }],
   ])('is kept for %s', async (_page, sent) => {
@@ -219,5 +235,37 @@ describe("the time zone of the person's device", () => {
       const request = await received({ origin: FRESCO, path, body: 'other' });
       expect(await request.text()).toBe('other');
     }
+  });
+});
+
+describe('events that cannot be checked', () => {
+  /** The status that the sender receives, if nothing is sent to PostHog. */
+  async function refusal(path: string, init: RequestInit) {
+    const upstream = vi.fn();
+    vi.stubGlobal('fetch', upstream);
+    const { status } = await worker.fetch(
+      new Request(`https://ph-relay.networkcanvas.com${path}`, init),
+      {},
+      { waitUntil: () => undefined },
+    );
+    expect(upstream).not.toHaveBeenCalled();
+    return status;
+  }
+
+  it('are refused in the address', async () => {
+    expect(await refusal('/e/?data=e30=', { method: 'GET' })).toBe(400);
+    expect(await refusal('/e/?data=e30=', { method: 'POST', body: '{}' })).toBe(
+      400,
+    );
+  });
+
+  it('are refused when they expand beyond the limit', async () => {
+    const bomb = await new Response(
+      new Blob([new Uint8Array(40 * 1024 * 1024)])
+        .stream()
+        .pipeThrough(new CompressionStream('gzip')),
+    ).arrayBuffer();
+    expect(bomb.byteLength).toBeLessThan(100 * 1024);
+    expect(await refusal('/e/', { method: 'POST', body: bomb })).toBe(413);
   });
 });
