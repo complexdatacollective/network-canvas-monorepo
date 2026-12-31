@@ -26,6 +26,8 @@ Architect has a new start screen.
   your browser.
 - All the pages of Architect, including those of an open protocol, now have a
   background of graph paper.
+- The dates when a protocol was added and last edited now include the year if
+  they are not in the current year.
 - The explanation of where your protocols are stored, and the button that clears
   all of them, are now below the list of your protocols.
 - The start screen has the same header as the Network Canvas websites. It
