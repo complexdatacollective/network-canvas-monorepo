@@ -1,5 +1,5 @@
 import { Redacted, Schema } from 'effect';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
@@ -42,16 +42,10 @@ afterEach(async () => {
   served = undefined;
 });
 
-async function until(
-  predicate: () => boolean,
-  what: string,
-  timeoutMs = 5_000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!predicate()) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+async function until(predicate: () => boolean, what: string): Promise<void> {
+  await vi.waitFor(() => {
+    if (!predicate()) throw new Error(`timed out waiting for ${what}`);
+  }, 5_000);
 }
 
 describe('a protocol stream over a socket that drops mid-stream', () => {

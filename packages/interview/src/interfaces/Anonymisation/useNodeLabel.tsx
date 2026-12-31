@@ -289,7 +289,7 @@ function useLabelReader(): ReadLabel {
   // Shared by the Labels of one network on one date, in one codebook.
   const values = useMemo(
     () => createValueCache(),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- a change of any of these makes the cached values out of date
     [base, networkIndex, connectivity],
   );
 

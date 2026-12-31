@@ -20,6 +20,7 @@
     "check:reduced-motion": "node scripts/buildtime/check-reduced-motion.mjs",
     "verify:publish-exports": "node scripts/release/verify-publish-exports.mjs",
     "lint": "oxlint && oxfmt --check .",
+    "lint:baseline": "node scripts/lint-baseline.mjs",
     "lint:fix": "oxlint --fix --quiet && oxfmt .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -60,6 +61,7 @@
   },
   "lint-staged": {
     "*.{js,jsx,mjs,cjs,ts,tsx}": [
+      "node scripts/lint-baseline.mjs --staged",
       "oxlint --fix --quiet",
       "oxfmt --no-error-on-unmatched-pattern"
     ],

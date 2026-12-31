@@ -1,0 +1,47 @@
+{
+  "no-low-value-comments": {
+    "apps/documentation/app/[locale]/layout.tsx": 1,
+    "apps/documentation/components/DocSearchComponent.tsx": 1,
+    "apps/documentation/components/DocumentationFooter.tsx": 1,
+    "apps/documentation/components/DownloadLink.tsx": 1,
+    "apps/documentation/components/Sidebar.tsx": 3,
+    "apps/documentation/components/__tests__/DocumentationFooter.hydration.test.tsx": 1,
+    "apps/documentation/components/customComponents/AppCompatibilityTable.tsx": 1,
+    "apps/documentation/lib/__tests__/translations.test.ts": 1,
+    "apps/documentation/lib/__tests__/unwrapBlockComponents.test.ts": 1,
+    "apps/documentation/lib/analytics/articleFeedback.ts": 1,
+    "apps/documentation/lib/analytics/isProductionHost.ts": 1,
+    "apps/documentation/lib/docs.tsx": 4,
+    "apps/documentation/lib/headingIds.ts": 1,
+    "apps/documentation/lib/headingWords.ts": 1,
+    "apps/documentation/lib/helper_functions.ts": 7,
+    "apps/documentation/lib/i18n/translations.ts": 3,
+    "apps/documentation/lib/interfaceCompatibility.ts": 1,
+    "apps/documentation/lib/processYamlMatter.ts": 2,
+    "apps/documentation/lib/unwrapBlockComponents.ts": 1,
+    "apps/documentation/netlify/edge-functions/locale.ts": 1,
+    "apps/documentation/next.config.ts": 2,
+    "apps/documentation/scripts/generateSampleProtocol.ts": 1,
+    "apps/documentation/scripts/stampTranslations.ts": 1,
+    "apps/documentation/scripts/validate-redirects.ts": 1
+  },
+  "no-own-module-mocks": {
+    "apps/documentation/components/SharedNav/__tests__/SharedNav.test.tsx": 2,
+    "apps/documentation/components/__tests__/ArticleFeedback.test.tsx": 2,
+    "apps/documentation/components/__tests__/DocumentationFooter.hydration.test.tsx": 3,
+    "apps/documentation/components/__tests__/Layout.test.tsx": 6,
+    "apps/documentation/components/__tests__/Sidebar.test.tsx": 1,
+    "apps/documentation/components/__tests__/article.test.tsx": 1,
+    "apps/documentation/lib/analytics/__tests__/instrumentationClient.test.ts": 1,
+    "apps/documentation/lib/analytics/__tests__/sendArticleFeedback.test.ts": 1
+  },
+  "no-unreasoned-state-sync": {
+    "apps/documentation/components/ArticleFeedback.tsx": 1,
+    "apps/documentation/components/DocSearchComponent.tsx": 1,
+    "apps/documentation/components/MobileSidebarDialog.tsx": 1,
+    "apps/documentation/components/NotFound/NotFoundContent.tsx": 1,
+    "apps/documentation/components/Sidebar.tsx": 2,
+    "apps/documentation/components/TableOfContents.tsx": 1,
+    "apps/documentation/hooks/useHighlighted.ts": 1
+  }
+}

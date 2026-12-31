@@ -334,7 +334,7 @@ export function useField(config: UseFieldConfig): UseFieldResult {
         ? // oxlint-disable-next-line react/memo-dependencies -- `validationPropsJson` and `resolvedValidationContext` stand for `propsWithContext`, which is a new object on every render
           makeValidationHints(propsWithContext, intl, valueLocale)
         : undefined,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `validationPropsJson` and `resolvedValidationContext` stand for `propsWithContext`, as above
     [
       showValidationHints,
       validationPropsJson,

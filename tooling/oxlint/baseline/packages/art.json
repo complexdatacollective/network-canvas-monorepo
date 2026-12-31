@@ -1,0 +1,36 @@
+{
+  "no-low-value-comments": {
+    "packages/art/src/NetworkWeaveBackground/NetworkWeaveBackground.tsx": 1,
+    "packages/art/src/NetworkWeaveBackground/NetworkWeaveSignalStage.tsx": 1,
+    "packages/art/src/PageBackground/PageBackground.tsx": 1,
+    "packages/art/src/__tests__/clientBoundary.test.ts": 6,
+    "packages/art/src/frameDelta.ts": 1
+  },
+  "no-manual-memo": {
+    "packages/art/src/BackgroundBlobs/BackgroundBlobs.tsx": 1,
+    "packages/art/src/BackgroundLights/BackgroundLights.tsx": 1,
+    "packages/art/src/NetworkWeaveBackground/NetworkWeaveBackground.tsx": 1,
+    "packages/art/src/PageBackground/PageBackground.tsx": 3,
+    "packages/art/src/Pattern/Pattern.tsx": 1,
+    "packages/art/src/Pattern/variants/Crosses.tsx": 1,
+    "packages/art/src/Pattern/variants/Dots.tsx": 1,
+    "packages/art/src/Pattern/variants/Flow.tsx": 1,
+    "packages/art/src/Pattern/variants/Rings.tsx": 1,
+    "packages/art/src/Pattern/variants/Squiggles.tsx": 1,
+    "packages/art/src/Pattern/variants/Tiles.tsx": 1,
+    "packages/art/src/Pattern/variants/Truchet.tsx": 1
+  },
+  "no-own-module-mocks": {
+    "packages/art/src/NetworkWeaveBackground/__tests__/NetworkWeaveBackground.test.tsx": 1,
+    "packages/art/src/__tests__/PageBackground.component.test.tsx": 2,
+    "packages/art/src/__tests__/PageBackground.ssr.test.tsx": 1,
+    "packages/art/src/illustration/__tests__/motion.test.tsx": 1
+  },
+  "no-unreasoned-state-sync": {
+    "packages/art/src/BackgroundBlobs/useCanvas.ts": 1,
+    "packages/art/src/BackgroundLights/BackgroundLights.tsx": 2,
+    "packages/art/src/NetworkWeaveBackground/NetworkWeaveDots.tsx": 1,
+    "packages/art/src/NetworkWeaveBackground/NetworkWeaveSignalStage.tsx": 1,
+    "packages/art/src/PageBackground/PageBackground.tsx": 5
+  }
+}

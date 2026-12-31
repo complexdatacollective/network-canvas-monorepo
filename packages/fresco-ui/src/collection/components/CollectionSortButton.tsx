@@ -75,7 +75,7 @@ export function CollectionSortButton({
   );
 
   if (!sortManager) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- tells the developer why nothing is shown
     console.warn(
       'CollectionSortButton must be used within a Collection component',
     );

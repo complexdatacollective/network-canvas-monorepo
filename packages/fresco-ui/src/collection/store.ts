@@ -172,7 +172,7 @@ function buildNodes<T>(
     // to never complete because the Map-based measurement count can never
     // equal the array length.
     if (itemsMap.has(key)) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the item is not shown, and nothing on the page says so
       console.warn(
         `[collection/store] Duplicate key "${String(key)}" encountered at index ${index}; skipping. ` +
           'This row will not be displayed. Check that your keyExtractor returns a unique value for each item.',

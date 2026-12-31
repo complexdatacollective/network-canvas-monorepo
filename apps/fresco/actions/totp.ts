@@ -113,7 +113,7 @@ export async function enableTotp() {
 
     return { error: null, data: { secret, qrCodeDataUrl } };
   } catch (err) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- names the action that failed, which the rethrown error does not
     console.error('[enableTotp] FATAL ERROR:', err);
     throw err;
   }

@@ -169,7 +169,7 @@ export const useGeospatialSearch = ({
         setSuggestions(response.suggestions);
         setSearchFailed(false);
       } catch (error) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the participant learns only that the search failed, so the cause is logged
         console.error('Search error:', error);
         if (isStale()) return;
         setSuggestions([]);
@@ -316,7 +316,7 @@ export const useGeospatialSearch = ({
         map.flyTo({ center: [lng, lat], zoom: FLY_TO_ZOOM });
         return 'moved';
       } catch (error) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the caller learns only that the place is unavailable, so the cause is logged
         console.error('Retrieve error:', error);
         return 'unavailable';
       } finally {

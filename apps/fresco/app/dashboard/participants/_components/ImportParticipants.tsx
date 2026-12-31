@@ -183,7 +183,7 @@ export default function ImportParticipants() {
 
         setOpen(false);
       } catch (e) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the toast gives only a general message, so the cause is logged
         console.log(e);
         add({
           title: <AppMessage message={messages.error} />,

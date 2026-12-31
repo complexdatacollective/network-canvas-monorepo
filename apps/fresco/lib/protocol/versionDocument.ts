@@ -40,7 +40,7 @@ const OriginalProtocolSchema = z.object({
 });
 
 const report = (error: unknown) =>
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the caller learns only that the file could not be read, so the cause is logged
   console.error('Could not read the original file of a protocol:', error);
 
 /**

@@ -24,7 +24,7 @@ import {
 import { readEncryptedAttribute } from '../../Anonymisation/decryptionScope';
 import { decryptValue } from '../../Anonymisation/encryptionFormat';
 import { generateSecureAttributes } from '../../Anonymisation/utils';
-import { useComposerActions } from '../useComposerActions';
+import { createComposerActions } from '../createComposerActions';
 import { createUndoStore } from '../useUndoStore';
 
 const QUICK_ADD_VAR = testVariableId('var-quick-add');
@@ -96,7 +96,7 @@ function renderActions(store: Store) {
   const undoStore = createUndoStore();
   const { result } = renderHook(
     () =>
-      useComposerActions({
+      createComposerActions({
         nodeTypes: [NODE_TYPE],
         layoutId: LAYOUT_VAR,
         automaticLayoutDefault: false,
@@ -135,7 +135,7 @@ async function readStoredName(node: NcNode | undefined) {
   return decryptValue(key, stored.value, stored.value);
 }
 
-describe('useComposerActions with an encrypted quick-add variable', () => {
+describe('createComposerActions with an encrypted quick-add variable', () => {
   it('createNodeAt stores the name as ciphertext with its metadata', async () => {
     const store = await makeStore();
     const { result } = renderActions(store);
@@ -330,7 +330,7 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
   });
 });
 
-describe('useComposerActions while the interview is locked', () => {
+describe('createComposerActions while the interview is locked', () => {
   it('refuses to create a node with an encrypted name, storing nothing and recording no undo step', async () => {
     const store = await makeStore({ locked: true });
     const { result, undoStore } = renderActions(store);

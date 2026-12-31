@@ -2,7 +2,7 @@ import { Redacted, Schema } from 'effect';
 // @vitest-environment node
 // jsdom's realm has a `Uint8Array` of its own, which the contract's
 // `instanceof` check refuses.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   ResourceDescriptorSchema,
@@ -226,11 +226,11 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
       (event) => seen.push(event),
       controller.signal,
     );
-    const deadline = Date.now() + 5_000;
-    while (!seen.some((event) => event.type === 'revision')) {
-      if (Date.now() > deadline) throw new Error('no revision was replayed');
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await vi.waitFor(() => {
+      if (!seen.some((event) => event.type === 'revision')) {
+        throw new Error('no revision was replayed');
+      }
+    }, 5_000);
     controller.abort();
     await channel;
 

@@ -63,7 +63,7 @@ export async function secureUploads(
           Effect.as([[key, copy] as const]),
           Effect.catch((error) =>
             Effect.sync(() => {
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- the file is left out of the copies, so the cause is logged
               console.error('Could not copy an uploaded file:', error);
               return [];
             }),
@@ -151,7 +151,7 @@ export async function emptyCurrentStorage(): Promise<boolean> {
       includeWaiting: true,
     });
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the caller learns only that files remain, so the cause is logged
     console.error('Could not delete files that nothing uses:', error);
     return false;
   }
@@ -164,7 +164,7 @@ export function sweepAfterResponse(): void {
     try {
       await sweepUnreferencedFiles();
     } catch (error) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- this runs after the response, so nobody else can be told
       console.error('Could not delete files that nothing uses:', error);
     }
   });

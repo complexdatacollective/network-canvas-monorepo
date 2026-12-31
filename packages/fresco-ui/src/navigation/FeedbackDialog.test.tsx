@@ -227,7 +227,7 @@ describe('FeedbackDialog', () => {
     const view = renderOnPage(
       <FeedbackDialog
         onSubmit={onSubmit}
-        // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+        // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- FeedbackDialog adds the label to this button
         renderTrigger={<button type="button" data-testid="in-drawer" />}
       />,
     );

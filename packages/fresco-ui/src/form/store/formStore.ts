@@ -683,7 +683,7 @@ const readDocumentAt = (
   document: Record<string, unknown>,
   path: ObjectPath,
 ): FieldValue =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every node of a document of `FieldValue`s is a `FieldValue`
   readObjectPath(document, path) as FieldValue;
 
 export const createFormStore = (
@@ -2039,7 +2039,7 @@ export const createFormStore = (
         const state = get();
 
         if (!state.submitHandler) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- tells the developer why nothing was submitted
           console.warn('No submit handler registered');
           return;
         }
