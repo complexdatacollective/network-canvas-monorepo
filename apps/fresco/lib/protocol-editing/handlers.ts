@@ -112,10 +112,14 @@ const resourceOwner = Effect.fnUntraced(function* (protocolId: string) {
   return owner ?? (yield* new ProtocolNotFound({ protocolId }));
 });
 
-const requireDraft = Effect.fnUntraced(function* (protocolId: string) {
-  const exists = yield* runOnServer(() => hasDraft(protocolId));
-  if (!exists) yield* new ProtocolNotFound({ protocolId });
-});
+const requireDraft = (protocolId: string) =>
+  runOnServer(() => hasDraft(protocolId)).pipe(
+    Effect.filterOrFail(
+      (exists) => exists,
+      () => new ProtocolNotFound({ protocolId }),
+    ),
+    Effect.asVoid,
+  );
 
 const sectionOf = Effect.fnUntraced(function* (
   draft: Draft,

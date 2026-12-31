@@ -221,10 +221,8 @@ export const makeZipOutput = (sink: ZipSink): Layer.Layer<Output> =>
       }).pipe(
         Effect.flatMap(() =>
           Fiber.join(sinkFiber).pipe(
-            Effect.catch((cause) =>
-              cause instanceof OutputError
-                ? Effect.fail(cause)
-                : Effect.fail(new OutputError({ cause })),
+            Effect.mapError((cause) =>
+              cause instanceof OutputError ? cause : new OutputError({ cause }),
             ),
           ),
         ),

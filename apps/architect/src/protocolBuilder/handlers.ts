@@ -518,26 +518,23 @@ export const ArchitectHandlers = (
               return yield* new SectionsLocked(blocked);
             }
             const subject = input.subject;
-            return yield* Effect.tryPromise({
-              try: async () => {
-                const { changed } = await revisions.write(() =>
-                  store
-                    .dispatch(
-                      deleteVariableAsync({
-                        entity: subject.entity,
-                        ...(subject.entity === 'ego'
-                          ? {}
-                          : { type: subject.type }),
-                        variable: input.variableId,
-                      }),
-                    )
-                    .unwrap(),
-                );
-                return refactorResult(revisions, changed, owner);
-              },
-              catch: (error) => error,
+            return yield* Effect.promise(async () => {
+              const { changed } = await revisions.write(() =>
+                store
+                  .dispatch(
+                    deleteVariableAsync({
+                      entity: subject.entity,
+                      ...(subject.entity === 'ego'
+                        ? {}
+                        : { type: subject.type }),
+                      variable: input.variableId,
+                    }),
+                  )
+                  .unwrap(),
+              );
+              return refactorResult(revisions, changed, owner);
             }).pipe(
-              Effect.catch((error) => {
+              Effect.catchDefect((error) => {
                 const state = store.getState();
                 if (getIsUsed(state)[input.variableId] !== true) {
                   return Effect.die(error);
@@ -565,23 +562,20 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            return yield* Effect.tryPromise({
-              try: async () => {
-                const { changed } = await revisions.write(() =>
-                  store
-                    .dispatch(
-                      deleteTypeAsync({
-                        entity: input.entity,
-                        type: input.typeId,
-                      }),
-                    )
-                    .unwrap(),
-                );
-                return refactorResult(revisions, changed, owner);
-              },
-              catch: (error) => error,
+            return yield* Effect.promise(async () => {
+              const { changed } = await revisions.write(() =>
+                store
+                  .dispatch(
+                    deleteTypeAsync({
+                      entity: input.entity,
+                      type: input.typeId,
+                    }),
+                  )
+                  .unwrap(),
+              );
+              return refactorResult(revisions, changed, owner);
             }).pipe(
-              Effect.catch((error) => {
+              Effect.catchDefect((error) => {
                 const state = store.getState();
                 const hits = (
                   getEntityTypeUsageHitsById(state).get(input.typeId) ?? []

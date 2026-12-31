@@ -7,6 +7,19 @@
     "plugins": [
       {
         "name": "next"
+      },
+      {
+        // The options of `@codaco/tsconfig/base.json`, which this list
+        // replaces, and one of Fresco's own.
+        "name": "@effect/language-service",
+        "ignoreEffectSuggestionsInTscExitCode": false,
+        "diagnosticSeverity": {
+          "effectSleepZeroToYieldNow": "off",
+          "unstableApiUsage": "off"
+        },
+        "brandedSchemaClasses": ["Class", "Error", "Opaque"],
+        // UploadThing is written against Effect 3.
+        "allowedDuplicatedPackages": ["effect"]
       }
     ]
   },

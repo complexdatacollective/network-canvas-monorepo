@@ -25,7 +25,7 @@
     "test:e2e": "./e2e/scripts/run.sh",
     "test:e2e:native": "playwright test --config e2e/playwright.config.ts --grep-invert @visual",
     "test:e2e:headed": "SKIP_ENV_VALIDATION=true pnpm build && playwright test --config e2e/playwright.config.ts --headed",
-    "typecheck": "SKIP_ENV_VALIDATION=true tsc --noEmit",
+    "typecheck": "SKIP_ENV_VALIDATION=true effect-tsgo tsc --noEmit",
     "vercel-build": "pnpm build:platform",
     "i18n:extract": "node scripts/extract-i18n.mjs",
     "i18n:stamp": "node scripts/stamp-translations.mjs"

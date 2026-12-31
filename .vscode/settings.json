@@ -17,5 +17,8 @@
     "*.css": "tailwindcss"
   },
   "java.configuration.updateBuildConfiguration": "disabled",
-  "js/ts.tsdk.path": "./node_modules/typescript/lib"
+  // Effect's build of TypeScript 7 (`.vscode/tsdk/tsgo`), which adds Effect
+  // diagnostics, quick fixes and completions.
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./.vscode/tsdk"
 }

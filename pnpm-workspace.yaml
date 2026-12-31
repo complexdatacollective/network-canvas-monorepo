@@ -113,6 +113,12 @@ catalog:
   colorjs.io: ^0.7.1
   csvtojson: ^2.0.14
   dotenv: ^18.0.8
+  # Effect's TypeScript 7 compiler and language server, which add Effect
+  # diagnostics to `tsc` (its package `@effect/language-service` is for the
+  # TypeScript 6 and earlier compiler). Each release supports only the
+  # TypeScript versions that its README lists, so upgrade it with `typescript`.
+  # Versioned apart from `effect`.
+  '@effect/tsgo': 0.81.1
   # Pinned exactly. The `@effect/*` packages are released with the same version
   # number as `effect`, so give any that is added the same exact version.
   effect: 4.2.2

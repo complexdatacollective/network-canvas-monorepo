@@ -16,7 +16,7 @@
     "dev": "vite",
     "build": "node scripts/build.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --build --noEmit && tsc -p e2e/tsconfig.json --noEmit",
+    "typecheck": "effect-tsgo tsc --build --noEmit && effect-tsgo tsc -p e2e/tsconfig.json --noEmit",
     "test": "vitest run --project=unit",
     "test:translations": "vitest run --project=unit src/locales/__tests__/catalogs.test.ts",
     "test:watch": "vitest --project=unit",

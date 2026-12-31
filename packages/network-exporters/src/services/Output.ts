@@ -3,6 +3,9 @@ import { Context, type Effect } from 'effect';
 import type { OutputError } from '../errors';
 import type { OutputEntry, OutputHandle, OutputResult } from '../output';
 
+// `begin` stays a function that returns an Effect: hosts implement this
+// service, so its shape is public API.
+// @effect-diagnostics-next-line lazyEffect:off
 export class Output extends Context.Service<
   Output,
   {

@@ -13,7 +13,7 @@
     "test:storybook": "vitest run --project=storybook",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --stats-json",
-    "typecheck": "tsc --build --noEmit && tsc -p e2e/tsconfig.json --noEmit",
+    "typecheck": "effect-tsgo tsc --build --noEmit && effect-tsgo tsc -p e2e/tsconfig.json --noEmit",
     "test:e2e": "./e2e/scripts/run.sh",
     "test:e2e:update-snapshots": "./e2e/scripts/run.sh --grep @visual --update-snapshots",
     "test:e2e:native": "playwright test --config e2e/playwright.config.ts --grep-invert @visual",

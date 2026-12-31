@@ -312,7 +312,7 @@ describe('a section id', () => {
   });
 
   it("decodes to the taxonomy's own branded id", () => {
-    expect(Schema.decodeUnknownSync(SectionIdSchema)('stage:abc')).toBe(
+    expect(Schema.decodeSync(SectionIdSchema)('stage:abc')).toBe(
       sectionId({ kind: 'stage', stageId: 'abc' }),
     );
     expectTypeOf<

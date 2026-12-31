@@ -714,6 +714,18 @@ const InferredColumnTypeSchema = Schema.Union([
 ]);
 
 /**
+ * A value of a data file that can name an option. A CSV cell such as `1e999`
+ * reads as `Infinity`, so the number can be one that is not finite: refusing it
+ * here would refuse the whole file.
+ */
+const DataFileOptionValueSchema = Schema.Union([
+  Schema.String,
+  // @effect-diagnostics-next-line schemaNumber:off
+  Schema.Number,
+  Schema.Boolean,
+]);
+
+/**
  * One column of a network data file: its heading, spelled exactly as the
  * interview reads it, the type inferred from its values, its first few
  * values that are not empty, which help a researcher recognise it, and what
@@ -735,15 +747,9 @@ export const DataFileColumnSchema = Schema.Struct({
   storableTypes: Schema.Array(
     Schema.Literals(['number', 'scalar', 'boolean', 'datetime']),
   ),
-  optionValues: Schema.optionalKey(
-    Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
-  ),
+  optionValues: Schema.optionalKey(Schema.Array(DataFileOptionValueSchema)),
   optionGroups: Schema.optionalKey(
-    Schema.Array(
-      Schema.Array(
-        Schema.Union([Schema.String, Schema.Number, Schema.Boolean]),
-      ),
-    ),
+    Schema.Array(Schema.Array(DataFileOptionValueSchema)),
   ),
 });
 

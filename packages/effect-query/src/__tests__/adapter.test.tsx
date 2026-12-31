@@ -49,28 +49,28 @@ const GetUser = Rpc.make('GetUser', {
 });
 
 const ListItems = Rpc.make('ListItems', {
-  payload: { cursor: Schema.optionalKey(Schema.Number) },
+  payload: { cursor: Schema.optionalKey(Schema.Finite) },
   success: Schema.Struct({
-    items: Schema.Array(Schema.Number),
-    next: Schema.NullOr(Schema.Number),
+    items: Schema.Array(Schema.Finite),
+    next: Schema.NullOr(Schema.Finite),
   }),
 });
 
 const Slow = Rpc.make('Slow', { success: Schema.String });
 
 const Countdown = Rpc.make('Countdown', {
-  payload: { from: Schema.Number },
-  success: Schema.Number,
+  payload: { from: Schema.Finite },
+  success: Schema.Finite,
   stream: true,
 });
 
 class StreamBroke extends Schema.TaggedError<StreamBroke>()('StreamBroke', {
-  after: Schema.Number,
+  after: Schema.Finite,
 }) {}
 
 const Broken = Rpc.make('Broken', {
-  payload: { after: Schema.Number },
-  success: Schema.Number,
+  payload: { after: Schema.Finite },
+  success: Schema.Finite,
   error: StreamBroke,
   stream: true,
 });

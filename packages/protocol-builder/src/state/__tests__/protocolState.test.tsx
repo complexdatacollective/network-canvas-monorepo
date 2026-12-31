@@ -813,15 +813,10 @@ function gatedAcquire(
   const adapter = host.adapterWith({
     ...base,
     AcquireLock: (input) =>
-      Effect.flatMap(host.handle.AcquireLock(input), (answer) =>
+      Effect.tap(host.handle.AcquireLock(input), () =>
         input.sectionId === held
-          ? Effect.as(
-              Effect.promise(
-                () => new Promise<void>((open) => gates.push(open)),
-              ),
-              answer,
-            )
-          : Effect.succeed(answer),
+          ? Effect.promise(() => new Promise<void>((open) => gates.push(open)))
+          : Effect.void,
       ),
     ReleaseLock: (input) => {
       released.push(input.sectionId);
@@ -961,11 +956,8 @@ function gatedSectionList(host: InMemoryHost) {
   const gates: (() => void)[] = [];
   const adapter = host.adapterWith({
     ListSections: (input) =>
-      Effect.flatMap(host.handle.ListSections(input), (answer) =>
-        Effect.as(
-          Effect.promise(() => new Promise<void>((open) => gates.push(open))),
-          answer,
-        ),
+      Effect.tap(host.handle.ListSections(input), () =>
+        Effect.promise(() => new Promise<void>((open) => gates.push(open))),
       ),
   });
   return {
@@ -998,11 +990,8 @@ function delayedSectionReads(host: InMemoryHost) {
   const gates: (() => void)[] = [];
   const adapter = host.adapterWith({
     GetSection: (input) =>
-      Effect.flatMap(host.handle.GetSection(input), (answer) =>
-        Effect.as(
-          Effect.promise(() => new Promise<void>((open) => gates.push(open))),
-          answer,
-        ),
+      Effect.tap(host.handle.GetSection(input), () =>
+        Effect.promise(() => new Promise<void>((open) => gates.push(open))),
       ),
   });
   return {
