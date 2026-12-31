@@ -436,7 +436,6 @@ const LanguageRow = ({
                 percentProgress={(translated / total) * 100}
                 nudge={false}
                 tone="info"
-                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
                 label={`${language} translation progress`}
               />
             </div>

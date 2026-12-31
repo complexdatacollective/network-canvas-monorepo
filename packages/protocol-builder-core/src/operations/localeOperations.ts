@@ -208,9 +208,8 @@ const withLanguageChange = (
           ? protocol.codebook.ego?.variables
           : type === undefined
             ? undefined
-            : protocol.codebook[entity]?.[type]?.variables)?.[
-          binding.variableId
-        ];
+            : protocol.codebook[entity]?.[type]?.variables
+        )?.[binding.variableId];
       const variable = variableIn(original);
       const target = variableIn(draft as CurrentProtocol);
       if (variable?.type !== 'categorical' || target?.type !== 'categorical')

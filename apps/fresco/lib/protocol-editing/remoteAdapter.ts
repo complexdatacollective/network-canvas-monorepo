@@ -7,6 +7,7 @@ import {
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import type { ReportCallFailure } from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import {
   SETTINGS_SECTION,
@@ -26,12 +27,14 @@ import { PAGE_CALLER } from './pageCaller';
 import type { RemoteConnection } from './remoteConnection';
 import { failed } from './resourceFailure';
 import { stageFile } from './stageFile';
+import { valueWhen } from './valueWhen';
 
 type RemoteAdapterOptions = Readonly<{
   connection: Pick<RemoteConnection, 'ask'>;
   feed: DraftFeed;
   lease: Pick<LeaseClient, 'view' | 'fence'>;
   write: DraftWriter['write'];
+  reportFailure: ReportCallFailure;
 }>;
 
 type Lock = Readonly<{ fence: bigint; contentHash: string }>;
@@ -45,6 +48,7 @@ export function createRemoteAdapter({
   feed,
   lease,
   write,
+  reportFailure,
 }: RemoteAdapterOptions) {
   const { ask } = connection;
   const locks = new Map<ProtocolSectionId, Lock>();
@@ -61,18 +65,9 @@ export function createRemoteAdapter({
     });
 
   /** The lease, once the server has said who has it. */
-  const knownLease = Effect.promise(
-    () =>
-      new Promise<ReturnType<LeaseClient['view']['getSnapshot']>>((resolve) => {
-        const settle = () => {
-          const view = lease.view.getSnapshot();
-          if (view.status === 'connecting') return;
-          stop();
-          resolve(view);
-        };
-        const stop = lease.view.subscribe(settle);
-        settle();
-      }),
+  const knownLease = valueWhen(
+    lease.view,
+    ({ status }) => status !== 'connecting',
   );
 
   /** This refusal keeps the text in an open stage. `NotLockHolder` drops it. */
@@ -243,5 +238,7 @@ export function createRemoteAdapter({
       ask((client) => client('ResourcesPreview', input)),
   });
 
-  return makeInProcessHost(handlers, fixedHostSession(PAGE_CALLER)).adapter;
+  return makeInProcessHost(handlers, fixedHostSession(PAGE_CALLER), {
+    reportFailure,
+  }).adapter;
 }

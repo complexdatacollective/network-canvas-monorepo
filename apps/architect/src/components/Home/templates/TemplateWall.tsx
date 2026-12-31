@@ -309,7 +309,6 @@ const TemplateWall = ({
     // The padding is at least as wide as the shadow of an open card reaches on
     // each side, and the margin takes it back.
     <div className="laptop:@container-size/template-wall laptop:-mx-8 laptop:-mt-4 laptop:-mb-12 laptop:min-h-0 laptop:flex-1 laptop:overflow-x-hidden laptop:overflow-y-auto laptop:px-8 laptop:pt-4 laptop:pb-12">
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- arrow keys move between the buttons in the list, which Tab reaches too */}
       <motion.ul
         variants={entrance}
         ref={wall}

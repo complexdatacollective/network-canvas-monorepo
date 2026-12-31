@@ -70,7 +70,8 @@ export function useDropTarget(
     disabled = false,
   } = options;
 
-  const dropIdRef = useRef<string>(id);
+  // The id of the first render, for as long as this is mounted.
+  const [dropId] = useState(id);
   const elementRef = useRef<HTMLElement | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const intersectionObserverRef = useRef<IntersectionObserver | null>(null);
@@ -80,6 +81,7 @@ export function useDropTarget(
   // Read as the drop happens, so a new value does not resubscribe the drop
   // handling below.
   const dropFeedbackRef = useRef(dropFeedback);
+  // oxlint-disable-next-line react/refs -- read only when a drop happens; nothing that is rendered depends on it
   dropFeedbackRef.current = dropFeedback;
 
   // Use selective subscriptions for better performance
@@ -93,43 +95,46 @@ export function useDropTarget(
 
   // Use targeted selectors to prevent unnecessary re-renders
   const isOver = useDndStore((state) => {
-    const target = state.dropTargets.get(dropIdRef.current);
+    const target = state.dropTargets.get(dropId);
     return target?.isOver ?? false;
   });
 
   const canDrop = useDndStore((state) => {
-    const target = state.dropTargets.get(dropIdRef.current);
+    const target = state.dropTargets.get(dropId);
     return target?.canDrop ?? false;
   });
 
   // Memoize the accepts array to ensure stable reference
   const acceptsRef = useRef(accepts);
+  // oxlint-disable-next-line react/refs -- read only by the effects that register the target, which must see this render's value
   acceptsRef.current = accepts;
 
   const acceptsFilterRef = useRef(acceptsFilter);
+  // oxlint-disable-next-line react/refs -- read only when the store asks whether an item is accepted; nothing that is rendered depends on it
   acceptsFilterRef.current = acceptsFilter;
 
   // Stable wrapper that delegates to the ref so the store always calls the latest filter
+  const hasAcceptsFilter = Boolean(acceptsFilter);
   const stableAcceptsFilter = useMemo(() => {
-    if (!acceptsFilter) return undefined;
+    if (!hasAcceptsFilter) return undefined;
     return (item: DragMetadata) => acceptsFilterRef.current?.(item) ?? true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [!!acceptsFilter]);
+  }, [hasAcceptsFilter]);
 
   // Immediate bounds update (no throttling) for drag operations
   const updateBoundsImmediate = useCallback(() => {
     if (elementRef.current && !disabled) {
       const bounds = getElementBounds(elementRef.current);
-      updateDropTarget(dropIdRef.current, bounds);
+      updateDropTarget(dropId, bounds);
     }
-  }, [disabled, updateDropTarget]);
+  }, [disabled, dropId, updateDropTarget]);
 
   // Throttled bounds update for non-drag operations
-  const updateBoundsThrottled = useRef(
+  // oxlint-disable-next-line react/refs -- this only wraps the function, which is called on a later frame
+  const [updateBoundsThrottled] = useState(() =>
     rafThrottle(() => {
       updateBoundsImmediate();
     }),
-  ).current;
+  );
 
   // Smart bounds update that chooses throttled or immediate based on drag state
   // Use a ref to store the callback to avoid re-triggering registration effects
@@ -142,6 +147,7 @@ export function useDropTarget(
   });
 
   // Keep the ref updated with latest values
+  // oxlint-disable-next-line react/refs -- called only by observers and event listeners, which must not be attached again when it changes
   updateBoundsRef.current = () => {
     if (isDragging) {
       updateBoundsImmediate();
@@ -193,7 +199,7 @@ export function useDropTarget(
     // Initial registration
     const bounds = getElementBounds(element);
     registerDropTarget({
-      id: dropIdRef.current,
+      id: dropId,
       ...bounds,
       accepts: acceptsRef.current,
       acceptsFilter: stableAcceptsFilter,
@@ -282,8 +288,10 @@ export function useDropTarget(
         window.removeEventListener('resize', handleResize, windowResizeOptions);
       };
   }, [
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `elementVersion` is the re-run trigger: it changes when `setRef` stores a new element in `pendingElementRef`
     elementVersion,
     disabled,
+    dropId,
     registerDropTarget,
     updateBounds,
     announcedName,
@@ -334,7 +342,7 @@ export function useDropTarget(
         // Drag just ended
         if (!dragging && wasDragging) {
           const state = storeApi.getState();
-          const wasOver = state.activeDropTargetId === dropIdRef.current;
+          const wasOver = state.activeDropTargetId === dropId;
           const draggedItem = lastDragItemRef.current;
 
           if (wasOver && draggedItem && canDrop) {
@@ -355,14 +363,12 @@ export function useDropTarget(
     );
 
     return unsubscribe;
-  }, [canDrop, onDrop, reportDrop, updateBoundsImmediate, storeApi]);
+  }, [canDrop, dropId, onDrop, reportDrop, updateBoundsImmediate, storeApi]);
 
   // Clean up on unmount or when disabled
   useEffect(() => {
-    const cleanupId = dropIdRef.current;
-
     return () => {
-      unregisterDropTarget(cleanupId);
+      unregisterDropTarget(dropId);
       resizeObserverRef.current?.disconnect();
       intersectionObserverRef.current?.disconnect();
       updateBoundsThrottled.cancel();
@@ -375,16 +381,16 @@ export function useDropTarget(
         delete element.__dndCleanup;
       }
     };
-  }, [unregisterDropTarget, updateBoundsThrottled]);
+  }, [dropId, unregisterDropTarget, updateBoundsThrottled]);
 
   // Update registration when disabled state changes
   useEffect(() => {
     if (disabled) {
-      unregisterDropTarget(dropIdRef.current);
+      unregisterDropTarget(dropId);
     } else if (elementRef.current) {
       const bounds = getElementBounds(elementRef.current);
       registerDropTarget({
-        id: dropIdRef.current,
+        id: dropId,
         ...bounds,
         accepts: acceptsRef.current,
         acceptsFilter: stableAcceptsFilter,
@@ -396,7 +402,7 @@ export function useDropTarget(
     disabled,
     registerDropTarget,
     unregisterDropTarget,
-    dropIdRef,
+    dropId,
     announcedName,
     stableAcceptsFilter,
     acceptsReturns,
@@ -406,10 +412,7 @@ export function useDropTarget(
   return useMemo(() => {
     // Whether the drag came from this zone, and the zone does not take it back
     const isSourceZone =
-      !acceptsReturns &&
-      dragItem &&
-      dropIdRef.current &&
-      dragItem._sourceZone === dropIdRef.current;
+      !acceptsReturns && dragItem && dropId && dragItem._sourceZone === dropId;
 
     return {
       dropProps: {
@@ -417,7 +420,7 @@ export function useDropTarget(
         // Absent rather than undefined without a name, so that spreading the
         // props never removes a label that the element already has.
         ...(announcedName !== undefined && { 'aria-label': announcedName }),
-        'data-zone-id': dropIdRef.current,
+        'data-zone-id': dropId,
         // Only make drop zones focusable when keyboard dragging is active
         'tabIndex': isDragging ? 0 : -1,
       } as const,
@@ -427,6 +430,7 @@ export function useDropTarget(
       isDragging: isSourceZone ? false : isDragging,
     };
   }, [
+    dropId,
     setRef,
     canDrop,
     isDragging,

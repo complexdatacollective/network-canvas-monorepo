@@ -1,7 +1,6 @@
 import { type Instrumentation } from 'next';
 
 export async function register() {
-  // eslint-disable-next-line no-process-env
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
 
   // Dynamic import to avoid pulling Prisma (node:path, node:url, etc.)
@@ -16,7 +15,6 @@ export const onRequestError: Instrumentation.onRequestError = async (
   request,
   context,
 ) => {
-  // eslint-disable-next-line no-process-env
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     // Dynamic imports to avoid pulling Prisma (node:path, node:url, etc.)
     // into the Edge Instrumentation bundle

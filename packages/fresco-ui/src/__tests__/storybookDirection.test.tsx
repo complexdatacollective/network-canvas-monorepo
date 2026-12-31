@@ -34,7 +34,6 @@ type DecoratorContext = Parameters<Decorator>[1];
 type StoryFn = Parameters<Decorator>[0];
 
 const contextWith = (appDirection: string): DecoratorContext =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a whole StoryContext would assert a shape the decorator never reads
   ({
     globals: { ...initialGlobals, appLocale: 'en', appDirection },
   }) as unknown as DecoratorContext;

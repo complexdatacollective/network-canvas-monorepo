@@ -816,7 +816,6 @@ export function SettingsDialog({
     simulateDropOut,
     respectSkipLogicAndFiltering,
     toast,
-    // oxlint-disable-next-line react/memo-dependencies -- every listed value is read; the rule cannot follow a try/finally and reports each dependency of one as unused
     reloadSyntheticWithFeedback,
     onDataChange,
     analytics,
@@ -866,7 +865,6 @@ export function SettingsDialog({
     });
   }, [
     confirm,
-    // oxlint-disable-next-line react/memo-dependencies -- every listed value is read; the rule cannot follow a try/finally and reports each dependency of one as unused
     onDataChange,
     reloadSyntheticWithFeedback,
     syntheticCount,

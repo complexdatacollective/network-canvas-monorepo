@@ -116,7 +116,6 @@ export default function WalkthroughButton() {
                 out of the catalogs. */}
             {minimized && (
               <span hidden id={descriptionId} lang="en">
-                {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
                 {`Step ${index + 1} of ${shown.length}: ${title}`}
               </span>
             )}

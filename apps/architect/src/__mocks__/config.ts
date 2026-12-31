@@ -1,5 +1,4 @@
 /* eslint-env jest */
-/* eslint-disable import/prefer-default-export */
 
 import { CURRENT_SCHEMA_VERSION } from '@codaco/protocol-validation';
 

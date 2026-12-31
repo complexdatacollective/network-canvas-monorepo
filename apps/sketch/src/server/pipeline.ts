@@ -920,7 +920,6 @@ export const runPipeline = async (
 
     return finish('succeeded', {
       result: {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the compiled input shape, already validated
         protocol: final.protocol as Record<string, unknown>,
         assets: final.assets,
         summary: final.summary,

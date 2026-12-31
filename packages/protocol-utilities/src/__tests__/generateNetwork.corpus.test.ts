@@ -1063,7 +1063,6 @@ function corpus(): CorpusEntry[] {
     const withUnique = entries.filter(
       (entry) => entry.shape.uniqueEdgeId !== undefined,
     );
-    // eslint-disable-next-line no-console
     console.log(
       JSON.stringify({
         shard: SHARD,
@@ -1294,7 +1293,6 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
       }
 
       if (REPORT) {
-        // eslint-disable-next-line no-console
         console.log(
           JSON.stringify({
             shard: SHARD,

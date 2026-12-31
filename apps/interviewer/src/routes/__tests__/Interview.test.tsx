@@ -220,12 +220,7 @@ vi.mock('@codaco/interview', async (importOriginal) => {
           <div data-testid="shell-mounted">
             {queuedDescription}
             {props.completedActions?.map((action, index) => (
-              <button
-                // eslint-disable-next-line react/no-array-index-key
-                key={index}
-                type="button"
-                onClick={action.onAction}
-              >
+              <button key={index} type="button" onClick={action.onAction}>
                 {action.label}
               </button>
             ))}

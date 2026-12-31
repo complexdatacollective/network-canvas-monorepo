@@ -274,6 +274,7 @@ export const collectStageReferences = (
 export const declaredStageReferenceSites = (): string[] => {
   // Referenced so the schema module cannot be tree-shaken away from a consumer
   // that only asks this question; every tag registers as that module loads.
+  // oxlint-disable-next-line typescript/no-meaningless-void-operator -- `void` marks the bare reference as deliberate; there is no result to discard
   void ProtocolStructureSchema;
   return registeredStageReferenceSites();
 };

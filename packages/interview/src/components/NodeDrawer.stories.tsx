@@ -428,7 +428,6 @@ export const ComesOnScreen: Story = {
     return (
       <WithMotion>
         <button type="button" onClick={() => setIsShown(true)}>
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a story control, not interview copy */}
           {'Show the drawer'}
         </button>
         {isShown && <RedrawnDrawer {...args} />}

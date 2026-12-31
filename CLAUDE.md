@@ -388,3 +388,12 @@ Before writing any Effect code, first read `node_modules/effect/AGENTS.md`
 
 If you need to learn more about particular Effect apis and concepts that the
 guide doesn't cover, search through the source code in `node_modules/effect/src`.
+
+A package that contains Effect code typechecks with `effect-tsgo tsc`, Effect's
+build of the TypeScript 7 compiler, in place of `tsc`. It also reports Effect
+mistakes, such as an Effect that is never yielded, and every such finding fails
+the typecheck. When you add Effect to a package, change its `typecheck` script
+to match. The rules are configured in `tooling/typescript/base.json` and
+repeated in `apps/fresco/tsconfig.json`. Where a finding is wrong for one piece
+of code, put `// @effect-diagnostics-next-line <rule>:off` above it, with a
+comment that says why.

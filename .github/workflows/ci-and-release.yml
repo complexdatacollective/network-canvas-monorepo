@@ -962,7 +962,10 @@ jobs:
       - name: Check that the built packages work for a consumer
         id: built_packages
         continue-on-error: true
-        run: node scripts/release/check-built-packages.mjs
+        # The release job runs both again before it publishes.
+        run: |
+          node scripts/release/verify-publish-exports.mjs
+          node scripts/release/check-built-packages.mjs
       # The build step above skips the Storybooks, because a source-first
       # package has no `build` script, and Chromatic builds three of them only
       # when someone requests a release review. So without this step nothing

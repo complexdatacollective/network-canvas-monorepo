@@ -222,8 +222,9 @@ function WithJsonPreviewComponent() {
         {/* This preview scrolls, so it has to be reachable by keyboard: a tab
             stop with a name, drawn with the shared focus ring. */}
         <pre
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role -- a scrolling preview must take keyboard focus so it can be scrolled; a named region is how a screen reader announces the stop.
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling preview must take keyboard focus so it can be scrolled
           tabIndex={0}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- `pre` keeps the line breaks of the JSON; a named region is how a screen reader announces the stop
           role="region"
           aria-labelledby={jsonHeadingId}
           className="focusable bg-surface-1 text-surface-1-contrast max-h-[500px] overflow-auto rounded-lg p-4 text-xs"

@@ -34,7 +34,13 @@
   // is never imported from source.
   // effect is a root devDependency only so node_modules/effect/AGENTS.md and
   // src/ are readable (see "Learning more about Effect" in CLAUDE.md).
-  "ignoreDependencies": ["@typescript/typescript6", "effect"],
+  // @effect/language-service is the name that @effect/tsgo looks for in the
+  // `plugins` of a tsconfig, not an installed package.
+  "ignoreDependencies": [
+    "@typescript/typescript6",
+    "effect",
+    "@effect/language-service"
+  ],
   "tags": ["-public"],
   "workspaces": {
     // The release-test walkers are invoked with node by the

@@ -103,7 +103,10 @@ export const toProviderJsonSchema = (
 export const countUnions = (s: unknown): number => {
   let n = 0;
   const walk = (node: unknown) => {
-    if (Array.isArray(node)) return node.forEach(walk);
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
     if (!isJson(node)) return;
     const o = node;
     if (Array.isArray(o.anyOf) || Array.isArray(o.oneOf)) n++;
@@ -118,7 +121,10 @@ export const countUnions = (s: unknown): number => {
 export const countOptional = (s: unknown): number => {
   let n = 0;
   const walk = (node: unknown) => {
-    if (Array.isArray(node)) return node.forEach(walk);
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
     if (!isJson(node)) return;
     const o = node;
     if (o.type === 'object' && isJson(o.properties)) {
@@ -139,7 +145,10 @@ export const schemaStats = (s: Json) => {
     anyOfBranches = 0,
     maxDepth = 0;
   const walk = (node: unknown, depth: number) => {
-    if (Array.isArray(node)) return node.forEach((x) => walk(x, depth));
+    if (Array.isArray(node)) {
+      node.forEach((x) => walk(x, depth));
+      return;
+    }
     if (!isJson(node)) return;
     const o = node;
     if (o.type === 'object') {
@@ -173,8 +182,10 @@ const assertProviderSafe = (root: Json) => {
   if (root.type !== 'object' || root.anyOf)
     throw new Error('root must be a plain object');
   const walk = (node: unknown, path: string, inProps: boolean) => {
-    if (Array.isArray(node))
-      return node.forEach((x, i) => walk(x, `${path}[${i}]`, false));
+    if (Array.isArray(node)) {
+      node.forEach((x, i) => walk(x, `${path}[${i}]`, false));
+      return;
+    }
     if (!isJson(node)) return;
     const o = node;
     if (inProps || path.endsWith('.$defs')) {

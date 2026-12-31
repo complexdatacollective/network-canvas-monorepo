@@ -9,25 +9,23 @@ import type {
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
-  actionCreators,
   clearActiveProtocol,
   setActiveProtocol,
 } from '~/ducks/modules/activeProtocol';
 import app from '~/ducks/modules/app';
-import { setLayout } from '~/ducks/modules/protocol/codebook';
 import { timelineOptions } from '~/ducks/modules/root';
+
+import { changeProtocol } from './changeProtocol';
 
 /**
  * The protocol timeline as the app actually builds it — `activeProtocol`
  * wrapped by `createTimeline` with the app's own `timelineOptions`.
  *
- * The subject here is the whole class of reducers that REBUILD their slice
- * rather than mutate an immer draft. Reference equality cannot see that a
- * rebuild reproduced the state it was given, so every one of them recorded an
- * undo step for an operation that changed nothing and threw away any pending
- * redo with it. `updateProtocol` is the one a researcher meets by
- * accident — clicking into the protocol name and out again without typing —
- * and the codebook writers are the same shape.
+ * A change to the protocol stores a new object, whatever it changed. Reference
+ * equality cannot see that the new object has the content of the last one, so
+ * an operation that changed nothing would record an undo step and throw away
+ * any pending redo with it. Clicking into the protocol name and out again
+ * without typing is how a researcher meets it by accident.
  */
 const makeStore = () =>
   configureStore({
@@ -85,6 +83,14 @@ const history = (store: ReturnType<typeof makeStore>) => {
 const presentOf = (store: ReturnType<typeof makeStore>) =>
   store.getState().activeProtocol.present as CurrentProtocol | null;
 
+const nameLayout = (store: ReturnType<typeof makeStore>, name: string) =>
+  changeProtocol(store, {
+    codebook: {
+      ...presentOf(store)?.codebook,
+      layouts: { [LAYOUT_ID]: { name } },
+    },
+  });
+
 describe('operations that change nothing and the protocol timeline', () => {
   let store: ReturnType<typeof makeStore>;
 
@@ -95,12 +101,11 @@ describe('operations that change nothing and the protocol timeline', () => {
 
   it('records nothing when the protocol is renamed to the name it already has', () => {
     // The protocol name field commits on blur, so clicking into it and away
-    // again dispatches this. `updateProtocol` returns `{ ...state, ...payload }`
-    // — a new object whichever name it is handed.
+    // again can store a new object with the same name.
     const before = history(store);
     const presentBefore = presentOf(store);
 
-    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study' }));
+    changeProtocol(store, { name: 'Kinship Study' });
 
     expect(history(store)).toEqual(before);
     expect(presentOf(store)).toBe(presentBefore);
@@ -109,11 +114,11 @@ describe('operations that change nothing and the protocol timeline', () => {
   it('leaves a pending redo alone when the protocol is renamed to the name it already has', () => {
     // The sharper half: the fall-through clears `future` before it pushes its
     // own past entry, so a no-op destroyed work that was still redoable.
-    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
+    changeProtocol(store, { name: 'Kinship Study 2' });
     store.dispatch({ type: 'timeline/undo' });
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
 
-    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study' }));
+    changeProtocol(store, { name: 'Kinship Study' });
 
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
     expect(history(store).futureTimeline).toBe(1);
@@ -123,22 +128,19 @@ describe('operations that change nothing and the protocol timeline', () => {
     // The guard must not swallow the operation it is named after.
     const before = history(store);
 
-    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
+    changeProtocol(store, { name: 'Kinship Study 2' });
 
     expect(history(store).past).toBe(before.past + 1);
     expect(presentOf(store)?.name).toBe('Kinship Study 2');
   });
 
   it('records nothing when a layout is saved with the name that it already has', () => {
-    // Every `codebook` writer rebuilds: this one spreads a new record of
-    // layouts into a new codebook. Saving an editor without changing anything
-    // is the ordinary way to reach it.
+    // Saving an editor without changing anything writes a new record of
+    // layouts into a new codebook.
     const before = history(store);
     const presentBefore = presentOf(store);
 
-    store.dispatch(
-      setLayout({ layoutId: LAYOUT_ID, definition: { name: 'Closeness' } }),
-    );
+    nameLayout(store, 'Closeness');
 
     expect(history(store)).toEqual(before);
     expect(presentOf(store)).toBe(presentBefore);
@@ -147,9 +149,7 @@ describe('operations that change nothing and the protocol timeline', () => {
   it('still records a real change to a layout', () => {
     const before = history(store);
 
-    store.dispatch(
-      setLayout({ layoutId: LAYOUT_ID, definition: { name: 'Seating' } }),
-    );
+    nameLayout(store, 'Seating');
 
     expect(history(store).past).toBe(before.past + 1);
     expect(presentOf(store)?.codebook.layouts?.[LAYOUT_ID]?.name).toBe(
@@ -166,7 +166,7 @@ describe('operations that change nothing and the protocol timeline', () => {
     // it passes on the source that predates this change (where nothing was
     // structurally compared) as well as on the fixed source. Reverting only the
     // reordering, with the structural guard in place, fails it.
-    store.dispatch(actionCreators.updateProtocol({ name: 'Kinship Study 2' }));
+    changeProtocol(store, { name: 'Kinship Study 2' });
     store.dispatch({ type: 'timeline/undo' });
     expect(history(store)).toMatchObject({ past: 0, future: 1 });
 

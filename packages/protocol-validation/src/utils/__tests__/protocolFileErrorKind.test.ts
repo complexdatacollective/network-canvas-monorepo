@@ -17,7 +17,7 @@ import {
 } from '../protocolFileErrorKind.ts';
 
 describe('isProtocolFileFault', () => {
-  it.each([
+  it.each<[string, Error]>([
     [
       'a file that is not an archive',
       new MalformedNetcanvasError('not-an-archive', ''),

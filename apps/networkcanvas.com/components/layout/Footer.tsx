@@ -24,6 +24,7 @@ import {
  * empty string is the safe direction to be wrong in: the year reads as missing
  * rather than disagreeing between the two renders.
  */
+// oxlint-disable-next-line node/no-process-env -- the build replaces this with its value, and this site has no `env` module
 const buildYear = process.env.NEXT_PUBLIC_BUILD_YEAR ?? '';
 
 export function Footer({ host = 'website' }: { host?: SiteHost }) {

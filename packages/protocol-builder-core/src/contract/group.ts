@@ -122,7 +122,8 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    *
    * An empty document for `codebookInterview`, on its own or among the codebook
    * sections of a stage, removes the section: the protocol contains it only
-   * while the interview has definitions (`isEmptyInterviewSection`).
+   * while the interview has definitions (`isEmptyInterviewSection`). For the
+   * same reason `Create` refuses an empty one.
    *
    * The write is made once for its `requestId`: a retry after a lost answer is
    * told what that attempt wrote — the revision and what it promoted — rather

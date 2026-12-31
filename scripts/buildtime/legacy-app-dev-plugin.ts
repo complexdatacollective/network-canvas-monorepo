@@ -124,7 +124,10 @@ export const createLegacyAppDevPlugin = (
   configureServer(server) {
     if (legacyRoot === null) return;
     server.middlewares.use((req, res, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
       const url = new URL(req.url ?? '/', 'http://dev.invalid');
       if (url.pathname === `/${LEGACY_APP_DIST_DIR}/sw.js`) {
         res.statusCode = 404;
@@ -135,7 +138,10 @@ export const createLegacyAppDevPlugin = (
         url.pathname,
         (relativePath) => fileInside(legacyRoot, relativePath) !== null,
       );
-      if (route === null) return next();
+      if (route === null) {
+        next();
+        return;
+      }
       if ('redirect' in route) {
         res.statusCode = 301;
         res.setHeader('Location', `${route.redirect}${url.search}`);
@@ -147,7 +153,10 @@ export const createLegacyAppDevPlugin = (
         legacyRoot,
         pathname.slice(`/${LEGACY_APP_DIST_DIR}/`.length),
       );
-      if (file === null) return next();
+      if (file === null) {
+        next();
+        return;
+      }
       res.statusCode = 200;
       res.setHeader(
         'Content-Type',

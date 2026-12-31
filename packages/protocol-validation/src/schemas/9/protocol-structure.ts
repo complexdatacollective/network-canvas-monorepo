@@ -83,9 +83,7 @@ const protocolStructureShape = z.strictObject({
   schemaVersion: z.literal(9),
 });
 
-const stageIndexOf = (
-  path: readonly (string | number)[],
-): number | undefined =>
+const stageIndexOf = (path: readonly (string | number)[]): number | undefined =>
   path[0] === 'stages' && typeof path[1] === 'number' ? path[1] : undefined;
 
 /**

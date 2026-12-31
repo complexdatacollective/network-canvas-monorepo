@@ -366,6 +366,7 @@ export function ProtocolFieldControl({
     () =>
       showValidationHints
         ? makeValidationHints(
+            // oxlint-disable-next-line react/memo-dependencies -- controlProps is rebuilt on every render from field, which is a dependency
             { ...controlProps, validationContext },
             intl,
             valueLocale,

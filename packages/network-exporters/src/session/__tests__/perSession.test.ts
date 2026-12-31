@@ -10,7 +10,7 @@ describe('perSession', () => {
 
     const fn = (item: { id: string }) =>
       item.id === 'bad'
-        ? Effect.fail(new Error('nope'))
+        ? Effect.fail('nope')
         : Effect.succeed(item.id.toUpperCase());
 
     const [errors, successes] = await Effect.runPromise(

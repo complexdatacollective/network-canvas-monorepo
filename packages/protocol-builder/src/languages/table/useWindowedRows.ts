@@ -309,7 +309,6 @@ export const useWindowedRows = ({
       heights.observe(element);
       return () => heights.unobserve(element);
     },
-    // oxlint-disable-next-line react/memo-dependencies -- the ref's identity never changes, but exhaustive-deps cannot know a ref passed in is stable
     [tableRef, windowed],
   );
 

@@ -84,9 +84,6 @@ const codebook = {
     },
   },
   layouts: { [HOME]: { name: 'Home' } },
-  // The fixture is written as a codebook and read as one; nothing here is
-  // narrowed from a wider type, so the cast is the shape's own declaration.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
 } as unknown as Codebook;
 
 /**

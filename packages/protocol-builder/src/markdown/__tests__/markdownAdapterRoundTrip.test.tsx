@@ -127,14 +127,17 @@ const read = (root: Node): string[] => {
     const tag = node.tagName;
     switch (tag) {
       case 'STRONG':
-        return children([...marks, 'bold']);
+        children([...marks, 'bold']);
+        return;
       case 'EM':
-        return children([...marks, 'italic']);
+        children([...marks, 'italic']);
+        return;
       case 'A':
-        return children([
+        children([
           ...marks,
           `link ${linkTarget(node.getAttribute('href') ?? '')}`,
         ]);
+        return;
       case 'BR':
         current().characters.push('break');
         return;

@@ -490,7 +490,8 @@ export default function Node(props: UINodeProps) {
         : CUSTOM_LABEL_FIT_STEPS
       : builtInShape === 'diamond'
         ? DIAMOND_LABEL_FIT_STEPS
-        : LABEL_FIT_STEPS)[size ?? 'md'],
+        : LABEL_FIT_STEPS
+    )[size ?? 'md'],
     customShape,
     loading,
   });

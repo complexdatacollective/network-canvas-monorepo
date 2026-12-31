@@ -54,7 +54,6 @@ function declaredBindings(schema: unknown): DeclaredBinding[] {
     if (isRecord(tagged) && isRecord(tagged.contextualValues)) {
       declared.push({
         setting: path,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the binding a setting is tagged with, as `localizedString` declares it
         binding: tagged.contextualValues as ContextualBinding,
       });
     }
@@ -63,7 +62,6 @@ function declaredBindings(schema: unknown): DeclaredBinding[] {
     if (!isRecord(definition)) return;
     for (const [key, value] of Object.entries(definition)) {
       if (key === 'getter' && typeof value === 'function') {
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a lazy schema's getter
         visit((value as () => unknown)(), path);
       } else if (isSchema(value)) {
         visit(value, path);
@@ -120,7 +118,6 @@ describe('the names of contextual attributes', () => {
 
   it('names every contextual attribute', () => {
     const unnamed = Object.keys(CONTEXTUAL_VALUES).filter((id) => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a key of CONTEXTUAL_VALUES
       const name = contextualValueName(intl, id as ContextualValueId);
       return isBlank(name) || name === id;
     });

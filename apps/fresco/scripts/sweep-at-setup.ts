@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import { type PrismaClient } from '~/lib/db/generated/client';
 
 const SWEEP_TIMEOUT_MS = 60_000;

@@ -1,5 +1,7 @@
+import { Effect, Exit, Semaphore } from 'effect';
 import { isEqual } from 'es-toolkit';
 
+import type { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
 import {
   parseSectionId,
   sectionId,
@@ -44,20 +46,24 @@ const viewOf = ({ lease, fence }: LeaseAnswer): LeaseView => {
 
 type LeaseClientOptions = Readonly<{
   protocolId: string;
-  run: RemoteConnection['run'];
+  ask: RemoteConnection['ask'];
   /**
-   * Called with a new lease, before this tab can write with it: another person
+   * Runs with a new lease, before this tab can write with it: another person
    * may have changed what the page has.
    */
-  catchUp: () => Promise<void>;
+  catchUp: Effect.Effect<void>;
   /** Called when this tab had the lease and has given it back. */
   onReleased: () => void;
 }>;
 
+const nextMicrotask = Effect.callback<void>((resume) => {
+  queueMicrotask(() => resume(Effect.void));
+});
+
 /** The right to edit one draft, as this tab has it. */
 export function createLeaseClient({
   protocolId,
-  run,
+  ask,
   catchUp,
   onReleased,
 }: LeaseClientOptions) {
@@ -70,9 +76,11 @@ export function createLeaseClient({
   let hasEnded = false;
   let active = false;
   let openStageId: string | null = null;
-  let last: Promise<unknown> = Promise.resolve();
+  const turn = Semaphore.makeUnsafe(1);
 
-  const accept = async (answer: LeaseAnswer) => {
+  const statusNow = () => view.readable.getSnapshot().status;
+
+  const accept = Effect.fnUntraced(function* (answer: LeaseAnswer) {
     // Left from before the tab was loaded again. `renew` gives it back.
     if (answer.fence !== null && !wanted && !hasEnded) {
       fence = answer.fence;
@@ -80,56 +88,49 @@ export function createLeaseClient({
     }
     if (answer.fence !== null && answer.fence !== fence) {
       fence = null;
-      await catchUp();
+      yield* catchUp;
     }
     if (hasEnded) return;
     fence = answer.fence;
     if (isAcquiring && fence === null) return;
     const next = viewOf(answer);
     if (!isEqual(next, view.readable.getSnapshot())) view.set(next);
-  };
+  });
 
   /** One call at a time, so that an old answer never replaces a new one. */
-  const call = (
-    ask: () => Promise<LeaseAnswer>,
-  ): Promise<LeaseView['status']> => {
-    const answered = last.then(async () => {
-      if (hasEnded) return view.readable.getSnapshot().status;
-      const before = fence;
-      await accept(await ask());
-      if (fence !== null && fence !== before && openStageId !== null) {
-        void renew();
-      }
-      return view.readable.getSnapshot().status;
-    });
-    last = answered.catch(() => undefined);
-    return answered;
-  };
+  const call = (request: Effect.Effect<LeaseAnswer, ProtocolNotFound>) =>
+    turn.withPermits(1)(
+      Effect.gen(function* () {
+        if (hasEnded) return statusNow();
+        const before = fence;
+        yield* accept(yield* request);
+        if (fence !== null && fence !== before && openStageId !== null) {
+          yield* Effect.forkDetach(renew, { startImmediately: true });
+        }
+        return statusNow();
+      }),
+    );
 
-  const giveBack = async () => {
+  const giveBack = Effect.gen(function* () {
     const hadLease = fence !== null;
-    try {
-      await call(() => run((client) => client('ReleaseLease', { protocolId })));
-    } catch {
-      // The lease then ends by itself.
-      return;
-    }
-    if (hadLease) onReleased();
-  };
+    const given = yield* Effect.exit(
+      call(ask((client) => client('ReleaseLease', { protocolId }))),
+    );
+    // Without an answer, the lease ends by itself.
+    if (Exit.isSuccess(given) && hadLease) onReleased();
+  });
 
-  const ask = (takeOver: boolean) =>
-    run((client) => client('AcquireLease', { protocolId, takeOver }));
+  const acquire = (takeOver: boolean) =>
+    ask((client) => client('AcquireLease', { protocolId, takeOver }));
 
   /** Keeps the lease, or asks who has it. Asks for a wanted one until an answer comes. */
-  const renew = async () => {
-    await call(async () => {
-      if (wanted && view.readable.getSnapshot().status === 'connecting') {
-        return ask(false);
-      }
-      const wasActive = active;
-      active = false;
-      try {
-        return await run((client) =>
+  const renew: Effect.Effect<void> = Effect.gen(function* () {
+    yield* call(
+      Effect.suspend(() => {
+        if (wanted && statusNow() === 'connecting') return acquire(false);
+        const wasActive = active;
+        active = false;
+        return ask((client) =>
           client('RenewLease', {
             protocolId,
             active: wasActive,
@@ -138,61 +139,65 @@ export function createLeaseClient({
                 ? null
                 : sectionId({ kind: 'stage', stageId: openStageId }),
           }),
+        ).pipe(
+          Effect.onError(() =>
+            Effect.sync(() => {
+              active ||= wasActive;
+            }),
+          ),
         );
-      } catch (error) {
-        active ||= wasActive;
-        throw error;
-      }
-    }).catch(() => undefined);
-    if (!wanted && fence !== null) void giveBack();
-  };
+      }),
+    ).pipe(Effect.ignoreCause);
+    if (!wanted && fence !== null) {
+      yield* Effect.forkDetach(giveBack, { startImmediately: true });
+    }
+  });
 
   return {
     view: view.readable,
     fence: () => fence,
-    acquire: () => {
+    acquire: Effect.suspend(() => {
       wanted = true;
       isAcquiring = true;
-      if (view.readable.getSnapshot().status === 'free') {
-        view.set({ status: 'connecting' });
-      }
+      if (statusNow() === 'free') view.set({ status: 'connecting' });
       // Without an answer, the next `check` asks again.
-      call(() => {
-        isAcquiring = false;
-        return ask(false);
-      }).catch(() => undefined);
-    },
-    release: () => {
+      return Effect.ignoreCause(
+        call(
+          Effect.suspend(() => {
+            isAcquiring = false;
+            return acquire(false);
+          }),
+        ),
+      );
+    }),
+    release: Effect.suspend(() => {
       // A person who only looked at the draft has nothing to give back.
-      if (!wanted && fence === null) return;
+      if (!wanted && fence === null) return Effect.void;
       wanted = false;
       // A page that is only drawn again asks for the lease at once.
-      queueMicrotask(() => {
-        if (!wanted) void giveBack();
-      });
-    },
+      return Effect.andThen(
+        nextMicrotask,
+        Effect.suspend(() => (wanted ? Effect.void : giveBack)),
+      );
+    }),
     /** Finds out who has the lease, for a page that only shows the draft. */
-    watch: () => {
+    watch: Effect.suspend(() => {
       wanted ??= false;
-      void renew();
-    },
+      return renew;
+    }),
     /**
      * Keeps the lease, or finds out who has it, without taking it. A tab that
      * was loaded again still has its lease, and the undo history with it, so
      * nothing is asked or given back before the page says whether it edits.
      */
-    check: async () => {
-      if (wanted !== null) await renew();
-    },
-    request: () => {
+    check: Effect.suspend(() => (wanted === null ? Effect.void : renew)),
+    request: Effect.suspend(() => {
       wanted = true;
-      return call(() =>
-        run((client) => client('RequestLease', { protocolId })),
-      );
-    },
+      return call(ask((client) => client('RequestLease', { protocolId })));
+    }),
     answer: ({ person, requestedAt }: LeaseRequest, give: boolean) =>
-      call(() =>
-        run((client) =>
+      call(
+        ask((client) =>
           client('AnswerLeaseRequest', {
             protocolId,
             request: {
@@ -203,10 +208,10 @@ export function createLeaseClient({
           }),
         ),
       ),
-    startNow: () => {
+    startNow: Effect.suspend(() => {
       wanted = true;
-      return call(() => ask(true));
-    },
+      return call(acquire(true));
+    }),
     /** Called when the draft is no longer stored. Nobody can edit it any more. */
     end: (status: 'deleted' | 'discarded') => {
       hasEnded = true;
@@ -216,11 +221,12 @@ export function createLeaseClient({
     reportActivity: () => {
       active = true;
     },
-    reportOpenStage: (stageId: string | null) => {
-      if (stageId === openStageId) return;
-      openStageId = stageId;
-      if (fence !== null) void renew();
-    },
+    reportOpenStage: (stageId: string | null) =>
+      Effect.suspend(() => {
+        if (stageId === openStageId) return Effect.void;
+        openStageId = stageId;
+        return fence === null ? Effect.void : renew;
+      }),
   };
 }
 

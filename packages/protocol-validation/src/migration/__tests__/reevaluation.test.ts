@@ -8,7 +8,6 @@ describe('migrate-protocol module re-evaluation', () => {
     // while its own imports resolve to the instances already loaded, which is
     // exactly that situation.
     const first = await import('../migrate-protocol.ts');
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the query-suffixed specifier has no static type; it is the same module
     const second = (await import(
       // @ts-expect-error -- a query-suffixed specifier is resolved by Vite, not TypeScript
       '../migrate-protocol.ts?reevaluate'

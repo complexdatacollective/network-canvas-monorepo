@@ -36,7 +36,6 @@ vi.mock('../../../resources/client.tsx', async (importOriginal) => {
       const client = actual.useResourceClient();
       // Held for the life of the edit, exactly as the real client is: a fresh
       // object every render would re-run every effect that reads a resource.
-      // oxlint-disable-next-line react-hooks/rules-of-hooks
       return useMemo(() => {
         const held = heldLayer;
         if (held === undefined) return client;

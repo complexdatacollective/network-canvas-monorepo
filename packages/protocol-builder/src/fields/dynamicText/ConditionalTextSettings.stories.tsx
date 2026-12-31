@@ -462,8 +462,12 @@ export const APressBelowStaysInPlace: Story = {
     const canvas = within(canvasElement);
     await openSettings(canvasElement);
     const next = canvas.getByText(/^Your answers are private/);
+    const top = () => next.getBoundingClientRect().top;
+    // The settings scroll smoothly into sight as they open, and a step of that
+    // still under way would move the page after the text is centered.
+    await onceStill(top);
     next.scrollIntoView({ block: 'center' });
-    const before = await onceStill(() => next.getBoundingClientRect().top);
+    const before = await onceStill(top);
     await userEvent.click(next);
     await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());
     await expect(

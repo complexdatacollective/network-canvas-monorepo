@@ -456,6 +456,7 @@ export function DynamicMessageEditor({
   const skipKey = JSON.stringify([...(skip ?? [])]);
   const problem = useMemo(() => {
     if (!showsProblems || message === '') return undefined;
+    // oxlint-disable-next-line react/memo-dependencies -- `skipKey` stands for `skip`, as below
     return findSiteMessageProblem(message, context, locale, skip);
     // `skipKey` stands for the set, which is new on every render.
     // oxlint-disable-next-line react-hooks/exhaustive-deps

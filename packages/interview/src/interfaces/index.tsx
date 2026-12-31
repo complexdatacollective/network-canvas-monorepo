@@ -4,7 +4,6 @@
 // initial→animate transition would start (and complete) while the lazy module
 // was still being fetched, so descendants like Prompts never received the
 // "initial" variant and skipped their enter animation entirely.
-/* eslint-disable react/display-name */
 import type { StageType } from '@codaco/protocol-validation';
 
 import AlterEdgeForm from './AlterEdgeForm/AlterEdgeForm';

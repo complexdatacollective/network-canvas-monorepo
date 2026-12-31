@@ -62,7 +62,6 @@ const ClosedTemplate = ({
   );
 
   return (
-    // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the template's name and summary, in the spans below, name the button
     <motion.button
       ref={button}
       type="button"

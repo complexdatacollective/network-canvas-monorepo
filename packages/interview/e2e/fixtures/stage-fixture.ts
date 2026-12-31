@@ -924,7 +924,10 @@ class GeospatialFixture {
       () =>
         new Promise<void>((resolve) => {
           const map = window.__e2eMap;
-          if (!map) return resolve();
+          if (!map) {
+            resolve();
+            return;
+          }
           map.once('idle', () => resolve());
           map.resize();
           map.triggerRepaint();

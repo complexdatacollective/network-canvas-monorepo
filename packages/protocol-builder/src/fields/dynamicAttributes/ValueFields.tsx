@@ -96,7 +96,7 @@ function FieldGroup({
   'children': ReactNode;
 }>) {
   return (
-    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/prefer-tag-over-role -- see above; the focus events bubble up from the controls inside
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- see above; the focus events bubble up from the controls inside
     <div
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see above
       role="group"

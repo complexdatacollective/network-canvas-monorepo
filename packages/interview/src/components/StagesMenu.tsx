@@ -545,7 +545,6 @@ export default function StagesMenu({
         />
         <Drawer.Viewport className="fixed inset-x-0 bottom-0">
           <Drawer.Popup
-            // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
             aria-label="Go to another screen"
             initialFocus={() => document.getElementById(STAGES_MENU_LIST_ID)}
             className={cx(

@@ -145,9 +145,8 @@ const getStageNodeTypes = createSelector(getCurrentStage, (stage) =>
 );
 
 /** The current stage's node type, when it runs exactly one. */
-export const getSingleStageNodeType = createSelector(
-  getCurrentStage,
-  (stage) => (stage ? getSingleStageNodeTypeOf(stage) : undefined),
+export const getSingleStageNodeType = createSelector(getCurrentStage, (stage) =>
+  stage ? getSingleStageNodeTypeOf(stage) : undefined,
 );
 
 export const getCurrentStageId = createSelector(

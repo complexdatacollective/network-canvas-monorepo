@@ -104,6 +104,7 @@ export function useMessageDocument({
 }: MessageDocumentInputs): MessageDocument {
   const opened = useMemo(() => {
     try {
+      // oxlint-disable-next-line react/memo-dependencies -- `openKey` stands for `open`, as below
       return open(text);
     } catch (error) {
       if (error instanceof MessageDocumentProblem) return error;
@@ -116,6 +117,7 @@ export function useMessageDocument({
   const openedStart = useMemo(() => {
     if (historyStart === undefined) return undefined;
     try {
+      // oxlint-disable-next-line react/memo-dependencies -- `openKey` stands for `open`, as below
       return open(historyStart);
     } catch (error) {
       if (error instanceof MessageDocumentProblem) return undefined;
@@ -153,7 +155,6 @@ export function useMessageDocument({
 
   const onDocumentChange = (next: unknown) => {
     if (!isRecord(next)) return;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what the editor emits is its document
     const document = next as RichTextContent;
     let nextText: string | undefined;
     try {

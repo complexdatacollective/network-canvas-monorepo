@@ -31,7 +31,6 @@ function entry(size: number): JournalEntry {
     writer: 'page',
     seq: 1,
     baseRevision: 0,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only its size matters here
     progress: {
       notes: 'x'.repeat(size),
     } as unknown as JournalEntry['progress'],
@@ -84,13 +83,10 @@ test('a copy written by the earlier encoding is read', async () => {
 test('a page that loses a conflict keeps the copy of the page that won', async () => {
   store.clear();
   // Two pages of the same interview share one key, so one stored copy.
-  const stale = new ProgressSync(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saving is not used here
-    {} as HostAdapter,
-    await openJournal(key),
-    1,
-    { rowsFor: () => ({ rows: [], warnings: [] }), protocolLabel: 'test' },
-  );
+  const stale = new ProgressSync({} as HostAdapter, await openJournal(key), 1, {
+    rowsFor: () => ({ rows: [], warnings: [] }),
+    protocolLabel: 'test',
+  });
   const active = await openJournal(key);
   assert.ok(active);
   const newer = { ...entry(1_000), writer: 'active page', seq: 3 };
@@ -104,14 +100,10 @@ test('a page that loses a conflict removes its own copy', async () => {
   store.clear();
   const journal = await openJournal(key);
   assert.ok(journal);
-  const sync = new ProgressSync(
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saving is not used here
-    {} as HostAdapter,
-    journal,
-    1,
-    { rowsFor: () => ({ rows: [], warnings: [] }), protocolLabel: 'test' },
-  );
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the session ID is read
+  const sync = new ProgressSync({} as HostAdapter, journal, 1, {
+    rowsFor: () => ({ rows: [], warnings: [] }),
+    protocolLabel: 'test',
+  });
   sync.record({ snapshot: { id: 'session' } } as unknown as Progress);
   await journal.settled();
   assert.ok(store.has(journal.storageKey));

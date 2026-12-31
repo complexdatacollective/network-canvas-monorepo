@@ -94,6 +94,6 @@ export const useStablePath = <
 ): Path => {
   const key = path === undefined ? undefined : pathKey(path);
   // Only the key decides: `path` is a fresh array each render.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies
   return useMemo(() => path, [key]);
 };

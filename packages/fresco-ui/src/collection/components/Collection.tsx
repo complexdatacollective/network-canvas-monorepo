@@ -212,8 +212,6 @@ function CollectionContent<T extends Record<string, unknown>>({
     ref?: (el: HTMLElement | null) => void;
     tabIndex?: number;
   };
-  // tabIndex is intentionally unused - Collection's tabIndex takes precedence
-  void tabIndex;
   const mergedRef = useMergeRefs({
     containerRef,
     containerCallbackRef,

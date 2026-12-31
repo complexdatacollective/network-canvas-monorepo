@@ -138,6 +138,7 @@ export function useMeasureItems<T>({
   // without being rebuilt on every render (which would force the observer
   // in `VirtualizedRenderer` to re-subscribe and re-fire reports).
   const sampleMeasurementsRef = useRef(measurements);
+  // oxlint-disable-next-line react/refs -- read only when an observer reports a size; nothing that is rendered depends on it
   sampleMeasurementsRef.current = measurements;
 
   const reportItemSize = useCallback(
@@ -266,6 +267,7 @@ export function useMeasureItems<T>({
 
     // If no measurement mode or no items, mark as complete
     if (measurementInfo.mode === 'none' || orderedKeys.length === 0) {
+      // oxlint-disable-next-line react/set-state-in-effect -- whether measuring is complete is known only once the items are drawn, and is settled before they are painted
       setIsComplete(true);
       return;
     }
@@ -339,6 +341,7 @@ export function useMeasureItems<T>({
     measurementInfo.mode,
     skip,
     containerWidth,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `measureVersion` and `isComplete` are re-run triggers: either changes when a measurement is invalidated
     measureVersion,
     isComplete,
   ]);
@@ -362,6 +365,7 @@ export function useMeasureItems<T>({
     // lazy measurements are stale, so drop them and let items in the
     // viewport re-report against the new layout.
     lazyMeasurementsRef.current = new Map();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new collection or layout is the trigger for the reset; the effect has no use for their values
   }, [collection, layout]);
 
   // When a fresh sample pass lands (e.g. after a width change large enough
@@ -384,6 +388,7 @@ export function useMeasureItems<T>({
 
     // Skip re-rendering measurement container if width didn't change significantly
     // This prevents unnecessary work during scroll when scrollbar causes minor width fluctuations
+    // oxlint-disable-next-line react/refs -- the width it reads from a ref is written by the measuring effect, which also sets `isComplete`
     if (isComplete && !needsRemeasurement()) {
       return null;
     }
@@ -420,6 +425,7 @@ export function useMeasureItems<T>({
           // when external stylesheets load and change root font-size.
         }}
       >
+        {/* oxlint-disable-next-line react/refs -- `createItemRef` only makes a ref callback, which React calls after the commit */}
         {sampledKeys.map((key) => {
           const node = collection.getItem(key);
           if (!node) return null;
@@ -485,17 +491,17 @@ export function useMeasureItems<T>({
   // either measured on a hidden clone or extrapolated from the max of the
   // sample, so they are only estimates for anything past the sample).
   const mergedMeasurements = useMemo(() => {
+    // oxlint-disable-next-line react/refs -- `lazyVersion` re-runs this whenever a batch of reports lands in the ref
     if (lazyMeasurementsRef.current.size === 0) {
       return measurements;
     }
     const merged = new Map(measurements);
+    // oxlint-disable-next-line react/refs -- as above
     for (const [key, size] of lazyMeasurementsRef.current) {
       merged.set(key, size);
     }
     return merged;
-    // lazyVersion drives re-merge when the batched flush fires; we
-    // intentionally read `lazyMeasurementsRef.current` imperatively.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- `lazyVersion` drives the re-merge when the batched flush fires; the ref is read imperatively
   }, [measurements, lazyVersion]);
 
   return {

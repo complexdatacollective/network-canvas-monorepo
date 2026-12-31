@@ -2237,8 +2237,10 @@ export default function RuleEditorDialog({
    * researcher opened this rule and saved it.
    */
   const ruleId = useRef<string | undefined>(undefined);
-  ruleId.current ??=
-    (idIsShared ? undefined : rowId(seed)) ?? createProtocolObjectId();
+  if (ruleId.current === undefined) {
+    ruleId.current =
+      (idIsShared ? undefined : rowId(seed)) ?? createProtocolObjectId();
+  }
 
   const validate = useCallback(
     (values: Record<string, FieldValue>): DialogFormErrors | undefined => {

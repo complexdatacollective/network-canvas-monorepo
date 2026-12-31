@@ -22,7 +22,14 @@
 // before they reach the store. The collision radius derives from `nodeRadius`,
 // which the caller measures off-screen with `useNodeMeasurement` so it tracks the
 // live node size.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   edgeSourceProperty,
@@ -165,11 +172,14 @@ export function useAutoLayout({
   const [isRunning, setIsRunning] = useState(false);
   const [simulationEnabled, setSimulationEnabled] = useState(true);
 
-  // Keep refs updated so the effect can read latest values without re-running.
+  // Keep refs updated so the effects can read latest values without re-running.
+  // A layout effect runs before every `useEffect` of the same commit.
   const nodesRef = useRef(nodes);
-  nodesRef.current = nodes;
   const edgesRef = useRef(edges);
-  edgesRef.current = edges;
+  useLayoutEffect(() => {
+    nodesRef.current = nodes;
+    edgesRef.current = edges;
+  }, [nodes, edges]);
 
   // Persistence is only ever constructed when explicitly enabled AND a dispatch
   // is supplied. When read-only this resolves to null, so the `end` handler
@@ -233,6 +243,7 @@ export function useAutoLayout({
   );
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the canvas may have been measured between the first render and this subscription
     setDimensions(store.getState().canvasDimensions);
     return store.subscribe(
       (state) => state.canvasDimensions,
@@ -330,6 +341,7 @@ export function useAutoLayout({
         nodeId,
         x: sim.x,
         y: sim.y,
+        // oxlint-disable-next-line react/exhaustive-effect-dependencies -- groupMembershipKey stands for groupVariable; the comment above the dependencies covers the rest
         groupKeys: getGroupKeys(node, groupVariable),
       };
     });
@@ -404,6 +416,7 @@ export function useAutoLayout({
     const simLinks = simLinksFor(edgesRef.current, indexById);
 
     worker.postMessage({ type: 'update_links', links: simLinks });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- edgesKey is the trigger: it changes with the edge set, which is read from edgesRef
   }, [runMode, enabled, edgesKey]);
 
   // Continuous mode: start/stop the worker when the user toggles the layout.

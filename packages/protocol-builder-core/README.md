@@ -21,6 +21,13 @@ these changes itself and does not serve this group. A host that answers one
 known caller provides `fixedHostSession` (`./host/fixedHostSession`) as its
 session.
 
+A host reports the calls that fail unexpectedly with
+`createCallFailureReporter` (`./host/callFailures`), which the in-process host
+accepts. A report contains the name of the procedure, the type of the error and
+the duration of the call. It never contains the message of the error, because a
+message can quote the protocol. A refusal that the contract declares is an
+answer, so it is not reported.
+
 The package also contains the section model (`./sections/*`). A host stores a
 protocol as section documents and the editors write commands against them, so
 both sides need the same apply engine (`./sections/apply`), section IDs

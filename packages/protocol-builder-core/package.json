@@ -30,6 +30,7 @@
     "./download/downloadRefusal": "./src/download/downloadRefusal.ts",
     "./download/netcanvasFileName": "./src/download/netcanvasFileName.ts",
     "./empty-protocol": "./src/emptyProtocol.ts",
+    "./host/callFailures": "./src/host/callFailures.ts",
     "./host/fixedHostSession": "./src/host/fixedHostSession.ts",
     "./operations/applyProtocolOperation": "./src/operations/applyProtocolOperation.ts",
     "./operations/localeOperations": "./src/operations/localeOperations.ts",
@@ -38,6 +39,7 @@
     "./operations/types": "./src/operations/types.ts",
     "./planning/assembledCurrentProtocol": "./src/planning/assembledCurrentProtocol.ts",
     "./planning/codebookPlans": "./src/planning/codebookPlans.ts",
+    "./planning/documentsAfter": "./src/planning/documentsAfter.ts",
     "./planning/operationPlans": "./src/planning/operationPlans.ts",
     "./planning/sectionPlans": "./src/planning/sectionPlans.ts",
     "./planning/types": "./src/planning/types.ts",
@@ -79,7 +81,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "@codaco/interview": "workspace:^",

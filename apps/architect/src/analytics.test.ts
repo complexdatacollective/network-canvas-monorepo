@@ -129,7 +129,6 @@ describe('feedbackSender', () => {
       if (typeof request?.body !== 'string') {
         throw new Error('Expected a JSON body');
       }
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the body this test's own code path serialised
       return JSON.parse(request.body) as {
         distinct_id: string;
         properties: Record<string, unknown>;

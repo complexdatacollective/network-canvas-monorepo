@@ -87,6 +87,7 @@ export default function FieldErrors({
       hideTimeoutRef.current = undefined;
     }
 
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `liveSignature` stands for `liveMessages`, which is a new array on every render
     if (liveMessages.length === 0) {
       hideTimeoutRef.current = setTimeout(() => {
         hideTimeoutRef.current = undefined;

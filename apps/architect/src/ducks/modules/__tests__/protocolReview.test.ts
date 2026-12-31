@@ -28,10 +28,7 @@ import { WITHHELD_API_KEY } from '@codaco/protocol-builder/review/reviewSession'
 import { type ReviewEvent } from '@codaco/protocol-review-worker/contract';
 import { posthog } from '~/analytics';
 import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  actionCreators,
-  setActiveProtocol,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import {
   getActiveProtocolId,
   setActiveProtocolId,
@@ -49,6 +46,7 @@ import {
   PROTOCOL_REVIEW_QUOTA_KEY,
 } from '~/utils/storageNames';
 
+import { changeProtocol } from './changeProtocol';
 import {
   fixesChecked,
   makeReviewStore,
@@ -894,13 +892,11 @@ describe('decisions', () => {
   it('keeps a fix made, and withdraws its Undo, once the researcher rewrites what the fix wrote', async () => {
     await reviewed(store);
     await sessionOf(store).decide('title', 'fix');
-    store.dispatch(
-      actionCreators.updateProtocol({
-        stages: protocolOf(store).stages.map((stage, index) =>
-          index === 0 ? { ...stage, label: 'Mine now' } : stage,
-        ),
-      }),
-    );
+    changeProtocol(store, {
+      stages: protocolOf(store).stages.map((stage, index) =>
+        index === 0 ? { ...stage, label: 'Mine now' } : stage,
+      ),
+    });
     expect(findingOf(store, 'title')).toMatchObject({
       status: 'fixed',
       canFix: false,

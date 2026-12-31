@@ -1,8 +1,12 @@
-import { Stream } from 'effect';
+import { Effect, Stream } from 'effect';
 import { redirect } from 'next/navigation';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
+import {
+  createCallFailureReporter,
+  type ReportCallFailure,
+} from '@codaco/protocol-builder-core/host/callFailures';
 import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ProtocolEditorHost,
@@ -79,10 +83,6 @@ const LEASE_INTERVAL_MS = 10_000;
 
 const DONE: Outcome<null> = { data: null, error: null };
 
-const reportError = (error: unknown, context: string) => {
-  captureClientException(error, { context });
-};
-
 type ConnectionOptions = Readonly<{
   userId: string;
   summary: Pick<ProtocolSummary, 'lineageId' | 'name' | 'versions'>;
@@ -117,7 +117,11 @@ type ProtocolConnection = Readonly<{
 type SourceConnection = Omit<ProtocolConnection, 'moved' | 'setIntl'>;
 
 type SourceOptions = Omit<ConnectionOptions, 'userId' | 'router' | 'intl'> &
-  Readonly<{ basics: HostBasics; intl: () => IntlShape }>;
+  Readonly<{
+    basics: HostBasics;
+    intl: () => IntlShape;
+    reportFailure: ReportCallFailure;
+  }>;
 
 /** What a page of a draft or of a version needs from the server. */
 export function connectProtocolClient({
@@ -136,6 +140,10 @@ export function connectProtocolClient({
     source,
     router,
   });
+  const failures = createCallFailureReporter({
+    capture: captureClientEvent,
+    isExpected: (error) => !isDefect(error),
+  });
   const basics: HostBasics = {
     appName: 'Fresco',
     links,
@@ -145,7 +153,10 @@ export function connectProtocolClient({
     },
     preferences: createPreferences(lineageId),
     review: { storage: createReviewStorage(userId) },
-    reportError,
+    reportError: (error, context) => {
+      if (failures.hasSeen(error)) return;
+      captureClientException(error, { context });
+    },
     recordEvent: ({ name, ...properties }) =>
       captureClientEvent(name, properties),
   };
@@ -156,6 +167,7 @@ export function connectProtocolClient({
     basics,
     onReleased,
     intl: () => intl,
+    reportFailure: failures.report,
   });
   return {
     ...connection,
@@ -188,18 +200,21 @@ function connectDraft({
   basics,
   onReleased,
   intl,
+  reportFailure,
 }: SourceOptions): SourceConnection {
+  const { reportError } = basics;
   let isDiscarding = false;
   let isReplacing = false;
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
     fence: () => lease.fence(),
+    reportFailure,
   });
   const feed = createDraftFeed({
     intervalMs: WATCH_INTERVAL_MS,
     watch: (since) =>
-      remote.run((client) =>
+      remote.ask((client) =>
         Stream.runCollect(
           client('WatchProtocol', {
             protocolId: lineageId,
@@ -207,28 +222,32 @@ function connectDraft({
           }),
         ),
       ),
-    listSections: async () => {
-      const { sectionIds } = await remote.run((client) =>
-        client('ListSections', { protocolId: lineageId }),
-      );
-      return sectionIds;
-    },
+    listSections: Effect.map(
+      remote.ask((client) => client('ListSections', { protocolId: lineageId })),
+      ({ sectionIds }) => sectionIds,
+    ),
     isDefect,
     onDefect: (error) => reportError(error, 'watch'),
-    onMissing: async () => {
+    onMissing: Effect.gen(function* () {
       // This tab leaves the protocol by itself when it deleted it.
-      if (isDiscarding) throw new Error('The draft is being discarded');
-      if (await isProtocolDeleted(lineageId)) lease.end('deleted');
+      if (isDiscarding) return false;
+      const isDeleted = yield* Effect.promise(() =>
+        isProtocolDeleted(lineageId),
+      );
+      if (isDeleted) lease.end('deleted');
       else if (!isReplacing) lease.end('discarded');
-    },
+      return true;
+    }).pipe(Effect.catchDefect(() => Effect.succeed(false))),
   });
   const lease = createLeaseClient({
     protocolId: lineageId,
-    run: remote.run,
-    catchUp: async () => {
-      await feed.refresh();
-      void writer.loadHistory();
-    },
+    ask: remote.ask,
+    catchUp: Effect.suspend(() =>
+      Effect.andThen(
+        feed.refresh,
+        Effect.forkDetach(writer.loadHistory, { startImmediately: true }),
+      ),
+    ),
     onReleased,
   });
   const writer = createDraftWriter({
@@ -243,12 +262,13 @@ function connectDraft({
     feed,
     lease,
     write: writer.write,
+    reportFailure,
   });
 
   let host: ProtocolEditorHost | undefined;
   const load = async () => {
     try {
-      await feed.ready;
+      await Effect.runPromise(feed.ready);
     } catch (error) {
       // Next can show a page again whose draft is gone by now.
       if (error instanceof ProtocolNotFound) {
@@ -271,19 +291,18 @@ function connectDraft({
   const loaded = load();
   loaded.catch(() => undefined);
 
+  type LeaseCall = Effect.Effect<LeaseView['status'], ProtocolNotFound>;
   const answer = async (
-    call: () => Promise<LeaseView['status']>,
+    call: LeaseCall,
   ): Promise<Outcome<LeaseView['status']>> => {
     try {
-      return { data: await call(), error: null };
+      return { data: await Effect.runPromise(call), error: null };
     } catch (error) {
       reportError(error, 'lease');
       return { data: null, error: noAnswer(intl()) };
     }
   };
-  const done = async (
-    call: () => Promise<LeaseView['status']>,
-  ): Promise<Outcome<null>> => {
+  const done = async (call: LeaseCall): Promise<Outcome<null>> => {
     const { error } = await answer(call);
     return error === null ? DONE : { data: null, error };
   };
@@ -304,19 +323,20 @@ function connectDraft({
     };
   };
 
+  const settled = () => Effect.runPromise(writer.settled);
   const versions = createVersionActions({
     lineageId,
     tabId,
     fence: lease.fence,
-    settled: writer.saves.settled,
+    settled,
     replaced: async () => {
       // No draft remains when Fresco cannot edit the live version. The feed
       // must then end, or `refresh` never resolves.
       isDiscarding = false;
       isReplacing = true;
-      await feed.refresh();
+      await Effect.runPromise(feed.refresh);
       isReplacing = false;
-      void writer.loadHistory();
+      Effect.runFork(writer.loadHistory);
     },
     intl,
     reportError,
@@ -329,21 +349,23 @@ function connectDraft({
         ...lease.view,
         // A later draft is edited by a later connection of the same tab.
         acquire: () => {
-          if (!feed.hasEnded()) lease.acquire();
+          if (!feed.hasEnded()) Effect.runFork(lease.acquire);
         },
         watch: () => {
-          if (!feed.hasEnded()) lease.watch();
+          if (!feed.hasEnded()) Effect.runFork(lease.watch);
         },
         release: () => {
-          if (!feed.hasEnded()) lease.release();
+          if (!feed.hasEnded()) Effect.runFork(lease.release);
         },
         request: () => done(lease.request),
-        answer: (request, give) => done(() => lease.answer(request, give)),
+        answer: (request, give) => done(lease.answer(request, give)),
         startNow,
         reportActivity: lease.reportActivity,
-        reportOpenStage: lease.reportOpenStage,
+        reportOpenStage: (stageId) => {
+          Effect.runFork(lease.reportOpenStage(stageId));
+        },
       },
-      saves: writer.saves,
+      saves: { ...writer.saves, settled },
       publish: createPublisher({
         lineageId,
         tabId,
@@ -368,22 +390,27 @@ function connectDraft({
     lost: writer.lost,
     hasEnded: feed.hasEnded,
     connect: () => {
-      const stopFeed = feed.connect();
+      const following = Effect.runFork(feed.follow);
       const stopPresence = feed.subscribe((events) => {
-        if (events.some(({ type }) => type === 'presence')) void lease.check();
+        if (events.some(({ type }) => type === 'presence')) {
+          Effect.runFork(lease.check);
+        }
       });
-      const renewal = setInterval(() => void lease.check(), LEASE_INTERVAL_MS);
+      const renewal = setInterval(
+        () => Effect.runFork(lease.check),
+        LEASE_INTERVAL_MS,
+      );
       // A computer that wakes has old timers, and may have lost the lease.
       const catchUp = () => {
         if (document.visibilityState === 'hidden') return;
-        void feed.poll();
-        void lease.check();
+        Effect.runFork(feed.poll);
+        Effect.runFork(lease.check);
       };
       document.addEventListener('visibilitychange', catchUp);
       window.addEventListener('focus', catchUp);
       window.addEventListener('online', catchUp);
       return () => {
-        stopFeed();
+        following.interruptUnsafe();
         stopPresence();
         clearInterval(renewal);
         document.removeEventListener('visibilitychange', catchUp);
@@ -402,11 +429,18 @@ function connectVersion({
   source,
   basics,
   intl,
+  reportFailure,
 }: SourceOptions): SourceConnection {
+  const { reportError } = basics;
   const version = findVersion(versions, source);
   if (version === undefined) throw new Error(`There is no version ${source}`);
 
-  const remote = connectRemote({ url: RPC_URL, tabId, fence: () => null });
+  const remote = connectRemote({
+    url: RPC_URL,
+    tabId,
+    fence: () => null,
+    reportFailure,
+  });
   let host: ProtocolEditorHost | undefined;
   const loaded = Promise.withResolvers<void>();
   loaded.promise.catch(() => undefined);
@@ -426,6 +460,7 @@ function connectVersion({
         basics,
         connection: remote,
         intl,
+        reportFailure,
       });
       loaded.resolve();
     } catch (error) {

@@ -39,6 +39,7 @@ function parseOrigin(configuredUrl: string, variableName: string) {
 
 function getDocumentationRoot() {
   return parseOrigin(
+    // oxlint-disable-next-line node/no-process-env -- the build replaces this with its value, and this site has no `env` module
     process.env.NEXT_PUBLIC_DOCUMENTATION_URL || canonicalDocumentationUrl,
     'NEXT_PUBLIC_DOCUMENTATION_URL',
   );
@@ -51,6 +52,7 @@ function getDocumentationRoot() {
  * prefix.
  */
 function getProtocolGalleryRoot() {
+  // oxlint-disable-next-line node/no-process-env -- the build replaces this with its value, and this site has no `env` module
   const configuredUrl = process.env.NEXT_PUBLIC_PROTOCOL_GALLERY_URL;
   if (!configuredUrl) return undefined;
 

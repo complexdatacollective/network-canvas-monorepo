@@ -157,7 +157,6 @@ function heldFile(
   const held = deferred<ArrayBuffer>();
   const file = new File([''], name, { type: contentType });
   Object.defineProperty(file, 'arrayBuffer', { value: () => held.promise });
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { file, read: () => held.settle(bytes.buffer as ArrayBuffer) };
 }
 

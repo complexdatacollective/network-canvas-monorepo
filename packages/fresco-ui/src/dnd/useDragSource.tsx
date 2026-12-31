@@ -385,15 +385,19 @@ export function useDragSource(
         switch (e.key) {
           case 'ArrowDown':
           case 'ArrowRight':
-            return navigateDropTargets('next');
+            navigateDropTargets('next');
+            break;
           case 'ArrowUp':
           case 'ArrowLeft':
-            return navigateDropTargets('prev');
+            navigateDropTargets('prev');
+            break;
           case 'Enter':
           case ' ':
-            return finishKeyboardDrag(true);
+            finishKeyboardDrag(true);
+            break;
           case 'Escape':
-            return finishKeyboardDrag(false);
+            finishKeyboardDrag(false);
+            break;
         }
         return;
       }

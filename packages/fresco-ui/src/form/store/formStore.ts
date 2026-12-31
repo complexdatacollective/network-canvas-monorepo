@@ -384,7 +384,6 @@ const discardFieldErrors = (
   fields: Map<string, FieldState>,
 ): void => {
   if (Object.hasOwn(state.errors.fieldErrors, fieldName)) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { [fieldName]: _removed, ...remainingFieldErrors } =
       state.errors.fieldErrors;
     state.errors = {
@@ -1278,7 +1277,6 @@ export const createFormStore = (
 
             // Clean up any errors for this field
             if (Object.hasOwn(state.errors.fieldErrors, fieldName)) {
-              // eslint-disable-next-line @typescript-eslint/no-unused-vars
               const { [fieldName]: _removed, ...remainingFieldErrors } =
                 state.errors.fieldErrors;
               state.errors = {
@@ -1801,7 +1799,6 @@ export const createFormStore = (
               });
               if (currentField) {
                 // Remove errors for this field when validation succeeds
-                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { [fieldName]: _removed, ...remainingFieldErrors } =
                   form.errors.fieldErrors;
                 form.errors = {
@@ -2115,7 +2112,6 @@ export const createFormStore = (
           syncPublicFields(state.fields, fieldRecords);
 
           // Remove errors for this field from the unified error store
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const { [fieldName]: _removed, ...remainingFieldErrors } =
             state.errors.fieldErrors;
 

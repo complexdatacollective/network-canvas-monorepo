@@ -386,7 +386,6 @@ describe('which providers are available', () => {
     expect(posted.headers.get('Allow')).toBe('GET, OPTIONS');
 
     for (let asked = 0; asked < 50; asked += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- one after another, as a client would ask
       expect((await askStatus(harness)).status).toBe(200);
     }
     expect(harness.store.windows.size).toBe(0);

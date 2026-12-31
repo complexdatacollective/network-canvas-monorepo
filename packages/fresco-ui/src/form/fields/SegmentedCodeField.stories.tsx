@@ -247,7 +247,6 @@ export const Sizes: Story = {
     size: { control: false },
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     return (
       <div className="flex flex-col items-start gap-6">
@@ -269,7 +268,6 @@ export const States: Story = {
     segments: 6,
   },
   render: function Render(args) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { value: _value, onChange: _onChange, ...restArgs } = args;
     return (
       <div className="flex flex-col gap-6">
