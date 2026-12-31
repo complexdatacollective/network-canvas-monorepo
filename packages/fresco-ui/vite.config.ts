@@ -76,7 +76,8 @@ const buildSources = globSync(BUILD_GLOB_PATTERNS, {
 // A server component may render a module that does not declare 'use client',
 // and the compiler's runtime throws there: it reads React's client internals.
 // So the published build compiles only the modules that declare it.
-const USE_CLIENT = /^(?:\s|\/\/.*\n|\/\*[\s\S]*?\*\/)*(['"])use client\1/;
+const USE_CLIENT =
+  /^(?:\s|\/\/.*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*(['"])use client\1/;
 const clientSources = buildSources.filter((path) =>
   USE_CLIENT.test(readFileSync(path, 'utf8')),
 );
