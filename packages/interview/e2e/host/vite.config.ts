@@ -10,8 +10,7 @@ import pkg from '../../package.json' with { type: 'json' };
 
 export default defineConfig({
   root: __dirname,
-  // The React Compiler, as Fresco runs it (see vitest.config.ts). Interviewer's
-  // own e2e suite covers the package uncompiled.
+  // The React Compiler, as in the published build and in every host.
   plugins: [appI18n(), react({ compiler: true }), tailwindcss()],
   server: { port: 4101, strictPort: true },
   preview: { port: 4101, strictPort: true },
