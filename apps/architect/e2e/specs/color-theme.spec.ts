@@ -157,12 +157,11 @@ test('can be reached in the header of a protocol at every width', async ({
   seed,
 }) => {
   await seed(emptyProtocol(), { name: 'Narrow' });
-  // The narrowest window that shows the tabs in the bar itself.
   await page.setViewportSize({ width: 1024, height: 700 });
   await gotoProtocol(page);
   const button = switcher(page, 'system');
   await expect(button).toBeVisible();
-  const bar = page.locator('header > div').first();
+  const bar = page.getByRole('banner');
   await expect
     .poll(async () => {
       const [inside, outside] = [
@@ -177,10 +176,13 @@ test('can be reached in the header of a protocol at every width', async ({
     })
     .toBe(true);
 
-  // Below that width it is in the menu, with the tabs.
-  await page.setViewportSize({ width: 1023, height: 700 });
+  // On a narrow page it is in the menu of the header.
+  await page.setViewportSize({ width: 700, height: 700 });
   await expect(button).toBeHidden();
-  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Open site navigation' })
+    .click();
   await choose(page, 'system', 'Dark');
   await expectTheme(page, 'dark');
 });

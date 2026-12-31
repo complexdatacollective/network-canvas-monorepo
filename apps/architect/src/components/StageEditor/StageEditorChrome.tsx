@@ -10,6 +10,7 @@ import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughB
 import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
 import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
 import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { belowSiteNav } from '~/utils/siteNavHeight';
 import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
 
 type StageEditorActionsProps = StageEditorActionContext &
@@ -39,7 +40,7 @@ export default function StageEditorChrome({
       outlineHost={outlineHost}
       currentSection={currentSection}
     >
-      <StageWalkthrough coveredTop={`var(${NAV_HEIGHT_VARIABLE})`} />
+      <StageWalkthrough coveredTop={belowSiteNav(NAV_HEIGHT_VARIABLE)} />
       <StageEditorActions {...actions} />
     </SharedStageEditorChrome>
   );

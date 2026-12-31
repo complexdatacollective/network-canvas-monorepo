@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
+import NavLink from './NavLink';
 import NavShell from './NavShell';
 
 const publishedHeight = () =>
@@ -98,6 +99,15 @@ describe('how far down the page Architect’s navigation bar reaches', () => {
 });
 
 describe('the menu Architect’s navigation bar opens on a narrow screen', () => {
+  it('is not there for a bar without pages to go to', () => {
+    render(
+      <ArchitectI18nProvider>
+        <NavShell />
+      </ArchitectI18nProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+  });
+
   // Motion writes where an element starts from into its style before the
   // first frame, which is where the menu is caught here.
   const openMenu = (direction: 'ltr' | 'rtl') => {
@@ -106,7 +116,13 @@ describe('the menu Architect’s navigation bar opens on a narrow screen', () =>
         {/* Nearer the bar than the language's own direction, which it
             stands in for: no language Architect offers is right-to-left. */}
         <DirectionProvider direction={direction}>
-          <NavShell />
+          <NavShell
+            items={[
+              <NavLink key="stages" href="/protocol">
+                Stages
+              </NavLink>,
+            ]}
+          />
         </DirectionProvider>
       </ArchitectI18nProvider>,
     );

@@ -212,8 +212,8 @@ test('the stage editor’s section list stays below the navigation bar once the 
 
   // The bar itself, by its landmark role rather than by the element it is
   // built from: what this is about is the chrome the researcher sees pinned
-  // to the top of every project screen.
-  const bar = architectPage.getByRole('banner');
+  // to the top of every project screen. The header above it scrolls away.
+  const bar = architectPage.getByRole('region', { name: 'Protocol bar' });
   await expect(bar).toHaveCount(1);
 
   // Both stick inside the app's own scroll port rather than inside the
@@ -256,6 +256,77 @@ test('the stage editor’s section list stays below the navigation bar once the 
 });
 
 /**
+ * The header of the websites is above the bar at the top of a page. It leaves
+ * the window with the page, because the editors need the height, and comes back
+ * when the keyboard reaches one of its controls.
+ */
+for (const where of ['the stages', 'a stage']) {
+  test(`the shared header scrolls away above ${where}, and the bar stays`, async ({
+    architectPage: page,
+    seed,
+  }) => {
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'All Interfaces', assets });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await gotoProtocol(page);
+    if (where === 'a stage') {
+      await page.goto(`/protocol/stage/${protocol.stages[0]?.id}`);
+    }
+    const header = page.getByRole('banner');
+    const bar = page.getByRole('region', { name: 'Protocol bar' });
+    await expect(header).toHaveCount(1);
+    await expect(header).toBeInViewport();
+    const [above, below] = [
+      await header.boundingBox(),
+      await bar.boundingBox(),
+    ];
+    if (!above || !below) throw new Error('nothing to measure');
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+
+    await page.mouse.move(640, 600);
+    await page.mouse.wheel(0, 500);
+    await expect(header).not.toBeInViewport();
+    // The bar has moved up into the place of the header.
+    await expect
+      .poll(async () => (await bar.boundingBox())?.y)
+      .toBeCloseTo(above.y, 0);
+    // What is fixed below the bar moves up with it.
+    const shown = () =>
+      page.evaluate(() =>
+        document.documentElement.style.getPropertyValue(
+          '--architect-site-nav-shown',
+        ),
+      );
+    await expect.poll(shown).toBe('0px');
+
+    await page
+      .getByRole('button', { name: 'Return to start screen', exact: true })
+      .focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(header.locator(':focus')).toBeInViewport({ ratio: 1 });
+    await expect(header).toBeInViewport({ ratio: 1 });
+    await expect.poll(shown).not.toBe('0px');
+
+    // The first link leads past both, and not under the bar.
+    const skip = header.getByRole('link', { name: 'Skip to main content' });
+    await skip.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect
+      .poll(async () => {
+        const [content, over] = [
+          await page.getByRole('main').boundingBox(),
+          // Without the empty space around it.
+          await bar.locator('> div').boundingBox(),
+        ];
+        if (!content || !over) return null;
+        return content.y >= over.y + over.height - 1;
+      })
+      .toBe(true);
+  });
+}
+
+/**
  * And it ends where the researcher can still see it. Stuck under the bar, a
  * list as tall as the window would run its last rows off the bottom of the
  * screen, out of reach for as long as the form is scrolled; it is bounded to
@@ -274,7 +345,7 @@ async function openStuckSectionList(
 
   const outline = page.getByRole('navigation', { name: 'Stage sections' });
   await expect(outline.getByRole('listitem').first()).toBeVisible();
-  const bar = page.getByRole('banner');
+  const bar = page.getByRole('region', { name: 'Protocol bar' });
   await expect(bar).toHaveCount(1);
 
   // Part way down the form: past the column's top padding, so the list has
@@ -294,7 +365,7 @@ async function openStuckSectionList(
         !ports.some((other) => other !== element && other.contains(element)),
     );
     if (!port) throw new Error('the app has no scroll port to scroll');
-    port.scrollTop = Math.min(300, port.scrollHeight - port.clientHeight - 1);
+    port.scrollTop = Math.min(380, port.scrollHeight - port.clientHeight - 1);
     return port.scrollTop;
   });
   expect(scrolled).toBeGreaterThan(0);
@@ -805,8 +876,8 @@ async function readNameControlMetrics(page: Page) {
 }
 
 /**
- * The path begins on the screen, with the button that adds a stage before the
- * first one. At phone width the banner that offers to install Architect takes
+ * Once the header of the websites has scrolled away, the path begins on the
+ * screen, with the button that adds a stage before the first one. At phone width the banner that offers to install Architect takes
  * 195 pixels, so the first card is a few pixels below the screen, as it was in
  * the timeline before the map. At the other widths the card has to be on the
  * screen too. That is tight: its top is at y=710 of 720 at desktop width, so a
@@ -816,6 +887,11 @@ async function expectStagesOnScreen(
   page: Page,
   viewport: (typeof NAME_VIEWPORTS)[number]['name'],
 ) {
+  const header = page.getByRole('banner');
+  const { height } = (await header.boundingBox()) ?? { height: 0 };
+  await page.mouse.move((page.viewportSize()?.width ?? 0) / 2, 300);
+  await page.mouse.wheel(0, Math.ceil(height));
+  await expect(header).not.toBeInViewport();
   const map = new StagesMap(page);
   await expect(map.addAtStart()).toBeInViewport();
   if (viewport !== 'phone') {

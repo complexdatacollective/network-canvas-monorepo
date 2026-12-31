@@ -1,16 +1,20 @@
-import { FlaskConical } from 'lucide-react';
+import { FlaskConical, Pause, Play } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { ChoiceDialog } from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
-import { ToolbarButton } from '@codaco/fresco-ui/SegmentedToolbar';
+import {
+  ToolbarButton,
+  ToolbarIconButton,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import { useBaseLanguageOffer } from '@codaco/protocol-builder/languages/useBaseLanguageOffer';
 import NewProtocolDialog from '@codaco/protocol-builder/protocolFile/NewProtocolDialog';
 import type {
@@ -18,7 +22,6 @@ import type {
   LocaleTag,
   ExtractedAsset,
 } from '@codaco/protocol-validation';
-import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
 import { useActionToolbar } from '~/components/ProjectNav/ActionToolbar';
 import ArchitectSiteNavigation from '~/components/ProjectNav/ArchitectSiteNavigation';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -35,14 +38,12 @@ import {
   openLibraryProtocol,
   type ProtocolOpenResult,
 } from '~/ducks/modules/userActions/userActions';
-import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
 import {
   BUNDLED_TEMPLATES,
   type BundledTemplate,
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
-import ColorThemeSwitcher from '~/theme/ColorThemeSwitcher';
 import { cx } from '~/utils/cva';
 import {
   describeImportFailure,
@@ -53,6 +54,7 @@ import { reportError } from '~/utils/reportError';
 import Cover from './cover/Cover';
 import CreateStep from './cover/CreateStep';
 import OpenStep from './cover/OpenStep';
+import { usePausedDrawings } from './cover/pencil/usePausedDrawings';
 import StartPage, { MEASURE } from './cover/StartPage';
 import TemplatesStep from './cover/TemplatesStep';
 import { useStartPlace } from './cover/useStartPlace';
@@ -80,7 +82,6 @@ const messages = defineMessages({
 const DEVELOPMENT_PROTOCOL = 'Development Protocol';
 
 const Home = () => {
-  const headerRef = useRef<HTMLDivElement>(null);
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
   const reduceMotion = usePrefersReducedMotion() ?? false;
@@ -199,25 +200,6 @@ const Home = () => {
       })();
     }
   }, []);
-  // The page has no actions of its own beside Feedback.
-  useActionToolbar(
-    useMemo(
-      () => ({
-        rowClassName: MEASURE,
-        developerActions: import.meta.env.DEV ? (
-          <ToolbarButton
-            key="development-protocol"
-            icon={<FlaskConical />}
-            collapsible
-            onClick={handleOpenDevProtocol}
-          >
-            {DEVELOPMENT_PROTOCOL}
-          </ToolbarButton>
-        ) : undefined,
-      }),
-      [handleOpenDevProtocol],
-    ),
-  );
   const handleOpenTemplate = useCallback((template: BundledTemplate) => {
     setPendingTemplate({
       protocol: template.protocol,
@@ -328,6 +310,37 @@ const Home = () => {
     goTo,
     goBack,
   } = useStartPlace(isLoaded);
+  const [isPaused, togglePaused] = usePausedDrawings();
+  const isStill = useShouldSkipAnimations();
+  const canPause = page === 'cover' && !isStill;
+  useActionToolbar(
+    useMemo(
+      () => ({
+        rowClassName: MEASURE,
+        // Something that moves for longer than five seconds can be stopped.
+        actions: canPause ? (
+          <ToolbarIconButton
+            key="pause"
+            icon={isPaused ? <Play /> : <Pause />}
+            aria-label={isPaused ? 'Play animation' : 'Pause animation'}
+            lang="en"
+            onClick={togglePaused}
+          />
+        ) : undefined,
+        developerActions: import.meta.env.DEV ? (
+          <ToolbarButton
+            key="development-protocol"
+            icon={<FlaskConical />}
+            collapsible
+            onClick={handleOpenDevProtocol}
+          >
+            {DEVELOPMENT_PROTOCOL}
+          </ToolbarButton>
+        ) : undefined,
+      }),
+      [canPause, handleOpenDevProtocol, isPaused, togglePaused],
+    ),
+  );
   // A dialog belongs to the page that it was opened on, which the browser's
   // buttons can leave while it is open.
   const [pageOfDialogs, setPageOfDialogs] = useState(page);
@@ -388,29 +401,12 @@ const Home = () => {
         {/* In front of the pages, which are placed over the whole window, and
             of the toolbar, which the menu of a narrow window reaches. */}
         <motion.div
-          ref={headerRef}
           variants={rise()}
           initial="hidden"
           animate="visible"
-          className={cx(
-            MEASURE,
-            'relative z-30 [--site-navigation-page-height:var(--architect-route-height,100dvh)]',
-          )}
+          className={cx(MEASURE, 'relative z-30')}
         >
-          <ArchitectSiteNavigation
-            menuBar={headerRef}
-            // The icon of the menu button, and not its box, ends at the edge.
-            containerClassName="tablet-landscape:px-0 min-h-27 w-auto px-0 @max-[46rem]:-me-4 @min-[30rem]:px-0"
-            renderUtility={({ view }) => (
-              <div className="flex items-center gap-4">
-                <ArchitectLocaleSwitcher
-                  display={view === 'desktop' ? 'icon' : 'label'}
-                />
-                <ColorThemeSwitcher view={view} />
-                <AppUpdatePill />
-              </div>
-            )}
-          />
+          <ArchitectSiteNavigation className="min-h-27" />
         </motion.div>
         {/* Nothing is shown until the library counts as loaded, because the
             button that opens a protocol depends on it. */}
@@ -423,6 +419,7 @@ const Home = () => {
               {page === 'cover' && (
                 <StartPage key="cover" turn={turn}>
                   <Cover
+                    isPaused={isPaused}
                     cameBackFrom={cameBackFrom}
                     recent={rows[0]}
                     onCreate={() => goTo('create')}

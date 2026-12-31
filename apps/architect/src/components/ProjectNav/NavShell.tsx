@@ -14,27 +14,22 @@ import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import Brand from '~/components/Brand';
 import { useRunOnce } from '~/hooks/useRunOnce';
-import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
-import ColorThemeSwitcher from '~/theme/ColorThemeSwitcher';
 import { cx } from '~/utils/cva';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 
-import { NAV_ITEM_CLASS_NAME } from './NavLink';
 // `publish-colors`: dynamic-color controls on the bar derive their hover
 // from the bar's published background.
 const NAV_SURFACE =
   'effect-shadow-md pointer-events-auto publish-colors bg-fresco-purple text-fresco-purple-contrast';
 
-// The drawer's language control, dressed like the link rows beside it (their
-// classes are the `[&_a]:` variants on the list).
-const DRAWER_ROW_CLASS_NAME =
-  'focusable hover:bg-surface-1-contrast/10 flex min-h-11 w-full items-center gap-2 rounded-lg px-4 py-3 text-lg font-semibold no-underline transition-colors';
-
 const containerVariants: Variants = {
+  // From just above its place, because the header of the websites is there.
   hidden: {
-    y: '-150%',
+    opacity: 0,
+    y: '-40%',
   },
   visible: {
+    opacity: 1,
     y: 0,
     transition: {
       ...springs.pop,
@@ -57,9 +52,8 @@ type NavShellProps = {
   leading?: React.ReactNode;
   /**
    * The navigation list's entries, each a `NavLink` (or, for a state the bar
-   * reports instead of a destination, plain content), keyed. The language
-   * switcher and the color theme close the list. On a narrow bar they move into
-   * the drawer.
+   * reports instead of a destination, plain content), keyed. On a narrow bar
+   * they move into the drawer.
    */
   items?: React.ReactElement[];
 };
@@ -69,11 +63,11 @@ type NavShellProps = {
 const reachOfBar = (bar: HTMLElement, height: number): number =>
   bar.offsetTop + height;
 
-/** The bar of an open protocol's pages. The start screen has a header of its own. */
+/**
+ * The bar of an open protocol's pages, below the header that every page of
+ * Architect has (`ProjectSiteHeader`).
+ */
 const NavShell = ({ leading, items }: NavShellProps) => {
-  // The tabs of a protocol and the two menus after them need a wide bar; the
-  // two menus alone also fit on a tablet that is held upright.
-  const hasTabs = items !== undefined;
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
@@ -111,8 +105,9 @@ const NavShell = ({ leading, items }: NavShellProps) => {
   );
 
   return (
-    <header
+    <section
       ref={navHeight}
+      aria-label="Protocol bar"
       className="phone-landscape:px-6 pointer-events-none sticky top-0 z-20 w-full px-4 py-5 print:static print:hidden"
     >
       <motion.div
@@ -131,125 +126,97 @@ const NavShell = ({ leading, items }: NavShellProps) => {
           </motion.div>
           {leading}
         </div>
-        <IconButton
-          variant="text"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-          lang="en"
-          aria-expanded={menuOpen}
-          icon={<Menu strokeWidth={2.5} />}
-          className={cx(
-            '-me-2 [&>.lucide]:size-6',
-            hasTabs ? 'tablet-landscape:hidden' : 'tablet-portrait:hidden',
-          )}
-        />
-        <Modal open={menuOpen} onOpenChange={setMenuOpen}>
-          <ModalPopup
-            className="bg-surface-1 text-surface-1-contrast fixed inset-e-0 top-0 z-3000 flex h-full w-80 max-w-[85vw] flex-col rounded shadow-xl"
-            initial={{ x: beyondEndEdge, opacity: 0.99, pointerEvents: 'none' }}
-            animate={{ x: 0, opacity: 1, pointerEvents: 'auto' }}
-            exit={{ x: beyondEndEdge, opacity: 0.99, pointerEvents: 'none' }}
-            transition={{ type: 'tween', duration: 0.3 }}
-          >
-            <NavigationMenu.Root
-              orientation="vertical"
-              aria-label={'Mobile navigation'}
-              className="flex h-full flex-col"
-            >
-              <div className="flex items-center justify-end p-4">
-                <IconButton
-                  variant="text"
-                  onClick={closeMenu}
-                  aria-label="Close menu"
-                  lang="en"
-                  icon={<X strokeWidth={2.5} />}
-                  className="[&>.lucide]:size-6"
-                />
-              </div>
-              <LayoutGroup id={drawerLayoutId}>
-                <div
-                  role="presentation"
-                  onClick={(event) => {
-                    closeMenuFromLinkEvent(event.target);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      closeMenuFromLinkEvent(event.target);
-                    }
-                  }}
-                  className="flex flex-1 flex-col"
+        {items && (
+          <>
+            <IconButton
+              variant="text"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+              lang="en"
+              aria-expanded={menuOpen}
+              icon={<Menu strokeWidth={2.5} />}
+              className="tablet-landscape:hidden -me-2 [&>.lucide]:size-6"
+            />
+            <Modal open={menuOpen} onOpenChange={setMenuOpen}>
+              <ModalPopup
+                className="bg-surface-1 text-surface-1-contrast fixed inset-e-0 top-0 z-3000 flex h-full w-80 max-w-[85vw] flex-col rounded shadow-xl"
+                initial={{
+                  x: beyondEndEdge,
+                  opacity: 0.99,
+                  pointerEvents: 'none',
+                }}
+                animate={{ x: 0, opacity: 1, pointerEvents: 'auto' }}
+                exit={{
+                  x: beyondEndEdge,
+                  opacity: 0.99,
+                  pointerEvents: 'none',
+                }}
+                transition={{ type: 'tween', duration: 0.3 }}
+              >
+                <NavigationMenu.Root
+                  orientation="vertical"
+                  aria-label={'Protocol pages'}
+                  className="flex h-full flex-col"
                 >
-                  <NavigationMenu.List className="[&_a]:focusable [&_a]:hover:bg-surface-1-contrast/10 [&_a[aria-current=page]]:bg-sea-green/20 [&_a[aria-current=page]]:text-sea-green flex flex-col items-start gap-1 p-4 [&_a]:flex [&_a]:min-h-11 [&_a]:w-full [&_a]:items-center [&_a]:gap-3 [&_a]:rounded-lg [&_a]:px-4 [&_a]:py-3 [&_a]:text-lg [&_a]:font-semibold [&_a]:no-underline [&_a]:transition-colors [&_a_[data-drawer-label]]:not-sr-only [&_a>[aria-hidden]]:hidden">
-                    {items?.map((item) => (
-                      <NavigationMenu.Item key={item.key} className="w-full">
-                        {item}
-                      </NavigationMenu.Item>
-                    ))}
-                    <NavigationMenu.Item className="w-full">
-                      <ArchitectLocaleSwitcher
-                        className={cx(
-                          DRAWER_ROW_CLASS_NAME,
-                          '[&>.lucide]:size-4',
-                        )}
-                      />
+                  <div className="flex items-center justify-end p-4">
+                    <IconButton
+                      variant="text"
+                      onClick={closeMenu}
+                      aria-label="Close menu"
+                      lang="en"
+                      icon={<X strokeWidth={2.5} />}
+                      className="[&>.lucide]:size-6"
+                    />
+                  </div>
+                  <LayoutGroup id={drawerLayoutId}>
+                    <div
+                      role="presentation"
+                      onClick={(event) => {
+                        closeMenuFromLinkEvent(event.target);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          closeMenuFromLinkEvent(event.target);
+                        }
+                      }}
+                      className="flex flex-1 flex-col"
+                    >
+                      <NavigationMenu.List className="[&_a]:focusable [&_a]:hover:bg-surface-1-contrast/10 [&_a[aria-current=page]]:bg-sea-green/20 [&_a[aria-current=page]]:text-sea-green flex flex-col items-start gap-1 p-4 [&_a]:flex [&_a]:min-h-11 [&_a]:w-full [&_a]:items-center [&_a]:gap-3 [&_a]:rounded-lg [&_a]:px-4 [&_a]:py-3 [&_a]:text-lg [&_a]:font-semibold [&_a]:no-underline [&_a]:transition-colors [&_a_[data-drawer-label]]:not-sr-only [&_a>[aria-hidden]]:hidden">
+                        {items.map((item) => (
+                          <NavigationMenu.Item
+                            key={item.key}
+                            className="w-full"
+                          >
+                            {item}
+                          </NavigationMenu.Item>
+                        ))}
+                      </NavigationMenu.List>
+                    </div>
+                  </LayoutGroup>
+                </NavigationMenu.Root>
+              </ModalPopup>
+            </Modal>
+            <LayoutGroup id={inlineLayoutId}>
+              <NavigationMenu.Root
+                aria-label={'Protocol pages'}
+                className="tablet-landscape:block hidden shrink-0"
+              >
+                <NavigationMenu.List className="flex items-center gap-8">
+                  {items.map((item) => (
+                    <NavigationMenu.Item
+                      key={item.key}
+                      className="flex items-center"
+                    >
+                      {item}
                     </NavigationMenu.Item>
-                    <NavigationMenu.Item className="w-full">
-                      <ColorThemeSwitcher
-                        view="mobile"
-                        className={cx(
-                          DRAWER_ROW_CLASS_NAME,
-                          'text-start [&>.lucide]:size-4',
-                        )}
-                      />
-                    </NavigationMenu.Item>
-                  </NavigationMenu.List>
-                </div>
-              </LayoutGroup>
-            </NavigationMenu.Root>
-          </ModalPopup>
-        </Modal>
-        <LayoutGroup id={inlineLayoutId}>
-          <NavigationMenu.Root
-            aria-label={'Main navigation'}
-            className={cx(
-              'hidden shrink-0',
-              hasTabs ? 'tablet-landscape:block' : 'tablet-portrait:block',
-            )}
-          >
-            <NavigationMenu.List className="flex items-center gap-8">
-              {items?.map((item) => (
-                <NavigationMenu.Item
-                  key={item.key}
-                  className="flex items-center"
-                >
-                  {item}
-                </NavigationMenu.Item>
-              ))}
-              <NavigationMenu.Item className="flex items-center">
-                <ArchitectLocaleSwitcher
-                  className={cx(
-                    NAV_ITEM_CLASS_NAME,
-                    'hover:text-action gap-2 [&>.lucide]:size-4',
-                    // Below laptop width only the globe stays; the accessible
-                    // name still says which language is current.
-                    'max-laptop:[&>:not(.lucide-globe)]:hidden',
-                  )}
-                />
-              </NavigationMenu.Item>
-              <NavigationMenu.Item className="flex items-center">
-                <ColorThemeSwitcher
-                  view="desktop"
-                  className={cx(
-                    NAV_ITEM_CLASS_NAME,
-                    'focusable hover:text-action rounded-full [&>.lucide]:size-4',
-                  )}
-                />
-              </NavigationMenu.Item>
-            </NavigationMenu.List>
-          </NavigationMenu.Root>
-        </LayoutGroup>
+                  ))}
+                </NavigationMenu.List>
+              </NavigationMenu.Root>
+            </LayoutGroup>
+          </>
+        )}
       </motion.div>
-    </header>
+    </section>
   );
 };
 

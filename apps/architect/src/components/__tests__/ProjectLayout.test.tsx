@@ -1,6 +1,7 @@
 import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -35,8 +36,13 @@ vi.mock('~/components/ProjectNav/ProjectNav', () => ({
       <button type="button" onKeyDown={(event) => event.preventDefault()}>
         Language
       </button>
+      {createPortal(<div>An item of a menu</div>, document.body)}
     </>
   ),
+}));
+// The header that every page of Architect has takes no part in this.
+vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
+  default: () => null,
 }));
 vi.mock('~/components/StorageUnavailableBanner', () => ({
   default: () => null,
@@ -74,18 +80,18 @@ const openProtocolWithHistory = (store: TestStore) => {
   store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
 };
 
-const renderLayout = (store: TestStore) =>
-  render(
-    <Provider store={store}>
-      <Toast.Provider>
-        <ActionToolbarProvider>
-          <ProjectLayout>
-            <div data-testid="page">Page</div>
-          </ProjectLayout>
-        </ActionToolbarProvider>
-      </Toast.Provider>
-    </Provider>,
-  );
+const layout = (store: TestStore) => (
+  <Provider store={store}>
+    <Toast.Provider>
+      <ActionToolbarProvider>
+        <ProjectLayout>
+          <div data-testid="page">Page</div>
+        </ProjectLayout>
+      </ActionToolbarProvider>
+    </Toast.Provider>
+  </Provider>
+);
+const renderLayout = (store: TestStore) => render(layout(store));
 
 describe('ProjectLayout', () => {
   let store: TestStore;
@@ -164,11 +170,42 @@ describe('ProjectLayout', () => {
     expect(screen.queryByRole('button', { name: /print/i })).toBeNull();
   });
 
+  it('starts at the top of a page that has not been opened before, and returns to where another one was left', () => {
+    openProtocolWithHistory(store);
+    mockLocation.mockReturnValue('/protocol/codebook');
+    const { rerender } = renderLayout(store);
+    const scroller = screen.getByRole('main').parentElement!;
+    scroller.scrollTop = 900;
+    fireEvent.scroll(scroller);
+
+    mockLocation.mockReturnValue('/protocol/assets');
+    rerender(layout(store));
+    expect(scroller.scrollTop).toBe(0);
+
+    mockLocation.mockReturnValue('/protocol/codebook');
+    rerender(layout(store));
+    expect(scroller.scrollTop).toBe(900);
+  });
+
+  it('scrolls the page with the wheel over the bar, and not over a menu opened from it', () => {
+    openProtocolWithHistory(store);
+    renderLayout(store);
+    const scrollBy = vi.fn();
+    screen.getByRole('main').parentElement!.scrollBy = scrollBy;
+
+    fireEvent.wheel(screen.getByText('An item of a menu'), { deltaY: 100 });
+    expect(scrollBy).not.toHaveBeenCalled();
+    fireEvent.wheel(screen.getByRole('link', { name: 'Codebook link' }), {
+      deltaY: 100,
+    });
+    expect(scrollBy).toHaveBeenCalledWith({ top: 100 });
+  });
+
   describe('keys that scroll, pressed while the navigation bar has focus', () => {
     const renderScroller = () => {
       openProtocolWithHistory(store);
       renderLayout(store);
-      const scroller = screen.getByTestId('page').parentElement!;
+      const scroller = screen.getByRole('main').parentElement!;
       Object.defineProperty(scroller, 'clientHeight', { value: 500 });
       Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });
       return scroller;

@@ -19,6 +19,11 @@ import { developmentProtocol } from '~/templates/development-protocol';
 
 import SummaryPage from '../SummaryPage';
 
+// The header that every page of Architect has takes no part in this.
+vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
+  default: () => null,
+}));
+
 const bilingualProtocol: CurrentProtocol = {
   name: 'Bilingual study',
   schemaVersion: 9,

@@ -198,6 +198,14 @@
     --architect-nav-bar-reach: 5.5rem;
 
     /*
+     * How tall the header of the websites is above that bar, until
+     * `ProjectSiteHeader` has measured it, and the same height for what is
+     * fixed below the bar (`siteNavHeight.ts`).
+     */
+    --architect-site-nav-height: 4.75rem;
+    --architect-site-nav-shown: var(--architect-site-nav-height);
+
+    /*
      * How tall the stage editor's title block is. `StageTitle` measures the
      * real block and overwrites this before the first paint; the value here is
      * what the route resolves to until it does, so the declaration that starts

@@ -1,6 +1,6 @@
 ---
 name: drawing-cut-paper-illustrations
-description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the pictures on the Architect start screen (the compasses on its first page and the nine template cards): flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, compasses, graph paper, full-page picture, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
+description: 'Use when drawing, designing, changing or reviewing an illustration or artwork in the Network Canvas cut-paper style, which is the style of the pictures on the Architect start screen (the nine template cards and the cards beside them): flat sheets of coloured paper in levels, with hard-edged shadows. Covers how to turn a subject into a picture, the drawing space, hand-cut shapes, levels, shadows, colours, movement, direction, the components in paper.tsx, and still versions for an empty state, a web page or an image file. Keywords: illustration, artwork, drawing, draw, cut paper, cut-paper, paper cutout, papercut, collage, template card, new template artwork, card art, start screen, compasses, graph paper, full-page picture, PaperLevel, Sheet, Disc, cut-paper.css, parallax, SVG illustration, empty state illustration, hero image, picture, visual metaphor.'
 ---
 
 # Drawing cut-paper illustrations
@@ -12,11 +12,15 @@ the model for future illustrations. They are on the cards of the page "Choose a
 template" of Architect's start screen. Three of them also lie on the card "Use a
 template" of the page before it.
 
-The start screen has three more pictures in the same style, in
-`apps/architect/src/components/Home/cover/`: the compasses on graph paper, which
-fill the first page (`Compasses.tsx`), the sheet with a pencil on the card "Start from scratch"
-(`BlankSheet.tsx`), and the folder on the card "Choose a file" (`FileFolder.tsx`). Sections 1 to 7 describe a drawing on a
-template card. Section 8 explains what is different in a large picture.
+The start screen has two more pictures in the same style, in
+`apps/architect/src/components/Home/cover/`: the sheet with a pencil on the card
+"Start from scratch" (`BlankSheet.tsx`), and the folder on the card "Choose a file"
+(`FileFolder.tsx`). Sections 1 to 7 describe a drawing on a template card. Section 8
+explains what is different in a large picture.
+
+The compasses on the first page (`Compasses.tsx`) are not cut paper. They are a
+line drawing in pencil, on a canvas, and so are the small networks around them
+(`cover/pencil/`). Do not mix the two styles in one picture.
 
 Each picture looks like a few sheets of coloured paper that somebody has cut
 with scissors and laid on top of each other. The colours are flat. The edges
@@ -245,26 +249,24 @@ pale on a dark sheet, and ink or purple on a pale one.
 
 ## 8. A large picture
 
-![The first page of the start screen, with the compasses](images/compasses.png)
+![A pair of compasses in cut paper that fills a page](images/compasses.png)
 
-`Compasses.tsx` fills a whole page. It uses the same components, colours and
-shadows as a card, and these things are different:
+This picture filled the first page of the start screen before the line drawing
+replaced it. It used the same components, colours and shadows as a card, and these
+things were different:
 
-- **More depth.** It has eight levels, with a `lift` of up to 11 and a `z` between
-  -0.5 and 0.72, and it slides up to 56 pixels at `z` = 1. A large picture has room
-  for longer shadows and for more movement. The needle still has to stay on the
-  coral disc, and the pencil near the line that it draws.
-- **A drawn object.** The compasses are made of several sheets: two legs, a
-  pencil, a needle and a hinge. Each leg has a lighter half. Detail of this size is
-  possible because the picture is more than 500 pixels high.
+- **More depth.** It had eight levels, with a `lift` of up to 11 and a `z` between
+  -0.5 and 0.72, and it slid up to 56 pixels at `z` = 1. A large picture has room
+  for longer shadows and for more movement. The needle still had to stay on the
+  coral disc, and the pencil near the line that it drew.
+- **A drawn object.** The compasses were made of several sheets: two legs, a
+  pencil, a needle and a hinge. Each leg had a lighter half. Detail of this size was
+  possible because the picture was more than 500 pixels high.
 - **Graph paper.** `paper-squares` draws the squares behind the picture. It
   belongs to the whole app (`PaperBackground.tsx`) and not to the drawing, and it
   does not move.
-- **Exits.** Inside an element with `data-flies`, the pieces also leave the way they
-  came, when the page does. `above` works only there, and is for a tool that is set
-  down on the paper.
-- **One subject.** The coral disc is still the only focal point, and the people
-  are still discs.
+- **One subject.** The coral disc was still the only focal point, and the people
+  were still discs.
 - **Space for the text.** `--art-height` of `paper-scene` limits the size of the
   drawing, so that the pencil stays clear of the buttons. In a portrait window the
   drawing lies below the text.

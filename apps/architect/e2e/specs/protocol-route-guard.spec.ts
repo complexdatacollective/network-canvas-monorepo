@@ -217,12 +217,13 @@ async function editingControls(page: Page): Promise<string[]> {
       }, VIEW_MARK);
   }
 
+  // The header that every page of Architect has does nothing to a protocol.
   const describe = (elements: Element[], mark: string) =>
     elements
       .filter(
         (element) =>
           !element.hasAttribute(mark) &&
-          element.closest('[inert], [aria-disabled="true"]') === null,
+          element.closest('[inert], [aria-disabled="true"], header') === null,
       )
       .map(
         (element) =>
@@ -312,7 +313,7 @@ test('a second tab on the same protocol can look through every page, changes not
   await expect(readOnlyBanner(secondTab)).toContainText('read-only here');
   await expect(secondTab.getByText('Read only')).toBeVisible();
 
-  const main = secondTab.getByRole('navigation', { name: 'Main navigation' });
+  const main = secondTab.getByRole('navigation', { name: 'Protocol pages' });
 
   // The map of the stages, and the editor of a stage opened from it.
   await expect(secondTab).toHaveURL(/\/protocol$/);

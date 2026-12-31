@@ -86,14 +86,11 @@ export const useStartScreenMotion = () => {
       arrival,
       rise,
       slide,
-      /** For a part whose pieces fly in and out by themselves. */
-      around: {
-        hidden: { opacity: 0 },
-        visible: { opacity: 1, transition: { duration: after(0.1) } },
-        exit: {
-          opacity: 0,
-          transition: reduced({ delay: 0.2, duration: 0.12 }, reduceMotion),
-        },
+      /** For a part that draws itself: it only has to leave. */
+      fade: {
+        hidden: { opacity: 1 },
+        visible: { opacity: 1 },
+        exit: leave,
       } satisfies Variants,
       /** For parts that make room for one another. */
       layout: reduceMotion ? (false as const) : ('position' as const),

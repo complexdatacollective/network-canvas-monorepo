@@ -586,29 +586,24 @@ for (const locale of ['en', 'ar']) {
 
           // The compasses stay clear of the words, also when the cursor moves
           // them. They are the last two of the eight levels of the drawing, each
-          // of which is drawn twice: as its shadows and as its pieces.
-          const compasses = await current
-            .locator('svg[viewBox="0 0 600 510"]')
-            .evaluateAll((drawings) => {
-              if (drawings.length !== 16) {
-                throw new Error(`The drawing has ${drawings.length} parts`);
-              }
-              return drawings.slice(-4).flatMap((drawing) =>
-                Array.from(
-                  drawing.querySelectorAll('path, circle'),
-                  (piece) => {
-                    const box = piece.getBoundingClientRect();
-                    return {
-                      x: box.x,
-                      y: box.y,
-                      width: box.width,
-                      height: box.height,
-                    };
-                  },
-                ),
-              );
-            });
-          expect(compasses.length).toBeGreaterThan(0);
+          // of which is on a canvas of its own.
+          const levels = current.locator('.paper-level > canvas');
+          await expect(levels).toHaveCount(8);
+          const compasses = await levels.evaluateAll((canvases) =>
+            canvases.slice(-2).map((canvas) => {
+              const box = canvas.getBoundingClientRect();
+              // The canvas is 8 of the 600 units of the drawing larger than the
+              // drawing on it, on each side.
+              const level = canvas.parentElement?.getBoundingClientRect();
+              const room = ((level?.width ?? 0) * 8) / 600;
+              return {
+                x: box.x + room,
+                y: box.y + room,
+                width: box.width - 2 * room,
+                height: box.height - 2 * room,
+              };
+            }),
+          );
           for (const part of words) {
             const box = await boxOf(part);
             const nearest = Math.min(
@@ -627,6 +622,71 @@ for (const locale of ['en', 'ar']) {
     }
   });
 }
+
+test('the small drawings stay clear of the words and the picture when the language turns the page round, or the window changes', async ({
+  architectPage: page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await page.goto('/');
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+  /** The pixels drawn in all, and those on the title or on the picture. */
+  const drawn = () =>
+    page.evaluate(() => {
+      const heading = document.querySelector('h1')?.getBoundingClientRect();
+      const level = document.querySelector('.paper-level');
+      const canvas = document.querySelector<HTMLCanvasElement>(
+        '.paper-scene canvas:not(.paper-level *)',
+      );
+      const ctx = canvas?.getContext('2d');
+      if (!heading || !level || !canvas || !ctx) throw new Error('No page');
+      const own = canvas.getBoundingClientRect();
+      const box = level.getBoundingClientRect();
+      const isRtl = getComputedStyle(canvas).direction === 'rtl';
+      const [x, y, r] = [
+        box.x + box.width * (isRtl ? 1 - 384 / 600 : 384 / 600),
+        box.y + (box.height * 356) / 510,
+        (box.width * 287) / 600,
+      ];
+      const { data, width } = ctx.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      const scale = canvas.width / own.width;
+      const count = { all: 0, covering: 0 };
+      for (let index = 3; index < data.length; index += 4) {
+        if (!data[index]) continue;
+        const pixel = (index - 3) / 4;
+        const left = own.x + (pixel % width) / scale;
+        const top = own.y + Math.floor(pixel / width) / scale;
+        count.all += 1;
+        if (
+          Math.hypot(left - x, top - y) < r ||
+          (left > heading.left &&
+            left < heading.right &&
+            top > heading.top &&
+            top < heading.bottom)
+        ) {
+          count.covering += 1;
+        }
+      }
+      return { isDrawn: count.all > 100, covering: count.covering };
+    });
+  const clear = { isDrawn: true, covering: 0 };
+  await expect.poll(drawn).toEqual(clear);
+
+  await page.getByRole('combobox', { name: /^Interface language:/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Interface language' })
+    .getByRole('option', { name: /^العربية/ })
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect.poll(drawn).toEqual(clear);
+
+  await page.setViewportSize({ width: 1900, height: 1200 });
+  await expect.poll(drawn).toEqual(clear);
+});
 
 test('in a window that is too low for a page, every control can still be reached', async ({
   architectPage: page,

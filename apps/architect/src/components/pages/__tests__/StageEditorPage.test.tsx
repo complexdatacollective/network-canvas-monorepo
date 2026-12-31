@@ -21,6 +21,11 @@ import { setActiveProtocolScope } from '~/utils/activeProtocolScope';
 
 import StageEditorPage from '../StageEditorPage';
 
+// The header that every page of Architect has takes no part in this.
+vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
+  default: () => null,
+}));
+
 const protocol: CurrentProtocol = CurrentProtocolSchema.parse(allInterfaces);
 const index = protocol.stages.findIndex(({ type }) => type === 'Information');
 const stage = protocol.stages[index];
@@ -100,7 +105,7 @@ describe('the stage editor’s page', () => {
     ).toBeInTheDocument();
     expect(
       document.querySelector(
-        '[style*="--walkthrough-covered-top: var(--architect-nav-height)"]',
+        '[style*="--walkthrough-covered-top: calc(var(--architect-nav-height) + var(--architect-site-nav-shown))"]',
       ),
     ).toBeInTheDocument();
 

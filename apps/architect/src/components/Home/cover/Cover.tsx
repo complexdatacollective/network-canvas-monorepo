@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
@@ -14,6 +15,7 @@ import { useCardParallax } from '../templates/useCardParallax';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import ChoiceTile from './ChoiceTile';
 import Compasses from './Compasses';
+import TravelingPencil from './pencil/TravelingPencil';
 import RecentTile from './RecentTile';
 import { MEASURE } from './StartPage';
 import type { Page } from './startPages';
@@ -71,6 +73,8 @@ const messages = defineMessages({
 });
 
 type CoverProps = {
+  /** Whether the pencil that draws on the page is paused. */
+  isPaused: boolean;
   /** The page that the researcher has just come back from. */
   cameBackFrom: Page | null;
   /** The protocol that was edited last, if any is saved. */
@@ -82,6 +86,7 @@ type CoverProps = {
 
 /** The first page of the start screen: a picture, and the ways into a protocol. */
 const Cover = ({
+  isPaused,
   cameBackFrom,
   recent,
   onCreate,
@@ -90,12 +95,14 @@ const Cover = ({
 }: CoverProps) => {
   const intl = useAppIntl();
   const scene = useRef<HTMLDivElement>(null);
+  const picture = useRef<HTMLDivElement>(null);
+  const isStill = useShouldSkipAnimations();
   const { style, onPointerMove, onPointerLeave } = useCardParallax(
     scene,
     scene,
     56,
   );
-  const { group, slide, around } = useStartScreenMotion();
+  const { group, slide, fade } = useStartScreenMotion();
 
   // The drawing follows the cursor over the whole window, also where it is over
   // the header or the toolbar, which lie in front of the page.
@@ -127,16 +134,25 @@ const Cover = ({
     >
       <motion.div
         aria-hidden
-        // Its pieces fly in and out by themselves (`paper-enter`). This only
-        // keeps the page until they have left.
-        variants={around}
-        data-flies
+        // It arrives line by line.
+        variants={fade}
         data-direction-exempt
         data-mirrors
         // The drawing continues beyond the page, which would scroll without this.
         className="paper-art pointer-events-none absolute inset-0 overflow-hidden"
       >
-        <Compasses />
+        <Compasses ref={picture} />
+      </motion.div>
+      <motion.div
+        aria-hidden
+        variants={fade}
+        data-direction-exempt
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <TravelingPencil
+          picture={picture}
+          state={isStill ? 'still' : isPaused ? 'paused' : 'moving'}
+        />
       </motion.div>
 
       <motion.div

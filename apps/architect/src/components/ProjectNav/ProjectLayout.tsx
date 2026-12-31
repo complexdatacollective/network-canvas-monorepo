@@ -2,12 +2,14 @@ import {
   type ComponentProps,
   type KeyboardEvent,
   type UIEvent,
+  useCallback,
   useLayoutEffect,
   useRef,
 } from 'react';
 import type React from 'react';
 import { useLocation } from 'wouter';
 
+import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
 import ProjectNav from '~/components/ProjectNav/ProjectNav';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
@@ -19,6 +21,7 @@ import { getScrollPosition, setScrollPosition } from '~/utils/scrollPositions';
 
 import { PrintProtocolAction } from './PrintProtocolAction';
 import ProjectActions, { type ProjectActionsMode } from './ProjectActions';
+import ProjectSiteHeader from './ProjectSiteHeader';
 
 type ProjectLayoutProps = {
   children: React.ReactNode;
@@ -83,18 +86,29 @@ const LayoutActions = ({
 const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   const [location] = useLocation();
   const ref = useRef<HTMLDivElement>(null);
+  const bars = useRef<HTMLDivElement>(null);
+
+  // The header of the websites leaves the window with the page, and the bar
+  // below it moves up to the top of the window and stays there.
+  const moveBars = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    // A page's height is always more than the bars can move, and past it
+    // nothing changes any more.
+    const scrolled = Math.min(Math.max(0, el.scrollTop), el.clientHeight);
+    bars.current?.style.setProperty('--page-scrolled', `${scrolled}px`);
+  }, []);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const saved = getScrollPosition(location);
-    if (saved !== undefined) {
-      el.scrollTop = saved;
-    }
-  }, [location]);
+    el.scrollTop = getScrollPosition(location) ?? 0;
+    moveBars();
+  }, [location, moveBars]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     setScrollPosition(location, e.currentTarget.scrollTop);
+    moveBars();
   };
 
   // The bar is not in the scroller, so the browser has nothing to scroll for a
@@ -135,21 +149,39 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
 
   return (
     <ArchitectEditorHostProvider>
-      <div className="relative h-full print:h-auto">
+      {/* The header leaves at the top edge, and not over a notice above it. */}
+      <div className="relative h-full overflow-clip print:h-auto print:overflow-visible">
         {/* Over what scrolls and not in it, so that a page can clip what has
           scrolled up to the bar without clipping the bar (the Codebook page
-          does). Both keep the room of a scrollbar, so that they line up. */}
+          does). Both keep the room of a scrollbar, so that they line up. In front
+          of the toolbar, which the menu of the header reaches in a low window. */}
         <div
-          className="pointer-events-none absolute inset-0 z-20 scrollbar-gutter-stable overflow-hidden print:hidden"
+          ref={bars}
+          className="pointer-events-none absolute inset-0 z-30 -translate-y-[min(var(--page-scrolled,0px),var(--architect-site-nav-height))] scrollbar-gutter-stable overflow-hidden print:hidden"
           role="presentation"
           onKeyDown={handleNavKeyDown}
           onWheel={(event) => {
+            // React also sends here what happens in a menu opened from the bar.
+            const { target } = event;
+            if (
+              !(target instanceof Node) ||
+              !event.currentTarget.contains(target)
+            ) {
+              return;
+            }
             // The page scrolls under the bar too.
             if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
               ref.current?.scrollBy({ top: event.deltaY });
             }
           }}
         >
+          <ProjectSiteHeader
+            onControlFocus={() => {
+              // It may have scrolled away, and cannot be scrolled to, because
+              // it is not in what scrolls.
+              if (ref.current) ref.current.scrollTop = 0;
+            }}
+          />
           <ProjectNav />
         </div>
         <div
@@ -160,14 +192,19 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
             className,
           )}
         >
-          {/* The room that the bar takes at the top of the page. An element, because
-          padding would also move what sticks below the bar. */}
+          {/* The room that the header and the bar take at the top of the page. An
+          element, because padding would also move what sticks below the bar. */}
           <div
             aria-hidden
-            className="h-(--architect-nav-height) print:hidden"
+            className="h-[calc(var(--architect-site-nav-height)+var(--architect-nav-height))] print:hidden"
           />
           <StorageUnavailableBanner />
-          {children}
+          <main
+            id={SITE_NAVIGATION_SKIP_TARGET_ID}
+            className="scroll-mt-(--architect-nav-height) outline-none"
+          >
+            {children}
+          </main>
           <LayoutActions
             mode={mode}
             additionalActions={reviewAction}

@@ -183,6 +183,8 @@ describe('a token that Architect sets for the page', () => {
   const MEASURES = new Set([
     '--architect-nav-bar-reach',
     '--architect-nav-height',
+    '--architect-site-nav-height',
+    '--architect-site-nav-shown',
     '--architect-stage-hero-height',
     '--paper-ease',
     '--protocol-builder-page-height',

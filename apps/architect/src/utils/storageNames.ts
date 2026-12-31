@@ -45,6 +45,12 @@ export const PROTOCOL_REVIEW_OWN_MODEL_KEY =
 export const COLOR_THEME_KEY = 'architect-v9-color-theme';
 
 /**
+ * The localStorage key that is set while the moving drawings of the start screen
+ * are paused.
+ */
+export const DRAWINGS_PAUSED_KEY = 'architect-v9-drawings-paused';
+
+/**
  * redux-remember's key prefix. Its default, `@@remember-`, is what Architect 8
  * keeps using — and a tab that moves between `/` and `/v8/` shares one
  * sessionStorage, so the same prefix would hand each app the other's session.

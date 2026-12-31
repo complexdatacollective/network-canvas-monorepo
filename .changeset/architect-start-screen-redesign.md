@@ -30,10 +30,17 @@ Architect has a new start screen.
   they are not in the current year.
 - The explanation of where your protocols are stored, and the button that clears
   all of them, are now below the list of your protocols.
-- The start screen has the same header as the Network Canvas websites. It
+- The first page has a line drawing in pencil of a pair of compasses that draws a
+  network. Around it, a pencil draws one small network after another. To stop it,
+  click **Pause animation** at the bottom of the page. The pencil does not move if
+  your device is set to reduce motion.
+- Every page of Architect, including those of an open protocol, now has the same
+  header as the Network Canvas websites. In a protocol, it is above the bar with
+  the name of the protocol, and scrolls away with the page while the bar stays. It
   contains links to the community forum, the documentation, the project updates,
   the Protocol Gallery and the other Network Canvas software. Each link opens in
-  a new tab. Click the globe to change the language of Architect.
+  a new tab. The header also has the menus that change the language and the color
+  theme of Architect.
 - Screen readers can find the button for the actions of each protocol in the
   list.
 - The animated timeline, the **Looking for more?** card and the link to GitHub

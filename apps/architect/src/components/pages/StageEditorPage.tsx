@@ -13,6 +13,7 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
@@ -27,6 +28,7 @@ import { STAGE_FORM_ID } from '@codaco/protocol-builder/stagePage/stageFormId';
 import { renderSectionWalkthroughButton } from '@codaco/protocol-builder/walkthrough/SectionWalkthroughButton';
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import { creationIndex } from '@codaco/protocol-validation';
+import ProjectSiteHeader from '~/components/ProjectNav/ProjectSiteHeader';
 import StageEditorNav, {
   StageEditorOpeningToolbar,
 } from '~/components/ProjectNav/StageEditorNav';
@@ -331,6 +333,7 @@ const StageEditorRoute = () => {
       coveredTop={`var(${NAV_BAR_REACH_VARIABLE})`}
       coveredBottom={ACTION_TOOLBAR_REACH}
     >
+      <ProjectSiteHeader />
       <StageEditorNav stageName={stageName} onCancel={cancel} />
       {/* Before the editor, whose own controls take these ones' place. */}
       <StageEditorOpeningToolbar
@@ -341,20 +344,21 @@ const StageEditorRoute = () => {
         stageId={stageId}
         insertAtIndex={insertAtIndex}
       />
-      {/*
-       * The route's real heading and `RouteFocus`'s landing point, `sr-only`
-       * because the editor's visible hero heading is the stage-name INPUT —
-       * which is a control and cannot be a heading. Focus lands here on every
-       * arrival, this stage included: nothing the editor draws claims it.
-       *
-       * Above everything else the route draws, so the reading order starts
-       * here: this heading, the section list beside the editor, then the
-       * editor — whose first thing is the stage's title.
-       */}
-      <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
-        {stageName}
-      </Heading>
-      {/*
+      <main id={SITE_NAVIGATION_SKIP_TARGET_ID} className="outline-none">
+        {/*
+         * The route's real heading and `RouteFocus`'s landing point, `sr-only`
+         * because the editor's visible hero heading is the stage-name INPUT —
+         * which is a control and cannot be a heading. Focus lands here on every
+         * arrival, this stage included: nothing the editor draws claims it.
+         *
+         * Above everything else the route draws, so the reading order starts
+         * here: this heading, the section list beside the editor, then the
+         * editor — whose first thing is the stage's title.
+         */}
+        <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
+          {stageName}
+        </Heading>
+        {/*
         The route's gutter, OUTSIDE the query container. What the container
         measures is what the grid decides on, so a gutter inside it makes the
         editor answer about 32px (48px above phone width) of padding the
@@ -364,17 +368,17 @@ const StageEditorRoute = () => {
         inside, the columns split from 960px of viewport instead of 1008 and
         the list rendered 208px wide instead of 256.
       */}
-      <div className="phone-landscape:px-6 px-4">
-        {/*
+        <div className="phone-landscape:px-6 px-4">
+          {/*
           The container is the column, and the grid inside it is what the
           column's own width is asked about: an element declaring `@container`
           is a container for what it CONTAINS, so a query written on the same
           element would be answered by whatever happens to be above the page
           instead — which is nothing, and the two columns would never arrive.
         */}
-        <div className="@container mx-auto w-full max-w-6xl">
-          <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
-            {/*
+          <div className="@container mx-auto w-full max-w-6xl">
+            <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
+              {/*
               Where the section list goes. The editor publishes its sections on
               the action slot, which is called inside the form — so the chrome
               rendered there portals the list up into this column, and the list
@@ -383,24 +387,24 @@ const StageEditorRoute = () => {
               No gutter of its own: the route's is already outside both
               columns, and this column is the one that takes it as given.
             */}
-            <div
-              ref={setOutlineHost}
-              style={OUTLINE_BARS}
-              // Started below the editor's TITLE rather than at the top of the
-              // column, where the list sat alone above everything — clear of
-              // the cards it is an index of. `stageHeroHeight.ts` has the rest
-              // of the account, the title's measured height included; the
-              // `1.5rem` is the `gap-6` the package's shell lays its own slots
-              // out with, and is the only thing about that shell stated here.
-              //
-              // Padding on this column rather than on the list, so the list's
-              // own `sticky` still comes to rest under the navigation bar
-              // instead of that far below it. Only above the two-column
-              // breakpoint: below it this is a strip of chips ABOVE the
-              // editor, with no title beside it to sit under.
-              className="@min-[60rem]:pt-[calc(var(--architect-stage-hero-height)+1.5rem)]"
-            />
-            {/*
+              <div
+                ref={setOutlineHost}
+                style={OUTLINE_BARS}
+                // Started below the editor's TITLE rather than at the top of the
+                // column, where the list sat alone above everything — clear of
+                // the cards it is an index of. `stageHeroHeight.ts` has the rest
+                // of the account, the title's measured height included; the
+                // `1.5rem` is the `gap-6` the package's shell lays its own slots
+                // out with, and is the only thing about that shell stated here.
+                //
+                // Padding on this column rather than on the list, so the list's
+                // own `sticky` still comes to rest under the navigation bar
+                // instead of that far below it. Only above the two-column
+                // breakpoint: below it this is a strip of chips ABOVE the
+                // editor, with no title beside it to sit under.
+                className="@min-[60rem]:pt-[calc(var(--architect-stage-hero-height)+1.5rem)]"
+              />
+              {/*
               The editor column gives the route's gutter back, because the
               package pads this column itself — the editor is a whole page in
               a host that draws no list, so its own gutter is not Architect's
@@ -412,36 +416,37 @@ const StageEditorRoute = () => {
               labelled by, and every section is a subsection of that. The
               package states nothing of its own.
             */}
-            <div className="phone-landscape:-mx-6 -mx-4">
-              {/*
+              <div className="phone-landscape:-mx-6 -mx-4">
+                {/*
                 A row being written in one of the editor's dialogs is unsaved
                 work the stage's own draft knows nothing about, so Back and a
                 refresh ask about it too.
               */}
-              <ProtocolBuilder
-                adapter={adapter}
-                protocolId={activeProtocolId}
-                dialogDraftRegistrar={registerStageDialogDraft}
-              >
-                <SectionHeaderActionContext
-                  value={renderSectionWalkthroughButton}
+                <ProtocolBuilder
+                  adapter={adapter}
+                  protocolId={activeProtocolId}
+                  dialogDraftRegistrar={registerStageDialogDraft}
                 >
-                  <EnclosingHeadingLevel level="h2">
-                    <StageEditor
-                      key={editorGeneration}
-                      target={target}
-                      formId={STAGE_FORM_ID}
-                      actions={renderChrome}
-                      header={renderHeader}
-                      onSaved={handleSaved}
-                    />
-                  </EnclosingHeadingLevel>
-                </SectionHeaderActionContext>
-              </ProtocolBuilder>
+                  <SectionHeaderActionContext
+                    value={renderSectionWalkthroughButton}
+                  >
+                    <EnclosingHeadingLevel level="h2">
+                      <StageEditor
+                        key={editorGeneration}
+                        target={target}
+                        formId={STAGE_FORM_ID}
+                        actions={renderChrome}
+                        header={renderHeader}
+                        onSaved={handleSaved}
+                      />
+                    </EnclosingHeadingLevel>
+                  </SectionHeaderActionContext>
+                </ProtocolBuilder>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </StageEditorScroller>
   );
 };

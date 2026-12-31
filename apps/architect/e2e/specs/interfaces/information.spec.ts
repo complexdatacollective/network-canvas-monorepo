@@ -503,7 +503,9 @@ for (const [height, fits] of [
     await block.click();
     await expect(block).toHaveAttribute('data-selected', 'true');
     const topBar = await architectPage.evaluate(() => {
-      const bar = document.querySelector('header')?.firstElementChild;
+      const bar = document.querySelector(
+        '[aria-label="Protocol bar"]',
+      )?.firstElementChild;
       if (bar === undefined || bar === null) throw new Error('No top bar');
       return bar.getBoundingClientRect().bottom;
     });
@@ -594,9 +596,9 @@ for (const [width, height] of [
     // from the top of what the page scrolls in.
     const bars = await architectPage.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
-      const header = document.querySelector('header');
-      const topBar = header?.firstElementChild?.getBoundingClientRect();
-      const page = header?.parentElement?.getBoundingClientRect();
+      const bar = document.querySelector('[aria-label="Protocol bar"]');
+      const topBar = bar?.firstElementChild?.getBoundingClientRect();
+      const page = bar?.parentElement?.getBoundingClientRect();
       if (topBar === undefined || page === undefined) {
         throw new Error('The bar is not drawn');
       }

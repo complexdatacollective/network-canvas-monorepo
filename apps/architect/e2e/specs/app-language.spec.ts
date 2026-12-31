@@ -53,6 +53,8 @@ const OPTION_NAMES: Record<string, RegExp> = {
 };
 
 async function selectLanguage(page: Page, locale: string) {
+  // The header of a protocol scrolls away, and comes back for the focus.
+  await languageSwitcher(page).focus();
   await languageSwitcher(page).click();
   const popover = languagePopover(page);
   await popover.getByRole('option', { name: OPTION_NAMES[locale] }).click();
@@ -63,14 +65,12 @@ test('negotiates regional Spanish before interaction, persists a choice, and res
   architectPage: page,
   seed,
 }) => {
-  // The bar of an open protocol, which names the language beside the globe.
+  // The header above an open protocol, which shows the globe alone.
   await seed(emptyProtocol(), { name: 'Research_Name_1' });
   await gotoProtocol(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   const switcher = languageSwitcher(page);
-  await expect(switcher).toHaveText(/^Español$/);
-  await expect(switcher.locator('[lang]')).toHaveAttribute('lang', 'es');
   await expect(switcher).toHaveAccessibleName(
     'Interface language: Automático (Español)',
   );
@@ -98,7 +98,6 @@ test('negotiates regional Spanish before interaction, persists a choice, and res
   await options.filter({ hasText: /^English \(UK\)/ }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
   await expect(popover).toBeHidden();
-  await expect(switcher).toHaveText(/^English \(UK\)$/);
   await expect(switcher).toHaveAccessibleName(
     'Interface language: English (UK)',
   );
@@ -118,7 +117,6 @@ test('negotiates regional Spanish before interaction, persists a choice, and res
   await selectLanguage(page, '__automatic');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  await expect(languageSwitcher(page)).toHaveText(/^Español$/);
   await expect(languageSwitcher(page)).toHaveAccessibleName(
     'Interface language: Automático (Español)',
   );

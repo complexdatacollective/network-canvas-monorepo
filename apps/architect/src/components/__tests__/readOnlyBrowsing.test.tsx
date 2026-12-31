@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ByRoleMatcher } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
@@ -20,6 +20,11 @@ import {
 } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
 import { developmentProtocol } from '~/templates/development-protocol';
+
+// The header that every page of Architect has takes no part in this.
+vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
+  default: () => null,
+}));
 
 /**
  * Every `/protocol` page, rendered as a tab sees it while another tab holds the

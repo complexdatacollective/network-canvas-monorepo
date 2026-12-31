@@ -181,10 +181,11 @@ const fileField = () => {
 /** Draws the start screen with these saved protocols. */
 const renderHome = (changes: Partial<Library> = {}) => {
   library.set(makeLibrary(changes));
-  render(<Home />, { wrapper: ActionToolbarProvider });
+  const { unmount } = render(<Home />, { wrapper: ActionToolbarProvider });
   fileField().addEventListener('click', () => {
     timesPickerOpened += 1;
   });
+  return { unmount };
 };
 
 /** The button whose name starts with this. A tile has a second line. */
@@ -353,6 +354,36 @@ describe('<Home /> protocol that was edited last', () => {
       expect(showProtocolOpenResultDialogMock).toHaveBeenCalledOnce(),
     );
     expect(actions.openLibraryProtocol).not.toHaveBeenCalled();
+  });
+});
+
+describe('<Home /> moving drawings', () => {
+  const pause = () => screen.queryByRole('button', { name: 'Pause animation' });
+  const play = () => screen.queryByRole('button', { name: 'Play animation' });
+
+  it('can be paused, also for the next visit, on the page that has them', async () => {
+    await withAnimationsEnabled(async () => {
+      const { unmount } = renderHome();
+      fireEvent.click(await screen.findByRole('button', { name: /pause/i }));
+      expect(play()).toBeInTheDocument();
+      unmount();
+
+      renderHome();
+      fireEvent.click(await screen.findByRole('button', { name: /play/i }));
+      expect(pause()).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /^create a new protocol/i }),
+      );
+      await waitFor(() => expect(pause()).toBeNull());
+    });
+  });
+
+  it('do not move, and have no such button, without animations', async () => {
+    renderHome();
+    await screen.findByRole('heading', { level: 1 });
+    expect(pause()).toBeNull();
+    expect(play()).toBeNull();
   });
 });
 
