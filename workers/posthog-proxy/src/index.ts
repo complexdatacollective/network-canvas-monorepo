@@ -1,3 +1,10 @@
+import {
+  deleteLocations,
+  isEventPath,
+  mayBeLocated,
+  readPayload,
+} from './events.ts';
+
 type Context = Pick<ExecutionContext, 'waitUntil'>;
 
 const API_HOST = 'us.i.posthog.com';
@@ -6,7 +13,7 @@ const ASSET_HOST = 'us-assets.i.posthog.com';
 // The sites that only researchers and visitors use, whose network address
 // PostHog may receive and place on a map. A participant's address must never
 // be passed on, so this is a list of sites to include, never of apps to
-// exclude: Fresco runs on addresses that this Worker cannot know, and any
+// exclude: Fresco runs on domains that this Worker cannot know, and any
 // origin that is not listed here is treated as one where people take part in
 // interviews. Fresco marks requests from its researcher pages with a header.
 const LOCATED_ORIGINS = new Set([
@@ -72,13 +79,20 @@ async function retrieveStatic(
 }
 
 async function forwardRequest(request: Request, pathWithSearch: string) {
+  const url = new URL(pathWithSearch, `https://${API_HOST}`);
+  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const received = hasBody ? await request.arrayBuffer() : null;
+  let body: BodyInit | null = received;
+
   // Participants use Fresco and Interviewer, and a participant's network
-  // address must not reach PostHog. Cloudflare sets these headers on the incoming
-  // request (CF-Connecting-IPv6 in place of CF-Connecting-IP when Pseudo-IPv4
-  // overwrite mode hides an IPv6 client's real address there); a client
-  // cannot forge them, but we must not turn around and forward any of them
-  // upstream.
-  const clientAddress = request.headers.get('cf-connecting-ip');
+  // address must not reach PostHog. Cloudflare sets these headers on the
+  // incoming request; a client cannot forge them, but we must not turn around
+  // and forward any of them upstream. With Pseudo-IPv4 in overwrite mode,
+  // CF-Connecting-IP is a made-up address, and CF-Connecting-IPv6 is the real
+  // one.
+  const clientAddress =
+    request.headers.get('cf-connecting-ipv6') ??
+    request.headers.get('cf-connecting-ip');
   const originHeaders = new Headers(request.headers);
   originHeaders.delete('cookie');
   for (const header of [
@@ -92,21 +106,32 @@ async function forwardRequest(request: Request, pathWithSearch: string) {
     originHeaders.delete(header);
   }
 
-  // PostHog works out a person's location from this address.
   const isResearcherPage =
     LOCATED_ORIGINS.has(request.headers.get('origin') ?? '') ||
     request.headers.get(RESEARCHER_PAGE_HEADER) === 'true';
-  if (clientAddress && isResearcherPage) {
-    originHeaders.set('x-forwarded-for', clientAddress);
+  const events = isEventPath(url.pathname) ? received : null;
+  const payload = events ? await readPayload(events) : undefined;
+
+  if (isResearcherPage) {
+    // PostHog works out a person's location from this address.
+    if (clientAddress && (!events || mayBeLocated(payload))) {
+      originHeaders.set('x-forwarded-for', clientAddress);
+    }
+  } else if (deleteLocations(payload)) {
+    // Apps that are already installed still send these properties, so they are
+    // removed here as well as in the apps. The events are sent on as plain
+    // JSON, whatever format they arrived in.
+    body = JSON.stringify(payload);
+    url.searchParams.delete('compression');
+    originHeaders.set('content-type', 'application/json');
+    originHeaders.delete('content-encoding');
+    originHeaders.delete('content-length');
   }
 
-  const originRequest = new Request(`https://${API_HOST}${pathWithSearch}`, {
+  const originRequest = new Request(url, {
     method: request.method,
     headers: originHeaders,
-    body:
-      request.method !== 'GET' && request.method !== 'HEAD'
-        ? await request.arrayBuffer()
-        : null,
+    body,
     redirect: request.redirect,
   });
 

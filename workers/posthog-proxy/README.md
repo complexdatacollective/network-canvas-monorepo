@@ -18,7 +18,11 @@ A participant's network address must never reach PostHog. The Worker removes eve
 
 PostHog works out a person's location from the address.
 
-Never add Fresco or Interviewer to that list. Fresco does not add the header in a tab that has shown an interview or onboarding page. Fresco can run on any address, so the Worker removes the address from every other request.
+Never add Fresco or Interviewer to that list. Fresco does not add the header in a tab that has shown an interview or onboarding page. Fresco can run on any domain, so the Worker removes the address from every other request.
+
+The Worker also removes the time zone of the device from the events in those requests, because it shows roughly where a participant is. New versions of the apps do not send it, but versions that are already installed do.
+
+Anonymous feedback asks PostHog not to locate the sender, with the `$geoip_disable` property. The Worker never passes the address on with such feedback, whichever site sends it.
 
 A merge does not deploy this Worker. After you change it, run `pnpm --filter posthog-proxy-worker run deploy`.
 

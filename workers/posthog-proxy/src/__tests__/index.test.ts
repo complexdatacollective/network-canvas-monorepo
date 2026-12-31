@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { POSTHOG_RESEARCHER_PAGE_HEADER } from '@codaco/shared-consts';
+import {
+  POSTHOG_LOCATION_PROPERTIES,
+  POSTHOG_RESEARCHER_PAGE_HEADER,
+} from '@codaco/shared-consts';
 
 import worker from '../index.ts';
 
 const ADDRESS = '203.0.113.7';
+const WEBSITE = 'https://networkcanvas.com';
+const FRESCO = 'https://fresco.example.edu';
+const RESEARCHER_PAGE = { [POSTHOG_RESEARCHER_PAGE_HEADER]: 'true' };
 
 const ADDRESS_HEADERS = [
   'x-forwarded-for',
@@ -14,30 +20,36 @@ const ADDRESS_HEADERS = [
   'x-real-ip',
 ];
 
-/** The headers that PostHog receives for an event sent from `origin`. */
-async function headersSentToPostHog(
-  origin?: string,
-  marks: Record<string, string> = {},
-) {
+type Sent = {
+  origin?: string;
+  headers?: Record<string, string>;
+  path?: string;
+  body?: BodyInit | Promise<BodyInit>;
+};
+
+/** The request that PostHog receives for one that is sent to the relay. */
+async function received({ origin, headers, path, body }: Sent) {
   const upstream = vi.fn(async (_request: Request) => new Response('{}'));
   vi.stubGlobal('fetch', upstream);
 
-  const headers = new Headers(ADDRESS_HEADERS.map((name) => [name, ADDRESS]));
-  if (origin) headers.set('origin', origin);
-  for (const [name, value] of Object.entries(marks)) headers.set(name, value);
+  const all = new Headers(ADDRESS_HEADERS.map((name) => [name, ADDRESS]));
+  if (origin) all.set('origin', origin);
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    all.set(name, value);
+  }
 
   await worker.fetch(
-    new Request('https://ph-relay.networkcanvas.com/i/v0/e/', {
+    new Request(`https://ph-relay.networkcanvas.com${path ?? '/i/v0/e/'}`, {
       method: 'POST',
-      headers,
-      body: '{}',
+      headers: all,
+      body: (await body) ?? '{}',
     }),
     {},
     { waitUntil: () => undefined },
   );
 
   expect(upstream).toHaveBeenCalledOnce();
-  return upstream.mock.calls[0]![0].headers;
+  return upstream.mock.calls[0]![0];
 }
 
 afterEach(() => {
@@ -45,9 +57,21 @@ afterEach(() => {
 });
 
 describe('the network address of the person', () => {
+  it.each([
+    WEBSITE,
+    'https://www.networkcanvas.com',
+    'https://documentation.networkcanvas.com',
+    'https://protocolgallery.networkcanvas.com',
+    'https://architect.networkcanvas.com',
+  ])('is passed on for a visit to %s', async (origin) => {
+    const { headers } = await received({ origin });
+    expect(headers.get('x-forwarded-for')).toBe(ADDRESS);
+  });
+
   it('is passed on for a researcher page of a Fresco deployment', async () => {
-    const headers = await headersSentToPostHog('https://fresco.example.edu', {
-      [POSTHOG_RESEARCHER_PAGE_HEADER]: 'true',
+    const { headers } = await received({
+      origin: FRESCO,
+      headers: RESEARCHER_PAGE,
     });
     expect(headers.get('x-forwarded-for')).toBe(ADDRESS);
     expect(headers.get(POSTHOG_RESEARCHER_PAGE_HEADER)).toBeNull();
@@ -57,7 +81,7 @@ describe('the network address of the person', () => {
     const preflight = await worker.fetch(
       new Request('https://ph-relay.networkcanvas.com/i/v0/e/', {
         method: 'OPTIONS',
-        headers: { origin: 'https://fresco.example.edu' },
+        headers: { origin: FRESCO },
       }),
       {},
       { waitUntil: () => undefined },
@@ -67,21 +91,21 @@ describe('the network address of the person', () => {
     );
   });
 
-  it.each([
-    'https://networkcanvas.com',
-    'https://www.networkcanvas.com',
-    'https://documentation.networkcanvas.com',
-    'https://protocolgallery.networkcanvas.com',
-    'https://architect.networkcanvas.com',
-  ])('is passed on for a visit to %s', async (origin) => {
-    const headers = await headersSentToPostHog(origin);
-    expect(headers.get('x-forwarded-for')).toBe(ADDRESS);
+  it('is the real one where Cloudflare also made one up', async () => {
+    const { headers } = await received({
+      origin: WEBSITE,
+      headers: {
+        'cf-connecting-ip': '240.16.0.1',
+        'cf-connecting-ipv6': '2001:db8::7',
+      },
+    });
+    expect(headers.get('x-forwarded-for')).toBe('2001:db8::7');
   });
 
   it.each([
     ['Interviewer', 'https://interviewer.networkcanvas.com'],
     ['Interviewer on a tablet', 'capacitor://localhost'],
-    ['a Fresco page without the mark', 'https://fresco.example.edu'],
+    ['a Fresco page without the mark', FRESCO],
     [
       'a Fresco deployment on our own domain',
       'https://study.networkcanvas.com',
@@ -89,9 +113,101 @@ describe('the network address of the person', () => {
     ['a lookalike of a website', 'https://networkcanvas.com.example.edu'],
     ['the server of a Fresco deployment', undefined],
   ])('is never passed on for %s', async (_app, origin) => {
-    const headers = await headersSentToPostHog(origin);
+    const { headers } = await received({ origin });
     for (const name of ADDRESS_HEADERS) {
       expect(headers.get(name)).toBeNull();
+    }
+  });
+
+  it.each([
+    ['anonymous feedback', '{"properties":{"$geoip_disable":true}}'],
+    ['events that cannot be read', 'not a payload'],
+  ])('is not passed on with %s from a website', async (_kind, body) => {
+    const { headers } = await received({ origin: WEBSITE, body });
+    expect(headers.get('x-forwarded-for')).toBeNull();
+  });
+});
+
+describe("the time zone of the person's device", () => {
+  const event = () => ({
+    event: 'NodeAdded',
+    properties: {
+      ...Object.fromEntries(
+        POSTHOG_LOCATION_PROPERTIES.map((name) => [name, 'here']),
+      ),
+      label: 'Zoë 名前',
+    },
+  });
+  const withoutTimeZone = {
+    event: 'NodeAdded',
+    properties: { label: 'Zoë 名前' },
+  };
+  const base64 = (value: unknown) =>
+    btoa(
+      String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))),
+    );
+  const gzip = (value: unknown) =>
+    new Response(
+      new Blob([JSON.stringify(value)])
+        .stream()
+        .pipeThrough(new CompressionStream('gzip')),
+    ).arrayBuffer();
+
+  it.each<[string, Sent, unknown]>([
+    [
+      'gzip',
+      {
+        path: '/e/?compression=gzip-js&ver=1',
+        body: gzip([event(), event()]),
+      },
+      [withoutTimeZone, withoutTimeZone],
+    ],
+    [
+      'base64, as sendBeacon sends it',
+      {
+        path: '/e/?compression=base64&ver=1',
+        body: `data=${encodeURIComponent(base64(event()))}`,
+      },
+      withoutTimeZone,
+    ],
+    [
+      'JSON',
+      { path: '/e/?ver=1', body: JSON.stringify([event()]) },
+      [withoutTimeZone],
+    ],
+    [
+      'a batch',
+      {
+        path: '/batch/?ver=1',
+        body: JSON.stringify({ api_key: 'key', batch: [event()] }),
+      },
+      { api_key: 'key', batch: [withoutTimeZone] },
+    ],
+  ])(
+    'is removed for a participant, from %s',
+    async (_format, sent, expected) => {
+      const request = await received({ origin: FRESCO, ...sent });
+      expect(new URL(request.url).search).toBe('?ver=1');
+      expect(request.headers.get('content-type')).toBe('application/json');
+      expect(await request.json()).toEqual(expected);
+    },
+  );
+
+  it.each([
+    ['a website', { origin: WEBSITE }],
+    ['a researcher page', { origin: FRESCO, headers: RESEARCHER_PAGE }],
+  ])('is kept for %s', async (_page, sent) => {
+    const body = await gzip([event()]);
+    const path = '/e/?compression=gzip-js';
+    const request = await received({ ...sent, path, body });
+    expect(new URL(request.url).search).toBe('?compression=gzip-js');
+    expect(await request.arrayBuffer()).toEqual(body);
+  });
+
+  it('leaves what cannot be read, or is not an event, as it was', async () => {
+    for (const path of ['/e/', '/flags/']) {
+      const request = await received({ origin: FRESCO, path, body: 'other' });
+      expect(await request.text()).toBe('other');
     }
   });
 });
