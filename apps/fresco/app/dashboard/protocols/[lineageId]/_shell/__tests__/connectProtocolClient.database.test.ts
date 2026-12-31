@@ -334,10 +334,16 @@ describe('a call that gets no answer', () => {
   it('is not reported when the person is offline', async () => {
     const { client, host } = await open('ada');
     await until(client.lease, isStatus('editing'));
-    expect(await offline(() => rename(host, 'Friends'))).toMatchObject({
-      status: 'failed',
+    await offline(async () => {
+      const listing = vi.fn(fetch);
+      vi.stubGlobal('fetch', listing);
+      cleanups.push(host.resources.missing.subscribe(() => undefined));
+      await vi.waitFor(() => expect(listing).toHaveBeenCalled());
+      expect(await rename(host, 'Friends')).toMatchObject({ status: 'failed' });
+      expect(await host.history.undo()).toMatchObject({ applied: false });
     });
     expect(captureClientEvent).not.toHaveBeenCalled();
+    expect(captureClientException).not.toHaveBeenCalled();
   });
 });
 
