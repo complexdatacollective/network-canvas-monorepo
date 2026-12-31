@@ -402,6 +402,30 @@ describe('one request', () => {
     expect(responses.at(-1)?.body).not.toContain(KEY_VALUE);
   });
 
+  it('sends a failure only from the request that failed', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    await answer((client) => client('ListSections', { protocolId }));
+    const [finishOther] = afterwards.splice(0);
+    const read = vi
+      .spyOn(prisma.protocolDraft, 'findUnique')
+      .mockRejectedValue(new RangeError('broken'));
+    await Effect.runPromiseExit(
+      Effect.promise(() =>
+        answer((client) => client('ListSections', { protocolId })),
+      ),
+    );
+    read.mockRestore();
+    log.mockRestore();
+
+    await finishOther?.();
+    expect(captureEvent).not.toHaveBeenCalled();
+    await finish();
+    expect(captureEvent).toHaveBeenCalledExactlyOnceWith(
+      'protocol_editor_call_failed',
+      expect.objectContaining({ error_type: 'RangeError' }),
+    );
+  });
+
   it('reports no refusal', async () => {
     await refusal((client) =>
       client('ListSections', { protocolId: 'no-such-protocol' }),
