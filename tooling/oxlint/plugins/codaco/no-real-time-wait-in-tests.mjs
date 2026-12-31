@@ -18,7 +18,7 @@ const TIMER_FUNCTIONS = new Set(['setTimeout', 'setInterval', 'setImmediate']);
 const SCHEDULE_WAITS = new Set(['spaced', 'fixed', 'exponential']);
 const TESTER_ROOTS = new Set(['it', 'test']);
 const VITEST_OBJECTS = new Set(['vi', 'vitest']);
-const SETUP_HOOKS = new Set(['beforeAll', 'beforeEach']);
+const SUITE_ROOTS = new Set(['describe', 'suite']);
 const LOOPS = new Set([
   'DoWhileStatement',
   'ForInStatement',
@@ -165,37 +165,56 @@ const setsFakeTimer = ({ call, isFake }, timer) =>
   (timerNames(call, 'toFake')?.includes(timer) ?? true) &&
   !timerNames(call, 'toNotFake')?.includes(timer);
 
-/** The block that a hook such as `beforeEach` sets up, if `fn` is its callback. */
-const setUpScope = (fn) => {
+/** The name and the members of what `fn` is passed to, as in `describe(…, fn)`. */
+const receiverOf = (fn) => {
   const call = fn?.parent;
-  return call?.type === 'CallExpression' &&
-    call.arguments.includes(fn) &&
-    SETUP_HOOKS.has(unwrapExpression(call.callee)?.name)
-    ? { scope: enclosingFunction(call) }
+  return call?.type === 'CallExpression' && call.arguments.includes(fn)
+    ? calleeChain(call.callee)
     : undefined;
 };
 
+const isSuite = (fn) =>
+  fn === undefined || SUITE_ROOTS.has(receiverOf(fn)?.root);
+
 /**
- * Whether Vitest's fake clock runs `timer` at `node`. The nearest function
- * decides: by its last switch before the node, or else by its setup hooks.
+ * Whether Vitest's fake clock runs `timer` at `node`. The last switch to run
+ * before it decides, so this looks backwards: through the test, then through
+ * every `beforeEach`, every `beforeAll`, and the bodies of the suites.
  */
 const isOnFakeClock = (node, timer, switches) => {
-  let scope = node;
-  do {
-    scope = enclosingFunction(scope);
-    const inScope = scope;
-    const deciding =
-      switches.findLast(
-        ({ call }) =>
-          enclosingFunction(call) === inScope && call.range[0] < node.range[0],
-      ) ??
-      switches.findLast(({ call }) => {
-        const setUp = setUpScope(enclosingFunction(call));
-        return setUp !== undefined && setUp.scope === inScope;
-      });
-    if (deciding !== undefined) return setsFakeTimer(deciding, timer);
-  } while (scope !== undefined);
-  return false;
+  const functions = [];
+  let fn = enclosingFunction(node);
+  while (!isSuite(fn)) {
+    functions.push(fn);
+    fn = enclosingFunction(fn);
+  }
+  const suites = [fn];
+  while (fn !== undefined) {
+    fn = enclosingFunction(fn);
+    if (isSuite(fn)) suites.push(fn);
+  }
+
+  const placed = switches.map((change) => {
+    const inside = enclosingFunction(change.call);
+    return { ...change, inside, hook: receiverOf(inside)?.root };
+  });
+  const inHook = (name) => (suite) =>
+    placed.findLast(
+      ({ inside, hook }) =>
+        hook === name && enclosingFunction(inside.parent) === suite,
+    );
+  const candidates = [
+    ...functions.map((scope) =>
+      placed.findLast(
+        ({ call, inside }) => inside === scope && call.range[0] < node.range[0],
+      ),
+    ),
+    ...suites.map(inHook('beforeEach')),
+    ...suites.map(inHook('beforeAll')),
+    ...suites.map((suite) => placed.findLast(({ inside }) => inside === suite)),
+  ];
+  const deciding = candidates.find((change) => change !== undefined);
+  return deciding !== undefined && setsFakeTimer(deciding, timer);
 };
 
 export default {
