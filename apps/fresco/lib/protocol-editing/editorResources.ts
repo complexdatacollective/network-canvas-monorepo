@@ -201,7 +201,9 @@ export function createResourceWriter({
     resourceId: string,
     duplicateRows: number,
   ): Promise<ResourceImportOutcome> => {
-    const { status } = await writer.commit(editId, resourceId);
+    const { status } = await Effect.runPromise(
+      writer.commit(editId, resourceId),
+    );
     return status === 'saved' || status === 'unchanged'
       ? { status: 'imported', resourceId, duplicateRows }
       : notSaved(fileName, status);
@@ -276,11 +278,13 @@ export function createResourceWriter({
       }
       const imported = await importFile(file, previous.type);
       if (imported.status === 'failed') return imported;
-      const { status } = await writer.apply({
-        type: 'replaceResource',
-        resourceId,
-        replacementId: imported.resourceId,
-      });
+      const { status } = await Effect.runPromise(
+        writer.apply({
+          type: 'replaceResource',
+          resourceId,
+          replacementId: imported.resourceId,
+        }),
+      );
       return status === 'saved' || status === 'unchanged'
         ? imported
         : notSaved(file.name, status);

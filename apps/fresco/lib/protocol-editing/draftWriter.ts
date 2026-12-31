@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2';
-import { Effect, Predicate, Redacted, Schema, Semaphore } from 'effect';
+import { Cause, Effect, Predicate, Redacted, Schema, Semaphore } from 'effect';
 
 import {
   type ApplyInputSchema,
@@ -18,6 +18,7 @@ import type { DraftFeed } from './draftFeed';
 import { accessFor } from './leaseAccess';
 import type { LeaseClient } from './leaseClient';
 import type { Answer, RemoteCall, RemoteConnection } from './remoteConnection';
+import { valueWhen } from './valueWhen';
 import type { SaveState } from './viewModels';
 
 type WireOperation = (typeof ApplyInputSchema.Type)['operation'];
@@ -44,6 +45,9 @@ const SENT_AGAIN: ReadonlySet<string> = new Set<WireOperation['type']>([
   'setReviewStudyContext',
 ]);
 
+/** Starts work at once, without waiting for it. */
+const inBackground = Effect.forkDetach({ startImmediately: true });
+
 const isWireOperation = Schema.is(ProtocolOperationSchema);
 
 const NO_HISTORY = { canUndo: false, canRedo: false };
@@ -55,7 +59,7 @@ const isLeaseRefusal = (error: unknown) =>
 
 type DraftWriterOptions = Readonly<{
   protocolId: string;
-  connection: Pick<RemoteConnection, 'ask' | 'run'>;
+  connection: Pick<RemoteConnection, 'ask'>;
   feed: Pick<DraftFeed, 'refresh' | 'subscribe'>;
   lease: Pick<LeaseClient, 'view' | 'fence' | 'check'>;
   reportError: (error: unknown, context: string) => void;
@@ -104,18 +108,19 @@ export function createDraftWriter({
     lost.set(true);
   };
 
-  const loadHistory = async () => {
+  const loadHistory = Effect.suspend(() => {
     historyAnswers += 1;
     const asked = historyAnswers;
-    try {
-      const { canUndo, canRedo } = await connection.run((client) =>
-        client('GetHistory', { protocolId }),
+    return connection
+      .ask((client) => client('GetHistory', { protocolId }))
+      .pipe(
+        Effect.map(({ canUndo, canRedo }) => {
+          if (asked === historyAnswers) history.set({ canUndo, canRedo });
+        }),
+        // Without an answer, the next change asks again.
+        Effect.ignoreCause,
       );
-      if (asked === historyAnswers) history.set({ canUndo, canRedo });
-    } catch {
-      // The next change asks again.
-    }
-  };
+  });
 
   /**
    * Sends again what got no answer, before anything newer. It dies when there
@@ -138,8 +143,8 @@ export function createDraftWriter({
             )
             .pipe(
               Effect.catch((error) =>
-                Effect.sync(() => {
-                  if (isLeaseRefusal(error)) void lease.check();
+                Effect.gen(function* () {
+                  if (isLeaseRefusal(error)) yield* inBackground(lease.check);
                   else reportError(error, operation.type);
                   if (unsaved.delete(requestId)) lose();
                 }),
@@ -149,11 +154,9 @@ export function createDraftWriter({
         }),
       { discard: true },
     ).pipe(
-      Effect.tap(() => Effect.promise(() => feed.refresh())),
+      Effect.tap(() => feed.refresh),
       Effect.tap(() =>
-        Effect.sync(() => {
-          if (lease.fence() !== null) void loadHistory();
-        }),
+        lease.fence() === null ? Effect.void : inBackground(loadHistory),
       ),
     );
   });
@@ -200,11 +203,11 @@ export function createDraftWriter({
                 return connection.ask(call);
               }),
             ),
-            Effect.tap(() => Effect.promise(() => feed.refresh())),
+            Effect.tap(() => feed.refresh),
             Effect.tapDefect(() =>
-              Effect.sync(() => {
+              Effect.gen(function* () {
                 const isShown = sentAt !== deliveries;
-                if (isShown) void loadHistory();
+                if (isShown) yield* inBackground(loadHistory);
                 else isUncertain = true;
                 onNoAnswer({ under, isShown });
               }),
@@ -212,11 +215,9 @@ export function createDraftWriter({
           ),
         )
         .pipe(
-          Effect.tap(() => Effect.sync(() => void loadHistory())),
+          Effect.tap(() => inBackground(loadHistory)),
           Effect.tapError((error) =>
-            Effect.sync(() => {
-              if (isLeaseRefusal(error)) void lease.check();
-            }),
+            isLeaseRefusal(error) ? inBackground(lease.check) : Effect.void,
           ),
           showSaving,
         );
@@ -231,64 +232,62 @@ export function createDraftWriter({
   };
   const notEditing = () => new NotEditing({ reason: reasonNow() });
 
-  const send = (operation: WireOperation): Promise<ApplyOutcome> => {
+  const send = (operation: WireOperation): Effect.Effect<ApplyOutcome> => {
     const requestId = createId();
     const withdraw = () => {
       if (unsaved.delete(requestId)) showSaves();
     };
-    return Effect.runPromise(
-      write(
-        (client) => client('Apply', { protocolId, requestId, operation }),
-        notEditing,
-        ({ under }) => {
-          // Whoever waits for the change must not go on without it.
-          if (!SENT_AGAIN.has(operation.type)) losses += 1;
-          else if (lease.fence() === under) {
-            unsaved.set(requestId, { operation, under });
-          } else lose();
-        },
-      ).pipe(
-        Effect.map(({ changedSections }): ApplyOutcome => ({
-          status: changedSections.length === 0 ? 'unchanged' : 'saved',
+    return write(
+      (client) => client('Apply', { protocolId, requestId, operation }),
+      notEditing,
+      ({ under }) => {
+        // Whoever waits for the change must not go on without it.
+        if (!SENT_AGAIN.has(operation.type)) losses += 1;
+        else if (lease.fence() === under) {
+          unsaved.set(requestId, { operation, under });
+        } else lose();
+      },
+    ).pipe(
+      Effect.map(({ changedSections }): ApplyOutcome => ({
+        status: changedSections.length === 0 ? 'unchanged' : 'saved',
+      })),
+      Effect.catch((error): Effect.Effect<ApplyOutcome> => {
+        switch (error._tag) {
+          case 'OperationRefused':
+            return Effect.succeed({
+              status: 'refused',
+              refusal: error.refusal,
+            });
+          case 'NotEditing':
+            return Effect.succeed({
+              status: 'readOnly',
+              reason: error.reason,
+            });
+          case 'SectionsLocked':
+            return Effect.succeed({
+              status: 'readOnly',
+              reason: reasonNow(),
+            });
+          case 'InvalidShape':
+          case 'PromotionFailed':
+          case 'ProtocolNotFound':
+          default:
+            reportError(error, operation.type);
+            return Effect.succeed({ status: 'failed', retryable: false });
+        }
+      }),
+      Effect.catchDefect(() =>
+        Effect.sync((): ApplyOutcome => ({
+          status: 'failed',
+          retryable: true,
+          ...(unsaved.has(requestId) && { withdraw }),
         })),
-        Effect.catch((error): Effect.Effect<ApplyOutcome> => {
-          switch (error._tag) {
-            case 'OperationRefused':
-              return Effect.succeed({
-                status: 'refused',
-                refusal: error.refusal,
-              });
-            case 'NotEditing':
-              return Effect.succeed({
-                status: 'readOnly',
-                reason: error.reason,
-              });
-            case 'SectionsLocked':
-              return Effect.succeed({
-                status: 'readOnly',
-                reason: reasonNow(),
-              });
-            case 'InvalidShape':
-            case 'PromotionFailed':
-            case 'ProtocolNotFound':
-            default:
-              reportError(error, operation.type);
-              return Effect.succeed({ status: 'failed', retryable: false });
-          }
-        }),
-        Effect.catchDefect(() =>
-          Effect.sync((): ApplyOutcome => ({
-            status: 'failed',
-            retryable: true,
-            ...(unsaved.has(requestId) && { withdraw }),
-          })),
-        ),
       ),
     );
   };
 
   const retry = () => {
-    void Effect.runPromise(
+    Effect.runFork(
       turn
         .withPermits(1)(sendUnsaved)
         .pipe(
@@ -307,7 +306,7 @@ export function createDraftWriter({
     if (!isUncertain) return;
     isUncertain = false;
     unanswered = null;
-    void loadHistory();
+    Effect.runFork(loadHistory);
   });
 
   lease.view.subscribe(() => {
@@ -320,61 +319,61 @@ export function createDraftWriter({
     showSaves();
   });
 
-  const move =
-    (procedure: 'Undo' | 'Redo') =>
-    async (): Promise<readonly ProtocolSectionId[] | null> => {
+  const move = (
+    procedure: 'Undo' | 'Redo',
+  ): Effect.Effect<readonly ProtocolSectionId[] | null> =>
+    Effect.suspend(() => {
       // The same undo, tried again: only one step is undone.
       const requestId =
         unanswered?.procedure === procedure &&
         unanswered.under === lease.fence()
           ? unanswered.requestId
           : createId();
-      try {
-        const answer = await Effect.runPromise(
-          write(
-            (client) => client(procedure, { protocolId, requestId }),
-            notEditing,
-            ({ under, isShown }) => {
-              if (!isShown) unanswered = { procedure, requestId, under };
-            },
-          ),
-        );
-        return answer.applied ? answer.changedSections : null;
-      } catch (error) {
+      return write(
+        (client) => client(procedure, { protocolId, requestId }),
+        notEditing,
+        ({ under, isShown }) => {
+          if (!isShown) unanswered = { procedure, requestId, under };
+        },
+      ).pipe(
+        Effect.map((answer) =>
+          answer.applied ? answer.changedSections : null,
+        ),
         // Nothing of the person's is lost, so they can press the button again.
-        reportError(error, procedure);
-        return null;
-      }
-    };
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            reportError(Cause.squash(cause), procedure);
+            return null;
+          }),
+        ),
+      );
+    });
 
   return {
-    saves: {
-      ...saves.readable,
-      settled: () =>
-        new Promise<boolean>((resolve) => {
-          const before = losses;
-          const settle = () => {
-            if (saving > 0) return;
-            stop();
-            resolve(unsaved.size === 0 && losses === before);
-          };
-          const stop = saves.readable.subscribe(settle);
-          settle();
-        }),
-    },
+    saves: saves.readable,
+    /** Whether every change until now is saved, once none is being saved. */
+    settled: Effect.suspend(() => {
+      const before = losses;
+      return Effect.map(
+        valueWhen(saves.readable, (state) => state !== 'saving'),
+        () => unsaved.size === 0 && losses === before,
+      );
+    }),
     /** Whether a change can no longer be saved, until the person dismisses it. */
     lost: { ...lost.readable, dismiss: () => lost.set(false) },
     history: history.readable,
     loadHistory,
     write,
-    apply: (operation: ProtocolOperation): Promise<ApplyOutcome> => {
+    apply: (operation: ProtocolOperation): Effect.Effect<ApplyOutcome> => {
       const wire =
         operation.type === 'replaceProtocol'
           ? { ...operation, protocol: Redacted.make(operation.protocol) }
           : operation;
       if (isWireOperation(wire)) return send(wire);
-      reportError(new Error('The operation is malformed'), operation.type);
-      return Promise.resolve({ status: 'failed', retryable: false });
+      return Effect.sync(() => {
+        reportError(new Error('The operation is malformed'), operation.type);
+        return { status: 'failed', retryable: false };
+      });
     },
     /** Without an answer, the person adds the resource again. */
     commit: (editId: string, resourceId: string) =>

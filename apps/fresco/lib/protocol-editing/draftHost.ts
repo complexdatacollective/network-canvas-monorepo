@@ -1,4 +1,4 @@
-import { Redacted } from 'effect';
+import { Effect, Redacted } from 'effect';
 
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
@@ -88,7 +88,9 @@ export function createDraftHost({
     return {
       state: 'readOnly',
       reason: { kind: 'unavailable' },
-      startEditing: lease.acquire,
+      startEditing: () => {
+        Effect.runFork(lease.acquire);
+      },
     };
   };
 
@@ -128,7 +130,7 @@ export function createDraftHost({
   });
 
   const edit: ProtocolEditorHost['edit'] = async (operation) => {
-    const outcome = await writer.apply(operation);
+    const outcome = await Effect.runPromise(writer.apply(operation));
     if (outcome.status !== 'saved' && outcome.status !== 'unchanged') {
       return outcome;
     }
@@ -137,10 +139,10 @@ export function createDraftHost({
   };
 
   const step = async (
-    move: () => Promise<readonly ProtocolSectionId[] | null>,
+    move: Effect.Effect<readonly ProtocolSectionId[] | null>,
   ): Promise<HistoryOutcome> => {
     const before = protocol();
-    const changed = await move();
+    const changed = await Effect.runPromise(move);
     if (changed === null) return NOT_APPLIED;
     const place = placeOfChange(changed, before, protocol());
     const isOpen =

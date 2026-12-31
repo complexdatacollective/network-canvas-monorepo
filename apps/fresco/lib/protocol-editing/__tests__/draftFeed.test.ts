@@ -1,4 +1,4 @@
-import { Redacted } from 'effect';
+import { Effect, Redacted } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
@@ -54,22 +54,37 @@ describe('createDraftFeed', () => {
   const watch =
     vi.fn<(since: string | undefined) => Promise<readonly ProtocolEvent[]>>();
   const listSections = vi.fn(() => Promise.resolve([id('settings')]));
-  const onMissing = vi.fn(() => Promise.resolve());
+  const onMissing = vi.fn(() => Promise.resolve(true));
   const onDefect = vi.fn();
   const offline = new Error('offline');
   let received: ProtocolEvent[];
 
   const start = () => {
     const feed = createDraftFeed({
-      watch,
-      listSections,
-      onMissing,
+      watch: (since) =>
+        Effect.tryPromise({
+          try: () => watch(since),
+          catch: (error) => {
+            if (error instanceof ProtocolNotFound) return error;
+            throw error;
+          },
+        }),
+      listSections: Effect.promise(listSections),
+      onMissing: Effect.promise(onMissing),
       isDefect: (error) => error !== offline,
       onDefect,
       intervalMs: 3000,
     });
     feed.subscribe((events) => received.push(...events));
-    return feed;
+    return {
+      ...feed,
+      ready: Effect.runPromise(feed.ready),
+      refresh: () => Effect.runPromise(feed.refresh),
+      connect: () => {
+        const following = Effect.runFork(feed.follow);
+        return () => following.interruptUnsafe();
+      },
+    };
   };
   const labels = (feed: ReturnType<typeof start>) =>
     Array.from(feed.sections().values(), ({ document }) => document.label);
@@ -174,6 +189,38 @@ describe('createDraftFeed', () => {
     expect(watch).toHaveBeenCalledTimes(5);
   });
 
+  it('begins the interval again after a call that something else made', async () => {
+    const feed = start();
+    feed.connect();
+    await vi.advanceTimersByTimeAsync(2_000);
+    await Effect.runPromise(feed.poll);
+    expect(watch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(watch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(watch).toHaveBeenCalledTimes(3);
+  });
+
+  it('makes each call once for two pages, and finishes it after they left', async () => {
+    let answer: (events: ProtocolEvent[]) => void = () => undefined;
+    watch.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const feed = start();
+    const first = feed.connect();
+    const second = feed.connect();
+    first();
+    second();
+    answer(START);
+    await feed.ready;
+    expect(labels(feed)).toEqual(['settings', 'A']);
+
+    feed.connect();
+    feed.connect();
+    await vi.advanceTimersByTimeAsync(6_100);
+    expect(watch).toHaveBeenCalledTimes(4);
+  });
+
   it('removes what an answer after a gap no longer has', async () => {
     const feed = start();
     watch.mockResolvedValueOnce(START);
@@ -227,7 +274,7 @@ describe('createDraftFeed', () => {
     feed.connect();
     await feed.ready;
     watch.mockRejectedValue(new ProtocolNotFound({ protocolId: 'study' }));
-    onMissing.mockRejectedValueOnce(new Error('offline'));
+    onMissing.mockResolvedValueOnce(false);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(onMissing).toHaveBeenCalledTimes(2);
     expect(watch).toHaveBeenCalledTimes(3);

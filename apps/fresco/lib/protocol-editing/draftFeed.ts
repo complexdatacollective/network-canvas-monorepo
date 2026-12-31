@@ -1,6 +1,9 @@
-import { Redacted } from 'effect';
+import { Cause, Deferred, Effect, Exit, Redacted, Schedule } from 'effect';
 
-import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
+import {
+  type ProtocolError,
+  ProtocolNotFound,
+} from '@codaco/protocol-builder-core/contract/errors';
 import type {
   Presence,
   ProtocolEvent,
@@ -14,13 +17,18 @@ type FeedSection = Readonly<{ document: SectionDoc; revision: Revision }>;
 
 type DraftFeedOptions = Readonly<{
   /** Everything after `since`, or the whole draft without it. */
-  watch: (since: string | undefined) => Promise<readonly ProtocolEvent[]>;
-  listSections: () => Promise<readonly ProtocolSectionId[]>;
+  watch: (
+    since: string | undefined,
+  ) => Effect.Effect<readonly ProtocolEvent[], typeof ProtocolError.Type>;
+  listSections: Effect.Effect<
+    readonly ProtocolSectionId[],
+    typeof ProtocolError.Type
+  >;
   /**
-   * Called when a draft that was loaded is no longer stored. The feed asks for
-   * the draft again if this fails.
+   * Runs when a draft that was loaded is no longer stored. The feed asks for
+   * the draft again if this returns false.
    */
-  onMissing: () => Promise<void>;
+  onMissing: Effect.Effect<boolean>;
   /** Whether an error is more than a lost connection or a missing sign-in. */
   isDefect: (error: unknown) => boolean;
   /** Called once when the server fails several times one after another. */
@@ -60,14 +68,12 @@ export function createDraftFeed({
   const removed = new Map<ProtocolSectionId, Revision>();
   let present: Extract<ProtocolEvent, { type: 'presence' }> | undefined;
   let cursor: string | undefined;
-  let connections = 0;
   let ended = false;
   let defects = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let running: Promise<boolean> | undefined;
-  const loaded = Promise.withResolvers<void>();
-  // Whoever opens the page reports it. Until then it is not unhandled.
-  loaded.promise.catch(() => undefined);
+  let running: Deferred.Deferred<boolean> | undefined;
+  /** When the last call was over, on a clock that is never set back. */
+  let lastCallAt = 0;
+  const loaded = Deferred.makeUnsafe<void, unknown>();
 
   const apply = (events: readonly ProtocolEvent[]) => {
     const news = events.filter((event) => {
@@ -98,85 +104,102 @@ export function createDraftFeed({
   };
 
   /** The sections that a complete answer leaves out without saying so. */
-  const removedInGap = async (
+  const removedInGap = Effect.fnUntraced(function* (
     events: readonly ProtocolEvent[],
-  ): Promise<ProtocolEvent[]> => {
+  ) {
     const mayBeComplete = events.some(
       (event) =>
         event.type === 'revision' && event.sectionId === SETTINGS_SECTION,
     );
     if (cursor === undefined || !mayBeComplete) return [];
-    const stored = new Set(await listSections());
+    const stored = new Set(yield* listSections);
     const answered = new Set(
       events.map((event) => event.type === 'revision' && event.sectionId),
     );
     return Array.from(sections)
       .filter(([id]) => !stored.has(id) && !answered.has(id))
-      .map(([id, { revision }]) => ({
+      .map(([id, { revision }]): ProtocolEvent => ({
         type: 'revision',
         sectionId: id,
         revision,
       }));
+  });
+
+  const end = (error: unknown) => {
+    ended = true;
+    Deferred.doneUnsafe(loaded, Exit.fail(error));
   };
 
-  const ask = async () => {
-    try {
-      const events = await watch(cursor);
-      apply([...(await removedInGap(events)), ...events]);
-      loaded.resolve();
-      defects = 0;
-      return true;
-    } catch (error) {
-      if (!(error instanceof ProtocolNotFound)) {
-        if (!isDefect(error)) return false;
-        defects += 1;
-        if (defects !== MAX_DEFECTS) return false;
-        onDefect(error);
-        if (cursor === undefined) {
-          ended = true;
-          loaded.reject(error);
-        }
-        return false;
-      }
-      if (cursor !== undefined) {
-        try {
-          await onMissing();
-        } catch {
-          return false;
-        }
-      }
-      ended = true;
-      loaded.reject(error);
-      return false;
+  const failed = Effect.fnUntraced(function* (error: unknown) {
+    if (error instanceof ProtocolNotFound) {
+      if (cursor === undefined || (yield* onMissing)) end(error);
+      return;
     }
-  };
+    if (!isDefect(error)) return;
+    defects += 1;
+    if (defects !== MAX_DEFECTS) return;
+    onDefect(error);
+    if (cursor === undefined) end(error);
+  });
 
-  const schedule = () => {
-    clearTimeout(timer);
-    if (connections > 0 && !ended) {
-      timer = setTimeout(() => void poll(), intervalMs);
+  const ask = Effect.gen(function* () {
+    const events = yield* watch(cursor);
+    apply([...(yield* removedInGap(events)), ...events]);
+    Deferred.doneUnsafe(loaded, Exit.void);
+    defects = 0;
+    return true;
+  }).pipe(
+    Effect.catchCause((cause) => Effect.as(failed(Cause.squash(cause)), false)),
+  );
+
+  /**
+   * Whether the server answered. A call that runs already is not repeated, and
+   * a call goes on when whoever waits for it stops waiting.
+   */
+  const poll = Effect.suspend(() => {
+    if (ended) return Effect.succeed(false);
+    if (running !== undefined) return Deferred.await(running);
+    const answer = Deferred.makeUnsafe<boolean>();
+    running = answer;
+    return ask.pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          running = undefined;
+          lastCallAt = performance.now();
+          Deferred.doneUnsafe(answer, exit);
+        }),
+      ),
+      Effect.forkDetach({ startImmediately: true }),
+      Effect.andThen(Deferred.await(answer)),
+    );
+  });
+
+  /** Ends when the page has everything that is stored now. */
+  const refresh = Effect.suspend(() =>
+    running === undefined ? Effect.void : Deferred.await(running),
+  ).pipe(
+    Effect.andThen(poll),
+    Effect.repeat({
+      schedule: Schedule.spaced(intervalMs),
+      until: (isAnswered) => isAnswered || ended,
+    }),
+    Effect.asVoid,
+  );
+
+  /** Whether the feed no longer asks for changes, because the draft is gone. */
+  const hasEnded = () => ended;
+
+  /**
+   * Asks for changes until it is interrupted. The interval begins again after
+   * every call, whoever made it.
+   */
+  const follow = Effect.gen(function* () {
+    yield* poll;
+    while (!hasEnded()) {
+      const wait = lastCallAt + intervalMs - performance.now();
+      yield* wait > 0 ? Effect.sleep(wait) : poll;
     }
-  };
-
-  /** Whether the server answered. A call that runs already is not repeated. */
-  const poll = (): Promise<boolean> => {
-    if (ended) return Promise.resolve(false);
-    running ??= ask().finally(() => {
-      running = undefined;
-      schedule();
-    });
-    return running;
-  };
-
-  /** Resolves when the page has everything that is stored now. */
-  const refresh = async (): Promise<void> => {
-    await running;
-    if ((await poll()) || ended) return;
-    await new Promise((resolve) => {
-      setTimeout(resolve, intervalMs);
-    });
-    await refresh();
-  };
+  });
 
   /** Everything that the page knows, for a reader that begins to follow. */
   const replay = (): ProtocolEvent[] => [
@@ -195,8 +218,8 @@ export function createDraftFeed({
   ];
 
   return {
-    /** Resolves when the page has the whole draft. */
-    ready: loaded.promise,
+    /** Ends when the page has the whole draft, or fails when it cannot. */
+    ready: Deferred.await(loaded),
     sections: (): ReadonlyMap<ProtocolSectionId, FeedSection> => sections,
     /** Who is editing, as the server said it last. */
     presence: () => present?.present ?? [],
@@ -210,17 +233,8 @@ export function createDraftFeed({
     },
     poll,
     refresh,
-    /** Whether the feed no longer asks for changes, because the draft is gone. */
-    hasEnded: () => ended,
-    /** Follows the draft until the returned function is called. */
-    connect: () => {
-      connections += 1;
-      void poll();
-      return () => {
-        connections -= 1;
-        schedule();
-      };
-    },
+    hasEnded,
+    follow,
   };
 }
 

@@ -27,6 +27,7 @@ import { PAGE_CALLER } from './pageCaller';
 import type { RemoteConnection } from './remoteConnection';
 import { failed } from './resourceFailure';
 import { stageFile } from './stageFile';
+import { valueWhen } from './valueWhen';
 
 type RemoteAdapterOptions = Readonly<{
   connection: Pick<RemoteConnection, 'ask'>;
@@ -64,18 +65,9 @@ export function createRemoteAdapter({
     });
 
   /** The lease, once the server has said who has it. */
-  const knownLease = Effect.promise(
-    () =>
-      new Promise<ReturnType<LeaseClient['view']['getSnapshot']>>((resolve) => {
-        const settle = () => {
-          const view = lease.view.getSnapshot();
-          if (view.status === 'connecting') return;
-          stop();
-          resolve(view);
-        };
-        const stop = lease.view.subscribe(settle);
-        settle();
-      }),
+  const knownLease = valueWhen(
+    lease.view,
+    ({ status }) => status !== 'connecting',
   );
 
   /** This refusal keeps the text in an open stage. `NotLockHolder` drops it. */
