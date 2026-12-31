@@ -23,7 +23,7 @@ const readAll = async (data: AsyncIterable<Uint8Array>) => {
 const recordingOutput = () => {
   const files = new Map<string, string>();
   const layer = Layer.succeed(Output, {
-    begin: () => Effect.succeed({ id: 'recording' }),
+    begin: Effect.succeed({ id: 'recording' }),
     writeEntry: (_handle, entry: OutputEntry) =>
       Effect.promise(async () => {
         files.set(entry.name, await readAll(entry.data));

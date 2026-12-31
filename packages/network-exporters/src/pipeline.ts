@@ -41,9 +41,8 @@ export const exportPipeline = (
       message: stageMessages.formatting,
     });
     // A macrotask boundary before the synchronous formatting work: without
-    // it, browser hosts never paint the stage message (Effect's default
-    // scheduler yields only microtasks, which block rendering).
-    yield* Effect.sleep(0);
+    // it, browser hosts never paint the stage message.
+    yield* Effect.yieldNow;
 
     const failuresRef = yield* Ref.make<ExportFailure[]>([]);
     // Filled while the output writes the files: a warning about a file's
@@ -77,11 +76,11 @@ export const exportPipeline = (
       stage: 'outputting',
       message: stageMessages.outputting,
     });
-    yield* Effect.sleep(0);
+    yield* Effect.yieldNow;
 
-    const handle = yield* output
-      .begin()
-      .pipe(Effect.withSpan('export.outputBegin'));
+    const handle = yield* output.begin.pipe(
+      Effect.withSpan('export.outputBegin'),
+    );
 
     const writeAndFinalize = Effect.gen(function* () {
       const total = successes.length;
@@ -100,7 +99,7 @@ export const exportPipeline = (
         // Periodic macrotask boundary so browser hosts can paint progress
         // and keep indicator animations smooth between blocks of CRC/copy
         // work.
-        if (written % 10 === 0) yield* Effect.sleep(0);
+        if (written % 10 === 0) yield* Effect.yieldNow;
       }
 
       return yield* output

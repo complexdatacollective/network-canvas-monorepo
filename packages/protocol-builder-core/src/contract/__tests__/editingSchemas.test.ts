@@ -251,9 +251,9 @@ describe('the editing group', () => {
     { kind: 'person', displayName: 'Ada' },
     { kind: 'leaseLost', displayName: 'Ada' },
   ])('hides the name in the reason $kind when it is printed', (sent) => {
-    const reason = Schema.decodeUnknownSync(
-      Schema.toCodecJson(ReadOnlyReasonSchema),
-    )(sent);
+    const reason = Schema.decodeSync(Schema.toCodecJson(ReadOnlyReasonSchema))(
+      sent,
+    );
     expect(nameIn(reason)).toBe('Ada');
     expect(`${JSON.stringify(reason)} ${inspect(reason)}`).not.toContain('Ada');
   });
@@ -348,7 +348,7 @@ describe('a section opened read-only', () => {
 
   it('says why when nobody holds it', () => {
     const reason = { kind: 'publishedVersion', versionNumber: 2 };
-    const decoded = Schema.decodeUnknownSync(
+    const decoded = Schema.decodeSync(
       Schema.toCodecJson(AcquireLockResultSchema),
     )({ ...answer, reason });
     expect(decoded).toMatchObject({ lock: 'readOnly', reason });
@@ -358,9 +358,7 @@ describe('a section opened read-only', () => {
   it('is refused without a reason', () => {
     expect(
       Exit.isSuccess(
-        Schema.decodeUnknownExit(Schema.toCodecJson(AcquireLockResultSchema))(
-          answer,
-        ),
+        Schema.decodeExit(Schema.toCodecJson(AcquireLockResultSchema))(answer),
       ),
     ).toBe(false);
   });

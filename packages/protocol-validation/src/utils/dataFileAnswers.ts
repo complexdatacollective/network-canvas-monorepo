@@ -77,11 +77,18 @@ export const dataFileDateResolution = (
   return undefined;
 };
 
-/** A CSV cell that may be JSON (a list of options, or a position), read as JSON. */
+/**
+ * A CSV cell that may be JSON (a list of options, or a position), read as
+ * JSON. A cell such as `1e999`, which JSON reads as `Infinity`, is not a number
+ * (`isDataFileNumber`), so it stays the text that the file contains.
+ */
 const parsedCell = (value: unknown, kind: DataFileKind): unknown => {
   if (kind !== 'csv' || typeof value !== 'string') return value;
   try {
-    return JSON.parse(value);
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === 'number' && !Number.isFinite(parsed)
+      ? value
+      : parsed;
   } catch {
     return value;
   }
@@ -98,13 +105,14 @@ export const isDataFileList = (value: unknown, kind: DataFileKind): boolean =>
 
 const isOptionValue = (value: unknown): value is DataFileOptionValue =>
   typeof value === 'string' ||
-  typeof value === 'number' ||
+  Number.isFinite(value) ||
   typeof value === 'boolean';
 
 /**
  * The option values that a value of a data file names for a categorical or
  * ordinal attribute: each item of a list, or the value itself. `undefined`
- * when one of them cannot be an option value (an object, a list in a list).
+ * when one of them cannot be an option value (an object, a list in a list, a
+ * number that is not finite).
  */
 const dataFileOptionItems = (
   value: unknown,

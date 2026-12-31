@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",
+    "@effect/tsgo": "catalog:",
     "@formatjs/intl-localematcher": "catalog:",
     "@posthog/cli": "catalog:",
     "@posthog/plugin-utils": "catalog:",

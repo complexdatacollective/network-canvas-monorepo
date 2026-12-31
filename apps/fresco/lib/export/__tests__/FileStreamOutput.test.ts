@@ -37,7 +37,7 @@ describe('makeFileStreamOutputLayer', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       yield* out.writeEntry(handle, {
         name: 'graph.graphml',
         data: asyncIterableOf([new Uint8Array([1, 2]), new Uint8Array([3])]),
@@ -57,5 +57,16 @@ describe('makeFileStreamOutputLayer', () => {
       { type: 'file-chunk', b64: Buffer.from([3]).toString('base64') },
       { type: 'file-close' },
     ]);
+  });
+
+  it('makes a new handle each time that an export begins', async () => {
+    const { writable } = new TransformStream<Uint8Array, Uint8Array>();
+    const [first, second] = await Effect.runPromise(
+      Effect.gen(function* () {
+        const { begin } = yield* Output;
+        return [yield* begin, yield* begin];
+      }).pipe(Effect.provide(makeFileStreamOutputLayer(writable.getWriter()))),
+    );
+    expect(first).not.toBe(second);
   });
 });

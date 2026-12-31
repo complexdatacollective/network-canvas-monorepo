@@ -463,18 +463,21 @@ export const APressBelowStaysInPlace: Story = {
     const { defaultView } = canvasElement.ownerDocument;
     if (defaultView === null) throw new Error('No window');
     const next = canvas.getByText(/^Your answers are private/);
-    next.scrollIntoView({ block: 'center' });
-    // The settings scroll smoothly into sight as they open.
     const settled = async () => {
       let top = Number.NaN;
-      await waitFor(() => {
+      let stillFrames = 0;
+      while (stillFrames < 10) {
+        await new Promise(defaultView.requestAnimationFrame);
         const now = next.getBoundingClientRect().top;
-        const still = now === top;
+        stillFrames = now === top ? stillFrames + 1 : 0;
         top = now;
-        expect(still).toBe(true);
-      });
+      }
       return top;
     };
+    // The settings scroll smoothly into sight as they open, and a step of that
+    // still under way would move the page after the text is centered.
+    await settled();
+    next.scrollIntoView({ block: 'center' });
     const before = await settled();
     await userEvent.click(next);
     await waitFor(() => expect(settingsIn(canvasElement)).toBeNull());

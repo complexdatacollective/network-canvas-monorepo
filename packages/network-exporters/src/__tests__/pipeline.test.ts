@@ -64,7 +64,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
 const recordingOutput = () => {
   const writes: string[] = [];
   const Layer_ = Layer.succeed(Output, {
-    begin: () => Effect.succeed({ id: 'h' }),
+    begin: Effect.succeed({ id: 'h' }),
     writeEntry: (_h, entry: OutputEntry) =>
       Effect.sync(() => {
         writes.push(entry.name);

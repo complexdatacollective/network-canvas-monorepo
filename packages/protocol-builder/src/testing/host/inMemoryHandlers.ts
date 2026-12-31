@@ -180,16 +180,13 @@ export function buildHandlers(
           const principal = yield* callerPrincipal;
           return Stream.callback<ProtocolEvent>((queue) =>
             Effect.gen(function* () {
-              const controller = new AbortController();
-              yield* Effect.addFinalizer(() =>
-                Effect.sync(() => controller.abort()),
-              );
+              const signal = yield* Effect.abortSignal;
               void (async () => {
                 try {
                   for await (const entry of store.watch(
                     principal,
                     input.since,
-                    controller.signal,
+                    signal,
                   )) {
                     Queue.offerUnsafe(queue, eventOf(entry));
                   }
