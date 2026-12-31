@@ -88,6 +88,11 @@ if (stage === undefined) throw new Error('No Information stage');
 const STAGE = sectionId({ kind: 'stage', stageId: stage.id });
 const stageDocument = documents[STAGE] ?? {};
 const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+const EMPTY_INTERVIEWS = [
+  {},
+  { dynamicAttributes: {} },
+  { dynamicAttributes: undefined },
+];
 const interviewDocument = {
   dynamicAttributes: {
     [testVariableId('total')]: {
@@ -153,7 +158,7 @@ describe('planSubmit', () => {
       documents: { ...documents, [INTERVIEW]: interviewDocument },
       access: LEASE,
     };
-    for (const document of [{}, { dynamicAttributes: {} }]) {
+    for (const document of EMPTY_INTERVIEWS) {
       expect(
         planned(planSubmit(held, { sectionId: INTERVIEW, document })).writes,
       ).toEqual([[INTERVIEW, undefined]]);
@@ -174,6 +179,33 @@ describe('planSubmit', () => {
         planSubmit(held, { sectionId: INTERVIEW, document: interviewDocument }),
       ).writes,
     ).toEqual([[INTERVIEW, interviewDocument]]);
+  });
+});
+
+describe('an empty section of the interview that comes with a stage', () => {
+  it.each(EMPTY_INTERVIEWS)('is left out when it is new: %o', (empty) => {
+    const codebook = [
+      { sectionId: INTERVIEW, document: Redacted.make(empty) },
+    ] as const;
+    expect(
+      planned(
+        planSubmit(context(), {
+          sectionId: STAGE,
+          document: stageDocument,
+          codebook,
+        }),
+      ).writes,
+    ).toEqual([[STAGE, stageDocument]]);
+    const { id: _id, ...document } = stageDocument;
+    const created = planned(
+      planCreate(context(), {
+        kind: 'stage',
+        document,
+        codebook,
+        nextId: () => testId('created'),
+      }),
+    );
+    expect(created.writes.map(([id]) => id)).not.toContain(INTERVIEW);
   });
 });
 
@@ -338,6 +370,23 @@ describe('planCreate', () => {
       ),
     ).toEqual({ status: 'exists', sectionId: INTERVIEW });
   });
+
+  it.each(EMPTY_INTERVIEWS)(
+    'refuses an empty section of the interview: %j',
+    (document) => {
+      expect(
+        planCreate(context(), {
+          kind: 'codebookInterview',
+          document,
+          nextId: () => testId('created'),
+        }),
+      ).toEqual({
+        status: 'invalidShape',
+        sectionId: INTERVIEW,
+        issues: [{ path: [], message: 'An empty section cannot be created.' }],
+      });
+    },
+  );
 
   const { id: _id, ...document } = stageDocument;
 

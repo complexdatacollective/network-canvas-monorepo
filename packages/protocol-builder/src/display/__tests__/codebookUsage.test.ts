@@ -619,6 +619,112 @@ describe('entityWithUsageOf()', () => {
   });
 });
 
+// A function that a filter compares can read what belongs to any type, so a
+// stage of one type can use another type that it does not name.
+describe('entityWithUsageOf() for a type that is not named', () => {
+  const PERSON = testTypeId('person');
+  const COLLEAGUE = testTypeId('colleague');
+  const KNOWS = testTypeId('knows');
+  const DEPARTMENT = testVariableId('department');
+  const DURATION = testVariableId('duration');
+  const READER = testId('reader');
+  const FUNCTION = testId('function');
+
+  const types = {
+    node: {
+      [PERSON]: nodeTypeFixture({ name: 'Person' }),
+      [COLLEAGUE]: {
+        ...nodeTypeFixture({
+          name: 'Colleague',
+          variables: { [DEPARTMENT]: { name: 'department', type: 'text' } },
+        }),
+        label: { en: `{${attributeName('node', DEPARTMENT)}}` },
+      },
+    },
+    edge: {
+      [KNOWS]: {
+        name: 'Knows',
+        color: 'edge-color-seq-1',
+        variables: { [DURATION]: { name: 'duration', type: 'number' } },
+        dynamicAttributes: {
+          [testId('years')]: {
+            name: 'years',
+            type: 'number',
+            value: { value: attributeName('edge', DURATION) },
+          },
+        },
+      },
+    },
+  };
+
+  it.each([
+    [
+      'node',
+      COLLEAGUE,
+      {
+        function: 'firstLetters',
+        from: { value: attributeName('node', DEPARTMENT) },
+        count: { number: 1 },
+      },
+    ],
+    [
+      'edge',
+      KNOWS,
+      {
+        function: 'add',
+        values: [{ value: attributeName('edge', DURATION) }, { number: 1 }],
+      },
+    ],
+  ])(
+    'names the stage whose filter compares a function of an attribute of the %s type',
+    (_entity, type, use) => {
+      const stage = {
+        id: READER,
+        type: 'Sociogram',
+        label: 'Reader',
+        subject: { entity: 'node', types: [PERSON] },
+        functions: { [FUNCTION]: use },
+        prompts: [],
+        filter: {
+          rules: [
+            {
+              type: 'function',
+              id: testId('rule'),
+              options: { function: FUNCTION, operator: 'EXACTLY', value: 3 },
+            },
+          ],
+        },
+      };
+      expect(
+        entityWithUsageOf(
+          protocolWith({ codebook: types, stages: [stage] }),
+          type,
+          enIntl,
+        ),
+      ).toMatchObject({
+        inUse: true,
+        usage: [{ id: READER, label: 'Reader' }],
+      });
+    },
+  );
+
+  it.each([
+    ['Label', COLLEAGUE],
+    ['dynamic attribute', KNOWS],
+  ])(
+    'says that a type is not used when only its own %s reads its attributes',
+    (_reader, type) => {
+      expect(
+        entityWithUsageOf(
+          protocolWith({ codebook: types, stages: [] }),
+          type,
+          enIntl,
+        ),
+      ).toEqual({ inUse: false, usage: [] });
+    },
+  );
+});
+
 describe('layoutsWithUsageOf()', () => {
   it('names the stages and the node types of each layout of the development protocol', () => {
     const protocol = CurrentProtocolSchema.parse(development);

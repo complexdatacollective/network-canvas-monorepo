@@ -22,10 +22,6 @@ import { resolveTimelineNavTarget } from '~/utils/timelineNavigation';
 import { timelineActions } from '../middleware/timeline';
 import { getProtocolOwnedHere } from './app';
 import assetManifest from './protocol/assetManifest';
-import codebook, { writeInterview } from './protocol/codebook';
-import { commitStage } from './protocol/commitStage';
-import stages from './protocol/stages';
-import { definitionAsStored } from './protocol/utils/helpers';
 
 // Types
 type ActiveProtocolState = CurrentProtocol | null;
@@ -40,21 +36,11 @@ const activeProtocolSlice = createSlice({
       // Replace the entire state with the new protocol
       return action.payload;
     },
-    updateProtocol: (
-      state,
-      action: PayloadAction<Partial<CurrentProtocol>>,
-    ) => {
-      if (!state) return state;
-      return {
-        ...state,
-        ...action.payload,
-      };
-    },
     updateLastModified: (state, action: PayloadAction<string>) => {
       if (!state) return state;
       return { ...state, lastModified: action.payload };
     },
-    /** What `applyProtocolOperation` answered for the protocol as it stands. */
+    /** The protocol as a change to it leaves it, whoever worked the change out. */
     protocolOperationApplied: (
       _state,
       action: PayloadAction<CurrentProtocol>,
@@ -70,64 +56,9 @@ const activeProtocolSlice = createSlice({
     builder.addDefaultCase((state, action: UnknownAction) => {
       if (!state) return state;
 
-      // A saved stage's shared words, in the stage's own step.
-      if (
-        commitStage.match(action) &&
-        action.payload.interfaceText !== undefined
-      ) {
-        state.interfaceText = action.payload.interfaceText;
-      }
-
-      // The codebook sections a saved stage's editor changed, in its step.
-      if (commitStage.match(action) && action.payload.codebook !== undefined) {
-        for (const section of action.payload.codebook) {
-          // Stored as a direct codebook write stores it: a type the codebook
-          // does not hold yet is created, not just updated.
-          if (section.entity === 'ego') {
-            state.codebook.ego = definitionAsStored('ego', section.definition);
-          } else if (section.entity === 'interview') {
-            writeInterview(state.codebook, section.definition);
-          } else if (section.entity === 'layout') {
-            state.codebook.layouts = {
-              ...state.codebook.layouts,
-              [section.layoutId]: section.definition,
-            };
-          } else if (section.entity === 'node') {
-            const types = state.codebook.node ?? {};
-            state.codebook.node = {
-              ...types,
-              [section.type]: definitionAsStored(
-                'node',
-                section.definition,
-                section.type in types ? undefined : Object.keys(types).length,
-                state.localization.locales,
-              ),
-            };
-          } else {
-            const types = state.codebook.edge ?? {};
-            state.codebook.edge = {
-              ...types,
-              [section.type]: definitionAsStored(
-                'edge',
-                section.definition,
-                section.type in types ? undefined : Object.keys(types).length,
-              ),
-            };
-          }
-        }
-      }
-
       // Apply sub-reducers to specific parts of the state.
       // Mutate the draft only when the sub-reducer produces a new reference.
       // Immer will automatically produce a new top-level reference from any mutations.
-      if (state.stages) {
-        const currentStages = current(state.stages);
-        const newStages = stages(currentStages, action);
-        if (newStages !== currentStages) {
-          state.stages = newStages as typeof state.stages;
-        }
-      }
-
       const shouldHandleAssetManifest =
         state.assetManifest !== undefined && state.assetManifest !== null
           ? true
@@ -146,14 +77,6 @@ const activeProtocolSlice = createSlice({
           state.assetManifest = newAssetManifest as typeof state.assetManifest;
         }
       }
-
-      if (state.codebook) {
-        const currentCodebook = current(state.codebook);
-        const newCodebook = codebook(currentCodebook, action);
-        if (newCodebook !== currentCodebook) {
-          state.codebook = newCodebook;
-        }
-      }
       return undefined;
     });
   },
@@ -170,7 +93,6 @@ export const protocolOperationApplied =
 
 export const actionCreators = {
   setActiveProtocol: activeProtocolSlice.actions.setActiveProtocol,
-  updateProtocol: activeProtocolSlice.actions.updateProtocol,
   updateLastModified: activeProtocolSlice.actions.updateLastModified,
   clearActiveProtocol: activeProtocolSlice.actions.clearActiveProtocol,
 };

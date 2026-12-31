@@ -24,7 +24,6 @@ import {
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
 import { timelineActions } from '~/ducks/middleware/timeline';
-import { actionCreators } from '~/ducks/modules/activeProtocol';
 import { getActiveProtocolId } from '~/ducks/modules/app';
 import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
 
@@ -32,6 +31,7 @@ import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
  * The slice's halves of the review engine's rules (the engine's own are in
  * `protocolReview/__tests__/reviewRules.test.ts`).
  */
+import { changeProtocol } from './changeProtocol';
 import {
   fixesChecked,
   makeReviewStore,
@@ -190,13 +190,11 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
     });
     expect(findingOf(store, 'add').status).toBe('fixed');
 
-    store.dispatch(
-      actionCreators.updateProtocol({
-        stages: protocolOf(store).stages.map((held, index) =>
-          index === 2 ? { ...held, label: 'My own title' } : held,
-        ),
-      }),
-    );
+    changeProtocol(store, {
+      stages: protocolOf(store).stages.map((held, index) =>
+        index === 2 ? { ...held, label: 'My own title' } : held,
+      ),
+    });
     expect(findingOf(store, 'add')).toMatchObject({
       status: 'fixed',
       canUndo: false,
@@ -218,22 +216,20 @@ describe('B: Undo restores exactly what applying the fix changed, or is refused'
     await sessionOf(store).decide('drop', 'fix');
     const person = protocolOf(store).codebook.node?.[PERSON];
     if (!person) throw new Error('fixture changed');
-    store.dispatch(
-      actionCreators.updateProtocol({
-        codebook: {
-          ...protocolOf(store).codebook,
-          node: {
-            [PERSON]: {
-              ...person,
-              variables: {
-                ...person.variables,
-                [FREQ]: { name: 'freq', type: 'text' },
-              },
+    changeProtocol(store, {
+      codebook: {
+        ...protocolOf(store).codebook,
+        node: {
+          [PERSON]: {
+            ...person,
+            variables: {
+              ...person.variables,
+              [FREQ]: { name: 'freq', type: 'text' },
             },
           },
         },
-      }),
-    );
+      },
+    });
     expect(findingOf(store, 'drop').canUndo).toBe(false);
     expect(await sessionOf(store).undoFix('drop')).toEqual({
       ok: false,
@@ -263,13 +259,11 @@ describe('C: an id-aware path reaches the member with that id, or nothing', () =
     expect(await sessionOf(store).decide('by-index', 'fix')).toMatchObject({
       ok: false,
     });
-    store.dispatch(
-      actionCreators.updateProtocol({
-        stages: protocolOf(store).stages.filter(
-          (stage) => stage.id !== WELCOME_STAGE_ID,
-        ),
-      }),
-    );
+    changeProtocol(store, {
+      stages: protocolOf(store).stages.filter(
+        (stage) => stage.id !== WELCOME_STAGE_ID,
+      ),
+    });
     await fixesChecked(store);
     expect(findingOf(store, 'welcome').availability).toBe('changed');
     expect(await sessionOf(store).decide('welcome', 'fix')).toEqual({
@@ -405,13 +399,11 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     return welcome?.label;
   };
   const setTitle = (target: ReviewStore, text: string) =>
-    target.dispatch(
-      actionCreators.updateProtocol({
-        stages: protocolOf(target).stages.map((stage, index) =>
-          index === 0 ? { ...stage, label: text } : stage,
-        ),
-      }),
-    );
+    changeProtocol(target, {
+      stages: protocolOf(target).stages.map((stage, index) =>
+        index === 0 ? { ...stage, label: text } : stage,
+      ),
+    });
 
   it('stays fixed while the researcher adjusts what the fix wrote', async () => {
     await reviewed(store, [TITLE]);
@@ -532,11 +524,9 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
     );
     expect(findingOf(store, 'drop').status).toBe('undecided');
     // The first option goes; the third is still there, at another index.
-    store.dispatch(
-      actionCreators.updateProtocol({
-        codebook: offering(options.slice(1)).codebook,
-      }),
-    );
+    changeProtocol(store, {
+      codebook: offering(options.slice(1)).codebook,
+    });
     expect(findingOf(store, 'drop')).toMatchObject({
       status: 'undecided',
       canFix: false,
@@ -601,13 +591,11 @@ describe('G: a problem reads as fixed only while its fix is made', () => {
         op('insert', `/stages/${WELCOME_STAGE_ID}`, names),
       ]),
     ]);
-    store.dispatch(
-      actionCreators.updateProtocol({
-        stages: protocolOf(store).stages.map((stage, index) =>
-          index === 1 ? { ...stage, label: 'Renamed since the review' } : stage,
-        ),
-      }),
-    );
+    changeProtocol(store, {
+      stages: protocolOf(store).stages.map((stage, index) =>
+        index === 1 ? { ...stage, label: 'Renamed since the review' } : stage,
+      ),
+    });
     await fixesChecked(store);
     expect(findingOf(store, 'move')).toMatchObject({
       status: 'undecided',

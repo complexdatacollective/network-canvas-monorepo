@@ -383,17 +383,14 @@ const createTimelineReducer = <T>(
           // enabled, and undoing it announced a change that had not happened.
           //
           // Reference equality alone only answers a reducer that MUTATES an
-          // immer draft. Plenty of protocol reducers REBUILD instead —
-          // `updateProtocol` returns `{ ...state, ...payload }`, every
-          // `codebook` writer returns a fresh codebook, `stages/deleteStage`
-          // filters the stage array, `deleteType`/`deleteVariable` `omit` from
-          // a copy —
-          // and a rebuild that reproduces the state it was given is a new
-          // object every time. Blurring the protocol-name field without typing
-          // is exactly that, and it invented an undo step and destroyed a
-          // pending redo. So fall back to a structural comparison: the state is
-          // JSON-shaped (it is `structuredClone`d into `past` and persisted as
-          // JSON), and equal content means there is nothing to undo.
+          // immer draft. `protocolOperationApplied` stores a protocol that was
+          // worked out elsewhere, and one with the content of the state it was
+          // given is a new object every time. Blurring the protocol-name field
+          // without typing is exactly that, and it invented an undo step and
+          // destroyed a pending redo. So fall back to a structural comparison:
+          // the state is JSON-shaped (it is `structuredClone`d into `past` and
+          // persisted as JSON), and equal content means there is nothing to
+          // undo.
           //
           // The cost is bounded and only paid when the reducer produced a new
           // reference: an action a slice ignores returns the base object
