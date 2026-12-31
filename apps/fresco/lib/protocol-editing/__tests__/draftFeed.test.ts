@@ -215,10 +215,16 @@ describe('createDraftFeed', () => {
     await feed.ready;
     expect(labels(feed)).toEqual(['settings', 'A']);
 
-    feed.connect();
-    feed.connect();
+    const leaveFirst = feed.connect();
+    const leaveSecond = feed.connect();
     await vi.advanceTimersByTimeAsync(6_100);
     expect(watch).toHaveBeenCalledTimes(4);
+    leaveFirst();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(watch).toHaveBeenCalledTimes(6);
+    leaveSecond();
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(watch).toHaveBeenCalledTimes(6);
   });
 
   it('removes what an answer after a gap no longer has', async () => {
