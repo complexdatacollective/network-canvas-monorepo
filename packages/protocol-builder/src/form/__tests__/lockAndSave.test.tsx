@@ -1188,13 +1188,8 @@ function gatedAcquire(): Readonly<{
     adapter: (host) =>
       host.adapterWith({
         AcquireLock: (input) =>
-          Effect.flatMap(host.handle.AcquireLock(input), (answer) =>
-            Effect.as(
-              Effect.promise(
-                () => new Promise<void>((open) => gates.push(open)),
-              ),
-              answer,
-            ),
+          Effect.tap(host.handle.AcquireLock(input), () =>
+            Effect.promise(() => new Promise<void>((open) => gates.push(open))),
           ),
       }),
     release: () => {

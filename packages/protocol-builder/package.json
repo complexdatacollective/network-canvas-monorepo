@@ -148,7 +148,7 @@
     "test:translations": "vitest run --project=unit src/locales/__tests__/catalogs.test.ts",
     "test:storybook": "vitest run --project=storybook",
     "test:watch": "vitest --project=unit",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",

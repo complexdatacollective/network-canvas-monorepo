@@ -713,6 +713,13 @@ const InferredColumnTypeSchema = Schema.Union([
   }),
 ]);
 
+/** A value of a data file that can name an option. */
+const DataFileOptionValueSchema = Schema.Union([
+  Schema.String,
+  Schema.Finite,
+  Schema.Boolean,
+]);
+
 /**
  * One column of a network data file: its heading, spelled exactly as the
  * interview reads it, the type inferred from its values, its first few
@@ -735,15 +742,9 @@ export const DataFileColumnSchema = Schema.Struct({
   storableTypes: Schema.Array(
     Schema.Literals(['number', 'scalar', 'boolean', 'datetime']),
   ),
-  optionValues: Schema.optionalKey(
-    Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
-  ),
+  optionValues: Schema.optionalKey(Schema.Array(DataFileOptionValueSchema)),
   optionGroups: Schema.optionalKey(
-    Schema.Array(
-      Schema.Array(
-        Schema.Union([Schema.String, Schema.Number, Schema.Boolean]),
-      ),
-    ),
+    Schema.Array(Schema.Array(DataFileOptionValueSchema)),
   ),
 });
 

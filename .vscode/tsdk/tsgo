@@ -1,0 +1,9 @@
+#!/bin/sh
+# VS Code's TypeScript 7 extension starts `<js/ts.tsdk.path>/tsgo --lsp --stdio`.
+# This starts Effect's build of the language server in its place. It starts the
+# binary itself, because the `effect-tsgo` command would put a Node process
+# between the editor and the server's stdin. `get-exe-path` looks for TypeScript
+# from the current folder, which the editor chooses, so it runs from the root.
+root=$(cd "$(dirname "$0")/../.." && pwd)
+exe=$(cd "$root" && node_modules/.bin/effect-tsgo get-exe-path) || exit 1
+exec "$exe" "$@"

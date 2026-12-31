@@ -126,6 +126,24 @@ describe('withCodebookTypes', () => {
     expect(typed('roster.json', { [LEVEL]: ['low', 'high'] })).toEqual({});
   });
 
+  it('gives an option whose value is a number too large to be finite', () => {
+    const [read] = withCodebookTypes(
+      'people.csv',
+      [node({ [LEVEL]: '1e999' })],
+      {
+        [LEVEL]: {
+          name: 'level',
+          type: 'ordinal',
+          options: [
+            { id: testId('low'), label: { en: 'Low' }, value: 'low' },
+            { id: testId('huge'), label: { en: 'Huge' }, value: '1e999' },
+          ],
+        },
+      },
+    );
+    expect(read?.[entityAttributesProperty]).toEqual({ [LEVEL]: '1e999' });
+  });
+
   it('leaves out a blank CSV cell, which is no answer', () => {
     expect(typed('roster.csv', { [NAME]: 'Ada', [AGE]: '' })).toEqual({
       [NAME]: 'Ada',

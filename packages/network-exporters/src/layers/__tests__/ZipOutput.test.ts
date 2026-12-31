@@ -41,7 +41,7 @@ describe('makeZipOutput', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       const entry: OutputEntry = { name: 'hello.txt', data: bytesOf('world') };
       yield* out.writeEntry(handle, entry);
       return yield* out.end(handle);
@@ -85,7 +85,7 @@ describe('makeZipOutput', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       yield* out.writeEntry(handle, { name: 'a.txt', data: bytesOf('alpha') });
       yield* out.writeEntry(handle, { name: 'b.txt', data: bytesOf('bravo') });
       return yield* out.end(handle);
@@ -105,13 +105,48 @@ describe('makeZipOutput', () => {
     expect(new TextDecoder().decode(bFile)).toBe('bravo');
   });
 
+  it('gives each run of begin an archive of its own', async () => {
+    const archives: Uint8Array[] = [];
+    const sink = (stream: AsyncIterable<Uint8Array>) =>
+      Effect.tryPromise({
+        try: async () => {
+          const chunks: Uint8Array[] = [];
+          for await (const chunk of stream) chunks.push(chunk);
+          archives.push(Buffer.concat(chunks));
+          return {};
+        },
+        catch: (cause) => new OutputError({ cause }),
+      });
+
+    // Both exports are open at once, and write a file of the same name.
+    const program = Effect.gen(function* () {
+      const out = yield* Output;
+      const first = yield* out.begin;
+      const second = yield* out.begin;
+      yield* out.writeEntry(first, { name: 'a.txt', data: bytesOf('first') });
+      yield* out.writeEntry(second, { name: 'a.txt', data: bytesOf('second') });
+      yield* out.end(first);
+      yield* out.end(second);
+    });
+    await Effect.runPromise(program.pipe(Effect.provide(makeZipOutput(sink))));
+
+    expect(
+      archives.map((bytes) =>
+        Object.entries(unzipSync(bytes)).map(([name, content]) => [
+          name,
+          new TextDecoder().decode(content),
+        ]),
+      ),
+    ).toEqual([[['a.txt', 'first']], [['a.txt', 'second']]]);
+  });
+
   it('propagates a sink failure as OutputError', async () => {
     const sink = () =>
       Effect.fail(new OutputError({ cause: new Error('sink rejected') }));
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       yield* out.writeEntry(handle, {
         name: 'hello.txt',
         data: bytesOf('world'),
@@ -157,7 +192,7 @@ describe('makeZipOutput', () => {
 
       const program = Effect.gen(function* () {
         const out = yield* Output;
-        const handle = yield* out.begin();
+        const handle = yield* out.begin;
         yield* out.writeEntry(handle, { name: first, data: bytesOf('first') });
         return yield* Effect.result(
           out.writeEntry(handle, { name: second, data: bytesOf('second') }),
@@ -201,7 +236,7 @@ describe('makeZipOutput', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       const writeExit = yield* Effect.result(
         out.writeEntry(handle, { name: 'boom.txt', data: throwingSource() }),
       );
@@ -242,7 +277,7 @@ describe('makeZipOutput', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       yield* out.writeEntry(handle, { name: 'a.txt', data: bytesOf('a') });
       // No end(): simulate the pipeline being interrupted mid-write.
       yield* out.abort?.(handle) ?? Effect.void;
@@ -288,7 +323,7 @@ describe('makeZipOutput', () => {
 
     const program = Effect.gen(function* () {
       const out = yield* Output;
-      const handle = yield* out.begin();
+      const handle = yield* out.begin;
       const writeFiber = yield* Effect.forkChild(
         Effect.result(
           out.writeEntry(handle, {
@@ -342,7 +377,7 @@ describe('makeZipOutput', () => {
 
       const program = Effect.gen(function* () {
         const out = yield* Output;
-        const issued = yield* out.begin();
+        const issued = yield* out.begin;
         const foreign = foreignFrom(issued);
 
         const writeError = yield* Effect.flip(

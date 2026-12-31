@@ -140,7 +140,7 @@ describe('the file names of an export of types whose names collide', () => {
   const collect = async () => {
     const files = new Map<string, string>();
     const output = Layer.succeed(Output, {
-      begin: () => Effect.succeed({ id: 'recording' }),
+      begin: Effect.succeed({ id: 'recording' }),
       writeEntry: (_handle, entry: OutputEntry) =>
         Effect.promise(async () => {
           // A duplicate name here would be a silently lost file.

@@ -78,7 +78,7 @@ Three injected services (`Context.Service`s) form the package's input/output bou
 | `ProtocolRepository`  | Host                              | `getProtocols(keys)` returns `Record<key, ProtocolExportInput>` for unique protocol keys |
 | `Output`              | Host (or shipped `makeZipOutput`) | Stateful `begin → writeEntry × N → end`; consumes `OutputEntry { name, data }` per entry |
 
-Sessions refer to protocols by key, so the pipeline fetches each unique protocol exactly once per run regardless of how many sessions share it. The `Output` service is stateful: `begin` produces an opaque handle, the pipeline writes one entry per successful generation result, and `end` returns a host-defined `OutputResult` that flows out via `ExportReturn.output`.
+Sessions refer to protocols by key, so the pipeline fetches each unique protocol exactly once per run regardless of how many sessions share it. The `Output` service is stateful: `begin` is an Effect that produces an opaque handle, the pipeline writes one entry per successful generation result, and `end` returns a host-defined `OutputResult` that flows out via `ExportReturn.output`.
 
 The host's only responsibilities are:
 
@@ -440,17 +440,16 @@ import { OutputError } from '@codaco/network-exporters/errors';
 import { Output } from '@codaco/network-exporters/services/Output';
 
 const OPFSFolderOutput = Layer.succeed(Output, {
-  begin: () =>
-    Effect.tryPromise({
-      try: async () => ({
-        dir: await navigator.storage
-          .getDirectory()
-          .then((root) =>
-            root.getDirectoryHandle(`export-${Date.now()}`, { create: true }),
-          ),
-      }),
-      catch: (cause) => new OutputError({ cause }),
+  begin: Effect.tryPromise({
+    try: async () => ({
+      dir: await navigator.storage
+        .getDirectory()
+        .then((root) =>
+          root.getDirectoryHandle(`export-${Date.now()}`, { create: true }),
+        ),
     }),
+    catch: (cause) => new OutputError({ cause }),
+  }),
   writeEntry: (handle, entry) =>
     Effect.tryPromise({
       try: async () => {
@@ -468,6 +467,8 @@ const OPFSFolderOutput = Layer.succeed(Output, {
 ```
 
 This implementation skips `makeZipOutput` entirely: each successful generation result is written as one OPFS file, and the returned `OutputResult` carries the directory handle back to the host. It compiles against the same `Output` Tag — no special-casing in the pipeline.
+
+`begin` is an Effect, not a function. The pipeline runs it once for each export, and one layer can serve several exports, so each run must create a new handle. Create the handle inside the Effect, for example with `Effect.sync` or `Effect.tryPromise`. A handle passed to `Effect.succeed` is created only once, and every export would share it.
 
 ### 4. Run the pipeline
 
@@ -549,7 +550,7 @@ const result = await Effect.scoped(
 | `fetching`   | `InterviewRepository.getForExport(ids)` resolves to `InterviewExportInput[]`                                                                                                                                             | `{ type: "stage", stage: "fetching" }`                                                                    |
 | `formatting` | Per-stage Effects: `getProtocols`, partition missing, build session variables, work out dynamic attributes, insert ego, group by protocol key, resequence ids. Per-session catches route bad sessions to `failedExports` | `{ type: "stage", stage: "formatting" }`                                                                  |
 | `generating` | Per-file fan-out (CSV generators + GraphML doc), bounded concurrency, each producing an `AsyncIterable<Uint8Array>`                                                                                                      | `{ type: "stage", stage: "generating" }` plus `{ type: "progress", stage: "generating", current, total }` |
-| `outputting` | `Output.begin()`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                                                 | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
+| `outputting` | `Output.begin`, then `Output.writeEntry(handle, entry)` per successful file, then `Output.end(handle)`                                                                                                                   | `{ type: "stage", stage: "outputting" }` plus `{ type: "progress", stage: "outputting", current, total }` |
 
 Four stages, four `stage` event values. `outputting` covers `begin`, every `writeEntry`, and `end`. The pipeline allocates no persistent state — there is no separate cleanup phase.
 
