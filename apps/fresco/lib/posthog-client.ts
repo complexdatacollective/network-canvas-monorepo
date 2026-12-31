@@ -303,6 +303,10 @@ export async function stopSessionRecording() {
  * is the point: a deployment with analytics off reports nothing.
  */
 function report(make: (posthog: PostHog) => void) {
+  // Looked up now, because a report from an interview can be queued here and
+  // sent after the tab has gone back to the dashboard.
+  isParticipantTab();
+
   // Nothing raised while this deployment says no is reported, queued, or kept
   // for a later change of mind.
   if (shutDown || analyticsEnabled === false) {
