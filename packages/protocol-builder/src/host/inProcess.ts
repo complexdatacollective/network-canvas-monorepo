@@ -1,4 +1,12 @@
-import { Context, Effect, Layer, ManagedRuntime, Scheduler } from 'effect';
+import {
+  Cause,
+  Context,
+  Effect,
+  Layer,
+  ManagedRuntime,
+  Option,
+  Scheduler,
+} from 'effect';
 import type * as Rpc from 'effect/rpc/Rpc';
 import * as RpcClient from 'effect/rpc/RpcClient';
 import type * as RpcGroup from 'effect/rpc/RpcGroup';
@@ -97,8 +105,12 @@ export function makeInProcessHost(
     >({
       runtime,
       client: InProcessHostClient,
-      onFailure: ({ tag, error, durationMs }) => {
-        if (!isRefusalOf(tag, error)) reportFailure?.(tag, error, durationMs);
+      onFailure: ({ tag, cause, durationMs }) => {
+        // A defect is no answer, even one that looks like a declared error.
+        const isRefusal = Option.exists(Cause.findErrorOption(cause), (error) =>
+          isRefusalOf(tag, error),
+        );
+        if (!isRefusal) reportFailure?.(tag, Cause.squash(cause), durationMs);
       },
     }),
     runtime,

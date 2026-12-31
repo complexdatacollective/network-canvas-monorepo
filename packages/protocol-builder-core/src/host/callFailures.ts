@@ -32,26 +32,10 @@ export function errorTypeOf(error: unknown): string {
 /** How long one procedure that fails in one way is not reported again. */
 const REPORT_INTERVAL_MS = 60_000;
 
-/**
- * Whether a kind of failure may be reported now. A server that makes a reporter
- * for each request shares one limit between them.
- */
-export function createReportLimit() {
-  const reportedAt = new Map<string, number>();
-  return (kind: string): boolean => {
-    const now = Date.now();
-    const last = reportedAt.get(kind);
-    if (last !== undefined && now - last < REPORT_INTERVAL_MS) return false;
-    reportedAt.set(kind, now);
-    return true;
-  };
-}
-
 type CallFailureOptions = Readonly<{
   capture: (event: typeof CALL_FAILED_EVENT, failure: CallFailure) => void;
   /** Whether an error is part of normal use, such as a lost connection. */
   isExpected?: (error: unknown) => boolean;
-  mayReport?: ReturnType<typeof createReportLimit>;
 }>;
 
 /**
@@ -62,9 +46,9 @@ type CallFailureOptions = Readonly<{
 export function createCallFailureReporter({
   capture,
   isExpected = () => false,
-  mayReport = createReportLimit(),
 }: CallFailureOptions): ReportCallFailure {
   const seen = new WeakSet<object>();
+  const reportedAt = new Map<string, number>();
   return (procedure, error, durationMs) => {
     if (typeof error === 'object' && error !== null) {
       if (seen.has(error)) return;
@@ -72,7 +56,11 @@ export function createCallFailureReporter({
     }
     if (isExpected(error)) return;
     const errorType = errorTypeOf(error);
-    if (!mayReport(`${procedure} ${errorType}`)) return;
+    const kind = `${procedure} ${errorType}`;
+    const now = Date.now();
+    const last = reportedAt.get(kind);
+    if (last !== undefined && now - last < REPORT_INTERVAL_MS) return;
+    reportedAt.set(kind, now);
     capture(CALL_FAILED_EVENT, {
       procedure,
       error_type: errorType,

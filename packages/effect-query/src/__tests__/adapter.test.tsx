@@ -8,10 +8,12 @@ import {
 } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import {
+  Cause,
   Context,
   Effect,
   Layer,
   ManagedRuntime,
+  Option,
   Predicate,
   Schema,
   Stream,
@@ -160,6 +162,13 @@ describe('makeRpcAdapter', () => {
   let onFailure: ReturnType<typeof makeOnFailure>;
   let wrapper: ReturnType<typeof wrapperFor>;
 
+  /** The error that the contract declares, for each failure that has one. */
+  const declaredFailures = () =>
+    onFailure.mock.calls.map(([{ tag, cause }]) => [
+      tag,
+      Option.getOrUndefined(Cause.findErrorOption(cause)),
+    ]);
+
   beforeEach(() => {
     getUserCalls = 0;
     getUserDefect = undefined;
@@ -195,11 +204,7 @@ describe('makeRpcAdapter', () => {
     expect(result.current.error).toBeInstanceOf(UserNotFound);
     expect(result.current.error?._tag).toBe('UserNotFound');
     expect(onFailure).toHaveBeenCalledTimes(1);
-    expect(onFailure).toHaveBeenCalledWith({
-      tag: 'GetUser',
-      error: result.current.error,
-      durationMs: expect.any(Number),
-    });
+    expect(declaredFailures()).toEqual([['GetUser', result.current.error]]);
   });
 
   it('reports a defect to onFailure as the handler threw it', async () => {
@@ -207,8 +212,11 @@ describe('makeRpcAdapter', () => {
     getUserDefect = defect;
     await expect(adapter.rpcCall('GetUser', { id: 'a' })).rejects.toThrow();
     expect(onFailure).toHaveBeenCalledTimes(1);
-    expect(onFailure.mock.calls[0]?.[0].tag).toBe('GetUser');
-    expect(onFailure.mock.calls[0]?.[0].error).toBe(defect);
+    expect(declaredFailures()).toEqual([['GetUser', undefined]]);
+    expect(onFailure.mock.calls[0]?.[0].durationMs).toEqual(expect.any(Number));
+    expect(
+      onFailure.mock.calls.map(([{ cause }]) => Cause.squash(cause)),
+    ).toEqual([defect]);
   });
 
   it('invalidates every payload of a tag from the tag-only key prefix', async () => {
@@ -344,11 +352,7 @@ describe('makeRpcAdapter', () => {
     expect(chunks).toEqual([1, 2]);
     expect(result.current.error).toBeInstanceOf(StreamBroke);
     expect(onFailure).toHaveBeenCalledTimes(1);
-    expect(onFailure).toHaveBeenCalledWith({
-      tag: 'Broken',
-      error: result.current.error,
-      durationMs: expect.any(Number),
-    });
+    expect(declaredFailures()).toEqual([['Broken', result.current.error]]);
   });
 
   it('runs a stream outside React and resolves once it ends', async () => {
@@ -375,11 +379,7 @@ describe('makeRpcAdapter', () => {
 
     expect(chunks).toEqual([1, 2]);
     expect(rejection).toBeInstanceOf(StreamBroke);
-    expect(onFailure).toHaveBeenCalledWith({
-      tag: 'Broken',
-      error: rejection,
-      durationMs: expect.any(Number),
-    });
+    expect(declaredFailures()).toEqual([['Broken', rejection]]);
   });
 
   it('interrupts the server stream when the signal aborts, and rejects as an abort', async () => {
