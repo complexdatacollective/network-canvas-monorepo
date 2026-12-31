@@ -323,7 +323,7 @@ export const useProtocolImport = ({
       const jobAlreadyExists = activeJobs.current.has(file.name);
 
       if (jobAlreadyExists) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- nothing on the page says that the file was skipped
         console.warn(`Skipping duplicate job: ${file.name}`);
         return;
       }
@@ -340,7 +340,7 @@ export const useProtocolImport = ({
       jobQueue.current
         .push({ file, toastId, target, requestIdFor })
         .catch((error) => {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- nothing on the page reports a failure of the queue itself
           console.log('jobQueue error', error);
         });
     },

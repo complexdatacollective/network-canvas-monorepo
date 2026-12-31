@@ -234,7 +234,6 @@ export const withDefaultNodeLabel = <D extends object>(
   Readonly<{ label: LocalizedString }> &
   DefaultNodeLabelDefinitions => {
   const { label, conditions, functions } = defaultNodeLabel(wording);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a node type being created has its own conditions and functions, where it has any, as `Conditions` and `Functions`.
   const own = definition as Readonly<{
     conditions?: Conditions;
     functions?: Functions;

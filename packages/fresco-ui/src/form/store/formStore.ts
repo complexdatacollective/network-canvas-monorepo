@@ -384,7 +384,6 @@ const discardFieldErrors = (
   fields: Map<string, FieldState>,
 ): void => {
   if (Object.hasOwn(state.errors.fieldErrors, fieldName)) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { [fieldName]: _removed, ...remainingFieldErrors } =
       state.errors.fieldErrors;
     state.errors = {
@@ -684,7 +683,7 @@ const readDocumentAt = (
   document: Record<string, unknown>,
   path: ObjectPath,
 ): FieldValue =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every node of a document of `FieldValue`s is a `FieldValue`
   readObjectPath(document, path) as FieldValue;
 
 export const createFormStore = (
@@ -1278,7 +1277,6 @@ export const createFormStore = (
 
             // Clean up any errors for this field
             if (Object.hasOwn(state.errors.fieldErrors, fieldName)) {
-              // eslint-disable-next-line @typescript-eslint/no-unused-vars
               const { [fieldName]: _removed, ...remainingFieldErrors } =
                 state.errors.fieldErrors;
               state.errors = {
@@ -1801,7 +1799,6 @@ export const createFormStore = (
               });
               if (currentField) {
                 // Remove errors for this field when validation succeeds
-                // eslint-disable-next-line @typescript-eslint/no-unused-vars
                 const { [fieldName]: _removed, ...remainingFieldErrors } =
                   form.errors.fieldErrors;
                 form.errors = {
@@ -2042,7 +2039,7 @@ export const createFormStore = (
         const state = get();
 
         if (!state.submitHandler) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- tells the developer why nothing was submitted
           console.warn('No submit handler registered');
           return;
         }
@@ -2115,7 +2112,6 @@ export const createFormStore = (
           syncPublicFields(state.fields, fieldRecords);
 
           // Remove errors for this field from the unified error store
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const { [fieldName]: _removed, ...remainingFieldErrors } =
             state.errors.fieldErrors;
 

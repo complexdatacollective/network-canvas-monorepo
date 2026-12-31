@@ -39,7 +39,6 @@ const SectionEntry = ({ section }: Readonly<{ section: CodebookSection }>) => {
       <span className="shrink-0 text-current/70 tabular-nums">
         {intl.formatNumber(sectionRows(section).length)}
         <span className="sr-only" lang="en">
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
           {section.kind === 'layouts' ? ' layouts' : ' attributes'}
         </span>
       </span>

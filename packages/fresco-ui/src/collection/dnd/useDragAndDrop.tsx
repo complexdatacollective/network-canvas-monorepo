@@ -50,6 +50,7 @@ export function useDragAndDrop(options: DragAndDropOptions): {
   // same capabilities. Updated while rendering, before the collection's
   // items render with them.
   const optionsRef = useRef(options);
+  // oxlint-disable-next-line react/refs -- the hooks below must read this render's options, and they stay the same functions only by reading them from a ref
   optionsRef.current = options;
 
   // Hooks are only handed to the collection for what it can do, so a change
@@ -65,7 +66,7 @@ export function useDragAndDrop(options: DragAndDropOptions): {
           collectionId: string,
         ): DroppableCollectionResult => {
           const drop = optionsRef.current.drop;
-          // eslint-disable-next-line react-hooks/rules-of-hooks
+          // oxlint-disable-next-line react/hooks -- the enclosing function is itself a hook, which Collection calls as it renders
           const { dropProps, isOver, willAccept, isDragging } = useDropTarget({
             id: `${collectionId}-container`,
             accepts: drop?.accepts ?? [],
@@ -84,8 +85,11 @@ export function useDragAndDrop(options: DragAndDropOptions): {
 
       ...(isDraggable && {
         useDraggableItemProps: (key: Key) => {
+          // oxlint-disable-next-line react/hooks -- the enclosing function is itself a hook, which CollectionItem calls as it renders
           const selectionManager = useOptionalSelectionManager();
+          // oxlint-disable-next-line react/hooks -- as above
           const collectionStore = useCollectionStoreApi();
+          // oxlint-disable-next-line react/hooks -- as above
           const collectionId = useCollectionId() ?? 'collection';
           const drag = optionsRef.current.drag;
 
@@ -121,6 +125,7 @@ export function useDragAndDrop(options: DragAndDropOptions): {
             ? drag.getItem(key)
             : undefined;
 
+          // oxlint-disable-next-line react/hooks -- as above
           const { dragProps } = useDragSource({
             id: itemSourceId(collectionId, key),
             payload: () => {

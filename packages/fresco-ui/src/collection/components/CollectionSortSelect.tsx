@@ -112,7 +112,7 @@ export function CollectionSortSelect({
   );
 
   if (!sortManager) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- tells the developer why nothing is shown
     console.warn(
       'CollectionSortSelect must be used within a Collection component',
     );

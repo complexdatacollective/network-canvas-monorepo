@@ -650,9 +650,8 @@ const CONTROL: Readonly<Record<ControlName, Control>> = {
   bold: {
     shown: () => enabled('Bold'),
     can: (editor) => canRun(editor, 'toggleBold', (can) => can.toggleBold()),
-    run: ({ target }) => {
+    run: () => {
       fireEvent.click(toolbarButton('Bold'));
-      void target;
     },
     key: {
       key: 'b',

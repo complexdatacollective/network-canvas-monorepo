@@ -111,7 +111,7 @@ export function CollectionFilterInput({
   }, [filterManager]);
 
   if (!filterManager) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- tells the developer why nothing is shown
     console.warn(
       'CollectionFilterInput requires filterKeys to be configured on the Collection',
     );

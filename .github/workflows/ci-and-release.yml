@@ -927,6 +927,21 @@ jobs:
             exit 1
           fi
           node scripts/release/check-npm-version-collisions.mjs --base "$BASE_SHA"
+      - name: Check that no more lint violations are recorded than at the base
+        id: lint_baseline
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            echo "the lint baseline check is only required for pull requests"
+            exit 0
+          fi
+          if [[ -z "$BASE_SHA" ]]; then
+            echo "::error::Pull request base SHA is unavailable"
+            exit 1
+          fi
+          node scripts/lint-baseline.mjs --check --base "$BASE_SHA"
       - name: Test repository scripts
         id: scripts
         continue-on-error: true
@@ -962,7 +977,10 @@ jobs:
       - name: Check that the built packages work for a consumer
         id: built_packages
         continue-on-error: true
-        run: node scripts/release/check-built-packages.mjs
+        # The release job runs both again before it publishes.
+        run: |
+          node scripts/release/verify-publish-exports.mjs
+          node scripts/release/check-built-packages.mjs
       # The build step above skips the Storybooks, because a source-first
       # package has no `build` script, and Chromatic builds three of them only
       # when someone requests a release review. So without this step nothing
@@ -996,6 +1014,7 @@ jobs:
           DIALOG_EXITS_OUTCOME: ${{ steps.dialog-exits.outcome }}
           REDUCED_MOTION_OUTCOME: ${{ steps.reduced-motion.outcome }}
           NPM_VERSIONS_OUTCOME: ${{ steps.npm_versions.outcome }}
+          LINT_BASELINE_OUTCOME: ${{ steps.lint_baseline.outcome }}
           SCRIPTS_OUTCOME: ${{ steps.scripts.outcome }}
           INVARIANTS_OUTCOME: ${{ steps.invariants.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
@@ -1013,6 +1032,7 @@ jobs:
             "dialog-exits=$DIALOG_EXITS_OUTCOME" \
             "reduced-motion=$REDUCED_MOTION_OUTCOME" \
             "npm-versions=$NPM_VERSIONS_OUTCOME" \
+            "lint-baseline=$LINT_BASELINE_OUTCOME" \
             "scripts=$SCRIPTS_OUTCOME" \
             "invariants=$INVARIANTS_OUTCOME" \
             "build=$BUILD_OUTCOME" \

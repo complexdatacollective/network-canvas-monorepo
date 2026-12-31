@@ -428,7 +428,6 @@ function WalkthroughCard({
                   </div>
                   <StepSegments index={index} total={total} />
                   <span className="sr-only" lang="en">
-                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
                     {`Step ${index + 1} of ${total}`}
                   </span>
                   <div className="flex justify-end">

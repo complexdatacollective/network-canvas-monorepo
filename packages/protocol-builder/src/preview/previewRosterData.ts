@@ -43,7 +43,7 @@ export function makeRosterAssetResolver(
         cleanup: () => URL.revokeObjectURL(url),
       };
     } catch (error) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the preview continues without the file, so the cause is logged
       console.error(
         `Could not resolve roster asset "${assetId}" for preview`,
         error,
@@ -72,7 +72,7 @@ export async function collectPreviewRosterData(
       resolveAsset: makeRosterAssetResolver(protocol, readBlob),
     });
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the preview continues without the rosters, so the cause is logged
     console.error('Could not collect roster data for preview', error);
     return {};
   }

@@ -11,6 +11,7 @@
   },
   "rules": {
     "no-console": "off",
+    "node/no-process-env": "off",
     // The classic apps have no AnimationProvider to defer to.
     "no-restricted-imports": "off",
     "no-extend-native": "off",
@@ -28,6 +29,17 @@
     "unicorn/no-array-fill-with-reference-type": "off",
     "unicorn/no-thenable": "off",
     "unicorn/prefer-add-event-listener": "off",
+
+    "codaco/no-hookless-use-function": "off",
+    "codaco/no-low-value-comments": "off",
+    "codaco/no-manual-memo": "off",
+    "codaco/no-own-module-mocks": "off",
+    "codaco/no-polling-loop-in-tests": "off",
+    "codaco/no-real-time-wait-in-tests": "off",
+    "codaco/no-unbounded-retry": "off",
+    "codaco/no-unreasoned-state-sync": "off",
+    "codaco/require-error-cause": "off",
+    "codaco/require-suppression-reason": "off",
 
     "typescript/await-thenable": "off",
     "typescript/consistent-return": "off",

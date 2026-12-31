@@ -191,7 +191,6 @@ function NameGeneratorPromptEditor({
 
     if (!result.success) {
       // Log schema validation errors to console for debugging
-      // eslint-disable-next-line no-console
       console.error(
         'Schema validation failed:',
         z.prettifyError(result.error),
@@ -475,7 +474,6 @@ export const NameGeneratorPrompts: Story = {
 
           if (!result.success) {
             // Log schema validation errors to console for debugging
-            // eslint-disable-next-line no-console
             console.error(
               'Schema validation failed:',
               z.prettifyError(result.error),

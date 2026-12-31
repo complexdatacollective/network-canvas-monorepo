@@ -28,7 +28,7 @@ export async function ensureAssetHashes(assets: Asset[]): Promise<Asset[]> {
         })),
         Effect.catch((error) =>
           Effect.sync(() => {
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- the file stays without a hash, so the cause is logged
             console.error('Could not read a resource file:', error);
             return null;
           }),

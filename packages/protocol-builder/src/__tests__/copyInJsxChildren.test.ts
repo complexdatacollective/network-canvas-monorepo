@@ -141,13 +141,12 @@ const isSentence = (text: string): boolean => {
 };
 
 /**
- * Runs that look like a sentence and are not copy.
- *
- * Empty: an entry is a claim somebody has to defend, and an empty list says
- * this package has none to make. Anything added here names the exact text, so
- * it cannot silently widen to cover a sentence written next to it.
+ * Sentences that only a screen reader reads: they stay in English, marked
+ * `lang="en"`. Each names its exact text, so no sentence beside it is covered.
  */
-const NOT_COPY: readonly string[] = [];
+const NOT_COPY: readonly string[] = [
+  'Checking whether this fix can be made for you…',
+];
 
 type Finding = Readonly<{ line: number; text: string }>;
 

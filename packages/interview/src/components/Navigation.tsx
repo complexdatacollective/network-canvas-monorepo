@@ -307,7 +307,6 @@ const Navigation = ({
   });
 
   const stageGroup = stageSegments.length > 0 && (
-    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
     <ToolbarGroup key="stage" aria-label="Screen controls">
       {stageSegments}
     </ToolbarGroup>
@@ -331,7 +330,6 @@ const Navigation = ({
       icon={<List />}
       aria-haspopup="dialog"
       aria-expanded={menuOpen}
-      // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
       aria-label="Go to another screen"
       tooltip={false}
     />
@@ -386,7 +384,6 @@ const Navigation = ({
                   variant="text"
                   onClick={() => void handleExit()}
                   icon={<LogOut />}
-                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
                   aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
                   lang="en"
                   data-testid="exit-button"
@@ -407,7 +404,6 @@ const Navigation = ({
       </div>
       <StageChromeBottomRow
         ref={bottomRowRef}
-        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview navigation"
         initial={shouldReduceMotion ? false : { opacity: 0, y: '100%' }}
         animate={{ opacity: 1, y: 0 }}
@@ -416,7 +412,6 @@ const Navigation = ({
         <div ref={clusterRef} className="min-w-0">
           <ClusterDynamicValues>
             <SegmentedToolbar
-              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
               aria-label="Interview controls"
               size={hasClusterAction ? 'xl' : 'lg'}
               // When the toolbar is too long for the screen, Next stays in view.
@@ -433,7 +428,6 @@ const Navigation = ({
               {hasClusterAction && <ToolbarSeparator key="action-separator" />}
               {stageGroup}
               {stageGroup && <ToolbarSeparator key="separator" />}
-              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
               <ToolbarGroup key="steps" aria-label="Move through the interview">
                 {backButton}
                 {stagesButton}

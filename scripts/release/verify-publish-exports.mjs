@@ -24,8 +24,10 @@
 //   (b) every referenced file is present in the tarball,
 //   (c) no referenced declaration file is empty (vite-plugin-dts writes
 //       `export {}` for an entry whose types it cannot emit, and still exits
-//       successfully), and
-//   (d) no publishConfig override (exports/main/module/types) survives in the
+//       successfully),
+//   (d) @codaco/fresco-ui and @codaco/interview were built with the React
+//       Compiler, and none of its output can reach a server component, and
+//   (e) no publishConfig override (exports/main/module/types) survives in the
 //       packed manifest (pnpm strips applied fields; a residual means the swap
 //       silently did not apply).
 import { spawnSync } from 'node:child_process';
@@ -39,11 +41,18 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const packagesDir = join(repoRoot, 'packages');
 const SWAP_FIELDS = ['exports', 'main', 'module', 'types'];
+
+// The packages that must be published compiled: nothing compiles them later,
+// because Next.js skips node_modules.
+const COMPILED_PACKAGES = new Set(['@codaco/fresco-ui', '@codaco/interview']);
+const COMPILER_RUNTIME_IMPORT =
+  /^import\s[^;]*?\sfrom\s*["']react\/compiler-runtime["']/m;
+const USE_CLIENT = /^\s*(["'])use client\1/;
 
 function hasSwapFields(publishConfig) {
   return (
@@ -88,6 +97,26 @@ function listTarballFiles(root) {
   };
   walk(root);
   return files;
+}
+
+// `modules` lists the published JavaScript as [path, code] pairs.
+export function compiledOutputProblems(modules) {
+  const compiled = modules.filter(([, code]) =>
+    COMPILER_RUNTIME_IMPORT.test(code),
+  );
+  if (compiled.length === 0) {
+    return [
+      'no packed module imports react/compiler-runtime: the build did not run the React Compiler',
+    ];
+  }
+  // That runtime reads React's client internals, so it throws in a server
+  // component, and only 'use client' keeps a module out of one.
+  return compiled
+    .filter(([, code]) => !USE_CLIENT.test(code))
+    .map(
+      ([path]) =>
+        `packed module is compiled but does not declare 'use client', so a server component that renders it fails: ${path}`,
+    );
 }
 
 function verifyPackage(pkgDir) {
@@ -154,6 +183,13 @@ function verifyPackage(pkgDir) {
       ) {
         failures.push(`packed declaration file declares nothing: ${ref}`);
       }
+    }
+
+    if (COMPILED_PACKAGES.has(packed.name)) {
+      const modules = [...tarballFiles]
+        .filter((path) => path.endsWith('.js'))
+        .map((path) => [path, readFileSync(join(packageRoot, path), 'utf8')]);
+      failures.push(...compiledOutputProblems(modules));
     }
 
     const residual = SWAP_FIELDS.filter(
@@ -227,4 +263,9 @@ function main() {
   console.log(`\nVerified ${results.length} publishable package tarball(s).`);
 }
 
-main();
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  main();
+}

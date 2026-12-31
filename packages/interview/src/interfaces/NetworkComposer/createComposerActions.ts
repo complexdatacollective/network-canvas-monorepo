@@ -45,7 +45,7 @@ export type ComposerNodeKind = Readonly<{
   useEncryption: boolean;
 }>;
 
-type UseComposerActionsArgs = {
+type CreateComposerActionsArgs = {
   /** The node types of the stage's node entries. */
   nodeTypes: readonly string[];
   layoutId: string;
@@ -184,14 +184,14 @@ function normalizeGroupValues(raw: unknown): string[] {
     .map(String);
 }
 
-export function useComposerActions({
+export function createComposerActions({
   nodeTypes,
   layoutId,
   automaticLayoutDefault,
   currentStep,
   undoStore,
   dispatch,
-}: UseComposerActionsArgs): ComposerActions {
+}: CreateComposerActionsArgs): ComposerActions {
   function readNode(id: string): NcNode | undefined {
     return dispatch((_, getState) =>
       getState().session.network.nodes.find(

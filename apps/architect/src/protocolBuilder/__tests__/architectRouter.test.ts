@@ -236,12 +236,9 @@ async function waitFor(
   condition: () => boolean,
   description: string,
 ): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (!condition()) {
-    if (Date.now() > deadline)
-      throw new Error(`timed out waiting: ${description}`);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  await vi.waitFor(() => {
+    if (!condition()) throw new Error(`timed out waiting: ${description}`);
+  }, 5_000);
 }
 
 type Seen = Readonly<{ event: ProtocolEvent; cursor: string | undefined }>;
@@ -3185,7 +3182,7 @@ describe("Architect's in-process protocol-builder host", () => {
     it('fails the stream when the protocol watch it reads from fails', async () => {
       const watch = vi
         .spyOn(ProtocolRevisions.prototype, 'watch')
-        // oxlint-disable-next-line require-yield
+        // oxlint-disable-next-line require-yield -- it throws before it could yield
         .mockImplementation(async function* () {
           throw new Error('the watch failed');
         });

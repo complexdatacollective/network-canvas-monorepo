@@ -109,7 +109,7 @@ describe('the templates', () => {
         />
       </ShowInFresco>,
     );
-  const useButton = () =>
+  const getUseButton = () =>
     screen.getByRole('button', { name: 'Use this template' });
 
   it('do not include the sample protocol', async () => {
@@ -127,8 +127,8 @@ describe('the templates', () => {
       fireEvent.click(button);
       const name = screen.getByRole('heading', { level: 2 }).textContent;
       expect(button).toHaveTextContent(name);
-      if (useButton().hasAttribute('aria-disabled')) {
-        expect(useButton()).toHaveAccessibleDescription(REASON);
+      if (getUseButton().hasAttribute('aria-disabled')) {
+        expect(getUseButton()).toHaveAccessibleDescription(REASON);
         unavailable.push(name);
       }
     }
@@ -145,7 +145,7 @@ describe('the templates', () => {
     expect(article.getByText('People who support you')).toBeVisible();
     expect(article.getByText('This stage has skip logic')).toBeVisible();
 
-    await createFrom(useButton());
+    await createFrom(getUseButton());
     expect(createProtocolFromTemplate).toHaveBeenCalledExactlyOnceWith({
       templateId: 'transnational-networks',
       name: 'Transnational Networks',

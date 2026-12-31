@@ -157,7 +157,6 @@ function LoadingDemo() {
       description: 'Fetching interview data...',
       timeout: 0,
       onCancel: () => {
-        // eslint-disable-next-line no-console
         console.log('Export cancelled');
       },
     });
@@ -275,7 +274,7 @@ function LongDescriptionDemo() {
       variant: 'destructive',
       timeout: 0,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- runs once; `useToast()` returns a new object on every render
   }, []);
 
   return null;
@@ -360,7 +359,7 @@ function SingleToastDemo({ options }: { options: ToastOptions }) {
     if (shown.current) return;
     shown.current = true;
     toast.add({ timeout: 0, ...options });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- runs once; `useToast()` returns a new object on every render
   }, []);
 
   return null;
@@ -524,7 +523,7 @@ function TallPersistentStackDemo() {
         timeout: 0,
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- runs once; `useToast()` returns a new object on every render
   }, []);
 
   return (

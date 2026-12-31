@@ -1,4 +1,4 @@
-/* eslint-disable no-process-env */
+/* oxlint-disable node/no-process-env -- this also reads variables that the hosting platform sets, which `~/env.js` does not declare */
 export function getBaseUrl() {
   if (typeof window !== 'undefined')
     // browser should use relative path

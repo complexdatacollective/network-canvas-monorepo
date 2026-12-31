@@ -95,6 +95,7 @@ export default function MapPreviewDialog({
 
   useEffect(() => {
     if (tokenAssetId === undefined || tokenAssetId === '') {
+      // oxlint-disable-next-line react/set-state-in-effect -- the old key goes with `clear`, which retires the call in flight and cannot run during a render
       setAccessToken(undefined);
       setKeyUnreadable(false);
       clear();
@@ -156,6 +157,7 @@ export default function MapPreviewDialog({
     } catch {
       map?.remove();
       map = null;
+      // oxlint-disable-next-line react/set-state-in-effect -- only building the map here shows that it cannot be built
       if (!disposed) setStatus('error');
     }
 
@@ -166,7 +168,7 @@ export default function MapPreviewDialog({
     // The view the map OPENS on is seeded once per map. Re-reading it as the
     // map moves would rebuild the map under the researcher's hand on every
     // pan.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [accessToken, chosenStyle, container]);
 
   const missingKey = tokenAssetId === undefined || tokenAssetId === '';

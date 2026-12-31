@@ -228,11 +228,10 @@ describe('createDebouncedSyncHandler', () => {
     // would read as quiet and the next answer would go straight out — and since
     // an unloading write may never settle, nothing would re-arm the window
     // either. Each hide would buy a free write, without bound.
-    const write = vi.fn(
-      (_id: string, _s: unknown, o: { unloading: boolean }) =>
-        o.unloading
-          ? new Promise<void>(() => undefined)
-          : new Promise<void>((resolve) => setTimeout(resolve, 200)),
+    const write = vi.fn((_id: string, _s: unknown, o: { unloading: boolean }) =>
+      o.unloading
+        ? new Promise<void>(() => undefined)
+        : new Promise<void>((resolve) => setTimeout(resolve, 200)),
     );
     const handler = createDebouncedSyncHandler(
       write as unknown as Parameters<typeof createDebouncedSyncHandler>[0],

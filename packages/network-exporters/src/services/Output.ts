@@ -6,7 +6,9 @@ import type { OutputEntry, OutputHandle, OutputResult } from '../output';
 export class Output extends Context.Service<
   Output,
   {
-    readonly begin: () => Effect.Effect<OutputHandle, OutputError>;
+    // Run once for each export, so it must make a new handle on each run: one
+    // layer can serve several exports at the same time.
+    readonly begin: Effect.Effect<OutputHandle, OutputError>;
     readonly writeEntry: (
       handle: OutputHandle,
       entry: OutputEntry,

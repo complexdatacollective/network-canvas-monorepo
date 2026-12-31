@@ -272,7 +272,7 @@ export async function collectRosterExternalData({
           codebook,
           resolveAsset,
         ).catch((error: unknown): SourceOutcome => {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the source is skipped, so the cause is logged
           console.error(`Could not read roster asset "${assetId}"`, error);
           return { resolved: false };
         });

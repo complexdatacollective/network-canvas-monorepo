@@ -67,7 +67,6 @@ describe('attributeChoices', () => {
       [FUTURE]: { name: 'future', type: 'hologram' },
     };
     const choices = attributeChoices(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a protocol written for a later schema, which the codebook type cannot describe
       variables as unknown as Variables,
       () => true,
       () => 'unused',

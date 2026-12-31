@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- `console.debug` traces the steps of the simulation */
 // Shared force-layout worker for the canvas auto-layout engine.
 //
 // Narrative, Sociogram, and Network Composer use one canonical force profile.

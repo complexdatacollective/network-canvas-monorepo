@@ -771,7 +771,7 @@ export function createReviewSession(
       }
       if (question === null) continue;
       const { kind, operations } = question;
-      // oxlint-disable-next-line no-await-in-loop -- one validation at a time keeps the editor responsive
+      // One validation at a time keeps the editor responsive.
       const valid = await checkEdit(protocol, operations);
       // The answer is about `protocol` and this review only: if either moved
       // on while it was worked out, it answers nothing now, and whoever moved
@@ -808,7 +808,6 @@ export function createReviewSession(
       try {
         do {
           checkAgain = false;
-          // oxlint-disable-next-line no-await-in-loop -- passes run one after another by design
           await runChecks();
         } while (checkAgain);
       } finally {
@@ -1076,7 +1075,6 @@ export function createReviewSession(
       const { protocol, revision } = current();
       const planned = plan(found.stored, protocol);
       if (typeof planned === 'string') return refused(planned);
-      // oxlint-disable-next-line no-await-in-loop -- each plan is made on what the one before it found
       const edit = await editProtocol(protocol, planned.operations);
       // Another protocol opened, or this review was dismissed or replaced,
       // while the edit was worked out: nothing here is about what is open now.
@@ -1102,7 +1100,6 @@ export function createReviewSession(
       }
       let outcome: EditOutcome;
       try {
-        // oxlint-disable-next-line no-await-in-loop -- as above
         outcome = await host.edit({
           type: 'replaceProtocol',
           base: revision,

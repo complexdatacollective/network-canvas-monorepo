@@ -115,7 +115,13 @@ let lintReport = '';
 if (lintable.length > 0) {
   const lint = run(
     oxlint,
-    ['--fix', '--quiet', '--format=agent', ...lintable.map(relative)],
+    [
+      '--fix',
+      '--quiet',
+      '--format=agent',
+      '--no-error-on-unmatched-pattern',
+      ...lintable.map(relative),
+    ],
     { cwd: root, timeoutMs: 45_000 },
   );
   lintReport = lintReportFrom(lint);

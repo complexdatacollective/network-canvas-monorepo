@@ -59,7 +59,6 @@ function createAppWindow() {
 				menu.append(
 					new MenuItem({
 						label: "Add to dictionary",
-						// eslint-disable-next-line max-len
 						click: () => global.appWindow.webContents.session.addWordToSpellCheckerDictionary(params.misspelledWord),
 					}),
 				);

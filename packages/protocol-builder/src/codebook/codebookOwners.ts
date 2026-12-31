@@ -27,7 +27,6 @@ export const codebookWithOwner = (
   } else {
     base[owner.entity] = definition;
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook with one owner replaced by its draft, which every reader here reads leniently
   return base as Codebook;
 };
 

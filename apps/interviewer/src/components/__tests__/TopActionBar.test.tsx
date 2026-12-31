@@ -80,7 +80,6 @@ async function sendFeedback(text: string): Promise<CaptureBody> {
   const [url, init] = fetchMock.mock.calls[0]!;
   expect(url).toBe('https://ph-relay.networkcanvas.com/i/v0/e/');
   if (typeof init?.body !== 'string') throw new Error('Expected a JSON body');
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the body this test's own code path serialised
   return JSON.parse(init.body) as CaptureBody;
 }
 

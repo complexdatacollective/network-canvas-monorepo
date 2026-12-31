@@ -993,7 +993,6 @@ const ToggledControls = () => {
   return (
     <WithMotion>
       <div className="relative flex h-dvh w-full">
-        {/* oxlint-disable formatjs/no-literal-string-in-jsx -- story controls, not interview copy */}
         <div className="absolute inset-e-2 top-2 z-10 flex gap-2">
           <button type="button" onClick={() => setShowExit((show) => !show)}>
             Toggle exit button
@@ -1008,7 +1007,6 @@ const ToggledControls = () => {
             Toggle screen list
           </button>
         </div>
-        {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
         <StoryInterviewShell
           rawPayload={getRawPayload(5)}
           allowUserScaling={showTextSize}

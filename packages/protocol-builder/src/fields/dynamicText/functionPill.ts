@@ -277,11 +277,7 @@ export const losesValues = (before: ValueDraft, after: ValueDraft): boolean => {
  * The key of the slot of the parameter `key` of the use `useId`, and, for a
  * parameter that is a list, of its value at `index`.
  */
-export const slotKeyOf = (
-  useId: string,
-  key: string,
-  index?: number,
-): string =>
+export const slotKeyOf = (useId: string, key: string, index?: number): string =>
   index === undefined ? `${useId}:${key}` : `${useId}:${key}:${index}`;
 
 /** The key of a parameter's value at `index`, a list's or its only one. */

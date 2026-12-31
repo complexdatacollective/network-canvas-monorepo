@@ -23,7 +23,6 @@ const PrintedPage = ({ id, className, first, children }: PrintedPageProps) => (
   <div
     id={id}
     className={cx(
-      // oxlint-disable-next-line tailwindcss/no-unknown-classes -- print stylesheet + e2e selector hook
       'page-break-marker flex flex-col gap-6',
       !first && 'break-before-page',
       className,

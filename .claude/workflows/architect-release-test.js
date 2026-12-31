@@ -78,9 +78,9 @@ if (
 // Where the deployment's own pages live, for checks that navigate to them.
 // The workflow runtime has no URL global, so the origin is read with a
 // pattern and every path joined to it is absolute.
-const targetOrigin = (/^https?:\/\/[^/?#]+/i.exec(target) || [
-  target,
-])[0].toLowerCase();
+const targetOrigin = (
+  /^https?:\/\/[^/?#]+/i.exec(target) || [target]
+)[0].toLowerCase();
 const pageUrl = (path) => `${targetOrigin}/${path.replace(/^\/+/, '')}`;
 const startUrl = pageUrl('/');
 const previewUrl = pageUrl('/preview/');

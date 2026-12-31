@@ -589,16 +589,12 @@ export default function ProtocolDetailsCard({
           <span>
             {intl.formatMessage(messages.stages, { count: stageCount })}
           </span>
-          {/* Decorative statistic separator. */}
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
           <PlaceLink place={{ page: 'codebook' }}>
             {intl.formatMessage(messages.node, {
               nodeTypeCount: nodeTypeCount,
             })}
           </PlaceLink>
-          {/* Decorative statistic separator. */}
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
           <span aria-hidden>/</span>
           <PlaceLink place={{ page: 'codebook' }}>
             {intl.formatMessage(messages.edge, {

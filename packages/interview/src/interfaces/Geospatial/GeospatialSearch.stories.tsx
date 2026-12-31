@@ -22,7 +22,6 @@ const createMockMap = () =>
   ({
     flyTo: fn(
       ({ center, zoom }: { center: [number, number]; zoom: number }) => {
-        // eslint-disable-next-line no-console
         console.log('Map flyTo:', { center, zoom });
       },
     ),

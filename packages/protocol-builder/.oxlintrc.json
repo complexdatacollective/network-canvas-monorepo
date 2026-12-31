@@ -16,6 +16,7 @@
     }
   },
   "rules": {
+    "codaco/no-manual-memo": "error",
     // Right-to-left languages. The same rule, with the same exception, as
     // `@codaco/fresco-ui`'s configuration, which says why. It is the only
     // Tailwind rule on here: the rest of that plugin's set has never run

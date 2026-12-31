@@ -41,7 +41,7 @@ export const makeFileStreamOutputLayer = (
   writer: WritableStreamDefaultWriter<Uint8Array>,
 ): Layer.Layer<Output> =>
   Layer.succeed(Output, {
-    begin: () => Effect.succeed({}),
+    begin: Effect.sync(() => ({})),
     writeEntry: writeEntryTo(writer, (cause) => new OutputError({ cause })),
     end: () => Effect.succeed({}),
   });

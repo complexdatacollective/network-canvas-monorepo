@@ -1,0 +1,8 @@
+{
+  "no-low-value-comments": {
+    "tooling/storybook/src/i18n.tsx": 12
+  },
+  "no-unreasoned-state-sync": {
+    "tooling/storybook/src/i18n.tsx": 4
+  }
+}

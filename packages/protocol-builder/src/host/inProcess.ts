@@ -43,7 +43,6 @@ export class InProcessHostClient extends Context.Service<
 export const makeInProcessClient = Effect.fnUntraced(function* <
   Rpcs extends Rpc.Any,
 >(group: RpcGroup.RpcGroup<Rpcs>) {
-  // oxlint-disable-next-line prefer-const
   let client!: Effect.Success<
     ReturnType<typeof RpcClient.makeNoSerialization<Rpcs, never, true>>
   >;

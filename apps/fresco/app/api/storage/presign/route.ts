@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
     return Response.json({ provider: 's3', urls });
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the response gives only a general message, so the cause is logged
     console.error('Failed to generate presigned URLs:', error);
     return Response.json(
       { error: 'Failed to generate upload URLs' },

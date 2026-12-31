@@ -44,7 +44,6 @@ const personVariables = (encrypted = false): NodeDefinition['variables'] => ({
 });
 
 const codebookWith = (type: Record<string, unknown>): Codebook =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a test codebook whose node type may lack parts a schema 9 codebook requires (a schema 8 type has no Label)
   ({ node: { [PERSON]: type } }) as unknown as Codebook;
 
 const personCodebook = (

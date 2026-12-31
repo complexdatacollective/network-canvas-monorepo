@@ -35,6 +35,5 @@ for (const size of sizes) {
   const path = join(outDir, `roster-${size}.json`);
   writeFileSync(path, JSON.stringify(data));
   const kb = (Buffer.byteLength(JSON.stringify(data)) / 1024).toFixed(0);
-  // eslint-disable-next-line no-console
   console.log(`wrote ${path} (${size} nodes, ${kb} KB)`);
 }

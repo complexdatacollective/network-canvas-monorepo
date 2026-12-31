@@ -360,7 +360,6 @@ function payloadWith(
           source: 'roster.json',
         },
       ],
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stage fixtures written as plain objects; the Shell reads them as the protocol's stages
       stages: stages as InterviewPayload['protocol']['stages'],
     },
   };

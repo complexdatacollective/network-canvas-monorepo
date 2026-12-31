@@ -60,7 +60,6 @@ function MockShell(props: ShellProps) {
           {props.finishConfirmationDescription}
         </p>
         {props.completedActions?.map((action, index) => (
-          // eslint-disable-next-line react/no-array-index-key
           <button key={index} type="button" onClick={action.onAction}>
             {action.label}
           </button>

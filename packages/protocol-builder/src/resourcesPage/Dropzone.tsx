@@ -1,4 +1,3 @@
-/* oxlint-disable jsx-a11y/prefer-tag-over-role */
 import { TriangleAlert } from 'lucide-react';
 import {
   useCallback,
@@ -293,6 +292,7 @@ const Dropzone = ({
         // blocked: `disabled` still strips react-dropzone's click, keyboard and
         // drag handlers, and `handleDrop` returns early anyway.
         {...getRootProps({ tabIndex: 0 })}
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a <button> cannot contain the file input
         role="button"
         aria-label="Upload file"
         aria-busy={state.isLoading || undefined}
@@ -321,7 +321,6 @@ const Dropzone = ({
           {state.isActive && <Spinner size="sm" />}
         </div>
         <span className="sr-only" aria-live="polite" lang="en">
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
           {state.isLoading ? 'Importing file…' : ''}
         </span>
       </div>

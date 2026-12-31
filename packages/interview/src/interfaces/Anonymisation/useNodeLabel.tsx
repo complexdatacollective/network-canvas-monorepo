@@ -282,14 +282,14 @@ function useLabelReader(): ReadLabel {
   const kept = useMemo(
     () => new WeakMap<NcNode, { key: string; outcome: NodeLabelOutcome }>(),
     // The labels kept are those of this codebook, in this language.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies
     [base],
   );
 
   // Shared by the Labels of one network on one date, in one codebook.
   const values = useMemo(
     () => createValueCache(),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- a change of any of these makes the cached values out of date
     [base, networkIndex, connectivity],
   );
 
@@ -311,6 +311,7 @@ function useLabelReader(): ReadLabel {
         { ...base, networkIndex, connectivity, values, outcomeOf },
         nodeNumber === undefined ? {} : { nodeNumber },
       );
+      // oxlint-disable-next-line react/immutability -- a cache: a kept outcome is what reading the node again would give
       if (!outcome.showsEncrypted) kept.set(node, { key, outcome });
       return outcome;
     },

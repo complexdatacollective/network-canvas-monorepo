@@ -96,9 +96,9 @@ async function main() {
     }
 
     // Check if the file is a .netcanvas or a .json file
-    if (
-      !(absolutePath.endsWith('.netcanvas') || absolutePath.endsWith('.json'))
-    ) {
+    if (!(
+      absolutePath.endsWith('.netcanvas') || absolutePath.endsWith('.json')
+    )) {
       error('File must be a .netcanvas or .json file');
       process.exit(1);
     }

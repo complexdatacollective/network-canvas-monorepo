@@ -462,7 +462,6 @@ export function codebookWithStaged<Codebook extends CodebookOfSections>(
     else if (ref.kind === 'codebookInterview') interview = document;
     else if (ref.kind === 'codebookLayout') layouts[ref.layoutId] = document;
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook with sections replaced by documents the editor built; see the doc comment
   return {
     ...codebook,
     node,

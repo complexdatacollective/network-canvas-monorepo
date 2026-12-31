@@ -240,7 +240,7 @@ const SlideContentInner = forwardRef<SlideHandle, SlideContentProps>(
       // Fire once per slide mount (item id change → new mount via key prop in
       // parent AnimatePresence). Track is stable; deps include only the data
       // snapshot we want to capture at mount.
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
     }, []);
 
     useImperativeHandle(ref, () => ({

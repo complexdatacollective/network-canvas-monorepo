@@ -322,7 +322,7 @@ const getRuleSortFunction = (
     return orderFunction(rule);
   }
 
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the rule is still applied, as a string, so nothing else reports it
   console.warn(
     "🤔 Sort rule missing required property 'type', or type was not recognized. Sorting as a string, which may cause incorrect results. Supported types are: number, boolean, string, date, hierarchy, categorical, order.",
   );

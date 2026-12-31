@@ -338,7 +338,6 @@ const storedValueOf = (
   const written = functionPillDataOf(data);
   if (root === undefined || written === undefined) return undefined;
   Object.assign(functions, pillUses(root, written));
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a name, which every type takes
   return { value } as StoredValue;
 };
 

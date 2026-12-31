@@ -200,7 +200,7 @@ export default function Spinner({
     if (playOnMount) {
       void runCycle();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- plays once on mount; `runCycle` is a new function on every render
   }, [shouldReduceMotion]);
 
   // Handle automatic animation modes (infinite, once, controlled)
@@ -234,7 +234,7 @@ export default function Spinner({
         ctrl.stop();
       });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- `runCycle` and the controls array are new on every render, and running again would restart the animation
   }, [animationMode, isAnimating, shouldLoop, shouldReduceMotion]);
 
   // Handle hover mode - play one full cycle (skip if already animating)

@@ -110,6 +110,7 @@ const EgoFormInner = (props: EgoFormProps) => {
   useEffect(() => {
     restartNudgeTimer();
     return () => clearTimeout(nudgeTimerRef.current);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- fields is the trigger: a field change restarts the wait
   }, [fields, restartNudgeTimer]);
 
   const { updateReady: setIsReadyForNext } = useReadyForNextStage();
@@ -140,7 +141,7 @@ const EgoFormInner = (props: EgoFormProps) => {
       form_kind: 'ego',
       field_details: fieldComponents,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- once, as the form opens
   }, []);
 
   const beforeNext: BeforeNextFunction = async (direction, intent) => {

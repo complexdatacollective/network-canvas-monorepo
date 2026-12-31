@@ -23,6 +23,8 @@ const storybookBrowsers =
     : [{ browser: 'chromium' as const }, { browser: 'firefox' as const }];
 
 export default defineConfig({
+  // The published build is compiled too, except for the modules that a server
+  // component may render (see vite.config.ts).
   plugins: [react({ compiler: true })],
   // `fuse.js` is imported lazily by the inlined search worker, so Vite's static
   // scanner doesn't see it before the first browser test starts. Pre-bundling it

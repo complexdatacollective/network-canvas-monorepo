@@ -311,8 +311,9 @@ const ScrollArea = forwardRef<HTMLElement, ScrollAreaProps>(
     }, [refresh, updateScrollVariables]);
 
     useEffect(() => {
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `remeasureKey` is the re-run trigger; the effect above already refreshes when `refresh` changes
       refresh();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `remeasureKey` is the re-run trigger, as above
     }, [remeasureKey]);
 
     const getSnapClasses = () => {

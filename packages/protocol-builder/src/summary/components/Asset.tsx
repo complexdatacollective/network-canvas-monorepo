@@ -1,4 +1,3 @@
-/* eslint-disable jsx-a11y/media-has-caption */
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -120,7 +119,6 @@ const Asset = ({ id, size = null }: AssetProps) => {
               intl.formatMessage(summaryMessages.type),
               intl.formatMessage(summaryMessages.image),
             ],
-            // eslint-disable-next-line jsx-a11y/media-has-caption
             [
               intl.formatMessage(summaryMessages.preview),
               <div

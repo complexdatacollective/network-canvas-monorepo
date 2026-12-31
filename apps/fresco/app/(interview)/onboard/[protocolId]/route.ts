@@ -25,7 +25,7 @@ const handler = async (
   // shows Docker Container ID instead of real host
   // issue: https://github.com/vercel/next.js/issues/65568
   // workaround: use `env.PUBLIC_URL` to get the correct url
-  const url = new URL(env.PUBLIC_URL ?? req.nextUrl.clone());
+  const url = new URL(env.PUBLIC_URL ?? req.nextUrl.href);
 
   // If no protocol ID is provided, redirect to the error page.
   if (!protocolId || protocolId === 'undefined') {

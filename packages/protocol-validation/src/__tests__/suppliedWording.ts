@@ -70,6 +70,5 @@ export const interfaceTextFor = (
   protocol: ProtocolWithInterfaceText,
 ): InterfaceText => {
   const held: unknown = withInterfaceText(protocol).interfaceText;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `withInterfaceText` leaves the groups and entries the schema names, each a language-to-text map
   return (held ?? {}) as InterfaceText;
 };

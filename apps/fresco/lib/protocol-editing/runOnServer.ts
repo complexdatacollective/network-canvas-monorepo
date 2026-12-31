@@ -17,17 +17,14 @@ function traceOf(error: Error): string {
  * such as an API key. They do get the type of the error.
  */
 export const runOnServer = <A>(call: () => Promise<A>): Effect.Effect<A> =>
-  Effect.tryPromise({
-    try: call,
-    catch: (error) => error,
-  }).pipe(
-    Effect.tapError((error) =>
+  Effect.promise(call).pipe(
+    Effect.tapDefect((error) =>
       Effect.logError(
         'A request of the protocol editor failed:',
         error instanceof Error ? traceOf(error) : 'unknown error',
       ),
     ),
-    Effect.catch((error) => {
+    Effect.catchDefect((error) => {
       const failure = new Error('The server could not answer this request');
       failure.name = errorTypeOf(error);
       return Effect.die(failure);
