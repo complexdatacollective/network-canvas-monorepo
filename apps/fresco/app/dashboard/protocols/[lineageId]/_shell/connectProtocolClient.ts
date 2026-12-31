@@ -3,7 +3,10 @@ import { redirect } from 'next/navigation';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
-import { createCallFailureReporter } from '@codaco/protocol-builder-core/host/callFailures';
+import {
+  createCallFailureReporter,
+  type ReportCallFailure,
+} from '@codaco/protocol-builder-core/host/callFailures';
 import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ProtocolEditorHost,
@@ -80,16 +83,6 @@ const LEASE_INTERVAL_MS = 10_000;
 
 const DONE: Outcome<null> = { data: null, error: null };
 
-const reportError = (error: unknown, context: string) => {
-  captureClientException(error, { context });
-};
-
-const reportFailures = () =>
-  createCallFailureReporter({
-    capture: captureClientEvent,
-    isExpected: (error) => !isDefect(error),
-  });
-
 type ConnectionOptions = Readonly<{
   userId: string;
   summary: Pick<ProtocolSummary, 'lineageId' | 'name' | 'versions'>;
@@ -124,7 +117,11 @@ type ProtocolConnection = Readonly<{
 type SourceConnection = Omit<ProtocolConnection, 'moved' | 'setIntl'>;
 
 type SourceOptions = Omit<ConnectionOptions, 'userId' | 'router' | 'intl'> &
-  Readonly<{ basics: HostBasics; intl: () => IntlShape }>;
+  Readonly<{
+    basics: HostBasics;
+    intl: () => IntlShape;
+    reportFailure: ReportCallFailure;
+  }>;
 
 /** What a page of a draft or of a version needs from the server. */
 export function connectProtocolClient({
@@ -143,6 +140,10 @@ export function connectProtocolClient({
     source,
     router,
   });
+  const failures = createCallFailureReporter({
+    capture: captureClientEvent,
+    isExpected: (error) => !isDefect(error),
+  });
   const basics: HostBasics = {
     appName: 'Fresco',
     links,
@@ -152,7 +153,10 @@ export function connectProtocolClient({
     },
     preferences: createPreferences(lineageId),
     review: { storage: createReviewStorage(userId) },
-    reportError,
+    reportError: (error, context) => {
+      if (failures.hasSeen(error)) return;
+      captureClientException(error, { context });
+    },
     recordEvent: ({ name, ...properties }) =>
       captureClientEvent(name, properties),
   };
@@ -163,6 +167,7 @@ export function connectProtocolClient({
     basics,
     onReleased,
     intl: () => intl,
+    reportFailure: failures.report,
   });
   return {
     ...connection,
@@ -195,10 +200,11 @@ function connectDraft({
   basics,
   onReleased,
   intl,
+  reportFailure,
 }: SourceOptions): SourceConnection {
+  const { reportError } = basics;
   let isDiscarding = false;
   let isReplacing = false;
-  const reportFailure = reportFailures();
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
@@ -412,11 +418,12 @@ function connectVersion({
   source,
   basics,
   intl,
+  reportFailure,
 }: SourceOptions): SourceConnection {
+  const { reportError } = basics;
   const version = findVersion(versions, source);
   if (version === undefined) throw new Error(`There is no version ${source}`);
 
-  const reportFailure = reportFailures();
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
