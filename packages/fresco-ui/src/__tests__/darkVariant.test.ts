@@ -99,19 +99,31 @@ describe('the dark variant', () => {
     ).toBe(true);
   });
 
-  // Where one theme lies inside another, the nearest one counts.
-  it.each([
-    [['light', 'dark'], true],
-    [['light', 'light', 'dark'], true],
-    [['light', 'dark', 'light'], false],
-    [['dark', 'light', 'dark'], true],
-    [['dark', 'dark', 'light'], false],
-    [['light', 'dark', 'dark'], true],
-  ])('follows the last theme of %j', (themes, expected) => {
-    const inside = themes.reduceRight(
-      (content, theme) => `<div data-theme="${theme}"><i>${content}</i></div>`,
-      '<p data-here></p>',
-    );
-    expect(isDark(inside)).toBe(expected);
-  });
+  // Every way in which up to three elements with a theme can lie inside each
+  // other, with the utility on something inside the last one, and on the last
+  // one itself.
+  const themes = ['light', 'dark'];
+  const one = themes.map((theme) => [theme]);
+  const two = one.flatMap((outer) => themes.map((theme) => [...outer, theme]));
+  const three = two.flatMap((outer) =>
+    themes.map((theme) => [...outer, theme]),
+  );
+  it.each([...one, ...two, ...three].map((nested) => [nested.join(' > ')]))(
+    'follows the last theme of %s',
+    (nested) => {
+      const around = nested.split(' > ');
+      const last = around.at(-1);
+      const wrap = (content: string, outer: string[]) =>
+        outer.reduceRight(
+          (inner, theme) => `<div data-theme="${theme}"><i>${inner}</i></div>`,
+          content,
+        );
+      expect(isDark(wrap('<p data-here></p>', around))).toBe(last === 'dark');
+      expect(
+        isDark(
+          wrap(`<p data-theme="${last}" data-here></p>`, around.slice(0, -1)),
+        ),
+      ).toBe(last === 'dark');
+    },
+  );
 });
