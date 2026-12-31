@@ -455,17 +455,21 @@ test('the browser’s Back button asks before the changes to a stage are lost', 
 }) => {
   await seed(emptyProtocol());
   await gotoProtocol(architectPage);
-  await new StageEditor(architectPage).createNew('EgoForm');
+  await seedStageWithVariable(architectPage);
+  // Without the movement between pages, the next page is drawn at once.
+  await architectPage.emulateMedia({ reducedMotion: 'reduce' });
+  // Opened from the map, so that Back stays in the same document.
+  await new StagesMap(architectPage).openStage('About You');
   const name = architectPage.getByRole('textbox', { name: 'Stage name' });
-  await expect(name).toHaveValue('Ego Form');
-  await name.fill('About You');
+  await expect(name).toHaveValue('About You');
+  await name.fill('About You Two');
 
   const question = architectPage.getByRole('dialog', {
     name: 'Discard unsaved stage changes?',
   });
   await architectPage.goBack();
   await question.getByRole('button', { name: 'Cancel' }).click();
-  await expect(name).toHaveValue('About You');
+  await expect(name).toHaveValue('About You Two');
 
   await architectPage.goBack();
   await question
