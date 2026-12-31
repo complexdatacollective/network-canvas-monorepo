@@ -20,6 +20,14 @@ const ADDRESS_HEADERS = [
   'x-real-ip',
 ];
 
+// Cloudflare can add these, and any others that start with `cf-`.
+const LOCATION_HEADERS = {
+  'cf-ipcountry': 'US',
+  'cf-ipcity': 'Chicago',
+  'cf-timezone': 'America/Chicago',
+  'cf-some-later-header': 'Illinois',
+};
+
 type Sent = {
   origin?: string;
   headers?: Record<string, string>;
@@ -123,8 +131,8 @@ describe('the network address of the person', () => {
     ['a lookalike of a website', 'https://networkcanvas.com.example.edu'],
     ['the server of a Fresco deployment', undefined],
   ])('is never passed on for %s', async (_app, origin) => {
-    const { headers } = await received({ origin });
-    for (const name of ADDRESS_HEADERS) {
+    const { headers } = await received({ origin, headers: LOCATION_HEADERS });
+    for (const name of [...ADDRESS_HEADERS, ...Object.keys(LOCATION_HEADERS)]) {
       expect(headers.get(name)).toBeNull();
     }
   });

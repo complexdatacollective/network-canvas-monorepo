@@ -28,7 +28,10 @@ it('protects a batch with events from the dashboard and an interview', async () 
   goTo(INTERVIEW);
   captureClientEvent('InInterview');
   const batch = await requestWith('InInterview');
-  expect(batch.events.map(({ event }) => event)).toContain('BeforeInterview');
+  // The time zone shows that this event was captured on the dashboard.
+  expect(
+    batch.events.find(({ event }) => event === 'BeforeInterview')?.properties,
+  ).toHaveProperty('$timezone', 'America/Chicago');
   expect(batch.isMarked).toBe(false);
   expectNoLocation(
     batch.events.find(({ event }) => event === 'InInterview')?.properties,

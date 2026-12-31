@@ -25,6 +25,14 @@ const LOCATED_ORIGINS = new Set([
 // repeated here because that import would add the whole package to the Worker.
 const RESEARCHER_PAGE_HEADER = 'x-researcher-page';
 
+const SENDER_HEADERS = new Set([
+  'forwarded',
+  'x-forwarded-for',
+  'true-client-ip',
+  'x-real-ip',
+  RESEARCHER_PAGE_HEADER,
+]);
+
 function corsHeaders(request: Request): HeadersInit {
   return {
     'Access-Control-Allow-Origin': request.headers.get('Origin') || '*',
@@ -103,16 +111,12 @@ async function forwardRequest(request: Request, pathWithSearch: string) {
     request.headers.get('cf-connecting-ip');
   const originHeaders = new Headers(request.headers);
   originHeaders.delete('cookie');
-  // A participant's network address must not reach PostHog.
-  for (const header of [
-    'x-forwarded-for',
-    'cf-connecting-ip',
-    'cf-connecting-ipv6',
-    'true-client-ip',
-    'x-real-ip',
-    RESEARCHER_PAGE_HEADER,
-  ]) {
-    originHeaders.delete(header);
+  // A participant's network address and location must not reach PostHog.
+  // Cloudflare describes the sender in headers that start with `cf-`.
+  for (const header of request.headers.keys()) {
+    if (header.startsWith('cf-') || SENDER_HEADERS.has(header)) {
+      originHeaders.delete(header);
+    }
   }
 
   const isResearcherPage =
