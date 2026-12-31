@@ -8,6 +8,7 @@ import {
 } from '@codaco/protocol-builder-core/contract/errors';
 import type { ReadOnlyReason } from '@codaco/protocol-builder-core/contract/schemas';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import type { ReportCallFailure } from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import { assembledCurrentProtocol } from '@codaco/protocol-builder-core/planning/assembledCurrentProtocol';
 import {
@@ -46,6 +47,7 @@ type VersionHostOptions = Readonly<{
   basics: HostBasics;
   connection: Pick<RemoteConnection, 'ask' | 'run'>;
   intl: () => IntlShape;
+  reportFailure: ReportCallFailure;
 }>;
 
 type ReaderOptions = Readonly<{
@@ -53,6 +55,7 @@ type ReaderOptions = Readonly<{
   sections: Readonly<Record<string, SectionDoc>>;
   reason: ReadOnlyReason;
   connection: Pick<RemoteConnection, 'ask'>;
+  reportFailure: ReportCallFailure;
 }>;
 
 const refuse = () =>
@@ -66,6 +69,7 @@ function createReadOnlyAdapter({
   sections,
   reason,
   connection: { ask },
+  reportFailure,
 }: ReaderOptions) {
   const stored = new Map(
     Object.entries(sections).map(([id, document]) => [
@@ -121,6 +125,7 @@ function createReadOnlyAdapter({
         ask((client) => client('ResourcesPreview', { ...input, protocolId })),
     }),
     fixedHostSession(PAGE_CALLER),
+    { reportFailure },
   ).adapter;
 }
 
@@ -134,6 +139,7 @@ export function createVersionHost({
   basics,
   connection,
   intl,
+  reportFailure,
 }: VersionHostOptions): ProtocolEditorHost {
   const protocolId = versionProtocolId(rowId);
   const reason: ReadOnlyReason = { kind: 'publishedVersion', versionNumber };
@@ -151,6 +157,7 @@ export function createVersionHost({
       sections: sections ?? {},
       reason,
       connection,
+      reportFailure,
     }),
     protocol: createValue({
       protocolId,

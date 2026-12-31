@@ -30,6 +30,7 @@
     "./download/downloadRefusal": "./src/download/downloadRefusal.ts",
     "./download/netcanvasFileName": "./src/download/netcanvasFileName.ts",
     "./empty-protocol": "./src/emptyProtocol.ts",
+    "./host/callFailures": "./src/host/callFailures.ts",
     "./host/fixedHostSession": "./src/host/fixedHostSession.ts",
     "./operations/applyProtocolOperation": "./src/operations/applyProtocolOperation.ts",
     "./operations/localeOperations": "./src/operations/localeOperations.ts",

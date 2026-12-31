@@ -11,6 +11,7 @@ import {
 } from '@codaco/protocol-builder/host/inProcess';
 
 import type { ArchitectStore } from './architectStore.ts';
+import { reportCallFailure } from './callFailures.ts';
 import { ArchitectHandlers } from './handlers.ts';
 import { ResourceBridge } from './resourceBridge.ts';
 
@@ -44,6 +45,7 @@ export function createArchitectClient(
   const { adapter, runtime } = makeInProcessHost(
     ArchitectHandlers(store, () => currentOtherTabName, resources),
     ArchitectHostSession,
+    { reportFailure: reportCallFailure },
   );
   return {
     adapter,
