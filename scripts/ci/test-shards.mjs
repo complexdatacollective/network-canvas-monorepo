@@ -138,6 +138,9 @@ export const TEST_SHARDS = [
       // Pure Node suite over the forum theme's build and catalogs (three
       // files, under half a second locally), estimated like the entries above.
       { name: '@codaco/community-theme', seconds: 3 },
+      // One file over the PostHog relay's request handler (under a second
+      // locally), estimated like the entries above.
+      { name: 'posthog-proxy-worker', seconds: 2 },
     ],
   },
   {
