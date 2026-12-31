@@ -89,6 +89,8 @@ const Narrative = ({ stage }: NarrativeProps) => {
 
   const annotationLayer = useRef<AnnotationsHandle>(null);
 
+  const track = useTrack();
+
   // Zustand store for real-time positions
   const [store] = useState(() => createCanvasStore());
 
@@ -106,27 +108,38 @@ const Narrative = ({ stage }: NarrativeProps) => {
     setIsDrawingEnabled((prev) => !prev);
   }, []);
 
-  const handleToggleHulls = useCallback(() => {
+  const handleToggleHulls = () => {
+    track('narrative_preset_updated', {
+      preset_index: presetIndex,
+      changed: 'group',
+    });
     setShowConvexHulls((prev) => !prev);
-  }, []);
+  };
 
-  const handleToggleEdges = useCallback(() => {
+  const handleToggleEdges = () => {
+    track('narrative_preset_updated', {
+      preset_index: presetIndex,
+      changed: 'edge_type',
+    });
     setShowEdges((prev) => !prev);
-  }, []);
+  };
 
   const handleToggleHighlighting = useCallback(() => {
     setShowHighlightedNodes((prev) => !prev);
   }, []);
 
-  const handleChangeHighlightIndex = useCallback((index: number) => {
+  const handleChangeHighlightIndex = (index: number) => {
+    if (index === highlightIndex) return;
+    track('narrative_preset_updated', {
+      preset_index: presetIndex,
+      changed: 'highlight',
+    });
     setHighlightIndex(index);
-  }, []);
+  };
 
   const handleToggleFreeze = useCallback(() => {
     setIsFrozen((prev) => !prev);
   }, []);
-
-  const track = useTrack();
 
   const handleResetInteractions = useCallback(() => {
     track('annotations_reset');
@@ -152,43 +165,6 @@ const Narrative = ({ stage }: NarrativeProps) => {
     },
     [presetIndex, track],
   );
-
-  useEffect(() => {
-    track('narrative_preset_updated', {
-      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
-      preset_index: presetIndex,
-      changed: 'highlight',
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
-  }, [highlightIndex]);
-
-  const skipFirstHullsRef = useRef(true);
-  useEffect(() => {
-    if (skipFirstHullsRef.current) {
-      skipFirstHullsRef.current = false;
-      return;
-    }
-    track('narrative_preset_updated', {
-      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
-      preset_index: presetIndex,
-      changed: 'group',
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
-  }, [showConvexHulls]);
-
-  const skipFirstEdgesRef = useRef(true);
-  useEffect(() => {
-    if (skipFirstEdgesRef.current) {
-      skipFirstEdgesRef.current = false;
-      return;
-    }
-    track('narrative_preset_updated', {
-      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a change of preset is reported by handleChangePreset
-      preset_index: presetIndex,
-      changed: 'edge_type',
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
-  }, [showEdges]);
 
   // Stage properties
   const { presets } = stage;
