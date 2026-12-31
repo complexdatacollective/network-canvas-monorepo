@@ -104,6 +104,14 @@ vi.mock('~/utils/legacyArchitect', async (importOriginal) => ({
   getBundledLegacyArchitect: () => bundledLegacyArchitect.current,
   goToLegacyArchitect: goToLegacyArchitectMock,
 }));
+const getProtocolAssetCountMock = vi.hoisted(() =>
+  vi.fn((_id: string) => Promise.resolve(0)),
+);
+vi.mock('~/utils/assetUtils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/assetUtils')>()),
+  getProtocolAssetCount: getProtocolAssetCountMock,
+}));
+
 vi.mock('../ProtocolLoadingOverlay', () => ({
   default: ({ open }: { open: boolean }) =>
     open ? <div data-testid="protocol-loading-overlay" /> : null,
@@ -594,6 +602,37 @@ describe('<Home /> history of the browser', () => {
     );
     await page(COVER);
     await waitFor(() => expect(button('Create a new protocol')).toHaveFocus());
+  });
+
+  it('does not open the information about a protocol after the browser has left the list', async () => {
+    const count = Promise.withResolvers<number>();
+    getProtocolAssetCountMock.mockReturnValueOnce(count.promise);
+    renderHome({ protocols: [makeRow('one')] });
+    await press('Open an existing protocol');
+    await page(OPEN);
+    await userEvent.click(button('Actions for Study one'));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'See more info' }),
+    );
+    await waitFor(() =>
+      expect(getProtocolAssetCountMock).toHaveBeenCalledWith('one'),
+    );
+    goBack();
+    await page(COVER);
+    await act(async () => {
+      count.resolve(3);
+      await count.promise;
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // It opens when it is asked for again.
+    await press('Open an existing protocol');
+    await page(OPEN);
+    await userEvent.click(button('Actions for Study one'));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'See more info' }),
+    );
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Study one');
   });
 
   it('gives the focus to the first button when it goes back over two pages at once', async () => {

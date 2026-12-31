@@ -124,8 +124,14 @@ export const useProtocolRows = ({
   const { protocols, legacyProtocols, isLoaded, status, readAgain } =
     useProtocolLibrary();
   const { downloadProtocol, downloadingKeys } = useProtocolDownload();
-  const [info, setInfo] = useState<ProtocolInfo | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
+  // The dialog opens when the files of the protocol have been counted, unless
+  // it has been closed since, or another protocol has been asked for: only the
+  // request that is still the current one may open it.
+  const [infoDialog, setInfoDialog] = useState<{
+    request: symbol | null;
+    info: ProtocolInfo | null;
+    open: boolean;
+  }>({ request: null, info: null, open: false });
   // The info dialog is rendered once for all the rows, so the row that asked
   // for it has to be remembered separately. A resolver rather than an element:
   // by the time the dialog closes the menu item that opened it is long gone,
@@ -199,8 +205,14 @@ export const useProtocolRows = ({
       resolveFocus: ResolveFocus,
     ) => {
       infoFocusRef.current = resolveFocus;
-      setInfo({ ...protocol, assetCount: await countAssets() });
-      setInfoOpen(true);
+      const request = Symbol('protocol information');
+      setInfoDialog((current) => ({ ...current, request }));
+      const assetCount = await countAssets();
+      setInfoDialog((current) =>
+        current.request === request
+          ? { request: null, info: { ...protocol, assetCount }, open: true }
+          : current,
+      );
     },
     [],
   );
@@ -339,9 +351,14 @@ export const useProtocolRows = ({
     status,
     readAgain,
     infoDialog: {
-      open: infoOpen,
-      info,
-      onClose: () => setInfoOpen(false),
+      open: infoDialog.open,
+      info: infoDialog.info,
+      onClose: () =>
+        setInfoDialog((current) => ({
+          ...current,
+          request: null,
+          open: false,
+        })),
       finalFocus: () => infoFocusRef.current?.() ?? null,
     },
   };
