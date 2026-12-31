@@ -8,8 +8,10 @@ import {
   HostSession,
   HostUnauthorized,
 } from '@codaco/protocol-builder-core/contract/session';
+import { createCallFailureReporter } from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import { getAdmittedSession } from '~/lib/auth/guards';
+import { captureEvent, flushPostHog } from '~/lib/posthog-server';
 import { NO_LEASE, RequestFence } from '~/lib/protocol-editing/draftWrites';
 import { FrescoRpcGroup } from '~/lib/protocol-editing/frescoRpcGroup';
 import { protocolHandlers } from '~/lib/protocol-editing/handlers';
@@ -31,6 +33,21 @@ const UNAUTHORIZED = Layer.succeed(HostSession)(
   HostSession.of(() => Effect.fail(new HostUnauthorized())),
 );
 
+/** What to send to analytics once the answer has been sent. */
+const unsent: Parameters<typeof captureEvent>[] = [];
+
+/** One for the whole server, so that it limits the reports of every request. */
+const reportFailure = createCallFailureReporter({
+  capture: (event, failure) => unsent.push([event, failure]),
+});
+
+async function sendReports() {
+  const reports = unsent.splice(0);
+  if (reports.length === 0) return;
+  await Promise.all(reports.map((report) => captureEvent(...report)));
+  await flushPostHog();
+}
+
 /**
  * Who is calling, decided before the call reaches the RPC server. It is not
  * passed on as a header: Effect joins the headers inside the RPC message onto
@@ -40,7 +57,10 @@ async function sessionFor(request: Request): Promise<Layer.Layer<HostSession>> {
   const tabId = request.headers.get('x-fresco-editor-tab');
   const session = await getAdmittedSession();
   if (!session || tabId === null || !TAB_ID.test(tabId)) return UNAUTHORIZED;
-  return fixedHostSession(hostCallerFor({ user: session.user }, tabId));
+  return fixedHostSession(
+    hostCallerFor({ user: session.user }, tabId),
+    reportFailure,
+  );
 }
 
 export async function POST(request: Request) {
@@ -53,7 +73,10 @@ export async function POST(request: Request) {
   );
   const scope = Scope.makeUnsafe();
   // The answer is still being sent when this function returns.
-  after(() => Effect.runPromise(Scope.close(scope, Exit.void)));
+  after(async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    await sendReports();
+  });
   const handler = await Effect.runPromise(
     Effect.gen(function* () {
       const context = yield* Layer.build(services);

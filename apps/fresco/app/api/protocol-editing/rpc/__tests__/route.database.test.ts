@@ -35,15 +35,25 @@ import { FrescoRpcGroup } from '~/lib/protocol-editing/frescoRpcGroup';
 import { versionProtocolId } from '~/lib/protocol-editing/versionProtocolId';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
-const { cookie, responses, afterwards, scopes, files, requiresTwoFactorSetup } =
-  vi.hoisted(() => ({
-    cookie: new Map<'value', string>(),
-    responses: new Array<{ status: number; body: string }>(),
-    afterwards: new Array<() => unknown>(),
-    scopes: { closed: 0 },
-    files: new Map<string, Uint8Array>(),
-    requiresTwoFactorSetup: vi.fn(() => Promise.resolve(false)),
-  }));
+const {
+  cookie,
+  responses,
+  afterwards,
+  scopes,
+  files,
+  requiresTwoFactorSetup,
+  captureEvent,
+  flushPostHog,
+} = vi.hoisted(() => ({
+  captureEvent: vi.fn(() => Promise.resolve()),
+  flushPostHog: vi.fn(() => Promise.resolve()),
+  cookie: new Map<'value', string>(),
+  responses: new Array<{ status: number; body: string }>(),
+  afterwards: new Array<() => unknown>(),
+  scopes: { closed: 0 },
+  files: new Map<string, Uint8Array>(),
+  requiresTwoFactorSetup: vi.fn(() => Promise.resolve(false)),
+}));
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({
@@ -59,6 +69,7 @@ vi.mock('~/lib/auth/twoFactorPolicy', () => ({ requiresTwoFactorSetup }));
 vi.mock('next/server', () => ({
   after: (callback: () => unknown) => afterwards.push(callback),
 }));
+vi.mock('~/lib/posthog-server', () => ({ captureEvent, flushPostHog }));
 vi.mock('~/lib/storage/fileUrl', () => ({
   createFileUrlBuilder: () =>
     Promise.resolve((key: string) => `/api/assets/${key}`),
@@ -204,6 +215,8 @@ beforeEach(async () => {
   fence = null;
   responses.length = 0;
   afterwards.length = 0;
+  captureEvent.mockClear();
+  flushPostHog.mockClear();
   scopes.closed = 0;
   files.clear();
   await prisma.unreferencedFile.deleteMany();
@@ -353,6 +366,48 @@ describe('one request', () => {
     await expect(
       answer((client) => client('ListSections', { protocolId })),
     ).resolves.toHaveProperty('sectionIds');
+  });
+
+  it('reports a call that failed, without the message, after the answer', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const broken = Object.assign(new Error(`Invalid value "${KEY_VALUE}"`), {
+      name: 'PrismaClientValidationError',
+    });
+    const read = vi
+      .spyOn(prisma.protocolDraft, 'findUnique')
+      .mockRejectedValue(broken);
+    const lists = () =>
+      Effect.runPromiseExit(
+        Effect.promise(() =>
+          answer((client) => client('ListSections', { protocolId })),
+        ),
+      );
+    expect((await lists())._tag).toBe('Failure');
+    expect(captureEvent).not.toHaveBeenCalled();
+    await finish();
+    read.mockRestore();
+    log.mockRestore();
+
+    expect(captureEvent.mock.calls).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'ListSections',
+          error_type: 'PrismaClientValidationError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+    expect(flushPostHog).toHaveBeenCalledTimes(1);
+    expect(responses.at(-1)?.body).not.toContain(KEY_VALUE);
+  });
+
+  it('reports no refusal', async () => {
+    await refusal((client) =>
+      client('ListSections', { protocolId: 'no-such-protocol' }),
+    );
+    await finish();
+    expect(captureEvent).not.toHaveBeenCalled();
   });
 
   const callUnknownProcedure = () =>

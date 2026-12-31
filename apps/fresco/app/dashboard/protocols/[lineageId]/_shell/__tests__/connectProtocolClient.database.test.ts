@@ -30,7 +30,8 @@ import {
 import { confirmMigration } from '~/lib/protocol-draft/openDraft';
 import { recordUpload } from '~/lib/storage/unreferencedFiles';
 
-const { loginOf, files } = vi.hoisted(() => ({
+const { loginOf, files, captureClientEvent } = vi.hoisted(() => ({
+  captureClientEvent: vi.fn(),
   loginOf: { current: (): string | undefined => undefined },
   files: new Map<string, Uint8Array>(),
 }));
@@ -60,7 +61,7 @@ vi.mock('~/actions/protocolEditing', () => ({
 vi.mock('~/lib/activityFeed', () => ({ addEvent: () => undefined }));
 vi.mock('~/lib/cache', () => ({ safeUpdateTag: () => undefined }));
 vi.mock('~/lib/posthog-client', () => ({
-  captureClientEvent: () => undefined,
+  captureClientEvent,
   captureClientException: () => undefined,
 }));
 vi.mock('~/lib/uploadAssets', () => ({
@@ -211,6 +212,7 @@ const isStatus = (wanted: string) => (lease: Readonly<{ status: string }>) =>
 const wake = () => window.dispatchEvent(new Event('focus'));
 
 beforeEach(async () => {
+  captureClientEvent.mockClear();
   files.clear();
   people.clear();
   signedIn.clear();
@@ -239,6 +241,49 @@ beforeEach(async () => {
 afterEach(() => {
   for (const cleanup of cleanups) cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('a call that gets no answer', () => {
+  const rename = (host: Awaited<ReturnType<typeof open>>['host'], to: string) =>
+    host.edit({ type: 'setDetails', name: to });
+
+  it('is reported once, by its kind, when the server fails', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const { protocolId } = host.protocol.getSnapshot();
+    const connected = fetch;
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(new Response('a private message', { status: 500 })),
+    );
+    await rename(host, 'Friends');
+    await expect(
+      host.adapter.rpcCall('ResourcesList', { protocolId, editId: 'edit' }),
+    ).rejects.toThrow();
+    vi.stubGlobal('fetch', connected);
+
+    const sent = captureClientEvent.mock.calls.filter(([, { procedure }]) =>
+      ['Apply', 'ResourcesList'].includes(procedure),
+    );
+    expect(sent).toEqual(
+      ['Apply', 'ResourcesList'].map((procedure) => [
+        'protocol_editor_call_failed',
+        {
+          procedure,
+          error_type: 'RpcClientError',
+          duration_ms: expect.any(Number),
+        },
+      ]),
+    );
+  });
+
+  it('is not reported when the person is offline', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    expect(await offline(() => rename(host, 'Friends'))).toMatchObject({
+      status: 'failed',
+    });
+    expect(captureClientEvent).not.toHaveBeenCalled();
+  });
 });
 
 describe('one person who edits', () => {

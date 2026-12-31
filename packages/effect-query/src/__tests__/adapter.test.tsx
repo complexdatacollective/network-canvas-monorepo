@@ -28,7 +28,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeRpcAdapter } from '../adapter.ts';
-import type { RpcAdapter } from '../types.ts';
+import type { RpcAdapter, RpcFailure } from '../types.ts';
 
 class UserNotFound extends Schema.TaggedError<UserNotFound>()('UserNotFound', {
   id: Schema.String,
@@ -93,12 +93,14 @@ const COUNTDOWN_GAP = '20 millis';
 const COUNTDOWN_INTERRUPT_BUDGET = 1_000;
 
 let getUserCalls = 0;
+let getUserDefect: Error | undefined;
 let released = false;
 let denied = false;
 
 const handlers = group.toLayer({
   GetUser: ({ id }) => {
     getUserCalls += 1;
+    if (getUserDefect !== undefined) return Effect.die(getUserDefect);
     return id === '404'
       ? Effect.fail(new UserNotFound({ id }))
       : Effect.succeed({ id, name: `User ${id}` });
@@ -142,7 +144,7 @@ const clientLayer = Layer.provide(
   [handlers, guardLayer],
 );
 
-const makeOnFailure = () => vi.fn<(error: unknown) => void>();
+const makeOnFailure = () => vi.fn<(failure: RpcFailure<Rpcs>) => void>();
 
 const wrapperFor = (queryClient: QueryClient) => {
   const Wrapper = ({ children }: { readonly children: ReactNode }) => (
@@ -160,6 +162,7 @@ describe('makeRpcAdapter', () => {
 
   beforeEach(() => {
     getUserCalls = 0;
+    getUserDefect = undefined;
     released = false;
     denied = false;
     runtime = ManagedRuntime.make(clientLayer);
@@ -192,7 +195,20 @@ describe('makeRpcAdapter', () => {
     expect(result.current.error).toBeInstanceOf(UserNotFound);
     expect(result.current.error?._tag).toBe('UserNotFound');
     expect(onFailure).toHaveBeenCalledTimes(1);
-    expect(onFailure).toHaveBeenCalledWith(result.current.error);
+    expect(onFailure).toHaveBeenCalledWith({
+      tag: 'GetUser',
+      error: result.current.error,
+      durationMs: expect.any(Number),
+    });
+  });
+
+  it('reports a defect to onFailure as the handler threw it', async () => {
+    const defect = new TypeError('broken');
+    getUserDefect = defect;
+    await expect(adapter.rpcCall('GetUser', { id: 'a' })).rejects.toThrow();
+    expect(onFailure).toHaveBeenCalledTimes(1);
+    expect(onFailure.mock.calls[0]?.[0].tag).toBe('GetUser');
+    expect(onFailure.mock.calls[0]?.[0].error).toBe(defect);
   });
 
   it('invalidates every payload of a tag from the tag-only key prefix', async () => {
@@ -328,7 +344,11 @@ describe('makeRpcAdapter', () => {
     expect(chunks).toEqual([1, 2]);
     expect(result.current.error).toBeInstanceOf(StreamBroke);
     expect(onFailure).toHaveBeenCalledTimes(1);
-    expect(onFailure).toHaveBeenCalledWith(result.current.error);
+    expect(onFailure).toHaveBeenCalledWith({
+      tag: 'Broken',
+      error: result.current.error,
+      durationMs: expect.any(Number),
+    });
   });
 
   it('runs a stream outside React and resolves once it ends', async () => {
@@ -355,7 +375,11 @@ describe('makeRpcAdapter', () => {
 
     expect(chunks).toEqual([1, 2]);
     expect(rejection).toBeInstanceOf(StreamBroke);
-    expect(onFailure).toHaveBeenCalledWith(rejection);
+    expect(onFailure).toHaveBeenCalledWith({
+      tag: 'Broken',
+      error: rejection,
+      durationMs: expect.any(Number),
+    });
   });
 
   it('interrupts the server stream when the signal aborts, and rejects as an abort', async () => {

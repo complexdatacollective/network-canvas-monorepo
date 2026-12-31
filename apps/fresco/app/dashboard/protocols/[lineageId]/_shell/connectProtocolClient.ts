@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
 import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
+import { createCallFailureReporter } from '@codaco/protocol-builder-core/host/callFailures';
 import { createValue } from '@codaco/protocol-builder/host/createValue';
 import type {
   ProtocolEditorHost,
@@ -82,6 +83,12 @@ const DONE: Outcome<null> = { data: null, error: null };
 const reportError = (error: unknown, context: string) => {
   captureClientException(error, { context });
 };
+
+const reportFailures = () =>
+  createCallFailureReporter({
+    capture: captureClientEvent,
+    isExpected: (error) => !isDefect(error),
+  });
 
 type ConnectionOptions = Readonly<{
   userId: string;
@@ -191,10 +198,12 @@ function connectDraft({
 }: SourceOptions): SourceConnection {
   let isDiscarding = false;
   let isReplacing = false;
+  const reportFailure = reportFailures();
   const remote = connectRemote({
     url: RPC_URL,
     tabId,
     fence: () => lease.fence(),
+    reportFailure,
   });
   const feed = createDraftFeed({
     intervalMs: WATCH_INTERVAL_MS,
@@ -243,6 +252,7 @@ function connectDraft({
     feed,
     lease,
     write: writer.write,
+    reportFailure,
   });
 
   let host: ProtocolEditorHost | undefined;
@@ -406,7 +416,13 @@ function connectVersion({
   const version = findVersion(versions, source);
   if (version === undefined) throw new Error(`There is no version ${source}`);
 
-  const remote = connectRemote({ url: RPC_URL, tabId, fence: () => null });
+  const reportFailure = reportFailures();
+  const remote = connectRemote({
+    url: RPC_URL,
+    tabId,
+    fence: () => null,
+    reportFailure,
+  });
   let host: ProtocolEditorHost | undefined;
   const loaded = Promise.withResolvers<void>();
   loaded.promise.catch(() => undefined);
@@ -426,6 +442,7 @@ function connectVersion({
         basics,
         connection: remote,
         intl,
+        reportFailure,
       });
       loaded.resolve();
     } catch (error) {

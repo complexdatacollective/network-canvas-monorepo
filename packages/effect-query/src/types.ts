@@ -31,6 +31,13 @@ export type ErrorOf<Rpcs extends Rpc.Any, Tag extends Rpcs['_tag']> =
   | Rpc.Error<RpcFor<Rpcs, Tag>>
   | RpcClientError.RpcClientError;
 
+/** A call that failed, with the error that its contract declares or a defect. */
+export type RpcFailure<Rpcs extends Rpc.Any> = {
+  readonly tag: Rpcs['_tag'];
+  readonly error: unknown;
+  readonly durationMs: number;
+};
+
 export type StreamState<E> = {
   readonly status: 'idle' | 'streaming' | 'done' | 'failed';
   readonly error: E | undefined;

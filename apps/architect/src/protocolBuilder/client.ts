@@ -4,11 +4,13 @@ import {
   HostCaller,
   type HostSession,
 } from '@codaco/protocol-builder-core/contract/session';
+import { createCallFailureReporter } from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import {
   makeInProcessHost,
   type InProcessHost,
 } from '@codaco/protocol-builder/host/inProcess';
+import { posthog } from '~/analytics';
 
 import type { ArchitectStore } from './architectStore.ts';
 import { ArchitectHandlers } from './handlers.ts';
@@ -44,6 +46,11 @@ export function createArchitectClient(
   const { adapter, runtime } = makeInProcessHost(
     ArchitectHandlers(store, () => currentOtherTabName, resources),
     ArchitectHostSession,
+    {
+      reportFailure: createCallFailureReporter({
+        capture: (event, failure) => posthog.capture(event, failure),
+      }),
+    },
   );
   return {
     adapter,

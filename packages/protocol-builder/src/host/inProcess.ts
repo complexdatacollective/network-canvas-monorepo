@@ -11,7 +11,9 @@ import {
   type ProtocolBuilderRpcs,
 } from '@codaco/protocol-builder-core/contract';
 import type { HostSession } from '@codaco/protocol-builder-core/contract/session';
+import type { ReportCallFailure } from '@codaco/protocol-builder-core/host/callFailures';
 
+import { isRefusalOf } from '../state/attempt.ts';
 import type { ProtocolBuilderAdapter } from '../state/context.ts';
 
 // The wiring a host needs to serve the contract from handlers in its own
@@ -58,6 +60,8 @@ export type InProcessHostOptions = Readonly<{
    * inside `act` is delivered there.
    */
   scheduler?: Scheduler.Scheduler;
+  /** Told about each call that fails without an answer of its contract. */
+  reportFailure?: ReportCallFailure;
 }>;
 
 export type InProcessHost = Readonly<{
@@ -72,6 +76,7 @@ export function makeInProcessHost(
   session: Layer.Layer<HostSession>,
   options: InProcessHostOptions = {},
 ): InProcessHost {
+  const { reportFailure } = options;
   const client = Layer.effect(InProcessHostClient)(
     makeInProcessClient(ProtocolBuilderGroup),
   ).pipe(Layer.provide([handlers, session]));
@@ -89,7 +94,13 @@ export function makeInProcessHost(
       ProtocolBuilderRpcs,
       InProcessHostClient,
       InProcessHostClient
-    >({ runtime, client: InProcessHostClient }),
+    >({
+      runtime,
+      client: InProcessHostClient,
+      onFailure: ({ tag, error, durationMs }) => {
+        if (!isRefusalOf(tag, error)) reportFailure?.(tag, error, durationMs);
+      },
+    }),
     runtime,
   };
 }
