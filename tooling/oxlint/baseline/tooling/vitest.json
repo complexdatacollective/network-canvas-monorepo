@@ -1,0 +1,9 @@
+{
+  "no-low-value-comments": {
+    "tooling/vitest/legacy/disable-animations.js": 1,
+    "tooling/vitest/modern/browser-viewport.js": 1,
+    "tooling/vitest/modern/disable-animations.js": 2,
+    "tooling/vitest/modern/jest-dom-matchers.d.ts": 1,
+    "tooling/vitest/modern/with-animations-enabled.js": 1
+  }
+}

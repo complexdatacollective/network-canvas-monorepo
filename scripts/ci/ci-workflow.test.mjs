@@ -1901,6 +1901,16 @@ test('changed public npm versions are checked against the registry before merge'
   );
 });
 
+test('the recorded lint violations are compared with the base of a pull request', () => {
+  const check = getStep(ciJob('quality-support'), { id: 'lint_baseline' });
+  assert.equal(check['continue-on-error'], true);
+  assert.equal(check.env.BASE_SHA, '${{ github.event.pull_request.base.sha }}');
+  assert.match(
+    check.run,
+    /if \[\[ "\$GITHUB_EVENT_NAME" != "pull_request" \]\]; then[\s\S]*?node scripts\/lint-baseline\.mjs --check --base "\$BASE_SHA"/,
+  );
+});
+
 test('stable app versions deploy to their Netlify production sites', () => {
   const detectJob = ciJob('apps-release-detect');
   for (const [app, siteSecret] of [

@@ -159,7 +159,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
       preset_index: presetIndex,
       changed: 'highlight',
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
   }, [highlightIndex]);
 
   const skipFirstHullsRef = useRef(true);
@@ -173,7 +173,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
       preset_index: presetIndex,
       changed: 'group',
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
   }, [showConvexHulls]);
 
   const skipFirstEdgesRef = useRef(true);
@@ -187,7 +187,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
       preset_index: presetIndex,
       changed: 'edge_type',
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a change of preset is reported by handleChangePreset
   }, [showEdges]);
 
   // Stage properties

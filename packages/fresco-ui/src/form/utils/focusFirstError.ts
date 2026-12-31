@@ -378,7 +378,7 @@ export const focusFirstError = (
 
   // If no errored field is in the DOM, prevent crash.
   if (!first) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- tells the developer why the focus did not move
     console.warn(
       `focusFirstError(): no element found in DOM for ${fieldNames
         .map((fieldName) => `[data-field-name="${fieldName}"]`)

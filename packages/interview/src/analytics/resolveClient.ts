@@ -33,7 +33,7 @@ export async function resolveClient({
       INSTANCE_NAME,
     );
   } catch (e) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- nothing else says that no events are sent
     console.warn(
       '[@codaco/interview] failed to init analytics client; events suppressed',
       e,

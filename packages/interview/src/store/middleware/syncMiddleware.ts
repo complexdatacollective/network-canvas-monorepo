@@ -120,7 +120,7 @@ export const createSyncMiddleware = ({
       })
       .catch((e) => {
         const error = ensureError(e);
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the caller learns only that the write failed, so the cause is logged
         console.error('❌ Error syncing data:', error);
         return false;
       });

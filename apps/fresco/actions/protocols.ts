@@ -95,7 +95,7 @@ export async function deleteProtocols({
 
     return { status: 'deleted' };
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the caller gets only a general message, so the cause is logged
     console.log('delete protocols error: ', error);
     return {
       status: 'failed',
@@ -119,7 +119,7 @@ export async function cleanupUploadedFiles(keys: string[]) {
     await sweepUnreferencedFiles();
     return { error: null };
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the caller gets only a general message, so the cause is logged
     console.log('Error cleaning up uploaded files after failed import:', error);
     return {
       error: createMessageError(messages.copyFailedToCleanUpUploadedFiles),

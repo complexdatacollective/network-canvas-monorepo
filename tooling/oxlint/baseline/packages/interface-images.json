@@ -1,0 +1,5 @@
+{
+  "no-low-value-comments": {
+    "packages/interface-images/src/illustrations/kit.tsx": 1
+  }
+}

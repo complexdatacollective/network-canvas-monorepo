@@ -347,7 +347,7 @@ const createNodeTypeNamed = async (
  * goes through both gestures, so none of them can pass by a route the
  * researcher does not have.
  */
-const useTheCreatedType = async (
+const changeToTheCreatedType = async (
   harness: Harness,
   confirmLabel = 'Change the node type',
 ): Promise<void> => {
@@ -434,7 +434,7 @@ describe('creating the type a stage needs without leaving it', () => {
     });
 
     await createNodeTypeNamed(harness, 'Place');
-    await useTheCreatedType(harness);
+    await changeToTheCreatedType(harness);
 
     // The type is part of the stage's draft: the editor offers it at once, and
     // the protocol learns of it when the stage is saved.
@@ -558,7 +558,7 @@ describe('creating the type a stage needs without leaving it', () => {
     await screen.findByText('And who else?');
 
     await createNodeTypeNamed(harness, 'Place');
-    await useTheCreatedType(harness);
+    await changeToTheCreatedType(harness);
 
     expect(await screen.findByRole('radio', { name: 'Place' })).toBeChecked();
     expect(editorNodeTypeNames(harness)).toContain('Place');

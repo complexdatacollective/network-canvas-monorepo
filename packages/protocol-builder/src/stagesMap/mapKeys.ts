@@ -27,7 +27,7 @@ export type MapKeyActions = Readonly<{
 }>;
 
 /** The keys of the map, apart from + and −, which every canvas has. */
-export const useMapKeys = ({
+export const createMapKeyHandler = ({
   points,
   paths,
   ends,

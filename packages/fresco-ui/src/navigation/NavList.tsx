@@ -276,7 +276,7 @@ const NavList = ({ children, className }: NavListProps) => {
         : `items-${sections.length}`;
 
     sections.push(
-      // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+      // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the list semantics without it; see LIST_CLASSES
       <ul key={key} role="list" className={LIST_CLASSES}>
         {/*
           Renders nothing itself. It is how a `NavListGroup` that arrived

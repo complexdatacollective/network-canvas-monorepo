@@ -1,0 +1,6 @@
+{
+  "no-low-value-comments": {
+    "packages/protocols/scripts/check-compat-packages.mjs": 1,
+    "packages/protocols/scripts/sync-compat-package.mjs": 1
+  }
+}

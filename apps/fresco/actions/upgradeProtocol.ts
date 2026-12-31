@@ -87,7 +87,7 @@ export async function checkDataFile({
     await readStoredFile(asset.key);
     return { status: 'ok' };
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- the caller gets only a status, so the cause is logged
     console.error('Could not read a data file of a protocol:', error);
     return { status: 'failed' };
   }

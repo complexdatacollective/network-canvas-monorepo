@@ -1,0 +1,7 @@
+{
+  "no-low-value-comments": {
+    "packages/site-navigation-element/src/documentStyles.ts": 1,
+    "packages/site-navigation-element/src/public-types.d.ts": 1,
+    "packages/site-navigation-element/vitest.config.ts": 1
+  }
+}

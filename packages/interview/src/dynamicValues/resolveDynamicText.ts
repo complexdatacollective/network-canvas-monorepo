@@ -89,7 +89,7 @@ const warnedMessages = new Set<string>();
 const warnOfUnknownNames = (message: string, unknown: readonly string[]) => {
   if (!import.meta.env?.DEV || warnedMessages.has(message)) return;
   warnedMessages.add(message);
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- a warning for the developer, in a development build only
   console.warn(
     `[interview] Text uses ${unknown.map((name) => `"${name}"`).join(', ')}, which ${unknown.length === 1 ? 'refers' : 'refer'} to no value, and is read as missing. Validation refuses a protocol whose text does this.`,
   );
