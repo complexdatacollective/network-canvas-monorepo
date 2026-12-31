@@ -198,9 +198,9 @@ export default defineConfig({
     soundsNoInlinePlugin(),
     inlineWorkerPlugin(),
     isLibraryBuild && clientDirective.plugin,
-    // Storybook runs the React Compiler as Fresco does (see vitest.config.ts);
-    // the published build stays uncompiled, for each host to compile its way.
-    react({ compiler: !isLibraryBuild }),
+    // The published build is compiled here because its consumers do not compile
+    // it: Next.js, for one, skips everything in node_modules.
+    react({ compiler: true }),
     isLibraryBuild &&
       dts({
         entryRoot: 'src',

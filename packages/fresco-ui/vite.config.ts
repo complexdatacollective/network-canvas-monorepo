@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import react from '@vitejs/plugin-react';
 import { globSync } from 'tinyglobby';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
@@ -66,6 +68,19 @@ const inlineWorkerPlugin = () => ({
   },
 });
 
+const buildSources = globSync(BUILD_GLOB_PATTERNS, {
+  cwd: here,
+  absolute: true,
+});
+
+// A server component may render a module that does not declare 'use client',
+// and the compiler's runtime throws there: it reads React's client internals.
+// So the published build compiles only the modules that declare it.
+const USE_CLIENT = /^(?:\s|\/\/.*\n|\/\*[\s\S]*?\*\/)*(['"])use client\1/;
+const clientSources = buildSources.filter((path) =>
+  USE_CLIENT.test(readFileSync(path, 'utf8')),
+);
+
 export default defineConfig({
   oxc: {
     jsx: { runtime: 'automatic' },
@@ -95,14 +110,12 @@ export default defineConfig({
         // which isn't externalized, so shipping them as entries inlines the
         // whole test runtime (~874 kB) into dist. They're never imported from
         // dist — only by *.stories.tsx, which resolve them from src.
-        globSync(BUILD_GLOB_PATTERNS, { cwd: here, absolute: true }).map(
-          (abs) => [
-            relative(srcRoot, abs)
-              .replace(/\\/g, '/')
-              .replace(/\.[jt]sx?$/, ''),
-            abs,
-          ],
-        ),
+        buildSources.map((abs) => [
+          relative(srcRoot, abs)
+            .replace(/\\/g, '/')
+            .replace(/\.[jt]sx?$/, ''),
+          abs,
+        ]),
       ),
       external: [externalRegex, /^node:/],
       output: {
@@ -130,6 +143,11 @@ export default defineConfig({
     // Storybook and Vitest load this config too and resolve this package from
     // source, where readable ICU strings and parse errors are the point.
     !process.env.STORYBOOK && !process.env.VITEST && appI18n(),
+    // Consumers do not compile this package themselves: Next.js, for one, skips
+    // everything in node_modules. The tests compile it in vitest.config.ts.
+    !process.env.STORYBOOK &&
+      !process.env.VITEST &&
+      react({ compiler: true, include: clientSources }),
     // Skip dts emission when this config is loaded by Storybook (preview
     // build) or Vitest. Storybook's CLI sets STORYBOOK=true; Vitest sets
     // VITEST=true.
