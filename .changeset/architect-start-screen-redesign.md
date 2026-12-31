@@ -25,7 +25,7 @@ Architect has a new start screen.
   and you can also move between the pages with the Back and Forward buttons of
   your browser.
 - All the pages of Architect, including those of an open protocol, now have a
-  background of graph paper.
+  background of graph paper with a fine grain.
 - The dates when a protocol was added and last edited now include the year if
   they are not in the current year.
 - The explanation of where your protocols are stored, and the button that clears

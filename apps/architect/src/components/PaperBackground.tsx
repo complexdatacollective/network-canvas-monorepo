@@ -10,7 +10,9 @@ const PaperBackground = () => (
     data-testid="paper-background"
     className="@container-size pointer-events-none fixed inset-0 -z-10 bg-(--paper-page) print:hidden"
   >
-    <div className="paper-squares size-full" />
+    <div className="paper-squares absolute inset-0" />
+    {/* The grain of the paper, over the printed lines. */}
+    <div className="paper-grain absolute inset-0 opacity-75 dark:opacity-40" />
   </div>
 );
 

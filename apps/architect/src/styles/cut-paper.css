@@ -699,6 +699,14 @@
     var(--square) var(--square);
 }
 
+/* The grain of smooth paper: a seamless tile of fine noise, in transparent
+   white for the light and violet for the shade, so that it suits every colour
+   of paper. It has two pixels for each one of the page. */
+@utility paper-grain {
+  background-image: url('../images/paper-grain.webp');
+  background-size: 160px 160px;
+}
+
 /* Fades the ends of a `ScrollArea` where there is more to scroll to, over
    whatever lies behind it. `ScrollArea` publishes the two distances. */
 @utility paper-fades {
