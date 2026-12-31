@@ -1200,7 +1200,6 @@
     "packages/protocol-builder/src/fields/dynamicText/ConditionalSectionView.tsx": 3,
     "packages/protocol-builder/src/fields/dynamicText/ConditionalTextSettings.tsx": 1,
     "packages/protocol-builder/src/fields/dynamicText/DynamicMessageEditor.tsx": 1,
-    "packages/protocol-builder/src/fields/dynamicText/PillPopoverContent.tsx": 1,
     "packages/protocol-builder/src/fields/dynamicText/caseFocus.ts": 1,
     "packages/protocol-builder/src/fields/dynamicText/useDefinitionsDraft.ts": 1,
     "packages/protocol-builder/src/fields/dynamicText/useFunctionPills.tsx": 1,

@@ -49,16 +49,18 @@ type Covered = Readonly<{ top: number; bottom: number }>;
  * The element that the host's bars are read from (`WINDOW_COVERED_TOP`,
  * `COVERED_BOTTOM`), drawn by a popover that stands over the page beside the
  * editor (a pill's popover) where it inherits them: in the editor, outside
- * the popup, which is drawn elsewhere. It resolves each as one of its
- * margins, since a custom property is read back as the string that it was
- * given. `hostClearanceAt` reads it.
+ * the popup, which is drawn elsewhere. It is as high as the bars at the top and
+ * as wide as those at the bottom are high, since a custom property is read back
+ * as the string that it was given, and so that a `ResizeObserver` tells when
+ * either changes. `hostClearanceAt` reads it.
  */
 export const COVERED_PROBE_PROPS = {
   'aria-hidden': true,
-  'className': 'invisible absolute size-0',
+  // Fixed, so that it adds nothing to what scrolls.
+  'className': 'pointer-events-none invisible fixed start-0 top-0',
   'style': {
-    marginTop: `var(${WINDOW_COVERED_TOP}, 0px)`,
-    marginBottom: `var(${COVERED_BOTTOM}, 0px)`,
+    height: `var(${WINDOW_COVERED_TOP}, 0px)`,
+    width: `var(${COVERED_BOTTOM}, 0px)`,
   } satisfies CSSProperties,
 } as const;
 
@@ -72,8 +74,8 @@ export const coveredAt = (probe: HTMLElement | null): Covered => {
   if (probe === null) return { top: 0, bottom: 0 };
   const style = getComputedStyle(probe);
   return {
-    top: pixelsIn(style.marginTop),
-    bottom: pixelsIn(style.marginBottom),
+    top: pixelsIn(style.height),
+    bottom: pixelsIn(style.width),
   };
 };
 

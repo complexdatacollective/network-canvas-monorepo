@@ -542,20 +542,33 @@ test.describe('a function', () => {
       exact: true,
     });
     await expect(settings).toBeVisible();
-    await expect(
-      page.getByRole('banner').getByRole('link', { name: 'Architect' }),
-    ).toBeInViewport();
+    const header = page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Architect' });
+    await expect(header).toBeInViewport();
     const pages = page.getByRole('navigation', { name: 'Protocol pages' });
-    await expect
-      .poll(async () => {
-        const [popover, links] = [
-          await settings.boundingBox(),
-          await pages.boundingBox(),
-        ];
-        if (popover === null || links === null) return undefined;
-        return popover.y - (links.y + links.height);
-      })
-      .toBeGreaterThan(0);
+    const roomBelowBar = async () => {
+      const [popover, links] = [
+        await settings.boundingBox(),
+        await pages.boundingBox(),
+      ];
+      if (popover === null || links === null) return Number.NaN;
+      return popover.y - (links.y + links.height);
+    };
+    await expect.poll(roomBelowBar).toBeGreaterThan(0);
+    const room = Math.round(await roomBelowBar());
+
+    // In one step, so that nothing scrolls after the header has left or come.
+    const scrollTo = (top: number) =>
+      page.getByRole('main').evaluate((main, to) => {
+        main.parentElement?.scrollTo({ top: to, behavior: 'instant' });
+      }, top);
+    await scrollTo(100);
+    await expect(header).not.toBeInViewport();
+    await expect.poll(roomBelowBar).toBeGreaterThan(0);
+    await scrollTo(0);
+    await expect(header).toBeInViewport();
+    await expect.poll(async () => Math.round(await roomBelowBar())).toBe(room);
   });
 });
 

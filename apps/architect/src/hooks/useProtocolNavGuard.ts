@@ -635,6 +635,9 @@ export const promptDiscardDraft = async (
           }),
       intent: 'warning',
       size: 'readable',
+      // A link in the menu of the bar is gone once it is followed.
+      finalFocus: () =>
+        document.querySelector<HTMLElement>('[data-part="protocol-menu"]'),
       actions: {
         primary: {
           label: createElement(AppMessage, {

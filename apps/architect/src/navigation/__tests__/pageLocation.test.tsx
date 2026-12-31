@@ -78,13 +78,20 @@ describe('the address of the page that is drawn', () => {
     expect(screen.getByText('/protocol/codebook?')).toBeInTheDocument();
   });
 
-  it('moves the card of a stage only where its editor opens at the title', () => {
-    const movement = () =>
-      document.documentElement.getAttribute('data-page-morph');
-    renderAt('/protocol');
-    go('/protocol/stage/abc#skip-logic');
-    expect(movement()).toBe('opens-page');
-  });
+  it.each([
+    ['moves', 'at its title', '/protocol/stage/abc', 'opens-stage'],
+    ['leaves', 'at a section', '/protocol/stage/abc#skip-logic', 'opens-page'],
+  ])(
+    '%s the card of a stage where the editor opens %s',
+    (_does, _where, path, movement) => {
+      renderAt('/protocol');
+      go(path);
+      expect(document.documentElement).toHaveAttribute(
+        'data-page-morph',
+        movement,
+      );
+    },
+  );
 
   it('starts one movement for a navigation, however often it is marked in the history', () => {
     renderAt('/protocol');

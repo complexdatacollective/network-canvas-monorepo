@@ -50,7 +50,7 @@ import { readNewStage } from '~/protocolBuilder/editorPlaces';
 import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
-import { belowSiteNav } from '~/utils/siteNavHeight';
+import { belowSiteNavInWindow } from '~/utils/siteNavHeight';
 
 const ACTION_TOOLBAR_REACH = `var(${ACTION_TOOLBAR_REACH_VARIABLE})`;
 
@@ -262,7 +262,7 @@ const StageEditorRoute = () => {
   return (
     <StageEditorScroller
       coveredTop={`var(${NAV_BAR_REACH_VARIABLE})`}
-      windowCoveredTop={belowSiteNav(NAV_BAR_REACH_VARIABLE)}
+      windowCoveredTop={belowSiteNavInWindow(NAV_BAR_REACH_VARIABLE)}
       coveredBottom={ACTION_TOOLBAR_REACH}
     >
       <ProjectSiteHeader />

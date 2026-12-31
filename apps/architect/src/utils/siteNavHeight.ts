@@ -1,3 +1,5 @@
+import { ROUTE_HEIGHT_VARIABLE } from './routeHeight';
+
 /**
  * The height of the header that the Network Canvas websites share, at the top of
  * an open protocol's pages, as a CSS custom property on the document root.
@@ -24,6 +26,10 @@ export const setSiteNavShown = (isShown: boolean | null) => {
   }
 };
 
-/** What a bar covers of the window, with the header above it while it is seen. */
+/** What a bar covers of a protocol's page, with the header above it while it is seen. */
 export const belowSiteNav = (variable: string) =>
   `calc(var(${variable}) + var(${SITE_NAV_SHOWN_VARIABLE}))`;
+
+/** How far down the window that is, with the notices above every page. */
+export const belowSiteNavInWindow = (variable: string) =>
+  `calc(100dvh - var(${ROUTE_HEIGHT_VARIABLE}, 100dvh) + ${belowSiteNav(variable)})`;

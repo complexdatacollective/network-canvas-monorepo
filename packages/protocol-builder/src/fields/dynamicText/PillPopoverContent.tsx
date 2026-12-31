@@ -82,24 +82,22 @@ export function PillPopoverContent({
 }: PillPopoverContentProps) {
   const probeRef = useRef<HTMLSpanElement>(null);
   const [clearance, setClearance] = useState(() => hostClearanceAt(null));
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- measures what the host's bars cover, which is known only from what is drawn
   useLayoutEffect(() => {
+    const probe = probeRef.current;
+    if (probe === null) return undefined;
     const measure = () => {
-      const next = hostClearanceAt(probeRef.current);
+      const next = hostClearanceAt(probe);
       setClearance((current) =>
         sameClearance(current, next) ? current : next,
       );
     };
     measure();
-    window.addEventListener('resize', measure);
-    // A header of the host may scroll away above its bar, and come back.
-    window.addEventListener('scroll', measure, {
-      capture: true,
-      passive: true,
-    });
-    return () => {
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, { capture: true });
-    };
+    // Not when the page scrolls: a host may say only later that a header above
+    // its bar has scrolled away or come back.
+    const observer = new ResizeObserver(measure);
+    observer.observe(probe);
+    return () => observer.disconnect();
   }, []);
   const [headingSlot, setHeadingSlot] = useState<HTMLElement | null>(null);
 

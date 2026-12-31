@@ -478,6 +478,36 @@ test('the browser’s Back button asks before the changes to a stage are lost', 
   await expect(architectPage).toHaveURL(/\/protocol$/);
 });
 
+test('refusing to leave a stage returns the focus to the menu that the link was in', async ({
+  architectPage,
+  seed,
+}) => {
+  await architectPage.setViewportSize({ width: 1100, height: 800 });
+  await seed(emptyProtocol());
+  await gotoProtocol(architectPage);
+  await new StageEditor(architectPage).createNew('EgoForm');
+  const name = architectPage.getByRole('textbox', { name: 'Stage name' });
+  await expect(name).toHaveValue('Ego Form');
+  await name.fill('About You');
+
+  const menu = architectPage.getByRole('button', { name: 'Open menu' });
+  await menu.press('Enter');
+  // It takes the focus a moment after it is drawn.
+  const closeMenu = architectPage.locator('[aria-label="Close menu"]');
+  await expect(closeMenu).toBeFocused();
+  await architectPage
+    .getByRole('dialog')
+    .getByRole('link', { name: 'Codebook' })
+    .press('Enter');
+  // The menu is gone, and the link in it, before the question is answered.
+  await expect(closeMenu).toHaveCount(0);
+  await architectPage
+    .getByRole('dialog', { name: 'Discard unsaved stage changes?' })
+    .getByRole('button', { name: 'Cancel' })
+    .press('Enter');
+  await expect(menu).toBeFocused();
+});
+
 test('a page opened from the bar asks before the changes to a stage are lost', async ({
   architectPage,
   seed,

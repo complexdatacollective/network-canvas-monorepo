@@ -136,6 +136,7 @@ const ProtocolBar = ({
           </div>
           <IconButton
             variant="text"
+            data-part="protocol-menu"
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
             lang="en"
@@ -179,11 +180,6 @@ const ProtocolBar = ({
                     role="presentation"
                     onClick={(event) => {
                       closeMenuFromLinkEvent(event.target);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        closeMenuFromLinkEvent(event.target);
-                      }
                     }}
                     className="flex flex-1 flex-col"
                   >

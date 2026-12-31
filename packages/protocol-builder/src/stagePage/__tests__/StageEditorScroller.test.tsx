@@ -44,7 +44,7 @@ describe('what the stage editor’s page scrolls in', () => {
     expect(style.scrollPaddingBlockStart).toBe('3rem');
     // What a popover opened from a pill measures.
     const probe = scroller.querySelector('span');
-    expect(probe?.style.marginTop).toBe(
+    expect(probe?.style.height).toBe(
       'var(--protocol-builder-window-covered-top, 0px)',
     );
     expect(
