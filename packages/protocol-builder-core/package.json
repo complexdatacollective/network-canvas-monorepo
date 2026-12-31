@@ -38,6 +38,7 @@
     "./operations/types": "./src/operations/types.ts",
     "./planning/assembledCurrentProtocol": "./src/planning/assembledCurrentProtocol.ts",
     "./planning/codebookPlans": "./src/planning/codebookPlans.ts",
+    "./planning/documentsAfter": "./src/planning/documentsAfter.ts",
     "./planning/operationPlans": "./src/planning/operationPlans.ts",
     "./planning/sectionPlans": "./src/planning/sectionPlans.ts",
     "./planning/types": "./src/planning/types.ts",

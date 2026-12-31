@@ -15,9 +15,9 @@ import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectActions from '~/components/ProjectNav/ProjectActions';
+import { changeProtocol } from '~/ducks/modules/__tests__/changeProtocol';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
-import { updateTypeAsync } from '~/ducks/modules/protocol/codebook';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
@@ -98,24 +98,23 @@ const rename = async ({ user }: Page, from: string, to: string) => {
   await waitFor(() => expect(queryNameField()).not.toBeInTheDocument());
 };
 
-const createAttribute = async ({ store }: Page, name: string) => {
+const createAttribute = ({ store }: Page, name: string) => {
   const id = testId(name);
-  const person = getProtocol(store.getState())?.codebook.node?.[PERSON];
-  await store
-    .dispatch(
-      updateTypeAsync({
-        entity: 'node',
-        type: PERSON,
-        configuration: {
-          ...person,
-          variables: {
-            ...person?.variables,
-            [id]: { name, type: 'text', component: 'Text' },
-          },
-        },
-      }),
-    )
-    .unwrap();
+  const codebook = getProtocol(store.getState())?.codebook;
+  const person = codebook?.node?.[PERSON];
+  if (person === undefined) throw new Error('The protocol has no person type');
+  const variables = {
+    ...person.variables,
+    [id]: { name, type: 'text' as const, component: 'Text' as const },
+  };
+  act(() =>
+    changeProtocol(store, {
+      codebook: {
+        ...codebook,
+        node: { ...codebook?.node, [PERSON]: { ...person, variables } },
+      },
+    }),
+  );
   return id;
 };
 
@@ -163,7 +162,7 @@ describe('undo and redo on the Codebook page', () => {
   it('ask before they discard the changes of an open row', async () => {
     const page = renderPage();
     const { user } = page;
-    const id = await createAttribute(page, 'just_made');
+    const id = createAttribute(page, 'just_made');
     await user.click(row('just_made'));
     await user.type(nameField(), '_2');
 
@@ -211,7 +210,7 @@ describe('undo and redo on the Codebook page', () => {
   it('do not open a row again when its attribute comes back', async () => {
     const page = renderPage();
     const { user } = page;
-    const id = await createAttribute(page, 'just_made');
+    const id = createAttribute(page, 'just_made');
     await user.click(row('just_made'));
 
     await user.click(button('Undo'));
@@ -226,7 +225,7 @@ describe('undo and redo on the Codebook page', () => {
   it('give an open row without changes the values that the attribute has again', async () => {
     const page = renderPage();
     const { user, store } = page;
-    const id = await createAttribute(page, 'just_made');
+    const id = createAttribute(page, 'just_made');
     await rename(page, 'just_made', 'renamed');
     await user.click(row('renamed'));
     expect(nameField()).toHaveValue('renamed');

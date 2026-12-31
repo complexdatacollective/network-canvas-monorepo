@@ -5,6 +5,7 @@ import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import {
   creationIndex,
   type InterfaceTextUpdate,
+  isFinishSessionStage,
 } from '@codaco/protocol-validation';
 
 import type {
@@ -13,7 +14,7 @@ import type {
 } from '../contract/schemas.ts';
 import { withoutVersionsForCodebookChange } from '../operations/removedOptionVersions.ts';
 import { retirableAssetsInSections } from '../retiredAssets.ts';
-import type { SectionDoc } from '../sections/apply.ts';
+import { canonicalize, type SectionDoc } from '../sections/apply.ts';
 import { isEmptyInterviewSection } from '../sections/protocolDocument.ts';
 import {
   ASSETS_SECTION,
@@ -27,13 +28,21 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '../sections/taxonomy.ts';
-import { sectionShapeIssues } from '../sections/validation.ts';
+import {
+  sectionShapeIssues,
+  type SectionIssue,
+} from '../sections/validation.ts';
 import { clearEncryptedAttributes } from '../stages/encryptedAttributes.ts';
-import { isLastAnonymisationStage } from '../stages/stageGuards.ts';
+import {
+  isLastAnonymisationStage,
+  isLastFinishStage,
+  stagesBlockingMove,
+} from '../stages/stageGuards.ts';
 import { assembledCurrentProtocol } from './assembledCurrentProtocol.ts';
 import { documentsAfter } from './documentsAfter.ts';
 import { nodeTypeWrites } from './nodeTypeWrites.ts';
 import { changedSections } from './operationPlans.ts';
+import { stageAsStored, withEdgeTypeColors } from './storedDocuments.ts';
 import type {
   Blocked,
   InvalidSection,
@@ -93,7 +102,7 @@ export function planSubmit(
   const { sectionId: id, document, assetEntries, retire } = request;
   if (documents[id] === undefined) return { status: 'notFound', sectionId: id };
   if (!access.callerHolds(id)) return { status: 'notLockHolder' };
-  const issues = sectionShapeIssues(id, document);
+  const issues = submittedIssues(documents, id, document);
   if (issues.length > 0) {
     return { status: 'invalidShape', sectionId: id, issues };
   }
@@ -151,11 +160,11 @@ export function planCreate(
     return { status: 'exists', sectionId: target };
   }
   const created = isStage && id !== undefined ? { ...document, id } : document;
-  const issues = sectionShapeIssues(target, created);
+  const issues = createdIssues(target, created);
   if (issues.length > 0) {
     return { status: 'invalidShape', sectionId: target, issues };
   }
-  const writes: SectionWrite[] = [[target, created]];
+  const writes: SectionWrite[] = [submittedWrite(documents, target, created)];
   if (isStage && id !== undefined) {
     writes.push([
       STAGE_ORDER_SECTION,
@@ -178,6 +187,9 @@ export function planCreate(
  * A stage that other stages name is refused, not swept: a skip destination,
  * or the pedigree that a stage describes, is a decision about that other
  * stage, which removing this one must not change.
+ *
+ * The interview has to end at a finish stage, so the last one stays. No other
+ * section names it, so the refusal names its place in the stage order.
  */
 export function planDeleteStage(
   { documents, access }: PlanContext,
@@ -193,11 +205,19 @@ export function planDeleteStage(
   }
   const remaining = stageReferences(assembledProtocol(documents), stageId);
   if (remaining.length > 0) return { status: 'referenced', remaining };
+  const ordered = orderedStages(documents, order);
+  if (isLastFinishStage(ordered, stageId)) {
+    const index = ordered.findIndex(({ id }) => id === stageId);
+    return {
+      status: 'referenced',
+      remaining: [{ sectionId: STAGE_ORDER_SECTION, path: ['stages', index] }],
+    };
+  }
   const stages = stageList(order).filter((entry) => entry !== stageId);
   return unlessBlocked(access, [
     [target, undefined],
     [STAGE_ORDER_SECTION, { ...order, stages }],
-    ...(isLastAnonymisationStage(orderedStages(documents, order), stageId)
+    ...(isLastAnonymisationStage(ordered, stageId)
       ? nodeTypeWrites(documents, produce(clearEncryptedAttributes))
       : []),
   ]);
@@ -237,12 +257,129 @@ function planCarried(
     assetEntries,
     retire,
   );
-  return withoutRemovedOptions({ documents, access }, [
-    ...writes,
-    ...(manifest === undefined ? [] : [[ASSETS_SECTION, manifest] as const]),
-    ...(settings === undefined ? [] : [[SETTINGS_SECTION, settings] as const]),
-    ...carried.writes,
-  ]);
+  return withoutRemovedOptions(
+    { documents, access },
+    withEdgeTypeColors(documents, [
+      ...writes,
+      ...(manifest === undefined ? [] : [[ASSETS_SECTION, manifest] as const]),
+      ...(settings === undefined
+        ? []
+        : [[SETTINGS_SECTION, settings] as const]),
+      ...carried.writes,
+    ]),
+  );
+}
+
+/** Why `document` cannot be created as the section `id`. */
+function createdIssues(
+  id: ProtocolSectionId,
+  document: SectionDoc,
+): SectionIssue[] {
+  const issues = sectionShapeIssues(id, document);
+  if (issues.length > 0) return issues;
+  // The protocol contains the interview's section only while it has definitions.
+  return id === INTERVIEW_SECTION && isEmptyInterviewSection(document)
+    ? [{ path: [], message: 'An empty section cannot be created.' }]
+    : [];
+}
+
+/** Why `document` cannot take the place of the section that is stored as `id`. */
+function submittedIssues(
+  documents: PlanContext['documents'],
+  id: ProtocolSectionId,
+  document: SectionDoc,
+): SectionIssue[] {
+  const { kind } = parseSectionId(id);
+  if (kind === 'assets') return manifestIssues(documents[id] ?? {}, document);
+  const issues = sectionShapeIssues(id, document);
+  if (issues.length > 0) return issues;
+  if (kind === 'stage') return stageTypeIssues(documents[id], document);
+  if (kind === 'stageOrder') return stageOrderIssues(documents, document);
+  return [];
+}
+
+/**
+ * A submitted manifest can only leave entries out: a new entry comes with the
+ * resource that a write promotes. Every other entry is the stored one, which
+ * can be an API key stored without its value, so its shape is not checked.
+ */
+function manifestIssues(
+  stored: SectionDoc,
+  submitted: SectionDoc,
+): SectionIssue[] {
+  return Object.entries(submitted).flatMap(([assetId, entry]) => {
+    if (!Object.hasOwn(stored, assetId)) {
+      return [
+        {
+          path: [assetId],
+          message: 'A resource cannot be added without its file or its value.',
+        },
+      ];
+    }
+    return canonicalize(entry) === canonicalize(stored[assetId])
+      ? []
+      : [{ path: [assetId], message: 'A stored resource cannot be changed.' }];
+  });
+}
+
+/**
+ * The finish stages sit together at the end of the interview, so changing the
+ * type of a stage into or out of theirs would leave a stage that no participant
+ * reaches, or no stage to end at.
+ */
+function stageTypeIssues(
+  stored: SectionDoc | undefined,
+  submitted: SectionDoc,
+): SectionIssue[] {
+  return isFinishSessionStage({ type: stageTypeOf(stored) }) ===
+    isFinishSessionStage({ type: stageTypeOf(submitted) })
+    ? []
+    : [
+        {
+          path: ['type'],
+          message:
+            'A stage cannot be changed into the finish stage, or the finish stage into another kind of stage.',
+        },
+      ];
+}
+
+/**
+ * A submitted order has each stage of the protocol once, and moves no stage to
+ * a place that a stage may not have (see `stagesBlockingMove`).
+ */
+function stageOrderIssues(
+  documents: PlanContext['documents'],
+  submitted: SectionDoc,
+): SectionIssue[] {
+  const stored = stageList(documents[STAGE_ORDER_SECTION] ?? {});
+  const next = stageList(submitted);
+  if (
+    next.length !== stored.length ||
+    next.some((id) => !stored.includes(id))
+  ) {
+    return [
+      {
+        path: ['stages'],
+        message:
+          'The order of the stages must contain each stage of the protocol once.',
+      },
+    ];
+  }
+  const { stages } = assembledCurrentProtocol(documents, {
+    tolerateStageOrder: true,
+  });
+  const reordered = next.flatMap((id) =>
+    stages.filter((stage) => stage.id === id),
+  );
+  return stagesBlockingMove(stages, reordered).length === 0
+    ? []
+    : [
+        {
+          path: ['stages'],
+          message:
+            'A stage must come before the stage that its skip logic leads to, and the finish stages must come last.',
+        },
+      ];
 }
 
 /**
@@ -337,9 +474,15 @@ function planCodebook(
   return unread === undefined
     ? {
         status: 'ok',
-        writes: writes.map(([id, document]) =>
-          submittedWrite(documents, id, document),
-        ),
+        // A new section of the interview that is empty is not stored.
+        writes: writes
+          .filter(
+            ([id, document]) =>
+              id !== INTERVIEW_SECTION ||
+              documents[id] !== undefined ||
+              !isEmptyInterviewSection(document),
+          )
+          .map(([id, document]) => submittedWrite(documents, id, document)),
       }
     : {
         status: 'invalidShape',
@@ -349,8 +492,9 @@ function planCodebook(
 }
 
 /**
- * The write of a section that an editor submitted. A document that leaves the
- * interview without definitions removes its section (see `Submit`).
+ * The write of a section that an editor submitted, as it is stored. A document
+ * that leaves the interview without definitions removes its section (see
+ * `Submit`).
  */
 function submittedWrite(
   documents: PlanContext['documents'],
@@ -361,7 +505,10 @@ function submittedWrite(
     id === INTERVIEW_SECTION &&
     documents[id] !== undefined &&
     isEmptyInterviewSection(document);
-  return [id, removes ? undefined : document];
+  if (removes) return [id, undefined];
+  return parseSectionId(id).kind === 'stage'
+    ? [id, stageAsStored(id, document)]
+    : [id, document];
 }
 
 /**

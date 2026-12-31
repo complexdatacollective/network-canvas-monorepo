@@ -177,6 +177,33 @@ describe('planSubmit', () => {
   });
 });
 
+describe('an empty section of the interview that comes with a stage', () => {
+  it('is left out when the protocol does not have the section', () => {
+    const codebook = [
+      { sectionId: INTERVIEW, document: Redacted.make({}) },
+    ] as const;
+    expect(
+      planned(
+        planSubmit(context(), {
+          sectionId: STAGE,
+          document: stageDocument,
+          codebook,
+        }),
+      ).writes,
+    ).toEqual([[STAGE, stageDocument]]);
+    const { id: _id, ...document } = stageDocument;
+    const created = planned(
+      planCreate(context(), {
+        kind: 'stage',
+        document,
+        codebook,
+        nextId: () => testId('created'),
+      }),
+    );
+    expect(created.writes.map(([id]) => id)).not.toContain(INTERVIEW);
+  });
+});
+
 describe('deleting an option that text has a version for', () => {
   const WEATHER = testId('dynamic/weather');
   const [SUN, RAIN, SNOW] = ['sun', 'rain', 'snow'].map((value) => ({
@@ -338,6 +365,23 @@ describe('planCreate', () => {
       ),
     ).toEqual({ status: 'exists', sectionId: INTERVIEW });
   });
+
+  it.each([{}, { dynamicAttributes: {} }])(
+    'refuses an empty section of the interview: %j',
+    (document) => {
+      expect(
+        planCreate(context(), {
+          kind: 'codebookInterview',
+          document,
+          nextId: () => testId('created'),
+        }),
+      ).toEqual({
+        status: 'invalidShape',
+        sectionId: INTERVIEW,
+        issues: [{ path: [], message: 'An empty section cannot be created.' }],
+      });
+    },
+  );
 
   const { id: _id, ...document } = stageDocument;
 

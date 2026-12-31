@@ -12,6 +12,7 @@ import activeProtocolReducer, {
   undoWithNavigation,
 } from '../activeProtocol';
 import appReducer, { setProtocolLockState } from '../app';
+import { changeProtocol } from './changeProtocol';
 
 vi.mock('wouter/use-browser-location', () => ({ navigate: vi.fn() }));
 
@@ -60,7 +61,7 @@ describe('undoWithNavigation', () => {
   it('reverts in place when the change lives on the current page', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     const outcome = store.dispatch(undoWithNavigation());
 
@@ -72,7 +73,7 @@ describe('undoWithNavigation', () => {
   it('reverts AND navigates in a single activation when the change lives on another page', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     // The researcher has since moved away from where the change was made.
     setPath('/protocol/assets');
@@ -90,8 +91,8 @@ describe('undoWithNavigation', () => {
   it('reverts consecutive same-page changes one per activation', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'A' }));
-    store.dispatch(actionCreators.updateProtocol({ description: 'B' }));
+    changeProtocol(store, { name: 'A' });
+    changeProtocol(store, { description: 'B' });
 
     setPath('/protocol');
     store.dispatch(undoWithNavigation());
@@ -114,10 +115,10 @@ describe('undoWithNavigation', () => {
   it('targets the page of the change being reverted, not the one before it', () => {
     setPath('/protocol/assets');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'A' }));
+    changeProtocol(store, { name: 'A' });
 
     setPath('/protocol/codebook');
-    store.dispatch(actionCreators.updateProtocol({ description: 'B' }));
+    changeProtocol(store, { description: 'B' });
 
     setPath('/protocol');
     const outcome = store.dispatch(undoWithNavigation());
@@ -136,7 +137,7 @@ describe('undoWithNavigation', () => {
   it('applies without moving the researcher off the Summary report', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     setPath('/protocol/summary');
     const outcome = store.dispatch(undoWithNavigation());
@@ -149,7 +150,7 @@ describe('undoWithNavigation', () => {
   it('routes a committed stage edit to the stage list, not the editor, while applying it', () => {
     setPath('/protocol/stage/stage-1');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     setPath('/protocol/codebook');
     const outcome = store.dispatch(undoWithNavigation());
@@ -164,7 +165,7 @@ describe('undoWithNavigation', () => {
   it('applies a change recorded on a page that reveals nothing without moving the researcher', () => {
     setPath('/protocol/summary');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     setPath('/protocol');
     const outcome = store.dispatch(undoWithNavigation());
@@ -176,7 +177,7 @@ describe('undoWithNavigation', () => {
 
   it('reverts path-less (legacy) entries in place', () => {
     const store = seeded(() => '');
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     setPath('/protocol/assets');
     const outcome = store.dispatch(undoWithNavigation());
@@ -229,7 +230,7 @@ describe('redoWithNavigation', () => {
   it('reapplies AND navigates in a single activation when the change lives on another page', () => {
     setPath('/protocol/assets');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
     store.dispatch(undoWithNavigation());
     expect(store.getState().activeProtocol.present?.name).toBe('Orig');
 
@@ -246,7 +247,7 @@ describe('redoWithNavigation', () => {
   it('reapplies in place when the change lives on the current page', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
     store.dispatch(undoWithNavigation());
 
     const outcome = store.dispatch(redoWithNavigation());
@@ -259,7 +260,7 @@ describe('redoWithNavigation', () => {
   it('does nothing when there is nothing to redo', () => {
     setPath('/protocol/assets');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     const outcome = store.dispatch(redoWithNavigation());
 
@@ -273,7 +274,7 @@ describe('redoWithNavigation', () => {
   it('becomes available immediately after a cross-page undo', () => {
     setPath('/protocol/codebook');
     const store = seeded();
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
 
     setPath('/protocol/assets');
     store.dispatch(undoWithNavigation());
@@ -296,7 +297,7 @@ describe('history operations in a tab that does not own the saved copy', () => {
       middleware: (getDefault) => getDefault({ serializableCheck: false }),
     });
     store.dispatch(actionCreators.setActiveProtocol(baseProtocol));
-    store.dispatch(actionCreators.updateProtocol({ name: 'Renamed' }));
+    changeProtocol(store, { name: 'Renamed' });
     return store;
   };
 

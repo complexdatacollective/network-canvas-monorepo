@@ -75,7 +75,7 @@ describe('protocolLibraryListener', () => {
     const store = makeStore();
 
     store.dispatch({
-      type: 'activeProtocol/updateProtocol',
+      type: 'activeProtocol/protocolOperationApplied',
       payload: { description: 'unvalidated' },
     });
     await flushEffects();

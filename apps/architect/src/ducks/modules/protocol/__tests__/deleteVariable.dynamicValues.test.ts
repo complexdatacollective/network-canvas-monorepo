@@ -1,7 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { assert, describe, expect, it } from 'vitest';
+import { assert, describe, expect, it, onTestFinished } from 'vitest';
 
 import { createAppIntl } from '@codaco/app-i18n/messages';
+import { ReferencesRemain } from '@codaco/protocol-builder-core/contract/errors';
+import { variableUsageHitsOf } from '@codaco/protocol-builder-core/derived/indexes';
 import { testVariableId } from '@codaco/protocol-builder-core/testing/testId';
 import { entityPropertiesOf } from '@codaco/protocol-builder/display/codebookUsage';
 import {
@@ -10,10 +12,10 @@ import {
 } from '@codaco/protocol-validation';
 import developmentProtocol from '@codaco/protocols/development';
 import { actionCreators as protocolActions } from '~/ducks/modules/activeProtocol';
-import { deleteVariableAsync } from '~/ducks/modules/protocol/codebook';
+import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { createArchitectClient } from '~/protocolBuilder/client';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
-import { getVariableUsageHits } from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 
 /**
@@ -38,6 +40,8 @@ const SHOWS_NICKNAME = {
   es: `{${YOU}, select, missing {Cuéntanos sobre ellos.} other {Cuéntanos sobre {${YOU}}.}}`,
 };
 
+const PROTOCOL_ID = 'protocol-1';
+
 const makeStore = ({ shown }: { shown: boolean }) => {
   const store = configureStore({
     reducer: rootReducer,
@@ -60,8 +64,19 @@ const makeStore = ({ shown }: { shown: boolean }) => {
       ? { ...stage, content: SHOWS_NICKNAME }
       : stage,
   );
+  store.dispatch(setActiveProtocolId(PROTOCOL_ID));
   store.dispatch(protocolActions.setActiveProtocol(protocol));
   return store;
+};
+
+const deleteNickname = (store: ReturnType<typeof makeStore>) => {
+  const { adapter, runtime } = createArchitectClient(store, 'Another tab');
+  onTestFinished(() => runtime.dispose());
+  return adapter.rpcCall('RefactorDeleteVariable', {
+    protocolId: PROTOCOL_ID,
+    subject: { entity: 'ego' },
+    variableId: NICKNAME,
+  });
 };
 
 const egoVariables = (store: ReturnType<typeof makeStore>) =>
@@ -79,7 +94,7 @@ describe('a variable used only by a stage’s dynamic value', () => {
       (stage) => stage.id === SHOWING_STAGE,
     );
     expect(
-      getVariableUsageHits(state, NICKNAME).map((hit) => hit.path),
+      variableUsageHitsOf(protocol, NICKNAME).map((hit) => hit.path),
     ).toEqual([
       ['stages', stageIndex, 'content', 'en'],
       ['stages', stageIndex, 'content', 'es'],
@@ -97,11 +112,9 @@ describe('a variable used only by a stage’s dynamic value', () => {
   it('cannot be deleted', async () => {
     const store = makeStore({ shown: true });
 
-    await expect(
-      store
-        .dispatch(deleteVariableAsync({ entity: 'ego', variable: NICKNAME }))
-        .unwrap(),
-    ).rejects.toThrow(/in use and cannot be deleted/);
+    await expect(deleteNickname(store)).rejects.toBeInstanceOf(
+      ReferencesRemain,
+    );
 
     expect(egoVariables(store)).toHaveProperty(NICKNAME);
   });
@@ -110,9 +123,7 @@ describe('a variable used only by a stage’s dynamic value', () => {
     const store = makeStore({ shown: false });
     expect(getIsUsed(store.getState())[NICKNAME]).toBe(false);
 
-    await store
-      .dispatch(deleteVariableAsync({ entity: 'ego', variable: NICKNAME }))
-      .unwrap();
+    await deleteNickname(store);
 
     expect(egoVariables(store)).not.toHaveProperty(NICKNAME);
   });

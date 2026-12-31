@@ -14,12 +14,11 @@ import {
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { timelineActions } from '~/ducks/middleware/timeline';
-import {
-  actionCreators,
-  setActiveProtocol,
-} from '~/ducks/modules/activeProtocol';
+import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
+
+import { changeProtocol } from './changeProtocol';
 
 const makeStore = () =>
   configureStore({
@@ -172,14 +171,12 @@ describe('protocol language reducers and undo', () => {
 
   it('removes a language from every string in the same step that undeclares it', () => {
     editProtocol(store, { type: 'addLocales', locales: ['fr'] });
-    store.dispatch(
-      actionCreators.updateProtocol({
-        stages: presentOf(store).stages.map((stage) => ({
-          ...stage,
-          content: { en: '# Hello', fr: '# Bonjour' },
-        })),
-      }),
-    );
+    changeProtocol(store, {
+      stages: presentOf(store).stages.map((stage) => ({
+        ...stage,
+        content: { en: '# Hello', fr: '# Bonjour' },
+      })),
+    });
     const translated = presentOf(store);
     const before = pastLength(store);
 

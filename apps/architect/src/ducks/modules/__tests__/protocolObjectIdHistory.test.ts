@@ -1,6 +1,8 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Redacted } from 'effect';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   collectProtocolObjectIds,
   createProtocolObjectId,
@@ -12,18 +14,24 @@ import {
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
-import { commitStage } from '~/ducks/modules/protocol/commitStage';
-import { actionCreators as stageActions } from '~/ducks/modules/protocol/stages';
+import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
-import { createSection } from '~/protocolBuilder/sectionWrites';
+import { editProtocol } from '~/protocolBuilder/__tests__/editProtocol';
+import { createArchitectClient } from '~/protocolBuilder/client';
+
+import { changeProtocol } from './changeProtocol';
 
 /**
  * Undo and redo restore whole protocol snapshots, so every protocol object id
  * has to come back exactly as it was at that point in the history. These run
- * against Architect's own root reducer and the actions its editors dispatch.
+ * against Architect's own root reducer. The host that its editors save through
+ * creates and deletes the stages.
  */
+const PROTOCOL_ID = 'protocol-1';
+
 const makeStore = () => {
   const store = configureStore({ reducer: rootReducer });
+  store.dispatch(setActiveProtocolId(PROTOCOL_ID));
   store.dispatch(setActiveProtocol(CurrentProtocolSchema.parse(allInterfaces)));
   return store;
 };
@@ -123,9 +131,18 @@ const extraSortRule = (
   return { ...rule, id, direction: rule.direction === 'asc' ? 'desc' : 'asc' };
 };
 
-/** Commits an edit of a stage the way a stage editor's save does. */
 const commitEdit = (store: Store, stage: Stage) =>
-  store.dispatch(commitStage({ stageId: stage.id, stage }));
+  changeProtocol(store, {
+    stages: presentOf(store).stages.map((stored) =>
+      stored.id === stage.id ? stage : stored,
+    ),
+  });
+
+const hostOf = (store: Store) => {
+  const { adapter, runtime } = createArchitectClient(store, 'Another tab');
+  onTestFinished(() => runtime.dispose());
+  return adapter.rpcCall;
+};
 
 describe('protocol object ids through undo and redo', () => {
   let store: Store;
@@ -139,10 +156,11 @@ describe('protocol object ids through undo and redo', () => {
     const { id: _templateId, ...document } = template;
     const stagesBefore = presentOf(store).stages.map(({ id }) => id);
 
-    const creation = await createSection(
-      store,
-      'stage',
-      {
+    await hostOf(store)('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: 'create-1',
+      kind: 'stage',
+      document: Redacted.make({
         ...document,
         label: 'Second roster',
         prompts: template.prompts.map((prompt) => ({
@@ -163,10 +181,8 @@ describe('protocol object ids through undo and redo', () => {
             template.sortOptions?.sortableProperties ?? []
           ).map((row) => ({ ...row, id: createProtocolObjectId() })),
         },
-      },
-      undefined,
-    );
-    expect(creation.status).toBe('created');
+      }),
+    });
 
     const createdStageId = presentOf(store)
       .stages.map(({ id }) => id)
@@ -266,8 +282,11 @@ describe('protocol object ids through undo and redo', () => {
     states.push(presentOf(store));
 
     // The roster stage moves up the timeline.
-    const rosterIndex = presentOf(store).stages.findIndex(isRoster);
-    store.dispatch(stageActions.moveStage(rosterIndex, 0));
+    editProtocol(store, {
+      type: 'moveStage',
+      stageId: rosterOf(presentOf(store)).id,
+      beforeStageId: presentOf(store).stages[0]?.id ?? null,
+    });
     states.push(presentOf(store));
 
     const [initial, afterEdit, afterReorder, afterMove] = states;
@@ -322,7 +341,10 @@ describe('protocol object ids through undo and redo', () => {
     const original = rosterIds(roster);
     const before = objectsById(presentOf(store));
 
-    await store.dispatch(stageActions.deleteStage(roster.id)).unwrap();
+    await hostOf(store)('Delete', {
+      protocolId: PROTOCOL_ID,
+      sectionId: sectionId({ kind: 'stage', stageId: roster.id }),
+    });
     expect(presentOf(store).stages.some(({ id }) => id === roster.id)).toBe(
       false,
     );

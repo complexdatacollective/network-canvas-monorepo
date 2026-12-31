@@ -41,6 +41,9 @@ export type DiscardOutcome =
 
 export type StagedResource = Readonly<{ descriptor: Descriptor }>;
 
+/** The staged resources that a write hands over to the protocol. */
+export type Promotion = Readonly<{ promoted: Descriptor[]; ids: string[] }>;
+
 function failed(
   reason: Failure['reason'],
   message: string,
@@ -183,7 +186,7 @@ export class ResourceBridge {
   planPromotion(
     editId: string,
     resourceIds: readonly string[],
-  ): ResourceOutcome<Readonly<{ promoted: Descriptor[]; ids: string[] }>> {
+  ): ResourceOutcome<Promotion> {
     const ids = [...resourceIds];
     const promoted: Descriptor[] = [];
     for (const id of ids) {

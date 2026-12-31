@@ -15,46 +15,39 @@ import type {
   Presence,
   ProtocolEvent,
   Revision,
+  SubmitInputSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
-import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
-  ASSETS_SECTION,
-  SETTINGS_SECTION,
-  STAGE_ORDER_SECTION,
-} from '@codaco/protocol-builder-core/sections/protocol-sections';
+  planDeleteEntityType,
+  planDeleteLayout,
+  planDeleteVariable,
+  planSetEdgeTypeDirection,
+} from '@codaco/protocol-builder-core/planning/codebookPlans';
 import {
-  sectionReferenceAt,
-  type SectionReference,
-} from '@codaco/protocol-builder-core/sections/references';
+  planCreate,
+  planDeleteStage,
+  planSubmit,
+} from '@codaco/protocol-builder-core/planning/sectionPlans';
+import type {
+  Blocked,
+  InvalidSection,
+  NotFound,
+  PlanContext,
+  PlannedWrites,
+  Referenced,
+} from '@codaco/protocol-builder-core/planning/types';
+import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder-core/sections/protocol-sections';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
-import {
-  sectionShapeIssues,
-  toSectionIssues,
-} from '@codaco/protocol-builder-core/sections/validation';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
-import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
+import { createProtocolObjectId } from '@codaco/protocol-validation';
+import { posthog } from '~/analytics';
+import { protocolOperationApplied } from '~/ducks/modules/activeProtocol';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
-import {
-  deleteTypeAsync,
-  deleteVariableAsync,
-} from '~/ducks/modules/protocol/codebook';
-import {
-  pedigreesRefusingDirection,
-  setEdgeTypeDirection,
-  stagesRewrittenByDirection,
-} from '~/ducks/modules/protocol/setEdgeTypeDirection';
-import type { RootState } from '~/ducks/modules/root';
 import { nestedDrafts } from '~/protocolBuilder/editorDrafts';
-import { getIsUsed } from '~/selectors/codebook/isUsed';
-import {
-  getEntityTypeUsageHitsById,
-  getVariableUsageHits,
-} from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import {
   assetImportSurface,
@@ -62,18 +55,41 @@ import {
 } from '~/utils/protocolLockMessages';
 
 import type { ArchitectStore } from './architectStore.ts';
-import { ProtocolRevisions, type LoggedEvent } from './protocolRevisions.ts';
-import type { ResourceBridge } from './resourceBridge.ts';
 import {
-  createSection,
-  deleteLayoutSection,
-  deleteStageSection,
-  newestUndoStep,
-  retireAssets,
-  stageCodebook,
-  stageInterfaceText,
-  submitSection,
-} from './sectionWrites.ts';
+  manifestEntriesOf,
+  planContextOf,
+  protocolAfter,
+} from './plannedWrites.ts';
+import { ProtocolRevisions, type LoggedEvent } from './protocolRevisions.ts';
+import type { Promotion, ResourceBridge } from './resourceBridge.ts';
+
+/** What a planner answers: the writes to make, or why there are none. */
+type Plan = PlannedWrites | Readonly<{ status: string; writes?: undefined }>;
+
+type Carrying = Pick<
+  (typeof SubmitInputSchema)['Type'],
+  'promote' | 'interfaceText' | 'codebook' | 'retire'
+>;
+
+const notFound = (refusal: NotFound) =>
+  new SectionNotFound({ sectionId: refusal.sectionId });
+
+const writeRefused = (refusal: Blocked | InvalidSection) =>
+  refusal.status === 'blocked'
+    ? new SectionsLocked({ blocked: refusal.blocked })
+    : new InvalidShape({
+        sectionId: refusal.sectionId,
+        issues: refusal.issues,
+      });
+
+function removalRefused(refusal: NotFound | Referenced | Blocked) {
+  if (refusal.status === 'referenced') {
+    return new ReferencesRemain({ remaining: refusal.remaining });
+  }
+  return refusal.status === 'notFound'
+    ? notFound(refusal)
+    : new SectionsLocked({ blocked: refusal.blocked });
+}
 
 export const ArchitectHandlers = (
   store: ArchitectStore,
@@ -95,6 +111,38 @@ export const ArchitectHandlers = (
           displayName: Redacted.make(otherTabName()),
           mode: 'editing' as const,
         };
+  /**
+   * What a stage's write carries, for the planner. A staged resource is already
+   * in the manifest, so the entries that a promotion adds are read from there.
+   * A resource that an open edit has staged is that edit's to keep or discard,
+   * so no write retires it.
+   */
+  const carriedBy = (
+    { promote, interfaceText, codebook, retire }: Carrying,
+    context: PlanContext,
+  ) => ({
+    assetEntries: promote && manifestEntriesOf(context, promote.resourceIds),
+    interfaceText,
+    codebook,
+    retire: retire?.filter((id) => !resources.isStaged(id)),
+  });
+  /** `planned` with the promotion that comes with it, or why it cannot be made. */
+  const promoting = <Planned extends PlannedWrites>(
+    { promote }: Carrying,
+    planned: Planned,
+  ) => {
+    const promotion =
+      promote && resources.planPromotion(promote.editId, promote.resourceIds);
+    return promotion?.status === 'failed'
+      ? promotion
+      : { ...planned, promotion: promotion?.data };
+  };
+  /** Completes the promotion of a write that is made, and answers with it. */
+  const promotedBy = (promotion: Promotion | undefined) => {
+    if (promotion === undefined) return {};
+    resources.completePromotion(promotion.ids);
+    return { promoted: promotion.promoted };
+  };
   return ProtocolBuilderGroup.toLayer(
     Effect.gen(function* () {
       const revisions = yield* Effect.acquireRelease(
@@ -110,6 +158,40 @@ export const ArchitectHandlers = (
       // would answer a later session with a revision that session's protocol
       // never had.
       const ledger = new WriteLedger();
+
+      /**
+       * Plans a change against the open protocol, and makes it unless the plan
+       * refuses it. The plan is made in the change's turn in the queue, so that
+       * it reads the protocol as every earlier change left it. The change is
+       * one dispatch, so that it is one undo step.
+       */
+      const write = Effect.fnUntraced(function* <Made extends Plan>(
+        protocolId: string,
+        planFor: (context: PlanContext) => Made,
+      ) {
+        const { result: plan, changed } = yield* Effect.promise(() =>
+          revisions.write(() => {
+            const protocol = isOpen(protocolId)
+              ? getProtocol(store.getState())
+              : null;
+            if (protocol === null) return undefined;
+            const context = planContextOf(protocol, revisions);
+            const planned = planFor(context);
+            const next =
+              planned.writes === undefined
+                ? undefined
+                : protocolAfter(protocol, context, planned.writes);
+            if (next !== undefined) {
+              store.dispatch(protocolOperationApplied(next));
+            }
+            return planned;
+          }),
+        );
+        if (plan === undefined) {
+          return yield* new ProtocolNotFound({ protocolId });
+        }
+        return { plan, changed };
+      });
 
       return ProtocolBuilderGroup.of({
         AcquireLock: (input) =>
@@ -188,8 +270,7 @@ export const ArchitectHandlers = (
                   : { promoted: [...already.promoted] }),
               };
             }
-            const before = revisions.read(input.sectionId);
-            if (before === undefined) {
+            if (revisions.read(input.sectionId) === undefined) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
             }
             const holder = otherTab();
@@ -199,115 +280,30 @@ export const ArchitectHandlers = (
                 holder,
               });
             }
-            const promotion = input.promote;
-            const document = Redacted.value(input.document);
-            if (revisions.holderOf(input.sectionId) === undefined) {
+            const { plan, changed } = yield* write(
+              input.protocolId,
+              (context) => {
+                const planned = planSubmit(context, {
+                  sectionId: input.sectionId,
+                  document: Redacted.value(input.document),
+                  ...carriedBy(input, context),
+                });
+                return planned.status === 'ok'
+                  ? promoting(input, planned)
+                  : planned;
+              },
+            );
+            if (plan.status === 'notLockHolder') {
               return yield* new NotLockHolder({ sectionId: input.sectionId });
             }
-            const issues = sectionShapeIssues(input.sectionId, document);
-            if (issues.length > 0) {
-              return yield* new InvalidShape({
-                sectionId: input.sectionId,
-                issues,
-              });
-            }
-            const codebook = yield* codebookOfStage(
-              revisions,
-              input.codebook,
-              parseSectionId(input.sectionId).kind === 'stage',
-              input.sectionId,
-            );
-            // The settings are taken on the terms the manifest is: an editor
-            // holding them would submit them whole next, without these words.
-            const held = heldSections(
-              revisions,
-              [
-                ...(promotion === undefined && input.retire === undefined
-                  ? []
-                  : [ASSETS_SECTION]),
-                ...(input.interfaceText === undefined
-                  ? []
-                  : [SETTINGS_SECTION]),
-              ],
-              input.sectionId,
-            );
-            if (held.length > 0) {
-              return yield* new SectionsLocked({ blocked: held });
-            }
-            const words =
-              input.interfaceText === undefined
-                ? undefined
-                : stageInterfaceText(store, input.interfaceText);
-            if (words?.status === 'refused') {
-              return yield* new InvalidShape({
-                sectionId: SETTINGS_SECTION,
-                issues: words.issues,
-              });
-            }
-            // Settled before anything is written, so the protocol never points
-            // at bytes that are not there.
-            const planned =
-              promotion === undefined
-                ? undefined
-                : resources.planPromotion(
-                    promotion.editId,
-                    promotion.resourceIds,
-                  );
-            if (planned?.status === 'failed') {
+            if (plan.status === 'failed') {
               return yield* new PromotionFailed({
                 sectionId: input.sectionId,
-                failure: planned.failure,
+                failure: plan.failure,
               });
             }
-            const promoted = planned?.data.promoted;
-            const complete = (revision: Revision) => {
-              ledger.record(key, {
-                revision,
-                ...(promoted === undefined ? {} : { promoted }),
-              });
-              if (planned === undefined) return;
-              resources.completePromotion(planned.data.ids);
-            };
-            if (
-              words === undefined &&
-              codebook === undefined &&
-              input.retire === undefined &&
-              contentHash(document) === before.revision.contentHash
-            ) {
-              complete(before.revision);
-              return {
-                revision: before.revision,
-                ...(promoted === undefined ? {} : { promoted }),
-              };
-            }
-            const retire = input.retire;
-            const { result, changed } = yield* Effect.promise(() =>
-              revisions.write(async () => {
-                const stepBefore = newestUndoStep(store);
-                const written = await submitSection(
-                  store,
-                  parseSectionId(input.sectionId),
-                  document,
-                  words?.interfaceText,
-                  codebook,
-                );
-                if (written.status === 'written' && retire !== undefined) {
-                  retireAssets(
-                    store,
-                    retire,
-                    (id) => resources.isStaged(id),
-                    stepBefore,
-                  );
-                }
-                return written;
-              }),
-            );
-            if (result.status === 'refused') {
-              return yield* new InvalidShape({
-                sectionId: input.sectionId,
-                issues: result.issues,
-              });
-            }
+            if (plan.status === 'notFound') return yield* notFound(plan);
+            if (plan.status !== 'ok') return yield* writeRefused(plan);
             // A write that leaves the interview's section empty removes it, so
             // its revision is then the one of the removal.
             const revision =
@@ -316,11 +312,9 @@ export const ArchitectHandlers = (
             if (revision === undefined) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
             }
-            complete(revision);
-            return {
-              revision,
-              ...(promoted === undefined ? {} : { promoted }),
-            };
+            const promoted = promotedBy(plan.promotion);
+            ledger.record(key, { revision, ...promoted });
+            return { revision, ...promoted };
           }),
 
         Create: (input) =>
@@ -347,104 +341,43 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            const codebook = yield* codebookOfStage(
-              revisions,
-              input.codebook,
-              input.kind === 'stage',
-              undefined,
-            );
-            const promotion = input.promote;
-            const held = heldSections(revisions, [
-              ...(input.kind === 'stage' ? [STAGE_ORDER_SECTION] : []),
-              ...(promotion === undefined && input.retire === undefined
-                ? []
-                : [ASSETS_SECTION]),
-              ...(input.interfaceText === undefined ? [] : [SETTINGS_SECTION]),
-            ]);
-            if (held.length > 0) {
-              return yield* new SectionsLocked({ blocked: held });
-            }
-            const words =
-              input.interfaceText === undefined
-                ? undefined
-                : stageInterfaceText(store, input.interfaceText);
-            if (words?.status === 'refused') {
-              return yield* new InvalidShape({
-                sectionId: SETTINGS_SECTION,
-                issues: words.issues,
+            const document = Redacted.value(input.document);
+            const { plan } = yield* write(input.protocolId, (context) => {
+              const planned = planCreate(context, {
+                kind: input.kind,
+                document,
+                position: input.position,
+                ...carriedBy(input, context),
+                nextId: createProtocolObjectId,
               });
-            }
-            const planned =
-              promotion === undefined
-                ? undefined
-                : resources.planPromotion(
-                    promotion.editId,
-                    promotion.resourceIds,
-                  );
-            if (planned?.status === 'failed') {
-              return yield* new PromotionFailed({ failure: planned.failure });
-            }
-            const retire = input.retire;
-            const { result } = yield* Effect.promise(() =>
-              revisions.write(async () => {
-                const stepBefore = newestUndoStep(store);
-                const created = await createSection(
-                  store,
-                  input.kind,
-                  Redacted.value(input.document),
-                  input.position,
-                  words?.interfaceText,
-                  codebook,
-                );
-                if (created.status === 'created' && retire !== undefined) {
-                  retireAssets(
-                    store,
-                    retire,
-                    (id) => resources.isStaged(id),
-                    stepBefore,
-                  );
-                }
-                return created;
-              }),
-            );
-            if (result.status === 'exists') {
-              return yield* new SectionExists({ sectionId: result.sectionId });
-            }
-            if (result.status === 'refused') {
-              return yield* new InvalidShape({
-                sectionId: result.sectionId,
-                issues: result.issues,
-              });
-            }
-            const created = revisions.read(result.sectionId);
-            if (created === undefined) {
-              return yield* new InvalidShape({
-                sectionId: result.sectionId,
-                issues: [
-                  {
-                    path: [],
-                    message: 'the protocol store refused this section',
-                  },
-                ],
-              });
-            }
-            if (planned !== undefined) {
-              resources.completePromotion(planned.data.ids);
-            }
-            ledger.record(key, {
-              revision: created.revision,
-              createdSection: result.sectionId,
-              ...(planned === undefined
-                ? {}
-                : { promoted: planned.data.promoted }),
+              return planned.status === 'ok'
+                ? promoting(input, planned)
+                : planned;
             });
-            return {
-              sectionId: result.sectionId,
-              revision: created.revision,
-              ...(planned === undefined
-                ? {}
-                : { promoted: planned.data.promoted }),
-            };
+            if (plan.status === 'exists') {
+              return yield* new SectionExists({ sectionId: plan.sectionId });
+            }
+            if (plan.status === 'failed') {
+              return yield* new PromotionFailed({ failure: plan.failure });
+            }
+            if (plan.status !== 'ok') return yield* writeRefused(plan);
+            const { sectionId: createdSection } = plan;
+            const created = revisions.read(createdSection);
+            if (created === undefined) {
+              return yield* Effect.die(
+                new Error(`the store has no ${createdSection} after a create`),
+              );
+            }
+            const { revision } = created;
+            const promoted = promotedBy(plan.promotion);
+            ledger.record(key, { revision, createdSection, ...promoted });
+            if (input.kind === 'stage') {
+              posthog.capture('stage_added', {
+                stage_type: document.type ?? 'unknown',
+                stage_index: input.position,
+              });
+            }
+            return { sectionId: createdSection, revision, ...promoted };
           }),
 
         Delete: (input) =>
@@ -461,27 +394,14 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            const held = heldSections(
-              revisions,
-              ref.kind === 'stage'
-                ? [input.sectionId, STAGE_ORDER_SECTION]
-                : [input.sectionId],
-            );
-            if (held.length > 0) {
-              return yield* new SectionsLocked({ blocked: held });
-            }
-            const { result, changed } = yield* Effect.promise(() =>
-              revisions.write(async () =>
+            const { plan, changed } = yield* write(
+              input.protocolId,
+              (context) =>
                 ref.kind === 'stage'
-                  ? deleteStageSection(store, ref.stageId)
-                  : deleteLayoutSection(store, ref.layoutId),
-              ),
+                  ? planDeleteStage(context, ref.stageId)
+                  : planDeleteLayout(context, ref.layoutId),
             );
-            if (result.status === 'referenced') {
-              return yield* new ReferencesRemain({
-                remaining: result.remaining,
-              });
-            }
+            if (plan.status !== 'ok') return yield* removalRefused(plan);
             const [revision] = [...changed.values()];
             if (
               revision === undefined ||
@@ -517,41 +437,13 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            const subject = input.subject;
-            return yield* Effect.tryPromise({
-              try: async () => {
-                const { changed } = await revisions.write(() =>
-                  store
-                    .dispatch(
-                      deleteVariableAsync({
-                        entity: subject.entity,
-                        ...(subject.entity === 'ego'
-                          ? {}
-                          : { type: subject.type }),
-                        variable: input.variableId,
-                      }),
-                    )
-                    .unwrap(),
-                );
-                return refactorResult(revisions, changed, owner);
-              },
-              catch: (error) => error,
-            }).pipe(
-              Effect.catch((error) => {
-                const state = store.getState();
-                if (getIsUsed(state)[input.variableId] !== true) {
-                  return Effect.die(error);
-                }
-                return Effect.fail(
-                  new ReferencesRemain({
-                    remaining: remainingReferences(
-                      state,
-                      getVariableUsageHits(state, input.variableId),
-                    ),
-                  }),
-                );
-              }),
+            const { plan, changed } = yield* write(
+              input.protocolId,
+              (context) =>
+                planDeleteVariable(context, input.subject, input.variableId),
             );
+            if (plan.status !== 'ok') return yield* removalRefused(plan);
+            return refactorResult(revisions, changed, owner);
           }),
 
         RefactorDeleteEntityType: (input) =>
@@ -565,35 +457,13 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            return yield* Effect.tryPromise({
-              try: async () => {
-                const { changed } = await revisions.write(() =>
-                  store
-                    .dispatch(
-                      deleteTypeAsync({
-                        entity: input.entity,
-                        type: input.typeId,
-                      }),
-                    )
-                    .unwrap(),
-                );
-                return refactorResult(revisions, changed, owner);
-              },
-              catch: (error) => error,
-            }).pipe(
-              Effect.catch((error) => {
-                const state = store.getState();
-                const hits = (
-                  getEntityTypeUsageHitsById(state).get(input.typeId) ?? []
-                ).filter((hit) => hit.entity === input.entity);
-                if (hits.length === 0) return Effect.die(error);
-                return Effect.fail(
-                  new ReferencesRemain({
-                    remaining: remainingReferences(state, hits),
-                  }),
-                );
-              }),
+            const { plan, changed } = yield* write(
+              input.protocolId,
+              (context) =>
+                planDeleteEntityType(context, input.entity, input.typeId),
             );
+            if (plan.status !== 'ok') return yield* removalRefused(plan);
+            return refactorResult(revisions, changed, owner);
           }),
 
         RefactorSetEdgeTypeDirection: (input) =>
@@ -603,66 +473,30 @@ export const ArchitectHandlers = (
               kind: 'codebookEdge',
               typeId: input.edgeTypeId,
             });
-            const stored = revisions.read(owner);
-            if (stored === undefined) {
+            if (revisions.read(owner) === undefined) {
               return yield* new SectionNotFound({ sectionId: owner });
             }
             const blocked = protocolHeldElsewhere(otherTab(), owner);
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            // A Family Pedigree's refusal comes before the shape checks, as in
-            // protocol-builder-core's planEdgeTypeDirection, so that every host
-            // answers a request failing both with the same error.
-            const state = store.getState();
-            const stages = getProtocol(state)?.stages ?? [];
-            const pedigrees = pedigreesRefusingDirection(stages, input);
-            if (pedigrees.length > 0) {
-              return yield* new ReferencesRemain({
-                remaining: remainingReferences(state, pedigrees),
-              });
-            }
-            const { protocolId: _protocolId, properties, ...change } = input;
-            const document = edgeTypeAfterDirectionChange(stored.document, {
-              ...change,
-              ...(properties === undefined
-                ? {}
-                : { properties: Redacted.value(properties) }),
-            });
-            const issues = sectionShapeIssues(owner, document);
-            if (issues.length > 0) {
-              return yield* new InvalidShape({ sectionId: owner, issues });
-            }
-            const definition = EdgeDefinitionSchema.safeParse(document);
-            if (!definition.success) {
-              return yield* new InvalidShape({
-                sectionId: owner,
-                issues: toSectionIssues(
-                  EdgeDefinitionSchema,
-                  document,
-                  definition.error.issues,
-                ),
-              });
-            }
-            const held = heldSections(
-              revisions,
-              stagesRewrittenByDirection(stages, input).map((stageId) =>
-                sectionId({ kind: 'stage', stageId }),
-              ),
-            );
-            if (held.length > 0) {
-              return yield* new SectionsLocked({ blocked: held });
-            }
-            const { changed } = yield* Effect.promise(() =>
-              revisions.write(() => {
-                store.dispatch(
-                  setEdgeTypeDirection({
-                    ...change,
-                    definition: definition.data,
-                  }),
-                );
+            const {
+              protocolId,
+              requestId: _requestId,
+              properties,
+              ...change
+            } = input;
+            const { plan, changed } = yield* write(protocolId, (context) =>
+              planSetEdgeTypeDirection(context, {
+                ...change,
+                ...(properties === undefined
+                  ? {}
+                  : { properties: Redacted.value(properties) }),
               }),
             );
+            if (plan.status === 'invalidShape')
+              return yield* writeRefused(plan);
+            if (plan.status !== 'ok') return yield* removalRefused(plan);
             return refactorResult(revisions, changed, owner);
           }),
 
@@ -747,58 +581,6 @@ function withCursor({ cursor, event }: LoggedEvent): ProtocolEvent {
   return event.type === 'presence' ? event : { ...event, cursor };
 }
 
-/**
- * The codebook sections a stage's write carries, parsed, or the refusal. Every
- * lock this host grants is the one tab's own, which is how a client keeps
- * collaborators out between reading a section and writing it; another tab's
- * hold refuses the write before this is reached. A section that exists is
- * written only by the tab holding it, so one created or changed since the
- * client read it is never overwritten unseen; one that does not exist is
- * created.
- */
-function codebookOfStage(
-  revisions: ProtocolRevisions,
-  sections: Parameters<typeof stageCodebook>[0] | undefined,
-  isStage: boolean,
-  target: ProtocolSectionId | undefined,
-) {
-  return Effect.gen(function* () {
-    if (sections === undefined) return undefined;
-    if (!isStage) {
-      return yield* new InvalidShape({
-        sectionId: target ?? SETTINGS_SECTION,
-        issues: [
-          {
-            path: ['codebook'],
-            message: 'only a stage is written with codebook sections',
-          },
-        ],
-      });
-    }
-    const parsed = stageCodebook(sections);
-    if (parsed.status === 'refused') {
-      return yield* new InvalidShape({
-        sectionId: parsed.sectionId,
-        issues: parsed.issues,
-      });
-    }
-    for (const { sectionId: id } of sections) {
-      if (revisions.read(id) === undefined || revisions.holderOf(id)) continue;
-      return yield* new InvalidShape({
-        sectionId: id,
-        issues: [
-          {
-            path: ['codebook'],
-            message:
-              'This codebook section changed since you read it, or was created by someone else. Review it and try again.',
-          },
-        ],
-      });
-    }
-    return parsed.codebook;
-  });
-}
-
 const OTHER_TAB_SESSION = 'protocol-held-in-another-tab';
 
 type SectionHolder = Readonly<{
@@ -813,29 +595,6 @@ function protocolHeldElsewhere(
   return holder === undefined
     ? undefined
     : { blocked: [{ sectionId: writing, holder }] };
-}
-
-function heldSections(
-  revisions: ProtocolRevisions,
-  ids: readonly ProtocolSectionId[],
-  writing?: ProtocolSectionId,
-): SectionHolder[] {
-  const blocked: SectionHolder[] = [];
-  for (const id of ids) {
-    if (id === writing) continue;
-    const holder = revisions.holderOf(id);
-    if (holder === undefined) continue;
-    blocked.push({ sectionId: id, holder });
-  }
-  return blocked;
-}
-
-function remainingReferences(
-  state: RootState,
-  hits: readonly { path: (string | number)[] }[],
-): SectionReference[] {
-  const stageIds = (getProtocol(state)?.stages ?? []).map((stage) => stage.id);
-  return hits.map((hit) => sectionReferenceAt(hit.path, stageIds));
 }
 
 function refactorResult(

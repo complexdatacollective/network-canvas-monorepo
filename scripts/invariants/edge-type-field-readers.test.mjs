@@ -51,8 +51,6 @@ const ALLOWED_FILES = new Set([
   'apps/interviewer/src/lib/export/schema8ExportInput.ts',
   // Writes `directed` and the merged rules for `RefactorSetEdgeTypeDirection`.
   'packages/protocol-builder-core/src/sections/edgeTypeDirection.ts',
-  // Writes both fields and the focal role for `setEdgeTypeDirection`.
-  'apps/architect/src/ducks/modules/protocol/setEdgeTypeDirection.ts',
   // Writes both fields from the edge type editor's draft.
   'packages/protocol-builder/src/codebook/edgeTypeDraft.ts',
   // Pass the direction in a `RefactorSetEdgeTypeDirection` request to the plan
