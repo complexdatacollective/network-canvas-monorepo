@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { ProtocolNotFound } from '../../contract/errors.ts';
-import { createCallFailureReporter, errorTypeOf } from '../callFailures.ts';
+import {
+  createCallFailureReporter,
+  createReportLimit,
+  errorTypeOf,
+} from '../callFailures.ts';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -57,6 +61,17 @@ it('reports a procedure that keeps failing in one way once a minute', () => {
   vi.advanceTimersByTime(60_000);
   report('WatchProtocol', new Error('x'), 1);
   expect(capture).toHaveBeenCalledTimes(4);
+});
+
+it('limits the reports of reporters that share a limit', () => {
+  const capture = vi.fn();
+  const mayReport = createReportLimit();
+  for (const report of [
+    createCallFailureReporter({ capture, mayReport }),
+    createCallFailureReporter({ capture, mayReport }),
+  ])
+    report('Submit', new Error('x'), 1);
+  expect(capture).toHaveBeenCalledTimes(1);
 });
 
 it('leaves out an error that the host expects', () => {

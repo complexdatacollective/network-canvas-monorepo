@@ -8,7 +8,11 @@ import {
   HostSession,
   HostUnauthorized,
 } from '@codaco/protocol-builder-core/contract/session';
-import { createCallFailureReporter } from '@codaco/protocol-builder-core/host/callFailures';
+import {
+  createCallFailureReporter,
+  createReportLimit,
+  type ReportCallFailure,
+} from '@codaco/protocol-builder-core/host/callFailures';
 import { fixedHostSession } from '@codaco/protocol-builder-core/host/fixedHostSession';
 import { getAdmittedSession } from '~/lib/auth/guards';
 import { captureEvent, flushPostHog } from '~/lib/posthog-server';
@@ -33,27 +37,18 @@ const UNAUTHORIZED = Layer.succeed(HostSession)(
   HostSession.of(() => Effect.fail(new HostUnauthorized())),
 );
 
-/** What to send to analytics once the answer has been sent. */
-const unsent: Parameters<typeof captureEvent>[] = [];
-
 /** One for the whole server, so that it limits the reports of every request. */
-const reportFailure = createCallFailureReporter({
-  capture: (event, failure) => unsent.push([event, failure]),
-});
-
-async function sendReports() {
-  const reports = unsent.splice(0);
-  if (reports.length === 0) return;
-  await Promise.all(reports.map((report) => captureEvent(...report)));
-  await flushPostHog();
-}
+const mayReport = createReportLimit();
 
 /**
  * Who is calling, decided before the call reaches the RPC server. It is not
  * passed on as a header: Effect joins the headers inside the RPC message onto
  * those of the HTTP request, so a caller could add to it.
  */
-async function sessionFor(request: Request): Promise<Layer.Layer<HostSession>> {
+async function sessionFor(
+  request: Request,
+  reportFailure: ReportCallFailure,
+): Promise<Layer.Layer<HostSession>> {
   const tabId = request.headers.get('x-fresco-editor-tab');
   const session = await getAdmittedSession();
   if (!session || tabId === null || !TAB_ID.test(tabId)) return UNAUTHORIZED;
@@ -64,18 +59,27 @@ async function sessionFor(request: Request): Promise<Layer.Layer<HostSession>> {
 }
 
 export async function POST(request: Request) {
+  // Analytics take the session of the browser from the request that sends an
+  // event, so a request sends only its own failures.
+  const failures: Parameters<typeof captureEvent>[] = [];
+  const reportFailure = createCallFailureReporter({
+    capture: (event, failure) => failures.push([event, failure]),
+    mayReport,
+  });
   const services = Layer.mergeAll(
     protocolHandlers().pipe(
       Layer.provide(Layer.succeed(RequestFence)(fenceOf(request))),
     ),
-    await sessionFor(request),
+    await sessionFor(request, reportFailure),
     RpcSerialization.layerNdjson,
   );
   const scope = Scope.makeUnsafe();
   // The answer is still being sent when this function returns.
   after(async () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
-    await sendReports();
+    if (failures.length === 0) return;
+    await Promise.all(failures.map((failure) => captureEvent(...failure)));
+    await flushPostHog();
   });
   const handler = await Effect.runPromise(
     Effect.gen(function* () {
