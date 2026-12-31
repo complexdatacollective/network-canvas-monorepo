@@ -15,7 +15,7 @@ export const perSession =
         // without it browser hosts can neither paint nor dispatch a Cancel
         // click until the whole formatting stage completes.
         Effect.tap(() =>
-          (index + 1) % 10 === 0 ? Effect.sleep(0) : Effect.void,
+          (index + 1) % 10 === 0 ? Effect.yieldNow : Effect.void,
         ),
         Effect.mapError(
           (cause) =>

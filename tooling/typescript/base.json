@@ -19,8 +19,8 @@
     "types": ["@total-typescript/ts-reset"],
     // Effect diagnostics, in editors and in the packages that typecheck with
     // `effect-tsgo tsc`. The standard `tsc` ignores this entry. A tsconfig that
-    // sets `plugins` replaces this list, so it repeats these options
-    // (`apps/fresco/tsconfig.json`).
+    // sets `plugins` must name this plugin again (`apps/fresco/tsconfig.json`),
+    // but it inherits the options.
     "plugins": [
       {
         "name": "@effect/language-service",
@@ -28,10 +28,6 @@
         // followed or listed here as off.
         "ignoreEffectSuggestionsInTscExitCode": false,
         "diagnosticSeverity": {
-          // `Effect.sleep(0)` ends the macrotask, so that a browser can paint
-          // during an export. `Effect.yieldNow`, which this rule asks for,
-          // yields only a microtask, which does not.
-          "effectSleepZeroToYieldNow": "off",
           // Effect RPC is marked unstable and is used on purpose. `effect` is
           // pinned to an exact version, so its APIs change only in an upgrade.
           "unstableApiUsage": "off"

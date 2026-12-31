@@ -9,16 +9,12 @@
         "name": "next"
       },
       {
-        // The options of `@codaco/tsconfig/base.json`, which this list
-        // replaces, and one of Fresco's own.
+        // Repeated because this list replaces the one in
+        // `@codaco/tsconfig/base.json`. Its options are still inherited.
         "name": "@effect/language-service",
-        "ignoreEffectSuggestionsInTscExitCode": false,
-        "diagnosticSeverity": {
-          "effectSleepZeroToYieldNow": "off",
-          "unstableApiUsage": "off"
-        },
-        "brandedSchemaClasses": ["Class", "Error", "Opaque"],
-        // UploadThing is written against Effect 3.
+        // UploadThing is written against Effect 3. While both versions are
+        // loaded, `@effect/tsgo` 0.81.1 skips some rules in this app, such as
+        // `schemaNumber`, without saying so.
         "allowedDuplicatedPackages": ["effect"]
       }
     ]
