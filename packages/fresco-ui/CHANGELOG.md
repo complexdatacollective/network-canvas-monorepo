@@ -1,5 +1,1287 @@
 # @codaco/fresco-ui
 
+## 9.0.0
+
+### Major Changes
+
+- d64bc8c: Buttons without a chosen colour now take their text colour from the area around
+  them and a fill close to that area's background, so they stay readable on any
+  background. In a family pedigree interview, the buttons in the progress list
+  are now in the primary colour. In a narrative interview, the button that opens
+  the list of presets now looks like the selected button in every other toolbar
+  while the list is open.
+
+  In `@codaco/fresco-ui`, the `dynamic` colour of `Button` and `IconButton` is
+  removed because `default` now behaves the same way: leave out `color` where you
+  passed `color="dynamic"`. A `link` button keeps the link colour; give it the
+  `text-current` class to match the text around it.
+
+- 9a7b577: In schema 9, a form is written as one piece of formatted text, and text of several lines can contain conditional sections.
+
+  **Forms.** The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator (using forms) or Family Pedigree stage is written in Architect's text editor, under **Form content**. Each question is a field: a block in the text, placed where the question is asked, which shows the question, its hint and its input control as participants will see them. **Form field** in the **Insert** menu of the toolbar, or Ctrl+Shift+F (⌘+Shift+F on a Mac), adds a field at the cursor and opens the settings of the field, where you choose its attribute from a list. You can click in the field to type the question or choose the input control before you choose the attribute. To create an attribute, type its name, choose **Create “…”**, and then choose the type of answer that it records. Headings, paragraphs, lists, images, audio and video can come before, between and after the fields. When you add something from the toolbar, the page scrolls to show it in the middle of the window. When the pointer is over a block or the block is selected, a handle is shown at the start of its first line. Drag the handle to move the block, or select the block and press Ctrl+Shift+Up arrow or Ctrl+Shift+Down arrow. While the pointer is over a block or the block is selected, a frame is drawn around it, unless the block is a field. While the pointer is over a field, a light grey outline is drawn around it. While you work in a field, the outline is dark, and it is red if the field has a problem. When the pointer is over a field or the field is selected, a small tab at the top edge of the field shows its attribute, a settings button and a delete button. An image, a video or an audio recording shows a tab with a settings button and a delete button. The settings open only from the settings button, or when you press Enter on the selected block. The settings of a block open inside the block, under its content. A field's settings contain the attribute to which the answers are saved, the options of a categorical or ordinal attribute, the settings of its input control, such as the labels at the ends of a scale or the resolution of a date, its validation, **Show validation hints** and **Show the question beside the answer**. When **Show the question beside the answer** is on, the question is shown beside the participant's answer, rather than above it, where there is enough room. The question and the answer each take half of the width of the form. The field is drawn in the same way in the editor. The options are edited in the settings themselves. To choose a field's input control, click the input control that is drawn in the field. A list of input controls opens. Each control in the list is shown with a small picture of how it looks and a sentence that describes it. The list contains only the input controls for the attribute's type. If the field has no attribute yet, the list contains every input control, and the input control that you choose limits the attributes that you can then choose for the field. When a field is given an attribute that has no input control, the attribute is given the first input control for its type. Every form must contain at least one field. A Name Generator's form keeps its **Dialog title**. The forms of a Network Composer stage are unchanged.
+
+  **Validation.** The validation rules of an attribute are shown as one list. Each rule has a checkbox, and a rule that needs a value, such as a minimum length, has its value at the end of its row. A rule that compares the answer with another attribute, such as **Must have the same value as another attribute**, chooses that attribute from the same kind of list that a field uses to choose its attribute. The list contains the attributes of the same type. An attribute that would make the rules impossible to satisfy is dimmed in the list, and choosing it shows why it cannot be used. For an attribute that a Date Picker collects, the earliest and latest dates that the participant can choose are set under Validation, as **Earliest date** and **Latest date**. In schema 9, the answer to a text attribute can be required to be an email address (**Must be a valid email address**) or to match a regular expression (**Must match a regular expression**), which is written with a hint and an error message that can be translated. The expression is read in the Unicode mode of JavaScript regular expressions (the `u` flag), so `\p{L}` matches a letter in any alphabet. The preview generates example answers that meet both rules. For example, it generates an email address that begins with the characters or ends with the domain that a pattern requires, an answer as long as a pattern requires, and an answer in the script that a pattern requires, such as Hangul or Hebrew. When a regular expression is valid without Unicode mode but not in Unicode mode, Architect says so, and where it can, it names the part of the expression that Unicode mode does not accept. For most of these parts, it also says how to write them: a backslash before a character that is neither a letter nor a character that has a special meaning, as in `\-` outside square brackets, which is written without the backslash; `\A`, `\Z` or `\z`, which other programming languages use to match the start or the end of the text, and which are written `^` and `$`; `\<`, `\>`, `` \` `` or `\'` outside square brackets, which match the start or the end of a word or of the text in R, grep and sed, but match the character itself in most other programming languages, so Architect gives a rewrite for each meaning; a hyphen in square brackets between a shorthand character class and another character, as in `[\w-.]`, which is written `[\w\-.]` to match the hyphen; or a `{`, `}` or `]` that is not part of a quantifier or a pair of square brackets. A backslash before another letter, such as `\h`, is named without a rewrite, because other programming languages give most of these escapes a meaning, and the letter alone would not match what they match. The minimum and maximum value of a number can be decimal numbers, and a decimal minimum or maximum in a schema 7 protocol is kept when the protocol is migrated to schema 9. A participant can answer a number with any value between its minimum and maximum, so the preview generates a decimal answer where whole numbers cannot meet the rules. For example, three attributes between 0 and 1 that must each be greater than the one before are answered 0, a decimal number and 1, and an attribute between 1 and 5 with **Must be unique** checked is given a different answer for each of eight people. Where whole numbers can meet the rules, the answers are whole numbers. When the minimum or maximum of a number is a decimal number, the buttons that raise and lower the participant's answer move it in steps of the smallest decimal place in the minimum and maximum, such as 0.1 for a maximum of 0.9. During the interview, an answer that does not match the pattern is refused with the pattern's error message, and an answer that is not an email address is refused with "Enter a valid email address." In a form, a Text Input whose answer must be an email address is an email field, so a tablet shows its email keyboard. In every field whose answer must be an email address, spaces before or after the address are left out of the answer. The rules **Must be unique**, **Must have the same value as another attribute** and **Must have a different value than another attribute** ignore spaces at the start and end of an answer to a text attribute, so that “Bob ” and “Bob” count as the same answer. A decimal minimum or maximum is shown to the participant with the decimal separator of their language. The note under **Must be unique** that warns that the preview cannot generate example data, because the attribute has too few possible values, now names the rule by its label. When Architect's preview, Interviewer or Fresco generates example data and finds no answer to an attribute that meets every rule, given the answers to the other attributes, the answer is left blank, as a participant could leave it, and the example data is still generated. As during the interview, the rules of an attribute apply to the example data only where a form shows a field for that attribute, and an answer is compared only with the answers that are present when the form is submitted. A value that a stage records without a form, such as a bin, a highlight, a tie strength, a prompt's attribute or a value from a roster, can break its own attribute's rules. A protocol is refused only when no participant could complete the interview: for example, when two required answers that a form always asks cannot both meet their rules, or when a required answer with **Must be unique** checked has fewer possible answers than the people who must give it. During the interview, the rules on the form of a Name Generator, such as **Must have the same value as another attribute**, compare the participant's answers with the attributes that the prompt gives, as the field of a Quick Add stage does.
+
+  **The Ego Form introduction.** An Ego Form no longer has an introduction panel. A heading and text at the top of its form take its place.
+
+  **Conditional sections.** Text of several lines, such as an Information page, the explanation on an Anonymisation stage, the text of a Finish Screen and a form, can contain conditional sections, added with **Conditional section** in the **Insert** menu of the toolbar. A conditional section shows different content in different cases: when rules are met or not met, for each answer to an attribute, or for singular or plural numbers. Its cases can contain any content, including further conditional sections, and in a form they can contain fields. The settings of a section are shown in place while it is selected or the cursor is in it: what its cases depend on, the rules or the answer of each case in the caption of the case, and buttons that add a case and delete the section. When a change to the settings leaves content without a case, Architect asks before it deletes that content. During the interview, a form shows the fields of the cases that apply, and it changes as the participant answers. When the participant submits the form, the answers to fields that are not shown are cleared. Until the participant enters the passphrase, a conditional section that depends on a protected answer shows all of its cases, and each field inside it is shown in the same way as a protected answer, as a disabled password field. These fields are not checked, and saving the form never changes or clears their answers. While a field is hidden, it has no answer: a validation rule that compares an answer with it, such as **Must have the same value as another attribute**, does not use the answer that was recorded before. In a form, the attribute lists of a conditional section's settings show the attributes that the form's fields collect first, under **Answers on this form**, and then those recorded before the form and the dynamic attributes, under **Other attributes**. An attribute that only a field inside the section collects, or only a field in another case of a section that contains it, is listed but cannot be chosen. A protocol in which a conditional section depends on such a field is refused.
+
+  **Missing values.** A value that is missing shows nothing. Architect no longer asks for wording to show when a value is missing. To show different wording when a value is missing, use conditional text or a conditional section with a rule that the attribute **exists**, or the **Not known** case where the cases depend on an answer or a number. In the rules of both, a rule about an attribute of the ego, a node or an edge now offers **exists** and **does not exist**, which check whether the attribute has an answer. These rules use the same definition of a missing value as piped text, skip logic and filters: text that is empty or contains only spaces, and a categorical answer with no options selected, count as missing.
+
+  **Languages.** Each language has its own form, and the forms in different languages can contain different fields. A field that is in the forms of two languages is the same field, and only its question and hint are translated. When the form in the language that you are editing contains different fields from the form in the default language, a note above the editor names them.
+
+  **The translation table.** The text of a form can be edited in the translation table, with its fields shown as blocks. The question and hint of each field are shown in the language of the cell and translated in rows of their own. **Form field** lists only the form's own fields, so that a field from the form in another language can be added. Removing a field from one language's text also removes its question and hint in that language, and a change that would leave a field out of the form in every language cannot be saved. Conditional sections can be added and changed in any cell, as in the stage editor. Copying the whole content of one language's cell to another copies its fields and conditional sections with it. Fields that are copied from the translation table into a stage editor take their questions and hints in the language that the stage editor shows.
+
+  **Migrating from schema 8** turns each form into one piece of text, with its fields in the order in which the form showed them, and turns the introduction panel of an Ego Form into a heading and text at the top of its form.
+
+  - `@codaco/protocol-validation`: the validation of a schema 9 text attribute can contain `email` and `pattern` (`{ regex, hint, errorMessage }`, described by the new `PatternRuleSchema` and type `PatternRule`), and `minValue` and `maxValue` take decimal numbers. `isEmailAddress` tells whether a string is an email address. `decimalPlaces` gives the number of digits after the decimal point of a number, which the interview reads to step a Number Input and synthetic data reads to draw a number. `textPatternExpression` compiles the `regex` of a pattern rule as every reader of it does, in Unicode mode (`TEXT_PATTERN_FLAGS`), and `compilesAsTextPattern` tells whether it compiles; the schema refuses a `regex` that does not, and says that it is not valid in Unicode mode. A protocol in which an attribute requires an email address but has a maximum length shorter than the shortest email address is refused. A schema 9 form is `{ content, fields }`. `content` is a localized string of several lines that places each field as `![](field:<id>)`, in a paragraph of its own. A `select` or `plural` that is a whole block of a string of several lines is a conditional section, which the exported names call a conditional section. New exports read and print these documents (`readContentDocument`, `printContentDocument`, `fieldBlockMarkdown` and others), describe what the cases of one depend on with one type (`Logic`), choose the case that is shown (`chooseVersion`, `shownFieldIds`), and list what it reads (`logicReads`) and its cases (`logicVersions`). A link reference definition (`[label]: address`) applies to links in every block of a document, as the interview reads it, so a definition whose address or title contains a value is refused, as a link whose address contains one is.
+  - `@codaco/fresco-ui`: the rich text editor can contain field blocks, conditional sections and inline value pills. In a document that can contain these blocks or files, every block (a paragraph, a heading, a whole list, a rule, a field, a conditional section or a file) has a drag handle that moves it, and every block except a field, a paragraph or a heading has a frame while it is selected or its settings are open. The frame has the colour and width of the focus ring of a form field. A field block has no border of its own. While the pointer is over it, it has a ring in the `platinum` colour. While the caret is in it, while it is selected and while its settings are open, it has the focus ring, which turns to the `destructive` colour while an element inside the view carries `data-field-invalid`. The focus ring is on one element at a time: the block, value or conditional text that the user is working in, or otherwise the whole editor. `useInlineSettingsOpen` keeps the ring on a value or conditional text while its settings are open. Mod-Shift-ArrowUp and Mod-Shift-ArrowDown move the selected block, or the block that contains the caret. The editor draws the frames and the handle over the text, so a block's view does not draw them. The views of field blocks and file blocks are given `hovered`, and `selectKeepingFocus`, which selects the block without moving focus. A view draws its tab with `BlockTab` inside the element that its frame is drawn round (`blockBoxProps`). Enter on the selected block presses the tab's control that carries `blockActionProps`, and Tab moves focus to the tab's first button. With `place="top-edge"`, `BlockTab` draws the tab as a row on the top edge of the block, above its first line, as a field's tab is drawn. A view draws its settings in a `BlockShelf`, inside a `BlockShelfRoot` that contains the whole view. The block keeps its tab and its ring while the shelf is open, and the shelf closes when the block is picked up. `BlockSettingsButton` and `BlockDeleteButton` draw a block's settings button and delete button. `BLOCK_FRAME_OFFSET` and `BLOCK_FRAME_WIDTH` say where the frame is drawn. The view of a file block marks its file with `assetBlockFileProps`; a press on the file selects the block. A press on a field block, outside its question and its control, selects the field. The editor no longer opens a block's settings when the block is selected: `fieldBlocks.onActivate`, `assetBlockControlsAt` and `assetBlockFrameVariants` are removed. With `insertTools: { render, items }`, the host adds its own controls: `render` draws them in the toolbar, and `items` lists entries for the **Insert** menu, each a `RichTextInsertItem`. Typing `{` asks the host's controls for a value at the caret. `render` is given a `RichTextInsertState`: the editor's commands, and whether a block can be added at the caret. The `commandsRef` prop gives the host the same `RichTextCommands`, an object that stays the same while the editor is mounted, for changes that are made from outside the toolbar: `insertContent` adds inline content such as a set of versions, `removeInlineValues` removes every use of a value as one change that can be undone, and `returnFocus` returns the keyboard to the text when the host's list closes. A field block contains its question and hint as text that is typed in the block, or, with `fieldBlocks.text: 'none'`, contains no text and is one unit that the caret moves past. `fieldBlocks.textOf` gives the question and hint of a field that is pasted without them. The view of a conditional section is given `fieldScope()`, which lists the fields inside the block, the fields in other versions of the conditional sections that contain it, and the other fields of the document. It is also given `branchesWithContent()`, the keys of its versions that are not empty. `ValidationContext` takes `formVariables`, the variables that the form's fields collect: a validation rule that compares with one of them uses only the form's value, so while that field is not mounted the rule has nothing to compare with, and the stored value is not used. Whatever is added from the toolbar, or from the host's toolbar controls, is scrolled to the middle of the area that scrolls the editor, at once when the user prefers reduced motion. `ToolbarButton` and the type `ToolbarLook` are exported from `./form/fields/RichTextEditor`. A toolbar button takes `look` (`'icon'` or `'labelled'`) and `selected`. The toolbar sets the `selected` colour for all of its controls, so a selected control keeps its colour while the pointer is over it. `./Button` exports `hasAriaSelectedState`, which tells whether a control's ARIA attributes mark it as selected. `SelectOption` gains `description`, a sentence shown under an option's label in the styled select, and `preview`, which the styled select draws before the label while its list is open. A group of options (`SelectOptionGroup`) gains `icon`, which the styled select draws before the group's label. The native select ignores `preview` and `icon`. A text field's validation props (`StringValidationProps`) gain `email`, which requires an email address; `email={false}` sets no rule. The `pattern` rule compiles its expression in Unicode mode. A field with the `email` rule leaves out the spaces before and after the address when it stores the answer, whatever its control. The `unique`, `sameAs` and `differentFrom` validators compare an answer to a `text` variable without the spaces at its start and end. A form with no validation context compares the values exactly, as before, so a confirmation of a password or a passphrase must match it exactly, including any spaces. The `remove` of a field block's view and the `takeBack` of a conditional section's view and of a set of versions take `{ focus }`: with `focus: false`, the keyboard stays where the user moved it, instead of going back into the text. A file block added from the toolbar is kept in the middle of the area that scrolls the editor while its file is drawn, until the user presses a key, presses the pointer or scrolls. The `minValue`, `maxValue`, `min` and `max` rules write a number bound in their messages with the decimal separator of the language that the field shows its values in, and without grouping. A dialog opened through `useDialog` takes `dataAttributes`, which are put on its popup. `PopoverContent`'s `anchor` takes whatever Base UI's positioner takes, including an object with `getBoundingClientRect` that the caller measures. The package adds the `./interfaceLanguage` export, and `./hooks/useFocusWithin`, which follows whether focus is in an element or in a popup that it opened. `Section` takes `accessibleName`, which names the section's region in place of its title, for a section whose title would repeat the name of another region on the same screen. Breaking changes:
+    - `versions` is no longer a Boolean: it takes `{ onActivate }`, and a set of versions is always drawn as a pill that opens the host's settings. Versions are no longer opened in place in rows, and `hasVersionRowBeside` and `versionsPreview` are removed.
+    - The editor's `tokens`, `insertMenu` and `logicMenu` props are removed, and so is `TokenPill`. A value in the text is stored as `{ type: 'inlineValue', attrs: { id } }` instead of `{ type: 'token', attrs: { id } }`. The editor cannot read a stored `token` node: a document that contains one opens empty, and the next edit saves the empty document over it. Convert stored documents before upgrading.
+    - Popups are drawn in a new order. The positioners of `Popover`, `DropdownMenu`, `Tooltip`, the styled `Select` (previously `z-50`) and `Combobox`, and the portal of each `Modal`, carry `z-3000`, so the popup opened most recently is drawn on top. A `Popover`, `DropdownMenu` or `Select` that stays mounted while it is closed moves its portal node to the end of its container each time that it opens. The toast viewport carries `z-3001` (previously `z-10`), so toasts are drawn over every popup and dialog. Content that an app draws over popups needs a z-index above `z-3000`.
+  - `@codaco/network-query` exports the functions that read the values of a text and test its conditions (`logicInputsFor`, `conditionMet`, `buildConnectivityIndex`), which the interview previously kept to itself. The interview and synthetic data both use them.
+  - `@codaco/shared-consts` exports `isUnanswered`, the one definition of an empty answer. It also exports `distinctReadings`, which lists each different reading of a set of versions once, and `keepWithWords`, which keeps a value together with the words written against it, so that a line does not break between them. `datePickerMovedEnds` tells whether each end of a Date Picker's range that is not set is moved away from its default, as `datePickerWindows` moves it when the date set for the other end already lies past that default.
+  - `@codaco/protocol-utilities`: `SyntheticInterview` writes each form as a document (`form.content`). It no longer takes `introductionPanel`; a form takes `content`, written from its field blocks. `generateNetwork` takes `formLanguage`, the language that the participant reads, and answers only the fields that the form in that language shows, leaving out fields that it does not contain and fields in cases that are not shown. An Ego Form's synthetic answers are drawn only for the attributes that its fields collect. A synthetic answer to a text attribute meets its `email` and `pattern` rules: an address is drawn with the domain that a pattern requires, an answer is drawn at the length that a pattern requires, and a pattern is read in Unicode mode. A number is drawn as any hundredth between its bounds, or, where a bound has more decimal places, as any value at the finest decimal place of its bounds, such as any thousandth between 0.001 and 0.009. The schema and the interview accept any number between the bounds, and the steppers of a Number Input move the answer by that decimal place. One whose declared bounds are whole is drawn as a whole number wherever its rules leave one, and as a decimal number only where they do not, or where a `unique` rule needs more values than there are whole numbers between its bounds. `valueSpaceSize` counts every value at that decimal place between a number's bounds, so a protocol that the schema accepts is no longer refused because there are too few whole numbers between the bounds. Synthetic data never contains an answer that breaks a rule that the interview checks. `generateNetwork` applies the rules of a variable only to the answers that a form asks for in a field that it shows, and compares an answer only with the values that the entity has when the form is submitted. The answers on the form of a Name Generator, like the answer to a Quick Add Name Generator, are compared with the attributes that the prompt gives. A synthetic person or edge has only the values that some stage writes: a variable that no stage writes has no value, so an edge that a census creates has only the census's edge variable, if it has one. A person added from a data-file panel of a Name Generator has only the attributes that the panel's column mapping names and the attributes that the prompt gives. To decide whether a required `unique` answer has enough values, `generateNetwork` counts the fewest people that each stage must add (its `minNodes`, or none) instead of the most that it can add, and counts no edges, because no stage requires an edge. It also refuses a protocol where a `sameAs` rule requires a `unique` answer to match an attribute that the prompt gives, and the people whom the prompt must add need more values than the prompt gives. While drawing, it adds no more people or edges than the remaining values allow, and keeps one value for each person whom a later stage must add, including a later stage that has skip logic. A stage that runs never adds fewer people than its `minNodes`. On a Name Generator with a data-file panel, the limit applies only to the people whom `generateNetwork` makes up, who answer the form, and not to the people from the panel. A value that a stage gives without a form (a prompt's attribute, a roster row, a bin, a Sociogram highlight or a Tie Strength Census answer) is drawn without its own variable's rules, but the rules of the answers that a form asks for are compared with it. A comparison and a `unique` rule ignore a blank answer, so only required answers can make a protocol impossible to complete, and `generateNetwork` throws `SyntheticDataConstraintError` only when no participant could complete the interview. Where `generateNetwork` or `SyntheticInterview` finds no value for an answer that meets every rule, given the answers that are present, it leaves the answer blank instead of throwing `SyntheticDataConstraintError`. A blank answer is not written, takes no `unique` value, and does not limit the answers drawn after it. `generateNetwork` refuses a protocol only before it draws, so whether it refuses does not depend on the seed. The `drawExhausted` reason code and its message are removed.
+
+- 3c67dc0: **Breaking:** dragging is rebuilt around one gesture recognizer for each element, and a drag can carry several things at once.
+
+  Each element now has one gesture recognizer, which classifies every press exactly once, as a tap, a hold or a drag. `Node`, `useDragSource` and the items of a `Collection` take part in it through their `ref`. A node onto which the props of a drag source are spread therefore never treats one press as both a drag and a tap or a hold, and it shows one hold indicator, drawn inside the node.
+
+  - `Node` no longer has `onDragStart`, `onDragMove` and `onDragEnd`, and the `NodeDragEndInfo` type is removed. To make a node draggable, spread the `dragProps` of `useDragSource` onto it. `ActivationSource` is still exported from `@codaco/fresco-ui/Node`.
+  - `useDragSource` takes `payload` instead of `type` and `metadata`. It is a function, called when a drag starts, that returns what the drag carries (`DragPayload`: `{ type, items, sourceIds?, announcedName? }`). A source whose drags carry different things at different times can name them in the payload's `announcedName`, which then replaces the source's `announcedName` for that drag. The new `id` option is the source's id in `sourceIds`: every source that a drag carries shows as dragged. A host that moves the element itself, as a canvas moves its nodes, passes `sourceMoves`, and receives each movement through `onDragMove` and the end of the drag through `onDragEnd`, which says whether the drag was cancelled and whether a drop target took it. Without `payload`, such an element can still be dragged by pointer, but nothing is offered to drop targets and there is no keyboard drag. `scrollAware: false` gives the element `touch-action: none`, for a surface that does not scroll. The `dragThreshold` option is removed.
+  - The `dragProps` of `useDragSource` no longer include `onPointerDown`, `aria-grabbed`, `aria-dropeffect` or `data-drag-armed`. They include `data-dragging` while a drag carries the source, and `data-holding` while a press that is held still shows its feedback, except on a `Node`, which draws that feedback itself. `useDragSource` also returns `dragMode`.
+  - A drag carries a list of things. A drop target's `onDrop` (`DropCallback`) receives every thing that the drag carries, in the order of its source, instead of one optional `metadata` object. `acceptsFilter` is called with each thing, and a drag is accepted only when every thing that it carries is accepted. `onDragEnter`, `onDragLeave` and a `DropFeedback` function also receive the list.
+  - `useDropTarget` no longer has the `focusBehaviorOnDrop` option, and its `dropProps` no longer include `aria-dropeffect`. `announcedName` is optional in `useDropTarget`. A drop target without it has no `aria-label` of its own, and a keyboard drag describes it by its position alone.
+  - The DnD store no longer has `requestFocus`, `clearPendingFocus`, `pendingFocusZoneId` or `pendingFocusItemId`. A `DragItem` in the store has `items`, `sourceIds` and `mode` instead of `metadata`, and `endDrag` takes whether the drag ended in a drop.
+  - `useDragAndDrop` takes two options. `drag` makes the items of a collection drag sources: it contains `type`, `getItem`, which is given the key of an item and returns what a drag carries for that item, and optionally `getAnnouncedName` and `renderPreview`. `drop` makes the collection a drop target: it contains `accepts` and `onDrop`, and optionally `acceptsFilter`, `announcedName` and `dropFeedback`. `getItems`, `acceptTypes`, `getItemMetadata` and `getItemAnnouncedName` are removed. Reordering inside a collection is removed too, with `onReorder`, `allowedDropPositions`, `useDroppableItemProps`, `renderDropIndicator` and `getDropTarget`. A collection that is not a drop target no longer sets `data-drop-target-over`, `data-drop-target-valid` and `data-dragging` to `false` on the element around its items: the attributes are absent.
+  - In a collection whose items can be both selected and dragged, dragging a selected item drags every selected item that is not disabled, in the order of the collection. Dragging an item that is not selected drags only that item. The preview shows the pressed item on a stack of cards, with the number of items. A keyboard drag announces the number of items, as "3 items", unless `getAnnouncedName` names them.
+  - The props that a `Collection` passes to `renderItem` no longer include `onPointerDown`, `onPointerMove` or `data-drop-target`, and they include `data-holding`. Spread them onto the item element, including `ref`, as before.
+
+  When a press and hold on a presentational `Node` reveals its clipped label, the click that follows is now swallowed, so the control around the node does not act on it. Before, the control was clicked as well.
+
+  Pressing Enter on a drag source from `useDragSource` now activates it once. Before, a native control such as a `<button>` was clicked twice, once by the drag source and once by the browser. An element that is not a native control, such as a `div` with `role="button"`, is still clicked by the drag source, and the key press is then marked as handled. As a result, pressing Enter on a draggable `Collection` item now selects it, where before the item was selected and then deselected by the same key press.
+
+  Every option of a `Collection` whose `selectionMode` is `single` or `multiple` now has an `aria-selected` attribute, which is `"false"` when the option is not selected. Before, an option that was not selected had no `aria-selected` attribute, so a screen reader could not announce it as not selected. A collection whose `selectionMode` is `none` still sets no `aria-selected` attribute.
+
+  While the label of a `Node` is revealed, pressing Escape closes the label wherever focus is on the page. The key press is then marked as handled and is not passed on to other elements, although key handlers given to the node itself still receive it first. As a result, a `Collection` around the node no longer also clears its selection. Before, if a press and hold had revealed the label while focus was on another item of the collection, the same Escape closed the label and cleared the selection.
+
+  Holding down Space or Enter on a `Collection` item now selects or deselects it once. Before, the selection changed again with each keydown event that the browser repeated while the key was held down.
+
+  In a `Collection` whose selection is controlled, a range selected with Shift now keeps its starting point once the owner has applied the new selection through `selectedKeys`. Before, the starting point was lost with each change. Reversing a range with Shift and an arrow key then left the far end of the range selected, and each tap with Shift held started a new range from the item that had focus.
+
+- 1769104: Form fields can show text written in a language other than the page's.
+
+  A new `@codaco/fresco-ui/PresentationalText` module exports the
+  `PresentationalText` type: a plain string, or `{ text, lang, dir }` for text in
+  another language. Field labels and hints, and option labels in `Boolean`,
+  `CheckboxGroup`, `Combobox`, `LikertScale`, `RadioGroup`, `RadioMatrixField`,
+  `RichSelectGroup`, `Select`, `ToggleButtonGroup` and `VisualAnalogScale`,
+  accept it. The element that shows the text gets its `lang` and `dir`, so
+  browsers and screen readers pronounce, hyphenate and lay it out correctly,
+  while filtering, keys and `aria-label` use the bare text. In
+  `RichSelectGroup`, a label or description written in the other direction stays
+  beside its indicator. `isPresentationalText`, `presentationalTextValue` and
+  `presentationalTextProps` help components handle both forms. The Language
+  Chooser stage type has a colour and icon.
+
+  `Combobox`, `Select` and `IconPicker` fields no longer grow wider than the
+  space they are given when the text they show is long. The text is cut off with
+  an ellipsis instead of running past the edge of its dialog.
+
+  `ProgressBar` takes a `tone` of `neutral` (the default, unchanged) or `info`.
+  An `info` bar fills its unfinished progress with the info colour, so a bar
+  under way reads apart from both an empty track and a complete bar.
+
+  **Breaking:** `SelectOption.lang` is removed. Pass a label in another language
+  as `{ text, lang, dir }` instead, as `LocaleSelect` now does.
+
+- 6956edc: Removed the `usePrevious` hook (`@codaco/fresco-ui/hooks/usePrevious`). Nothing in the design system used it any more; if you need a previous value, keep it in your own component's state.
+- 0eaa8d8: Removed `toastVariants` and `variantIcons` from `@codaco/fresco-ui/Toast`. Nothing outside the toast itself used them; to show a toast, use `useToast` and `Toaster` as before. Added `popupPresence` to `@codaco/fresco-ui/motion`: the Motion props with which a popover, a tooltip or another popup attached to a control opens and closes. Added `floatingBorderVariants` to `@codaco/fresco-ui/styles/controlVariants`: the width of the border of a floating surface, such as a toolbar or a popover, which is also given as the `--floating-border-width` CSS variable.
+- db8a2af: The interview shows less built-in text, and some of it reads more
+  consistently:
+
+  - In Family Pedigree, the answers to the sex assigned at birth question and
+    the kinds of parent a participant chooses from now show the labels the
+    protocol's codebook gives them, so a researcher can reword and translate
+    them like any other protocol text. The choice of a biological parent who
+    carried the pregnancy uses the protocol's label for a biological parent.
+    Since participants choose from these answers, none of their labels may be
+    blank. Architect fills those labels in for each of the protocol's
+    languages that Network Canvas has wording for, when the attribute is
+    created and when a language is added, and gives a default language it has
+    no wording for the English labels. The supplied English label for a donor
+    is now "Egg or sperm donor".
+  - When a researcher adds a language, text Network Canvas supplies (the
+    finish screen's text and name and the Family Pedigree answer labels) gets
+    its wording in that language wherever it has no translation there, even
+    where the researcher has reworded it in another language. When a researcher
+    changes the language a protocol's text is recorded as, each translation
+    that is still Network Canvas's wording becomes its wording for the language
+    chosen, so a protocol upgraded as English and corrected to German reads the
+    German text, while text the researcher wrote keeps their words.
+  - The button that confirms finishing the interview says "Finish", like the
+    button that opens the confirmation.
+  - Several buttons and messages now use one wording instead of two: "Pause
+    automatic layout" and "Resume automatic layout" on the Sociogram, "Enter
+    your passphrase" in Family Pedigree, "Zoom in" and "Zoom out", "Nothing
+    matched your search term." on the Geospatial search, and the same Cancel,
+    Save, Back, No and loading text the rest of the interview uses.
+  - The debug-information button no longer repeats its own label as a tooltip.
+  - A stage name made only of spaces is no longer valid, so the interview never
+    needs a name of its own for an unnamed stage.
+  - `ResizableFlexPanel` breakpoints no longer take a `label`, which nothing
+    read. A caller that passes one must remove it.
+
+- 7caef22: Alerts in Architect, in the Interviewer and Fresco dashboards, and on the documentation site are quieter. An alert now has a light tint of its colour, a slightly darker line along its bottom edge, a smaller icon and a title in sentence case. The icons keep their illustrations in new colours. Each kind of alert has its own short animation that plays when the alert first comes into view, in Architect and during an interview alike. Nothing moves when reduced motion is turned on. Alerts during an interview keep their solid colours and their titles in capital letters, with slightly smaller icons. In Interviewer, the notice that appears while you review a finished interview now has the same solid look as the other alerts during an interview. Warnings during an interview now have white text. Links in an alert take the alert's colour in Architect and the dashboards, and the alert's own text colour during an interview.
+
+  The banners across the top of Architect and Interviewer, such as the install banner and the notice that a protocol is open in another tab, now run the full width of the window with no border. The notice that a protocol is open in another tab is now a warning. The smaller alerts in Architect's editors, in protocol review and in preview now have the same size as the other alerts.
+
+  Breaking: `Alert` no longer accepts the `appearance` prop. The tinted look that `appearance="soft"` gave is now the look of every alert outside the interview theme, so remove the prop. The default theme defines a new `--alert-tint` variable for the strength of the tint.
+
+  Breaking: `Alert` no longer accepts the `density` prop, and the compact density is gone. A banner across the full width of an app uses the new `fullWidth` prop, which removes the rounded corners, the border and the margins. The new `dismissible` prop adds a close button, which hides the alert and calls `onDismissed`; `dismissLabel` sets the button's accessible name. `StorageRiskBanner` now takes `onDismissed` in place of `onDismiss`.
+
+- 83711be: Buttons that were drawn as a hollow outline are now filled, or plain text where
+  they sit beside another filled button, so secondary actions read more clearly.
+  In Background Creator the Delete button is now solid red. In
+  `@codaco/fresco-ui`, the `outline` variant of `Button`, `IconButton` and
+  `buttonVariants` is removed: use `default` for a secondary action, or `text`
+  beside a neutral filled button. `CollectionSortSelect` now defaults to the
+  `default` variant.
+- 3819e04: Text that only a screen reader reads is now English in every language, and is marked `lang="en"` wherever that does not also mark translated text, so a screen reader reads it in an English voice. This covers drag-and-drop and list announcements, the names of icon-only buttons, sliders and toolbars, and visually hidden status text. Visible text, placeholders and tooltips stay translated.
+
+  `@codaco/fresco-ui` breaking changes: its 78 messages for screen-reader text are removed from its catalogs and written in the components as English. `getKeyboardDragAnnouncement` and `getDropTargetDescription` no longer take an `intl` argument.
+
+- ad201b2: Every kind of stage now has one colour and one icon, the same in every app. Stages that do similar work share a colour family: naming people in coral reds, describing them in blues, sorting them in oranges, mapping in teal, finding ties in purples, reflecting in sea greens, and the screens that collect no network data in greys. Every colour carries a white icon at the WCAG AA contrast ratio of 4.5:1. Eight interfaces get new icons drawn in Lucide's style: Ego Form, Per Alter Form, Per Alter Edge Form, Sociogram, Network Composer, Narrative, Dyad Census and Tie-Strength Census.
+
+  **Architect**
+
+  - Each stage is drawn in its new colour and icon wherever Architect lists stages. Information stages are a lighter grey instead of charcoal.
+
+  **Tailwind config (`@codaco/tailwind-config`)**
+
+  - Adds `interfaces.css`, which `fresco.css` loads, with `--interface-<stage-type>` and `--interface-<stage-type>-contrast` tokens for each stage type and `--color-interface-*` aliases for Tailwind utilities. An app that keeps its own theme instead of `fresco.css` imports `colors.css` and then `interfaces.css`.
+
+  **Fresco UI (`@codaco/fresco-ui`)**
+
+  - **Breaking:** `STAGE_TYPES` in `stages/stageTypes` replaces `STAGE_TYPE_COLORS` and `STAGE_TYPE_ICONS`, mapping each stage type to its colour token and icon. `stageTypeColorStyle` now returns the stage type's `--interface-*` tokens instead of a palette colour, and `stageTypeIcon` returns the new icons. `StageBar` draws its segments in the new colours.
+
+- adeffb0: Formatted text in a schema 9 protocol is now read as standard Markdown
+  everywhere. The interview, Architect's editor and protocol validation all read
+  it in the same way, so opening a prompt or a page in Architect and saving it no
+  longer changes what participants see.
+
+  When you upgrade a schema 8 protocol, its formatted text is rewritten so that
+  participants see what they saw before:
+
+  - A `<` or `>` that you typed stays a character.
+  - `<br>` becomes a line break. In one-line fields, such as a prompt or an
+    option label, it becomes a space.
+  - A web address typed into a longer field, such as an Information page, stays
+    a link. A web address in a one-line field is no longer a link.
+  - An emoji written as a code, such as `:smile:`, becomes the emoji itself.
+    Emoji that you added with the editor are already stored as emoji and do not
+    change.
+
+  Two kinds of formatting are no longer shown. Formatting that only GitHub's
+  version of Markdown offered (strikethrough, task lists, tables and footnotes)
+  is shown as typed. HTML tags are also shown as typed.
+
+  One-line fields, such as a prompt, a question or an option label, show only
+  bold and italics, which are the only formatting that the editor offers there.
+  A link or a list in one of these fields is shown as plain words.
+
+  A link is shown as a link only when its address is a whole web address
+  (starting `https://` or `http://`), an email address (`mailto:`) or a
+  telephone number (`tel:`). Any other link, such as one to a page address with
+  no `https://`, is shown as plain words in both the interview and the editor.
+  The editor's link box asks you to correct any other address. Telephone links
+  are now kept when you save, and saving without making a change no longer
+  changes where any link leads.
+
+  Bold and italic words written directly beside a letter, a digit or an emoji,
+  such as part of a word, now stay bold or italic when participants see them.
+  This includes words that begin or end with punctuation, such as a bracket. In
+  a few of these places, Architect stores the letter beside the bold or italic
+  words as a character reference, such as `&#97;` for `a`. Participants still
+  see the letter, and the editor still shows it.
+
+  For developers:
+
+  - `@codaco/fresco-ui`: `RenderMarkdown` reads standard CommonMark only. It no
+    longer draws GitHub's additions, emoji codes or HTML; HTML is shown as the
+    characters typed. A caller can still pass `remark-gfm` in `remarkPlugins`.
+    `RenderMarkdown`'s defaults are for protocol text.
+    `ALLOWED_MARKDOWN_LABEL_TAGS`, its default, is now only `em` and `strong`,
+    so `FieldLabel`, `OptionLabel` and `Hint` draw links and lists as plain
+    words; pass `ALLOWED_MARKDOWN_SECTION_TAGS` for longer fields, or use
+    `markdownElementsFor`, which gives either. A caller that draws text written
+    by the application itself states its elements and passes
+    `applicationTextUrlTransform` as `urlTransform`, which keeps relative links.
+    `getMarkdownAttributeValues` now returns every address, whether or not it
+    would be drawn as a link. The new `@codaco/fresco-ui/linkAddress` subpath
+    exports `linkAddress`, the rule for which addresses are links, which
+    `RenderMarkdown`, `RichTextRenderer` and Architect's editor share, and
+    `LINK_ADDRESS_PATTERN`, the same rule for an input's `pattern`;
+    `RichTextRenderer` no longer links relative addresses. The new
+    `@codaco/fresco-ui/markdownTypedHtml` subpath exports `showHtmlAsTyped`,
+    which the renderer and Architect's editor both use.
+  - `@codaco/protocol-validation` exports `markdownTree`, the one parser for
+    stored text; `linkDestinationMarkdown` and `linkTitleMarkdown`, which write
+    a link's address and title so that they read back unchanged; and
+    `CHARACTER_REFERENCE` and `ASCII_PUNCTUATION`. The
+    `./testing/information-pages` subpath exports `schema8MarkdownAsStandard`,
+    which rewrites a schema 8 translatable string as the migration does.
+
+### Minor Changes
+
+- 3ce654b: Architect and Interviewer have a Feedback button. In Architect it is in the toolbar in the bottom left corner of every page; in Interviewer it is in the top bar. It opens a form, attached to the button, that sends your feedback privately to the Network Canvas team, with your email if you would like a reply. Without an email, your feedback is anonymous. It never carries the installation ID, and in Interviewer it is sent whether or not analytics are turned on. Every Feedback button in an app opens the same draft, so closing the form, or the menu that contains the button, does not lose what you wrote. You can write with lists and bold or italic text. If it cannot be sent, the form keeps what you wrote so you can try again. In `@codaco/fresco-ui`, the new `navigation/FeedbackDialog` component draws the button and the form, which opens in a popover attached to the button; in `@codaco/shared-consts`, `appFeedbackSurvey` sends the feedback as a PostHog survey response and `sendAnonymousPostHogEvent` delivers it without posthog-js.
+- c512d27: Add Arabic (`ar`), the first right-to-left language, to the shared language
+  list and translate every shared catalog into it: the common controls, the
+  components, the export and protocol messages, and the protocol upgrade notes.
+  An app that lists `ar` among its languages now gets these in Arabic, laid out
+  right to left. No app lists it yet.
+
+  The Arabic is Modern Standard Arabic, checked by reverse translation and not
+  yet reviewed by a native speaker. Its terminology is recorded in
+  `packages/app-i18n/glossary/ar.md`.
+
+- d8cf8b0: In Architect's stage editors, you now choose an attribute from a select box on the field itself instead of from a separate window. The chosen attribute is shown in the box. When you open the box, a search box is ready for typing and filters the attributes as you type, matching letters in order, so "mrd" finds "married". To create an attribute, type its name and choose "Create" from the top of the list, which also says what type the new attribute will have. The chosen attribute moves into the box with a short animation, and the box's border flashes once to confirm the choice.
+
+  Attributes that cannot be used in a field are now dimmed in the list instead of being hidden. Choosing one shows why it cannot be used, for example because it is the wrong type or because another stage already uses it. A field that holds such an attribute shows the reason below it. In the name generator's list of attributes to assign, an attribute that another row already assigns can no longer be chosen again.
+
+  Attributes are no longer renamed from a stage editor's field; rename them on the Codebook page.
+
+  In every `@codaco/fresco-ui` dropdown list (menus, selects, comboboxes and the icon picker), the highlight now follows the pointer at once instead of fading in. `@codaco/fresco-ui` also exports `fuzzyMatchScore` and `fuzzyFilter` from `@codaco/fresco-ui/utils/fuzzyMatch`, and `useComboboxTriggerEscape` from `@codaco/fresco-ui/hooks/useComboboxTriggerEscape`.
+
+- abcaee5: Names a researcher gives (stages, attributes, node and edge types, resources and the columns of a data file) now read in their own direction wherever Architect shows them, so a name in Arabic reads correctly in an English interface and an English name keeps its punctuation in place in Arabic. The printable protocol summary now names input controls, attribute types, the One-to-Many Dyad Census removal setting and map selection colours in the interface's language, instead of showing the protocol's internal keys.
+
+  In `@codaco/fresco-ui`, `PresentationalText` accepts `{ text, dir: 'auto' }` for text in no recorded language, such as a name someone typed. A token pill's label, a `RichTextEditorToken`'s, a `RichTextInsertMenuItem`'s and a versions element's `summary` may now be `PresentationalText` (exported for pills as `TokenPillLabel`): a plain string is the interface's words, shown in the interface's language and direction even inside text in the protocol's language, and `{ text, dir: 'auto' }` is a name someone wrote, which reads in its own direction. `tokenPillLanguage` and `useTokenPillLanguage` give the `lang` and `dir` for such a label.
+
+- 9ae0814: Buttons in Architect now have a consistent size. Every button in a section or a popover is small, and the buttons of dialogs, toolbars and the top bar keep their normal size. A button beside a text box or a select box is as tall as the box.
+
+  When you edit the options of the gender identity attribute, the choice of kinship words is now labelled "Kinship words" on every option.
+
+  `@codaco/fresco-ui` adds `ButtonSizeByContainer` and `ContainerButtonSize`, exported from `@codaco/fresco-ui/ContainerButtonSize`. An app that wraps its root in `ButtonSizeByContainer` gives a button without a `size` prop the size of its nearest container: small in a `Section`, a popover, a compact `ArrayField` or the settings of a rich text block, and medium in a dialog. Apps that do not use it are unchanged.
+
+  `ContainerButtonSize` also exports `ButtonSizeByAction`. In an app that wraps its root in it, a dialog's buttons without a `size` prop are medium if their color is `primary` or `destructive`, and small otherwise. Icon buttons are always small. Buttons that this option or their container makes small, and the Add button of an `ArrayField`, are drawn in the default color instead of the primary color, so that they do not compete with the main action of the screen. The titles of sortable columns in `DataTableColumnHeader` and the close button of `DataTableFloatingBar` are now small, and the button that applies a column filter no longer has the primary color.
+
+- 22a05bd: Architect can now add a language that is not in its list of languages, and change a language to one that is not in the list. Type the language's code into the search box of the language list in either dialog, such as `haw` for Hawaiian, `yue` for Cantonese or `fr-CA` for Canadian French, and the language is offered after the names that match. It is stored in its standard form (`ES-419` becomes `es-419`), and a code that names no language, or a language the protocol already has, is not offered. In `@codaco/fresco-ui`, `ComboboxField` accepts `optionFromSearch`, which offers an option made from the text typed into its search box, and `single`, which chooses one option instead of several. `@codaco/protocol-validation` exports `describableLocale`, which returns the standard form of a language code that a protocol can declare and that can be named, and `undefined` for any other text.
+- f1e2c72: `ArrayField` has a new prop, `plainRows`, which draws the rows of the list as lines of text on the surface that the list is on, and not as cards on the accent color.
+
+  `SegmentedSwitcher` is now taller where there is not enough room for its labels on one line. Before, labels that took several lines were drawn outside the control. The options that are not selected now take the text color of the surface that the switcher is on.
+
+- 3d7bcc6: Add `LocaleDirectionProvider` (`@codaco/fresco-ui/LocaleDirectionProvider`) and
+  the `useAppDirection` hook (`@codaco/app-i18n/react`). Mount the provider once
+  inside `AppI18nProvider` so that Base UI menus, sliders, tabs and popups follow
+  the writing direction of the app's language, as the page's layout already does.
+  Without an `AppI18nProvider` above them both read left to right.
+
+  Add `AppDirectionOverride` (`@codaco/app-i18n/react`) for tools that show an
+  interface in a direction its language does not have, such as a Storybook
+  direction control: every `AppI18nProvider` beneath it writes and reports that
+  direction, and `useAppDirection` reports the direction of the formatter that
+  `useAppIntl` returns. An override placed between a provider and the
+  components beneath it doesn't change that direction. Without a provider,
+  `useAppIntl` returns an English formatter in the direction of the
+  `AppDirectionOverride` above it.
+
+- c7496db: `Collection` has a new `movingInKeys` prop. It lists the keys of items that move into the collection from another element on screen, using a layout animation that both elements share through `layoutId`. These items are added without the collection's enter animation, so they keep their size and opacity as they move. A collection clips its items to its scroll area, so the element that each item moves from stays fully visible, on top of the item, until the item arrives. Other items are added with the enter animation, as before.
+- cea5e81: `ArrayField` in `@codaco/fresco-ui` has a `density` prop. With `density="compact"`, the rows have less padding and sit closer together, and each drag handle is a 24 px wide target, so that it stays large enough to use when the rows are close together. A compact list has no frame of its own, so its rows sit directly on the surface behind the list. Each row has the same accent background as the rows of any other list, but no shadow. The message that is shown when the list is empty has only a little padding. The component that draws an item also receives `onDiscard`, which removes the item at once, without a confirmation, and moves focus to the add button.
+
+  In Architect, the list that puts the values of an attribute in order in a sort rule now uses the compact rows, so a sort rule takes up much less space.
+
+  The options of a categorical or ordinal attribute are now listed and edited in the same "Options" section everywhere: in the settings of a form field, in a prompt, and in the attribute editor of the codebook. Each option is shown on one compact row, and options can also be put in another order in the attribute editor. The button that deletes an option is on its row. While an option is being edited, its fields and the buttons that cancel or finish the change are on one line where there is enough room for them, and on several lines where there is not. Cancelling, or pressing Escape, restores the option as it was. If the option has just been added, it is removed.
+
+- 80decb0: A node type can now be drawn with your own shapes. In Architect, choose "Add custom shape" in a node type's Shape field to import an SVG file or choose an SVG image that is already among the protocol's resources, then give the shape a name. The new shape becomes the type's default shape, and it can also be mapped to the values of an attribute, as with the built-in shapes. Each shape is saved as a resource of the protocol. Use "Edit custom shapes" to rename or delete a type's shapes. When you save the node type, the image of a deleted shape is also deleted from the protocol's resources, unless another part of the protocol uses it.
+
+  An SVG keeps its own colours, or follows the interview theme by using theme colour variables such as `var(--node-color)` (the node type's colour), `var(--text)` or `var(--primary)`. A rectangle with the id `label-area` says where the node's label is drawn, and its fill sets the label's colour. A rectangle with the id `label-plate` behind it grows downwards when a long label needs more lines. Selected, highlighted and linking states are shown on a rounded rectangle around the shape. Architect checks a file when it is added: one that cannot be used as a shape is refused with the reason, and scripts, embedded images, styles, filters and links are removed, with a notice saying what was left out.
+
+- 66ba22c: Screen readers now name every table filter field. In Interviewer, the filter panel on the Data page and each of its fields (Case ID, Protocol, Started, Updated and Export status) are named by the heading shown above them. In Fresco, every field in a column's filter is named by that column's title; an interview network condition's comparison and number are named "Comparison" and "Value". Fresco UI's table filters take `aria-labelledby` for this, and a faceted toolbar filter with no label is named by its title.
+- c210bce: `DropdownMenuContent` takes an `anchor` to open beside an element other than
+  its trigger, and a controlled `DropdownMenu` now shows its content whenever
+  `open` is true, including when the caller opens it without a trigger.
+- 8d6c0af: Every node type now has a Label, which decides the text shown on each of its nodes, and a line of text can show different words in different cases.
+
+  **The Label.** Every node type has a **Label**, which is a translatable string of one line. It is written when the node type is created, and a migrated protocol gets one for each node type. It can be edited, but it cannot be deleted. A new node type's Label shows the answer to the first of the node's text attributes whose name contains "name" and that has an answer (an attribute called just "name" is tried first), or else one whose name contains "label", or otherwise "Node" followed by the node's number, such as "Node 3". It names no attribute, so it never needs updating as attributes are created, renamed or deleted. It is written in each of the protocol's languages that Network Canvas has wording for, using the conditional text and functions that any Label can use, and it is stored in the node type like any other Label. When a language is added to the protocol, each node type's label is given Network Canvas's wording in that language.
+
+  In Architect, the Label is shown first among the rows of a node type on the Codebook page, and in the node type editor. Its editor is the same one-line editor as other text: words, emoji, bold and italic text, the node's attributes and dynamic attributes, functions, and conditional text. Because the Label is wording and not data, rules, functions and dynamic attributes cannot use it. Selecting a label pill in the text of a stage opens the same editor, which says that the change applies to every node of the type; on a Per Alter Edge Form, it first asks which node type's Label to edit. The **Dynamic label** switch, the **Default label** pill and the setting for the label of a roster entry that has no name are removed.
+
+  The interview shows the label wherever it shows a node: on the node, in lists of nodes, in the suggestions of a search, in announcements made for screen readers, on the cards of a roster before an item is added, and wherever a translatable string shows the node's label. A node whose label comes out blank shows no label, and the "Unnamed" wording is removed. Some nodes may be labelled differently from before, because the interview no longer falls back to the first text attribute that has an answer, or to an undeclared column of a data file.
+
+  **The Attribute list.** The list has a group for each entity that the text refers to (**Node**, **First node**, **Second node**, **Focal node**, **Edge** and **Ego**), each with its attributes, followed by its dynamic attributes and the functions that apply to it. The label of a node is listed first in its group. On an edge form, **First node** and **Second node** offer their labels, the contextual attributes **Node type** and **Node number**, and the functions **Number of edges** and **Find attribute**. The **Interview** group lists the attributes of the interview (its dynamic attributes, and then the interview ID, the protocol name, the interview language and today’s date). Its functions, such as **Number of nodes**, apply to the whole interview.
+
+  **Conditional text.** **Conditional text** in the **Insert** menu of any text field shows different words in different cases within a line of text or a paragraph. It wraps the selected words, or the whole line, and its settings open under the line. **Cases depend on** offers **Rules**, **An answer** and **A number**, and each case has a field of one line for its words. A case should contain the whole sentence where it can, such as, in a Family Pedigree's person form, "Are you living or deceased?" for the participant and "Is this person living or deceased?" for anyone else. The rules are the same in every language, but the text in each language has its own cases, so a translation can add or remove cases where its grammar needs them. A translation starts from the cases of the text in the default language, with each case waiting for its translation, and a case that the default language later gains is marked as not translated yet. The translation table shows conditional text in its cells, and has a row for the Label of each node type.
+
+  **Columns of a data file.** A Name Generator for Roster Data stage, and a side panel that adds nodes from a data file, have a **Data file columns** table, which maps each column of the file to an attribute of the stage's node type. When a file is chosen, each column whose heading is the name of an attribute is mapped to it at once. For each remaining column, you choose an attribute that can store the column's values, or create one and choose its type. You can also leave the column unmapped. A column in which every value is `true` or `false` (capital and lower-case letters count as the same) or is empty can also be mapped to one option of a categorical attribute, listed below the attribute as the attribute's name followed by the option's label, such as "Category › Friend". Several such columns can be mapped to the options of one attribute, and the answer stored on each node contains every option whose column has the value `true` for that node. When a file is chosen, a column of this kind is mapped to an option at once if its heading is the name of a categorical attribute followed by `_` and the value of one of the attribute's options, such as `Category_friend`. This is how Network Canvas writes a categorical attribute to an exported CSV file. Columns that are not mapped are not stored on the nodes, so no node carries an attribute that the codebook does not declare. The **Card display properties**, **Sort behavior** and **Search behavior** settings offer only the attributes that columns are mapped to, and a roster sorts a number column as numbers.
+
+  **Exports.** For a schema 9 protocol, GraphML labels each node with its label in the protocol's default language, or "Encrypted" where the label shows an encrypted answer. A Label that shows **Today's date** shows the date of the interview in UTC, not the date of the export, so every computer that runs the export writes the same date. Where the old rules chose the first text attribute, the node type's name or the node's ID, the label in GraphML changes. Nodes of a schema 8 protocol, which has no labels, are labelled as before.
+
+  **Migrating from schema 8** gives every node type the label that a new node type starts with, in English, and maps the columns of each roster's data file and of each side panel's data file to attributes. A column whose heading is the name or ID of an attribute is mapped to it. A column whose heading is the name or ID of a layout variable of the node type is not mapped, and neither is a column in a CSV file whose heading is that name or ID followed by `_x` or `_y`. The values in these columns are stored as the positions of the nodes in the layout that replaces the variable. In a CSV file, a column is mapped to an option of a categorical attribute if its heading is the attribute's name or ID followed by `_` and the option's value, such as `Category_friend`, because schema 8 read these columns as the options of the attribute. This is not done if the file also has a column for the attribute itself. An attribute is created for each remaining column, named after its heading, as a number if every value that is not empty is a number, as a date if every such value is a full date or every such value is a month, and as text otherwise, including when every value is empty. Columns with the same heading in several data files for one node type are mapped to one new attribute, whose type is chosen from the values in all of these columns. A heading is compared with the names that the attributes had in schema 8, so a heading still matches an attribute whose name the migration changes. The migration notes say so. Architect reads the data files for this when it migrates a protocol, and the validation command-line tool reads them from a `.netcanvas` file. A protocol cannot be migrated if a data file that a stage or side panel uses is not included in the protocol or cannot be read as a CSV file or a JSON network file, if two columns of one data file give the same position, or the same coordinate of a position, in one layout variable, or if the data files of a node type refer to two different layout variables by the same name, because that name is the ID of one layout variable and the name of the other. Architect then names the file, and the stage or the columns, so that the researcher can change the file in the version of Architect that was used to make the protocol.
+
+  - `@codaco/protocol-validation`: a node type has a required `label`, which is a localized string of one line (`LabelSchema`). A node type has the `conditions` and `functions` that its Label uses. Text names a use of a function as `function_<id>` (`FunctionUseSchema`, `FunctionsSchema`, `FUNCTION_KINDS`), and the contextual attributes of the interview as `interviewId`, `protocolName`, `interviewLanguage` and `today`. A `select` or `plural` inside one line is conditional text (`readConditionalText`). A node's label is read through `nodeLabelText`. `withDefaultNodeLabel` gives a node type the label that a new node type starts with, in the wording given for each language (`defaultNodeLabelWording`, or `englishNodeLabelWording`), with the conditions and functions that it reads, and `nodeLabelAfterLanguageChange` adds Network Canvas's wording of that label in a language that is added to the protocol. A roster stage has a required `columnMapping`, and so does a side panel whose data source is a file (`ColumnMappingSchema`, `findColumnMappingProblems`). An entry may have an `option`, which maps its column to one option of a categorical attribute. `dataFileOptionColumnsAnswer` combines the columns that are mapped to the options of one attribute into one answer, and `columnCanBeStoredIn` takes the option. `readDataFileColumns` reads the columns of a data file with the type inferred from their values. `optionColumnTarget` gives the option of an attribute that a heading such as `Category_friend` names, and `headingNamesVariable` says whether a heading is the name or the id of an attribute. `collectMigrationResources` gives the 8→9 migration its `suppliedAssetIds` and `dataFileColumns` dependencies: the ids of the resources whose files the host has, and the columns of each data file that a stage reads, or why a file is missing or cannot be read. The migration refuses a protocol with a `MigrationResourceError` when the protocol does not include a file that it names, such as an image or a data file (a stage uses a file that is not among the protocol's resources, or the resources list a file that the host does not have), when a data file cannot be read, or when the layout columns of a data file cannot be read as schema 8 read them. `getProtocolFileErrorKind` gives its kinds as `resourceMissing`, `dataFileUnreadable`, `layoutColumnsShareName` and `layoutColumnsGiveSamePosition`. `dataFileAssetIds` lists the data files that a protocol's stages read, and `dataFilePosition` reads a position from a data file. `withoutUnusedTextDefinitions` removes the conditions and functions that nothing uses. Removed: stage `dynamicAttributes`, `dynamicLabel`, `NodeLabelSchema`, `nodeLabelValueContext`, `findNodeLabelProblems`, the `node_isParticipant` and `dynamic_<id>` names, and `UNNAMED_LABEL_ARGUMENTS`.
+  - `@codaco/network-query` evaluates a node's label (`evaluateNodeLabel`, `labelPlan`), and text with its values, including the results of functions (`resolveTextParts`). `evaluateNodeLabel` takes today's date (`today`) as a calendar date such as `2025-01-02`, which is shown as that day in every time zone.
+  - `@codaco/interview`: **Breaking:** `getNodeLabelAttribute` is no longer exported, because every node is labelled by its type's label. The host contract's `parseExternalNetworkAsset` takes the stage's `columnMapping`, and stores only mapped columns. The `interview.runtime.unnamed` wording and the roster's unnamed-entry wording are removed, and `interview.runtime.defaultNodeLabel`, the wording of the label that a new node type starts with, is added. Authoring tools copy it into each new node type.
+  - `@codaco/network-exporters`: **Breaking:** `ProtocolExportInput` is a union. A protocol of the current schema requires `localization`, with which GraphML chooses the language of each node's label. A schema 8 protocol is passed with `schemaVersion: 8` and needs none of it. The rules that chose a label from the node's attributes now apply only to node types without a label, which only a schema 8 codebook has.
+  - `@codaco/protocol-utilities`: `SyntheticInterview` gives every node type the label that a new node type starts with, in English in the protocol's default language, and takes `columnMapping` for roster stages and panels and function rules in conditions. A node type's `setLabel` gives it its own label, with the conditions and functions that the label reads, and `setDefaultLabel` restores the label that it started with; a stage takes `conditions` and `functions`. It no longer takes stage `dynamicAttributes`. Synthetic data gives realistic names to the attributes that a node type's label reads.
+  - `@codaco/fresco-ui`: the rich text editor's `insertVersions` command puts in a set of versions, and with `wrapSelection` it wraps the selected words, or the line, into the first version. `canInsertVersions` says whether one can go at the caret. With `versions: { onActivate }`, a set of versions is drawn as a pill that lists its versions and opens the host's settings, and `RichTextVersionField` is the one-line editor of a version.
+
+- 9c1aeff: In Architect, text for participants can show values that are filled in during
+  the interview: for example the participant's name, a person's answer, the two
+  people that a census asks about, or today's date. In each text field that accepts values, **Attribute** in the **Insert** menu opens a searchable list of only the values available in that field. Typing `{` opens the same list. In the editor, a value
+  shows as a pill, and a value that is missing during the interview shows
+  nothing. Inserting, removing and editing values can be undone and redone like
+  any other edit, and a value's pill can be dragged to another place in the
+  text. A Boolean value shows as words only once both of its answers have
+  labels, so until then the list shows it greyed out with a hint to add them
+  (for a Toggle, which has no labels, the hint suggests conditional text that shows
+  different wording for each answer instead). Values show as pills in the stage editors, the translation
+  table and the protocol summary. The text refers to each attribute, option
+  and set of rules by its id, so a pill shows the attribute's current name,
+  and renaming an attribute or relabelling an option leaves the text as it is. Showing a value is optional in every
+  language: a translation may leave out a value the default-language text
+  shows. An attribute that a piped value shows cannot be deleted
+  from the codebook, including while the stage that shows it is still unsaved.
+  A problem with piped text names each value as the researcher knows it, by
+  the attribute's name, and never by its id. A protocol whose text refers to an
+  attribute that is no longer in the codebook is refused with "This wording refers
+  to an attribute that no longer exists.", and one whose text has a case for
+  a deleted option with, for example, "This wording chooses between cases by the
+  "Pets" attribute of the ego, but one of its cases is for an option
+  that no longer exists." A protocol whose formatted text has a value
+  inside a link address is refused too. When a stage
+  is not saved because of its piped text, the first field with a problem takes
+  focus.
+
+  - `@codaco/fresco-ui`'s rich text editor accepts insert tools from its host
+    (`insertTools`, which are given the editor's commands, which put values,
+    versions and blocks into the text; typing `{` opens the host's list of
+    values), inline value pills, and a versions element
+    for text with one version per case. The
+    versions element shows as a pill that shows its versions. Clicking it, or
+    pressing Enter or Space while it is selected, asks the host to open its
+    settings (`versions: { onActivate }`), where each version is written in a
+    `RichTextVersionField`. A version's edits belong to the field's undo
+    history, undone and redone from the version or the line around it, and a
+    value chosen from the
+    host's list hands the caret back to the text (`returnFocus`). The editor keeps its history when a host
+    passes the same placeholders in another order.
+  - `@codaco/protocol-validation` exports `messageStructure` and
+    `printMessageStructure`, which turn an ICU message into the tree of
+    versions the editor shows and back, and `pluralValueExamples`, the plural
+    categories a number answer can reach in a language, fractions included.
+    It also exports `collectLocalizedStringsFromSchema`, which finds the
+    localized strings of any value against the schema given, such as one
+    stage against `stageSchema`.
+
+- 7002c7c: During the interview, the dynamic values that a stage's text names are shown. A prompt, form question, Information screen or finish screen shows the case that applies, with each value written in the interview's language: dates in full, numbers and lists as the language writes them, and a categorical or Boolean value as its option's label. Values are read live, so a form question changes as the participant answers an earlier question on the same form (on a Family Pedigree form, also the name, gender identity and sex questions above it), and a correction made earlier shows at once. A form adding a person on a Name Generator prompt already has the attributes the prompt gives them.
+
+  - Each filled-in value is tinted with the primary colour, so participants can tell it was filled in for them. Screen readers read it as part of the sentence. The value is isolated for bidirectional text.
+  - In development, the interview warns once in the console about each message that uses a name that refers to nothing, which it reads as missing. The warning gives the name, never a value.
+  - An answer stored as `"1"` is shown with the label of the option whose value is `1`, as the schema compares option values.
+  - A value is only ever text. Markdown, HTML or message syntax in a participant's answer is shown as typed. It never becomes formatting, a link or an image, and it is never sent to analytics or written to the console.
+  - A Dyad or Tie Strength Census prompt can show the two nodes that it asks about, a one-to-many census prompt its focal node, and a Geospatial prompt the node being placed. The question that a Categorical Bin asks about a node put in its "other" bin can show that node.
+  - Each of those nodes, a form's node and the two nodes that an edge form's edge joins can be shown by the label that the interview draws on them, which on a form follows the answers as they are given. On a Family Pedigree form, that is the Label of the node type, as the pedigree shows it. For a person who has no name, the Label reads "You" (for the participant) or a description of how they are related to the participant, in the stage's wording, as the stage will save it.
+  - A Geospatial or one-to-many census stage reached with nobody to ask about, such as a preview of it, shows no prompt, as a Dyad or Tie Strength Census with no pairs already did, instead of a question naming nobody.
+  - `@codaco/fresco-ui`'s `RenderMarkdown` exports its default label elements (`ALLOWED_MARKDOWN_LABEL_TAGS`) so that a caller can extend them. It also exports `getMarkdownAttributeValues`, which lists the attribute values (link destinations and titles, image sources and text) that a piece of markdown produces.
+  - `ProtocolField` takes a `label` to show in place of the field's authored label, as it already took a `hint`. Architect's form field preview uses it to show a question that contains values.
+
+- 43ffe6f: The words a participant reads in an interview now come from the protocol,
+  in the protocol's language, wherever the protocol can hold them, and the
+  interview shows less text of its own.
+
+  **Stage settings.** Text a participant sees on one kind of stage is now a
+  setting of that stage, which researchers can change and translate. Network
+  Canvas has wording for each one in English, German, Spanish, French, Italian,
+  Dutch, Brazilian Portuguese, and Simplified and Traditional Chinese, and the
+  interview shows that wording until a researcher changes it:
+
+  - Finish screen: the finish button, its confirmation question, the finished
+    notice and the message shown if finishing fails.
+  - Name generators: the minimum and maximum notices, the quick-add hint, the
+    message for an external list that could not load, the roster's "nothing
+    left to add" notice, and its search label and no-match text.
+  - Geospatial: the offline notice, the message for a map that cannot be shown,
+    the label for a place outside the selectable areas, and the search label,
+    no-match and search-failed texts.
+  - Network Composer, Narrative, Sociogram and Narrative Pedigree: the name box
+    placeholder, panel headings, the tools' tooltips, and the Narrative
+    Pedigree's key, its condition menu's "Select a condition" choice, snapshot
+    button and snapshot headings.
+  - Family Pedigree: every word of drawing, connecting and adding to the family,
+    as the stage's `wording`, including the name question and the checklist of
+    family members still needed. The guidance under the name question is always
+    shown: Network Canvas's unless the researcher has changed it.
+
+  A stage holds one of these settings only where its author changed the
+  wording, or wrote it in a language Network Canvas has no wording in. For each
+  one it does not hold in a language, the interview shows Network Canvas's
+  wording, where Network Canvas has wording in that language
+  (`stageWordingShown(stage, localization)`, from
+  `@codaco/interview/supplied-wording`). Architect's stage editor,
+  translation table and protocol summary show that wording for a setting the
+  stage does not hold, and a translation that reads exactly as Network Canvas
+  words it is not saved, so a correction to Network Canvas's wording reaches
+  every protocol that has not changed it. Leaving a cell of the translation
+  table empty puts Network Canvas's wording for that language back. A setting shown only under some
+  configuration, such as the layout tooltips while automatic layout is on, is
+  offered only while that configuration is on, and the researcher's wording for
+  it is removed when the configuration is switched off, so a protocol never asks
+  for text its participants cannot see to be translated. Upgrading a protocol
+  from schema 8 writes none of this wording into it, so each stage reads as it
+  always has. Several
+  settings read differently when they are about the participant and when they
+  are about someone else, or show a name or a number; Architect's stage editor,
+  translation table and protocol summary show each version separately, named,
+  with placeholders as named pills. Each setting says which placeholders a
+  version must show, in every language, so a rewording or a translation cannot
+  drop a person's name or a count by accident. A version for a plural
+  form that only one number takes, such as English "one", may leave the number
+  out. Architect marks the placeholders a version still needs, and names the
+  missing placeholder and its version in the error.
+
+  **Interface text.** The text several stages share is the protocol's
+  `interfaceText`, translated in the translation table like the rest of the
+  protocol, in six groups: interview navigation (Back, Continue, Exit interview
+  and its explanation); buttons (Cancel, Done on a Name Generator, Delete on a
+  Family Pedigree or Network Composer, and Yes and No where a question is
+  answered with them); messages (the screen error, the item error on an
+  Information stage that shows a file, and one error message that also stands
+  in for a form that could not be submitted); the passphrase prompt; the
+  discard-changes question and explanation, offered while a stage can ask it; and validation messages, one for each answer check, offered only for the
+  checks the protocol uses. As with stage settings, a protocol holds an entry
+  only where its author changed the wording. The Yes answer is also the discard dialog's confirm
+  button. The interview shows this text in the protocol's language; its own
+  words, such as the language chooser, still follow the participant's browser.
+
+  **Less built-in text.** Headings, labels and messages that repeated what the
+  screen already showed were removed: for example the pedigree checklist's
+  heading, the condition key's "What the symbols mean", the dyad censuses'
+  "Select all that apply", and the separate passphrase confirmations, now one.
+  Canvas tools are icon buttons with tooltips, and drawer toggles show the
+  number of people still to place.
+
+  For developers: `@codaco/app-i18n` adds `AppIntlOverlay`, which lays a set of
+  messages over a catalog in a chosen locale (the text that an override returns
+  is not isolated, so an override must isolate its own values); `@codaco/fresco-ui`'s rich text
+  editor takes a `tokens` prop to insert placeholders, each of which may be
+  marked `required`, the new `TokenPill` subpath draws a placeholder the same
+  way in text that is only read (`TokenPill`, `TokenizedText`), `Table` takes a
+  `scrollerClassName` for its scrolling element, and a dialog's busy
+  confirm button is announced through a status region;
+  `@codaco/interview/supplied-wording` gives `stageWithoutSuppliedText` (a stage
+  as it is stored) and `stageWithSuppliedText` (as an editor holds it),
+  `withoutSuppliedWording` and `withSuppliedWording` for a whole protocol, and
+  `suppliedWordingIn` (Network Canvas's own wording for a text of a protocol);
+  `@codaco/protocol-validation` adds `suppliedStageSettingApplies`,
+  `messageVariants`, `composeMessage`, `findMessageArgumentProblem`,
+  `findMissingPlacement` and `requiredArgumentsOf`, and a declared `text` or
+  `plural` argument may list the versions it is `required` in; and
+  `SyntheticInterview.addStage` takes a stage's own `wording`.
+
+- c058462: The screen that ends an interview is now part of the protocol. Researchers can
+  write what participants read before and after they finish, translate it like
+  the rest of the protocol, and choose how an interview that ends there is
+  recorded: completed, ineligible, or ended early. That outcome is saved with each
+  interview and exported. A finish stage either waits for participants to confirm
+  or finishes the interview as soon as they reach it, and a protocol can end with
+  several, such as a separate ending for participants who are not eligible.
+
+  **Protocols (`@codaco/protocol-validation`)**
+
+  - Schema 9 adds the `FinishSession` stage type, with a stage name, a `mode`
+    of `confirmation` or `automatic`, the closing screen's Markdown (`content`,
+    heading included, shown only in `confirmation` mode), the finished screen's
+    Markdown (`finishedContent`), the Finish button label, confirmation question
+    and failure message, and an `outcome` of `completed`, `ineligible` or
+    `terminated`. It has no skip logic.
+  - Every schema 9 protocol must end with a finish stage, and may end with
+    several. Validation refuses a protocol with no stages, one whose last stage
+    is not a finish stage, and any other stage after the first finish stage.
+    `findTimelineStructureProblems` reports the same problems for a list of
+    stages without validating the stages themselves.
+  - The v8 to v9 migration appends a finish stage in `confirmation` mode, with
+    a UUID id, outcome `completed`, and the text that participants have always seen there, in English under the protocol's default
+    language. Its notes say so.
+  - A finish stage's name and text may have no translation at all while a
+    protocol is being written, so a protocol in a language Network Canvas has no
+    closing text for starts without any. `validateProtocol` still refuses a
+    protocol whose finish stage has no finished text, or no closing text in
+    `confirmation` mode, in its default language, with the issue code `finish_stage_text_missing`
+    (`FINISH_STAGE_TEXT_MISSING`) naming what is missing. An editor passes
+    `{ draft: true }` to allow it while the protocol is written.
+    `findFinishStageTextProblems` reports the same problem without validating.
+    Text made only of spaces or invisible characters counts as missing, and a
+    translation of a finish stage's name or text that is given at all
+    must not be blank, in any language and in a draft too.
+  - `createDefaultFinishSessionStage`, `defaultFinishSessionText`,
+    `defaultFinishSessionFields`, `hasDefaultFinishSessionText` and
+    `withDefaultFinishSessionTranslation` supply that text in English, German,
+    Spanish, French, Hungarian, Italian, Dutch, Brazilian Portuguese, and
+    Simplified and Traditional Chinese.
+
+  **Interview runtime (`@codaco/interview`)**
+
+  - In `confirmation` mode the finish stage shows its closing text and a Finish
+    button, which asks participants to confirm; once the interview is finished
+    it shows the finished text. If finishing fails, the closing text comes back
+    with an error toast. Participants can go back until they finish.
+  - In `automatic` mode the interview finishes as soon as the stage is shown,
+    and participants then see the finished text. They can't go back. If
+    finishing fails they see the error with a button to try again.
+  - No finish stage lets participants move forward. Finishing records which
+    finish stage the interview ended at and its outcome.
+  - **Breaking:** `onFinish` is now called as
+    `onFinish(interviewId, { stageId, outcome }, signal)`. Hosts store both
+    values and pass `finishStageId` back in `SessionPayload` when they reopen the
+    interview.
+  - A finished interview opens in its completed state: the finished text of
+    the finish stage it ended at, with no way back into the interview. A host can add its own actions to it with
+    the new `completedActions` prop. Review mode stops before the finish stage,
+    and the stages menu no longer lists finish stages. A review of a protocol
+    with nothing before its finish stage shows that stage's text read-only,
+    with an **Exit review** button when the host passes `onExit`.
+  - A host that lets a finished interview be changed passes the new
+    `openFinishedAsActive` Shell prop. The interview then opens at its stages
+    rather than in its completed state.
+  - A finish stage with no text, which only an Architect preview of a protocol
+    still being written can have, shows the Finish button alone.
+  - `generateNetwork` leaves a completed synthetic interview on the finish
+    stage its route reached, rather than one step past the last stage, and
+    Fresco and Interviewer record that stage and its outcome.
+  - Progress is 100% on every finish stage, not only the last one.
+  - Skip logic that skips to the finish goes to the first finish stage after the
+    stage that owns the rule. Skip logic can also name a later finish stage.
+
+  **Exports (`@codaco/network-exporters`, `@codaco/shared-consts`)**
+
+  - Each interview's outcome is exported: CSV ego files have a
+    `networkCanvasFinishOutcome` column after `COMMIT_HASH`, and
+    GraphML graphs an `nc:finishOutcome` attribute. **Breaking:**
+    `InterviewExportInput` requires `finishOutcome`; pass `null` for an interview with no recorded
+    outcome, whose CSV cell is then empty and whose GraphML attribute is left
+    out. A variable exported under the column's name is renamed
+    `networkCanvasFinishOutcome_2`, with a `'column-renamed'` warning.
+
+  **Architect**
+
+  - A new protocol starts with a finish stage, in each of its languages that
+    Network Canvas has text for. The Finish Screen has its own editor, for its
+    mode, closing and finished text, and outcome. More Finish Screens can be
+    added from the New Stage chooser, and a skip rule can end the interview at
+    any of them.
+  - A protocol whose finish stage is missing text in its default
+    language — a new protocol in a language Network Canvas has no text for, or
+    text a researcher cleared — can be edited, saved and reopened, but not
+    downloaded. The stage list says so, with a link to the finish stage's
+    editor, and every download is refused with the same explanation.
+  - Finish stages stay together at the end of the protocol: they can be
+    reordered among themselves, but one cannot be moved above another kind of
+    stage, and no other stage can be moved below one. A protocol's only finish
+    stage can't be deleted. New stages are added before the finish stages.
+  - Adding a language fills in the finish stage's text in that language while
+    it is still the text Network Canvas supplied.
+  - Finishing a preview shows the interview's completed state, with a button to
+    start the preview again. The protocol summary prints the finish stage.
+
+  **Interviewer**
+
+  - A finished interview shows its completed state, with an **Exit** button. The
+    outcome and finish stage are saved with the session (encrypted when the
+    vault is on) and exported.
+
+  **Fresco**
+
+  - The `/interview/finished` page is gone: a finished interview's link shows
+    its completed state, including to a participant who returns to it. That
+    page is sent without the interview's answers or the protocol's resources,
+    and nothing on it is saved back to the interview.
+  - With **Freeze Completed Interviews** off, a researcher who opens a finished
+    interview can still change it, as before. With it on, they see the completed
+    state.
+  - Each interview's finish stage and outcome are stored and exported, and
+    included in the interview API. Interviews finished before this upgrade have
+    no outcome.
+  - The finish request must name a finish stage of the interview's protocol and
+    its outcome.
+  - The cookie that limits a participant to one interview per protocol now holds
+    the finished interview's id. The browser no longer lets scripts read it, and
+    it is sent only over HTTPS when the session cookie is (in production, unless
+    `COOKIE_SECURE` says otherwise).
+  - The dashboard's progress counts the finish stage as a stage.
+
+- a5fc9b5: Add the parts of an editor that shows its content on a canvas:
+
+  - `canvas/CanvasViewport`, `canvas/usePanZoom`, `canvas/useCanvasZoomButtons` and `canvas/spatialNavigation` make a canvas that a person can pan and zoom with a mouse, a trackpad, touch or the keyboard. They were part of the Family Pedigree interface of `@codaco/interview`.
+  - `ContextMenu` is a menu that opens with a right click or a long press, and takes the items of `DropdownMenu`. `openContextMenuAt` opens it from a button or a key.
+  - `utils/scrollParent` finds the element that scrolls to show another element.
+  - `stages/StageBadge` shows the icon of a stage type on a disc in the color of that type.
+
+  Changes to existing components:
+
+  - `Collection` has an `itemsContainControls` property, for items that contain controls such as a menu button. The collection is then a grid for assistive technology, because an option of a list box cannot contain a control.
+  - `useDragSource` has a `touch` option. With `touch: false`, a finger does not drag the element, and a mouse or a pen still does. Escape now also cancels a drag that was started with a pointer.
+  - `PageHeader` has an `actions` property, and `subHeaderText` accepts any React node. Its heading is now the element that receives focus after a change of route.
+  - `navigation/RouteFocus` ignores headings on pages that a router keeps in the document but hides. It also exports `findRouteFocusTarget` and `isShown`.
+  - `EnclosingHeadingLevel` accepts `h1`, for sections directly under the title of a page.
+  - In a dialog, a long error message no longer pushes the buttons out of shape.
+  - The language menu of `LocaleSwitcher` is never taller than the space on the screen.
+  - `downloadBlob`, from `utils/saveBlob`, downloads a file without a dialog that asks where to save it.
+  - An `acknowledge` dialog no longer needs `actions`. Without them, its button says "OK".
+
+- 5b94aea: A custom icon hidden from screen readers (`aria-hidden`) no longer carries a title, so it shows no tooltip repeating the name of the control it sits in. `CloseButtonTooltipContext`, exported from `@codaco/fresco-ui/CloseButton`, lets a region turn off the close button's tooltip; the button is then named in English for screen readers only. `DataTableFacetedFilter`'s option labels may now be any `PresentationalText`, such as `{ text, dir: 'auto' }` for a name someone wrote.
+- 4f28244: `Dialog` and the dialogs opened with `useDialog` take a new `contentClassName`,
+  which adds classes to the scrolling element that contains the description and the
+  children. A dialog that contains a scrolling region of its own can pass
+  `flex flex-col`, so that the region shrinks and the rest of the content stays in
+  view.
+- 6c74944: Add `@codaco/fresco-ui/HistoryToolbarGroup`, the Undo and Redo buttons of a `SegmentedToolbar`. It takes `canUndo`, `canRedo`, `onUndo` and `onRedo`.
+- 6fc6e84: `Field` and `UnconnectedField` have a new `inlineControlWidth` prop, which sets how an `inline` field divides the row between its label and its control. With `'content'` (the default), the control is as wide as it is drawn, as before, which suits a switch. With `'half'`, the label and the control each take half of the row, which suits a control that fills the width that it is given, such as a text box, a list of options or a scale. The new `@codaco/fresco-ui/form/Field/fieldLayout` module exports the classes that lay out a field, so that a field drawn in other markup can be laid out in the same way.
+- bbe09b4: `TooltipContent`, `PopoverContent` and `DropdownMenuContent` accept `side="inline-start"` and `side="inline-end"`, which open the popup at the start or end of the line, so it opens beside the text in right-to-left languages too. `left` and `right` keep their physical meaning.
+- bec9b59: Add `OptionLabel` and `optionLabelText` (`@codaco/fresco-ui/OptionLabel`), the shared way to show an option label: the component renders its markdown, and the helper gives the same label as plain text for an accessible name or other attribute. Every Fresco UI option field now renders its labels through them.
+
+  Screen readers now read a toggle-button option and the chosen value of a Likert scale as the words shown, rather than as their markdown or escaped characters.
+
+- 729c670: Form options can explain why they are unavailable, form errors survive
+  re-renders, and long node labels break more readably.
+
+  - `BooleanField` and `RadioGroupField` options take a `description`, read as
+    that option's accessible description (for example, why it is unavailable).
+    `BooleanField` options can be disabled one at a time. A `BooleanField` keeps
+    a keyboard tab stop when its chosen answer becomes unavailable.
+  - `useField` compares `initialValue` by content, so a field given a fresh but
+    equal array or object on every render no longer re-registers and keeps its
+    validation error after a failed submit.
+  - `Node` labels ignore soft hyphens on the rungs above the label fit floor, and
+    at the floor break long words at syllable points with at least three letters
+    either side, instead of stranding a single letter. The label's text and
+    accessible name are unchanged.
+
+- c113fcb: Add `ProgressRing`, a ring that fills clockwise with whatever it measures, such as a percentage or a step count, centered in its middle. It can switch to the success color once something is complete.
+- 1c87419: A form store can restore the values that its fields had earlier. `restoreFields(snapshot, document)` puts back every field of a `FormFieldsSnapshot` (the store's `fields` and `dormantValues` at one moment) in one update. `formValuesOf(fields)` returns the values of the fields in a snapshot. Both are for hosts that keep an undo history of a form.
+- 3701fa2: Add `@codaco/fresco-ui/utils/saveBlob`, which saves a file the most reliable
+  way the browser offers: the Save As dialog in desktop Chrome and Edge, the
+  share sheet on iOS, iPadOS and Android, and a download everywhere else.
+  `saveBlob(blob, suggestedName, filetype)` resolves to `{ saved }`, and
+  `saveAction(blob, suggestedName)` says which of those it will use, so the
+  control that triggers it can be labelled "Save…", "Share…" or "Download".
+- 6d1307c: A `Section`'s `description` can hold block content, such as paragraphs and a
+  list. A string is still shown as one paragraph; a description made of elements
+  is laid out as given, in an element that can contain them, and still describes
+  the section.
+- 2997798: `Section` takes an optional `headerAction`, a small control shown beside its title, such as a button that opens help for the section.
+- 92c74df: An app can use `SiteNavigation` as its own header. `product` shows the icon and the name of the app in place of the Network Canvas logo, marks the app as the current one in the Software menu and leaves out "Get started". It also closes the compact menu when a control outside the menu is pressed or takes the focus, and returns the focus to the menu button after a link is followed. `renderProductLink` makes the icon and the name a link to the first page of the app. `productAccessory` is shown next to the name of the app, for example its version. `menuBar` places the menus below a bar that is not as wide as the window, and `menusOpenOn="click"` keeps the menus closed when the pointer passes over them. These properties are for the `header` layout only. The `--site-navigation-page-height` custom property limits the height of the compact menu on a page that is lower than the window. The header looks and behaves as before without these properties. `SiteNavigationProps` is now a union of the layouts.
+- 0cd3a3e: `TeamAndStudySwitcher`'s `action` now also accepts a list of rows, shown under
+  the list in the order given. A single row works as before. The row type is
+  exported as `SwitcherAction`, and a row can bring its own `icon` in place of the
+  dashed "+" tile. Choosing a command row now returns focus to the switcher before
+  the command runs, so a dialog it opens hands focus back to the switcher when it
+  closes instead of losing it.
+- aec00cc: - `Button` has two new variants. `soft` draws text on a tint of the button's color (dark text on a pale tint in the light theme, light text on a dark tint in the dark theme), for a status such as a number of warnings. `gradient-outline` draws a gradient border around the button, to draw attention to a feature.
+  - `ToolbarButton` takes `trailingIcon`, which is drawn after the label, and `tooltip`, which says more about the control, such as why it is unavailable. `ToolbarGroup` takes `joined`, which draws its buttons as the parts of one button.
+  - `FeedbackDialog`'s `renderTrigger` can be a function that receives the icon and the label.
+  - `ProgressRing` takes `tone="current"`, which draws the ring in the color of the text around it.
+- 21ea84b: `Dialog` and `DialogPopup` take a new `viewport` size, which fills the whole
+  viewport less a narrow margin with no width or height cap, for tools such as
+  large tables whose content is wider and taller than any screen. Like every
+  size, it fills a narrow container edge to edge.
+- f4cad80: An Information stage's page is now a single translatable string. Its page heading, text, images,
+  audio and video, which were a title and a list of separate items, are written
+  together in a single editor in Architect, in the order participants read them.
+  The page heading is a heading at the top of the page. An image, audio recording
+  or video is added from the editor's **Insert** menu and appears in the text as a block, which can be dragged to another place.
+  The settings button of a block opens its settings beside it: a description for
+  participants who cannot see or hear it, and, for audio and video, whether it
+  starts playing automatically and whether it repeats when it ends. Both are on
+  unless you turn them off. Every block is centered on its line. To resize a
+  selected image or video, drag the handle at its corner, or press the arrow keys
+  while the handle has focus; the block takes the nearest of the display sizes.
+  The editor grows with the page, so all of it stays in view.
+
+  Each language of a protocol has its own localized string for the page, so a
+  page can show a different file in each language. The translation table shows each file as a line naming
+  it and keeps it in place while you edit the words around it, and the printable
+  summary lists each file where it sits in the page, with its settings.
+
+  Upgrading a protocol from schema 8 joins each Information stage's page heading
+  and items into a single translatable string, in the order in which they were
+  shown, so participants see the
+  same page. Where items joined as they are would read differently (two numbered
+  lists one after the other, which would number straight through as one list, or
+  links in two items that share a label), the page's text is written again in a
+  form that reads the same and keeps them apart. An audio recording keeps playing once, at the start of its line, as
+  it did before. A page heading that contained only spaces is left out; a page
+  that would then be empty shows the name of its stage as its heading. A protocol
+  with a page that shows a file that is no longer among the protocol's resources
+  cannot be migrated. A note written on a block
+  of text, which participants never saw, is not kept. The migration notes
+  describe this in English; the other languages follow.
+
+  Two fixes to how typed text is stored as markdown, in every rich text field:
+  a run of `#` before a space (`Section ## 2`) keeps all its signs, where it was
+  cut to one; and a numbered list item keeps
+  what is written under its first line (a list inside it, a second paragraph),
+  where saving again used to move it out of the item or run it into the
+  line above. Two lists in a row stay two lists.
+
+  For developers: the schema 9 Information stage is `{ content }`, a localized
+  markdown string declared with `assetBlocks: true`, in place of `title` and
+  `items`, and the `Item` type is gone. A file is written as a markdown image in
+  a paragraph of its own whose address names an asset:
+  `![description](asset:<assetId>?size=small|medium|large&autoplay=false&loop=false)`.
+  Every block is centered on its line.
+  `@codaco/shared-consts` exports what a block can be (`ASSET_BLOCK_KINDS`,
+  `ASSET_BLOCK_SIZES`, `ASSET_BLOCK_DEFAULTS`, their
+  guards and the `AssetBlockAttributes` type).
+  `@codaco/protocol-validation` exports the grammar (`assetBlockMarkdown`,
+  `readAssetBlockUrl`, `assetBlocksInMessage` and others) and how a block is
+  shown (`assetBlockFile`, `assetBlockSettings`), reports a block whose
+  asset is missing or is not an image, audio or video, or that is written where
+  none can be shown (inside a heading, a link, a `select` or `plural` version,
+  or with a dynamic value in its description or address), reading the text as
+  standard CommonMark, as the interview shows it, and counts each block as
+  an asset reference. `RichTextEditor` takes `assetBlocks` (a block view and an
+  optional picker); `@codaco/fresco-ui` adds `assetBlockLayout` (the classes a
+  block is drawn with), `SegmentedSwitcherField` and `testing/assetBlock`, and
+  `Popover` passes on `collisionAvoidance`, `collisionPadding` and
+  `collisionBoundary`; and `RenderMarkdown` takes `blockImages`, which draws
+  matching markdown images with a component of the caller's and never draws one
+  from raw HTML. `@codaco/protocol-validation` exports `informationPageContent`,
+  which joins a page drawn as parts (a heading, text, files) into a single markdown string
+  exactly as the 8 to 9 migration does, and `./testing/information-pages`, the
+  pages its tests check that against. `SyntheticInterview` builds Information
+  stages in the new shape through it: `addInformationStage`'s title, text and
+  blocks are joined as a migrated page's title and items are.
+
+- 01cf835: Interviews can now play short sounds: when the participant adds, removes, connects, highlights or sorts nodes, when they pick up a node to drag it, when they drop a node in a place that accepts it (the sound depends on where the node is dropped: on the trash, in a bin, on a sociogram or other node canvas, in the prompt's list, or back in a side panel), when they choose an answer in a form, while a node on a sociogram waits to be connected, when Back or Next moves the interview to another screen, when a form cannot be submitted because it has errors, and when the interview ends. Sounds are off by default. Turn them on in Interviewer under Settings → Interview, and in Fresco under Settings → Interview Settings. The sound files are downloaded only once sounds are on, and Interviewer stores them with the app so sounds also work offline. No sound plays until the participant first taps, clicks or presses a key, because browsers do not allow it.
+
+  For developers: the interview `Shell` has an `interactionSounds` prop (default `false`). `@codaco/fresco-ui` adds `FormFeedbackListener` (`@codaco/fresco-ui/form/FormFeedbackListener`), which is told each time a form inside it refuses a submission and each time the participant chooses or clears an option in one of its fields. It also adds `DragFeedbackListener` (`@codaco/fresco-ui/dnd/DragFeedbackListener`), which is told when a drag starts and wraps each accepted drop, and a `dropFeedback` option on `useDropTarget` and `useDragAndDrop`, with which a drop target declares the feedback for a drop on it, either as a name or as a function (`DropFeedback`) that chooses it from the things that are dropped. A drop handler may now return `false`, or a promise of `false`, to say it refused the drop (`DropOutcome`), and the drop's feedback is then not given.
+
+- 0610593: Participants can now change the interview language at any point in an interview. When a protocol has more than one language, the interview navigation shows a language button that lists the protocol's languages, each written in its own language, and choosing one changes the interview language immediately, as the Language Chooser does. Participants no longer need to go back to the Language Chooser to change the language. The button is not shown while a Language Chooser is on screen, or when the protocol has only one language.
+
+  The interview navigation no longer has a settings menu. Exiting the interview and changing the text size each have their own button in the navigation, so participants can find them without opening a menu. The text size button offers five sizes to choose from, from 90% to 130%. The Back and Next buttons are now next to each other at the end of the navigation, in the side bar as well as in the bottom bar. In Interviewer, the text size button can be turned off with the new "Allow text size changes" setting in the Interview section of Settings. It is on by default. Fresco no longer shows the text size button, because participants use their own devices and can change the text size in their browser.
+
+  In `@codaco/fresco-ui`, `LocaleSwitcher` no longer requires `automaticLocale`: without it, the list contains no automatic entry. A new `label` prop sets the name that screen readers read for the switcher, a new `icon` prop replaces the globe on its button, and `side` also accepts `left` and `right`, for a switcher in a side rail. `SegmentedSwitcher` has a new `plain` variant that draws no track, for a switcher whose container is its track, such as a pill-shaped popup. The popover arrow's class name and padding are exported from `@codaco/fresco-ui/popoverArrow`, for popups built directly on Base UI.
+
+- dfc350b: The interview's navigation has a new layout. Progress is shown as a green strip across the top of the screen, which fills from left to right, or from right to left in a right-to-left language. The stage fills the rest of the screen, and its controls float over it in fixed places. The interview no longer switches between a bar at the bottom of the screen and a rail along its side.
+
+  The navigation is a floating toolbar in the bottom-right corner of the screen, or in the bottom-left corner in a right-to-left language. It contains Back, the button that opens the list of screens, and Next, which turns green when the participant can continue. When a screen is too narrow for every button, the toolbar scrolls and keeps Next in view. In Interviewer, the hint under **Allow stage navigation** in Settings says that the list button between the arrows opens the list of stages.
+
+  Exit, Display options and the passphrase key are separate buttons in the top-left corner of the screen, or the top-right corner in a right-to-left language. These buttons have the same border as the toolbar, and they grow in and shrink out as they appear and leave. Display options opens a menu with the text size and, when the protocol has more than one language, the interview language, each labelled in the same way as other fields. When some answers are encrypted, a message at the top of the screen asks for the passphrase. After the participant closes the message, the passphrase key appears next to Exit.
+
+  Each stage's own controls also have fixed places:
+
+  - Zoom, map search and other view controls are in the bottom-left corner. When the bottom row is too narrow for them, they move up a row.
+  - On canvases, the prompt is in a card that floats over the canvas. The participant can drag the card, and can minimise it to a round button, which can also be dragged. On the Family Pedigree, the family stays where it is when the card is minimised or shown in full again.
+  - The Name Generator's add button is at the start of the navigation toolbar, which is taller on that stage to fit it, with a divider after it. On the quick-add version, the name field opens in the toolbar, to the left of the button. The side panels and the list of people on the Name Generators end level with the bottom of the toolbar.
+  - On the Dyad Census and Tie Strength Census, the answers are in a card, and the two people and the connection between them are joined to its top edge, as on the Per Alter Edge Form. The answers stay in the same place as the participant moves from one pair to the next.
+  - On the Geospatial stage, the prompt card shows the person being placed next to the prompt, with the "Outside selectable areas" button below them. The card cannot be minimised. When the participant moves to the next or previous person, the person slides in from the direction of travel. Search opens from a button in the map toolbar.
+  - On the Narrative stage, the preset panel can be minimised into the navigation toolbar, and its sections can be expanded or collapsed.
+  - On the Narrative Pedigree stage, the condition picker, the snapshot button and the button that clears the focus are in a vertical toolbar on the left of the screen, or the right in a right-to-left language, as on the Family Pedigree. The condition picker is an icon button that takes the colour of the chosen condition, and its tooltip names the condition.
+
+  In `@codaco/interview`, the `Shell` no longer accepts the `navigationOrientation`, `navigationClassnames` and `hideNavigation` props, and the `NavigationOrientation` type is no longer exported. In `@codaco/fresco-ui`, `ProgressBar` accepts `tone="success"`, a vertical `SegmentedToolbar` opens its tooltips and popovers towards the inline end, and `SegmentedToolbar` accepts `size="xl"`. In `@codaco/protocol-validation`, the schema 9 interface text entries include the labels Text size and Language for the navigation.
+
+- 362070b: Numbers, lists, coordinates and alphabetical order inside an interview now
+  follow the language the participant is reading the protocol in, even when the
+  interface itself is in another language. A participant reading a protocol in
+  German sees `1.234,5`, a list as "a, b und c", and names sorted by German
+  rules, rather than English formats and the browser's default order. Form
+  fields in the interview follow it too: a date picker names its months, and a
+  scale writes its value, in the protocol's language. Sentences the interface
+  speaks, such as validation messages, stay in the interface language.
+
+  On a roster card, an empty value or empty list now reads "No value" in the
+  interface language (translated for every interface language) instead of a bare
+  dash, and numbers, lists and locations are formatted for the protocol language.
+
+  `@codaco/fresco-ui`: `Collection` takes a `sortLocale` prop (and
+  `createCollectionSorter` a `locale` argument) to choose the language text is
+  ordered in. Without it, `Collection` orders text in the interface language
+  instead of the browser's default. `ContentLocaleProvider`
+  (`@codaco/fresco-ui/form/ContentLocale`) names the language form fields write
+  their values in; without one they use the interface language.
+
+- c1aa9d5: `useKeyboardReorder` handles moves whose result arrives later, and no longer takes focus back from someone who has moved on.
+
+  - `onMove` can return a promise of whether the move landed, for a list that asks a server. If the promise resolves `false` or rejects, the control stops waiting to take focus back, as it already did for a move refused straight away. Before, a move that failed at the server left the control waiting, so a later unrelated reorder could pull focus onto it.
+  - After a move, the control takes focus back only if the reorder took it away (focus is on the page body or still on the control). Someone who moved focus elsewhere while the move was landing keeps it.
+  - `focusWasLost` is exported for a list that gives focus back to a control of its own after the same kind of move.
+
+- 930660c: Popovers can now be given a name that screen readers announce when they open. A new `PopoverTitle` marks a heading inside a popover as its name, and the toolbar popover reuses the label of its icon button by default. A new `PopoverDescription` marks text inside a popover as its description. The icon picker's list of icons is now named after the field it belongs to, so it is announced as "Icon" rather than as an unnamed dialog.
+- 935d2c2: When a button appears in or disappears from the interview's navigation bar, it now grows in or shrinks away, and the other buttons and the progress bar move smoothly to their new places, as the buttons on a segmented toolbar do. When the bar first appears, its buttons fade in once the bar is in place, and every button on the bar now has the same small space around it. The exit, text size and language buttons are one size smaller than Back and Next. In `@codaco/fresco-ui`, `LocaleSwitcher` accepts `inline-start` and `inline-end` as its `side`, so a popover beside a side rail opens on the correct side in either reading direction.
+- 5dda5bb: When the drawer of people still to place (on bin stages and the sociogram) is
+  closed, it is a button in the centre of the bottom row. The button shows the
+  first few people in the drawer in the colour and shape of their node type, the
+  number of people left and an upward chevron. When the participant selects the
+  button, it grows into the open drawer, which has a close button on its corner.
+  On the sociogram the open drawer is on top of the canvas, on the Ordinal Bin
+  it slightly overlaps the bins, and on the Categorical Bin the bins move up to
+  make room for it. The open drawer shows up to three and a half people, and the
+  participant scrolls to see the others. When a stage starts, the drawer comes on
+  screen closed, pauses, and then opens. When the participant leaves the stage, the drawer
+  fades out with it. While the participant is dragging a person out of the drawer,
+  they can still put that person back. When the last person is placed, the drawer
+  closes and then leaves by the bottom of the screen. On the sociogram it comes back when the participant drags a placed person, and it opens
+  while that person is over it. It also comes back when the participant returns a
+  person with Delete or Backspace. Screen readers
+  still announce how many people are left. On bin stages where people are placed by tapping, the drawer
+  stays open and has no close button, so the person being placed is always in
+  view.
+
+  `@codaco/fresco-ui` adds `NodeDropAnimation`, a decorative loop of a pointer
+  bringing a node down into a drop zone, for empty drop targets. `useDropTarget`
+  accepts `acceptsReturns`, which lets an item that was dragged out of a drop
+  target be put back into it.
+
+- 3df528b: The pointer now shows the "not allowed" cursor over a disabled `Node` in `@codaco/fresco-ui`, so a node still looks unavailable when its custom shape is drawn in greys or fixed colours. The class that draws a disabled node is exported as `NODE_UNAVAILABLE_CLASS`.
+
+  In an interview, the nodes that cannot be tapped during a Sociogram task, and the people who cannot be chosen in a Family Pedigree, use the same class and show the same cursor.
+
+- 26d832e: Interviewer uses much less battery when left open in the background. The animations on its start screen — the drifting lights in the background and the pulsing dot on the resume button — now pause whenever the app's window is not the one you are using, and carry on from where they stopped when you come back. Before, they kept running at full speed in any window still on screen, which is why macOS reported the installed app as using significant energy. In `@codaco/fresco-ui`, the new `usePageActive` hook (`@codaco/fresco-ui/pageActivity`) says whether the page is in front of the user, and in `@codaco/art`, `BackgroundLights` takes a `paused` prop.
+- b76e7d7: `PopoverContent` takes a `spacing` prop that sets the padding around its content. The default is unchanged and suits prose and forms; pass `spacing="xs"` for a popover that holds a list of options, to match the padding of menus and comboboxes. The rich text editor's insert menu now uses it.
+- 92cf293: Reduced motion now follows `AnimationProvider`'s `reducedMotion` setting everywhere, not only in Motion components. `@codaco/fresco-ui/reducedMotion` adds `usePrefersReducedMotion()` (use it instead of Motion's `useReducedMotion()`, which reads only the operating system) and `prefersReducedMotion(node)` for code outside React. The provider marks the document root with `data-reduced-motion` when it overrides the system, and `@codaco/tailwind-config`'s `motion-reduce:` / `motion-safe:` variants and its global reduced-motion rule follow that mark. With the default setting nothing changes: motion follows the operating system's preference as before.
+- 74b1259: `ResizableFlexPanel` has two new props. `steps` makes the first panel move between sizes that are CSS lengths, such as room for a whole number of items, instead of percentages. `minRemainingSize` is the room, as a CSS length, that is always left for the second panel.
+- 799a82a: Rich text fields suggest emoji as you type. Typing a colon and the first two characters of an emoji's name (`:ro`) shows a short list beside the caret, each row showing the emoji and its `:shortcode:`. The keyboard stays in the text: what is typed next narrows the list, the arrow keys move through it, Enter or Tab inserts the highlighted emoji, and Escape closes the list and keeps what was typed. A colon in a sentence ("Note: …", "10:30") suggests nothing. **Emoji** in the **Insert** menu opens the same emoji as a list to search.
+
+  An emoji is inserted as the character itself, so it is stored as the emoji and every interview shows it. The list contains the emoji named by GitHub's `:shortcodes:`, and it is loaded the first time it is asked for. Its names and tags are in English.
+
+  In Architect this reaches every field that contains text that a participant reads: prompts, form questions, option labels, node labels and the rest.
+
+  - `@codaco/fresco-ui`: `RichTextEditor` takes `emojiMenu` (on unless set to `false`). `gemoji` is now a direct dependency.
+
+- 23f6e1c: Adds `@codaco/fresco-ui/testing/modKey`, whose `withMod(keys)` wraps a user-event keyboard sequence in the platform's `Mod` key: Cmd on macOS and iOS, Control elsewhere. `RichTextEditorField`'s undo and redo come from ProseMirror, which reads `Mod` that way, so a test that sends `{Control>}z{/Control}` undoes on Linux but does nothing in a browser on a Mac. `withMod('z')` and `withMod('{Shift>}z{/Shift}')` undo and redo on both.
+- abb9034: The toolbar of the rich text editor is simpler, and always fits on one row.
+
+  - One list offers the style of the line: a paragraph, or each level of heading. It replaces a button for each heading. Bullet lists and numbered lists also share one button.
+  - **Insert** opens a menu of what can be added to the text, in three groups: an attribute, conditional text, a conditional section or a form field; an image, audio, video or a horizontal line; and an emoji. Each item has a description of what it is for. The menu lists only what the text can contain. Typing `{` still opens the list of attributes at the cursor.
+  - Type `/` at the start of a line or after a space to open the same menu at the cursor. Type part of a name to filter the menu, and press Enter to add the highlighted item.
+  - In a narrow editor, a **More** button opens a menu of the controls that do not fit.
+  - The toolbar stays in view while you scroll through a long page or form.
+  - Every control has a tooltip that shows its name and its keyboard shortcut. When a control cannot be used, the tooltip gives the reason.
+  - An image or another block is added after the line that contains the cursor. If the cursor is in the question or hint of a field, a new field or another block is added below that field.
+  - The Tab key reaches the toolbar before the text, and screen readers announce the name of the field that each toolbar belongs to.
+
+  In `@codaco/fresco-ui`, the toolbar of `RichTextEditor` is now the first child of the field, before the text. Update any style that selects the text as the first child. While a list is open at the cursor, the field has the attribute that is exported as `RICH_TEXT_CARET_LIST`, so that a host with its own use for Enter, Tab, Escape or the arrow keys can leave those keys to the list.
+
+- cab27f7: The windows in which prompts, conditions, and Network Composer fields and node types are edited now group their settings in sections, as the other windows already did. On a Family Pedigree stage, **Nomination prompts** is now a section that you switch on when you want to use it.
+
+  In a form, a field that is dragged into an empty case of a conditional section now takes the place of the empty line there. Previously, the empty line stayed above the field and could not be deleted.
+
+  - `@codaco/fresco-ui`: `form/fields/Select/InlineOptionList` draws the styled `Select`'s list of options in place, for a list that opens in a `Popover` from a button of its own.
+
+- 861c4ed: `ArrayField` writes the id `getId` returns for an item on that item's row as `data-item-id`, so a host can find the row an item is drawn in. A row a host moves focus to shows the focus ring.
+
+  When Architect refuses to add a stage because of one item in one of its lists, such as a prompt, focus now moves to that item's row.
+
+  When a stage cannot be added because part of it is not valid, the message now says that your changes are still in the editor. It used to say they had been discarded, which was not true.
+
+- 58c0e84: When a rule compares the result of a function, the parameters of the function are now written inside its pill, as they are in the rich text editor. They can also be changed later without choosing the function again.
+
+  - `@codaco/fresco-ui`: `form/fields/InlineValueControl` shows one value with parameters in a form, with the same slots and menus as a value in the text of `RichTextEditor`.
+
+- 2221946: In Architect's edge type editor, the lists for choosing the node types of an allowed connection now show each node type's shape and color beside its name.
+
+  In `@codaco/fresco-ui`, an option of the styled select can have a `glyph`, which is drawn before the option's label in the list and in the box.
+
+- a441dc8: The styled select field has a `wrapsValue` prop, which shows a long chosen label on more than one line instead of cutting it off.
+- ca27268: Add `isBlankValue` to `@codaco/shared-consts`, which tells whether a field has no answer, and `isSameFieldValue` to `@codaco/fresco-ui/form/store/fieldValueEquality`, which compares two values of a field.
+- 35cd87b: Shared components are easier to read in the dark theme.
+
+  - Several components that were too dark or too pale in the dark theme have been corrected: switches, the arrow of native select fields, the border of the list of a select field, links in alerts, `Tag` with `light`, the `soft` and `gradient-outline` buttons, destructive buttons that have no fill, conditional text in the rich text editor, and the menus and current links of `SiteNavigation`.
+  - `ThemeSwitcher` has two new properties. `renderTrigger` replaces the button that opens the menu with an element supplied by the app. `size` sets the size of the button on a wide screen.
+  - An element with `data-theme="light"` now keeps the light colors when it is inside a page that has the dark theme.
+  - Tailwind's `dark:` variant now follows the `data-theme` attribute instead of the setting of the device. It applies to an element with `data-theme="dark"` and to everything inside it, also on a light page. It does not apply to an element with `data-theme="light"` or to anything inside it.
+
+- 5a706c9: Animations now share one small set of springs, so that similar movements have the same speed and bounce in every app. Some animations are faster or bounce less than before. `@codaco/fresco-ui/motion` exports the springs (`press`, `snap`, `pop`, `settle`, `heavy`, `bouncy` and `glide`), a short exit tween, stagger delays, a `reduced()` helper for reduced motion, and shared enter and exit variants. `@codaco/tailwind-config` no longer provides the `spring-*` utility classes; use the Motion springs instead.
+- b1ba41f: Text fields that hold a single line, such as a prompt, now start one line tall and grow as the text wraps, instead of opening as a tall box that suggests you can write paragraphs. In fresco-ui, `RichTextEditorField`'s `singleLine` now sets this height as well as limiting the value to one paragraph.
+- a3d63d1: `SiteNavigation` takes a `layout`. `embedded` renders the logo and links alone, for a host's own header bar, and measures how many links fit in the room it is given (`onFitChange` reports it); `menu` lists the links for a host's own menu. `hostMenu` turns the active entry of the embedded header into the button that opens the host's menu. The Software menu now wraps its cards onto more rows in a window too narrow for three across, instead of running off the screen.
+- 92dece3: New export `@codaco/fresco-ui/navigation/SiteNavigation.messages` gives the site header's translated labels (`siteNavigationMessages`) without loading the React component, for surfaces that repeat the header's links in their own markup.
+- 3393bd4: The list of screens in the interview no longer shows "Hidden by answers" or "Outside current path" under the name of a screen. The badge on the screen's picture still marks a screen that is hidden by the answers or outside the current path, and screen readers still read out the reason.
+
+  In `@codaco/fresco-ui`:
+
+  - `RadioGroupField` and `CheckboxGroupField` create a size container (`@container`) only when `useColumns` is set. A popover that contains one of them is now as wide as its content.
+  - While its segments fit, `SegmentedToolbar` does not clip them, so a segment's focus ring or glow can extend past the edge of the toolbar. While the segments scroll, the toolbar still clips them.
+  - `motionItemProps`, exported from `./motion`, gives the motion props for a control in a row of controls that grows in and shrinks out as it appears and leaves.
+
+- 7b38b84: When you create a protocol from a template, its suggested name is now selected, including after you click into it, so typing replaces the name instead of landing in the middle of it. fresco-ui gains a `useSelectOnFocus` hook that Architect's stage names and protocol names share.
+- 332df6a: Rounded corners now always come from the theme's radius tokens, including on elements that animate their size. The segmented toolbar is a full pill at every screen size, so its ends match its round buttons on large screens too, and its corners stay round while tools appear and disappear. Lists of items in forms, the expanded category in the categorical bin interface, and dialogs that open out of a list row keep the theme's corner radius throughout their animations.
+
+  `@codaco/fresco-ui` adds `useTokenRadius` (`@codaco/fresco-ui/hooks/useTokenRadius`), which reads the radius an element's `rounded-*` class resolves to so it can be passed to a Motion component's `style.borderRadius`. `ModalPopup` applies it itself for a `layoutId` morph.
+
+- 4f8334a: - `@codaco/fresco-ui`: `ToolbarButton` takes `collapsible`. While the controls of a horizontal `SegmentedToolbar`, drawn with their labels, are wider than the room that the toolbar has, each collapsible control that has an `icon` is drawn as its icon alone. Controls with `collapsible="last"` collapse only if the others were not enough, and the new `ToolbarRow` makes toolbars that share a row collapse in the order of their `collapseOrder`. Its label is then its accessible name and is shown in a tooltip. The labels are drawn again when the toolbar has room for them. `ToolbarButton` also takes `badge`, which is drawn after the label and stays beside the icon while the control is collapsed.
+  - `@codaco/architect`: when the controls at the bottom of the window do not fit on one line, the actions on the left are all shown as icons, and the name of each is shown when you point at it. The controls on the right are shown as icons only if there is still not enough room. The number of issues is always shown. The number of problems that are still to be decided stays beside the icon of **Review protocol**. Previously, the first control was cut off at the start of the toolbar, for example in the editor of a stage while the protocol review experiment is on.
+- baf5ad7: In schema 9, a protocol can have dynamic attributes: attributes whose values are worked out during the interview from other attributes, contextual attributes, functions and rules. They can be shown in text, compared in rules and exported.
+
+  **Dynamic attributes.** A node type, an edge type, the ego and the interview can each have dynamic attributes in the codebook, such as an age that is worked out from a date of birth. Each has a name, an optional description and a type: Text, Number, Boolean, Date or Categorical. A Text dynamic attribute of the interview can use the interview ID, the protocol name, another Text dynamic attribute of the interview, or a function that gives text, because the interview has no text attributes. A Text, Number or Date dynamic attribute has one value, or a different value in each of several cases, which are chosen by rules. A Boolean dynamic attribute is true when its rules are met. Rules choose the option of a Categorical dynamic attribute. A dynamic attribute is data and not wording, so its value is the same in every language. Words for participants belong in a node type's Label, in conditional text or in the labels of options. A dynamic attribute is created on the Codebook page, or with **Create dynamic attribute** in the **Attribute** list of a text field, and it can be deleted only while nothing uses it. Its description is shown in the codebook, in the **Attribute** list and in the printable summary, and participants never see it. A dynamic attribute cannot use itself, either directly or through others. A Text dynamic attribute can use an encrypted attribute. Its value is shown once the participant has entered their passphrase, and rules can test only whether it has an answer.
+
+  **The interview in the codebook.** The Codebook page has an **Interview** section, for dynamic attributes that describe the whole interview, such as the number of people who were named. Every string that can show values can show them, and the dynamic attributes and Labels of every type can use them.
+
+  **Functions.** Strings, dynamic attributes and rules can use functions, which are calculations that Network Canvas provides: **Find attribute**, **Number of nodes**, **Number of edges**, **First letters**, **Initials**, **Years since**, **Add**, **Subtract**, **Multiply**, **Divide** and **Average**. Values that Network Canvas supplies, such as **Node number** and **Today’s date**, are contextual attributes and not functions. The contextual attribute **Existing order** can be used only to sort. A calculation that needs a missing answer has no value. In a text field, a function is a pill that contains its parameters.
+
+  **Rules.** The rules of skip logic, filters, conditional text and conditional sections can test dynamic attributes and functions, with the operators for their types. A rule about **Number of edges** can also test whether a node has the highest or the lowest number of edges among all the nodes of its type in the interview. Nodes that tie for the highest, or for the lowest, all match. No node matches when every node of the type has the same number. Sort rules can sort nodes by dynamic attributes and functions.
+
+  **When values are worked out.** The value of a dynamic attribute follows the answers as they change. Skip logic is checked when the participant is about to reach a stage, and never while they are on it. Today’s date is the date on the participant's device, and is read again each time the participant moves to another stage. After an interview has finished, it is the date on which the interview finished.
+
+  **Reviews by your own model.** The reference that Architect gives to a model that you provide for a protocol review describes dynamic attributes, functions and the rules that test them.
+
+  **Pedigrees.** The Family Pedigree and Narrative Pedigree stages now show each person's Label, as other stages do. Until the participant leaves the stage, a person who has no name is labelled with the kinship words that will be saved as their name.
+
+  **Exports.** Every dynamic attribute is exported with the attributes of its owner. The dynamic attributes of the interview are in the ego file, and in GraphML they are attributes of the graph. A Text dynamic attribute whose value comes from an encrypted answer is exported as `ENCRYPTED`. In exports, today's date is the date of the interview in UTC, which can differ by one day from the date that the participant saw.
+
+  - `@codaco/protocol-validation`: a codebook can contain `interview`, and a node type, an edge type, the ego and the interview can have `dynamicAttributes`, `conditions` and `functions`. A dynamic attribute is `{ name, description?, type }`, with a `conditionId` for a Boolean and a `value` for the other types (`CodebookDynamicAttributeSchema`). Text names one as `<role>_dynamic_<id>`, or as `interview_dynamic_<id>` where it belongs to the interview. Rules gain the types `interview` and `function`. `functionRuleOperators` lists the operators with which a rule can compare the result of one function, which for `numberOfEdges` include `MOST` and `FEWEST`, and `FunctionRuleOperators` is the schema of the `operator` of a function rule: the operators of every other rule, and `MOST` and `FEWEST`. Use `functionRuleOperators` to find the operators that one function accepts. `definitionOwnersOf` lists the owners of dynamic attributes in a codebook, and `ownerDefinitionOf` gives what the codebook contains for one of them. `definitionReads`, `nameReads`, `readsReachedFrom` and `dynamicAttributesReading` list what the definitions of a codebook read, `findDynamicAttributeProblems` lists every problem with one dynamic attribute, and `RULE_SITES` says which rules each place can contain. `exportedAttributes`, which has its own entry point, `./exported-attributes`, lists the attributes that are written to one export file. `collectEntityTypeUses` lists everything that uses a node type or an edge type, including each function that reads one of its attributes or dynamic attributes, so that a type is deleted only while nothing uses it. `entityTypeWithAttributes` describes a type that has already been removed from the codebook, so that `collectEntityTypeUses` can still find its uses. `flatMapMessageNodes` replaces the nodes of a message structure (`messageStructure`), including those inside its versions.
+  - `@codaco/network-query`: **Breaking:** rules are read against an interview, not only against a network. The signatures are now `filter(config, reads)(network)`, `getQuery(config)(reads)` and `isStageSkipped(skipLogic, reads)`, where `reads` is `{ interview, functions }`: the result of `createInterviewReads({ network, codebook, today, interviewValues })`, and the functions of the stage that contains the rules. `getRuleFunction` and `getSingleRuleFunction` are removed. New: `networkPanelNodes({ nodes, edges }, promptId, panelFilter, reads)`, which gives the nodes that a side panel lists, `filteredNetwork(network, filter, reads)`, which gives the network itself where there is no filter, `localCalendarDate`, which gives a date as `YYYY-MM-DD` in the device's time zone, and `localToday`, which gives the date now in the same way. `dynamicAttributeReading`, in the entry point `./label-reading`, gives the value of a dynamic attribute.
+  - `@codaco/interview`: **Breaking:** `getLastAvailableAuthoredStageIndex` takes `(protocol, network, today, interviewValues)` instead of `(stages, network)`. `interviewDate(finishTime)` gives the date to pass as `today`. `Shell` takes `storedStep`, the step that the host has stored, for a host that opens the interview at another step.
+  - `@codaco/network-exporters`: the values of dynamic attributes are worked out once for each interview, from its whole network. They need no additional export input.
+  - `@codaco/protocol-utilities`: `SyntheticInterview` has `addDynamicAttribute(owner, definition)`, `addCondition(owner, condition)` and `addFunction(owner, use)`, and accepts rules about the interview and about functions. `GenerationConfig` has `interviewDate`, the date that Today's date and Years since read in rules. By default it is the supplied `today`, or the device's local date.
+  - `@codaco/fresco-ui`: an item of the rich text editor's **Insert** menu takes a `group`, and the menu lists its items by group. The host gives the settings of a set of versions in `versions.settings`, and they open under the line that contains the versions. `form/fields/ArrayField/useRemovalConfirmation` is a new entry point, which asks the question that an `ArrayField` asks before it deletes a row. `Button` takes `wrap`, with which a label that is wider than its container wraps between its words instead of being cut short.
+  - `@codaco/shared-consts`: `readOwnProperty` accepts an object or a key that is `undefined`, and gives `undefined` for it. New: `formatYmd`, which writes a year, a month and a day as `YYYY-MM-DD`, and `utcDate`, which gives midnight UTC on a date, also in a year before 100.
+
+- fb5a9b1: Text boxes lay out what is typed in its own direction. A Latin name typed in
+  an Arabic interface keeps its punctuation at its end ("team-b!", not
+  "!team-b"), and Arabic typed in an English interface does the same; each line
+  of a longer text, and each paragraph of rich text, follows its own first
+  letter. Phone numbers, numbers, email addresses, web addresses and passwords
+  stay left to right. Text still starts on the interface's side, and an empty
+  box shows its placeholder there. In Architect, a translation or other text whose
+  language is known keeps that language's direction: an Arabic translation that
+  starts with a Latin product name stays right to left.
+
+  For hosts, `@codaco/fresco-ui/form/textEntryDirection` gives the direction
+  and class for a box they draw themselves; a region whose typed language is
+  known is marked with `data-typed-language` beside its `lang` and `dir`; and the `text-own-direction` and
+  `text-interface-side` utilities are in the shared Tailwind config.
+
+- 6e89119: Add Arabic (`ar`) to the languages the Network Canvas websites offer. The
+  shared site header (`SiteNavigation` and `<nc-site-navigation>`) now has its
+  words in Arabic and lays itself out right to left there, and a browser that
+  asks for Arabic in any region is matched to it.
+
+### Patch Changes
+
+- 18a9704: Data tables are easier to use with a screen reader or the keyboard. Every table now has a name that is read out when you reach it, column headers say which column is sorted and in which direction, and the number of selected rows and the current page ("Page 2 of 5") are announced as they change. A table that is wider than its space can be scrolled with the keyboard. In `@codaco/fresco-ui`, `DataTable` accepts an `aria-label` or `aria-labelledby` to name the table and warns in development when it has neither, and a new `selectedCount` prop lets a table that keeps its own selection announce it.
+- e223df4: A control inside an open accordion section now shows its whole keyboard focus
+  ring. The ring was cut off on the left, right and bottom, for example on the
+  fields under "Customize built-in wording" in Architect and on the options in
+  an interview's Narrative legend. A section still clips its content while it
+  opens and closes.
+- 9f851e6: Network Canvas now supplies its own interview wording in Arabic. A schema 9
+  protocol with Arabic as one of its languages shows Network Canvas's Arabic for
+  every built-in text it does not reword: buttons, validation messages, the
+  Family Pedigree's tools, questions and relationship words, the finish screen,
+  and the answers for sex assigned at birth and the kinds of relationship.
+  Architect writes the Arabic finish screen text and proposes stage names in
+  Arabic, like the other supplied languages.
+
+  In a right-to-left interview, a name drawn inside a person's symbol keeps its
+  punctuation in place ("team-b!" no longer shows as "!team-b"), and the Family
+  Pedigree's add buttons wrap a two-word relationship onto two lines inside the
+  circle instead of running out of it.
+
+  For developers: `SUPPLIED_LANGUAGES` includes `ar`, with
+  `packages/interview/src/locales/wording/ar.json` and Arabic entries in the
+  option-label, finish-text and stage-name tables. The Arabic was checked by
+  blind back-translation and adversarial comparison, and waits for review by a
+  native speaker.
+
+- a4ed200: Opening a stage editor no longer makes its content jump. Node types are no longer shown by their ids for a moment before their names appear, and a node type whose custom shape is still loading is shown with a loading spinner. The help buttons beside the section headings no longer push the sections down when they appear. In fresco-ui, a `Section` with a `headerAction` keeps the height of a small icon button in its title row.
+- 731bfea: A collection now reads each item's type-ahead text again when its `textValueExtractor` changes, not only when its `items` do, so text that changes while the items stay the same (a label that is decrypted or translated) is what type-ahead finds. Pass a stable `textValueExtractor`, such as a function defined outside the component: a new function on every render rebuilds the collection on every render.
+- 8ec020b: Type-ahead in a collection now ignores bidi formatting characters in an item's text. These include the right-to-left mark (U+200F) and the isolates that are placed around each value in a right-to-left sentence. The characters are invisible, so an item whose text begins with one of them is now found when someone types the item's first letter. An item's `textValue` no longer contains these characters.
+- d179c39: A date field now shows the keyboard focus ring in Safari. It showed none
+  there, whether or not the date had an error, so someone moving through a form
+  with the keyboard could not see when they had reached a date question. Other
+  browsers already showed the ring.
+- c44d07e: When a dialog closes, the keyboard focus no longer goes to an element inside a `hidden` element, which cannot take it. The focus was lost when a dialog was opened by a choice from the list of a combobox, because the closed list stays in the document. The focus now goes to the `finalFocus` of the dialog.
+- 54a4f0d: Areas that accept dragged items now remove their event listeners when they are disabled or removed from the page. Previously, some of these listeners stayed behind, and more were added each time that an area was enabled again or renamed, so the position of the area was measured more often than necessary during a drag. In `@codaco/fresco-ui`, the position that is stored for a drop target is now also updated after scrolling or resizing when the target was disabled at first.
+- 5669fa1: Menu, select and combobox items now have a small gap between them, so a run of checked or selected items no longer merges into one block.
+- 49c1df4: The scrollbar of the list in a combobox and in the icon picker is now at the edge of the dropdown, with no space beside it.
+- 772826c: A `DropdownMenu` that is taller than the space available for it now scrolls inside its border, in a `ScrollArea`, instead of running past the edge of the window. A `ScrollArea` with `role="presentation"` cannot take focus, unless it is given a `tabIndex`: ARIA ignores that role on an element that can take focus.
+- ffd921b: An empty list (an empty drop zone, a roster with no one left, search suggestions with no match) now reads its empty message as the list's description, so screen readers hear the list's name, that it is a list, and then the message. The message still shows in the same place. Before, the message sat inside the list as if it were one of its items, which a list may not hold.
+- 38bbefa: A `Field`'s `label` and `hint` accept any React node whatever its control. The field shows them itself and never passes them to the control, so a control's own `label` prop (such as `BooleanField`'s) no longer narrows what the field accepts.
+- 97fa878: `useFitText` now fits the text again when its container resizes, even when a parent component renders that container. Before, such a container was never observed, so the text kept the size it was first given.
+- 304f261: A form now shows the errors that a call to `validateField` with `showErrors` finds, also when another field is added to the form before the validation has finished.
+- e19212d: The French interface now follows the shared French glossary: name interpreters are "interpréteurs de noms", piped text is "texte dynamique", Fresco's analytics setting speaks of "statistiques d’utilisation" as Interviewer does, interface names appear as proper names in guillemets (« Arbre généalogique », « Information », « Narration »), the Anonymisation interface is described as encrypting attributes, and a no-break space now keeps punctuation such as ":" and "?" from wrapping onto a new line.
+- 552956e: `Alert` and `AppUpdateIndicator` no longer bring every Lucide icon into the
+  bundle of the screen that shows them.
+- 151e511: Form fields and collection search work with option values and property names
+  that contain any characters.
+
+  - `CheckboxGroup`, `RadioGroup` and `RadioMatrixField` number their option and
+    row element IDs by position, instead of building them from the option value
+    or row ID. A value or row ID that contains a space no longer produces an
+    invalid element ID, which broke the `aria-labelledby` link between a
+    `RadioMatrixField` row and its heading.
+  - Collection search passes property paths to Fuse as arrays rather than joining
+    them with `.`, so a property whose name contains a dot is searched as one key.
+
+- b57de9e: When the submission of a form fails, focus now returns to the control that had
+  it, so that a person who uses the keyboard can try again.
+- cc9ad46: A form submitted through its store, rather than by its own submit event, now
+  calls the `onSubmit` and `onSubmitInvalid` handlers from its latest render,
+  not the handlers that it was mounted with. A field that is left empty no
+  longer waits for `resolveNetwork` before its validation, so it no longer
+  fails when the network cannot be resolved.
+- ca27268: The purple background of `IdentityMark` is darker, so that its white letters have enough contrast (WCAG 2.2 AA).
+- 9260830: The icons in `Button` and `IconButton` are drawn a quarter larger than before, at 1.25 times the height of the button's text, and with a thicker line.
+- ca97000: `DropdownMenuRadioItem` shows its default tick only on the checked item. Every
+  item still keeps the tick's space, so the labels stay aligned. An item given
+  its own `icon` (such as a sort direction or a theme) always shows it, and the
+  checked item is marked by its highlight.
+- 7050d25: `ModalPopup`'s `style` prop no longer accepts a function, which was never
+  applied. Only a style object works. `textFilterFn` now matches an object cell
+  against its JSON text, instead of against `[object Object]`.
+- 665ac9f: `TimeAgo` is now a real button rather than a `<span>` with a button role, so
+  it shows the shared focus ring and needs no hand-written keyboard handling.
+  Its `onClick` now also runs when the time is activated with Enter or Space,
+  as a button's click does, and is typed for any HTML element. Status messages
+  in `RouteFocus`, `EverythingBar` and the dialog footer are
+  `<output>` elements with `aria-live="polite"`, so assistive technology
+  announces them as before. `RichTextEditor`'s `aria-describedby` prop is now
+  optional, as it already was in practice.
+- 9584bc7: Components follow the reading direction in right-to-left languages such as Arabic.
+
+  - Likert scale labels that turn on their side sit under their own values instead of the opposite end's, and the scale chooses its label layout from the real width of the track.
+  - `ResizableFlexPanel` measures a drag from the edge the panel sits against, and the arrow key that points towards the end of the row widens it.
+  - `RichSelectGroup` moves to the next option on the arrow key that points towards it.
+  - The data table's range filter fills the bar between its two thumbs.
+  - `SplitButton` squares the corners where its two segments meet, link underlines grow from where the label starts, and rich text placeholders and scale end labels align to the start of the line.
+  - `SegmentedCodeField` keeps a code in left-to-right order on a right-to-left page, so its first character is in the leftmost box.
+
+- 66b2226: In a right-to-left layout, the left and right arrow keys in a horizontal list
+  or a grid collection now move to the item on that side of the screen. Before,
+  they moved to the previous and next item, which a right-to-left layout places
+  on the opposite sides. Collections whose keyboard handling measures where items
+  sit are unchanged. A dialog's leading footer button now keeps its gap from the
+  others in a right-to-left dialog too.
+- d7647d1: In a right-to-left interface, `NavItem` and the `EverythingBar` turn an arrow
+  or chevron icon that points along the line of text, so "back" points right.
+  The `TeamAndStudySwitcher` and `EverythingBar` give each name and result its
+  own direction, so a Latin name in a right-to-left interface is cut at its end.
+- 7225b5c: A collection's items now play their fade-in under React's StrictMode. Before,
+  StrictMode's second mount skipped it, and with Motion 14 that left the items
+  at opacity 0, so a list in a development build looked empty.
+- 90ddb32: `SubmitButton` now always shows its spinner and stays disabled while its form
+  submits. Before, a caller's own `icon` replaced the spinner, and
+  `disabled={false}` let the form be submitted a second time during the first
+  submission.
+- b42f631: Making the last line of a rich text field a heading no longer leaves an empty line under it. Press Enter at the end of the heading to carry on writing below it.
+- c097a07: A progress bar with no known amount of progress is now drawn. It showed only
+  its empty track, with nothing moving on it: in Interviewer, while a protocol
+  is being imported, while an export is being prepared, and while the app is
+  being downloaded for offline use. The moving segment starts from the edge the
+  bar fills from, which is the right in a right-to-left language and the top of
+  a vertical bar. With reduced motion the bar is drawn still and faded.
+- 9483e9e: An inline field, such as a switch beside its label, is now drawn on one row when its container is at least 20rem wide. Previously, the container had to be at least 32rem wide. In Architect, the switches that style an answer of a Boolean attribute as negative are now beside their labels, including in the settings of a form field.
+- fdae501: A field with an error now shows the keyboard focus ring like any other field.
+  Text inputs, text areas and native drop-downs with an error showed no ring at
+  all, so someone moving through a form with the keyboard could not see which
+  field they were in; styled drop-downs, comboboxes and the icon picker showed
+  the browser's own outline instead of the usual ring. The red error border
+  stays.
+- 657a479: During a keyboard drag, the arrow keys now reach a drop target that appears after the drag has started. Before this change, only the targets that were on the screen when the drag started could be reached.
+- d070046: The language picker no longer shows an "Interface language" heading above its list of languages. The list opens straight onto the languages (with the search box first when there is one), and screen readers still announce the picker as "Interface language".
+- bee5470: The tick marks on a `LikertScale` sit under their options in right-to-left languages; they stayed in left-to-right order before.
+- 630410b: `@codaco/protocol-validation` now exports the version 9 protocol schema as a named value, `ProtocolSchemaV9`, alongside the type of the same name. In `@codaco/fresco-ui`, the `options` prop of `RichSelectGroup` and `ToggleButtonGroup` is now optional, which matches how both components already behaved: without options they render an empty group.
+- 3af50e5: Popovers, menus, tooltips and the language picker keep their content inside their rounded corners, so a scroll fade or highlighted row no longer spills past the curve. The pointer on these popups is slimmer and joins the popup's border cleanly, including on tooltips shown beside their trigger.
+- 8f55311: Pop-up panels that open from a button now have names that screen readers read out. Each is named after the button that opens it: a data table column's filter ("Filter" or "Edit filter"), the rich text editor's link panel ("Add link" or "Edit link") and its insert menu, and a split button's options. A split button still uses a name its caller gives.
+- 380412a: Screen readers now announce a name for more of the form controls. The search popup that opens from a multi-select dropdown is announced by the same name as the field itself, a month-and-year date field announces which box is the year and which is the month even when it has no id, and a name given to it directly is kept. The relative date field now uses a name given to it directly instead of ignoring it.
+- c34db26: Node labels are easier to read. The node colors are adjusted, most of them darker, so their white labels stand out: all eight node colors now meet the WCAG AA contrast ratio of 4.5:1 for text, and the lighter half of each node stands out at 3:1 against the interview background. Nodes keep their two-tone diagonal.
+
+  The node colors in the default and interview themes (`--node-1` to `--node-8`) are now derived from the brand colors rather than equal to them. The brand color Neon Coral is slightly lighter and less saturated, and Mustard, Neon Carrot, Sea Serpent, Kiwi and Paradise Pink shift in hue, so edge, ordinal and categorical colors, the destructive and warning colors, the loading spinner, Background Creator's color swatches, and generated background patterns built from them change color slightly too.
+
+  In Architect, a read-only shape picker now tells assistive technology that its shapes are unavailable, matching the read-only type picker.
+
+- c9d86ee: Every list of attributes in Architect now shows the attributes that cannot be used in the same way: they are dimmed in their place among the others, and choosing one shows the reason. The lists of values that can be inserted into text, and the list in the **Data file columns** table of a roster, now work in this way too. In that table, you can also search the list, and create an attribute with a name that you type. You can choose an attribute of any type that can store every value in the column. When you create an attribute, you choose its type from the types that can store the column, and a new categorical or ordinal attribute starts with an option for each different value in the column. The **Searchable attributes** and **Encrypted attributes** settings now show the type of each attribute beside its name. The type of an existing attribute can no longer be changed in the table. The sentence that counted the mapped columns has been removed.
+- cbf2a84: `@codaco/shared-consts` now holds the one definition of a line break in text
+  a participant reads: a line feed, a carriage return, or Unicode's line or
+  paragraph separator. `holdsLineBreak` finds one, `linesOf` splits text at each
+  run of them, `asOneLine` joins finished text onto one line (each run with the
+  whitespace around it becomes one space, and the ends are trimmed), and
+  `lineBreaksAsSpaces` turns each break in text still being typed into a space,
+  leaving everything else as it was.
+
+  A single-line `RichTextEditorField` now treats Unicode's line and paragraph
+  separators as line breaks too, so text pasted or stored with one is joined
+  onto one line with a space, as text with a newline already was.
+
+- 4ce6d84: Only one tooltip is shown at a time. Previously, when the pointer moved quickly along a toolbar, the tooltips of the controls that it had left stayed on the screen for a moment beside the new one.
+
+  In `@codaco/fresco-ui`, `RichTextEditor` and `AppUpdateIndicator` no longer render a `TooltipProvider` of their own. Render one `TooltipProvider` at the root of your app, so that a tooltip that opens closes any other tooltip on the page.
+
+- 72b189a: In the Family Pedigree, twins share one carrier: answering who carried one twin answers it for the other, and the add-child and add-sibling forms now require "Who carried the pregnancy?" to be answered. Continue on a step with a required question left unanswered now shows the same error Save does, instead of doing nothing visible. When participants add a partner, "Are they still together?" names the person ("Are they still together with “Dina”?"). Two people recorded as female and male at birth are not offered as identical twins. Questions no longer put a possessive after a quoted name ("Are they a twin of “Cara”?" instead of "Are they “Cara”’s twin?"). A new sibling who would not share the person who carried someone cannot be their twin. When editing someone's twins, a twin recorded with a different sex at birth from another twin already answered identical cannot be identical too, since all of them would then be identical. Editing someone no longer offers as their twin a sibling someone else carried, and adding a sibling checks "Yes, identical twins" against the sex at birth of every twin identical to the person. Whoever is recorded as carrying one twin counts as having carried them all, so adding or connecting a parent cannot record someone else as carrying another twin. When someone recorded as male at birth cannot be a surrogate, the hint gives only that reason, not also who else carried the pregnancy. Adding a parent asks whether they carried the pregnancy only once their kind of parent is chosen. `validateField` in `@codaco/fresco-ui`'s form store takes a `showErrors` option that marks the field touched so its error shows.
+- 949dba2: Empty date pickers, selects, comboboxes and icon pickers are easier to read. Their placeholder text is now darker, so that it meets the WCAG AA contrast ratio of 4.5:1 for text in every theme.
+- 3301c05: When animations are turned off, the following now appear fully drawn as soon
+  as they open or are added: popovers, tooltips, menus, modal backdrops, the
+  slider value bubble, the data table's floating bar, a block's settings shelf
+  in the rich text editor, the fill of a selected toggle button, rows added to
+  an array field, items added to a collection, the site navigation's menus, the
+  navigation drawer and segments added to a segmented toolbar. Before, each was
+  transparent, collapsed or off the screen for one frame, so an automated test
+  or accessibility check that ran straight after it appeared could find it
+  hidden. With animations on, they still animate in as before.
+- fae4bb6: The progress bar now reads its value out ("50%") in the language of the
+  interface. It used the language of the browser instead, and on a page rendered
+  by a server the two could differ, which React reported as a mismatch between
+  the server's page and the browser's.
+- a02f38c: Correct the published type of the form store. `FormStoreApi` was `never` for a
+  project that installs the package from npm, so every use of the form store
+  failed its type check.
+- 8a83835: The published builds of `@codaco/fresco-ui` and `@codaco/interview` are now
+  compiled with the React Compiler, which avoids unnecessary rendering. Fresco
+  installs these builds, so its interview screens and its shared controls are now
+  compiled in the same way as they already were in Architect and Interviewer.
+  Nothing changes in Architect or Interviewer.
+
+  For developers: the builds import `react/compiler-runtime`, which is part of
+  React 19. The exports, the types and the supported React versions have not
+  changed. In `@codaco/fresco-ui`, only the modules that declare `'use client'`
+  are compiled, so a server component can still render the other modules.
+
+- 7111c0e: Draggable nodes and drop zones no longer carry the `aria-grabbed` and `aria-dropeffect` attributes. Both were removed from the ARIA standard and no current screen reader reads them, so nothing a participant hears changes: drag and drop is still announced through the live region. The drag state that styling and tests need is now exposed as `data-dragging` on a node being dragged and `data-drop-target-valid` on a drop zone that accepts the item.
+- c13a53b: Text that you type immediately after you select Bold or Italic is no longer lost when the page responds slowly.
+- f00c6fc: Rich text fields, such as a stage's prompt text, now show a focus ring around
+  the whole field while you are working in it, as other text fields do. Before,
+  nothing showed which of them had focus.
+- 18f0696: The rich text editor's headings now sit below the heading of the section the editor is in, so a screen reader's outline no longer jumps back to the top at a heading in the text.
+- c8862a4: The active sort button on a roster name generator is coloured again. It had taken the interview theme's white selected colour, which looked the same as the inactive buttons.
+- 13105e5: `RouteFocus` announces the title of the page that arrives, and gives it the focus, while the page that was left is still being animated out. Before, it could announce the title of the page that was left. Such a page is marked with the attribute `data-leaving`.
+- 84540f7: In Architect's stage editor, a change to the rules of conditional text or of a conditional section in a text editor is now a step in that editor's undo history. Undo and Redo in the text's toolbar, and Ctrl+Z and Ctrl+Shift+Z (Cmd+Z and Cmd+Shift+Z on a Mac) in the text, take the change back and make it again. Because Undo takes back a deleted rule, deleting one of these rules no longer asks for confirmation. Rule lists outside a text editor still ask first.
+
+  The captions of the cases of conditional text and conditional sections, and the sentences that describe their rules, now show each name in the direction in which its language is written. When the names are written in a right-to-left language and Architect is in a left-to-right one, or the other way round, punctuation at the end of an attribute name or an option label is no longer shown at the wrong end. The same applies to the names of the rows of the translation table, to the headings of the protocol review's dialog for correcting a problem, and to the name of an option in the **Data file columns** section, where the parts of a name are joined with "›". An option label that names a case is now shown in the direction of the protocol's language, not of Architect's.
+
+  `@codaco/app-i18n/messages` exports `isolateValue`, which isolates one string in the same way as the values of a message, and `joinNameSteps`, which isolates each step of a name and joins the steps with " › ".
+
+  In `@codaco/fresco-ui`, when a row of an `ArrayField` is deleted without a confirmation while its Delete button has focus, focus moves to the next row's Delete button, or to the Add button when the list is empty, as it does after a confirmed deletion.
+
+- 1c6f90a: Schema 9 adds directed edge types, allowed connections between node types,
+  layouts, and stages that show several node types.
+
+  - An edge type can set `directed: true`. Two edges of a directed type can join
+    the same two nodes in opposite directions. An edge type can also list
+    `endpointRules`, the pairs of node types that its edges can connect; for an
+    undirected type the order of each pair does not matter.
+  - Node positions are stored in `codebook.layouts` instead of in variables of
+    type `layout`, which schema 9 no longer allows. A Sociogram names one
+    `layout` for all of its prompts, each Narrative preset names the layout that
+    it shows, and a Network Composer names the layout that it sets.
+  - A stage's node subject is now `{ entity: 'node', types: [...] }`. The
+    Sociogram and Narrative accept several node types; other stages accept one.
+    A Network Composer has no subject, and lists the node types that
+    participants can add in `nodes` entries.
+  - A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage has no
+    subject. Each Dyad Census and Tie-Strength Census prompt lists the node
+    types that it asks about in `nodeTypes`, so the prompts of one stage can
+    ask about different node types. In `@codaco/protocol-utilities`,
+    `SyntheticInterview.addStage` no longer accepts `subject` for these stages.
+    When a prompt given to it names no node types, it uses the first node type
+    in the codebook.
+  - Every Sociogram prompt lets participants position nodes, and can also let
+    them highlight nodes (`highlight`) or connect them (`edges.create`), but
+    not both. Highlight attributes name their node type. A Sociogram or
+    One-to-Many Dyad Census prompt has one list of sort rules, applied in
+    order: a rule about an attribute names its node type, a rule by a function
+    names no node type, and a rule with `contextual: 'nodeType'` and an
+    `order` of node types sorts nodes by their node type. On these stages and
+    on the bin stages, a rule about a categorical or ordinal attribute can give
+    an `order` of the attribute's values instead of a direction.
+  - A One-to-Many Dyad Census prompt names its connection explicitly.
+    `focalTypes` lists the node types whose nodes take turns as the focal node,
+    and `listedTypes` lists the node types that the participant selects from;
+    each list has at least one node type. On a directed type,
+    `focalRole: 'target'` makes every focal node the target of the edges that
+    the prompt asks about, and without it every focal node is the source. An
+    undirected type has no ends, so the setting changes nothing there.
+    `getFocalNodeTypes` and `oneToManyRepeatsPairs` in
+    `@codaco/protocol-validation/edge-type-rules` answer which node types can be
+    focal and whether the prompt can ask about the same pair twice, which is
+    the only case where `removeAfterConsideration` matters. Validation reports
+    a focal or listed type that the edge type does not connect to any type on
+    the other list. `findUnworkableOneToManyTypes` finds the stages that a
+    change to an edge type would leave with such a prompt.
+  - The setting that removes a node from the list after its turn as the focal
+    node moves from the One-to-Many Dyad Census stage's
+    `behaviours.removeAfterConsideration` to each prompt's
+    `removeAfterConsideration`, which is absent when nodes stay in the list.
+    Migration from schema 8 copies the stage's setting into each prompt.
+  - Migration from schema 8 turns subjects into one-element lists (on a census
+    stage, into each prompt's node types), layout
+    variables into layouts, a Sociogram prompt's edge creation or highlighting
+    into `edges.create` or `highlight` (splitting a Sociogram whose prompts used
+    different layout variables into consecutive stages), and
+    a Network Composer's node type into its first node entry. Edge types stay
+    undirected with no allowed connections. A layout whose name, or whose
+    `_x`/`_y` export columns, would clash with another layout or a node
+    variable is renamed to `<name>_<node type name>`, followed by a number if
+    needed, so its export columns are renamed too.
+  - `@codaco/protocol-validation/edge-type-rules` exports the helpers that
+    answer every question about direction and allowed connections, including
+    `validateNetworkAgainstEndpointRules` for a network asset.
+  - `@codaco/shared-consts` adds the `@codaco/shared-consts/edge-identity`
+    subpath, and `findLayoutExportColumnConflicts` for the export columns of
+    layouts.
+  - Exports: in GraphML, each edge of a directed type carries
+    `directed="true"` in a graph that stays declared undirected. Each layout is
+    exported as `<name>_x` and `<name>_y` columns in CSV, and as `<name>_X` and
+    `<name>_Y` in GraphML. Allowed connections are not exported.
+  - Synthetic interviews generate directed edges, edges that follow allowed
+    connections, and positions in layouts.
+  - The bundled sample and development protocols use directed edge types,
+    allowed connections, layouts and stages with several node types.
+
+- 01189fd: Clearer German, Spanish, French, Italian, Dutch, Brazilian Portuguese and
+  Chinese wording for the schema 9 text. Every translation added since the last
+  release was checked by blind back-translation and adversarial review, and
+  fixed where it read differently from the English: participant messages now
+  use the polite form throughout in Chinese, the pedigree uses the same words
+  for relatives in the editor as in the interview, and several labels no longer
+  read two ways.
+- d5d75b8: A scrolling area or table that overflows now becomes reachable by keyboard as soon as it appears, instead of a moment later, so keyboard and screen reader users are never left with a region they cannot scroll. The language switcher's list is now announced by the name of its heading, and is a single keyboard stop when it has no search box. The Everything Bar's results list is now the box that scrolls, so assistive technology sees one results list rather than a list inside an unnamed scrolling region.
+- 3cb36bc: A section that can be switched on and off now closes smoothly, in the same way as it opens. Previously, its contents disappeared at once. This applies to every `Section` in `@codaco/fresco-ui` that is `toggleable`. The fields of the section still leave the form as soon as it starts to close.
+- 6b4bde2: The highlight in a segmented switcher and the handle of a toggle now stay
+  inside their track when the control moves. Before, if changing the choice also
+  moved the control, for example because the dialog that contains it changed
+  height, the highlight or handle slid in from where the track had been. Each now
+  slides only along its track.
+- 74074b3: When an item of a list opens for editing in place, or closes again, its text is no longer stretched during the animation. The item now grows and shrinks to its new height while its summary and its fields fade into each other, and the items below it move with it. This applies to every `ArrayField` in `@codaco/fresco-ui`.
+
+  In Architect, the settings that open under a form field, a file or conditional text, or from a function in text, now grow and shrink smoothly when their contents change, for example when an option is opened or the "Validation" section is switched on. Settings that open from a function in text stop growing at the edge of the window and scroll from there. In `@codaco/fresco-ui`, `BlockShelf` does this for the settings of a block, and `PopoverContent` does it when it is given the new `followsContent` prop.
+
+  All of these changes happen at once for people who prefer reduced motion.
+
+- 1a32a22: The stage editor now checks a stage in one way for **Preview**, for the
+  **Issues** list and for saving. A stage that cannot be previewed always has its
+  problems listed under **Issues**, and the stage editor refuses to save it, so
+  your changes stay in the editor. Previously some problems turned **Preview** off
+  without being listed, the stage was saved anyway, and Architect then showed the
+  "Misconfigured Protocol" dialog, which could only undo the change. If a change
+  in the stage causes a problem in another stage or in the codebook, for example
+  when a Categorical Bin elsewhere would have more than 10 bins, that problem is
+  listed in its own group under **Issues**, with the name of the stage. The
+  tooltip on a **Preview** button that cannot be used now gives the actual reason.
+- b4bc4c1: Relative times such as "just now" and "5 minutes ago" now change at the moment they stop being true. They could stay out of date for up to a minute, because the clock ticked once a minute from when the time was first shown.
+
+  A collection whose list appears after the component first renders now measures its width, so arrow keys move through a grid by row and column as they do in any other collection.
+
+- a958ff6: The text of a toast no longer runs up to its close button. A long title used to
+  continue underneath the button, so its last word could touch or sit behind it.
+  The button now has a column of its own beside the text, and the title and
+  description wrap before they reach it, in left-to-right and right-to-left
+  languages. As a result, a description that used to fill the whole width of a
+  toast may now wrap onto one more line.
+
+  The space between the title and the description of a toast is also smaller. It
+  used to look like an empty line, and it is now the same as the space between
+  the title and the description of an alert. The space below a description is now
+  the same as the space above the title, and a toast that can be clicked has the
+  same spacing as one that cannot. The space between the
+  text and a button below it is the same in every toast.
+
+- a7ca9c1: When a value's versions are open in a text field, a version that wraps onto more lines now stays inside its dashed box in Safari, and each version's label sits level with the version's first line.
+- Updated dependencies ([0aee4be](https://github.com/complexdatacollective/network-canvas-monorepo/commit/0aee4be0be8a8efe379ea249b47b6ca754702d21), [f3ea5aa](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f3ea5aa19510c9649b37bb55783259e6884c386c), [3ce654b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/3ce654bb87605cc8f273c5034eca3d08165e6a8f), [4f17d2b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/4f17d2bb8e4210ca03ef07e31114ccbf9684336a), [2c391db](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2c391db98702a99edecba552d5d4d74015ba06a5), [6157b55](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6157b55921001a37d90ed63a6123e7c3085d2ed8), [9fdb4ff](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9fdb4ff704487d4178d6ad5470e5440c056ebd55), [dbe200d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dbe200d929c68fa361a292ef043b3511c290c1e2), [15155f3](https://github.com/complexdatacollective/network-canvas-monorepo/commit/15155f30295aadbf41691556a7251685b392ee52), [9f851e6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9f851e634613886b43064e63d8ef8298658e6ea1), [28ff7c6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/28ff7c67668defa0e6868972223c1a2eff6ecae6), [c512d27](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c512d27443dcb5ce025d2bfa4d5f7364ee8c8483), [a2c78b7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/a2c78b76dd606d7c57bcf827776a4594fdcff521), [4de3f45](https://github.com/complexdatacollective/network-canvas-monorepo/commit/4de3f45c1ecc06799211c41c1d72cee8fce7aa10), [22a05bd](https://github.com/complexdatacollective/network-canvas-monorepo/commit/22a05bd3791fb5bf42355ae59959c650b2e63da0), [3d7bcc6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/3d7bcc6e0f461d0c8526b5528cd1b32f59277f4c), [19e728a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/19e728aebcbf13881af7e2166ac58aee78cfb815), [7d8e136](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7d8e13644eaf7da31b7c2192c4faad0b7104bc10), [8b35658](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8b35658a427674b37ae8fada8c4f38f6b0689b16), [8884dec](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8884dec06e921f61be7ea36b5c1c81384c302d82), [716e3d7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/716e3d75854022d1becf9d207eb2b159ead8185a), [fae4bb6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/fae4bb60c8dfd889b49e838621788d1728d2ee74), [dfcee00](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dfcee00beb5a93d6e8ef0bea602d266091c6c5d7), [381f32b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/381f32b03b6de59ee0cd5171ac17fcb818f9c09e), [19be67e](https://github.com/complexdatacollective/network-canvas-monorepo/commit/19be67e377272df56f5eac9b4d735b567820bf03), [80decb0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/80decb060a59d10ce7fa4f500bfd48cdf9da97f4), [8d6c0af](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8d6c0af4148f117a4884ec841e931341c3b310f7), [9c1aeff](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9c1aeff40eca424c3ed29d3f98ff6b6b4e1a4c74), [e749c06](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e749c06db7d8ee60d34a06d232ebbe33b4a38ba0), [ed8fef3](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ed8fef34d368c0db913e7db78077a701bbb23144), [2ff161c](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2ff161cd71741a8405cef57ac08aa5b5b8ac9fd0), [d37caeb](https://github.com/complexdatacollective/network-canvas-monorepo/commit/d37caeb88177c822197e0088d21d1a2270976cbb), [53474c1](https://github.com/complexdatacollective/network-canvas-monorepo/commit/53474c15e6db83ecbe936a96f5c84eea4c025a2a), [2729855](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2729855a94c6a71f68283236ddb3c5810f1b6638), [43ffe6f](https://github.com/complexdatacollective/network-canvas-monorepo/commit/43ffe6f1680658ff475ed51bc924557f282afbd8), [c058462](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c0584624345133246137fb4effff9920fce288ff), [9a7b577](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9a7b577c665d20d9518fc954dfea6e50497dce6c), [e19212d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e19212d927ad92bf8866c1ea5a513628676419cf), [1432069](https://github.com/complexdatacollective/network-canvas-monorepo/commit/14320697db5c21da818bd474ab18737d7b22d36a), [c097a07](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c097a07bbd031069a84f0356ef0f40eee7a3bba4), [f4cad80](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f4cad806b54119bf7b9af03a650762b7802b780c), [db8a2af](https://github.com/complexdatacollective/network-canvas-monorepo/commit/db8a2afe52bcd4eebf3240b0aab2fee13a33a77a), [dfc350b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/dfc350b80e0a953c8ddd26507d21a7209d86072f), [b2fbf5b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/b2fbf5bab16f1ddb2cd633246ae47fd47d9302b9), [2408129](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2408129ceb43de2d91a0365e966cffa462afc6d0), [7fa80c2](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7fa80c26ae731b2919033c33299eea5f7785695a), [630410b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/630410bedccb59e3ea94d866a3234a98abd3a78c), [1d2b623](https://github.com/complexdatacollective/network-canvas-monorepo/commit/1d2b623e77327a01bd2e1462d288ecab5b82c23d), [ba494e6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ba494e679b3f0f39e61a8c040cee6c259a419b5d), [fac582d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/fac582d7449e8e0fce536884ea4cc552194eb892), [c34db26](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c34db2601b78441316b3d9c9ec8d1b839d92f3db), [2d174b5](https://github.com/complexdatacollective/network-canvas-monorepo/commit/2d174b50a59724c0c5b7d2ac8f742d4a28730afa), [b864df6](https://github.com/complexdatacollective/network-canvas-monorepo/commit/b864df670b86c3a94214fa232a1b0ea09f2789b6), [cbf2a84](https://github.com/complexdatacollective/network-canvas-monorepo/commit/cbf2a84605fdefaaab11a7395f889906e6ad5073), [e71256e](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e71256e0716c38ca6da345259fd433c87e9bb2cd), [9f8cdca](https://github.com/complexdatacollective/network-canvas-monorepo/commit/9f8cdca05af6967e306493ef04cffdb62e447f97), [51d36af](https://github.com/complexdatacollective/network-canvas-monorepo/commit/51d36af4fb6f55ea14eb056b2c49b497bfe009fb), [e31a3c9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e31a3c97a48d8c10c6b788957c68a5d4073a7512), [ab9a884](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ab9a884c73208b942a19c2e032b079e8b3f6ae98), [f8bf0c3](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f8bf0c3baec102c837f3a50e79ea7ad71e7c62ad), [0336cf4](https://github.com/complexdatacollective/network-canvas-monorepo/commit/0336cf4696df7e3c6f8bbd4a7416cf87f9a46676), [6cc9d9d](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6cc9d9de66924da47480cbf3405ac84cd16cc367), [72b189a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/72b189ae35ec66ae2cafb99ff0fe47686c72ace8), [965a657](https://github.com/complexdatacollective/network-canvas-monorepo/commit/965a657ed8aca7d06419bbccf3b3923ab438217c), [649f178](https://github.com/complexdatacollective/network-canvas-monorepo/commit/649f178d9c6b7841b87655207618d1863109d43c), [606ab75](https://github.com/complexdatacollective/network-canvas-monorepo/commit/606ab7562b2b908d9a81a13982ecd32a7b9ef2bc), [a5fc9b5](https://github.com/complexdatacollective/network-canvas-monorepo/commit/a5fc9b5dd216468549cbf69c64d0a68ddb17c769), [151e511](https://github.com/complexdatacollective/network-canvas-monorepo/commit/151e511823d3cf083db2d2bb8e98c740cb9c657d), [7caef22](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7caef2220d4237fc2c36aaa7920cc9bbf08ddcec), [8f36131](https://github.com/complexdatacollective/network-canvas-monorepo/commit/8f361313103c14f74a6324d385405fab9a04fff4), [e405448](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e40544803d2aa9f26c4809bb7e1ab6a4d17269d3), [92cf293](https://github.com/complexdatacollective/network-canvas-monorepo/commit/92cf293eb8b7d10d3a0d601283e3996f56eab415), [43acfe0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/43acfe075af1876a75051b288b72fc728a2ee0c4), [08d76d8](https://github.com/complexdatacollective/network-canvas-monorepo/commit/08d76d8da691c536eecbb252b7f1960a79321216), [7bc3d43](https://github.com/complexdatacollective/network-canvas-monorepo/commit/7bc3d437143887b29bdafe5d880fa4a251416621), [e206c13](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e206c13f4b58b33807f220f5c913d95578152a2c), [f1a4324](https://github.com/complexdatacollective/network-canvas-monorepo/commit/f1a43241cd9a604a20727e6c6b1c1b808133a7a2), [84540f7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/84540f7f456a677a905585b681fc63a2b2e60a4c), [c68530b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/c68530b55e361f0276f08155f7fbef70c3422883), [1c6f90a](https://github.com/complexdatacollective/network-canvas-monorepo/commit/1c6f90ac37c19923002e02f9de411678ec3bd645), [40ff4e9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/40ff4e93fbd889bddf42d094e2c3a063c5955816), [83dc891](https://github.com/complexdatacollective/network-canvas-monorepo/commit/83dc891289d0ea3ea2fc0632216bf1fadb0efc8f), [01189fd](https://github.com/complexdatacollective/network-canvas-monorepo/commit/01189fdde1a68bb8d6e53bf1e855917c39a06b21), [21c0963](https://github.com/complexdatacollective/network-canvas-monorepo/commit/21c09634e067532645eb813ffaa247cfb117c259), [069c9d0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/069c9d0dad52cd17743bbb7e0ac748a9bc113c0b), [ca27268](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ca27268ebb87784f9265423eec9cb1ad03645093), [35cd87b](https://github.com/complexdatacollective/network-canvas-monorepo/commit/35cd87bae1c43d1ae8eb5d91f5834a74b83725e3), [cad7309](https://github.com/complexdatacollective/network-canvas-monorepo/commit/cad7309fa78cb2609416f1f445fdc4ad8ffcf226), [949dba2](https://github.com/complexdatacollective/network-canvas-monorepo/commit/949dba2805690e1962dc5373e526e92ebcb4ca85), [e0d2994](https://github.com/complexdatacollective/network-canvas-monorepo/commit/e0d2994b35fed99290c56989b53b15167106d752), [20cd773](https://github.com/complexdatacollective/network-canvas-monorepo/commit/20cd773b0ef51a9a8bcf4896205216e9a6f68727), [5a706c9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/5a706c9ef0b8f38fa89b0d7e312bbc5fdf0d4a9a), [087f8fa](https://github.com/complexdatacollective/network-canvas-monorepo/commit/087f8fa5a6fb7abe92e4808fe3959323e9e3cb11), [74763f9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/74763f9d56744ce4eb74489832439f40fff2ae8f), [1a32a22](https://github.com/complexdatacollective/network-canvas-monorepo/commit/1a32a22236f44a828bfee81615310730a44e0a09), [614ea98](https://github.com/complexdatacollective/network-canvas-monorepo/commit/614ea98e6ef3426e57d6a7b75095d829c9cc3ad9), [5f835c7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/5f835c7222e9c469b570ec35f7f73b5404b9dced), [ad201b2](https://github.com/complexdatacollective/network-canvas-monorepo/commit/ad201b20d586082ba4f20d06961177fa74149db6), [adeffb0](https://github.com/complexdatacollective/network-canvas-monorepo/commit/adeffb0b18f3d8bec9d520f539262fc55dd9f314), [276e1ef](https://github.com/complexdatacollective/network-canvas-monorepo/commit/276e1efcee5b0ce2f03198ba24289505a1fd7889), [d343ace](https://github.com/complexdatacollective/network-canvas-monorepo/commit/d343ace793f67d81d9e888ec381ce1a639430fa9), [baf5ad7](https://github.com/complexdatacollective/network-canvas-monorepo/commit/baf5ad7f0008986880bbdace7461b05dbfb40169), [89c11a9](https://github.com/complexdatacollective/network-canvas-monorepo/commit/89c11a9001a40bffa0c723a267b2669c54e51416), [6e89119](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6e89119c4da3ecc0319b213961507a37431a415a), [6079888](https://github.com/complexdatacollective/network-canvas-monorepo/commit/6079888937a32353bda1ccba451bc38f8755b19c))
+  - @codaco/protocol-validation@16.0.0
+  - @codaco/shared-consts@7.0.0
+  - @codaco/app-i18n@0.4.0
+  - @codaco/tailwind-config@2.0.0
+
 ## 8.1.0
 
 ### Minor Changes
