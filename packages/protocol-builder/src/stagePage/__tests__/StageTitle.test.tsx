@@ -1,5 +1,5 @@
-import { screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 import { stageTypeDocumentationUrl } from '../../interfaces/documentation.ts';
 import {
@@ -8,8 +8,6 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import StageTitle from '../StageTitle.tsx';
-
-const HEIGHT_VARIABLE = '--stage-title-height';
 
 /**
  * The stage title, mounted through the editor's HEADER slot as a page
@@ -20,7 +18,7 @@ const openTitle = (stageId: string) =>
   renderStageEditor({
     stageId,
     sections: <></>,
-    header: () => <StageTitle heightVariable={HEIGHT_VARIABLE} />,
+    header: () => <StageTitle />,
   });
 
 describe('the stage title', () => {
@@ -102,7 +100,7 @@ describe('the stage title', () => {
 const editableTitle = {
   sections: <></>,
   header: ({ readOnly }: { readOnly: boolean }) =>
-    readOnly ? null : <StageTitle heightVariable={HEIGHT_VARIABLE} />,
+    readOnly ? null : <StageTitle />,
 } as const;
 
 describe('what the host adds to the title', () => {
@@ -111,10 +109,7 @@ describe('what the host adds to the title', () => {
       stageId: 'information-1',
       sections: <></>,
       header: () => (
-        <StageTitle
-          heightVariable={HEIGHT_VARIABLE}
-          walkthrough={<button type="button">Guide</button>}
-        />
+        <StageTitle walkthrough={<button type="button">Guide</button>} />
       ),
     });
 
@@ -139,75 +134,5 @@ describe('where the researcher starts', () => {
     // And nothing else in the title took it either, so the route's own
     // landing point is still free to have it.
     expect(document.body).toHaveFocus();
-  });
-});
-
-const publishedHeight = () =>
-  document.documentElement.style.getPropertyValue(HEIGHT_VARIABLE);
-
-/** Stands in for the browser's layout: every element is `height` tall. */
-const layOutAt = (height: number) => {
-  const size = [{ inlineSize: 800, blockSize: height }];
-  vi.stubGlobal(
-    'ResizeObserver',
-    class implements ResizeObserver {
-      #report: ResizeObserverCallback;
-      constructor(report: ResizeObserverCallback) {
-        this.#report = report;
-      }
-      observe(target: Element) {
-        const entry = {
-          target,
-          contentRect: target.getBoundingClientRect(),
-          borderBoxSize: size,
-          contentBoxSize: size,
-          devicePixelContentBoxSize: size,
-        };
-        queueMicrotask(() => this.#report([entry], this));
-      }
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-};
-
-/**
- * The page starts the list of the stage's sections, in the column beside the
- * editor, below this title, which means knowing how much room the title took
- * (`heightVariable`). So the title measures itself and says.
- */
-describe('the height the stage title publishes', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    document.documentElement.style.removeProperty(HEIGHT_VARIABLE);
-  });
-
-  it('is the measured height of the title, on the document root, until the editor goes', async () => {
-    layOutAt(600);
-    const harness = renderStageEditor({
-      stageId: 'information-1',
-      ...editableTitle,
-    });
-
-    await waitFor(() => expect(publishedHeight()).toBe('600px'));
-
-    // Every other page lays out no title at all, so the value must not
-    // outlive this one and pad a column that has nothing above it.
-    await harness.cancel();
-    expect(publishedHeight()).toBe('');
-  });
-
-  it('never publishes a title of no height', async () => {
-    // A zero would pull the section list back up level with the top of the
-    // column. The stylesheet's starting value holds instead.
-    layOutAt(0);
-    const harness = renderStageEditor({
-      stageId: 'information-1',
-      ...editableTitle,
-    });
-    await harness.opened();
-
-    expect(screen.getByText('Stage type')).toBeInTheDocument();
-    expect(publishedHeight()).toBe('');
   });
 });

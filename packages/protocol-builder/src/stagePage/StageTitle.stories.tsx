@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { expect, waitFor, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
@@ -52,11 +53,11 @@ function StageTitleInTheRoute({
     }),
   );
 
-  // Above the form element and inside its provider, which is the pair a stage
-  // title needs.
+  // Inside the provider of the form, and drawn above both columns.
+  const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
   const renderHeader = useCallback(
-    () => <StageTitle heightVariable="--stage-title-height" />,
-    [],
+    () => titleHost && createPortal(<StageTitle />, titleHost),
+    [titleHost],
   );
 
   return (
@@ -66,9 +67,13 @@ function StageTitleInTheRoute({
         Welcome to the study
       </Heading>
       <div className="phone-landscape:px-6 px-4">
-        <div className="@container mx-auto w-full max-w-6xl">
+        <div
+          className="@container mx-auto w-full max-w-6xl"
+          data-testid="page-column"
+        >
+          <div ref={setTitleHost} className="mb-6" />
           <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
-            <div />
+            <div data-testid="list-column" className="min-h-1" />
             <div
               className="phone-landscape:-mx-6 -mx-4"
               data-testid="editor-column"
@@ -107,7 +112,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The stage being edited, at the top of its page: a picture of the interface, its name at hero size, what kind of stage it is and where that interface is documented. It is drawn in the editor’s header slot, above the form and inside the form’s own provider, because the name is a field of that form.',
+          'The stage being edited, at the top of its page: a picture of the interface, its name at hero size, what kind of stage it is and where that interface is documented. It comes from the editor’s header slot, inside the form’s own provider, because the name is a field of that form. The page draws it above the section list and the form, in line with both.',
       },
     },
   },
@@ -141,8 +146,8 @@ export const Editing: Story = {
       names itself by the heading inside it.
 
       Measured from where the title stops PAINTING, not from its border box:
-      2rem of that 3.5rem is the title's own bottom padding, which is inside
-      the box so that the height the title publishes carries it. The remaining 1.5rem is the shell's `gap-6`.
+      2rem of that 3.5rem is the title's own bottom padding. The remaining
+      1.5rem is the margin below it.
       Taking the border box alone would read 1.5rem and call this a regression
       while nothing on screen had moved.
     */
@@ -166,13 +171,29 @@ export const Editing: Story = {
       firstSection.getBoundingClientRect().top - titlePaintsTo,
     ).toBeCloseTo(56, 0);
 
+    // In line with the columns below: the picture is centered above the list of
+    // the sections, and the name begins where the sections do.
+    const picture = title.querySelector('svg[data-interface]');
+    if (!picture) throw new Error('the picture is not on the page');
+    const center = (element: Element) => {
+      const { left, width } = element.getBoundingClientRect();
+      return left + width / 2;
+    };
+    await expect(center(picture)).toBeCloseTo(
+      center(canvas.getByTestId('list-column')),
+      0,
+    );
+    await expect(name.getBoundingClientRect().left).toBeCloseTo(
+      firstSection.getBoundingClientRect().left,
+      0,
+    );
+
     /*
-      Where the picture rail is allowed beside the name — a fact about the ROOM
-      the title has, which is the column the route gave the editor. The rail
-      arrives at 48rem of it, a floor of 768 − 48 of gutter − 14rem of rail −
-      32 of gap = 464px under the name.
+      Where the picture is allowed beside the name — a fact about the ROOM that
+      the page's own column has. It arrives at 48rem of it, which leaves the
+      name 768 − 14rem of picture − 32 of gap = 512px.
     */
-    const column = canvas.getByTestId('editor-column');
+    const column = canvas.getByTestId('page-column');
     const scroller = canvas.getByTestId('page');
     const initialWidth = scroller.style.width;
     /*
@@ -201,12 +222,12 @@ export const Editing: Story = {
     // One pixel below the threshold is still one column.
     const narrow = await atColumnWidth(767);
     await expect(narrow.title).toBe('flex');
-    await expect(narrow.name).toBeCloseTo(767 - 48, 0);
+    await expect(narrow.name).toBeCloseTo(767, 0);
 
-    // At the threshold the rail arrives and the name is at its floor.
+    // At the threshold the rail arrives and the name is at its narrowest.
     const atThreshold = await atColumnWidth(768);
     await expect(atThreshold.title).toBe('grid');
-    await expect(atThreshold.name).toBeCloseTo(464, 0);
+    await expect(atThreshold.name).toBeCloseTo(512, 0);
 
     // Left as the story draws itself, so Chromatic photographs the page.
     scroller.style.width = initialWidth;

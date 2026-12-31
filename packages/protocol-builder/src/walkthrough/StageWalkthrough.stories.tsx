@@ -36,10 +36,7 @@ const target = {
 
 const renderHeader = (hasMenu: boolean) => (
   <>
-    <StageTitle
-      walkthrough={<WalkthroughButton />}
-      heightVariable="--stage-title-height"
-    />
+    <StageTitle walkthrough={<WalkthroughButton />} />
     <StageWalkthrough
       coveredTop={BAR}
       coveredStart={hasMenu ? MENU : undefined}

@@ -184,18 +184,18 @@
      * variable is never dropped for being unresolvable — which would put the
      * stage editor's section list back underneath the bar.
      *
-     * 108px is the header's own border box on every route at a desktop width,
+     * 91px is the header's own border box on every route at a desktop width,
      * so the fallback is the measurement rather than a guess short of it.
      */
-    --architect-nav-height: 6.75rem;
+    --architect-nav-height: 5.7rem;
 
     /*
      * How far down the page the bar inside that header reaches (the header
      * keeps space under it where the page shows through). `NavShell` measures
      * it and overwrites this before the first paint, as it does the height.
-     * 88px is the bar's foot at a desktop width.
+     * 71px is the bar's foot at a desktop width.
      */
-    --architect-nav-bar-reach: 5.5rem;
+    --architect-nav-bar-reach: 4.45rem;
 
     /*
      * How tall the header of the websites is above that bar, until
@@ -204,18 +204,6 @@
      */
     --architect-site-nav-height: 4.75rem;
     --architect-site-nav-shown: var(--architect-site-nav-height);
-
-    /*
-     * How tall the stage editor's title block is. `StageTitle` measures the
-     * real block and overwrites this before the first paint; the value here is
-     * what the route resolves to until it does, so the declaration that starts
-     * the section list level with the editor's first card is never dropped for
-     * being unresolvable.
-     *
-     * 184px is that block's own border box at a desktop width with a stage
-     * name on one line, so the fallback is a measurement rather than a guess.
-     */
-    --architect-stage-hero-height: 11.5rem;
 
     --protocol-builder-page-height: var(--architect-route-height, 100dvh);
   }

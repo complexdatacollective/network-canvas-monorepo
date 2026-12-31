@@ -24,12 +24,7 @@ describe('the Walkthrough button', () => {
     renderStageEditor({
       stageId: 'information-1',
       sections: <></>,
-      header: () => (
-        <StageTitle
-          walkthrough={<WalkthroughButton />}
-          heightVariable="--stage-title-height"
-        />
-      ),
+      header: () => <StageTitle walkthrough={<WalkthroughButton />} />,
     });
     return screen.findByRole('button', { name: 'Walkthrough' });
   };

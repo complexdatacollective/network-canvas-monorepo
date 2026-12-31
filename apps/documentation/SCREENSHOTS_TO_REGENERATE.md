@@ -69,19 +69,22 @@ dialog, and a **Summary** tab stage listing a text in every language.
 ## Architect start screen (December 2026)
 
 Architect's start screen was redesigned. The three images that show it were
-recaptured on 28 December 2026 in English, with headless Chromium and reduced
+recaptured on 31 December 2026 in English, with headless Chromium and reduced
 motion. They were taken from the development server, after the notice about
 installing Architect was dismissed and the **Development Protocol** button, which
 released versions do not have, was hidden:
 
 - `architect/home-screen.png`: the first page, with its three buttons and the
-  drawing of the compasses (window of 1540 by 866, scale 1). It was recaptured on
-  31 December 2026, from a production build without animations.
+  drawing of the compasses (window of 1540 by 866, scale 1).
 - `architect/library-tabs.png`: the **Open a protocol** page with four saved
   protocols (window of 1540 by 866, scale 1). The file keeps its old name
   because the translated pages use it too.
 - `cegrm-tutorial/template-library.jpg`: the **Choose a template** page with the
   CEGRM template open (window of 1440 by 987, scale 2).
+
+The other images of Architect that show the pages of an open protocol are still to
+be recaptured. They show the bar with Architect's icon and without the header above
+it, and the name of a stage above the sections only.
 
 The Spanish and French pages use the same files, and are outstanding: their text and
 descriptions still describe the old screen. They are updated in the next

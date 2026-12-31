@@ -67,15 +67,16 @@ import SiteNavigation from '@codaco/fresco-ui/navigation/SiteNavigation';
   **\`hostMenu\`** turns the embedded header's active entry into the button
   that opens the host's menu. \`@codaco/site-navigation-element\` exposes both
   for the community forum.
-- **\`product\`** is for an app that renders the header: the app's name
-  replaces the words beside the logo, which is no longer a link, the Software
+- **\`product\`** is for an app that renders the header: the app's icon
+  and name replace the logo and its words, and are a link only with
+  **\`renderProductLink\`**, the Software
   menu marks the app as the current one, and "Get started" is left out. The
   compact menu also closes when a control outside it is pressed or takes the
   focus, because the page of an app stays when a link is followed.
 - **\`menuBar\`** is the bar that a host has put the header in: the menus open
   below it, and the Software menu lines up with its end. **\`menusOpenOn\`** is
   \`click\` for an app, where a menu must not open as the pointer passes.
-  These three are for the \`header\` layout only.
+  These properties are for the \`header\` layout only.
 - **Layout and motion** can be adapted with \`className\`,
   \`containerClassName\`, \`style\`, and \`entranceVariants\`. A host whose page
   is lower than the window sets \`--site-navigation-page-height\`, so that the
@@ -269,7 +270,7 @@ export const InsideAnApp: Story = {
     docs: {
       description: {
         story:
-          'The header of an app, not of a website. `product` puts the name of the app beside the logo, marks the app in the Software menu and leaves out “Get started”.',
+          'The header of an app, not of a website. `product` shows the icon and the name of the app in place of the logo, marks the app in the Software menu and leaves out “Get started”.',
       },
     },
   },

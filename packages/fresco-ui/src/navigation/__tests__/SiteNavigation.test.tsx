@@ -557,6 +557,32 @@ describe('SiteNavigation inside a host', () => {
 describe('SiteNavigation inside an app', () => {
   const user = userEvent.setup();
 
+  it('has the icon and the name of the app as a link to its first page, if the app has one', () => {
+    const { rerender } = render(
+      <SiteNavigation
+        locale="en-US"
+        product="architect"
+        site="external"
+        renderProductLink={({ children, ...link }) => (
+          <a href="/first" {...link}>
+            {children}
+          </a>
+        )}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Architect' });
+    expect(link).toHaveAttribute('href', '/first');
+    expect(link.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('architect'),
+    );
+
+    rerender(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    expect(screen.queryByRole('link', { name: 'Architect' })).toBeNull();
+  });
+
   it('names the app, and neither links the logo out of it nor offers “Get started”', () => {
     render(
       <SiteNavigation locale="en-US" product="architect" site="external" />,

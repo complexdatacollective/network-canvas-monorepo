@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useRef } from 'react';
 
+import { usePageActive } from '@codaco/fresco-ui/pageActivity';
+
 import {
   drawStroke,
   onLanguageChange,
@@ -49,15 +51,18 @@ const at = (points: readonly Point[], part: number): Point =>
 /**
  * A colored pencil that draws small networks on the empty parts of the page, one
  * after another. A drawing stays for a while, and makes room for the next one.
+ * While the researcher works in another window, the pencil rests, and goes on
+ * from there afterwards.
  */
 const TravelingPencil = ({ picture, state }: TravelingPencilProps) => {
   const layer = useRef<HTMLCanvasElement>(null);
-  const latest = useRef(state);
+  const isActive = usePageActive();
+  const latest = useRef({ state, isActive });
   const update = useRef<() => void>(undefined);
   useEffect(() => {
-    latest.current = state;
+    latest.current = { state, isActive };
     update.current?.();
-  }, [state]);
+  }, [state, isActive]);
 
   useEffect(() => {
     const canvas = layer.current;
@@ -77,7 +82,7 @@ const TravelingPencil = ({ picture, state }: TravelingPencilProps) => {
     let places: (Place | number)[] = [];
     // The still drawings are the same on each visit.
     const random = seeded(
-      latest.current === 'moving' ? Math.floor(Math.random() * 1e6) : 4,
+      latest.current.state === 'moving' ? Math.floor(Math.random() * 1e6) : 4,
     );
     const nextStyle = createStyles(random);
 
@@ -245,16 +250,19 @@ const TravelingPencil = ({ picture, state }: TravelingPencilProps) => {
       cancelAnimationFrame(frame);
       clearTimeout(later);
       before = 0;
-      if (latest.current === 'moving') {
-        if (isNew || places.length === 0) begin();
-        frame = requestAnimationFrame(tick);
-      } else if (isNew || latest.current === 'still') complete();
+      const { state: now, isActive: isSeen } = latest.current;
+      if (now === 'moving') {
+        if (places.length === 0) begin();
+        // Without frames, the first of new drawings would not come.
+        else if (isNew) (isSeen ? begin : complete)();
+        if (isSeen) frame = requestAnimationFrame(tick);
+      } else if (isNew || now === 'still') complete();
       else if (places.every((place) => typeof place === 'number')) {
         completeLater();
       }
     };
     measure();
-    if (latest.current === 'paused') completeLater();
+    if (latest.current.state === 'paused') completeLater();
     else follow(true);
     update.current = () => follow(false);
 

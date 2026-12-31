@@ -16,8 +16,7 @@ import { useSkipLogicAddress } from './useSkipLogicAddress.ts';
  * It is the same navigation either way — one implementation, one set of
  * semantics, and nothing that only works at one size.
  *
- * The page that draws it decides which column it goes in, and where in that
- * column it starts.
+ * The page that draws it decides which column it goes in.
  */
 export default function StageSectionOutline({
   sections,
@@ -47,11 +46,6 @@ export default function StageSectionOutline({
       // It sticks to the bottom of the host's bar rather than to the top of
       // the page: the bar paints above this, so a list stuck at `top-0` loses
       // its first rows behind it (`hostBarsStyle`).
-      //
-      // Where the list STARTS is the page's: it pads the column so the first
-      // row clears the title above the section cards. The padding is on the
-      // column and not here, so this still comes to rest under the host's bar
-      // rather than that far below it.
       className="min-w-0 @min-[60rem]:sticky @min-[60rem]:top-(--protocol-builder-covered-top,0px)"
     >
       {/*

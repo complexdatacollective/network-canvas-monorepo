@@ -498,8 +498,9 @@ for (const [height, fits] of [
     await expect(block).toHaveCount(1);
     const video = block.locator('video');
 
-    // Selected first, then placed 40px under the bar at the top of the
-    // window, clear of it.
+    // Selected first, then placed under the bar at the top of the window,
+    // clear of it, and so low that its settings do not fit below it in the
+    // lower window.
     await block.click();
     await expect(block).toHaveAttribute('data-selected', 'true');
     const topBar = await architectPage.evaluate(() => {
@@ -509,7 +510,7 @@ for (const [height, fits] of [
       if (bar === undefined || bar === null) throw new Error('No top bar');
       return bar.getBoundingClientRect().bottom;
     });
-    await placeBlockAt(block, topBar + 40);
+    await placeBlockAt(block, topBar + 57);
     const before = await video.boundingBox();
     if (before === null) throw new Error('The video is not drawn');
 

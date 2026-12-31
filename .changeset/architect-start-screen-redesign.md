@@ -40,7 +40,10 @@ Architect has a new start screen.
   contains links to the community forum, the documentation, the project updates,
   the Protocol Gallery and the other Network Canvas software. Each link opens in
   a new tab. The header also has the menus that change the language and the color
-  theme of Architect.
+  theme of Architect. Click the Architect icon in the header to return to the
+  start screen. The icon is no longer in the bar with the name of the protocol.
+- When you edit a stage, the name of the stage is now in line with its sections,
+  and the picture of the stage type is above the list of the sections.
 - Screen readers can find the button for the actions of each protocol in the
   list.
 - The animated timeline, the **Looking for more?** card and the link to GitHub

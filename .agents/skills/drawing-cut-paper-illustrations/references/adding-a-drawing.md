@@ -176,9 +176,10 @@ The utility `paper-scene` in `cut-paper.css` gives an element the variables that
 template card has: the colours, `--art-height` and `--shadow-strength`. Its default
 colours are those of the compasses. Set other ones on the element itself, as the
 card "Start from scratch" does. Put the drawing in an element with `paper-art`
-inside it, and pass the outer element to `useCardParallax`. `Cover.tsx` is the
-example for a page and `Choice.tsx` the one for a large card. The third argument of
-the hook is the slide at `z` = 1: 56 pixels on the page, and 26 on a large card. Neither uses
+inside it. `Cover.tsx` is the example for a page and `Choice.tsx` the one for a
+large card. If the drawing should move with the cursor, as it does on a large card,
+pass the outer element to `useCardParallax`. The third argument of the hook is the
+slide at `z` = 1, which is 26 pixels on a large card. Neither example uses
 `templateDetails.ts` or `artworkFit.ts`, so check yourself that the drawing stays
 clear of the text in wide, low and portrait windows, and in Arabic.
 

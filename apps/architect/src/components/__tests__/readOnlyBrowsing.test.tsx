@@ -52,7 +52,6 @@ const WALKTHROUGH_BUTTON = /^walkthrough$/i;
 // it, and take a copy of it.
 const ALLOWED: readonly AllowedControl[] = [
   // Header and app menu.
-  { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },

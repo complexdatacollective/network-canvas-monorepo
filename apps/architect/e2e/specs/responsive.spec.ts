@@ -299,9 +299,8 @@ for (const where of ['the stages', 'a stage']) {
       );
     await expect.poll(shown).toBe('0px');
 
-    await page
-      .getByRole('button', { name: 'Return to start screen', exact: true })
-      .focus();
+    // The first control of the bar follows the last one of the header.
+    await bar.locator('a, button').filter({ visible: true }).first().focus();
     await page.keyboard.press('Shift+Tab');
     await expect(header.locator(':focus')).toBeInViewport({ ratio: 1 });
     await expect(header).toBeInViewport({ ratio: 1 });

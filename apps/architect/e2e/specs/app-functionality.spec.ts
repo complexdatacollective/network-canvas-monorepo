@@ -222,10 +222,11 @@ test('discards an invalid stage draft before returning to the start screen', asy
   await new StageEditor(architectPage).richText().fill('');
 
   // The stage editor replaces ProjectActions with StageEditorNav, so leaving
-  // the protocol from here uses Brand's app-header button rather than the
+  // the protocol from here uses Architect's name in the header rather than the
   // overview toolbar action.
   await architectPage
-    .getByRole('button', { name: 'Return to start screen', exact: true })
+    .getByRole('banner')
+    .getByRole('link', { name: 'Architect', exact: true })
     .click();
   const dialog = architectPage.getByRole('dialog', {
     name: 'Discard unsaved changes?',

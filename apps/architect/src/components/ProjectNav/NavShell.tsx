@@ -4,15 +4,13 @@ import { Menu, X } from 'lucide-react';
 import { LayoutGroup, motion, type Variants } from 'motion/react';
 import type React from 'react';
 import { useCallback, useId, useState } from 'react';
-import { useLocation } from 'wouter';
 
 import { IconButton } from '@codaco/fresco-ui/Button';
 import Modal from '@codaco/fresco-ui/Modal';
 import ModalPopup from '@codaco/fresco-ui/Modal/ModalPopup';
-import { springs, stagger } from '@codaco/fresco-ui/motion';
+import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
-import Brand from '~/components/Brand';
 import { useRunOnce } from '~/hooks/useRunOnce';
 import { cx } from '~/utils/cva';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
@@ -28,19 +26,6 @@ const containerVariants: Variants = {
     opacity: 0,
     y: '-40%',
   },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      ...springs.pop,
-      delayChildren: 0.5,
-      staggerChildren: stagger.loose,
-    },
-  },
-};
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: '-100%' },
   visible: {
     opacity: 1,
     y: 0,
@@ -71,7 +56,6 @@ const NavShell = ({ leading, items }: NavShellProps) => {
   const shouldReduceMotion = usePrefersReducedMotion();
   const isFirstMount = useRunOnce('nav-bar-entrance');
   const animate = !shouldReduceMotion && isFirstMount;
-  const [, setLocation] = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const closeMenuFromLinkEvent = useCallback(
@@ -99,11 +83,6 @@ const NavShell = ({ leading, items }: NavShellProps) => {
     reachOfBar,
   );
 
-  const handleReturnToStart = useCallback(
-    () => setLocation('/'),
-    [setLocation],
-  );
-
   return (
     <section
       ref={navHeight}
@@ -121,9 +100,6 @@ const NavShell = ({ leading, items }: NavShellProps) => {
         animate="visible"
       >
         <div className="flex min-w-0 flex-1 items-center justify-start gap-5">
-          <motion.div variants={itemVariants}>
-            <Brand onClick={handleReturnToStart} />
-          </motion.div>
           {leading}
         </div>
         {items && (

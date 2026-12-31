@@ -110,7 +110,6 @@ type ViewControl = {
 // disabled. The same allowlist as `readOnlyBrowsing.test.tsx`, which sweeps
 // every route in jsdom; this one sweeps them as a browser computes them.
 const VIEW_CONTROLS: readonly ViewControl[] = [
-  { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^return to stages$/i },
   // The Issues panel lists what is wrong, and leads to it.

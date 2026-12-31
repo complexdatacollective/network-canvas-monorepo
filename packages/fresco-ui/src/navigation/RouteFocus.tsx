@@ -16,6 +16,13 @@ import { holdsFocus } from '../utils/finalFocus';
  */
 const ROUTE_FOCUS_TARGET_SELECTOR = '[data-route-focus-target]';
 
+/**
+ * Put on a page that is animated out while the next one is already there. Not
+ * read off `inert`: such a page is `inert`, but so is everything behind an open
+ * modal, the page that arrives included.
+ */
+const LEAVING_SELECTOR = '[data-leaving]';
+
 /** Spread onto a route's `<h1>` to make it that route's landing point. */
 export const routeFocusTargetProps = {
   'tabIndex': -1,
@@ -30,20 +37,16 @@ export const isShown = (element: Element) =>
 /**
  * The landing point of the current route, for a caller that moves focus itself.
  *
- * The page that was left can still be shown, and is `inert` while it is
- * animated out. Everything behind an open modal is `inert` too, and then the
- * first landing point that is shown is the one.
+ * The page that was left can still be shown while it is animated out. It says so
+ * with `data-leaving`, and its landing point is never the answer, not even when
+ * there is no other yet.
  */
-export const findRouteFocusTarget = (ownerDocument: Document = document) => {
-  const shown = [
+export const findRouteFocusTarget = (ownerDocument: Document = document) =>
+  [
     ...ownerDocument.querySelectorAll<HTMLElement>(ROUTE_FOCUS_TARGET_SELECTOR),
-  ].filter(isShown);
-  return (
-    shown.find((target) => target.closest('[inert]') === null) ??
-    shown[0] ??
-    null
-  );
-};
+  ].find(
+    (target) => isShown(target) && target.closest(LEAVING_SELECTOR) === null,
+  ) ?? null;
 
 /**
  * Whether the route change left the document with nothing focused. Activating a
@@ -261,7 +264,7 @@ const RouteFocus = ({ location, ownerDocument }: RouteFocusProps) => {
     observer.observe(scope, {
       childList: true,
       subtree: true,
-      attributeFilter: ['class', 'hidden', 'style'],
+      attributeFilter: ['class', 'hidden', 'style', 'data-leaving'],
     });
     return () => observer.disconnect();
   }, [location, ownerDocument, navigationCount]);

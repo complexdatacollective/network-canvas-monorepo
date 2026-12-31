@@ -1,4 +1,4 @@
-import { type CSSProperties, type Ref, useEffect, useRef } from 'react';
+import { type Ref, useEffect, useRef } from 'react';
 
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 
@@ -69,14 +69,11 @@ const strokesOf = (level: Level, ctx: CanvasRenderingContext2D) => {
   return made;
 };
 
-type LevelStyle = CSSProperties & { '--z': number };
-
 /**
  * The picture of the start screen: a pair of compasses, as in Architect's own
  * icon, draws the circles of a sociogram around one person. It is a drawing in
  * pencil, which is drawn when the page arrives. Each level is on a canvas of its
- * own, and the levels lie far apart, so that the drawing has depth when the
- * cursor moves over the page.
+ * own, so that what lies in front covers what is behind it.
  */
 const Compasses = ({ ref }: { ref?: Ref<HTMLDivElement> }) => {
   const levels = useRef<(HTMLCanvasElement | null)[]>([]);
@@ -178,15 +175,13 @@ const Compasses = ({ ref }: { ref?: Ref<HTMLDivElement> }) => {
     };
   }, [isStill]);
 
-  return LEVELS.map(({ name, z, box }, index) => {
-    const style: LevelStyle = { '--z': z };
+  return LEVELS.map(({ name, box }, index) => {
     return (
       <div
         key={name}
         // The place of the picture on the page.
         ref={index === 0 ? ref : undefined}
-        className="paper-level paper-level-pieces"
-        style={style}
+        className="paper-level"
       >
         <canvas
           ref={(canvas) => {

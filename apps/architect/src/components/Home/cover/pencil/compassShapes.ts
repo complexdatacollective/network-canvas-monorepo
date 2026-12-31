@@ -12,8 +12,6 @@ export type Shape = { color: PencilColor } & (
 
 export type Level = {
   name: string;
-  /** How far the level slides with the cursor: 1 is the nearest level. */
-  z: number;
   /** The part of the space that the level is drawn in. */
   box: { x: number; y: number; width: number; height: number };
   /** The outlines on the level. Nothing behind them can be seen through them. */
@@ -38,13 +36,12 @@ const around = (r: number) => ({
 
 /** From the back to the front. */
 export const LEVELS: readonly Level[] = [
-  { name: 'outer', z: -0.5, box: around(RADII.outer), shapes: [] },
-  { name: 'middle', z: -0.26, box: around(RADII.middle), shapes: [] },
-  { name: 'inner', z: -0.04, box: around(RADII.inner), shapes: [] },
-  { name: 'ring', z: 0.2, box: around(181), shapes: [] },
+  { name: 'outer', box: around(RADII.outer), shapes: [] },
+  { name: 'middle', box: around(RADII.middle), shapes: [] },
+  { name: 'inner', box: around(RADII.inner), shapes: [] },
+  { name: 'ring', box: around(181), shapes: [] },
   {
     name: 'ties',
-    z: 0.24,
     box: { x: 264, y: 105, width: 301, height: 400 },
     shapes: [
       {
@@ -67,7 +64,6 @@ export const LEVELS: readonly Level[] = [
   },
   {
     name: 'people',
-    z: 0.36,
     box: { x: 240, y: 82, width: 355, height: 448 },
     shapes: [
       { color: 'graphite', circle: [513, 240, 29] },
@@ -79,7 +75,6 @@ export const LEVELS: readonly Level[] = [
   },
   {
     name: 'pencilLeg',
-    z: 0.62,
     box: { x: 201, y: 137, width: 124, height: 249 },
     shapes: [
       {
@@ -114,7 +109,6 @@ export const LEVELS: readonly Level[] = [
   },
   {
     name: 'needleLeg',
-    z: 0.72,
     box: { x: 246, y: 93, width: 147, height: 272 },
     shapes: [
       {

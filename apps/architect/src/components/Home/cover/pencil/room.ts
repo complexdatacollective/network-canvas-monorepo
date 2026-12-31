@@ -8,8 +8,8 @@ const TAKEN = 'header, h1, p, a, button, [role="toolbar"]';
 const HEADER_FOOT = 26;
 /** Pixels between a drawing and those, and between two drawings. */
 const CLEAR = 6;
-/** As far as the outermost circle of the compasses slides with the cursor. */
-const SLIDE = 28;
+/** Pixels between a drawing and the outermost circle of the compasses. */
+const AROUND_PICTURE = 16;
 /** Pixels between the places that are looked at. */
 const STEP = 10;
 
@@ -28,7 +28,7 @@ export const lookAt = (
 ): Taken => {
   const own = sheet.getBoundingClientRect();
   const isMirrored = getComputedStyle(sheet).direction === 'rtl';
-  // Its place in the layout, from which the cursor may have moved it.
+  // Its place in the layout, which it may not have reached yet.
   const across =
     picture &&
     picture.offsetLeft + (picture.offsetWidth * CENTER[0]) / SPACE.width;
@@ -47,7 +47,9 @@ export const lookAt = (
             y:
               picture.offsetTop +
               (picture.offsetHeight * CENTER[1]) / SPACE.height,
-            r: (picture.offsetWidth * RADII.outer) / SPACE.width + SLIDE,
+            r:
+              (picture.offsetWidth * RADII.outer) / SPACE.width +
+              AROUND_PICTURE,
           }
         : null,
   };

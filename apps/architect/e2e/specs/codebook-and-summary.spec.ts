@@ -529,7 +529,7 @@ test('lands keyboard focus on the destination heading of a Used In link', async 
   await expect(architectPage).toHaveURL(/\/protocol\/stage\//);
 
   // The heading, not `<body>`: before the fix the next Tab restarted at the
-  // header's "Return to start screen" logo instead of continuing into the
+  // logo in the header instead of continuing into the
   // editor.
   const focused = await architectPage.evaluate(() => {
     const active = document.activeElement;
@@ -546,31 +546,29 @@ test('lands keyboard focus on the destination heading of a Used In link', async 
   expect(focused.text).toBe(destination?.trim());
 
   // …and the next Tab continues INTO the editor rather than restarting at the
-  // app header: the first thing after the heading is the editor's own section
-  // outline, which is what a reader arriving here is offered first.
+  // app header: the first control after the heading is the stage's name, which
+  // is at the top of the page.
   await architectPage.keyboard.press('Tab');
   await expect(
-    architectPage
-      .getByRole('navigation', { name: 'Stage sections' })
-      .getByRole('button')
-      .first(),
+    architectPage.getByRole('textbox', { name: 'Stage name' }),
   ).toBeFocused();
 
-  // And the whole list comes before the editor, asserted as document order
-  // rather than by counting Tab presses — which would be a claim about how
-  // many controls the list happens to hold.
+  // Then the list of the sections, and then the sections, asserted as document
+  // order rather than by counting Tab presses — which would be a claim about
+  // how many controls the list happens to have.
   expect(
     await architectPage.evaluate(() => {
       const list = document.querySelector('nav[aria-label="Stage sections"]');
       const name = document.querySelector('[data-field-name="label"]');
-      if (list === null || name === null) return 'one of them is missing';
-      return (list.compareDocumentPosition(name) &
-        Node.DOCUMENT_POSITION_FOLLOWING) !==
-        0
-        ? 'list first'
-        : 'title first';
+      const form = document.querySelector('main form');
+      if (!list || !name || !form) return 'one of them is missing';
+      const isBefore = (first: Element, second: Element) =>
+        (first.compareDocumentPosition(second) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0;
+      return [isBefore(name, list), isBefore(list, form)];
     }),
-  ).toBe('list first');
+  ).toEqual([true, true]);
 });
 
 // #1392: a valid but very long variable name broke the delete confirmation.

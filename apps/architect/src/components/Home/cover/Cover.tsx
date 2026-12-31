@@ -1,6 +1,6 @@
 import { FilePlus, FolderOpen, Shapes } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -11,7 +11,6 @@ import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { cx } from '~/utils/cva';
 
 import type { ProtocolRowItem } from '../library/useProtocolRows';
-import { useCardParallax } from '../templates/useCardParallax';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import ChoiceTile from './ChoiceTile';
 import Compasses from './Compasses';
@@ -94,44 +93,12 @@ const Cover = ({
   onOpenSample,
 }: CoverProps) => {
   const intl = useAppIntl();
-  const scene = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const isStill = useShouldSkipAnimations();
-  const { style, onPointerMove, onPointerLeave } = useCardParallax(
-    scene,
-    scene,
-    56,
-  );
   const { group, slide, fade } = useStartScreenMotion();
 
-  // The drawing follows the cursor over the whole window, also where it is over
-  // the header or the toolbar, which lie in front of the page.
-  const follow = useRef({ onPointerMove, onPointerLeave });
-  useEffect(() => {
-    follow.current = { onPointerMove, onPointerLeave };
-  });
-  useEffect(() => {
-    const move = (event: PointerEvent) => {
-      // It is at rest behind an open dialog.
-      if (scene.current?.closest('[inert]')) follow.current.onPointerLeave();
-      else follow.current.onPointerMove(event);
-    };
-    const leave = () => follow.current.onPointerLeave();
-    window.addEventListener('pointermove', move);
-    document.documentElement.addEventListener('pointerleave', leave);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      document.documentElement.removeEventListener('pointerleave', leave);
-    };
-  }, []);
-
   return (
-    <motion.div
-      ref={scene}
-      style={style}
-      variants={group()}
-      className="paper-scene absolute inset-0"
-    >
+    <motion.div variants={group()} className="paper-scene absolute inset-0">
       <motion.div
         aria-hidden
         // It arrives line by line.

@@ -185,7 +185,6 @@ describe('a token that Architect sets for the page', () => {
     '--architect-nav-height',
     '--architect-site-nav-height',
     '--architect-site-nav-shown',
-    '--architect-stage-hero-height',
     '--paper-ease',
     '--protocol-builder-page-height',
   ]);

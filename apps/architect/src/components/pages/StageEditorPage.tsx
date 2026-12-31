@@ -6,6 +6,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector, useStore } from 'react-redux';
 import { useLocation, useParams } from 'wouter';
 
@@ -116,9 +117,10 @@ const StageEditorRoute = () => {
   const [, setLocation] = useLocation();
   const { openDialog } = useDialog();
   const reduxStore = useStore<RootState>();
-  // State rather than a ref, because the chrome that portals into this column
-  // has to re-render when the element arrives: a ref's mutation tells React
-  // nothing, and the list would wait for some other reason to render.
+  // State rather than refs, because what portals into these has to re-render
+  // when the element arrives: a ref's mutation tells React nothing, and the
+  // list would wait for some other reason to render.
+  const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
 
   // The create flow carries its interface and its place in the interview on the
@@ -310,7 +312,10 @@ const StageEditorRoute = () => {
     [cancel, outlineHost],
   );
 
-  const renderHeader = useCallback(() => <StageEditorHeader />, []);
+  const renderHeader = useCallback(
+    () => titleHost && createPortal(<StageEditorHeader />, titleHost),
+    [titleHost],
+  );
 
   const handleSaved = useCallback(() => {
     setLocation('/protocol');
@@ -352,8 +357,8 @@ const StageEditorRoute = () => {
          * arrival, this stage included: nothing the editor draws claims it.
          *
          * Above everything else the route draws, so the reading order starts
-         * here: this heading, the section list beside the editor, then the
-         * editor — whose first thing is the stage's title.
+         * here: this heading, the stage's title, the section list, then the
+         * editor.
          */}
         <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
           {stageName}
@@ -377,6 +382,12 @@ const StageEditorRoute = () => {
           instead — which is nothing, and the two columns would never arrive.
         */}
           <div className="@container mx-auto w-full max-w-6xl">
+            {/*
+              The stage's title, as wide as both columns below it. The editor
+              portals it here from its header slot, as it does the list. The
+              margin is the gap that the editor has between its own parts.
+            */}
+            <div ref={setTitleHost} className="mb-6" />
             <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
               {/*
               Where the section list goes. The editor publishes its sections on
@@ -387,23 +398,7 @@ const StageEditorRoute = () => {
               No gutter of its own: the route's is already outside both
               columns, and this column is the one that takes it as given.
             */}
-              <div
-                ref={setOutlineHost}
-                style={OUTLINE_BARS}
-                // Started below the editor's TITLE rather than at the top of the
-                // column, where the list sat alone above everything — clear of
-                // the cards it is an index of. `stageHeroHeight.ts` has the rest
-                // of the account, the title's measured height included; the
-                // `1.5rem` is the `gap-6` the package's shell lays its own slots
-                // out with, and is the only thing about that shell stated here.
-                //
-                // Padding on this column rather than on the list, so the list's
-                // own `sticky` still comes to rest under the navigation bar
-                // instead of that far below it. Only above the two-column
-                // breakpoint: below it this is a strip of chips ABOVE the
-                // editor, with no title beside it to sit under.
-                className="@min-[60rem]:pt-[calc(var(--architect-stage-hero-height)+1.5rem)]"
-              />
+              <div ref={setOutlineHost} style={OUTLINE_BARS} />
               {/*
               The editor column gives the route's gutter back, because the
               package pads this column itself — the editor is a whole page in

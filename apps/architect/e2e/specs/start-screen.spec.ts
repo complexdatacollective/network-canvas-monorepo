@@ -145,16 +145,23 @@ test('the header has a way past it, and the menus of the websites in new tabs', 
   await expect(
     page.getByRole('link', { name: 'Interviewer', exact: true }),
   ).toHaveAttribute('target', '_blank');
-  // Architect is there too, but it does not open another Architect.
-  await expect(
-    page.getByRole('link', { name: 'Architect', exact: true }),
-  ).toHaveCount(0);
+  // Architect is there too, but it does not open another Architect: its only
+  // link is the logo, which leads to the first page.
+  const logo = page.getByRole('link', { name: 'Architect', exact: true });
+  await expect(logo).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(software).toHaveAttribute('aria-expanded', 'false');
   await header.getByRole('button', { name: 'Resources' }).click();
   await expect(
     page.getByRole('link', { name: 'Documentation', exact: true }),
   ).toHaveAttribute('target', '_blank');
+  await page.keyboard.press('Escape');
+
+  await logo.click();
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goBack();
+  await expect(title(page, 'How do you want to start?')).toBeVisible();
 });
 
 for (const notice of ['with', 'without'] as const) {
@@ -494,11 +501,8 @@ const boxOf = async (locator: Locator) => {
   return box;
 };
 
-/**
- * The most that the compasses slide with the cursor: the 56 pixels of `Cover`
- * for the nearest level, times the 0.72 of the leg with the needle.
- */
-const MOST_SLIDE = 56 * 0.72;
+/** Pixels between the compasses and the words beside them. */
+const CLEAR_OF_WORDS = 24;
 
 for (const locale of ['en', 'ar']) {
   test.describe(`the first page in the language ${locale}`, () => {
@@ -584,8 +588,8 @@ for (const locale of ['en', 'ar']) {
             ),
           ).toEqual([]);
 
-          // The compasses stay clear of the words, also when the cursor moves
-          // them. They are the last two of the eight levels of the drawing, each
+          // The compasses stay clear of the words, They
+          // are the last two of the eight levels of the drawing, each
           // of which is on a canvas of its own.
           const levels = current.locator('.paper-level > canvas');
           await expect(levels).toHaveCount(8);
@@ -616,7 +620,7 @@ for (const locale of ['en', 'ar']) {
                 ),
               ),
             );
-            expect(nearest, part.toString()).toBeGreaterThan(MOST_SLIDE);
+            expect(nearest, part.toString()).toBeGreaterThan(CLEAR_OF_WORDS);
           }
         });
     }
@@ -1261,7 +1265,9 @@ test('the content of every page is as wide as the header', async ({
   expect(bar.x).toBeCloseTo(160, 0);
   const end = bar.x + bar.width;
   // The header has no edges of its own: the logo and the version are at them.
-  const logo = await boxOf(start.header.locator('[data-brand-mark]'));
+  const logo = await boxOf(
+    start.header.getByRole('link', { name: 'Architect', exact: true }),
+  );
   expect(logo.x).toBeCloseTo(bar.x, 0);
   const links = await boxOf(start.header.getByRole('navigation'));
   expect(links.x + links.width).toBeCloseTo(end, 0);

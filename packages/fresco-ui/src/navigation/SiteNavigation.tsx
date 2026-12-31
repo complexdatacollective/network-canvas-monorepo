@@ -149,9 +149,9 @@ type HeaderLayoutProps = MenuPlacement & {
   layout?: 'header';
   /**
    * The software that this header belongs to, when an app and not a website
-   * renders it. The app's name takes the place of the words "Network Canvas"
-   * beside the logo, at every width, and the logo is no longer a link that
-   * leaves the app. The app is marked as the current one in the Software menu
+   * renders it. The app's own icon and name take the place of the logo and the
+   * words "Network Canvas", at every width, and are no longer a link that
+   * leaves the app (see `renderProductLink`). The app is marked as the current one in the Software menu
    * and left out of the compact menu, and "Get started" is left out. The skip
    * link moves the focus without adding an entry to the browser's history,
    * which belongs to the app. The page of an app stays when a link is
@@ -159,6 +159,14 @@ type HeaderLayoutProps = MenuPlacement & {
    * closes when the work goes on outside it.
    */
   product?: SiteNavigationSoftwareId;
+  /**
+   * Makes the icon and the name of `product` a link to the first page of the
+   * app. Without it, they are not a link.
+   */
+  renderProductLink?: (props: {
+    children: ReactNode;
+    className: string;
+  }) => ReactElement;
 };
 
 /** A host's own bar or menu names the host, and has room for the menus. */
@@ -343,12 +351,21 @@ function NavigationBrand({ showName }: { showName?: boolean }) {
   );
 }
 
-/** The name of the software that the header belongs to, beside the logo. */
-function ProductName({ name }: { name: string }) {
+/** The icon and the name of the software that the header belongs to. */
+function ProductBrand({
+  product,
+  name,
+}: {
+  product: SiteNavigationSoftwareId;
+  name: string;
+}) {
   return (
-    <span className="font-heading text-text ms-3 border-s border-current/30 ps-3 text-xl leading-none font-black whitespace-nowrap">
-      {name}
-    </span>
+    <>
+      <img src={softwareIcons[product]} alt="" className="size-13" />
+      <span className="font-heading text-text text-xl leading-none font-black whitespace-nowrap">
+        {name}
+      </span>
+    </>
   );
 }
 
@@ -952,6 +969,7 @@ export default function SiteNavigation({
   mobileAccessory,
   onFitChange,
   product,
+  renderProductLink = (props) => <span {...props} />,
   renderLink = defaultRenderLink,
   renderUtility,
   site,
@@ -1292,20 +1310,24 @@ export default function SiteNavigation({
           containerClassName,
         )}
       >
-        {product ? (
-          <span className="flex shrink-0 items-center">
-            <NavigationBrand showName={false} />
-            <ProductName name={labels.softwareLinks[product].name} />
-          </span>
-        ) : (
-          renderLink({
-            'href': networkCanvasRootHref,
-            'children': <NavigationBrand />,
-            'className': 'focusable shrink-0 rounded-sm',
-            'aria-label': labels.home,
-            'aria-current': activeItemId === 'home' ? 'page' : undefined,
-          })
-        )}
+        {product
+          ? renderProductLink({
+              className:
+                'focusable flex shrink-0 items-center gap-3 rounded-sm',
+              children: (
+                <ProductBrand
+                  product={product}
+                  name={labels.softwareLinks[product].name}
+                />
+              ),
+            })
+          : renderLink({
+              'href': networkCanvasRootHref,
+              'children': <NavigationBrand />,
+              'className': 'focusable shrink-0 rounded-sm',
+              'aria-label': labels.home,
+              'aria-current': activeItemId === 'home' ? 'page' : undefined,
+            })}
 
         <NavigationMenu.Root
           aria-label={labels.navigationLabel}

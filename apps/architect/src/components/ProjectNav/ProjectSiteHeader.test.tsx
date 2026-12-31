@@ -53,15 +53,20 @@ describe('the header above the bar of a protocol', () => {
     expect(shown()).toBe('');
   });
 
-  it('has the links of the websites, which open in a new tab', () => {
+  it('has Architect’s own logo, which leads to the start screen, and the links of the websites, which open in a new tab', () => {
     render(
       <ArchitectI18nProvider>
         <ProjectSiteHeader />
       </ArchitectI18nProvider>,
     );
+    const logo = screen.getByRole('link', { name: 'Architect' });
+    expect(logo).toHaveAttribute('href', '/');
+    expect(logo).not.toHaveAttribute('target');
     const links = screen
       .getAllByRole('link')
-      .filter((link) => !link.getAttribute('href')?.startsWith('#'));
+      .filter(
+        (link) => link !== logo && !link.getAttribute('href')?.startsWith('#'),
+      );
     expect(links.length).toBeGreaterThan(3);
     for (const link of links) expect(link).toHaveAttribute('target', '_blank');
   });
