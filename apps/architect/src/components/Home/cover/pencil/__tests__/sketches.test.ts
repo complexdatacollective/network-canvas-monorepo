@@ -78,6 +78,19 @@ describe('the look of the drawings', () => {
   });
 });
 
+describe('the line around a whole group', () => {
+  it('is there only now and then, and never around two people', () => {
+    const next = createStyles(seeded(5));
+    const styles = Array.from({ length: 400 }, next);
+    const looped = styles.filter(({ hasLoop }) => hasLoop);
+    expect(looped.length).toBeGreaterThan(40);
+    expect(looped.length).toBeLessThan(120);
+    expect(looped.every(({ arrangement }) => arrangement !== 'pair')).toBe(
+      true,
+    );
+  });
+});
+
 const overlap = (a: Box, b: Box) =>
   a.x < b.x + b.width &&
   b.x < a.x + a.width &&

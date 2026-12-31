@@ -134,7 +134,6 @@ export const createStyles = (random: Random): (() => Style) => {
     ['tie', 'tie'],
   ]);
   const speed = fromBag([55, 75, 100]);
-  const hasLoop = fromBag([true, false, false, false]);
   return () => {
     const name = arrangement(random);
     return {
@@ -147,7 +146,7 @@ export const createStyles = (random: Random): (() => Style) => {
       width: width(random),
       colors: colors(random),
       // A line around two people looks like one more tie.
-      hasLoop: hasLoop(random) && name !== 'pair',
+      hasLoop: random() < 0.2 && name !== 'pair',
       speed: speed(random),
     };
   };

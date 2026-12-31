@@ -75,7 +75,8 @@ installing Architect was dismissed and the **Development Protocol** button, whic
 released versions do not have, was hidden:
 
 - `architect/home-screen.png`: the first page, with its three buttons and the
-  drawing of the compasses (window of 1540 by 866, scale 1).
+  drawing of the compasses (window of 1540 by 866, scale 1). It was recaptured on
+  31 December 2026, from a production build without animations.
 - `architect/library-tabs.png`: the **Open a protocol** page with four saved
   protocols (window of 1540 by 866, scale 1). The file keeps its old name
   because the translated pages use it too.
