@@ -65,7 +65,7 @@ async function recordActivity(activities: NewActivity[]) {
     // feed managed to record it is a separate question, and a database that
     // is refusing writes is precisely when the reports matter.
     if (!stored) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the failed write is turned into a value above, so nothing else reports it
       console.log('Failed to write activity feed entries');
     }
 

@@ -94,7 +94,7 @@ async function readDataFiles(document: VersionedProtocol, assets: Asset[]) {
           const data = new Blob([await readStoredFile(key)]);
           return [{ id: assetId, name, data }];
         } catch (error) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the file is left out, so the cause is logged
           console.error('Could not read a data file of a protocol:', error);
           return [];
         }

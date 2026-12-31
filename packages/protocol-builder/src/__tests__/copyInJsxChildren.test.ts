@@ -141,12 +141,8 @@ const isSentence = (text: string): boolean => {
 };
 
 /**
- * Runs that look like a sentence and are not copy.
- *
- * An entry is a claim somebody has to defend, and it names the exact text, so
- * it cannot silently widen to cover a sentence written next to it. These are
- * read only by a screen reader, and such text stays in English, marked
- * `lang="en"`, in every language of the editor.
+ * Sentences that only a screen reader reads: they stay in English, marked
+ * `lang="en"`. Each names its exact text, so no sentence beside it is covered.
  */
 const NOT_COPY: readonly string[] = [
   'Checking whether this fix can be made for you…',

@@ -1,10 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "node"],
-  // ESLint-compatible plugins, run inside the same oxlint invocation. NOTE
-  // that a nested `.oxlintrc.json` REPLACES this list rather than extending
-  // it, so a package with its own config must repeat any plugin it needs.
-  "jsPlugins": ["eslint-plugin-formatjs"],
+  // ESLint-compatible plugins, run inside the same oxlint invocation. A
+  // nested `.oxlintrc.json` that extends this file still runs them, and its
+  // own `jsPlugins` list adds to them.
+  "jsPlugins": [
+    "eslint-plugin-formatjs",
+    "./tooling/oxlint/plugins/codaco.mjs"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -108,6 +111,18 @@
     "promise/always-return": "error",
     "promise/no-promise-in-callback": "error",
 
+    // Existing violations are recorded in `tooling/oxlint/baseline` and pass;
+    // a file may not gain more. See "Code Standards" in CLAUDE.md.
+    "codaco/no-hookless-use-function": "error",
+    "codaco/no-low-value-comments": "error",
+    "codaco/no-own-module-mocks": "error",
+    "codaco/no-polling-loop-in-tests": "error",
+    "codaco/no-real-time-wait-in-tests": "error",
+    "codaco/no-unbounded-retry": "error",
+    "codaco/no-unreasoned-state-sync": "error",
+    "codaco/require-error-cause": "error",
+    "codaco/require-suppression-reason": "error",
+
     // Reduced motion is decided once, by AnimationProvider (fresco-ui), which
     // follows the operating system unless a host overrides it. Motion's own
     // hook bypasses that decision. `scripts/buildtime/check-reduced-motion.mjs`
@@ -133,6 +148,13 @@
     ]
   },
   "overrides": [
+    {
+      // On only where the React Compiler memoizes the code, here and in the
+      // configs of the other compiled workspaces. Elsewhere (networkcanvas.com,
+      // documentation, background-creator, sketch, app-i18n) memos are needed.
+      "files": ["apps/redcap-module/**"],
+      "rules": { "codaco/no-manual-memo": "error" }
+    },
     {
       // An app's validated `env` module, and code that no user runs.
       "files": [
@@ -254,6 +276,8 @@
     }
   ],
   "ignorePatterns": [
+    // Symlinks to `.agents/skills`, which is linted.
+    ".claude/skills/**",
     "**/node_modules/**",
     "**/dist/**",
     "**/build/**",

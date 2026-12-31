@@ -31,6 +31,11 @@ import type { ItemHandlers } from './itemHandlers.ts';
 import type { MapNode } from './layout.ts';
 import { addKey, itemButton, keyOfItem } from './mapElements.ts';
 import { allItems } from './mapItems.ts';
+import {
+  createMapKeyHandler,
+  type MapKeyActions,
+  useMoveKeys,
+} from './mapKeys.ts';
 import MapLines from './MapLines.tsx';
 import MapMenu, { type MenuTarget } from './MapMenu.tsx';
 import { mapPaths } from './mapPaths.ts';
@@ -42,7 +47,6 @@ import { insertSpots } from './spots.ts';
 import StageCard from './StageCard.tsx';
 import StageGroup from './StageGroup.tsx';
 import { useMapDrag } from './useMapDrag.ts';
-import { type MapKeyActions, useMapKeys, useMoveKeys } from './useMapKeys.ts';
 import type { MapModel } from './useMapModel.ts';
 import type { MapViewport } from './view.ts';
 
@@ -300,7 +304,7 @@ export default function MapContents({
     if (guarded !== null) actions.openSkipLogic(guarded);
     else if (isStage(key)) actions.open(key);
   };
-  const onMapKey = useMapKeys({
+  const onMapKey = createMapKeyHandler({
     points,
     paths,
     ends: {

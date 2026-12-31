@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-restricted-imports
+// eslint-disable-next-line no-restricted-imports -- the typed wrappers that this rule recommends are defined here
 import { cacheTag, revalidateTag, updateTag } from 'next/cache';
 
 export const CacheTags = [

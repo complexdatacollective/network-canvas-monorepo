@@ -16,6 +16,7 @@
     }
   },
   "rules": {
+    "codaco/no-manual-memo": "error",
     "tailwindcss/no-unknown-classes": "error",
     "tailwindcss/no-duplicate-classes": "error",
     // `focusable` sets its transition only under :focus-visible, a more

@@ -1,0 +1,14 @@
+{
+  "no-low-value-comments": {
+    "tooling/tailwind/shared/plugins/elevation/elevation.ts": 2,
+    "tooling/tailwind/shared/plugins/elevation/jwc.ts": 1,
+    "tooling/tailwind/shared/plugins/elevation/shadows.ts": 1,
+    "tooling/tailwind/shared/plugins/inset-surface/inset-surface.ts": 2,
+    "tooling/tailwind/shared/plugins/scopedColor.ts": 2,
+    "tooling/tailwind/shared/theme-colors.ts": 9,
+    "tooling/tailwind/shared/type-scale.ts": 1,
+    "tooling/tailwind/tests/fonts.test.ts": 1,
+    "tooling/tailwind/tests/recorded-ratios.ts": 4,
+    "tooling/tailwind/tests/theme-contrast.test.ts": 5
+  }
+}

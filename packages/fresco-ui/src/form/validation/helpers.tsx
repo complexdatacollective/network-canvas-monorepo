@@ -245,7 +245,7 @@ export function makeValidationFunction(
               });
             }
           } catch (error) {
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- the field shows only a general message, so the cause is logged
             console.error('Error while validating:', error);
             ctx.addIssue({
               code: 'custom',
@@ -277,7 +277,7 @@ export function makeValidationFunction(
               });
             }
           } catch (error) {
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- the field shows only a general message, so the cause is logged
             console.log('custom validation error', error);
             ctx.addIssue({
               code: 'custom',

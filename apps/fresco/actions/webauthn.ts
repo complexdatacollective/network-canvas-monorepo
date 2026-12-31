@@ -263,7 +263,7 @@ export async function verifyRegistration(data: {
   } catch (e) {
     const userVerificationFailed = isUserVerificationFailure(e);
     if (!userVerificationFailed) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the caller gets only a general message, so the cause is logged
       console.error('[WebAuthn] Registration verification error:', e);
     }
     return {
@@ -828,7 +828,7 @@ export async function switchToPasskeyMode(data: {
   } catch (e) {
     const userVerificationFailed = isUserVerificationFailure(e);
     if (!userVerificationFailed) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the caller gets only a general message, so the cause is logged
       console.error('[WebAuthn] Registration verification error:', e);
     }
     return {

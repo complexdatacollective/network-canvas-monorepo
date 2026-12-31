@@ -1,0 +1,13 @@
+{
+  "no-low-value-comments": {
+    "workers/protocol-review/scripts/check-deployment.mjs": 1,
+    "workers/protocol-review/src/anthropic-model.ts": 1,
+    "workers/protocol-review/src/constants.ts": 4,
+    "workers/protocol-review/src/contract.ts": 2,
+    "workers/protocol-review/src/deployment-check.ts": 1,
+    "workers/protocol-review/src/model.ts": 1,
+    "workers/protocol-review/src/openai-model.ts": 2,
+    "workers/protocol-review/src/pricing.ts": 1,
+    "workers/protocol-review/src/review.ts": 1
+  }
+}

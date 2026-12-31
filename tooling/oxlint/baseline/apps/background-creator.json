@@ -1,0 +1,50 @@
+{
+  "no-low-value-comments": {
+    "apps/background-creator/src/canvas/EditorCanvas.tsx": 6,
+    "apps/background-creator/src/canvas/InlineTextEditor.tsx": 1,
+    "apps/background-creator/src/canvas/canvasGeometry.ts": 5,
+    "apps/background-creator/src/canvas/overlay/KeyboardTargets.tsx": 1,
+    "apps/background-creator/src/canvas/overlay/OverlaySvg.tsx": 3,
+    "apps/background-creator/src/canvas/overlay/SelectionProperties.tsx": 6,
+    "apps/background-creator/src/canvas/overlay/ZonePills.tsx": 1,
+    "apps/background-creator/src/canvas/overlay/useItemControls.ts": 1,
+    "apps/background-creator/src/canvas/overlayTargets.ts": 1,
+    "apps/background-creator/src/canvas/pointerGesture.ts": 2,
+    "apps/background-creator/src/canvas/previewImageLoader.ts": 2,
+    "apps/background-creator/src/keyboard/editorShortcuts.ts": 2,
+    "apps/background-creator/src/main.tsx": 1,
+    "apps/background-creator/src/model/paint.ts": 1,
+    "apps/background-creator/src/model/schema.ts": 2,
+    "apps/background-creator/src/model/templates.ts": 2,
+    "apps/background-creator/src/scripts/commentText.ts": 1,
+    "apps/background-creator/src/scripts/fixtures.ts": 1,
+    "apps/background-creator/src/scripts/python.ts": 1,
+    "apps/background-creator/src/scripts/r.ts": 1,
+    "apps/background-creator/src/state/documentGeometry.ts": 5,
+    "apps/background-creator/src/state/editorStore.ts": 2,
+    "apps/background-creator/src/state/snapping.ts": 6,
+    "apps/background-creator/src/state/textMeasure.ts": 1,
+    "apps/background-creator/src/svg/__tests__/roundtrip.test.ts": 2,
+    "apps/background-creator/src/svg/parse.ts": 1,
+    "apps/background-creator/src/svg/serialize.ts": 7,
+    "apps/background-creator/src/toolbar/ColorControl.tsx": 2,
+    "apps/background-creator/src/toolbar/NumberField.tsx": 1,
+    "apps/background-creator/src/toolbar/PropertiesPanel.tsx": 1,
+    "apps/background-creator/src/toolbar/palette.ts": 1,
+    "apps/background-creator/src/toolbar/textEditDialog.tsx": 1
+  },
+  "no-own-module-mocks": {
+    "apps/background-creator/src/toolbar/__tests__/FileDropzone.test.tsx": 2,
+    "apps/background-creator/src/toolbar/__tests__/fileActions.test.tsx": 1
+  },
+  "no-real-time-wait-in-tests": {
+    "apps/background-creator/src/toolbar/__tests__/FileDropzone.test.tsx": 1
+  },
+  "no-unreasoned-state-sync": {
+    "apps/background-creator/src/App.tsx": 1,
+    "apps/background-creator/src/canvas/EditorCanvas.tsx": 5,
+    "apps/background-creator/src/canvas/InlineTextEditor.tsx": 1,
+    "apps/background-creator/src/canvas/overlay/SelectionProperties.tsx": 1,
+    "apps/background-creator/src/toolbar/NumberField.tsx": 1
+  }
+}

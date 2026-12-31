@@ -117,7 +117,7 @@ export function CurrentStepProvider({
   // know to provide both `currentStep` and `onStepChange` together (or neither).
   useEffect(() => {
     if (controlledStep !== undefined && !onStepChange) {
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- tells the developer of the host app about the mistake
       console.warn(
         '[interview] currentStep was provided without onStepChange. ' +
           'This puts the package into a read-only state — internal navigation will not work.',

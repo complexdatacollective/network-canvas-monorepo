@@ -1,0 +1,31 @@
+{
+  "no-low-value-comments": {
+    "packages/network-exporters/scripts/stamp-translations.mjs": 1,
+    "packages/network-exporters/src/formatters/__tests__/namesFixture.ts": 1,
+    "packages/network-exporters/src/formatters/csv/columns.ts": 2,
+    "packages/network-exporters/src/formatters/graphml/attrNames.ts": 1,
+    "packages/network-exporters/src/formatters/graphml/createGraphML.ts": 2,
+    "packages/network-exporters/src/formatters/graphml/helpers.ts": 1,
+    "packages/network-exporters/src/formatters/graphml/keyIds.ts": 1,
+    "packages/network-exporters/src/formatters/graphml/nodeLabel.ts": 1,
+    "packages/network-exporters/src/formatters/graphml/schema8NodeLabel.ts": 2,
+    "packages/network-exporters/src/formatters/graphml/xmlScrub.ts": 1,
+    "packages/network-exporters/src/input.ts": 1,
+    "packages/network-exporters/src/locales/__tests__/catalogs.test.ts": 1,
+    "packages/network-exporters/src/output.ts": 1,
+    "packages/network-exporters/src/session/addDynamicAttributeValues.ts": 1,
+    "packages/network-exporters/src/session/generateOutputFiles.ts": 1,
+    "packages/network-exporters/src/session/partitionByType.ts": 1,
+    "packages/network-exporters/src/session/resequenceIds.ts": 1,
+    "packages/network-exporters/src/utils/columnCodebook.ts": 1,
+    "packages/network-exporters/src/utils/exportedInterviewDate.ts": 1,
+    "packages/network-exporters/src/utils/fileNames.ts": 2,
+    "packages/network-exporters/src/utils/general.ts": 2
+  },
+  "no-own-module-mocks": {
+    "packages/network-exporters/src/__tests__/pipeline.test.ts": 1
+  },
+  "no-real-time-wait-in-tests": {
+    "packages/network-exporters/src/layers/__tests__/ZipOutput.test.ts": 4
+  }
+}

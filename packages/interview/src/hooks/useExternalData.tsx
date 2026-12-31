@@ -83,7 +83,7 @@ const useExternalData = (
             } catch (e) {
               const readError = ensureError(e);
               captureException(readError, { feature: 'external-data' });
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- a host can turn analytics off, and then nothing else records the cause
               console.error(readError);
               throw readError;
             }

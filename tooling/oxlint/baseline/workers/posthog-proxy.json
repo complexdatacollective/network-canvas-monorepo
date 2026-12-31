@@ -1,0 +1,5 @@
+{
+  "no-low-value-comments": {
+    "workers/posthog-proxy/src/index.ts": 1
+  }
+}

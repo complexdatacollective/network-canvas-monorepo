@@ -77,7 +77,7 @@ export async function reencryptAllRecords(
       await reencryptRow();
     } catch (error) {
       failed += 1;
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the record is skipped and only counted, so the cause is logged
       console.error('Re-encrypting a record failed; skipping it', error);
     }
     done += 1;

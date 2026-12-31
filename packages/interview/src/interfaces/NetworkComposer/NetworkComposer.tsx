@@ -58,12 +58,12 @@ import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
 import ComposerCanvas, { type NodeTapModifiers } from './ComposerCanvas';
+import { createComposerActions } from './createComposerActions';
 import { nextGridPosition } from './gridPlacement';
 import type { ActiveGroup, GroupVariable } from './GroupPicker';
 import Inspector from './Inspector';
 import type { NodeEntryTool } from './NodeEntryAddTool';
 import ToolPalette, { type ComposerToolWords } from './ToolPalette';
-import { useComposerActions } from './useComposerActions';
 import { useComposerStore, createComposerStore } from './useComposerStore';
 import { createUndoStore } from './useUndoStore';
 
@@ -242,7 +242,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const [composerStore] = useState(() => createComposerStore());
   const [undoStore] = useState(() => createUndoStore());
 
-  const actions = useComposerActions({
+  const actions = createComposerActions({
     nodeTypes,
     layoutId: stage.layout,
     automaticLayoutDefault,

@@ -1,0 +1,8 @@
+{
+  "no-real-time-wait-in-tests": {
+    "packages/effect-query/src/__tests__/adapter.test.tsx": 2
+  },
+  "no-unreasoned-state-sync": {
+    "packages/effect-query/src/adapter.ts": 1
+  }
+}

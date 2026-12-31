@@ -16,7 +16,7 @@ export async function findUnreadableFiles(
           Effect.as([]),
           Effect.catch((error) =>
             Effect.sync(() => {
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- the caller gets only the key of the file, so the cause is logged
               console.error('Could not find a resource file:', error);
               return [key];
             }),

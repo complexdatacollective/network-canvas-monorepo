@@ -1,0 +1,46 @@
+{
+  "no-low-value-comments": {
+    "apps/sketch/netlify/functions/generate-background.mts": 1,
+    "apps/sketch/scripts/bundle-functions.mjs": 1,
+    "apps/sketch/src/components/HeroArt.tsx": 1,
+    "apps/sketch/src/handoff/openInArchitect.ts": 1,
+    "apps/sketch/src/hooks/useJobRun.ts": 2,
+    "apps/sketch/src/server/design/__tests__/fuzz.test.ts": 1,
+    "apps/sketch/src/server/design/__tests__/json-schema.test.ts": 1,
+    "apps/sketch/src/server/design/analyse.ts": 8,
+    "apps/sketch/src/server/design/build.ts": 1,
+    "apps/sketch/src/server/design/burden.ts": 1,
+    "apps/sketch/src/server/design/compile.ts": 8,
+    "apps/sketch/src/server/design/critique.ts": 3,
+    "apps/sketch/src/server/design/intros.ts": 1,
+    "apps/sketch/src/server/design/json-schema.ts": 1,
+    "apps/sketch/src/server/design/objectIds.ts": 3,
+    "apps/sketch/src/server/design/schema.ts": 8,
+    "apps/sketch/src/server/design/world-countries.ts": 1,
+    "apps/sketch/src/server/handlers.ts": 5,
+    "apps/sketch/src/server/jobs.ts": 6,
+    "apps/sketch/src/server/models.ts": 1,
+    "apps/sketch/src/server/pipeline.ts": 7,
+    "apps/sketch/src/server/prompts/critic.ts": 1,
+    "apps/sketch/src/server/prompts/decision-guide.ts": 1,
+    "apps/sketch/src/server/prompts/design.ts": 1,
+    "apps/sketch/src/server/providers/anthropic.ts": 1
+  },
+  "no-own-module-mocks": {
+    "apps/sketch/src/server/__tests__/salvage-fatal.test.ts": 1,
+    "apps/sketch/src/server/__tests__/salvage.test.ts": 1,
+    "apps/sketch/src/server/design/__tests__/role-conflict-notes.test.ts": 1
+  },
+  "no-real-time-wait-in-tests": {
+    "apps/sketch/src/__tests__/CompareScreen.test.tsx": 1
+  },
+  "no-unreasoned-state-sync": {
+    "apps/sketch/src/App.tsx": 1,
+    "apps/sketch/src/components/ScreenHeading.tsx": 1,
+    "apps/sketch/src/hooks/useElapsed.ts": 1,
+    "apps/sketch/src/hooks/useJobRun.ts": 1,
+    "apps/sketch/src/screens/CompareScreen.tsx": 2,
+    "apps/sketch/src/screens/DescribeScreen.tsx": 1,
+    "apps/sketch/src/screens/GeneratingScreen.tsx": 3
+  }
+}

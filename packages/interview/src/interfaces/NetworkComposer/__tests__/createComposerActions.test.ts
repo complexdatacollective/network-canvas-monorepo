@@ -16,7 +16,7 @@ import { testTypeId, testVariableId } from '../../../__tests__/testIds';
 import protocol from '../../../store/modules/protocol';
 import session, { updateNode } from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
-import { useComposerActions } from '../useComposerActions';
+import { createComposerActions } from '../createComposerActions';
 import { createUndoStore } from '../useUndoStore';
 
 // Variable IDs used in the codebook
@@ -141,7 +141,7 @@ function makeWrapper(store: ReturnType<typeof makeStore>) {
   };
 }
 
-describe('useComposerActions', () => {
+describe('createComposerActions', () => {
   // 1. createNodeAt adds node with correct attributes; returns the node's pk
   it('createNodeAt adds a person node with a quickAdd attribute and a position in the layout; returned id matches the node pk', async () => {
     const store = makeStore();
@@ -149,14 +149,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -190,14 +190,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -239,14 +239,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -292,14 +292,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -345,14 +345,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -393,14 +393,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -465,14 +465,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -512,14 +512,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -577,14 +577,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -641,14 +641,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -719,14 +719,14 @@ describe('useComposerActions', () => {
 
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },
@@ -800,7 +800,7 @@ describe('useComposerActions', () => {
   });
 });
 
-describe('useComposerActions toggling an edge asked for the other way round', () => {
+describe('createComposerActions toggling an edge asked for the other way round', () => {
   const people = () => [
     {
       [entityPrimaryKeyProperty]: 'a',
@@ -817,7 +817,7 @@ describe('useComposerActions toggling an edge asked for the other way round', ()
   const renderActions = (store: ReturnType<typeof makeStore>) =>
     renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -864,7 +864,7 @@ describe('useComposerActions toggling an edge asked for the other way round', ()
   });
 });
 
-describe('useComposerActions reversing a directed edge', () => {
+describe('createComposerActions reversing a directed edge', () => {
   const people = () => [
     {
       [entityPrimaryKeyProperty]: 'a',
@@ -900,7 +900,7 @@ describe('useComposerActions reversing a directed edge', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -943,7 +943,7 @@ describe('useComposerActions reversing a directed edge', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -993,7 +993,7 @@ describe('useComposerActions reversing a directed edge', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -1047,7 +1047,7 @@ describe('useComposerActions reversing a directed edge', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -1090,7 +1090,7 @@ describe('useComposerActions reversing a directed edge', () => {
     );
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -1126,7 +1126,7 @@ describe('useComposerActions reversing a directed edge', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE, PLACE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
@@ -1149,7 +1149,7 @@ describe('useComposerActions reversing a directed edge', () => {
   });
 });
 
-describe('useComposerActions deleting while another change is being made', () => {
+describe('createComposerActions deleting while another change is being made', () => {
   const node = (id: string): NcNode => ({
     [entityPrimaryKeyProperty]: id,
     type: NODE_TYPE,
@@ -1165,7 +1165,7 @@ describe('useComposerActions deleting while another change is being made', () =>
 
   const deletions: [
     string,
-    (actions: ReturnType<typeof useComposerActions>) => Promise<void>,
+    (actions: ReturnType<typeof createComposerActions>) => Promise<void>,
     (store: ReturnType<typeof makeStore>) => boolean,
   ][] = [
     [
@@ -1197,14 +1197,14 @@ describe('useComposerActions deleting while another change is being made', () =>
       const undoStore = createUndoStore();
       const { result } = renderHook(
         () =>
-          useComposerActions({
+          createComposerActions({
             nodeTypes: [NODE_TYPE],
             layoutId: LAYOUT_VAR,
             automaticLayoutDefault: false,
             currentStep: 0,
             undoStore,
             dispatch: store.dispatch as Parameters<
-              typeof useComposerActions
+              typeof createComposerActions
             >[0]['dispatch'],
           }),
         { wrapper: makeWrapper(store) },
@@ -1233,7 +1233,7 @@ describe('useComposerActions deleting while another change is being made', () =>
   );
 });
 
-describe('useComposerActions reading the network when a change is made', () => {
+describe('createComposerActions reading the network when a change is made', () => {
   const at = (id: string, position?: { x: number; y: number }): NcNode => ({
     [entityPrimaryKeyProperty]: id,
     type: NODE_TYPE,
@@ -1247,14 +1247,14 @@ describe('useComposerActions reading the network when a change is made', () => {
     const undoStore = createUndoStore();
     const { result } = renderHook(
       () =>
-        useComposerActions({
+        createComposerActions({
           nodeTypes: [NODE_TYPE],
           layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
           dispatch: store.dispatch as Parameters<
-            typeof useComposerActions
+            typeof createComposerActions
           >[0]['dispatch'],
         }),
       { wrapper: makeWrapper(store) },

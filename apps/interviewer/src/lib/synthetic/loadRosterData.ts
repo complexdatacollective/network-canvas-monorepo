@@ -20,7 +20,7 @@ export async function loadRosterNodesForStages(
   const getAssetsById = () => {
     assetsByIdPromise ??= getProtocolAssets(protocol.hash)
       .catch((error: unknown): StoredAsset[] => {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the roster is left empty, so the cause is logged
         console.error('Could not read protocol assets for roster data', error);
         return [];
       })

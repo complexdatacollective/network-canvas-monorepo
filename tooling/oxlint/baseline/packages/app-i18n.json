@@ -1,0 +1,29 @@
+{
+  "no-low-value-comments": {
+    "packages/app-i18n/scripts/stamp-translations.mjs": 1,
+    "packages/app-i18n/src/__tests__/catalog-guards.test.ts": 1,
+    "packages/app-i18n/src/__tests__/library-build.test.ts": 2,
+    "packages/app-i18n/src/__tests__/messages.test.ts": 2,
+    "packages/app-i18n/src/__tests__/react.test.tsx": 2,
+    "packages/app-i18n/src/__tests__/vite.test.ts": 1,
+    "packages/app-i18n/src/bidi.ts": 9,
+    "packages/app-i18n/src/catalog-guards.ts": 15,
+    "packages/app-i18n/src/common.ts": 1,
+    "packages/app-i18n/src/compileCatalog.ts": 1,
+    "packages/app-i18n/src/lists.ts": 3,
+    "packages/app-i18n/src/locales.ts": 6,
+    "packages/app-i18n/src/message-errors.ts": 1,
+    "packages/app-i18n/src/messages.ts": 9,
+    "packages/app-i18n/src/next-loader.ts": 1,
+    "packages/app-i18n/src/pseudo.ts": 5,
+    "packages/app-i18n/src/react.tsx": 8,
+    "packages/app-i18n/src/vite.ts": 1,
+    "packages/app-i18n/vite.config.ts": 2
+  },
+  "no-real-time-wait-in-tests": {
+    "packages/app-i18n/src/__tests__/react.test.tsx": 1
+  },
+  "no-unreasoned-state-sync": {
+    "packages/app-i18n/src/react.tsx": 1
+  }
+}

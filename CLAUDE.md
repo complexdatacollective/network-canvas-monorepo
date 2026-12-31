@@ -39,7 +39,8 @@ them.
   through a lock in the git common directory, so a stop may wait for another
   session's check.
 - **On commit** `lint-staged` formats and lints the staged files and blocks
-  the commit on lint errors.
+  the commit on lint errors. It also lowers the recorded counts of `codaco/`
+  violations (see "Code Standards") for the staged files.
 - **On push** `knip` runs once and blocks the push on unused files, exports,
   or dependencies.
 - **On demand** `pnpm agent:check` runs the same scoped typecheck, `knip`,
@@ -368,6 +369,27 @@ the worktree.
   `protocol-validation` dependency and `interviewer-classic` on its external npm
   `@codaco/protocol-validation` dependency. Do not migrate either to the
   workspace package unless the task explicitly modernizes the classic apps.
+- **`codaco/` lint rules** (`tooling/oxlint/plugins/codaco/`) report habits of
+  generated code. Violations that existed when a rule was added are recorded in
+  `tooling/oxlint/baseline/`, with a count for each file. A file that gains one
+  more violation fails, and all of its violations are then reported. Fix the
+  new one. Do not raise the count by hand, because CI compares the totals with
+  the base of the pull request.
+  - **An effect** (`useEffect` and similar) needs a reason: look for an
+    alternative first, then write what the effect synchronizes in a disable
+    comment, after `--`. Every other suppression needs a reason too.
+  - **A manual memo** (`useMemo`, `useCallback`) is not allowed where the React
+    Compiler compiles the code. Write the plain value or function.
+  - **A mock of our own module** (`vi.mock` of a relative, `~/` or `@codaco/`
+    path) is not allowed. Use the real module, pass the dependency in, or fake
+    the network, the clock or a browser API.
+  - **A comment** has four lines or fewer, gives a reason that the code does not
+    show, and contains no issue or pull request number.
+  - A commit lowers the counts of the staged files, and a renamed file keeps its
+    count. It does neither if the record itself has uncommitted changes. After
+    you move code between files, run `pnpm lint:baseline --update`, which moves
+    the counts and names each file whose count it raises.
+    `pnpm lint:baseline --add-rule <rule>` records the violations of a new rule.
 
 ### Testing
 

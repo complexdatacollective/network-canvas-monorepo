@@ -1,0 +1,15 @@
+{
+  "no-low-value-comments": {
+    "apps/community-theme/scripts/stamp-translations.mjs": 1,
+    "apps/community-theme/src/__tests__/theme.test.ts": 3,
+    "apps/community-theme/src/landing.messages.ts": 1,
+    "apps/community-theme/src/locales.ts": 2,
+    "apps/community-theme/src/palette.ts": 1,
+    "apps/community-theme/src/scopes.ts": 1,
+    "apps/community-theme/src/tokens.ts": 2,
+    "apps/community-theme/theme/javascripts/discourse/lib/activity-network.js": 1,
+    "apps/community-theme/theme/javascripts/discourse/lib/menu-start.js": 1,
+    "apps/community-theme/theme/javascripts/discourse/lib/site-locale.js": 1,
+    "apps/community-theme/theme/javascripts/discourse/lib/site-navigation-element.js": 1
+  }
+}

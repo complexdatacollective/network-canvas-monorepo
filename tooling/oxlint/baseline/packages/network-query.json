@@ -1,0 +1,28 @@
+{
+  "no-low-value-comments": {
+    "packages/network-query/src/__tests__/dataFileAnswers.test.ts": 1,
+    "packages/network-query/src/__tests__/formShownFields.test.ts": 1,
+    "packages/network-query/src/__tests__/migratedDataFileFilters.test.ts": 1,
+    "packages/network-query/src/__tests__/migratedFilters.test.ts": 1,
+    "packages/network-query/src/conditions.ts": 2,
+    "packages/network-query/src/dynamicAttributes.ts": 1,
+    "packages/network-query/src/encrypted.ts": 1,
+    "packages/network-query/src/entityText.ts": 5,
+    "packages/network-query/src/filter.ts": 2,
+    "packages/network-query/src/formShownFields.ts": 4,
+    "packages/network-query/src/functions.ts": 1,
+    "packages/network-query/src/interviewReads.ts": 2,
+    "packages/network-query/src/label.ts": 2,
+    "packages/network-query/src/labelReading.ts": 1,
+    "packages/network-query/src/logicInputs.ts": 2,
+    "packages/network-query/src/owners.ts": 1,
+    "packages/network-query/src/panelNodes.ts": 1,
+    "packages/network-query/src/predicate.ts": 5,
+    "packages/network-query/src/query.ts": 1,
+    "packages/network-query/src/rules.ts": 1,
+    "packages/network-query/src/skipLogic.ts": 1,
+    "packages/network-query/src/sources.ts": 7,
+    "packages/network-query/src/stageSources.ts": 2,
+    "packages/network-query/src/valueCache.ts": 1
+  }
+}

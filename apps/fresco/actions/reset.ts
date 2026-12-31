@@ -44,7 +44,7 @@ export const resetAppSettings = async (): Promise<void> => {
       try {
         await deleteFromCurrentStorage(assetKeys);
       } catch {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the reset continues, so only the log says that files remain
         console.log('Could not delete storage files during reset');
       }
     }
