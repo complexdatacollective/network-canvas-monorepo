@@ -1,12 +1,19 @@
 The rules in this directory are adapted from oxlint-plugin-t3code
-(https://github.com/pingdotgg/t3code), which is distributed under the licence below. Two of them, no-unbounded-retry and
-require-error-cause, come from anti-slop (https://github.com/K-Mistele/anti-slop),
-and no-unbounded-retry before that from effect-oxlint, by cevr. Both are also
-MIT-licensed.
+(https://github.com/pingdotgg/t3code), Copyright (c) 2026 T3 Tools Inc.
+
+Two of them, no-unbounded-retry and require-error-cause, came to it from
+anti-slop (https://github.com/K-Mistele/anti-slop, a fork of
+https://github.com/dmmulroy/anti-slop), Copyright (c) 2026 Dillon Mulroy. The
+first of those is a port of a rule in effect-oxlint
+(https://github.com/cevr/effect-oxlint), which names the MIT licence and no
+copyright holder.
+
+All of them are distributed under this licence:
 
 MIT License
 
 Copyright (c) 2026 T3 Tools Inc.
+Copyright (c) 2026 Dillon Mulroy
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

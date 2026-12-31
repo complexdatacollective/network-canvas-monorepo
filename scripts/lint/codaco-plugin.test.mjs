@@ -145,6 +145,47 @@ const CASES = {
         { file: 'fixture.ts' },
       ],
       [
+        'a wait on the fake clock, set by a hook or in the test',
+        `describe('a', () => {
+           it('one', async () => { await Promise.all([new Promise((r) => setTimeout(r, 10)), vi.advanceTimersByTimeAsync(10)]); });
+           beforeEach(() => { vi.useFakeTimers(); });
+           afterEach(() => { vi.useRealTimers(); });
+           describe('b', () => { it('two', () => { const save = () => new Promise((r) => setTimeout(r, 10)); }); });
+         });
+         it('three', () => { vi.useFakeTimers({ toFake: ['setTimeout'] }); const save = () => new Promise((r) => setTimeout(r, 10)); });`,
+      ],
+      [
+        'a wait after the fake clock is off, in the test or in its clean-up',
+        `beforeEach(() => { vi.useFakeTimers(); });
+         afterEach(async () => { vi.useRealTimers(); await new Promise((r) => setTimeout(r, 10)); });
+         it('one', async () => { vi.useRealTimers(); await new Promise((r) => setTimeout(r, 10)); });`,
+        2,
+        { message: REAL_CLOCK },
+      ],
+      [
+        'a wait beside tests with a fake clock',
+        `describe('a', () => { beforeEach(() => { vi.useFakeTimers(); }); });
+         it('one', () => { vi.useFakeTimers(); });
+         it('two', async () => { await new Promise((r) => setTimeout(r, 10)); });
+         it('three', async () => { await new Promise((r) => setTimeout(r, 10)); vi.useFakeTimers(); });`,
+        2,
+        { message: REAL_CLOCK },
+      ],
+      [
+        'a timer that the fake clock leaves out',
+        `it('one', async () => { vi.useFakeTimers({ toFake: ['Date'] }); await new Promise((r) => setTimeout(r, 10)); });
+         it('two', async () => { vi.useFakeTimers({ toNotFake: ['setTimeout'] }); await new Promise((r) => setTimeout(r, 10)); });`,
+        2,
+        { message: REAL_CLOCK },
+      ],
+      [
+        'node:timers/promises, which the fake clock does not run',
+        `import { setTimeout as sleep } from 'node:timers/promises';
+         it('one', async () => { vi.useFakeTimers(); await sleep(10); });`,
+        1,
+        { message: REAL_CLOCK },
+      ],
+      [
         'Effect.sleep under it.live',
         effect(`it.live('waits', () => Effect.sleep('50 millis'));`),
         1,

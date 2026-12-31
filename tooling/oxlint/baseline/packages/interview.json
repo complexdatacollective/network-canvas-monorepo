@@ -627,7 +627,6 @@
     "packages/interview/src/components/__tests__/NodeList.typeahead.test.tsx": 1,
     "packages/interview/src/components/__tests__/PassphrasePrompter.test.tsx": 1,
     "packages/interview/src/content/__tests__/ContentDocument.test.tsx": 1,
-    "packages/interview/src/contract/__tests__/debouncedSync.test.ts": 4,
     "packages/interview/src/forms/__tests__/QuestionFlow.test.tsx": 2,
     "packages/interview/src/hooks/__tests__/useCustomShapeSvgs.test.tsx": 1,
     "packages/interview/src/hooks/__tests__/useInterviewNavigation.test.tsx": 1,

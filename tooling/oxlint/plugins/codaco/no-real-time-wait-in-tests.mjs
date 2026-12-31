@@ -17,6 +17,8 @@ const TIMER_PROMISES_MODULES = new Set([
 const TIMER_FUNCTIONS = new Set(['setTimeout', 'setInterval', 'setImmediate']);
 const SCHEDULE_WAITS = new Set(['spaced', 'fixed', 'exponential']);
 const TESTER_ROOTS = new Set(['it', 'test']);
+const VITEST_OBJECTS = new Set(['vi', 'vitest']);
+const SETUP_HOOKS = new Set(['beforeAll', 'beforeEach']);
 const LOOPS = new Set([
   'DoWhileStatement',
   'ForInStatement',
@@ -138,6 +140,64 @@ const isInsidePromiseExecutor = (node) => {
   );
 };
 
+const enclosingFunction = (node) => {
+  let current = node.parent;
+  while (current && !FUNCTION_TYPES.has(current.type)) current = current.parent;
+  return current ?? undefined;
+};
+
+/** The names in `option: ['setTimeout', …]` of the call, if it lists any. */
+const timerNames = (call, option) => {
+  const options = unwrapExpression(call.arguments[0]);
+  if (options?.type !== 'ObjectExpression') return undefined;
+  const names = options.properties.find(
+    (property) =>
+      property.type === 'Property' && getPropertyName(property.key) === option,
+  );
+  const list = unwrapExpression(names?.value);
+  return list?.type === 'ArrayExpression'
+    ? list.elements.map((element) => unwrapExpression(element)?.value)
+    : undefined;
+};
+
+const setsFakeTimer = ({ call, isFake }, timer) =>
+  isFake &&
+  (timerNames(call, 'toFake')?.includes(timer) ?? true) &&
+  !timerNames(call, 'toNotFake')?.includes(timer);
+
+/** The block that a hook such as `beforeEach` sets up, if `fn` is its callback. */
+const setUpScope = (fn) => {
+  const call = fn?.parent;
+  return call?.type === 'CallExpression' &&
+    call.arguments.includes(fn) &&
+    SETUP_HOOKS.has(unwrapExpression(call.callee)?.name)
+    ? { scope: enclosingFunction(call) }
+    : undefined;
+};
+
+/**
+ * Whether Vitest's fake clock runs `timer` at `node`. The nearest function
+ * decides: by its last switch before the node, or else by its setup hooks.
+ */
+const isOnFakeClock = (node, timer, switches) => {
+  let scope = node;
+  do {
+    scope = enclosingFunction(scope);
+    const inScope = scope;
+    const deciding =
+      switches.findLast(
+        ({ call }) =>
+          enclosingFunction(call) === inScope && call.range[0] < node.range[0],
+      ) ??
+      switches.findLast(({ call }) => {
+        const setUp = setUpScope(enclosingFunction(call));
+        return setUp !== undefined && setUp.scope === inScope;
+      });
+    if (deciding !== undefined) return setsFakeTimer(deciding, timer);
+  } while (scope !== undefined);
+  return false;
+};
+
 export default {
   meta: {
     type: 'problem',
@@ -151,6 +211,9 @@ export default {
     let drivesTestClock = false;
     // Whether the file moves the TestClock is known only at the end of the file.
     const untilDrivenReports = [];
+    // So are the calls that switch Vitest's clock, as a hook can follow a test.
+    const clockSwitches = [];
+    const promiseTimers = [];
     const timerPromiseLocals = new Set();
     const timerPromiseNamespaces = new Set();
 
@@ -176,6 +239,15 @@ export default {
       );
     };
 
+    const reportRealClock = (node) =>
+      context.report({
+        node: node.callee,
+        message:
+          enclosingTester(node) === 'effect'
+            ? `${REAL_CLOCK_MESSAGE} ${MIXED_CLOCK_MESSAGE}`
+            : REAL_CLOCK_MESSAGE,
+      });
+
     return {
       'ImportDeclaration'(node) {
         if (!TIMER_PROMISES_MODULES.has(node.source.value)) return;
@@ -192,23 +264,29 @@ export default {
       },
       'CallExpression'(node) {
         const { callee } = node;
-        if (
-          isTimerPromiseCall(callee) ||
-          (isCallbackTimer(callee) && isInsidePromiseExecutor(node))
-        ) {
-          context.report({
-            node: callee,
-            message:
-              enclosingTester(node) === 'effect'
-                ? `${REAL_CLOCK_MESSAGE} ${MIXED_CLOCK_MESSAGE}`
-                : REAL_CLOCK_MESSAGE,
-          });
+        // Vitest does not fake `node:timers/promises`.
+        if (isTimerPromiseCall(callee)) {
+          reportRealClock(node);
+          return;
+        }
+        if (isCallbackTimer(callee) && isInsidePromiseExecutor(node)) {
+          promiseTimers.push(node);
           return;
         }
 
         const path = memberPath(callee);
         if (path === undefined) return;
         const [object, property] = path;
+        if (
+          VITEST_OBJECTS.has(object) &&
+          (property === 'useFakeTimers' || property === 'useRealTimers')
+        ) {
+          clockSwitches.push({
+            call: node,
+            isFake: property === 'useFakeTimers',
+          });
+          return;
+        }
         if (object === 'TestClock' && TEST_CLOCK_DRIVERS.has(property)) {
           drivesTestClock = true;
           return;
@@ -237,6 +315,12 @@ export default {
         }
       },
       'Program:exit'() {
+        for (const timer of promiseTimers) {
+          const { name } = unwrapExpression(timer.callee);
+          if (!isOnFakeClock(timer, name, clockSwitches)) {
+            reportRealClock(timer);
+          }
+        }
         if (drivesTestClock) return;
         for (const report of untilDrivenReports) context.report(report);
       },
