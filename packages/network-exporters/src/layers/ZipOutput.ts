@@ -183,17 +183,16 @@ const unknownHandleError = () =>
 
 export const makeZipOutput = (sink: ZipSink): Layer.Layer<Output> =>
   Layer.succeed(Output, {
-    begin: () =>
-      Effect.sync(() => {
-        const fileName = `${ARCHIVE_PREFIX}-${Date.now()}.zip`;
-        const handle = createFflateZipStream(fileName);
-        // Forking keeps sink failures inside the Effect runtime so they propagate
-        // through the join in `end` instead of becoming detached promise rejections.
-        const sinkFiber = Effect.runFork(sink(handle.iterable, fileName));
-        const session: ZipSession = { handle, sinkFiber };
-        sessions.set(session, session);
-        return session;
-      }),
+    begin: Effect.sync(() => {
+      const fileName = `${ARCHIVE_PREFIX}-${Date.now()}.zip`;
+      const handle = createFflateZipStream(fileName);
+      // Forking keeps sink failures inside the Effect runtime so they propagate
+      // through the join in `end` instead of becoming detached promise rejections.
+      const sinkFiber = Effect.runFork(sink(handle.iterable, fileName));
+      const session: ZipSession = { handle, sinkFiber };
+      sessions.set(session, session);
+      return session;
+    }),
 
     writeEntry: (rawHandle, entry) => {
       const session = sessionFor(rawHandle);

@@ -125,6 +125,58 @@ describe('dataFileAnswer', () => {
   });
 });
 
+// JSON reads a number too large to be finite as Infinity.
+describe('a number too large to be finite', () => {
+  const target = {
+    type: 'categorical',
+    options: options('1e999', 'Infinity'),
+  };
+
+  it('is the text of its CSV cell, so it names the option written that way', () => {
+    expect(dataFileAnswer(target, '1e999', 'csv')).toEqual(['1e999']);
+    expect(dataFileAnswer(target, ' 1e999 ', 'csv')).toEqual(['1e999']);
+    expect(
+      dataFileAnswer(
+        { type: 'ordinal', options: options('-1e999') },
+        '-1e999',
+        'csv',
+      ),
+    ).toBe('-1e999');
+
+    const column = dataFileColumnValues(['1e999', '7'], 'csv');
+    expect(column).toEqual({
+      storableTypes: [],
+      optionValues: ['1e999', 7],
+    });
+    expect(columnCanBeStoredIn(column, target)).toBe(false);
+    expect(
+      columnCanBeStoredIn(column, {
+        type: 'categorical',
+        options: options('1e999', 7),
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a list in a CSV cell', '["a",1e999]', 'csv' as const],
+    ['a JSON network', JSON.parse('1e999') as unknown, 'json' as const],
+    [
+      'a list in a JSON network',
+      JSON.parse('["a",1e999]') as unknown,
+      'json' as const,
+    ],
+  ])('is not an option value in %s', (_, value, kind) => {
+    const withText = {
+      type: 'categorical',
+      options: options('a', '1e999', 'Infinity'),
+    };
+    expect(dataFileAnswer(withText, value, kind)).toBeUndefined();
+    const column = dataFileColumnValues([value], kind);
+    expect(column).toEqual({ storableTypes: [] });
+    expect(columnCanBeStoredIn(column, withText)).toBe(false);
+  });
+});
+
 describe('dataFilePosition', () => {
   it('reads a position from a CSV cell written as JSON, or from a JSON network', () => {
     expect(dataFilePosition('{"x":0.25,"y":0.5}', 'csv')).toEqual({

@@ -713,15 +713,10 @@ const InferredColumnTypeSchema = Schema.Union([
   }),
 ]);
 
-/**
- * A value of a data file that can name an option. A CSV cell such as `1e999`
- * reads as `Infinity`, so the number can be one that is not finite: refusing it
- * here would refuse the whole file.
- */
+/** A value of a data file that can name an option. */
 const DataFileOptionValueSchema = Schema.Union([
   Schema.String,
-  // @effect-diagnostics-next-line schemaNumber:off
-  Schema.Number,
+  Schema.Finite,
   Schema.Boolean,
 ]);
 

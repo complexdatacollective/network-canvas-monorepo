@@ -78,9 +78,9 @@ export const exportPipeline = (
     });
     yield* Effect.yieldNow;
 
-    const handle = yield* output
-      .begin()
-      .pipe(Effect.withSpan('export.outputBegin'));
+    const handle = yield* output.begin.pipe(
+      Effect.withSpan('export.outputBegin'),
+    );
 
     const writeAndFinalize = Effect.gen(function* () {
       const total = successes.length;

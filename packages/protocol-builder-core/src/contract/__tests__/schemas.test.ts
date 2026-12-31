@@ -6,6 +6,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   assetSourceSchema,
   createProtocolObjectId,
+  readDataFileColumns,
 } from '@codaco/protocol-validation';
 
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
@@ -210,6 +211,40 @@ describe("a data file's columns on the wire", () => {
     });
     expect(decoded.columns && Redacted.value(decoded.columns)).toEqual(columns);
   });
+
+  // JSON has no way to write a number that is not finite.
+  it.each([
+    {
+      name: 'a CSV file',
+      file: {
+        kind: 'csv' as const,
+        content: 'code,codes\n1e999,"[1e999]"\n7,"[7]"',
+      },
+      optionValues: [['1e999', 7], undefined],
+    },
+    {
+      name: 'a JSON network',
+      file: {
+        kind: 'json' as const,
+        content:
+          '{"nodes":[{"attributes":{"code":1e999,"codes":[1e999]}},{"attributes":{"code":7,"codes":[7]}}]}',
+      },
+      optionValues: [undefined, undefined],
+    },
+  ])(
+    'keep the option values of $name with a number too large to be finite',
+    async ({ file, optionValues }) => {
+      const columns = await readDataFileColumns(file);
+      const { decoded } = overJson(ResourceInspectionSchema, {
+        descriptor,
+        columns: Redacted.make(columns),
+      });
+      const received = decoded.columns && Redacted.value(decoded.columns);
+      expect(received?.map((column) => column.optionValues)).toEqual(
+        optionValues,
+      );
+    },
+  );
 
   it('refuses a column whose type is not one that a column is inferred as', () => {
     const encodedDescriptor = { ...descriptor, name: 'Roster' };

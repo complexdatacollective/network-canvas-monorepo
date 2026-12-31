@@ -15,6 +15,7 @@
         // UploadThing is written against Effect 3. While both versions are
         // loaded, `@effect/tsgo` 0.81.1 skips some rules in this app, such as
         // `schemaNumber`, without saying so.
+        // `scripts/ci/single-effect-4.test.mjs` refuses a second Effect 4.
         "allowedDuplicatedPackages": ["effect"]
       }
     ]
