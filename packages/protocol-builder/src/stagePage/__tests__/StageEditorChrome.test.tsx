@@ -45,10 +45,7 @@ function StagePage({
   children,
 }: PageProps) {
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
-  const header = useCallback(
-    () => <StageTitle heightVariable={`--${name}-title`} />,
-    [name],
-  );
+  const header = useCallback(() => <StageTitle />, []);
   const actions = useCallback(
     ({ sections }: StageEditorActionContext) => (
       <StageEditorChrome sections={sections} outlineHost={outlineHost}>

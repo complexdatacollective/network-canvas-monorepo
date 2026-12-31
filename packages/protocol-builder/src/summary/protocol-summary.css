@@ -46,6 +46,9 @@
      affects the printed page. */
   .summary-view {
     page: protocol-summary;
+    /* In a dark app, the browser would fill the margins of the paper with its
+       own dark color. */
+    color-scheme: only light;
     --theme-root-size: 12px;
     overflow: visible;
     height: auto;
@@ -77,6 +80,10 @@
     height: auto;
     width: auto;
     background: oklch(var(--platinum));
+  }
+
+  .summary-view[data-theme='dark'] body {
+    background: var(--background);
   }
 
   .page-break-marker {

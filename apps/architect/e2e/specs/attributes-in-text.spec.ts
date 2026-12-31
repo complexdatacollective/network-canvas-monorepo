@@ -507,6 +507,69 @@ test.describe('a function', () => {
       },
     });
   });
+
+  test('has settings that keep clear of the bar while the header is above it', async ({
+    architectPage: page,
+    seed,
+  }) => {
+    // High enough for a pill below the header, the bar and the stage's title.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const attributes = new TextAttributes(page);
+    await seed(pipedTextProtocol());
+    await openStage(page, INFO_STAGE_ID);
+    await attributes.focusEnd(PAGE_TEXT);
+    await attributes.insert(PAGE_TEXT, 'First letters (text, how many)');
+    await page.keyboard.press('Escape');
+
+    // Settings with so many parameters that they fill the room.
+    await page.addStyleTag({
+      content: '[data-function-popover] { min-height: 1500px; }',
+    });
+    const pill = attributes
+      .textbox(PAGE_TEXT)
+      .locator('[data-inline-value^="function_"]');
+    // Back to the top, where the header is, and clicked as a hand would:
+    // Playwright's own click scrolls the page first.
+    await page.getByRole('main').evaluate((main) => {
+      main.parentElement?.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await expect(pill).toBeInViewport();
+    const box = await pill.boundingBox();
+    if (box === null) throw new Error('expected the pill to be drawn');
+    await page.mouse.click(box.x + 14, box.y + box.height / 2);
+    const settings = page.getByRole('dialog', {
+      name: 'First letters',
+      exact: true,
+    });
+    await expect(settings).toBeVisible();
+    const header = page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Architect' });
+    await expect(header).toBeInViewport();
+    const pages = page.getByRole('navigation', { name: 'Protocol pages' });
+    const roomBelowBar = async () => {
+      const [popover, links] = [
+        await settings.boundingBox(),
+        await pages.boundingBox(),
+      ];
+      if (popover === null || links === null) return Number.NaN;
+      return popover.y - (links.y + links.height);
+    };
+    await expect.poll(roomBelowBar).toBeGreaterThan(0);
+    const room = Math.round(await roomBelowBar());
+
+    // In one step, so that nothing scrolls after the header has left or come.
+    const scrollTo = (top: number) =>
+      page.getByRole('main').evaluate((main, to) => {
+        main.parentElement?.scrollTo({ top: to, behavior: 'instant' });
+      }, top);
+    await scrollTo(100);
+    await expect(header).not.toBeInViewport();
+    await expect.poll(roomBelowBar).toBeGreaterThan(0);
+    await scrollTo(0);
+    await expect(header).toBeInViewport();
+    await expect.poll(async () => Math.round(await roomBelowBar())).toBe(room);
+  });
 });
 
 test.describe('a dynamic attribute', () => {

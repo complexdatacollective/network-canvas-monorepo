@@ -10,6 +10,7 @@ import {
   useEditorHost,
   useEditorProtocol,
 } from '@codaco/protocol-builder/host/EditorHostProvider';
+import PageHeading from '@codaco/protocol-builder/pageHeading/PageHeading';
 import {
   renderForum,
   renderVersioning,
@@ -17,7 +18,6 @@ import {
   useReviewFeatureSwitch,
 } from '@codaco/protocol-builder/review/reviewFeature';
 import ReviewSparklesIcon from '@codaco/protocol-builder/review/ReviewSparklesIcon';
-import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 
@@ -43,7 +43,7 @@ const ExperimentsPage = () => {
           forum: renderForum,
         })}
       />
-      <div className="mx-auto my-10 flex w-full max-w-4xl flex-col gap-6">
+      <div className="mx-auto mb-10 flex w-full max-w-4xl flex-col gap-6">
         <Alert variant="info" className="my-0">
           <AlertDescription>
             {intl.formatMessage(reviewFeatureMessages.notice, {

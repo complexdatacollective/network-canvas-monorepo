@@ -13,48 +13,81 @@ import {
 } from '~/utils/protocolLibrary';
 import { reportError } from '~/utils/reportError';
 
-// Reactively read the saved-protocol library. Dexie's `liveQuery` re-emits
-// whenever the `protocols` table changes (add/update/delete), so the home
-// screen stays in sync without manual refetching. `isLoaded` flips true once
-// every source has emitted, so callers can distinguish "still loading" from
-// "empty".
-//
-// Architect 8's library is a second, read-only source: its protocols are
-// listed beside this app's own, with what the researcher decided about each.
-// Dexie shares change notifications between tabs, so an Architect 8 tab's
-// edits refresh this list too — but only for tables the query read. While
-// Architect 8's library does not exist yet the query reads none of it, so
-// when this window is shown or focused again (after the researcher has been
-// to Architect 8 in another tab or window) the hook checks whether the
-// library has appeared since, and if it has, subscribes afresh.
+/** In milliseconds. The start screen shows nothing of the library before. */
+const LONGEST_WAIT = 1000;
+
+/**
+ * Only with `read` does an empty list mean that there are no protocols. It stays
+ * `read` when a later read fails. `unreadable` is about this app's own library,
+ * and `reading` about both.
+ */
+export type LibraryStatus = 'reading' | 'unreadable' | 'read';
+
+// The saved protocols of this app's library and of Architect 8's, kept up to
+// date. A read may never finish, for example while another tab blocks an upgrade
+// of the database, so after `LONGEST_WAIT` the libraries count as loaded with
+// what is known. `status` says whether the reads have really finished.
 export function useProtocolLibrary(): {
   protocols: StoredProtocolRow[];
   legacyProtocols: LegacyStoredProtocolRow[];
   legacyChoices: LegacyProtocolChoice[];
   isLoaded: boolean;
+  status: LibraryStatus;
+  /** Reads both libraries again, for a library that is `unreadable`. */
+  readAgain: () => void;
 } {
   const [protocols, setProtocols] = useState<StoredProtocolRow[]>([]);
   const [legacy, setLegacy] = useState<{
     protocols: LegacyStoredProtocolRow[];
     choices: LegacyProtocolChoice[];
   }>({ protocols: [], choices: [] });
-  const [ownLoaded, setOwnLoaded] = useState(false);
+  const [ownStatus, setOwnStatus] = useState<LibraryStatus>('reading');
+  // Counts the attempts to read this app's own library, each of which
+  // subscribes afresh.
+  const [ownSubscription, setOwnSubscription] = useState(0);
   const [legacyLoaded, setLegacyLoaded] = useState(false);
+  const [waitIsOver, setWaitIsOver] = useState(false);
   // Whether the last read found Architect 8's library, and a counter that
   // re-subscribes the legacy query once a missing library has appeared.
   const [legacyFound, setLegacyFound] = useState(true);
   const [legacySubscription, setLegacySubscription] = useState(0);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- runs a timer of the browser, because the start screen must not wait for a read that never finishes
   useEffect(() => {
-    const subscription = liveQuery(() => listProtocols()).subscribe({
+    const timer = setTimeout(() => setWaitIsOver(true), LONGEST_WAIT);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- subscribes to this app's database, which every tab can change
+  useEffect(() => {
+    const subscription = liveQuery(async () => {
+      try {
+        return await listProtocols();
+      } catch (cause) {
+        // Dexie does not report an error with the name `DatabaseClosedError` or
+        // `AbortError`, and a database that cannot be opened gives the first.
+        throw new Error('The protocol library could not be read', { cause });
+      }
+    }).subscribe({
       next: (rows) => {
         setProtocols(rows);
-        setOwnLoaded(true);
+        setOwnStatus('read');
+      },
+      // The protocols that were read last stay listed: without them the page
+      // would look as if the researcher had none. The query goes on after an
+      // error, so the next change to the table reads it again.
+      error: (error: unknown) => {
+        reportError(error instanceof Error ? error.cause : error, {
+          operation: 'library-list',
+        });
+        setOwnStatus((status) => (status === 'read' ? 'read' : 'unreadable'));
       },
     });
     return () => subscription.unsubscribe();
-  }, []);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each time that `ownSubscription` is increased, the library is read again
+  }, [ownSubscription]);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- subscribes to Architect 8's database, which Architect 8 can change in another tab
   useEffect(() => {
     const subscription = liveQuery(async () => ({
       // Asked before the list is read: a library created in between is then
@@ -80,9 +113,10 @@ export function useProtocolLibrary(): {
       },
     });
     return () => subscription.unsubscribe();
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `legacySubscription` counts the times Architect 8's library has appeared since the last read; each one subscribes afresh, so the query reads its tables
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- each time that `legacySubscription` is increased, because Architect 8's library has appeared or is to be read again, the query reads its tables afresh
   }, [legacySubscription]);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- listens to the window and the document, because the query on Architect 8's database cannot see that the database has been created since
   useEffect(() => {
     if (legacyFound) return undefined;
     let active = true;
@@ -102,10 +136,22 @@ export function useProtocolLibrary(): {
     };
   }, [legacyFound]);
 
+  const readAgain = () => {
+    // The page is there already, and stays while the library is read again.
+    setWaitIsOver(true);
+    setOwnStatus('reading');
+    setOwnSubscription((count) => count + 1);
+    // What the researcher decided about Architect 8's protocols is stored in
+    // the database that could not be read.
+    setLegacySubscription((count) => count + 1);
+  };
+
   return {
     protocols,
     legacyProtocols: legacy.protocols,
     legacyChoices: legacy.choices,
-    isLoaded: ownLoaded && legacyLoaded,
+    isLoaded: waitIsOver || (ownStatus !== 'reading' && legacyLoaded),
+    status: ownStatus === 'read' && !legacyLoaded ? 'reading' : ownStatus,
+    readAgain,
   };
 }

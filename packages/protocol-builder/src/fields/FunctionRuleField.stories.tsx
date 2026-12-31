@@ -354,7 +354,8 @@ export const ChangingTheFunction: Story = {
       name: 'Text to look for, Find attribute',
     });
     await waitFor(() => expect(body.queryByRole('option')).toBeNull());
-    await expect(slot).toHaveFocus();
+    // The slot takes the focus in the frame after the list has let it go.
+    await waitFor(() => expect(slot).toHaveFocus());
   },
 };
 
@@ -366,11 +367,17 @@ export const TheListOfFunctionsOpen: Story = {
     await userEvent.click(
       await canvas.findByRole('button', { name: 'Change function' }),
     );
+    const body = within(canvasElement.ownerDocument.body);
     await expect(
-      await within(canvasElement.ownerDocument.body).findByRole('option', {
-        name: /^Number of edges/,
-      }),
+      await body.findByRole('option', { name: /^Number of edges/ }),
     ).toBeVisible();
+    // The keyboard can reach what scrolls once it has been measured, which the
+    // accessibility check after this has to wait for.
+    await waitFor(() =>
+      expect(
+        body.getByRole('listbox').querySelector('[role="group"][tabindex="0"]'),
+      ).not.toBeNull(),
+    );
   },
 };
 

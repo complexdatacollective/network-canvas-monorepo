@@ -5,9 +5,13 @@
  * Sections 2-3 add Architect-only vocabulary.
  */
 
+@import './cut-paper.css';
+@import './page-morph.css';
+
 /* 1. Brand overrides (shared variable names, Architect values). */
 @layer theme {
-  :root {
+  :root,
+  [data-theme='light'] {
     --background: oklch(var(--platinum));
     --text: oklch(var(--cyber-grape));
     --primary: oklch(var(--sea-green));
@@ -50,6 +54,88 @@
     /* Focus rings stay mustard through the shared focus-styles machinery. */
     --focus-color: oklch(var(--mustard));
   }
+
+  /*
+   * The dark theme: the same colors at night. The page is the darkest sheet,
+   * and each surface that lies on another one is lighter than it, in the hue of
+   * the text of the light theme. The brand colors of fills stay as they are,
+   * with their white text. Only what is read as text on a dark surface is
+   * lighter. A token that is not here has the value of the shared dark theme.
+   */
+  [data-theme='dark'] {
+    --night-hue: var(--cyber-grape-hue);
+    --background: oklch(0.205 0.052 var(--night-hue));
+    --text: oklch(0.94 0.012 var(--night-hue));
+    --primary: oklch(var(--sea-green));
+    --neutral: oklch(0.43 0.075 var(--night-hue));
+    --neutral-contrast: oklch(var(--white));
+    --secondary: oklch(var(--slate-blue));
+    --secondary-contrast: oklch(var(--white));
+    --accent: oklch(var(--slate-blue));
+    --selected: oklch(var(--mustard));
+    --link: oklch(from oklch(var(--neon-coral)) calc(l + 0.2) c h);
+    --success: oklch(var(--sea-green));
+    --warning: oklch(var(--neon-carrot));
+    --warning-contrast: oklch(var(--white));
+    /* The fill is the brand color, which is too dark to be read as text here.
+       The words of an error therefore have a lighter red of their own. */
+    --destructive: oklch(var(--tomato));
+    --destructive-box-contrast: oklch(var(--white));
+    --destructive-strong: oklch(
+      from oklch(var(--tomato)) calc(l + 0.18) calc(c - 0.07) h
+    );
+    --destructive-ink: var(--destructive-strong);
+    --surface-destructive: var(--destructive-strong);
+    --info: oklch(var(--cerulean-blue));
+    --surface: oklch(0.265 0.062 var(--night-hue));
+    --surface-contrast: var(--text);
+    --surface-1: oklch(0.305 0.066 var(--night-hue));
+    --surface-1-contrast: var(--text);
+    --surface-2: oklch(0.34 0.068 var(--night-hue));
+    --surface-2-contrast: var(--text);
+    --surface-3: oklch(0.375 0.07 var(--night-hue));
+    --surface-3-contrast: var(--text);
+    --surface-4: oklch(0.41 0.072 var(--night-hue));
+    --surface-4-contrast: var(--text);
+    /* The same as a surface, as in the light theme, so that a card inside a
+       dialog and the highlighted item of a menu are lighter than it. */
+    --surface-popover: var(--surface);
+    --surface-popover-contrast: var(--text);
+    --surface-accent: oklch(var(--slate-blue));
+    --surface-accent-contrast: oklch(var(--white));
+    --surface-accent-1: oklch(var(--slate-blue--dark));
+    --surface-accent-1-contrast: oklch(var(--white));
+    --surface-accent-2: oklch(var(--slate-blue--dark));
+    --surface-accent-2-contrast: oklch(var(--white));
+    --surface-accent-3: oklch(var(--slate-blue--dark));
+    --surface-accent-3-contrast: oklch(var(--white));
+    --surface-accent-4: oklch(var(--slate-blue--dark));
+    --surface-accent-4-contrast: oklch(var(--white));
+    --surface-accent-link: oklch(var(--white));
+    --surface-accent-destructive: color-mix(
+      in oklch,
+      var(--destructive) 8%,
+      oklch(var(--white))
+    );
+    --input: oklch(0.225 0.055 var(--night-hue));
+    --input-contrast: var(--text);
+    --outline: oklch(0.43 0.065 var(--night-hue));
+    --shadow-color: oklch(0.05 0.03 var(--night-hue));
+    --overlay: oklch(0.1 0.04 var(--night-hue));
+    --focus-color: oklch(var(--mustard));
+  }
+}
+
+/* What the browser draws itself (scroll bars, the controls of a form), and
+   what tells a browser with dark colors of its own to leave these alone. */
+@layer base {
+  :root,
+  [data-theme='light'] {
+    color-scheme: only light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
 }
 
 /* 2. Architect-only semantic tokens (no shared concept). Split exactly like
@@ -63,7 +149,8 @@
    (theme.css:12-26). Runtime code must read the bare vars, never
    var(--color-*). */
 @layer theme {
-  :root {
+  :root,
+  [data-theme='light'] {
     --rules-assert: oklch(var(--sea-green));
     --sortable-contrast: oklch(var(--white));
     --action: oklch(var(--sea-green));
@@ -92,36 +179,32 @@
 @layer base {
   :root {
     /*
-     * How tall the sticky navigation bar is. `NavShell` measures the real
+     * How tall the sticky navigation bar is. `ProtocolBar` measures the real
      * header and overwrites this before the first paint; the value here is
      * what a screen resolves to until it does, so a declaration reading the
      * variable is never dropped for being unresolvable — which would put the
      * stage editor's section list back underneath the bar.
      *
-     * 108px is the header's own border box on every route at a desktop width,
+     * 91px is the header's own border box on every route at a desktop width,
      * so the fallback is the measurement rather than a guess short of it.
      */
-    --architect-nav-height: 6.75rem;
+    --architect-nav-height: 5.7rem;
 
     /*
      * How far down the page the bar inside that header reaches (the header
-     * keeps space under it where the page shows through). `NavShell` measures
+     * keeps space under it where the page shows through). `ProtocolBar` measures
      * it and overwrites this before the first paint, as it does the height.
-     * 88px is the bar's foot at a desktop width.
+     * 71px is the bar's foot at a desktop width.
      */
-    --architect-nav-bar-reach: 5.5rem;
+    --architect-nav-bar-reach: 4.45rem;
 
     /*
-     * How tall the stage editor's title block is. `StageTitle` measures the
-     * real block and overwrites this before the first paint; the value here is
-     * what the route resolves to until it does, so the declaration that starts
-     * the section list level with the editor's first card is never dropped for
-     * being unresolvable.
-     *
-     * 184px is that block's own border box at a desktop width with a stage
-     * name on one line, so the fallback is a measurement rather than a guess.
+     * How tall the header of the websites is above that bar, until
+     * `ProjectSiteHeader` has measured it, and the same height for what is
+     * fixed below the bar (`siteNavHeight.ts`).
      */
-    --architect-stage-hero-height: 11.5rem;
+    --architect-site-nav-height: 4.75rem;
+    --architect-site-nav-shown: var(--architect-site-nav-height);
 
     --protocol-builder-page-height: var(--architect-route-height, 100dvh);
   }

@@ -12,9 +12,11 @@ import NoStages from '@codaco/protocol-builder/stagesMap/NoStages';
 import PageStagesMap from '@codaco/protocol-builder/stagesMap/PageStagesMap';
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import { useRunOnce } from '~/hooks/useRunOnce';
+import { isPageMorphing } from '~/navigation/pageMorph';
 import { placeToPath, skipLogicPath } from '~/protocolBuilder/editorPlaces';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { NAV_BAR_REACH_VARIABLE } from '~/utils/navHeight';
+import { belowSiteNav } from '~/utils/siteNavHeight';
 
 /** The seconds in which the card of the protocol appears above the stages. */
 const CARD_ENTRANCE = 0.6;
@@ -24,7 +26,9 @@ export default function ProtocolStages() {
   const protocol = useEditorProtocol();
   const readOnly = useEditorReadOnly();
   const [, setLocation] = useLocation();
-  const isFirstMount = useRunOnce('stages-entrance');
+  // Not where the page of a stage turns into its card.
+  const [isMorphing] = useState(isPageMorphing);
+  const isFirstMount = useRunOnce('stages-entrance') && !isMorphing;
   const [isChoosing, setIsChoosing] = useState(false);
   const [position, setPosition] = useState(0);
   const { stages } = protocol;
@@ -48,7 +52,7 @@ export default function ProtocolStages() {
         <DndStoreProvider>
           <PageStagesMap
             protocol={protocol}
-            coveredTop={`var(${NAV_BAR_REACH_VARIABLE})`}
+            coveredTop={belowSiteNav(NAV_BAR_REACH_VARIABLE)}
             coveredBottom={`var(${ACTION_TOOLBAR_REACH_VARIABLE}, 0px)`}
             revealAfter={isFirstMount ? CARD_ENTRANCE : undefined}
             onAddStage={addStage}

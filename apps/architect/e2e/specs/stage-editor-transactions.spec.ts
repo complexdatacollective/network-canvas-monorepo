@@ -448,3 +448,90 @@ test('cancelling a new stage nobody has touched leaves without asking', async ({
   await name.fill('About You');
   await leaveWithoutSaving(architectPage);
 });
+
+test('the browser’s Back button asks before the changes to a stage are lost', async ({
+  architectPage,
+  seed,
+}) => {
+  await seed(emptyProtocol());
+  await gotoProtocol(architectPage);
+  await seedStageWithVariable(architectPage);
+  // Without the movement between pages, the next page is drawn at once.
+  await architectPage.emulateMedia({ reducedMotion: 'reduce' });
+  // Opened from the map, so that Back stays in the same document.
+  await new StagesMap(architectPage).openStage('About You');
+  const name = architectPage.getByRole('textbox', { name: 'Stage name' });
+  await expect(name).toHaveValue('About You');
+  await name.fill('About You Two');
+
+  const question = architectPage.getByRole('dialog', {
+    name: 'Discard unsaved stage changes?',
+  });
+  await architectPage.goBack();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(name).toHaveValue('About You Two');
+
+  await architectPage.goBack();
+  await question
+    .getByRole('button', { name: 'Discard Changes and Leave' })
+    .click();
+  await expect(architectPage).toHaveURL(/\/protocol$/);
+});
+
+test('refusing to leave a stage returns the focus to the menu that the link was in', async ({
+  architectPage,
+  seed,
+}) => {
+  await architectPage.setViewportSize({ width: 1100, height: 800 });
+  await seed(emptyProtocol());
+  await gotoProtocol(architectPage);
+  await new StageEditor(architectPage).createNew('EgoForm');
+  const name = architectPage.getByRole('textbox', { name: 'Stage name' });
+  await expect(name).toHaveValue('Ego Form');
+  await name.fill('About You');
+
+  const menu = architectPage.getByRole('button', { name: 'Open menu' });
+  await menu.press('Enter');
+  // It takes the focus a moment after it is drawn.
+  const closeMenu = architectPage.locator('[aria-label="Close menu"]');
+  await expect(closeMenu).toBeFocused();
+  await architectPage
+    .getByRole('dialog')
+    .getByRole('link', { name: 'Codebook' })
+    .press('Enter');
+  // The menu is gone, and the link in it, before the question is answered.
+  await expect(closeMenu).toHaveCount(0);
+  await architectPage
+    .getByRole('dialog', { name: 'Discard unsaved stage changes?' })
+    .getByRole('button', { name: 'Cancel' })
+    .press('Enter');
+  await expect(menu).toBeFocused();
+});
+
+test('a page opened from the bar asks before the changes to a stage are lost', async ({
+  architectPage,
+  seed,
+}) => {
+  await seed(emptyProtocol());
+  await gotoProtocol(architectPage);
+  await new StageEditor(architectPage).createNew('EgoForm');
+  const name = architectPage.getByRole('textbox', { name: 'Stage name' });
+  await expect(name).toHaveValue('Ego Form');
+  await name.fill('About You');
+
+  const question = architectPage.getByRole('dialog', {
+    name: 'Discard unsaved stage changes?',
+  });
+  const codebook = architectPage
+    .getByRole('region', { name: 'Protocol bar' })
+    .getByRole('link', { name: 'Codebook' });
+  await codebook.click();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(name).toHaveValue('About You');
+
+  await codebook.click();
+  await question
+    .getByRole('button', { name: 'Discard Changes and Leave' })
+    .click();
+  await expect(architectPage).toHaveURL(/\/protocol\/codebook$/);
+});

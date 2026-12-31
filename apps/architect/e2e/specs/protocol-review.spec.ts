@@ -68,7 +68,7 @@ const countName = (count: number) =>
   `Review protocol (${count} ${count === 1 ? 'problem' : 'problems'} still to decide)`;
 
 const mainNav = (page: Page) =>
-  page.getByRole('navigation', { name: 'Main navigation' });
+  page.getByRole('navigation', { name: 'Protocol pages' });
 
 const reviewSwitch = (page: Page) =>
   page.getByRole('switch', { name: 'Automated Protocol Review' });

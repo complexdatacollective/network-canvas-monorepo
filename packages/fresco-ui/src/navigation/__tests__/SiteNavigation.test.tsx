@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { createPortal } from 'react-dom';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PortalContainerProvider } from '../../PortalContainer';
 import SiteNavigation from '../SiteNavigation';
@@ -297,7 +298,7 @@ describe('SiteNavigation', () => {
       'gap-4',
       'p-5',
       'hover:bg-cyber-grape/10',
-      '[[data-theme=dark]_&]:hover:bg-platinum-dark/10',
+      'dark:hover:bg-platinum-dark/10',
     );
     expect(architectClassicLink.querySelector('img')).toHaveAttribute(
       'alt',
@@ -305,10 +306,7 @@ describe('SiteNavigation', () => {
     );
     expect(
       within(architectClassicLink).getByText('Architect Classic'),
-    ).toHaveClass(
-      'text-cyber-grape',
-      '[[data-theme=dark]_&]:text-platinum-dark',
-    );
+    ).toHaveClass('text-cyber-grape', 'dark:text-platinum-dark');
     expect(
       within(architectClassicLink).getByText('Get Architect Classic'),
     ).toHaveClass('mt-auto');
@@ -546,5 +544,238 @@ describe('SiteNavigation inside a host', () => {
       'aria-expanded',
       'true',
     );
+  });
+});
+
+describe('SiteNavigation inside an app', () => {
+  const user = userEvent.setup();
+
+  it('has the icon and the name of the app as a link to its first page, if the app has one', () => {
+    const { rerender } = render(
+      <SiteNavigation
+        locale="en-US"
+        product="architect"
+        site="external"
+        renderProductLink={({ children, ...link }) => (
+          <a href="/first" {...link}>
+            {children}
+          </a>
+        )}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Architect' });
+    expect(link).toHaveAttribute('href', '/first');
+    expect(link.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('architect'),
+    );
+
+    rerender(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    expect(screen.queryByRole('link', { name: 'Architect' })).toBeNull();
+  });
+
+  it('shows what belongs next to the name of the app once, and outside its link', () => {
+    render(
+      <SiteNavigation
+        locale="en-US"
+        product="architect"
+        site="external"
+        renderProductLink={({ children, ...link }) => (
+          <a href="/first" {...link}>
+            {children}
+          </a>
+        )}
+        productAccessory={<button type="button">v9.0.1</button>}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Architect' });
+    const version = screen.getByRole('button', { name: 'v9.0.1' });
+    expect(link).not.toContainElement(version);
+    expect(link.nextElementSibling).toBe(version);
+  });
+
+  it('names the app, and neither links the logo out of it nor offers “Get started”', () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+
+    expect(
+      within(screen.getByRole('banner')).getByText('Architect'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Network Canvas home' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Get Started' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('marks the app as the current one in the Software menu, where the others are links', async () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Software' }));
+
+    const interviewer = await screen.findByRole('link', {
+      name: 'Interviewer',
+    });
+    expect(interviewer).toHaveAttribute(
+      'href',
+      'https://interviewer.networkcanvas.com/',
+    );
+    const current = document.querySelector('[aria-current="true"]');
+    expect(current).toHaveTextContent(/^Architect/);
+    expect(current).not.toHaveTextContent('Open Architect');
+    expect(
+      screen.queryByRole('link', { name: 'Architect' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the app out of the compact menu', async () => {
+    render(
+      <SiteNavigation locale="en-US" product="architect" site="external" />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Open site navigation' }),
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Open Interviewer' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Open Architect' }),
+    ).not.toBeInTheDocument();
+  });
+
+  describe('the compact menu', () => {
+    const toggle = () =>
+      screen.getByRole('button', { name: /^(Open|Close) site navigation$/ });
+    const openCompactMenu = async (product?: 'architect') => {
+      render(
+        <>
+          <SiteNavigation
+            locale="en-US"
+            product={product}
+            site="external"
+            renderUtility={({ view }) =>
+              view === 'mobile' &&
+              createPortal(
+                <button type="button">Spanish</button>,
+                document.body,
+              )
+            }
+          />
+          <button type="button">Create a new protocol</button>
+        </>,
+      );
+      await user.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    };
+
+    it('gives the focus back to its button when a link opens another tab', async () => {
+      await openCompactMenu('architect');
+      screen.getByRole('link', { name: 'Open Interviewer' }).focus();
+      await user.keyboard('{Enter}');
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle()).toHaveFocus();
+    });
+
+    it.each([
+      ['on its button', () => expect(toggle()).toHaveFocus()],
+      ['on nothing', () => act(() => toggle().blur())],
+    ])('closes with Escape while the focus is %s', async (_place, place) => {
+      await openCompactMenu('architect');
+      place();
+      await user.keyboard('{Escape}');
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle()).toHaveFocus();
+    });
+
+    it('closes when a control outside it is pressed or takes the focus', async () => {
+      await openCompactMenu('architect');
+      const outside = screen.getByRole('button', {
+        name: 'Create a new protocol',
+      });
+      fireEvent.pointerDown(outside);
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(toggle());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+      act(() => outside.focus());
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+      expect(outside).toHaveFocus();
+    });
+
+    it('stays open for what one of its controls opens elsewhere in the document', async () => {
+      await openCompactMenu('architect');
+      await user.click(screen.getByRole('button', { name: 'Spanish' }));
+
+      expect(screen.getByRole('button', { name: 'Spanish' })).toHaveFocus();
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes only with its button, a link or Escape on a website', async () => {
+      await openCompactMenu();
+      await user.click(
+        screen.getByRole('button', { name: 'Create a new protocol' }),
+      );
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  it.each(['Resources', 'Software'])(
+    'opens the %s menu on a click, and as the pointer passes only where a site leaves that on',
+    async (name) => {
+      // The clock also runs by itself, which user events wait for.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      // Longer than the 100 ms after which a pointer opens the menu.
+      const waitForHover = () => act(() => vi.advanceTimersByTimeAsync(300));
+      const { rerender } = render(
+        <SiteNavigation locale="en-US" menusOpenOn="click" site="external" />,
+      );
+      const trigger = screen.getByRole('button', { name });
+
+      await user.hover(trigger);
+      await waitForHover();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await user.click(trigger);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.unhover(trigger);
+
+      rerender(<SiteNavigation locale="en-US" site="external" />);
+      await user.hover(trigger);
+      await waitForHover();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    },
+  );
+
+  it('moves the focus to the content and leaves the address and the history to the app', () => {
+    const page = (product?: 'architect') => (
+      <>
+        <SiteNavigation locale="en-US" product={product} site="external" />
+        <main id={SITE_NAVIGATION_SKIP_TARGET_ID}>Page content</main>
+      </>
+    );
+    // `false` is a click whose own effect, following the link, was prevented.
+    const follow = () =>
+      fireEvent.click(
+        screen.getByRole('link', { name: 'Skip to main content' }),
+      );
+    const { rerender } = render(page('architect'));
+    expect(follow()).toBe(false);
+    expect(screen.getByRole('main')).toHaveFocus();
+
+    rerender(page());
+    expect(follow()).toBe(true);
   });
 });

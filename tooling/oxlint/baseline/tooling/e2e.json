@@ -3,7 +3,7 @@
     "tooling/e2e/src/accessible-name-audit.test.ts": 2,
     "tooling/e2e/src/accessible-name-audit.ts": 5,
     "tooling/e2e/src/announcements.ts": 1,
-    "tooling/e2e/src/arabic-page-audit.ts": 4,
+    "tooling/e2e/src/arabic-page-audit.ts": 3,
     "tooling/e2e/src/direction-audit.test.ts": 1,
     "tooling/e2e/src/direction-audit.ts": 5,
     "tooling/e2e/src/pending-translations.ts": 1

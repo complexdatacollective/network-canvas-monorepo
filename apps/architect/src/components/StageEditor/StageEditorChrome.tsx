@@ -8,9 +8,9 @@ import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
 import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
 import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
 import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
-import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
+import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorToolbar';
 import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
-import { STAGE_HERO_HEIGHT_VARIABLE } from '~/utils/stageHeroHeight';
+import { belowSiteNav } from '~/utils/siteNavHeight';
 
 type StageEditorActionsProps = StageEditorActionContext &
   Readonly<{ onCancel: () => void }>;
@@ -39,7 +39,7 @@ export default function StageEditorChrome({
       outlineHost={outlineHost}
       currentSection={currentSection}
     >
-      <StageWalkthrough coveredTop={`var(${NAV_HEIGHT_VARIABLE})`} />
+      <StageWalkthrough coveredTop={belowSiteNav(NAV_HEIGHT_VARIABLE)} />
       <StageEditorActions {...actions} />
     </SharedStageEditorChrome>
   );
@@ -47,12 +47,7 @@ export default function StageEditorChrome({
 
 /** Architect's chrome ABOVE the form: the stage's title. */
 export function StageEditorHeader() {
-  return (
-    <StageTitle
-      walkthrough={<WalkthroughButton />}
-      heightVariable={STAGE_HERO_HEIGHT_VARIABLE}
-    />
-  );
+  return <StageTitle walkthrough={<WalkthroughButton />} />;
 }
 
 function StageEditorActions({

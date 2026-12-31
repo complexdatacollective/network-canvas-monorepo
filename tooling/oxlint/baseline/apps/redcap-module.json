@@ -5,7 +5,6 @@
     "apps/redcap-module/architect/src/names.ts": 2,
     "apps/redcap-module/architect/src/openFile.test.ts": 1,
     "apps/redcap-module/architect/src/redcap/ProjectActions.tsx": 1,
-    "apps/redcap-module/architect/src/redcap/ProjectNav.tsx": 1,
     "apps/redcap-module/architect/src/sync.ts": 4,
     "apps/redcap-module/architect/vite.config.ts": 2,
     "apps/redcap-module/e2e/apikey-architect.mjs": 1,
@@ -82,7 +81,6 @@
   },
   "no-manual-memo": {
     "apps/redcap-module/architect/src/redcap/ProjectActions.tsx": 8,
-    "apps/redcap-module/architect/src/redcap/ProjectNav.tsx": 1,
     "apps/redcap-module/architect/src/redcap/RedcapStatus.tsx": 1,
     "apps/redcap-module/host/src/App.tsx": 6
   },

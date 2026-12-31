@@ -557,6 +557,64 @@ it('takes focus from a control that is inert while it leaves the page', () => {
   expect(heading).toHaveFocus();
 });
 
+describe('a page that is still leaving while the next one arrives', () => {
+  const pages = ({
+    location = NEXT_PATH,
+    isLeaving = true,
+    hasArrived = true,
+    isBehindModal = false,
+  }) => (
+    <>
+      <RouteFocus location={location} />
+      <div inert={isBehindModal}>
+        <div inert={isLeaving} data-leaving={isLeaving ? '' : undefined}>
+          <h1 {...routeFocusTargetProps}>Stages</h1>
+          <button type="button">Next</button>
+        </div>
+        {hasArrived && <h1 {...routeFocusTargetProps}>{ROUTE_TITLE}</h1>}
+      </div>
+    </>
+  );
+  const start = { location: START_PATH, isLeaving: false, hasArrived: false };
+
+  it('is passed over for the page that arrives', () => {
+    const announced = announcementRecorder();
+    const { rerender } = render(pages(start));
+    screen.getByRole('button', { name: 'Next' }).focus();
+    rerender(pages({}));
+    expect(screen.getByRole('heading', { name: ROUTE_TITLE })).toHaveFocus();
+    expect(announced()).toEqual([ROUTE_TITLE]);
+  });
+
+  it('is passed over behind an open modal too, where both are inert', () => {
+    const announced = announcementRecorder();
+    const { rerender } = render(pages({ ...start, isBehindModal: true }));
+    rerender(pages({ isBehindModal: true }));
+    expect(announced()).toEqual([ROUTE_TITLE]);
+  });
+
+  it('is not announced before the next page is there', async () => {
+    const announced = announcementRecorder();
+    const { rerender } = render(pages(start));
+    rerender(pages({ hasArrived: false }));
+    expect(announced()).toEqual([]);
+
+    rerender(pages({}));
+    // The observer reports in a microtask.
+    await act(() => Promise.resolve());
+    expect(announced()).toEqual([ROUTE_TITLE]);
+  });
+
+  it('is landed on again when it is called back before it has left', async () => {
+    const announced = announcementRecorder();
+    const { rerender } = render(pages({ ...start, isLeaving: true }));
+    rerender(pages({ hasArrived: false }));
+    rerender(pages({ hasArrived: false, isLeaving: false }));
+    await act(() => Promise.resolve());
+    expect(announced()).toEqual(['Stages']);
+  });
+});
+
 /**
  * A router can keep the page that was left in the document, hidden, so that
  * going back to it is immediate (Next's cache components do). Each such page

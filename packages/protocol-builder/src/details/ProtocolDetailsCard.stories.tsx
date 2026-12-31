@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 
+import { Badge } from '@codaco/fresco-ui/Badge';
 import Surface from '@codaco/fresco-ui/layout/Surface';
+import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { testId } from '@codaco/protocol-builder-core/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 
@@ -26,7 +28,13 @@ const protocolNamed = (name: string): CurrentProtocol => ({
 const CardFor = ({
   protocol,
   offline = false,
-}: Readonly<{ protocol: CurrentProtocol; offline?: boolean }>) => {
+  ...parts
+}: Readonly<
+  { protocol: CurrentProtocol; offline?: boolean } & Pick<
+    ComponentProps<typeof ProtocolDetailsCard>,
+    'status' | 'pages'
+  >
+>) => {
   const [host] = useState(() => {
     const memory = createMemoryEditorHost({ protocol });
     return offline
@@ -40,6 +48,7 @@ const CardFor = ({
   return (
     <EditorHostProvider host={host}>
       <ProtocolDetailsCard
+        {...parts}
         background={
           <div
             aria-hidden
@@ -92,6 +101,37 @@ export const Default: Story = {
         },
       ],
     },
+  },
+};
+
+/**
+ * With what the app adds: something about the protocol above its name, and the
+ * links to its other pages at the foot of the card.
+ */
+export const WithStatusAndPages: Story = {
+  args: {
+    ...Default.args,
+    status: <Badge appearance="outline">Read only</Badge>,
+    pages: (
+      <nav aria-label="Protocol pages" className="flex flex-wrap gap-8">
+        {['Stages', 'Resources', 'Codebook'].map((page) => (
+          <NativeLink key={page} href="#">
+            {page}
+          </NativeLink>
+        ))}
+      </nav>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Read only')).toBeVisible();
+    const pages = canvas.getByRole('navigation', { name: 'Protocol pages' });
+    const description = canvas.getByRole('textbox', {
+      name: 'Protocol description',
+    });
+    await expect(pages.getBoundingClientRect().top).toBeGreaterThan(
+      description.getBoundingClientRect().bottom,
+    );
   },
 };
 

@@ -13,9 +13,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import LibraryPanel from '~/components/Home/LibraryPanel';
 import StorageUnavailableBanner from '~/components/StorageUnavailableBanner';
 import { useAppDispatch } from '~/ducks/hooks';
+import SavedProtocols from '~/test/SavedProtocols';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
@@ -76,9 +76,14 @@ vi.mock('~/hooks/useProtocolLibrary', () => ({
     legacyProtocols: [],
     legacyChoices: [],
     isLoaded: true,
+    status: 'read',
+    readAgain: vi.fn(),
   }),
 }));
 vi.mock('~/utils/downloadNetcanvas', async () => {
+  // The real error classes, because useProtocolDownload narrows on
+  // `instanceof`: a look-alike defined here would take the generic failure
+  // branch, and the dialog under test would never open.
   const { DownloadRefusedError, UnresolvedAssetsError } =
     await import('@codaco/protocol-builder-core/download/bundleProtocol');
   return {
@@ -133,15 +138,11 @@ const renderSurface = (surface: Surface) => {
           ) : surface === 'unsaved' ? (
             <StorageUnavailableBanner />
           ) : (
-            <LibraryPanel
+            <SavedProtocols
               onOpenProtocol={vi.fn()}
               onOpenLegacyProtocol={vi.fn()}
               onUpgradeLegacyProtocol={vi.fn()}
               onOpenInLegacyArchitect={vi.fn()}
-              onOpenSample={vi.fn()}
-              onOpenDevProtocol={vi.fn()}
-              templates={[]}
-              onOpenTemplate={vi.fn()}
             />
           )}
         </DialogProvider>

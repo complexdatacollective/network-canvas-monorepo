@@ -10,6 +10,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectLayout from '~/components/ProjectNav/ProjectLayout';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -56,11 +57,13 @@ const renderSummary = (protocol: CurrentProtocol) => {
       <DialogProvider>
         <Toast.Provider>
           <Router hook={hook}>
-            <ActionToolbarProvider>
-              <ProjectLayout>
-                <SummaryPage />
-              </ProjectLayout>
-            </ActionToolbarProvider>
+            <AppUpdateProvider>
+              <ActionToolbarProvider>
+                <ProjectLayout>
+                  <SummaryPage />
+                </ProjectLayout>
+              </ActionToolbarProvider>
+            </AppUpdateProvider>
           </Router>
         </Toast.Provider>
       </DialogProvider>

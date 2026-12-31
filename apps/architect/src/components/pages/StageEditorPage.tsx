@@ -6,13 +6,14 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { useSelector, useStore } from 'react-redux';
-import { useLocation, useParams } from 'wouter';
+import { createPortal } from 'react-dom';
+import { useSelector } from 'react-redux';
+import { useLocation, useParams, useSearch } from 'wouter';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import { hostBarsStyle } from '@codaco/protocol-builder/fields/hostBars';
@@ -27,9 +28,9 @@ import { STAGE_FORM_ID } from '@codaco/protocol-builder/stagePage/stageFormId';
 import { renderSectionWalkthroughButton } from '@codaco/protocol-builder/walkthrough/SectionWalkthroughButton';
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import { creationIndex } from '@codaco/protocol-validation';
-import StageEditorNav, {
-  StageEditorOpeningToolbar,
-} from '~/components/ProjectNav/StageEditorNav';
+import ProjectSiteHeader from '~/components/ProjectNav/ProjectSiteHeader';
+import ProtocolBar from '~/components/ProjectNav/ProtocolBar';
+import { StageEditorOpeningToolbar } from '~/components/ProjectNav/StageEditorToolbar';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import StageDraftConflictDialog from '~/components/StageEditor/StageDraftConflictDialog';
 import StageEditorChrome, {
@@ -38,11 +39,7 @@ import StageEditorChrome, {
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
-import {
-  getLeavePersistence,
-  guardState,
-  stageDiscardDescriptions,
-} from '~/hooks/useProtocolNavGuard';
+import { leaveWithoutAsking } from '~/hooks/useProtocolNavGuard';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import {
   openStage,
@@ -53,6 +50,7 @@ import { readNewStage } from '~/protocolBuilder/editorPlaces';
 import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { belowSiteNavInWindow } from '~/utils/siteNavHeight';
 
 const ACTION_TOOLBAR_REACH = `var(${ACTION_TOOLBAR_REACH_VARIABLE})`;
 
@@ -76,18 +74,6 @@ const messages = defineMessages({
       'That stage no longer exists. It may have been deleted. Returning you to the protocol overview.',
     description:
       'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview.',
-  },
-  discardUnsavedStageChanges: {
-    id: 'architect.stageEditor.stageEditor.discardUnsavedStageChanges',
-    defaultMessage: 'Discard unsaved stage changes?',
-    description:
-      'Title of the confirmation dialog shown when the researcher cancels or leaves the stage editor while the stage has unsaved changes.',
-  },
-  discardChangesAndLeave: {
-    id: 'architect.stageEditor.stageEditor.discardChangesAndLeave',
-    defaultMessage: 'Discard Changes and Leave',
-    description:
-      'Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the Stages page.',
   },
   newStage: {
     id: 'architect.final.components.StageEditor.StageEditor.newStage',
@@ -113,15 +99,16 @@ const StageEditorRoute = () => {
   const { stageId: rawStageId } = useParams();
   const [, setLocation] = useLocation();
   const { openDialog } = useDialog();
-  const reduxStore = useStore<RootState>();
-  // State rather than a ref, because the chrome that portals into this column
-  // has to re-render when the element arrives: a ref's mutation tells React
-  // nothing, and the list would wait for some other reason to render.
+  // State rather than refs, because what portals into these has to re-render
+  // when the element arrives: a ref's mutation tells React nothing, and the
+  // list would wait for some other reason to render.
+  const [titleHost, setTitleHost] = useState<HTMLElement | null>(null);
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
 
   // The create flow carries its interface and its place in the interview on the
-  // URL, so a new stage can be linked to the way an existing one is.
-  const newStage = readNewStage(new URLSearchParams(window.location.search));
+  // URL, so a new stage can be linked to the way an existing one is. From the
+  // router, because the browser's address changes before the page does.
+  const newStage = readNewStage(new URLSearchParams(useSearch()));
   const insertAtIndex = newStage?.position;
   const requestedType = newStage?.type ?? null;
 
@@ -159,7 +146,7 @@ const StageEditorRoute = () => {
         message: messages.thatStageNoLongerExistsIt,
       }),
     });
-    setLocation('/protocol');
+    leaveWithoutAsking(() => setLocation('/protocol'));
   }, [openDialog, setLocation, stageMissing]);
 
   // Creating a stage is an edit. A tab that cannot make one has nothing to
@@ -209,64 +196,8 @@ const StageEditorRoute = () => {
     return { stageType: requestedType, position: createPosition };
   }, [createPosition, requestedType, stageId]);
 
-  const handleCancel = useCallback(async (): Promise<boolean> => {
-    if (!openStage.getSnapshot().dirty) {
-      setLocation('/protocol');
-      return true;
-    }
-
-    // One decision, one prompt. Cancel and Back ask the researcher the very
-    // same question about the very same draft, so Cancel joins the interlock
-    // the navigation guards already share rather than being the one exit that
-    // can stack a second identical dialog on top of the first.
-    if (guardState.prompting) return false;
-    guardState.prompting = true;
-    try {
-      // What is lost differs with whether this tab can save at all, and a tab
-      // that cannot must not be told the last saved version of the stage is
-      // waiting for it here.
-      const persistence = getLeavePersistence(reduxStore.getState());
-      const confirmed = await openDialog({
-        type: 'choice',
-        intent: 'warning',
-        size: 'readable',
-        title: createElement(AppMessage, {
-          message: messages.discardUnsavedStageChanges,
-        }),
-        description: createElement(AppMessage, {
-          message:
-            stageDiscardDescriptions[
-              persistence === 'no-protocol' ? 'saved' : persistence
-            ],
-        }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, {
-              message: messages.discardChangesAndLeave,
-            }),
-            value: true,
-          },
-          cancel: {
-            label: createElement(AppMessage, {
-              message: commonMessages.cancel,
-            }),
-            value: false,
-          },
-        },
-      });
-
-      if (confirmed) {
-        setLocation('/protocol');
-        return true;
-      }
-
-      return false;
-    } finally {
-      guardState.prompting = false;
-    }
-  }, [openDialog, reduxStore, setLocation]);
-
-  const cancel = useCallback(() => void handleCancel(), [handleCancel]);
+  // The guard of every navigation asks first if the stage has unsaved changes.
+  const cancel = useCallback(() => setLocation('/protocol'), [setLocation]);
 
   // A browser-level exit (refresh, tab close, window close) is the one way out
   // of a dirty editor that no in-app guard can intercept, and the draft lives
@@ -307,10 +238,13 @@ const StageEditorRoute = () => {
     [cancel, outlineHost],
   );
 
-  const renderHeader = useCallback(() => <StageEditorHeader />, []);
+  const renderHeader = useCallback(
+    () => titleHost && createPortal(<StageEditorHeader />, titleHost),
+    [titleHost],
+  );
 
   const handleSaved = useCallback(() => {
-    setLocation('/protocol');
+    leaveWithoutAsking(() => setLocation('/protocol'));
   }, [setLocation]);
 
   // While the stale-URL redirect effect runs, and for a create with no
@@ -328,9 +262,11 @@ const StageEditorRoute = () => {
   return (
     <StageEditorScroller
       coveredTop={`var(${NAV_BAR_REACH_VARIABLE})`}
+      windowCoveredTop={belowSiteNavInWindow(NAV_BAR_REACH_VARIABLE)}
       coveredBottom={ACTION_TOOLBAR_REACH}
     >
-      <StageEditorNav stageName={stageName} onCancel={cancel} />
+      <ProjectSiteHeader />
+      <ProtocolBar stageName={stageName} />
       {/* Before the editor, whose own controls take these ones' place. */}
       <StageEditorOpeningToolbar
         isNewStage={stageId === null}
@@ -340,20 +276,21 @@ const StageEditorRoute = () => {
         stageId={stageId}
         insertAtIndex={insertAtIndex}
       />
-      {/*
-       * The route's real heading and `RouteFocus`'s landing point, `sr-only`
-       * because the editor's visible hero heading is the stage-name INPUT —
-       * which is a control and cannot be a heading. Focus lands here on every
-       * arrival, this stage included: nothing the editor draws claims it.
-       *
-       * Above everything else the route draws, so the reading order starts
-       * here: this heading, the section list beside the editor, then the
-       * editor — whose first thing is the stage's title.
-       */}
-      <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
-        {stageName}
-      </Heading>
-      {/*
+      <main id={SITE_NAVIGATION_SKIP_TARGET_ID} className="outline-none">
+        {/*
+         * The route's real heading and `RouteFocus`'s landing point, `sr-only`
+         * because the editor's visible hero heading is the stage-name INPUT —
+         * which is a control and cannot be a heading. Focus lands here on every
+         * arrival, this stage included: nothing the editor draws claims it.
+         *
+         * Above everything else the route draws, so the reading order starts
+         * here: this heading, the stage's title, the section list, then the
+         * editor.
+         */}
+        <Heading level="h1" className="sr-only" {...routeFocusTargetProps}>
+          {stageName}
+        </Heading>
+        {/*
         The route's gutter, OUTSIDE the query container. What the container
         measures is what the grid decides on, so a gutter inside it makes the
         editor answer about 32px (48px above phone width) of padding the
@@ -363,17 +300,33 @@ const StageEditorRoute = () => {
         inside, the columns split from 960px of viewport instead of 1008 and
         the list rendered 208px wide instead of 256.
       */}
-      <div className="phone-landscape:px-6 px-4">
-        {/*
+        <div className="phone-landscape:px-6 px-4">
+          {/*
           The container is the column, and the grid inside it is what the
           column's own width is asked about: an element declaring `@container`
           is a container for what it CONTAINS, so a query written on the same
           element would be answered by whatever happens to be above the page
           instead — which is nothing, and the two columns would never arrive.
         */}
-        <div className="@container mx-auto w-full max-w-6xl">
-          <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
+          <div className="@container relative mx-auto w-full max-w-6xl">
+            {/* What the card of the stage grows into (`pageMorph`): the part of
+                the editor that a window can show. */}
+            <div
+              aria-hidden
+              data-part="stage-sheet"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[min(100%,100dvh)]"
+            />
             {/*
+              The stage's title, as wide as both columns below it. The editor
+              portals it here from its header slot, as it does the list. The
+              margin is the gap that the editor has between its own parts.
+            */}
+            <div ref={setTitleHost} className="mb-6" />
+            <div
+              data-part="stage-editor"
+              className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10"
+            >
+              {/*
               Where the section list goes. The editor publishes its sections on
               the action slot, which is called inside the form — so the chrome
               rendered there portals the list up into this column, and the list
@@ -382,24 +335,8 @@ const StageEditorRoute = () => {
               No gutter of its own: the route's is already outside both
               columns, and this column is the one that takes it as given.
             */}
-            <div
-              ref={setOutlineHost}
-              style={OUTLINE_BARS}
-              // Started below the editor's TITLE rather than at the top of the
-              // column, where the list sat alone above everything — clear of
-              // the cards it is an index of. `stageHeroHeight.ts` has the rest
-              // of the account, the title's measured height included; the
-              // `1.5rem` is the `gap-6` the package's shell lays its own slots
-              // out with, and is the only thing about that shell stated here.
-              //
-              // Padding on this column rather than on the list, so the list's
-              // own `sticky` still comes to rest under the navigation bar
-              // instead of that far below it. Only above the two-column
-              // breakpoint: below it this is a strip of chips ABOVE the
-              // editor, with no title beside it to sit under.
-              className="@min-[60rem]:pt-[calc(var(--architect-stage-hero-height)+1.5rem)]"
-            />
-            {/*
+              <div ref={setOutlineHost} style={OUTLINE_BARS} />
+              {/*
               The editor column gives the route's gutter back, because the
               package pads this column itself — the editor is a whole page in
               a host that draws no list, so its own gutter is not Architect's
@@ -411,36 +348,37 @@ const StageEditorRoute = () => {
               labelled by, and every section is a subsection of that. The
               package states nothing of its own.
             */}
-            <div className="phone-landscape:-mx-6 -mx-4">
-              {/*
+              <div className="phone-landscape:-mx-6 -mx-4">
+                {/*
                 A row being written in one of the editor's dialogs is unsaved
                 work the stage's own draft knows nothing about, so Back and a
                 refresh ask about it too.
               */}
-              <ProtocolBuilder
-                adapter={adapter}
-                protocolId={activeProtocolId}
-                dialogDraftRegistrar={registerStageDialogDraft}
-              >
-                <SectionHeaderActionContext
-                  value={renderSectionWalkthroughButton}
+                <ProtocolBuilder
+                  adapter={adapter}
+                  protocolId={activeProtocolId}
+                  dialogDraftRegistrar={registerStageDialogDraft}
                 >
-                  <EnclosingHeadingLevel level="h2">
-                    <StageEditor
-                      key={editorGeneration}
-                      target={target}
-                      formId={STAGE_FORM_ID}
-                      actions={renderChrome}
-                      header={renderHeader}
-                      onSaved={handleSaved}
-                    />
-                  </EnclosingHeadingLevel>
-                </SectionHeaderActionContext>
-              </ProtocolBuilder>
+                  <SectionHeaderActionContext
+                    value={renderSectionWalkthroughButton}
+                  >
+                    <EnclosingHeadingLevel level="h2">
+                      <StageEditor
+                        key={editorGeneration}
+                        target={target}
+                        formId={STAGE_FORM_ID}
+                        actions={renderChrome}
+                        header={renderHeader}
+                        onSaved={handleSaved}
+                      />
+                    </EnclosingHeadingLevel>
+                  </SectionHeaderActionContext>
+                </ProtocolBuilder>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </StageEditorScroller>
   );
 };

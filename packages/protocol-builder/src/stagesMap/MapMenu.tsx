@@ -157,7 +157,7 @@ export default function MapMenu({
         {!isReadOnly && (
           <DropdownMenuItem
             icon={<Trash2 />}
-            className="text-destructive"
+            className="text-destructive-ink"
             onClick={() => actions.removeSkipLogic(stageId)}
           >
             {intl.formatMessage(messages.removeSkipLogic)}
@@ -223,7 +223,7 @@ export default function MapMenu({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             icon={<Trash2 />}
-            className="text-destructive"
+            className="text-destructive-ink"
             onClick={() => actions.remove(id)}
           >
             {intl.formatMessage(messages.remove)}

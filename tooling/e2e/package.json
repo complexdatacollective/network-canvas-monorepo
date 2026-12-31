@@ -19,7 +19,8 @@
     "typecheck": "tsc --build --noEmit"
   },
   "dependencies": {
-    "@codaco/app-i18n": "workspace:^"
+    "@codaco/app-i18n": "workspace:^",
+    "@formatjs/icu-messageformat-parser": "catalog:"
   },
   "devDependencies": {
     "@codaco/tsconfig": "workspace:^",

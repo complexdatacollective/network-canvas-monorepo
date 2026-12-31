@@ -1,7 +1,7 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import PageHeading from '@codaco/protocol-builder/pageHeading/PageHeading';
 import ProtocolSummaryPage from '@codaco/protocol-builder/summary/ProtocolSummaryPage';
-import PageHeading from '~/components/ProjectNav/PageHeading';
 import { pageInsetClasses } from '~/components/ProjectNav/pageInset';
 import { cx } from '~/utils/cva';
 import { PAGE_BARS } from '~/utils/pageBars';
@@ -32,9 +32,19 @@ const SummaryPage = () => {
           description={intl.formatMessage(
             messages.belowIsAComprehensiveSummaryOf,
           )}
+          // The first sheet of the summary has a margin of its own above it.
+          className="pb-0"
         />
       </div>
-      <ProtocolSummaryPage />
+      {/* The summary is a document on paper: light in the dark theme too, and
+          printed as it is seen. The colors that a parent publishes for what is
+          inside it are published again, because those of the page are dark. */}
+      <div
+        data-theme="light"
+        className="text-text publish-colors [--scoped-bg:var(--background)]"
+      >
+        <ProtocolSummaryPage />
+      </div>
     </div>
   );
 };

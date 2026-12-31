@@ -1,0 +1,295 @@
+/*
+ * The movement between the page of the stages and the other pages of a protocol
+ * (`pageMorph.ts`, which also says how the parts move).
+ *
+ * The parts move by themselves, and not with what they are in, so that a card
+ * can change its proportions while its text does not. The browser takes a
+ * picture of each named part, so there are few of them, and none is much larger
+ * than the window. The rest of the page is one picture, as large as the window.
+ */
+
+[data-page-morph] {
+  & [data-part='site-header'] {
+    view-transition-name: page-header;
+  }
+
+  & [data-part='toolbars'] {
+    view-transition-name: page-toolbars;
+  }
+
+  & [data-page-morph-protocol] {
+    & [data-part='protocol-card'] {
+      view-transition-name: protocol-card;
+    }
+
+    & [data-part='protocol-picture'] {
+      view-transition-name: protocol-picture;
+    }
+
+    & [data-part='protocol-name'] {
+      view-transition-name: protocol-name;
+    }
+
+    & [data-part='protocol-details'] {
+      view-transition-name: protocol-details;
+    }
+
+    & [data-part='protocol-status'] {
+      view-transition-name: protocol-status;
+    }
+
+    & [data-part='protocol-pages'] {
+      view-transition-name: protocol-pages;
+    }
+  }
+}
+
+/* A new stage has no card that could turn into its editor. */
+[data-page-morph$='-stage'] {
+  /* The editor has no surface of its own, so the card of a stage grows into an
+     empty sheet, which is gone once the sections have arrived. */
+  & [data-page-morph-stage] [data-part='stage-card'],
+  & [data-part='stage-sheet'] {
+    view-transition-name: stage-sheet;
+  }
+
+  /* In the card that is marked, or in the editor, and in no other card. */
+  & [data-page-morph-stage] [data-part='stage-picture'],
+  & main [data-part='stage-picture']:not([data-map-key] *) {
+    view-transition-name: stage-picture;
+  }
+
+  & [data-page-morph-stage] [data-part='stage-name'],
+  & main [data-part='stage-name']:not([data-map-key] *) {
+    view-transition-name: stage-name;
+  }
+
+  /* The map draws what is inside a card only once the card is on the screen, and
+     would leave its parts out of the picture that the browser takes before. */
+  & [data-page-morph-stage] [data-part='stage-card'] {
+    content-visibility: visible;
+  }
+}
+
+/* What arrives with the new page. It is live in the picture of the page. */
+@keyframes page-morph-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
+  }
+}
+
+@keyframes page-morph-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-page-morph='opens-page'][data-page-morph-arrives] main > :not(h1),
+[data-page-morph='opens-stage'][data-page-morph-arrives] main form section {
+  animation: page-morph-arrive var(--page-morph-duration)
+    var(--page-morph-easing) backwards;
+}
+
+/* The editor comes once the sheet is large enough to be behind all of it. What
+   the name and the picture are in stays, because they would fade with it. */
+[data-page-morph='opens-stage'][data-page-morph-arrives] main {
+  & [data-part='stage-editor'],
+  & [data-part='stage-name'] ~ * {
+    animation: page-morph-appear 200ms linear 260ms backwards;
+  }
+
+  & form section {
+    animation-delay: 360ms;
+
+    &:nth-of-type(1) {
+      animation-delay: 260ms;
+    }
+
+    &:nth-of-type(2) {
+      animation-delay: 310ms;
+    }
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--page-morph-duration);
+  animation-timing-function: var(--page-morph-easing);
+}
+
+/* The one picture turns into the other quickly, while the part still moves. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 180ms;
+  animation-timing-function: linear;
+  animation-delay: 0s;
+}
+
+/* From the back to the front, whichever page a part belongs to. */
+::view-transition-group(stage-sheet) {
+  z-index: 1;
+}
+
+::view-transition-group(stage-picture),
+::view-transition-group(stage-name) {
+  z-index: 2;
+}
+
+::view-transition-group(protocol-card) {
+  z-index: 3;
+}
+
+::view-transition-group(protocol-picture) {
+  z-index: 4;
+}
+
+::view-transition-group(protocol-name),
+::view-transition-group(protocol-details),
+::view-transition-group(protocol-status),
+::view-transition-group(protocol-pages) {
+  z-index: 5;
+}
+
+/* Only on the card, so they are there only while the card is large enough. The
+   links are in the menu of a narrow bar. */
+::view-transition-old(protocol-details),
+::view-transition-old(protocol-pages):only-child {
+  animation-duration: 60ms;
+}
+
+::view-transition-new(protocol-details),
+::view-transition-new(protocol-pages):only-child {
+  animation-delay: 260ms;
+}
+
+::view-transition-group(page-header),
+::view-transition-group(page-toolbars) {
+  z-index: 6;
+}
+
+/* The surface of a card is drawn here and not only in the pictures, so that it
+   and its shadow keep the size of the card while the card changes. */
+::view-transition-image-pair(protocol-card) {
+  @apply bg-platinum rounded shadow-xl;
+
+  overflow: clip;
+}
+
+[data-theme='dark']::view-transition-image-pair(protocol-card) {
+  @apply bg-surface;
+}
+
+::view-transition-image-pair(stage-sheet) {
+  @apply bg-surface shadow-lg;
+
+  overflow: clip;
+  border-radius: 16px;
+}
+
+[data-page-morph='opens-stage']::view-transition-image-pair(stage-sheet) {
+  animation: page-morph-leave 280ms linear 280ms both;
+}
+
+[data-page-morph='closes-stage']::view-transition-image-pair(stage-sheet) {
+  animation: page-morph-leave 120ms linear reverse both;
+}
+
+@keyframes page-morph-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+/* What is on a card stays as large as it is, and the card closes over it or
+   opens. It comes when the card is about as large, and leaves before that ends. */
+::view-transition-old(protocol-card),
+::view-transition-new(protocol-card),
+::view-transition-old(stage-sheet),
+::view-transition-new(stage-sheet) {
+  inset-inline: 0;
+  inline-size: auto;
+  block-size: auto;
+  margin-inline: auto;
+  overflow: clip;
+
+  /* The surface of a stage's card is animated backwards as it closes. */
+  animation-direction: normal;
+
+  /* The browser would add up the light of both and of the surface. */
+  mix-blend-mode: normal !important;
+}
+
+::view-transition-old(protocol-card),
+::view-transition-old(stage-sheet) {
+  animation-duration: 90ms;
+}
+
+::view-transition-new(protocol-card) {
+  animation-delay: 240ms;
+}
+
+/* Of the card, only its foot is left here. The bar is as low as what is on it. */
+[data-page-morph^='opens']::view-transition-old(protocol-card),
+[data-page-morph^='closes']::view-transition-new(protocol-card) {
+  inset-block: auto 0;
+}
+
+[data-page-morph^='opens']::view-transition-new(protocol-card),
+[data-page-morph^='closes']::view-transition-old(protocol-card) {
+  inset-block: 0;
+  margin-block: auto;
+}
+
+/* The picture stays at the start of the card, however wide the card is. That of
+   the bar is only seen while the card is about as low as the bar. */
+::view-transition-group(protocol-picture) {
+  @apply rounded;
+
+  overflow: clip;
+}
+
+::view-transition-old(protocol-picture),
+::view-transition-new(protocol-picture) {
+  block-size: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
+
+[data-page-morph^='opens']::view-transition-old(protocol-picture) {
+  animation-duration: 280ms;
+}
+
+[data-page-morph^='opens']::view-transition-new(protocol-picture) {
+  animation-delay: 160ms;
+}
+
+[data-page-morph^='closes']::view-transition-old(protocol-picture) {
+  animation-duration: 100ms;
+}
+
+[data-page-morph^='closes']::view-transition-new(protocol-picture) {
+  animation-duration: 240ms;
+}
+
+[dir='rtl']::view-transition-old(protocol-picture),
+[dir='rtl']::view-transition-new(protocol-picture) {
+  object-position: right top;
+}
+
+/* Text keeps its proportions: it is as high as its place, and as wide as that
+   makes it. */
+::view-transition-old(protocol-name),
+::view-transition-new(protocol-name),
+::view-transition-old(protocol-status),
+::view-transition-new(protocol-status),
+::view-transition-old(protocol-pages),
+::view-transition-new(protocol-pages),
+::view-transition-old(stage-name),
+::view-transition-new(stage-name) {
+  inline-size: auto;
+  block-size: 100%;
+}

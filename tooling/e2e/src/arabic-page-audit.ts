@@ -1,12 +1,7 @@
 /**
- * Checks over a whole page shown in Arabic, for the Playwright suites
- * (through `page.evaluate`). The Storybook suites check that each component
- * mirrors (`direction-audit`); these check what only a running app shows: the
- * page as composed, in the translation it actually ships with.
- *
- * `auditArabicPage` is self-contained, with its helpers declared inside it:
- * Playwright sends it to the page as source text, so nothing it uses may come
- * from this module's scope.
+ * Checks of a whole page shown in Arabic, for the Playwright suites.
+ * `auditArabicPage` declares its helpers inside it, because Playwright sends its
+ * source to the page (`page.evaluate`), where nothing else of this module is.
  */
 
 export type ArabicPageAuditOptions = Readonly<{
@@ -21,10 +16,10 @@ export type ArabicPageAuditOptions = Readonly<{
    */
   untranslated?: readonly string[];
   /**
-   * Messages of the interface that have no Arabic yet and are shown in
-   * English until they are translated (`pendingTranslations`). Matched
-   * against the whole of a text, so that the same words anywhere else count.
-   * A `#` stands for any number.
+   * Messages of the interface that have no Arabic yet (`pendingTranslations`):
+   * each is the source of a regular expression (with the flags `su`) for the
+   * whole text of an element, a text node or an attribute. Its groups match the
+   * values in the message, which are still checked.
    */
   pending?: readonly string[];
   /**
@@ -88,10 +83,6 @@ export function auditArabicPage(
       entry.toLowerCase().split(/[^a-z]+/),
     ),
   );
-
-  const withoutNumbers = (text: string) => text.trim().replace(/\d+/g, '#');
-  const pending = new Set((options.pending ?? []).map(withoutNumbers));
-  const isPending = (text: string) => pending.has(withoutNumbers(text));
 
   const describe = (element: Element) => {
     const id = element.id ? `#${element.id}` : '';
@@ -221,6 +212,50 @@ export function auditArabicPage(
         .match(LATIN_WORD) ?? []
     ).filter((word) => !allowed.has(word.toLowerCase()));
 
+  const messages = (options.pending ?? []).map(
+    (source) => new RegExp(`^\\s*(?:${source})\\s*$`, 'dsu'),
+  );
+  // The loose Latin in `text`, which begins at `start` in `whole`, unless
+  // `whole` is a message that is not translated yet and `text` has none in
+  // the values of that message.
+  const unexplainedLatin = (text: string, whole = text, start = 0) => {
+    const english = looseLatin(text);
+    if (english.length === 0) return english;
+    const explained = messages.some((message) => {
+      const values = message.exec(whole)?.indices?.slice(1);
+      if (!values) return false;
+      const inValues = Array.from({ length: text.length }, (_, index) => {
+        const at = start + index;
+        return values.some((span) => span && at >= span[0] && at < span[1])
+          ? text.charAt(index)
+          : ' ';
+      });
+      return looseLatin(inValues.join('')).length === 0;
+    });
+    return explained ? [] : english;
+  };
+  // A message with a link in it is several text nodes in one element.
+  const unexplainedLatinIn = (node: Node, text: string) => {
+    const english = unexplainedLatin(text);
+    if (messages.length === 0) return english;
+    for (
+      let element = node.parentElement;
+      element && english.length > 0;
+      element = element === body ? null : element.parentElement
+    ) {
+      const before = document.createRange();
+      before.setStart(element, 0);
+      before.setEnd(node, 0);
+      const start = before.toString().length;
+      if (
+        unexplainedLatin(text, element.textContent ?? '', start).length === 0
+      ) {
+        return [];
+      }
+    }
+    return english;
+  };
+
   // Text: Arabic marked as another language, and Latin left loose in the
   // Arabic interface.
   const names = new Set<string>();
@@ -253,8 +288,8 @@ export function auditArabicPage(
     // Text nobody sees laid out is text only a screen reader reads (a
     // visually hidden label, a live region): English by rule, names inserted
     // into it included.
-    if (!isDrawn(parent) || isPending(text)) continue;
-    const english = looseLatin(text);
+    if (!isDrawn(parent)) continue;
+    const english = unexplainedLatinIn(node, text);
     if (english.length > 0 && !reported.has(parent)) {
       reported.add(parent);
       issues.push(
@@ -277,8 +312,8 @@ export function auditArabicPage(
     return names.has(bare);
   };
   const read = (element: Element, label: string, value: string) => {
-    if (!value.trim() || isName(value) || isPending(value)) return;
-    const english = looseLatin(value);
+    if (!value.trim() || isName(value)) return;
+    const english = unexplainedLatin(value);
     if (english.length > 0) {
       issues.push(
         `${describe(element)} has ${label} “${value.slice(0, 60)}”, Latin text that is neither translated nor a name the page shows: ${english.slice(0, 5).join(' ')}`,

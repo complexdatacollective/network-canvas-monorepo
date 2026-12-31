@@ -1,8 +1,7 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
-import Heading from '@codaco/fresco-ui/typography/Heading';
 
+import PageHeading from '../pageHeading/PageHeading.tsx';
 import Codebook, { type CodebookProps } from './Codebook.tsx';
 
 const messages = defineMessages({
@@ -28,9 +27,10 @@ export default function CodebookPage({
   return (
     <>
       {showHeading && (
-        <Heading level="h1" {...routeFocusTargetProps}>
-          {intl.formatMessage(messages.codebook)}
-        </Heading>
+        <PageHeading
+          title={intl.formatMessage(messages.codebook)}
+          className="max-w-none pb-8"
+        />
       )}
       <Codebook {...props} />
     </>

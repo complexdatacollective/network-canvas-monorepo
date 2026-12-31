@@ -6,6 +6,7 @@ import { pendingTranslations } from '@codaco/e2e-helpers/pending-translations';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Every page of Architect, shown in Arabic with a protocol that uses every
@@ -26,7 +27,6 @@ const UNTRANSLATED = [
   'Network Canvas',
   'Architect',
   'Interviewer',
-  'GitHub',
   'Mapbox',
   'API',
   'GeoJSON',
@@ -44,13 +44,80 @@ type PageCase = {
   open: (page: Page) => Promise<void>;
 };
 
+/** Opens the first page of the start screen. */
+const openStartScreen = async (page: Page) => {
+  await page.goto('/');
+  await expect(page.locator('#boot-loader')).toBeHidden();
+  const start = new StartScreen(page);
+  // The card for the seeded protocol is the last of them.
+  await expect(start.choices).toHaveCount(4);
+  return start;
+};
+
+const openTemplates = async (page: Page) => {
+  const start = await openStartScreen(page);
+  await start.openTemplates();
+  await expect(
+    start.templates.getByRole('button', { expanded: false }),
+  ).toHaveCount(9);
+};
+
+const openProtocols = async (page: Page) => {
+  const start = await openStartScreen(page);
+  await start.openProtocols();
+  await expect(
+    page.getByRole('gridcell').filter({ hasText: protocol.name }),
+  ).toBeVisible();
+  return start;
+};
+
 const PAGES: PageCase[] = [
   {
-    name: 'home',
+    name: 'start',
     open: async (page) => {
-      await page.goto('/');
-      await expect(page.locator('#boot-loader')).toBeHidden();
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await openStartScreen(page);
+    },
+  },
+  {
+    name: 'create a protocol',
+    open: async (page) => {
+      await (await openStartScreen(page)).openCreate();
+    },
+  },
+  {
+    name: 'saved protocols',
+    open: async (page) => {
+      await openProtocols(page);
+    },
+  },
+  {
+    // Which is there only once the last protocol has been deleted.
+    name: 'empty list of protocols',
+    open: async (page) => {
+      const { current } = await openProtocols(page);
+      // The name of the button is for screen readers, so it is in English.
+      await page
+        .getByRole('button', { name: `Actions for ${protocol.name}` })
+        .click();
+      await page.getByRole('menuitem').last().click();
+      await page.getByTestId('dialog-primary').click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(current.getByRole('heading', { level: 3 })).toBeVisible();
+      await expect(page.getByRole('grid')).toHaveCount(0);
+    },
+  },
+  { name: 'templates', open: openTemplates },
+  {
+    name: 'open template',
+    open: async (page) => {
+      await openTemplates(page);
+      // The template's name is in English in every language.
+      await page
+        .getByRole('button', { name: /^Care & Support Networks/ })
+        .click();
+      await expect(
+        page.getByRole('region', { name: 'Care & Support Networks' }),
+      ).toBeVisible();
     },
   },
   {

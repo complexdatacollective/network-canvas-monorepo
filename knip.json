@@ -325,7 +325,7 @@
       }
     },
     // The prototype REDCap External Module. Its three Vite builds use configs
-    // outside the package root; the Architect build swaps two of Architect's
+    // outside the package root; the Architect build swaps some of Architect's
     // modules for the overlays in architect/src/redcap/ and stubs the PWA
     // module, so those files are entries rather than imports. The e2e and
     // setup scripts are run by hand against a local REDCap (README.md).
@@ -340,7 +340,8 @@
         "architect/src/bridge.ts!",
         "architect/src/preview.ts!",
         "architect/src/pwaStub.ts!",
-        "architect/src/redcap/ProjectNav.tsx!",
+        "architect/src/redcap/PreviewButton.tsx!",
+        "architect/src/redcap/ProtocolStatus.tsx!",
         "architect/src/redcap/ProjectActions.tsx!",
         "scripts/*.{mjs,ts}",
         "host/scripts/*.{mjs,ts}",

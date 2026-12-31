@@ -206,6 +206,10 @@ const EditFailure = ({ error }: { error: string | null }) =>
 type ProtocolDetailsCardProps = Readonly<{
   /** Artwork behind the card's upper part. */
   background: ReactNode;
+  /** What is said about the protocol, above its name. */
+  status?: ReactNode;
+  /** The links to the other pages of the protocol, at the foot of the card. */
+  pages?: ReactNode;
   /** Whether the card grows into place, when motion is not reduced. */
   animateEntrance?: boolean;
 }>;
@@ -216,6 +220,8 @@ type ProtocolDetailsCardProps = Readonly<{
  */
 export default function ProtocolDetailsCard({
   background,
+  status,
+  pages,
   animateEntrance = false,
 }: ProtocolDetailsCardProps) {
   const intl = useAppIntl();
@@ -399,18 +405,34 @@ export default function ProtocolDetailsCard({
 
   return (
     <ProtocolCard
-      background={background}
-      gradientClassName="from-rich-black/25 via-platinum/50 to-platinum via-20% to-45%"
+      data-part="protocol-card"
+      background={
+        // The picture and what fades it into the card are one part, as large
+        // as the card, but with nothing below where the picture is seen.
+        <div
+          data-part="protocol-picture"
+          className="absolute inset-0 overflow-clip rounded-[inherit]"
+        >
+          <div className="absolute inset-x-0 top-0 h-1/2 overflow-clip">
+            <div className="absolute inset-x-0 top-0 h-[200%]">
+              {background}
+              <div className="from-rich-black/25 via-platinum/50 to-platinum dark:via-surface/50 dark:to-surface absolute inset-0 bg-linear-to-b via-20% to-45%" />
+            </div>
+          </div>
+        </div>
+      }
+      gradientClassName="hidden"
       initial={animate ? { scale: 0, opacity: 0 } : false}
       animate={{ scale: 1, opacity: 1 }}
       transition={springs.bouncy}
-      className="mx-auto max-w-3xl shadow-xl"
+      className="dark:border-outline dark:bg-surface dark:text-surface-contrast mx-auto max-w-3xl shadow-xl"
     >
       <div className="relative z-10 flex flex-col gap-5 p-7">
         {/* Top controls row — reserves space above the heading (pushing the
             dark title clear of the gradient's dark top) and houses the
             requires-internet pill, mirroring interviewer's DeckCard. */}
-        <div className="flex min-h-14 items-start justify-end">
+        <div className="flex min-h-14 items-start justify-end gap-3">
+          {status}
           {requiresInternet && (
             <Badge
               tone="warning"
@@ -444,13 +466,14 @@ export default function ProtocolDetailsCard({
               whichever way it reads; empty, the placeholder keeps the
               interface's direction (`dir="auto"` counted it left to right). */}
           <textarea
+            data-part="protocol-name"
             rows={1}
             className={headingVariants({
               level: 'h1',
               variant: 'page-heading',
               margin: 'none',
               className: cx(
-                'text-navy-taupe placeholder:text-navy-taupe/50 focus-visible:ring-sea-green field-sizing-content w-full resize-none rounded-sm border-none bg-transparent p-0 font-black outline-none focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-sea-green field-sizing-content w-full resize-none rounded-sm border-none bg-transparent p-0 font-black text-current outline-none placeholder:text-current/50 focus-visible:ring-2 focus-visible:outline-none',
                 'text-own-direction max-h-[3lh] overflow-hidden wrap-break-word',
                 // WebKit on iOS greys a disabled field's text through this
                 // property rather than `color`, which would fade the title.
@@ -541,7 +564,7 @@ export default function ProtocolDetailsCard({
             id={allowanceId}
             className={cx(
               'font-monospace text-xs tracking-wide uppercase',
-              notice?.isRefusal ? errorClass : 'text-navy-taupe/70',
+              notice?.isRefusal ? errorClass : 'text-current/70',
               !notice &&
                 PROTOCOL_NAME_MAX_LENGTH - nameGraphemes >
                   ALLOWANCE_VISIBLE_FROM &&
@@ -557,52 +580,59 @@ export default function ProtocolDetailsCard({
           <EditFailure error={nameCommits.failure} />
         </div>
 
-        <TextAreaField
-          aria-label={'Protocol description'}
-          className="[&>textarea]:field-sizing-content [&>textarea]:max-h-52 [&>textarea]:min-h-24"
-          placeholder={intl.formatMessage(
-            messages.enterADescriptionForYourProtocol,
-          )}
-          disabled={readOnly}
-          value={localDescription}
-          onChange={(value) => {
-            setLocalDescription(value ?? '');
-            descriptionCommits.withdrawFailure();
-          }}
-          onBlur={() => {
-            if (readOnly) return;
-            const next = stripXmlIllegalCharacters(localDescription);
-            setLocalDescription(next);
-            if (next === descriptionCommits.latest) {
+        <div data-part="protocol-details" className="flex flex-col gap-5">
+          <TextAreaField
+            aria-label={'Protocol description'}
+            className="[&>textarea]:field-sizing-content [&>textarea]:max-h-52 [&>textarea]:min-h-24"
+            placeholder={intl.formatMessage(
+              messages.enterADescriptionForYourProtocol,
+            )}
+            disabled={readOnly}
+            value={localDescription}
+            onChange={(value) => {
+              setLocalDescription(value ?? '');
               descriptionCommits.withdrawFailure();
-              return;
-            }
-            void descriptionCommits.commit(next, {
-              type: 'setDetails',
-              description: next,
-            });
-          }}
-        />
-        <EditFailure error={descriptionCommits.failure} />
+            }}
+            onBlur={() => {
+              if (readOnly) return;
+              const next = stripXmlIllegalCharacters(localDescription);
+              setLocalDescription(next);
+              if (next === descriptionCommits.latest) {
+                descriptionCommits.withdrawFailure();
+                return;
+              }
+              void descriptionCommits.commit(next, {
+                type: 'setDetails',
+                description: next,
+              });
+            }}
+          />
+          <EditFailure error={descriptionCommits.failure} />
 
-        <div className="text-navy-taupe/70 font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide uppercase">
-          <span>
-            {intl.formatMessage(messages.stages, { count: stageCount })}
-          </span>
-          <span aria-hidden>/</span>
-          <PlaceLink place={{ page: 'codebook' }}>
-            {intl.formatMessage(messages.node, {
-              nodeTypeCount: nodeTypeCount,
-            })}
-          </PlaceLink>
-          <span aria-hidden>/</span>
-          <PlaceLink place={{ page: 'codebook' }}>
-            {intl.formatMessage(messages.edge, {
-              edgeTypeCount: edgeTypeCount,
-            })}
-          </PlaceLink>
+          <div className="font-monospace flex flex-wrap items-center gap-2 text-xs tracking-wide text-current/70 uppercase">
+            <span>
+              {intl.formatMessage(messages.stages, { count: stageCount })}
+            </span>
+            <span aria-hidden>/</span>
+            <PlaceLink place={{ page: 'codebook' }}>
+              {intl.formatMessage(messages.node, {
+                nodeTypeCount: nodeTypeCount,
+              })}
+            </PlaceLink>
+            <span aria-hidden>/</span>
+            <PlaceLink place={{ page: 'codebook' }}>
+              {intl.formatMessage(messages.edge, {
+                edgeTypeCount: edgeTypeCount,
+              })}
+            </PlaceLink>
+          </div>
         </div>
       </div>
+      {pages !== undefined && (
+        <div className="bg-surface text-surface-contrast border-outline relative border-t px-7 py-6">
+          {pages}
+        </div>
+      )}
     </ProtocolCard>
   );
 }

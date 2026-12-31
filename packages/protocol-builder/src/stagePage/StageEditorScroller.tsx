@@ -5,6 +5,8 @@ import { hostBarsStyle } from '../fields/hostBars.ts';
 type StageEditorScrollerProps = Readonly<{
   /** How much of the top of the page the host's bars cover: a CSS length. */
   coveredTop: string;
+  /** How far down the window those bars reach now, if a header is above them. */
+  windowCoveredTop?: string;
   /** How much of the bottom of the page the host's bars cover: a CSS length. */
   coveredBottom: string;
   children: ReactNode;
@@ -20,6 +22,7 @@ type StageEditorScrollerProps = Readonly<{
  */
 export default function StageEditorScroller({
   coveredTop,
+  windowCoveredTop,
   coveredBottom,
   children,
 }: StageEditorScrollerProps) {
@@ -27,7 +30,11 @@ export default function StageEditorScroller({
     <div
       className="relative h-full overflow-y-auto pb-32"
       style={{
-        ...hostBarsStyle({ top: coveredTop, bottom: coveredBottom }),
+        ...hostBarsStyle({
+          top: coveredTop,
+          bottom: coveredBottom,
+          windowTop: windowCoveredTop,
+        }),
         scrollPaddingBlockStart: coveredTop,
         scrollPaddingBlockEnd: coveredBottom,
       }}

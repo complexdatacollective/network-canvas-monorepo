@@ -498,16 +498,19 @@ for (const [height, fits] of [
     await expect(block).toHaveCount(1);
     const video = block.locator('video');
 
-    // Selected first, then placed 40px under the bar at the top of the
-    // window, clear of it.
+    // Selected first, then placed under the bar at the top of the window,
+    // clear of it, and so low that its settings do not fit below it in the
+    // lower window.
     await block.click();
     await expect(block).toHaveAttribute('data-selected', 'true');
     const topBar = await architectPage.evaluate(() => {
-      const bar = document.querySelector('header')?.firstElementChild;
+      const bar = document.querySelector(
+        '[aria-label="Protocol bar"]',
+      )?.firstElementChild;
       if (bar === undefined || bar === null) throw new Error('No top bar');
       return bar.getBoundingClientRect().bottom;
     });
-    await placeBlockAt(block, topBar + 40);
+    await placeBlockAt(block, topBar + 57);
     const before = await video.boundingBox();
     if (before === null) throw new Error('The video is not drawn');
 
@@ -594,9 +597,9 @@ for (const [width, height] of [
     // from the top of what the page scrolls in.
     const bars = await architectPage.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
-      const header = document.querySelector('header');
-      const topBar = header?.firstElementChild?.getBoundingClientRect();
-      const page = header?.parentElement?.getBoundingClientRect();
+      const bar = document.querySelector('[aria-label="Protocol bar"]');
+      const topBar = bar?.firstElementChild?.getBoundingClientRect();
+      const page = bar?.parentElement?.getBoundingClientRect();
       if (topBar === undefined || page === undefined) {
         throw new Error('The bar is not drawn');
       }

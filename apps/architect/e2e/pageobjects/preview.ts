@@ -11,7 +11,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * `/preview/`, which would have no opener to handshake with.
  *
  * Seams used here, all verified against app source:
- * - `StageEditorNav.tsx` renders the launch button (label 'Preview', or
+ * - `StageEditorToolbar.tsx` renders the launch button (label 'Preview', or
  *   'Opening preview…' while a launch is in flight) and, beside it, a split
  *   control with `aria-label="Preview settings"` whose popover content is
  *   `PreviewControls.tsx`'s `PreviewSettings` — two `ToggleField`s, each a

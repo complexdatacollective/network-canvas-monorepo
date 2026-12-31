@@ -5,13 +5,19 @@ import { useArchitectLocale } from './ArchitectI18nProvider';
 import { architectLocales } from './locales';
 
 type ArchitectLocaleSwitcherProps = {
-  /** The trigger's look: the row it sits among supplies it. */
-  className: string;
+  /**
+   * The trigger's look, from the row it sits among. Without it the trigger is
+   * the switcher's own button, for a header that has no look for controls.
+   */
+  className?: string;
+  /** `icon` shows the globe alone, for a header without room for the name. */
+  display?: 'label' | 'icon';
 };
 
-/** The header's language control, dressed as one of its navigation items. */
+/** The language control of Architect's headers. */
 export default function ArchitectLocaleSwitcher({
   className,
+  display = 'label',
 }: ArchitectLocaleSwitcherProps) {
   const controller = useArchitectLocale();
   if (controller === null) return null;
@@ -25,17 +31,19 @@ export default function ArchitectLocaleSwitcher({
       onChange={setLocale}
       saveState={saveState}
       persistence="device"
-      display="label"
+      display={display}
       renderTrigger={
-        // Named by the switcher, which sets the language on it at runtime.
-        // oxlint-disable-next-line jsx-a11y/control-has-associated-label
-        <button
-          type="button"
-          className={cx(
-            'inline-flex cursor-pointer items-center border-0 bg-transparent p-0',
-            className,
-          )}
-        />
+        className === undefined ? undefined : (
+          // Named by the switcher, which sets the language on it at runtime.
+          // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+          <button
+            type="button"
+            className={cx(
+              'inline-flex cursor-pointer items-center border-0 bg-transparent p-0',
+              className,
+            )}
+          />
+        )
       }
     />
   );

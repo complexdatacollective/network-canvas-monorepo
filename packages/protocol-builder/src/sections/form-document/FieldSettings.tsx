@@ -146,7 +146,7 @@ function AttributeSettings({
     <>
       {component === undefined ? (
         // Not a field, but it keeps the same space below it.
-        <p className="text-destructive mb-8 text-sm">
+        <p className="text-destructive-ink mb-8 text-sm">
           {intl.formatMessage(messages.noInputControl)}
         </p>
       ) : (

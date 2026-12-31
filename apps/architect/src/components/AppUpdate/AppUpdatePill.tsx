@@ -32,14 +32,19 @@ export default function AppUpdatePill() {
     <AppUpdateIndicator
       status={status}
       appName="Architect"
-      label={intl.formatMessage(messages.v, { appVersion: appVersion })}
+      // A version reads from left to right in every language.
+      label={
+        <span dir="ltr">
+          {intl.formatMessage(messages.v, { appVersion: appVersion })}
+        </span>
+      }
       currentVersion={appVersion}
       availableVersion={availableVersion}
       releaseNotes={releaseNotes}
       onInstall={install}
       unsavedWorkCaveat={intl.formatMessage(UNSAVED_WORK_CAVEAT)}
       size="md"
-      className="bg-platinum text-charcoal shadow-sm"
+      className="bg-surface-1 text-charcoal dark:text-surface-1-contrast shadow-sm"
       idleIcon={<span className="bg-active h-2 w-2 rounded-full" />}
     />
   );

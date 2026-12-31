@@ -4,6 +4,15 @@ import {
   type ArabicPageAuditOptions,
   auditArabicPage,
 } from '@codaco/e2e-helpers/arabic-page-audit';
+import {
+  messagePattern,
+  pendingTranslations,
+} from '@codaco/e2e-helpers/pending-translations';
+
+import builderAr from '../../../../packages/protocol-builder/src/locales/ar.json' with { type: 'json' };
+import builderEn from '../../../../packages/protocol-builder/src/locales/en.json' with { type: 'json' };
+import architectAr from '../../src/locales/ar.json' with { type: 'json' };
+import architectEn from '../../src/locales/en.json' with { type: 'json' };
 
 /**
  * The audit `arabic.spec.ts` runs, checked on pages written out by hand. It
@@ -40,7 +49,9 @@ test('accepts a message that has no Arabic yet, and only as the whole of a text'
 test('accepts a count that has no Arabic yet, whatever the number', async ({
   page,
 }) => {
-  const pending = { pending: ['# issue', '# issues'] };
+  const pending = {
+    pending: [messagePattern('{n, plural, one {# issue} other {# issues}}')],
+  };
   expect(await audit(page, '<p>1 issue</p>', pending)).toEqual([]);
   expect(await audit(page, '<p>12 issues</p>', pending)).toEqual([]);
   expect(await audit(page, '<p>some issues</p>', pending)).toHaveLength(1);
@@ -111,6 +122,77 @@ test('accepts the listed untranslated words, and only those', async ({
   const issues = await audit(page, body, { untranslated: ['Architect'] });
   expect(issues).toHaveLength(1);
   expect(issues[0]).toContain('Interviewer');
+});
+
+test('accepts a message that is not translated yet, but not its words elsewhere', async ({
+  page,
+}) => {
+  const pending = [
+    'Create a blank protocol',
+    'Edited {updated}, {count, plural, one {# stage} other {# stages}}',
+    'Find protocols in the <ExternalLink>Protocol Gallery</ExternalLink>.',
+    'Close the preview',
+  ].map(messagePattern);
+  expect(
+    await audit(
+      page,
+      [
+        '<button><svg></svg> Create a blank\n protocol </button>',
+        '<p>Edited قبل ٣ أيام, ١٢ stages</p>',
+        '<p>Find protocols in the <a href="#">Protocol Gallery</a>.</p>',
+        '<button title="Close the preview">×</button>',
+      ].join(''),
+      { pending },
+    ),
+  ).toEqual([]);
+
+  const faults = [
+    '<p>Create protocol</p>',
+    '<p>Stages</p>',
+    '<p>إنشاء: Create a blank protocol</p>',
+    '<p>Create a blank protocol now</p>',
+    // The value is not part of the message.
+    '<p>Edited yesterday, 3 stages</p>',
+    '<p>Find protocols in the <a href="#">Preview</a>.</p>',
+    '<p>المعرض: <a href="#">Protocol Gallery</a>.</p>',
+    '<button title="Close">×</button>',
+  ];
+  for (const fault of faults) {
+    expect(await audit(page, fault, { pending }), fault).not.toEqual([]);
+  }
+});
+
+test('accepts none of Architect’s translated messages in English', async ({
+  page,
+}) => {
+  const pending = pendingTranslations('ar');
+  const ar = { ...architectAr, ...builderAr };
+  // Most of Architect's messages are in the pages that it shares.
+  const translated = Object.entries({ ...architectEn, ...builderEn })
+    .filter(([id]) => id in ar)
+    .map(([, { defaultMessage }]) => defaultMessage)
+    // Messages without values or tags, that the audit reports by themselves
+    // and whose English is not also that of a message that is not translated.
+    .filter(
+      (message) =>
+        !/[{<'«“]/.test(message) &&
+        /[A-Za-z]{2}/.test(message) &&
+        !pending.some((source) =>
+          // As in the audit, English in the values of a message still counts.
+          new RegExp(`^(?:${source})$`, 'su')
+            .exec(message)
+            ?.slice(1)
+            .every((value) => !/[A-Za-z]{2}/.test(value ?? '')),
+        ),
+    )
+    // A sample: the time that the audit takes grows with the square of these.
+    .filter((_, index) => index % 4 === 0);
+  expect(translated.length).toBeGreaterThan(500);
+
+  const body = translated.map((message) => `<p>${message}</p>`).join('');
+  const strict = await audit(page, body);
+  expect(await audit(page, body, { pending })).toEqual(strict);
+  expect(strict.length).toBeGreaterThan(500);
 });
 
 test('ignores what nobody reads and what the caller excludes', async ({

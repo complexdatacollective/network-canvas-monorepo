@@ -67,6 +67,7 @@ let capturedAroundNav:
 
 const { default: ProtocolGuardedRouter } =
   await import('../ProtocolGuardedRouter');
+const { leaveWithoutAsking } = await import('~/hooks/useProtocolNavGuard');
 
 const leaveProtocol = () => {
   window.history.pushState(null, '', '/protocol/stage/abc');
@@ -160,6 +161,27 @@ describe('ProtocolGuardedRouter within the protocol', () => {
     await waitFor(() =>
       expect(navigateSpy).toHaveBeenCalledWith('/protocol', {}),
     );
+  });
+
+  it('asks before a page is opened from a stage editor with unsaved changes', async () => {
+    stageDraftDirty = true;
+    openDialogSpy.mockResolvedValue(false);
+    window.history.pushState(null, '', '/protocol/stage/abc');
+
+    capturedAroundNav!(navigateSpy, '/protocol/codebook', {});
+
+    await waitFor(() => expect(openDialogSpy).toHaveBeenCalledTimes(1));
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not ask when the stage editor itself leaves', () => {
+    stageDraftDirty = true;
+    window.history.pushState(null, '', '/protocol/stage/abc');
+
+    leaveWithoutAsking(() => capturedAroundNav!(navigateSpy, '/protocol', {}));
+
+    expect(navigateSpy).toHaveBeenCalledWith('/protocol', {});
+    expect(openDialogSpy).not.toHaveBeenCalled();
   });
 
   it('does not ask when the link stays on the same page', () => {

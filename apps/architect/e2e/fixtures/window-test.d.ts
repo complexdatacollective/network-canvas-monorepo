@@ -16,4 +16,17 @@ interface Window {
   // to open, so the spec can prove Architect 8's library was never opened —
   // even an open that Dexie undoes by deleting the database it created.
   __indexedDbOpens?: string[];
+  // Set by the same spec: the object stores of every transaction that the page
+  // began, joined with commas, so the spec can wait until the look for
+  // Architect 8's library has ended.
+  __indexedDbTransactions?: string[];
+  // Set by the same spec: lets the list of the browser's databases, which the
+  // spec has held back, be read.
+  __releaseDatabaseList?: () => void;
+  // Set by the start-screen spec: every place that the ground of a card has
+  // taken, in each frame since the spec began to look.
+  __groundPlaces?: Set<string>;
+  // Set by the color-theme spec: every value that the `data-theme` attribute of
+  // the page has had since the document was created.
+  __colorThemes?: (string | null)[];
 }

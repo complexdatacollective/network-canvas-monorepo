@@ -1445,6 +1445,8 @@ export const LastOpenedPopupOnTop: Story = {
     const settings = await page.findByRole('dialog', {
       name: 'Stand-in popup',
     });
+    // It is drawn before it takes the focus, which would close the menu.
+    await waitFor(() => expect(settings).toHaveFocus());
 
     await userEvent.click(canvas.getByRole('button', { name: 'Insert' }));
     await userEvent.click(

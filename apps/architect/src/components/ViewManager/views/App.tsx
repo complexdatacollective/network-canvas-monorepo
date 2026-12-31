@@ -6,10 +6,10 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { usePublishedBlockHeight } from '@codaco/protocol-builder/stagePage/usePublishedBlockHeight';
 import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
-import BackgroundLights from '~/components/BackgroundLights';
 import InstallBanner from '~/components/InstallBanner';
 import { JsonPreviewOverlay } from '~/components/JsonPreviewOverlay';
 import NestedDraftReclaimDialog from '~/components/NestedDraftReclaimDialog';
+import PaperBackground from '~/components/PaperBackground';
 import ProtocolGuardedRouter from '~/components/ProtocolGuardedRouter';
 import ProtocolLockBanner from '~/components/ProtocolLockBanner';
 import { showProtocolOpenResultDialog } from '~/components/protocolOpenDialogs';
@@ -18,6 +18,7 @@ import ProtocolValidationDialogReporter from '~/components/ProtocolValidationDia
 import Routes from '~/components/Routes';
 import ScrollToTop from '~/components/ScrollToTop';
 import { useAppDispatch } from '~/ducks/hooks';
+import { isProtocolPath } from '~/hooks/useProtocolNavGuard';
 import { useProtocolTabLock } from '~/hooks/useProtocolTabLock';
 import { resetRunOnce } from '~/hooks/useRunOnce';
 import {
@@ -171,19 +172,12 @@ const AppContents = () => {
   // Returning to the start screen ends the current protocol session, so the
   // next /protocol visit gets a fresh entrance animation.
   useEffect(() => {
-    if (location === '/') resetRunOnce();
+    if (!isProtocolPath(location)) resetRunOnce();
   }, [location]);
-
-  const lightsIntensity =
-    location === '/'
-      ? 'bold'
-      : location.startsWith('/protocol/stage/')
-        ? 'dim'
-        : 'medium';
 
   return (
     <>
-      <BackgroundLights intensity={lightsIntensity} />
+      <PaperBackground />
       <FileLaunchFailureReporter />
       <AutosaveFailureReporter />
       <StartupProtocolFailureReporter />
@@ -201,7 +195,9 @@ const AppContents = () => {
       <div className="flex h-dvh flex-col">
         {/* The install banner urges installation when running in a browser tab;
             it self-hides (rendering nothing) when installed or dismissed. */}
-        <InstallBanner />
+        <div className="shrink-0 print:hidden">
+          <InstallBanner />
+        </div>
         {/* Sits directly beneath the install banner (both are shrink-0 strips);
             self-hides unless the open protocol is also open in another tab. */}
         <ProtocolLockBanner />

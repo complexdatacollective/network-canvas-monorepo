@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { expect, test } from '../fixtures/architect-test.js';
 import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readStoreCounts } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 /**
  * Home's keyboard model and its protocol-import error copy (issue #1395).
@@ -42,50 +43,13 @@ const seedOneProtocol = async (
   await seed(protocol, { name });
 };
 
-test('keeps the protocol library shadow inside the home scrollport', async ({
-  architectPage,
-}) => {
-  await architectPage.goto('/');
-
-  const bottomClearance = await architectPage
-    .getByRole('tablist', { name: 'Protocol library' })
-    .evaluate((tablist) => {
-      let panel = tablist.parentElement;
-      while (panel && getComputedStyle(panel).boxShadow === 'none') {
-        panel = panel.parentElement;
-      }
-      if (!panel) {
-        throw new Error('Could not find the shadow-casting library panel');
-      }
-
-      let scrollport = panel.parentElement;
-      while (
-        scrollport &&
-        !['auto', 'scroll'].includes(getComputedStyle(scrollport).overflowY)
-      ) {
-        scrollport = scrollport.parentElement;
-      }
-      if (!scrollport) {
-        throw new Error('Could not find the library panel scrollport');
-      }
-
-      return (
-        scrollport.getBoundingClientRect().bottom -
-        panel.getBoundingClientRect().bottom
-      );
-    });
-
-  // The panel's medium elevation needs the page's existing 2rem bottom gap
-  // inside the scrollport. At zero clearance the scrollport clips the shadow.
-  expect(bottomClearance).toBeGreaterThanOrEqual(32);
-});
-
 test('arrow keys move between row menu actions, and Escape returns to the Actions button', async ({
   architectPage,
   seed,
 }) => {
   await seedOneProtocol(seed, 'Keyboard Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const trigger = architectPage.getByRole('button', {
     name: 'Actions for Keyboard Study',
@@ -123,6 +87,7 @@ test('closing See more info returns focus to the row Actions button', async ({
 }) => {
   await seedOneProtocol(seed, 'Info Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const trigger = architectPage.getByRole('button', {
     name: 'Actions for Info Study',
@@ -150,49 +115,35 @@ test('closing See more info returns focus to the row Actions button', async ({
   }).toPass();
 });
 
-test('closing the Clear all and storage dialogs restores their exact trigger', async ({
+test('closing a dialog of the start screen restores its exact trigger', async ({
   architectPage,
   seed,
 }) => {
-  // Pinning test. The issue reports these landing on `<body>` or the page
-  // header; on this tree they already restore their trigger (fixed by #1387).
-  // Kept so the filed description cannot quietly become true again.
   await seedOneProtocol(seed, 'Dialog Study');
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   const clearAll = architectPage.getByRole('button', {
     name: 'Clear all locally saved protocols',
   });
-  // Every dialog button is addressed through its OWN dialog. A dismissed
-  // dialog is kept mounted for its exit animation, so its footer buttons carry
-  // the same `dialog-*` test ids as the next dialog's while both are in the
-  // document — an unscoped `getByTestId('dialog-primary')` resolves to two
-  // elements and fails on strict mode as soon as the timing goes that way.
   const clearAllDialog = architectPage.getByRole('dialog', {
     name: 'Remove all data?',
   });
   await clearAll.click();
   await expect(clearAllDialog).toBeVisible();
   await clearAllDialog.getByTestId('dialog-cancel').click();
-  await expect(clearAllDialog).toBeHidden();
+  await expect(clearAllDialog).toHaveCount(0);
   await expect(clearAll).toBeFocused();
-
-  const storageInfo = architectPage.getByRole('button', {
-    name: 'Where your protocols are stored',
-  });
-  const storageDialog = architectPage.getByRole('dialog', {
-    name: 'Protocol Storage',
-  });
-  await storageInfo.click();
-  await expect(storageDialog).toBeVisible();
-  await storageDialog.getByTestId('dialog-primary').click();
-  await expect(storageDialog).toBeHidden();
-  await expect(storageInfo).toBeFocused();
+  await expect(architectPage.getByText('Dialog Study')).toBeVisible();
 
   // "Every Home dialog restores its exact trigger" includes the ones that are
   // not row actions at all.
+  await architectPage
+    .getByRole('button', { name: 'Back', exact: true })
+    .click();
+  await new StartScreen(architectPage).openCreate();
   const createNew = architectPage.getByRole('button', {
-    name: 'Create a new protocol',
+    name: 'Start from scratch',
   });
   await createNew.click();
   const createDialog = architectPage.getByRole('dialog', {
@@ -204,26 +155,6 @@ test('closing the Clear all and storage dialogs restores their exact trigger', a
   await expect(createNew).toBeFocused();
 });
 
-test('dismissing the protocol gallery card moves focus to the Templates tab', async ({
-  architectPage,
-}) => {
-  await architectPage.goto('/');
-  await architectPage.getByRole('tab', { name: 'Templates' }).click();
-
-  const galleryCard = architectPage.getByRole('group', {
-    name: 'Protocol gallery',
-  });
-  const dismiss = galleryCard.getByRole('button', { name: 'Dismiss' });
-  await dismiss.focus();
-  await dismiss.click();
-
-  await expect(galleryCard).toHaveCount(0);
-  await expect(
-    architectPage.getByRole('tab', { name: 'Templates' }),
-  ).toBeFocused();
-  expect(await activeElementDescription(architectPage)).not.toBe('none');
-});
-
 test.describe('malformed protocol import', () => {
   test('reports a non-archive in product copy, leaves the library untouched, and stays retry-ready', async ({
     architectPage,
@@ -231,6 +162,7 @@ test.describe('malformed protocol import', () => {
   }) => {
     await seedOneProtocol(seed, 'Untouched Study');
     await architectPage.goto('/');
+    await new StartScreen(architectPage).openProtocols();
     const before = await readStoreCounts(architectPage);
     // Pin the "before" read to the state we just seeded. Without this the
     // untouched-library assertion below is satisfied by any pair of equal
@@ -270,7 +202,7 @@ test.describe('malformed protocol import', () => {
     await expect(dialog).toHaveCount(0);
 
     expect(await readStoreCounts(architectPage)).toEqual(before);
-    await expect(architectPage).toHaveURL(/\/$/);
+    await expect(architectPage).toHaveURL(/\/open$/);
     await expect(architectPage.getByText('Untouched Study')).toBeVisible();
   });
 

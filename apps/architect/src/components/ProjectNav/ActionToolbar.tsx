@@ -40,6 +40,11 @@ export type ActionToolbarProps = {
    * which is drawn only for a page that has some.
    */
   navigation?: ReactNode;
+  /**
+   * Classes of the row that both toolbars are in, for a page whose content has
+   * a width of its own.
+   */
+  rowClassName?: string;
 };
 
 type ToolbarRegistration = {
@@ -164,6 +169,7 @@ const ActionToolbar = ({
   developerActions,
   issues,
   navigation,
+  rowClassName,
 }: ActionToolbarProps) => {
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
   const reach = usePublishedBlockHeight<HTMLDivElement>(
@@ -186,13 +192,14 @@ const ActionToolbar = ({
   return (
     <motion.div
       ref={reach}
+      data-part="toolbars"
       initial="hidden"
       animate="visible"
       variants={toolbarEnterExitMotion}
       transition={toolbarTransition}
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
-      <ToolbarRow className="mx-auto max-w-7xl gap-2">
+      <ToolbarRow className={cx('mx-auto max-w-7xl gap-2', rowClassName)}>
         <SegmentedToolbar
           aria-label="Actions"
           size={size}

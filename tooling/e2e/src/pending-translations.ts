@@ -1,6 +1,12 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import {
+  type MessageFormatElement,
+  parse,
+  TYPE,
+} from '@formatjs/icu-messageformat-parser';
+
 const REPOSITORY = path.resolve(import.meta.dirname, '../../..');
 
 /** The message of an `en.json` entry, or nothing for anything else. */
@@ -17,33 +23,50 @@ const catalogAt = (file: string): Record<string, unknown> => {
     : {};
 };
 
-/**
- * The texts that a message with no translation can be drawn as, or none when
- * they cannot be told from other text: a message whose wording is fixed is
- * itself, and one that is only a count (`{n, plural, one {# issue} other {#
- * issues}}`) is each of its forms, with `#` where the number goes.
- */
-export const textsOf = (message: string): string[] => {
-  if (!/[{<]/.test(message)) return [message];
-  const forms = /^\{\w+, plural,((?:\s*(?:=\d+|\w+) \{[^{}<]*\})+)\s*\}$/.exec(
-    message,
-  )?.[1];
-  return forms === undefined
-    ? []
-    : [...forms.matchAll(/\{([^{}<]*)\}/g)].map(([, form = '']) => form);
-};
+/** A number, in the digits of any language. */
+const NUMBER = '[\\p{Nd}.,\u066B\u066C]+';
+
+const patternOf = (elements: MessageFormatElement[]): string =>
+  elements
+    .map((element) => {
+      switch (element.type) {
+        case TYPE.literal:
+          return element.value
+            .replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')
+            .replace(/\s+/g, '\\s+');
+        case TYPE.pound:
+        case TYPE.number:
+          return NUMBER;
+        case TYPE.plural:
+        case TYPE.select:
+          return `(?:${Object.values(element.options)
+            .map(({ value }) => patternOf(value))
+            .join('|')})`;
+        case TYPE.tag:
+          return patternOf(element.children);
+        case TYPE.argument:
+        case TYPE.date:
+        case TYPE.time:
+          break;
+      }
+      return '(.+?)';
+    })
+    .join('');
 
 /**
- * The English messages, in every catalog of the repository, that have no
- * translation into `locale` yet and are therefore shown in English. English
- * is written first and translated in a separate pass before a release, so
- * they are not faults of a page until complete translations are required
- * (`REQUIRE_COMPLETE_TRANSLATIONS`, as the catalog guards read it): then
- * there are none.
- *
- * Only a message whose whole wording is fixed, or a count, is given
- * (`textsOf`). One that contains any other value or a tag is drawn in parts
- * that cannot be told from other text.
+ * The source of a regular expression for the wording of a message, whatever
+ * its values are. A group matches each value, except numbers.
+ */
+export const messagePattern = (message: string): string =>
+  patternOf(parse(message));
+
+/**
+ * The patterns (`messagePattern`) of the English messages, in every catalog of
+ * the repository, that have no translation into `locale` yet and are therefore
+ * shown in English. English is written first and translated in a separate pass
+ * before a release, so they are not faults of a page until complete
+ * translations are required (`REQUIRE_COMPLETE_TRANSLATIONS`, as the catalog
+ * guards read it): then there are none.
  */
 export const pendingTranslations = (locale: string): string[] => {
   if (process.env.REQUIRE_COMPLETE_TRANSLATIONS === 'true') return [];
@@ -58,7 +81,7 @@ export const pendingTranslations = (locale: string): string[] => {
       const message = defaultMessageOf(entry);
       return message === undefined || Object.hasOwn(translations, id)
         ? []
-        : textsOf(message);
+        : [messagePattern(message)];
     });
   });
 };

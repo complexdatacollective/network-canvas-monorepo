@@ -11,6 +11,7 @@ import {
   requestProtocolReclaimChoice,
 } from '~/ducks/modules/app';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { leaveWithoutAsking } from '~/hooks/useProtocolNavGuard';
 import { useNestedEditorOpen } from '~/protocolBuilder/editorDrafts';
 const chromeMessages = defineMessages({
   theOtherTabHasBeenClosed: {
@@ -172,7 +173,7 @@ const ProtocolLockBanner = () => {
                 // that form and nowhere else — and staying would leave an
                 // editor whose every control is still live but whose writes
                 // can never be saved.
-                setLocation('/protocol');
+                leaveWithoutAsking(() => setLocation('/protocol'));
               },
             };
 

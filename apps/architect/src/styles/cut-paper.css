@@ -1,0 +1,679 @@
+/*
+ * The start screen's cut-paper drawings: the cards of the templates, and the
+ * first page and large cards that are one drawing (`paper-scene`), with their
+ * colours, the levels of their artwork and the movement of those levels. Everything that a
+ * utility can express is written as utilities in the components in
+ * `src/components/Home`; this file has only what depends on `calc()` with
+ * several variables or on keyframes.
+ *
+ * `useCardParallax` sets --px, --py (pixels that the nearest level slides),
+ * --nx, --ny (pixels that the text slides) and --up (how far the levels are
+ * raised, 0 to 1) on each card. `useWallGrowth` sets --grow and --from-*.
+ */
+
+/* The colours of a card, registered so that they can be animated when the
+   filter changes. */
+@property --cut-ground {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-a {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-b {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-d {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-deep {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-near {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-e {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-f {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-rim {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --cut-inside {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --shadow-strength {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.26;
+}
+
+:root {
+  --paper-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The papers that change with the theme. At night the table and the sheets on
+   it are dark, the words are light, and a shadow is nearly black. */
+:root,
+[data-theme='light'] {
+  --paper-shade: color-mix(
+    in oklab,
+    oklch(var(--cyber-grape)) 45%,
+    oklch(var(--rich-black))
+  );
+  --paper-table: oklch(var(--platinum));
+  --paper-words: oklch(var(--cyber-grape));
+  --paper-dark: oklch(var(--cyber-grape));
+  --paper-purple: var(--fresco-purple);
+  --paper-folder: color-mix(
+    in oklab,
+    oklch(var(--mustard)) 24%,
+    var(--paper-table)
+  );
+  --paper-templates: color-mix(
+    in oklab,
+    oklch(var(--slate-blue)) 20%,
+    var(--paper-table)
+  );
+  --paper-page: color-mix(in oklab, oklch(var(--platinum)) 50%, white);
+  --paper-lines: color-mix(in oklab, oklch(var(--slate-blue)) 15%, white);
+}
+[data-theme='dark'] {
+  --paper-shade: oklch(0.08 0.03 var(--cyber-grape-hue));
+  --paper-table: oklch(0.27 0.055 var(--cyber-grape-hue));
+  --paper-words: oklch(var(--platinum));
+  --paper-dark: oklch(var(--platinum));
+  --paper-purple: oklch(0.42 0.24 285);
+  --paper-folder: oklch(0.34 0.11 315);
+  --paper-templates: color-mix(
+    in oklab,
+    oklch(var(--slate-blue)) 42%,
+    var(--paper-table)
+  );
+  --paper-page: var(--background);
+  --paper-lines: oklch(0.26 0.06 var(--cyber-grape-hue));
+}
+
+/* The first page puts its words beside the drawing. That needs a page that is
+   both wider than it is high and wide enough for the three tiles; on any other
+   page the words are above the drawing, over the whole width. */
+@custom-variant stacked-cover (@container (orientation: portrait) or (width < 36rem));
+
+/* The list of templates. From the laptop breakpoint it fills the window with
+   equal cells, which an open card lies over. */
+@utility paper-wall {
+  --grow: 0;
+  --wall-gap: 14px;
+  --card-name: clamp(24px, 3.7vw, 32px);
+  --card-text: clamp(14px, 1.8vw, 16px);
+  --card-leading: 1.375;
+  --card-space: 8px;
+  /* What an open card leaves out to stay in view (`fitOpenCard`). */
+  --cut-top: 0px;
+  --cut-bottom: 0px;
+  gap: var(--wall-gap);
+
+  @variant laptop {
+    --wall-gap: 16px;
+    --card-name-least: 15px;
+    --card-name: clamp(var(--card-name-least), min(2.85cqw, 3.7cqh), 36px);
+    /* A long name is set smaller, but never smaller than its description. */
+    --card-long-name: max(
+      var(--card-name-least),
+      calc(var(--card-name) * 0.79)
+    );
+    --card-text: clamp(12.5px, min(1.4cqw, 1.82cqh), 16px);
+
+    /* On a low wall the text is set closer, to leave room for the drawings. */
+    @container template-wall (height < 560px) {
+      --card-name: clamp(var(--card-name-least), min(2.85cqw, 3.4cqh), 36px);
+      --card-leading: 1.25;
+      --card-space: 4px;
+    }
+  }
+}
+
+@utility paper-card {
+  --px: 0;
+  --py: 0;
+  --nx: 0px;
+  --ny: 0px;
+  --up: 0;
+  --open-text-end: 0px;
+  --question-end: 100%;
+  --shadow-strength: 0.26;
+
+  /* How far the paper reaches beyond the card's own cell while it is open. The
+     percentages are those of the cell. */
+  --beyond-start: 0px;
+  --beyond-end: 0px;
+  --beyond-top: 0px;
+  --beyond-bottom: 0px;
+  /* The distance that is left while it grows or shrinks, times --grow. */
+  --from-start: 0px;
+  --from-end: 0px;
+  --from-top: 0px;
+  --from-bottom: 0px;
+
+  /* The height of the artwork, whose place is the last lower corner. On a
+     closed card it is the height that the text leaves (`artworkFit.ts`). */
+  --art-fit: 100%;
+  --art-height: min(100%, var(--art-fit));
+
+  /* An open card's question and button take the first part of its lower half:
+     --art-beside is the part of the drawing's width that has to stay beside
+     them, unless the whole drawing fits below the question. */
+  --art-beside-text: calc(42cqw / var(--art-beside) * 510 / 600);
+
+  --cut-paper: oklch(var(--white));
+  --cut-table: var(--paper-table);
+  --cut-ink: oklch(var(--cyber-grape));
+  --cut-slate: oklch(var(--slate-blue));
+  --cut-slate-dark: oklch(var(--slate-blue--dark));
+  --cut-lavender: color-mix(in oklab, var(--cut-slate) 9%, var(--cut-table));
+  --cut-lavender-2: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
+  --cut-lavender-3: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
+
+  /* What the components of Fresco UI on the card read. */
+  --published-bg: var(--cut-ground);
+  --text: var(--cut-text);
+
+  color: var(--cut-text);
+  transition: 0.25s ease-out;
+  transition-property:
+    --cut-ground, --cut-text, --cut-a, --cut-b, --cut-c, --cut-d, --cut-deep,
+    --cut-near, --cut-e, --cut-f, --cut-rim, --cut-inside, --shadow-strength;
+
+  border-radius: 20px;
+
+  /* An open card with a row of its own: a band of artwork below the text, or
+     beside it where there is room, below the button that closes the card. */
+  &[data-open] {
+    --art-height: 11rem;
+    @variant tablet-portrait {
+      --art-height: min(100% - 6rem, var(--art-beside-text));
+    }
+  }
+
+  @variant laptop {
+    --art-height: min(var(--art-max), var(--art-fit));
+    &[data-open] {
+      --art-height: max(
+        24%,
+        min((100% - var(--open-text-end) - 8px) / 0.85, var(--art-beside-text)),
+        min(100% - var(--question-end) - 8px, 52cqw)
+      );
+      --beyond-start: calc(var(--cells-before) * (100% + var(--wall-gap)));
+      --beyond-end: calc(var(--cells-after) * (100% + var(--wall-gap)));
+      --beyond-top: calc(
+        var(--cells-above) * (100% + var(--wall-gap)) - var(--cut-top)
+      );
+      --beyond-bottom: calc(
+        var(--cells-below) * (100% + var(--wall-gap)) - var(--cut-bottom)
+      );
+    }
+  }
+
+  &[data-template='transnational-networks'] {
+    --cut-ground: var(--cut-slate);
+    --cut-text: var(--cut-paper);
+    --cut-b: oklch(var(--mustard));
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-slate-dark);
+    --cut-deep: color-mix(in oklab, var(--cut-slate-dark) 72%, var(--cut-ink));
+    --cut-e: var(--cut-paper);
+    --cut-rim: var(--cut-ink);
+  }
+  &[data-template='mental-health-networks'] {
+    --cut-ground: var(--cut-lavender);
+    --cut-text: var(--paper-words);
+    --cut-a: oklch(var(--sea-green));
+    --cut-b: var(--paper-purple);
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-lavender-2);
+    --cut-deep: var(--cut-lavender-3);
+  }
+  &[data-template='social-connection-isolation'] {
+    --shadow-strength: 0.42;
+    --cut-ground: var(--fresco-purple);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 45%,
+      var(--fresco-purple)
+    );
+  }
+  &[data-template='behavioural-influence-networks'] {
+    --cut-ground: color-mix(
+      in oklab,
+      oklch(var(--sea-green)) 20%,
+      var(--cut-table)
+    );
+    --cut-text: var(--paper-words);
+    --cut-a: var(--cut-slate);
+    --cut-b: oklch(var(--cerulean-blue));
+    --cut-c: var(--cut-ink);
+    --cut-d: var(--cut-lavender);
+    --cut-deep: var(--cut-lavender-2);
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='care-support-networks'] {
+    --shadow-strength: 0.45;
+    --cut-ground: var(--cut-ink);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    /* Pale in both themes, because this card is dark in both. */
+    --cut-b: color-mix(in oklab, var(--cut-slate) 17%, oklch(var(--platinum)));
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-ink));
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='sexual-injection-risk-networks'] {
+    --cut-ground: var(--cut-lavender-2);
+    --cut-text: var(--paper-words);
+    --cut-a: var(--paper-purple);
+    --cut-b: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: var(--cut-lavender-3);
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='ipv-help-seeking-networks'] {
+    --shadow-strength: 0.42;
+    --cut-ground: var(--fresco-purple);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-slate);
+    --cut-c: oklch(var(--mustard));
+    --cut-d: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 42%,
+      var(--fresco-purple)
+    );
+    --cut-near: color-mix(
+      in oklab,
+      var(--cut-slate-dark) 70%,
+      var(--fresco-purple)
+    );
+    --cut-e: var(--cut-paper);
+    --cut-rim: oklch(var(--sea-green));
+    --cut-inside: oklch(var(--mustard));
+  }
+  &[data-template='life-transition-networks'] {
+    --cut-ground: color-mix(
+      in oklab,
+      oklch(var(--cerulean-blue)) 17%,
+      var(--cut-table)
+    );
+    --cut-text: var(--paper-words);
+    --cut-a: var(--cut-slate);
+    --cut-b: var(--cut-ink);
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: color-mix(
+      in oklab,
+      oklch(var(--cerulean-blue)) 30%,
+      var(--cut-table)
+    );
+    --cut-e: var(--cut-paper);
+  }
+  &[data-template='eco-genetic-relationship-maps'] {
+    --cut-ground: var(--cut-slate);
+    --cut-text: var(--cut-paper);
+    --cut-a: var(--cut-paper);
+    --cut-b: oklch(var(--mustard));
+    --cut-c: oklch(var(--neon-coral));
+    --cut-d: var(--cut-slate-dark);
+    --cut-e: var(--fresco-purple);
+    --cut-f: oklch(var(--sea-green));
+  }
+
+  /* A template without the feature that the wall is filtered by. */
+  &[data-dimmed] {
+    --shadow-strength: 0.16;
+    --cut-ground: color-mix(in oklab, var(--paper-words) 9%, var(--cut-table));
+    --cut-text: color-mix(in oklab, var(--paper-words) 80%, var(--cut-table));
+    --cut-a: color-mix(in oklab, var(--paper-words) 28%, var(--cut-table));
+    --cut-b: color-mix(in oklab, var(--paper-words) 40%, var(--cut-table));
+    --cut-c: color-mix(in oklab, var(--paper-words) 55%, var(--cut-table));
+    --cut-d: color-mix(in oklab, var(--paper-words) 14%, var(--cut-table));
+    --cut-deep: color-mix(in oklab, var(--paper-words) 19%, var(--cut-table));
+    --cut-near: var(--cut-deep);
+    --cut-e: var(--cut-table);
+    --cut-f: var(--cut-b);
+    --cut-rim: color-mix(in oklab, var(--paper-words) 46%, var(--cut-table));
+    --cut-inside: var(--cut-table);
+  }
+}
+
+/* The sheet of paper and its shadow. They stay still under the cursor, and
+   change their size and place only when a card opens or closes. */
+@utility paper-box {
+  position: absolute;
+  inset-inline-start: calc(
+    var(--grow) * var(--from-start) - var(--beyond-start)
+  );
+  inset-inline-end: calc(var(--grow) * var(--from-end) - var(--beyond-end));
+  top: calc(var(--grow) * var(--from-top) - var(--beyond-top));
+  bottom: calc(var(--grow) * var(--from-bottom) - var(--beyond-bottom));
+}
+
+@utility paper-ground {
+  background: var(--cut-ground);
+
+  /* The focus indicator of the card's button follows the shape of the card. */
+  :has(> button:focus-visible) > &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 6px solid var(--focus-color);
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 3px oklch(var(--cyber-grape));
+  }
+}
+
+@utility paper-ground-shadow {
+  /* Only an open card lies above the others. */
+  [data-open] > * > & {
+    box-shadow: 0 18px 40px -12px
+      color-mix(in oklab, var(--paper-shade) 55%, transparent);
+  }
+}
+
+/* The text of a card. It has the size that it has at rest from the start, so
+   that its lines stay as they are, goes along with the first corner of the
+   paper while that grows or shrinks, and shows only where there is paper. Text
+   that leaves keeps its former size, which `useWallGrowth` sets, with the
+   difference in --over-x and --over-y. */
+@utility paper-card-text {
+  --line: 1;
+  --along-x: calc(var(--grow) * var(--from-start));
+  --along-y: calc(var(--grow) * var(--from-top));
+  --over-x: 0px;
+  --over-y: 0px;
+  --hidden-x: calc(
+    var(--grow) * (var(--from-start) + var(--from-end)) + var(--over-x)
+  );
+  --hidden-y: calc(
+    var(--grow) * (var(--from-top) + var(--from-bottom)) + var(--over-y)
+  );
+  @variant rtl {
+    --line: -1;
+  }
+  /* The text of a closed card lies in the card's own cell, and that of an open
+     card where the paper is. */
+  &:not([data-open-text]) {
+    --along-x: calc(var(--grow) * var(--from-start) - var(--beyond-start));
+    --along-y: calc(var(--grow) * var(--from-top) - var(--beyond-top));
+  }
+
+  [data-growing] & {
+    translate: calc(var(--along-x) * var(--line)) var(--along-y);
+    clip-path: inset(0 var(--hidden-x) var(--hidden-y) 0);
+    @variant rtl {
+      clip-path: inset(0 0 var(--hidden-y) var(--hidden-x));
+    }
+  }
+}
+
+@utility paper-open-text {
+  position: relative;
+
+  @variant laptop {
+    position: absolute;
+    inset-inline: calc(-1 * var(--beyond-start)) calc(-1 * var(--beyond-end));
+    inset-block: calc(-1 * var(--beyond-top)) calc(-1 * var(--beyond-bottom));
+  }
+  &[inert] {
+    position: absolute;
+    inset-inline: 0 auto;
+    inset-block: 0 auto;
+  }
+}
+
+/* The drawings are made for text that starts at the left. In a right-to-left
+   language the art moves to the other side: a drawing with no fixed direction
+   is mirrored, and a drawing that has one (the world map, the pedigree) keeps
+   its own direction and only changes its place. */
+@utility paper-art {
+  --mirror: 1;
+  container-type: size;
+
+  &[data-mirrors] {
+    direction: ltr;
+    @variant rtl {
+      --mirror: -1;
+      transform: scaleX(-1);
+    }
+  }
+}
+
+@utility paper-level {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  height: var(--art-height);
+  aspect-ratio: 600 / 510;
+  max-width: none;
+  overflow: visible;
+  transition: height 0.5s var(--paper-ease);
+
+  [data-live] & {
+    will-change: transform;
+  }
+}
+
+/* How far a level slides: the more, the nearer it is (--z). */
+@utility paper-level-pieces {
+  transform: translate(
+    calc(var(--px) * var(--z) * var(--mirror) * 1px),
+    calc(var(--py) * var(--z) * 1px)
+  );
+}
+
+/* The shadow of a level moves less than the level, and lies further away from
+   it when the levels are raised. Behind the ground (--z below 0) it moves with
+   the level, or it would come out on the side that the light comes from. */
+@utility paper-level-shadow {
+  --shadow-z: calc(max(var(--z), 0) * 0.52 + min(var(--z), 0));
+  opacity: var(--shadow-strength);
+  fill: var(--paper-shade);
+  --cut-rim: var(--paper-shade);
+  transform: translate(
+    calc(
+      (
+          var(--px) * var(--shadow-z) * 1px + (1px + var(--lift) * 0.65px) *
+            (1 + var(--up) * 0.7)
+        ) *
+        var(--mirror)
+    ),
+    calc(
+      var(--py) * var(--shadow-z) * 1px + (2px + var(--lift) * 1.05px) *
+        (1 + var(--up) * 0.7)
+    )
+  );
+}
+
+/* The text slides a little too, by whole device pixels, so that it stays
+   sharp. */
+@utility paper-text {
+  transform: translate(var(--nx), var(--ny));
+}
+
+/* The entrance of the pieces, once, when the wall appears. */
+@utility paper-enter {
+  transform-box: view-box;
+  transform-origin: 300px 420px;
+  animation: 0.75s var(--paper-ease) var(--enter-delay) backwards;
+
+  /* Until the card itself comes in. */
+  [data-waiting] & {
+    animation-play-state: paused;
+  }
+
+  &[data-from='left'] {
+    animation-name: paper-from-left;
+  }
+  &[data-from='right'] {
+    animation-name: paper-from-right;
+  }
+  &[data-from='below'] {
+    animation-name: paper-from-below;
+    animation-timing-function: cubic-bezier(0.24, 1.18, 0.4, 1);
+  }
+  &[data-from='horizon'] {
+    animation-name: paper-from-horizon;
+  }
+  &[data-from='centre'] {
+    animation-name: paper-from-centre;
+    transform-origin: 396px 446px;
+  }
+  &[data-from='fold'] {
+    animation-name: paper-unfold;
+    transform-origin: 322px 440px;
+  }
+  &[data-from='nowhere'] {
+    animation-name: paper-appear-last;
+  }
+}
+
+@keyframes paper-from-left {
+  from {
+    transform: translate(-520px, 60px) rotate(-16deg);
+  }
+}
+@keyframes paper-from-right {
+  from {
+    transform: translate(520px, 60px) rotate(14deg);
+  }
+}
+@keyframes paper-from-below {
+  from {
+    transform: translateY(420px) rotate(10deg);
+  }
+}
+@keyframes paper-from-horizon {
+  from {
+    transform: translateY(320px);
+  }
+}
+@keyframes paper-from-centre {
+  from {
+    transform: scale(0.05) rotate(-80deg);
+  }
+}
+@keyframes paper-unfold {
+  from {
+    transform: scaleX(-0.9);
+  }
+}
+@keyframes paper-appear-last {
+  from,
+  96% {
+    opacity: 0;
+  }
+}
+
+/* A drawing over a whole page of the start screen, or over one of its large
+   cards, whose colours and levels work as those of a template's card do. On the
+   first page the headline and the tiles take the first 52cqw of a landscape
+   window, so --art-height also keeps the pencil of the compasses, which reaches
+   0.77 of that height from the end, clear of them when the cursor moves it.
+   Where the first page is stacked the drawing lies below them. */
+@utility paper-scene {
+  --px: 0;
+  --py: 0;
+  --nx: 0px;
+  --ny: 0px;
+  --up: 0;
+  --shadow-strength: 0.2;
+  --art-height: min(91cqh, 62cqw - 58px);
+  @variant stacked-cover {
+    --art-height: min(58cqh, 84cqw, 115cqh - 640px);
+    /* Arabic lines are further apart, so the words above are higher. */
+    @variant rtl {
+      --art-height: min(58cqh, 84cqw, 115cqh - 710px);
+    }
+  }
+  --cut-paper: oklch(var(--white));
+  --cut-table: var(--paper-table);
+  --cut-ink: oklch(var(--cyber-grape));
+  --cut-slate: oklch(var(--slate-blue));
+  --cut-slate-dark: oklch(var(--slate-blue--dark));
+  --cut-a: oklch(var(--sea-green));
+  --cut-b: oklch(var(--mustard));
+  --cut-c: oklch(var(--neon-coral));
+  --cut-d: color-mix(in oklab, var(--cut-slate) 17%, var(--cut-table));
+  --cut-deep: color-mix(in oklab, var(--cut-slate) 34%, var(--cut-table));
+  --cut-near: var(--paper-dark);
+  --cut-e: var(--cut-paper);
+  --cut-f: var(--paper-purple);
+  --cut-rim: var(--cut-slate);
+  --cut-inside: var(--cut-paper);
+}
+
+/* Squared paper: thin lines, with a thicker one at every fifth. */
+@utility paper-squares {
+  --squares: var(--paper-lines);
+  --square: clamp(18px, 1.7cqw, 30px);
+  background-image:
+    linear-gradient(var(--squares) 2px, transparent 2px),
+    linear-gradient(90deg, var(--squares) 2px, transparent 2px),
+    linear-gradient(var(--squares) 1px, transparent 1px),
+    linear-gradient(90deg, var(--squares) 1px, transparent 1px);
+  background-size:
+    calc(5 * var(--square)) calc(5 * var(--square)),
+    calc(5 * var(--square)) calc(5 * var(--square)),
+    var(--square) var(--square),
+    var(--square) var(--square);
+}
+
+/* The grain of smooth paper: a seamless tile of fine noise, in transparent
+   white for the light and violet for the shade, so that it suits every colour
+   of paper. It has two pixels for each one of the page. */
+@utility paper-grain {
+  background-image: url('../images/paper-grain.webp');
+  background-size: 160px 160px;
+}
+
+/* Fades the ends of a `ScrollArea` where there is more to scroll to, over
+   whatever lies behind it. `ScrollArea` publishes the two distances. */
+@utility paper-fades {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black min(24px, var(--scroll-area-overflow-y-start, 0px)),
+    black calc(100% - min(24px, var(--scroll-area-overflow-y-end, 0px))),
+    transparent
+  );
+}

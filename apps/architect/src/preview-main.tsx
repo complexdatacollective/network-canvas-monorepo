@@ -14,8 +14,10 @@ import {
   PreviewDocumentMetadata,
 } from './i18n/documentMetadata';
 import { loadStartupLocale } from './i18n/imperative';
+import { startColorTheme } from './theme/colorTheme';
 
 registerPwaBuildLease(__PWA_BUILD_ID__);
+startColorTheme();
 
 // Fetched alongside the service-worker handoff below and awaited before the
 // first render, with the same failure handling as main.tsx.

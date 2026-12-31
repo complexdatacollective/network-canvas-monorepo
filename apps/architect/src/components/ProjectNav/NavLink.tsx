@@ -18,7 +18,7 @@ type NavLinkProps = {
   rel?: string;
 };
 
-/** One destination in `NavShell`'s navigation list. */
+/** One destination in `ProtocolBar`'s navigation list. */
 const NavLink = ({ active = false, ...props }: NavLinkProps) => (
   <NavigationMenu.Link
     active={active}

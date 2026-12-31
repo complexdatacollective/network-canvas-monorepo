@@ -1,8 +1,9 @@
 'use client';
 
 import { Moon, Sun, SunMoon } from 'lucide-react';
+import type { ReactElement } from 'react';
 
-import { Button, IconButton } from '../Button';
+import { Button, type ButtonProps, IconButton } from '../Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../DropdownMenu';
 import useHasHydrated from '../hooks/useHasHydrated';
+import { cx } from '../utils/cva';
 
 const themeOptions = [
   { id: 'light', icon: Sun },
@@ -30,6 +32,19 @@ export type ThemeSwitcherLabels = Record<ThemeSwitcherTheme, string> & {
 export type ThemeSwitcherProps = {
   labels: ThemeSwitcherLabels;
   onThemeChange: (theme: ThemeSwitcherTheme) => void;
+  /**
+   * The trigger element, in place of the button that this component styles, for
+   * a host that styles the controls of its own bar. It receives the accessible
+   * name and the state of the menu. The icon, and in the mobile view the label,
+   * are its children.
+   */
+  renderTrigger?: ReactElement;
+  /**
+   * The size of the round button of the desktop view, so that it can match the
+   * controls beside it. The strokes of its icon are heavier at the default
+   * size, for a header with heavy links.
+   */
+  size?: ButtonProps['size'];
   theme?: string;
   view: 'desktop' | 'mobile';
 };
@@ -48,6 +63,8 @@ function isThemeSwitcherTheme(
 export default function ThemeSwitcher({
   labels,
   onThemeChange,
+  renderTrigger,
+  size = 'lg',
   theme,
   view,
 }: ThemeSwitcherProps) {
@@ -65,14 +82,19 @@ export default function ThemeSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        aria-label={renderTrigger ? triggerLabel : undefined}
         render={
-          view === 'desktop' ? (
+          renderTrigger ??
+          (view === 'desktop' ? (
             <IconButton
               aria-label={triggerLabel}
               icon={<SelectedIcon aria-hidden />}
-              size="lg"
+              size={size}
               variant="text"
-              className={`text-text border-transparent ${THEME_ICON_STROKE_CLASS}`}
+              className={cx(
+                'text-text border-transparent',
+                size === 'lg' && THEME_ICON_STROKE_CLASS,
+              )}
             />
           ) : (
             <Button
@@ -82,9 +104,10 @@ export default function ThemeSwitcher({
               variant="text"
               className={`text-text justify-start border-transparent ${THEME_ICON_STROKE_CLASS}`}
             />
-          )
+          ))
         }
       >
+        {renderTrigger && <SelectedIcon aria-hidden />}
         {view === 'mobile' ? triggerLabel : undefined}
       </DropdownMenuTrigger>
       <DropdownMenuContent

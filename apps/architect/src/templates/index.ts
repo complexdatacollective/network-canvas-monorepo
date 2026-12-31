@@ -40,7 +40,7 @@ const templateProtocolsById = new Map(
   }),
 );
 
-// Research-grounded starting points shown in Architect's "Templates" tab. The
+// Research-grounded starting points shown on Architect's start screen. The
 // canonical, validated source for each template lives in
 // `packages/protocols/templates/<id>/protocol.json`; the Vite glob above bundles
 // those files directly so there are no generated JSON copies to drift.

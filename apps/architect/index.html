@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#00b38f" />
+    <!-- Architect has light and dark colors of its own, so no browser needs to
+         invent dark ones (Safari does so for a page that does not say this). -->
+    <meta name="color-scheme" content="light dark" />
+    <script src="/theme.js"></script>
     <title>Architect</title>
     <link rel="stylesheet" href="/src/styles/tailwind.css" />
 
@@ -35,6 +39,11 @@
         background-color: #edf2f8;
         opacity: 1;
         transition: opacity 400ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      /* The same for the dark theme: --background in architect-theme.css. */
+      [data-theme='dark'] #boot-loader {
+        background-color: #13132e;
       }
 
       #boot-loader.boot-loader--hidden {

@@ -131,25 +131,30 @@ function blocksOf(file: string) {
 }
 
 /**
- * The custom properties `selector` declares in `file`, merged in source order
- * (a later declaration of the same property wins). Throws if the selector or
- * its custom properties are not there, so a renamed selector cannot make a
- * scope silently empty.
+ * The custom properties that `selectors` declare in `file`, for an element that
+ * all of them match. The rules are merged in source order, as a browser does
+ * with selectors of the same specificity, such as `:root` and
+ * `[data-theme='dark']`. A renamed selector throws and gives no empty scope.
  */
-function declarationsFor(file: string, selector: string) {
-  const wanted = normaliseSelector(selector);
+export function declarationsFor(
+  file: string,
+  ...selectors: readonly string[]
+): ReadonlyMap<string, string> {
+  const wanted = selectors.map(normaliseSelector);
+  const missing = new Set(wanted);
   const merged = new Map<string, string>();
-  let matched = 0;
   for (const block of blocksOf(file)) {
-    if (!block.selectors.includes(wanted)) continue;
-    matched++;
+    const matched = wanted.filter((one) => block.selectors.includes(one));
+    if (matched.length === 0) continue;
     for (const [name, value] of block.declarations) {
-      if (name.startsWith('--')) merged.set(name, value);
+      if (!name.startsWith('--')) continue;
+      merged.set(name, value);
+      for (const one of matched) missing.delete(one);
     }
   }
-  if (matched === 0 || merged.size === 0) {
+  if (missing.size > 0) {
     throw new Error(
-      `No custom properties found for \`${selector}\` in ${file}`,
+      `No custom properties found for \`${[...missing].join('`, `')}\` in ${file}`,
     );
   }
   return merged;
@@ -615,6 +620,55 @@ export function buildScopes(): Record<ScopeName, Scope> {
       [studioBlock, studioDarkHostBlock],
       defaultDark,
     ),
+  };
+}
+
+export type AppScopeName =
+  | 'light'
+  | 'dark'
+  | 'light-in-dark'
+  | 'interview'
+  | 'interview-in-dark';
+
+/**
+ * The scopes of an app whose stylesheets, in the order in which it loads them,
+ * change the default theme. Its `:root` comes after the shared dark block with
+ * the same specificity, so a token that the app sets for `:root` and not for
+ * dark has the app's light value on a dark page.
+ */
+export function buildAppScopes(
+  files: readonly string[],
+): Record<AppScopeName, Scope> {
+  const layers = (selectors: readonly string[]) =>
+    [THEME_FILES.default, ...files].map((file) =>
+      declarationsFor(file, ...selectors),
+    );
+  const palette = declarationsFor(PALETTE_FILE, ':root');
+  const interviewBlock = declarationsFor(
+    THEME_FILES.interview,
+    '[data-theme-interview]',
+  );
+  const light = new Scope('light', [
+    palette,
+    themeColorAliases(),
+    // A light page says so on its root element, which both selectors match.
+    ...layers([':root', "[data-theme='light']"]),
+  ]);
+  const dark = new Scope('dark', [
+    palette,
+    themeColorAliases(),
+    ...layers([':root', "[data-theme='dark']"]),
+  ]);
+  return {
+    light,
+    dark,
+    'light-in-dark': new Scope(
+      'light-in-dark',
+      layers(["[data-theme='light']"]),
+      dark,
+    ),
+    'interview': new Scope('interview', [interviewBlock], light),
+    'interview-in-dark': new Scope('interview-in-dark', [interviewBlock], dark),
   };
 }
 

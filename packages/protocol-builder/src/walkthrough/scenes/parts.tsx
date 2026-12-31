@@ -606,6 +606,8 @@ export function defineScene(
     const { body, overlay, rail, modal } = draw({ t, id });
     return (
       <g
+        // On a dark page, the edge of the window is lighter than the page.
+        className="dark:[&>rect:first-child]:stroke-outline"
         opacity={enter}
         transform={pivot(
           FRAME.x + FRAME.width / 2,

@@ -10,6 +10,7 @@ import { loadAllInterfacesFixture } from '../helpers/load-fixture.js';
 import { readProtocolJson } from '../helpers/read-store.js';
 import { StageEditor } from '../pageobjects/stage-editor.js';
 import { StagesMap } from '../pageobjects/stages-map.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 import { Toolbar } from '../pageobjects/toolbar.js';
 
 test('keeps actions apart from navigation, and returns project subpages to the Stages page', async ({
@@ -196,6 +197,7 @@ test('downloads the active protocol while returning to the start screen', async 
     /^Download_On_Exit-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}\.netcanvas$/,
   );
   await expect(architectPage).toHaveURL(/\/$/);
+  await new StartScreen(architectPage).openProtocols();
   await expect(architectPage.getByText('Download On Exit')).toBeVisible();
 });
 
@@ -219,11 +221,12 @@ test('discards an invalid stage draft before returning to the start screen', asy
   // shown on the start screen.
   await new StageEditor(architectPage).richText().fill('');
 
-  // The stage editor replaces ProjectActions with StageEditorNav, so leaving
-  // the protocol from here uses Brand's app-header button rather than the
+  // The stage editor replaces ProjectActions with StageEditorToolbar, so leaving
+  // the protocol from here uses Architect's name in the header rather than the
   // overview toolbar action.
   await architectPage
-    .getByRole('button', { name: 'Return to start screen', exact: true })
+    .getByRole('banner')
+    .getByRole('link', { name: 'Architect', exact: true })
     .click();
   const dialog = architectPage.getByRole('dialog', {
     name: 'Discard unsaved changes?',
@@ -237,6 +240,7 @@ test('discards an invalid stage draft before returning to the start screen', asy
     .click();
 
   await expect(architectPage).toHaveURL(/\/$/);
+  await new StartScreen(architectPage).openProtocols();
   await expect(architectPage.getByText('Discard Invalid Draft')).toBeVisible();
 
   const persistedProtocol = await readProtocolJson(architectPage);
@@ -253,27 +257,32 @@ test('clears all stored protocols', async ({ architectPage, seed }) => {
   // IndexedDB before writing the library row); re-navigating here is
   // harmless and makes the starting point of the test explicit.
   await architectPage.goto('/');
+  await new StartScreen(architectPage).openProtocols();
 
   await expect(architectPage.getByText('To Be Cleared')).toBeVisible();
 
   await architectPage
     .getByRole('button', { name: 'Clear all locally saved protocols' })
     .click();
-  // LibraryPanel's `handleClearAll` opens a `type: 'choice'` dialog titled
+  // `useClearLibrary` opens a `type: 'choice'` dialog titled
   // "Remove all data?"; `dialog-primary` is the confirm ("Remove all") action.
   await architectPage.getByTestId('dialog-primary').click();
 
   // `clearAllStorage()` calls `location.reload()` on success, so the library
-  // re-renders from a now-empty IndexedDB. With nothing recent, the panel
-  // opens on Templates; the Recent tab shows its empty state.
+  // re-renders from a now-empty IndexedDB, on the same page.
   await expect(
-    architectPage.getByRole('tab', { name: 'Templates' }),
-  ).toHaveAttribute('aria-selected', 'true');
-  await architectPage.getByRole('tab', { name: 'Recent' }).click();
-  await expect(
-    architectPage.getByText('No recent protocols yet.'),
+    architectPage.getByRole('heading', {
+      name: 'You have no saved protocols yet',
+    }),
   ).toBeVisible();
-  await expect(architectPage.getByText('To Be Cleared')).toHaveCount(0);
+  await architectPage.goBack();
+  // The button opens the list if there is a protocol in the library, and goes
+  // straight to the file picker only if there is none.
+  const picker = architectPage.waitForEvent('filechooser');
+  await architectPage
+    .getByRole('button', { name: 'Open an existing protocol' })
+    .click();
+  await picker;
 });
 
 test('imports a .netcanvas via the home dropzone', async ({
@@ -327,9 +336,10 @@ test('does not leave a cleared protocol in browser history', async ({
   const { protocol } = loadAllInterfacesFixture();
   await seed(protocol, { name: 'Browser History Seed' });
   // The seed writes directly to IndexedDB after the start screen has already
-  // rendered. Reload so the Recent collection reads the new library row.
+  // rendered. Reload so the list of protocols reads the new library row.
   await architectPage.reload();
 
+  await new StartScreen(architectPage).openProtocols();
   await architectPage
     .getByText('Browser History Seed', { exact: true })
     .click();
@@ -353,8 +363,10 @@ test('does not leave a cleared protocol in browser history', async ({
   await architectPage.getByTestId('dialog-primary').click();
   await expect(architectPage).toHaveURL(/\/$/);
 
+  // The entry before is the list that the protocol was opened from.
   await architectPage.goBack();
-  await expect(architectPage).toHaveURL(/\/$/);
+  await expect(architectPage).toHaveURL(/\/open$/);
+  await expect(new StartScreen(architectPage).protocols).toBeVisible();
   await expect(
     architectPage.getByText('Browser History Seed', { exact: true }),
   ).toBeVisible();

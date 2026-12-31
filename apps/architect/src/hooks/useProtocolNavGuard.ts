@@ -1,4 +1,4 @@
-import { createElement, useEffect } from 'react';
+import { createElement, useLayoutEffect } from 'react';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -218,7 +218,7 @@ const legacyDiscardDescriptions: Record<
   },
 });
 
-export const stageDiscardDescriptions: Record<
+const stageDiscardDescriptions: Record<
   Exclude<LeavePersistence, 'no-protocol'>,
   MessageDescriptor
 > = defineMessages({
@@ -440,6 +440,19 @@ const NESTED_DRAFT_DISCARD_DESCRIPTION = defineMessages({
 // a tab that cannot save must not be told its protocol is fine. One whole
 // string per state, so none of this has to be assembled.
 
+/**
+ * Runs a navigation that needs no question about unsaved work, because the
+ * researcher has answered it, or because the work has just been saved.
+ */
+export const leaveWithoutAsking = (performLeave: () => void) => {
+  guardState.bypass = true;
+  try {
+    performLeave();
+  } finally {
+    guardState.bypass = false;
+  }
+};
+
 // Opens the leave-editor confirmation. On confirm, clears the active protocol
 // and runs `performLeave` with the guard's bypass flag set so the navigation
 // passes through aroundNav without re-prompting. Skips if a prompt is already
@@ -622,6 +635,9 @@ export const promptDiscardDraft = async (
           }),
       intent: 'warning',
       size: 'readable',
+      // A link in the menu of the bar is gone once it is followed.
+      finalFocus: () =>
+        document.querySelector<HTMLElement>('[data-part="protocol-menu"]'),
       actions: {
         primary: {
           label: createElement(AppMessage, {
@@ -638,12 +654,7 @@ export const promptDiscardDraft = async (
 
     if (confirmed !== true) return;
 
-    guardState.bypass = true;
-    try {
-      performLeave();
-    } finally {
-      guardState.bypass = false;
-    }
+    leaveWithoutAsking(performLeave);
   } finally {
     guardState.prompting = false;
   }
@@ -654,7 +665,11 @@ export const useProtocolNavGuard = () => {
   const { openDialog } = useDialog();
   const [, setLocation] = useLocation();
 
-  useEffect(() => {
+  // A layout effect, because the browser calls the listeners of the window in
+  // the order in which they were added: this one refuses a Back before the
+  // router (`pageLocation`), which listens from a later effect, draws the page.
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- listens to the history of the browser, to ask before unsaved work is left
+  useLayoutEffect(() => {
     // Any pushState/replaceState (in-app nav, including the raw `navigate` from
     // wouter/use-browser-location used by Redux thunks) fires the synthetic
     // event wouter dispatches from its monkey-patch. Use it to keep prevPath

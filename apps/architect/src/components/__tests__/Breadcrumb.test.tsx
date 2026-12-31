@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import Breadcrumb from '../ProjectNav/Breadcrumb';
 
@@ -20,10 +20,10 @@ describe('Breadcrumb', () => {
     expect(label).toHaveAttribute('title', ARABIC);
   });
 
-  it('gives a clickable label the same treatment', () => {
-    render(<Breadcrumb items={[{ label: ARABIC, onClick: vi.fn() }]} />);
+  it('gives a label that is a link the same treatment', () => {
+    render(<Breadcrumb items={[{ label: ARABIC, href: '/protocol' }]} />);
 
-    const label = screen.getByRole('button', { name: ARABIC });
+    const label = screen.getByRole('link', { name: ARABIC });
     expect(label).toHaveAttribute('dir', 'auto');
     expect(label).toHaveAttribute('title', ARABIC);
   });

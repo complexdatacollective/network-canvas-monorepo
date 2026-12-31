@@ -9,6 +9,7 @@ import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import StageEditor from '../../StageEditor.tsx';
+import { onceStill } from '../../testing/onceStillStories.ts';
 import {
   fixtureProtocolSections,
   fixtureTypeId,
@@ -318,7 +319,7 @@ export const KeepTheirPlaceAsTheyChange: Story = {
     const create = settings.getByRole('button', { name: 'Create new option' });
     create.scrollIntoView({ block: 'center' });
     const scroller = document.documentElement;
-    const scrolledTo = scroller.scrollTop;
+    const scrolledTo = await onceStill(() => scroller.scrollTop);
 
     await userEvent.click(create);
     await settings.findByRole('textbox', { name: 'Label' });

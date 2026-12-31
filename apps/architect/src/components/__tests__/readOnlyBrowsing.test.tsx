@@ -10,6 +10,7 @@ import { Router } from 'wouter';
 import { memoryLocation } from 'wouter/memory-location';
 
 import { hasWalkthrough } from '@codaco/protocol-builder/walkthrough/parseWalkthrough';
+import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import { loadProtocolRoutes } from '~/components/protocolRoutesLoader';
 import Routes from '~/components/Routes';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -22,14 +23,10 @@ import { rootReducer } from '~/ducks/modules/root';
 import { developmentProtocol } from '~/templates/development-protocol';
 
 /**
- * Every `/protocol` page, rendered as a tab sees it while another tab holds the
- * protocol, must offer nothing that edits it.
- *
- * Deliberately a sweep over what is on the page rather than a list of the
- * controls known to edit: a control added later is caught without anyone
- * remembering to add it here. Anything that accepts input, and anything that
- * acts, fails the sweep unless it is disabled — or is one of the navigation
- * and viewing actions below, named one by one.
+ * A tab must offer nothing that edits a protocol that another tab has open. The
+ * test looks at every control on a page, and not at a list of those that edit,
+ * so that it also finds a control that is added later. Only the controls named
+ * below, which navigate or show something, may be enabled.
  */
 
 type AllowedControl = {
@@ -47,10 +44,12 @@ const WALKTHROUGH_BUTTON = /^walkthrough$/i;
 // it, and take a copy of it.
 const ALLOWED: readonly AllowedControl[] = [
   // Header and app menu.
-  { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
+  { role: 'button', name: /^color theme:/i },
+  // The menus of the websites' links.
+  { role: 'button', name: /^(resources|software|open site navigation)$/i },
   // Feedback about the app goes to the team; it writes nothing here.
   { role: 'button', name: /^feedback$/i },
   // Its Download and Send to Interviewer items read the saved copy; neither
@@ -230,7 +229,9 @@ const renderRoute = async (path: string, lockState: ProtocolLockState) => {
       <QueryClientProvider client={new QueryClient()}>
         <Router hook={hook}>
           <Toast.Provider>
-            <Routes />
+            <AppUpdateProvider>
+              <Routes />
+            </AppUpdateProvider>
           </Toast.Provider>
         </Router>
       </QueryClientProvider>

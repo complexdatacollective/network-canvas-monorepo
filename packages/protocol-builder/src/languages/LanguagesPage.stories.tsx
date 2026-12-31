@@ -166,14 +166,16 @@ export const Languages: Story = {
 
 const box = (element: Element) => element.getBoundingClientRect();
 
-/** The description is close to its heading, and the list is below the field. */
+/** The description has room below its heading, but belongs to it. */
 export const Spacing: Story = {
   play: async ({ canvas }) => {
     const heading = await canvas.findByRole('heading', { level: 1 });
     const description = canvas.getByText(
       /^Choose the languages participants can take the interview in/,
     );
-    await expect(box(description).top).toBeCloseTo(box(heading).bottom, 0);
+    const room = box(description).top - box(heading).bottom;
+    await expect(room).toBeGreaterThanOrEqual(8);
+    await expect(room).toBeLessThanOrEqual(16);
 
     const defaultLanguage = canvas.getByRole('combobox', {
       name: 'Default language',

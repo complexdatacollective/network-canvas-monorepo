@@ -66,6 +66,33 @@ Language Chooser page (its stage editor) and Preview Mode (the Preview language
 menu). Still outstanding for Translating Your Protocol: the **Change language**
 dialog, and a **Summary** tab stage listing a text in every language.
 
+## Architect start screen (December 2026)
+
+Architect's start screen was redesigned. The three images that show it were
+recaptured on 31 December 2026 in English, with headless Chromium and reduced
+motion. They were taken from the development server, after the notice about
+installing Architect was dismissed and the **Development Protocol** button, which
+released versions do not have, was hidden:
+
+- `architect/home-screen.png`: the first page, with its three buttons and the
+  drawing of the compasses (window of 1540 by 866, scale 1).
+- `architect/library-tabs.png`: the **Open a protocol** page with four saved
+  protocols (window of 1540 by 866, scale 1). The file keeps its old name
+  because the translated pages use it too.
+- `cegrm-tutorial/template-library.jpg`: the **Choose a template** page with the
+  CEGRM template open (window of 1440 by 987, scale 2).
+
+The other images of Architect that show the pages of an open protocol are still to
+be recaptured. They show a bar with Architect's icon and the links to the pages
+above the protocol's card, and no header above the bar. The links are now on the
+card, and the bar is shown on the other pages and after the card has scrolled out
+of view. The name of a stage is now in line with its picture and its sections.
+
+The Spanish and French pages use the same files, and are outstanding: their text and
+descriptions still describe the old screen. They are updated in the next
+translation pass: `getting-started.es.mdx`, `getting-started.fr.mdx`,
+`implementing-cegrm.es.mdx` and `implementing-cegrm.fr.mdx`.
+
 ## Narrative preset filters (schema 9)
 
 Schema 9 gives each Narrative preset a filter of its own and removes the

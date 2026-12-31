@@ -110,13 +110,13 @@ type ViewControl = {
 // disabled. The same allowlist as `readOnlyBrowsing.test.tsx`, which sweeps
 // every route in jsdom; this one sweeps them as a browser computes them.
 const VIEW_CONTROLS: readonly ViewControl[] = [
-  { role: 'button', name: /^return to start screen$/i },
   { role: 'button', name: /^close protocol$/i },
   { role: 'button', name: /^return to stages$/i },
   // The Issues panel lists what is wrong, and leads to it.
   { role: 'button', name: /^\d+ issues?$/i },
   { role: 'button', name: /^open menu$/i },
   { role: 'combobox', name: /^interface language:/i },
+  { role: 'button', name: /^color theme:/i },
   // Feedback about the app goes to the team; it writes nothing here.
   { role: 'button', name: /^feedback$/i },
   // Its Download and Send to Interviewer items read the saved copy; neither
@@ -128,11 +128,6 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
     role: 'button',
     name: /^dismiss$/i,
     within: { role: 'status', name: /^install architect$/i },
-  },
-  {
-    role: 'button',
-    name: /./,
-    within: { role: 'navigation', name: /^breadcrumb$/i },
   },
   // Opens a stage, its skip logic, or a menu that then has only View and
   // Preview. The buttons that add a stage are left out on purpose.
@@ -216,18 +211,25 @@ async function editingControls(page: Page): Promise<string[]> {
       }, VIEW_MARK);
   }
 
+  // The header that every page of Architect has does nothing to a protocol. The
+  // headers in the page itself, such as those of the sections, are not skipped.
   const describe = (elements: Element[], mark: string) =>
     elements
       .filter(
         (element) =>
           !element.hasAttribute(mark) &&
-          element.closest('[inert], [aria-disabled="true"]') === null,
+          element.closest(
+            '[inert], [aria-disabled="true"], header:not(main *)',
+          ) === null,
       )
       .map(
         (element) =>
           `<${element.tagName.toLowerCase()}> ${(
-            element.getAttribute('aria-label') ??
-            element.textContent ??
+            element.getAttribute('aria-label') ||
+            element.textContent ||
+            document.getElementById(
+              element.getAttribute('aria-labelledby') ?? '',
+            )?.textContent ||
             ''
           )
             .trim()
@@ -311,7 +313,7 @@ test('a second tab on the same protocol can look through every page, changes not
   await expect(readOnlyBanner(secondTab)).toContainText('read-only here');
   await expect(secondTab.getByText('Read only')).toBeVisible();
 
-  const main = secondTab.getByRole('navigation', { name: 'Main navigation' });
+  const main = secondTab.getByRole('navigation', { name: 'Protocol pages' });
 
   // The map of the stages, and the editor of a stage opened from it.
   await expect(secondTab).toHaveURL(/\/protocol$/);
@@ -391,12 +393,21 @@ test('a stage editor open read-only becomes editable in place when the other tab
   const stageUrl = secondTab.url();
   const stageName = secondTab.getByRole('textbox', { name: 'Stage name' });
   await expect(stageName).toBeDisabled();
+  expect(await editingControls(secondTab)).toEqual([]);
 
   await architectPage.close();
 
   await expect(secondTab.getByText(STAGE_READ_ONLY_MESSAGE)).toHaveCount(0);
   expect(secondTab.url()).toBe(stageUrl);
   await expect(stageName).toBeEnabled();
+
+  // The sweep above would have found the switches in the headers of the
+  // sections, had they been enabled as they are now.
+  const sectionSwitch = secondTab
+    .locator('main header')
+    .getByRole('switch', { name: 'Skip logic' });
+  await expect(sectionSwitch).toBeEnabled();
+  expect(await editingControls(secondTab)).toContain('<button> Skip logic');
 
   // And what is typed into it now is saved.
   await stageName.fill('Renamed after the reclaim');

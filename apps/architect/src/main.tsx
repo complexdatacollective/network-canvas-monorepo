@@ -32,6 +32,7 @@ import {
 } from './i18n/documentMetadata';
 import { loadStartupLocale } from './i18n/imperative';
 import { warmBundledTemplateAssets } from './templates/warmBundledAssets';
+import { startColorTheme } from './theme/colorTheme';
 import { isCriticalOperationInProgress } from './utils/criticalOperation';
 import {
   hasPendingLaunchFiles,
@@ -59,6 +60,7 @@ import { reportError } from './utils/reportError';
 // (or, with "always translate English", runs) a translation of the researcher's
 // own language. Translation rewrites text React owns, and React then crashes.
 declareStartupDocumentLanguage();
+startColorTheme();
 const startupLocaleReady = loadStartupLocale()
   .catch(() => undefined)
   .then(() => initializeArchitectDocument());

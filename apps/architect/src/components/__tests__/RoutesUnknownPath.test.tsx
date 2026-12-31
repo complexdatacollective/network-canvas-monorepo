@@ -95,6 +95,26 @@ describe('Routes, at an address no page answers', () => {
     expect(location.history).toEqual(['/']);
   });
 
+  it.each(['/', '/new', '/new/template', '/new/template/', '/open'])(
+    'has the start screen at %s',
+    async (path) => {
+      const location = renderAt(path);
+
+      expect(await screen.findByTestId('home')).toBeInTheDocument();
+      expect(location.history).toEqual([path]);
+    },
+  );
+
+  it.each(['/new/other', '/newer', '/open/one'])(
+    'does not have it at %s, which leads to the first page',
+    async (path) => {
+      const location = renderAt(path);
+
+      expect(await screen.findByTestId('home')).toBeInTheDocument();
+      expect(location.history).toEqual(['/']);
+    },
+  );
+
   it('replaces an unknown editor address with the protocol page', async () => {
     const location = renderAt('/protocol/retired-page', { withProtocol: true });
 

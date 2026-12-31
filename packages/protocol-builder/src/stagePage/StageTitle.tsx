@@ -12,7 +12,6 @@ import { useStageIllustrationSettings } from '../form/useStageIllustrationSettin
 import StagePicture from '../interfaces/StagePicture.tsx';
 import { useStageTypeInfo } from '../interfaces/useStageTypeInfo.ts';
 import { useStageName } from '../naming/useStageName.ts';
-import { usePublishedBlockHeight } from './usePublishedBlockHeight.ts';
 
 const messages = defineMessages({
   stageType: {
@@ -30,67 +29,48 @@ const messages = defineMessages({
 });
 
 /**
- * The stage being edited, at the top of its page: what the researcher calls it
- * and what kind of stage it is.
- *
- * Rendered from the editor's HEADER slot: inside the stage form's provider,
- * because the name is a field of it, and above the form's own fields.
+ * The name and the type of the stage being edited, at the top of its page. It
+ * has to be inside the provider of the stage form, because the name is a field
+ * of that form. A page with a list of the sections beside the editor draws it
+ * above both, through a portal.
  */
 export default function StageTitle({
   walkthrough,
-  heightVariable,
 }: Readonly<{
   /** The button that opens the guide to this type of stage. */
   walkthrough?: ReactNode;
-  /**
-   * The custom property that this block's height is published under, on the
-   * document root (`usePublishedBlockHeight`).
-   */
-  heightVariable: string;
 }>) {
   const intl = useAppIntl();
   const headingId = useId();
   const { stageType, interfaceName, documentationUrl } = useStageTypeInfo();
   const illustrationSettings = useStageIllustrationSettings();
   const { label } = useStageName();
-  // Published for the page, which starts the section list in the column
-  // beside this one below this block rather than level with it.
-  const hero = usePublishedBlockHeight<HTMLDivElement>(heightVariable);
 
   return (
     <div
-      ref={hero}
       aria-labelledby={headingId}
-      // 1.75rem above the title and 3.5rem below it, of which only 2rem is
-      // stated: the shell lays its slots out with `gap-6`, so the other 1.5rem
-      // is already there.
-      //
-      // That 2rem is PADDING rather than the margin it reads as, so that the
-      // height published above counts it: the route offsets the section list
-      // by this block plus what separates it from the editor's first card, and
-      // a margin would leave the route restating a second measurement of its
-      // own. Same space either way — margins do not collapse in a flex
-      // container, and this block paints no background or border.
-      //
-      // Two columns from `48rem` of the editor's own column, which is what
-      // answers the query from the header slot. The editor pads that column by
-      // 24px a side, so at the threshold the name has 768 − 48 − 14rem − 32 =
-      // 464px; below it the rail would take room the name has not got.
-      className="flex w-full flex-col gap-5 pt-7 pb-8 @min-[48rem]:grid @min-[48rem]:grid-cols-[14rem_auto] @min-[48rem]:gap-8 @min-[48rem]:pt-10"
+      // From `60rem`, the columns are those of the section list and the editor
+      // (`StageEditorPage`), so that the picture is above the list and the name
+      // begins where the sections do. Below `48rem` there is no room for the
+      // picture beside the name.
+      className="flex w-full flex-col gap-5 pt-7 pb-8 @min-[48rem]:grid @min-[48rem]:grid-cols-[14rem_auto] @min-[48rem]:gap-8 @min-[48rem]:pt-10 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10"
     >
       <div className="flex items-center justify-center">
         {/*
-          Decorative line behind the illustration: `h-56` is the
-          `h-28` picture plus 3.5rem of bleed each end, `-top-13` centres it on
-          the picture, and `border-s-10` matches the lines on the map of the stages.
+          `h-56` is the `h-28` picture and 3.5rem at each end, `-top-13` centres
+          the line on the picture, and `border-s-10` matches the lines on the map
+          of the stages. Above the name, the line ends sooner, so that it does
+          not cross the name.
         */}
-        <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-56 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)]">
+        <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-44 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)] @min-[48rem]:before:h-56">
           {/* Decorative: the panel below names the interface. */}
-          <StagePicture
-            type={stageType}
-            settings={illustrationSettings}
-            className="border-navy-taupe relative h-28 w-auto rounded-sm border-2"
-          />
+          <span data-part="stage-picture" className="relative block rounded-sm">
+            <StagePicture
+              type={stageType}
+              settings={illustrationSettings}
+              className="border-navy-taupe relative h-28 w-auto rounded-sm border-2"
+            />
+          </span>
         </div>
       </div>
       <div className="flex min-w-0 flex-col justify-center">
@@ -103,13 +83,14 @@ export default function StageTitle({
         <h2 id={headingId} className="sr-only">
           {label}
         </h2>
-        <StageNameField proposeName />
+        <div data-part="stage-name">
+          <StageNameField proposeName />
+        </div>
         {/*
-          What the stage's type is, and the two guides to that type, which is
-          why they share a panel. The type is text: it cannot be pressed, and
-          must not look as the buttons beside it do. A long name takes a
-          second line before it moves the buttons, which go below it only
-          where the picture is above the title too.
+          The type cannot be pressed, so it must not look like the buttons
+          beside it. A long name takes a second line before it moves the
+          buttons, which go below it only where the picture is above the title
+          too.
         */}
         <Surface
           noContainer
@@ -128,7 +109,7 @@ export default function StageTitle({
               {interfaceName}
             </Paragraph>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 @min-[48rem]:shrink-0">
             {walkthrough}
             <Button
               asChild

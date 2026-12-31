@@ -60,7 +60,17 @@
      * use-site.
      */
     --radius-base: 1.75rem;
+  }
 
+  /*
+   * The light theme's colors and shadows. They are declared for
+   * `[data-theme='light']` as well as for the page, so that an element with
+   * that attribute stays light inside a dark page: a sheet that is printed,
+   * for example. An app that overrides one of them for `:root` has to do so for
+   * `[data-theme='light']` too, if it uses the attribute in this way.
+   */
+  :root,
+  [data-theme='light'] {
     /* Used for relative color values */
     --base-hue: 290;
     --brand: oklch(10% 0.5 var(--base-hue));

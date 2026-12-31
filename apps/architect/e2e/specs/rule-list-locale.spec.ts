@@ -11,6 +11,7 @@ import {
   readProtocolJson,
   waitForActiveProtocol,
 } from '../helpers/read-store.js';
+import { StartScreen } from '../pageobjects/start-screen.js';
 
 test.use({ locale: 'es-MX' });
 
@@ -107,6 +108,7 @@ for (const { kind, label, shown, conjunction, emphasised } of [
     // The active protocol is tab-scoped. Open this existing library entry in
     // the second tab before navigating to its printable summary.
     await summary.goto('/');
+    await new StartScreen(summary).openProtocols();
     await summary.getByText('Authored_Rule_List', { exact: true }).click();
     await expect(summary).toHaveURL(/\/protocol$/);
     await waitForActiveProtocol(summary);

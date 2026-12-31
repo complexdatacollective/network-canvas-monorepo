@@ -1,5 +1,5 @@
 import { Funnel } from 'lucide-react';
-import { createElement, memo, useId } from 'react';
+import { type CSSProperties, createElement, memo, useId } from 'react';
 
 import { useDragSource } from '@codaco/fresco-ui/dnd/useDragSource';
 import {
@@ -73,8 +73,13 @@ export function StageFace({
   const { height } = metrics.size(stage);
   const { color, contrast } = stageTypeColorStyle(stage.type);
   const name = text.nameOf(stage);
+  const kindStyle: CSSProperties & { '--kind-color': string } = {
+    '--kind-color': color,
+    'width': metrics.widths.kind,
+  };
   return (
     <span
+      data-part="stage-card"
       className={cx(
         'bg-surface text-text outline-primary pointer-events-none relative block rounded-[16px] outline-offset-5 [content-visibility:auto] group-focus-visible/main:outline-3 group-data-far/map:outline-offset-8 group-data-far/map:group-focus-visible/main:outline-8 motion-safe:transition-shadow',
         look === 'hidden' && 'invisible',
@@ -88,6 +93,7 @@ export function StageFace({
     >
       <span className="flex h-full group-data-far/map:hidden">
         <span
+          data-part="stage-picture"
           className="block h-full shrink-0 overflow-hidden rounded-s-[16px]"
           style={{ width: metrics.pictureWidth(stage) }}
         >
@@ -102,12 +108,16 @@ export function StageFace({
           style={{ width: metrics.widths.name }}
         >
           <span
-            className={kindClassName}
-            style={{ color, width: metrics.widths.kind }}
+            className={cx(
+              kindClassName,
+              'text-(--kind-color) dark:text-[oklch(from_var(--kind-color)_max(l,0.75)_c_h)]',
+            )}
+            style={kindStyle}
           >
             {text.kindOf(stage)}
           </span>
           <span
+            data-part="stage-name"
             lang={text.lang}
             dir="auto"
             className={cx(nameClassName, 'text-match-parent')}

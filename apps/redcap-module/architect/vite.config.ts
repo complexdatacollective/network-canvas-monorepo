@@ -17,9 +17,10 @@ import { appI18n } from '@codaco/app-i18n/vite';
 //   back to REDCap;
 // - no PWA / service worker, analytics, Architect 8 at /v8/, CSP meta, or
 //   protocol source authoring;
-// - Architect's top bar and foot toolbar are swapped for REDCap versions
-//   (src/redcap/): REDCap's status, saving and publishing appear in
-//   Architect's own toolbar, and no file in apps/architect is changed.
+// - parts of Architect's protocol card, top bar and foot toolbar are swapped
+//   for REDCap versions (src/redcap/): REDCap's status, saving and publishing
+//   appear in Architect's own controls, and no file in apps/architect is
+//   changed.
 const here = dirname(fileURLToPath(import.meta.url));
 // apps/architect, through this package's workspace dependency. Vite resolves
 // modules to their real paths, so the swaps below are keyed by real path.
@@ -28,9 +29,13 @@ const OVERLAY_SRC = `${resolve(here, 'src')}/`;
 
 /** Architect modules replaced in this build, by resolved file. */
 const SWAPS: Record<string, string> = {
-  [`${ARCH}/src/components/ProjectNav/ProjectNav.tsx`]: resolve(
+  [`${ARCH}/src/components/ProjectNav/ReadOnlyBadge.tsx`]: resolve(
     here,
-    'src/redcap/ProjectNav.tsx',
+    'src/redcap/ProtocolStatus.tsx',
+  ),
+  [`${ARCH}/src/components/ProjectNav/ExperimentsLink.tsx`]: resolve(
+    here,
+    'src/redcap/PreviewButton.tsx',
   ),
   [`${ARCH}/src/components/ProjectNav/ProjectActions.tsx`]: resolve(
     here,
@@ -62,7 +67,8 @@ function redcapModules(): Plugin {
       });
       if (!resolved) return null;
       const swap = SWAPS[resolved.id.split('?')[0] ?? ''];
-      return swap ?? resolved;
+      // A replacement can use the module that it replaces.
+      return swap && importer.split('?')[0] !== swap ? swap : resolved;
     },
   };
 }
