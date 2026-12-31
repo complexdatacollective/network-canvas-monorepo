@@ -136,8 +136,10 @@ pnpm --filter @codaco/architect dev:protocols
 ```
 
 On Architect's start screen, click **Create a new protocol** and then **Use a
-template**, and open a template (or open the Sample Protocol or the Development
-Protocol from the first page). Then use **Save to source** in the editor toolbar.
+template**. Select the card of a template, click **Use this template**, and
+confirm the name of the protocol. (You can also open the Sample Protocol or the
+Development Protocol from the first page.) Then use **Save to source** in the
+editor toolbar.
 The mode validates the protocol and writes it back to its canonical entry in
 [`packages/protocols`](./packages/protocols), including the associated assets.
 It also removes asset files that the saved protocol no longer references, so
