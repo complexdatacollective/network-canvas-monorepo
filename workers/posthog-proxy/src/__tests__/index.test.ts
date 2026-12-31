@@ -56,6 +56,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each([
+  '/i/v0/e/',
+  '//example.org/capture/',
+  '/\\\\example.org/capture/',
+  '//user@example.org/',
+])('sends %s to PostHog and nowhere else', async (path) => {
+  const { url } = await received({ path });
+  expect(new URL(url).host).toBe('us.i.posthog.com');
+});
+
 describe('the network address of the person', () => {
   it.each([
     WEBSITE,

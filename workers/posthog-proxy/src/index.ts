@@ -79,7 +79,9 @@ async function retrieveStatic(
 }
 
 async function forwardRequest(request: Request, pathWithSearch: string) {
-  const url = new URL(pathWithSearch, `https://${API_HOST}`);
+  // Joined as one string, because a path that starts with `//` would replace
+  // the host if it was resolved against a base URL.
+  const url = new URL(`https://${API_HOST}${pathWithSearch}`);
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   const received = hasBody ? await request.arrayBuffer() : null;
   let body: BodyInit | null = received;
