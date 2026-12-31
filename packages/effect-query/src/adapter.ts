@@ -88,7 +88,7 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
     }
     onFailure?.({
       tag,
-      error: Cause.squash(exit.cause),
+      cause: exit.cause,
       durationMs: performance.now() - startedAt,
     });
     const failure = Cause.findErrorOption(exit.cause);
@@ -267,7 +267,7 @@ export const makeRpcAdapter = <Rpcs extends Rpc.Any, R, Id extends R>(options: {
         }
         onFailure?.({
           tag,
-          error: Cause.squash(exit.cause),
+          cause: exit.cause,
           durationMs: performance.now() - startedAt,
         });
         const failure = Cause.findErrorOption(exit.cause);

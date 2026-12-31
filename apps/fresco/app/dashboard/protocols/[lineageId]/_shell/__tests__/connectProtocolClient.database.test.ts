@@ -276,6 +276,33 @@ describe('a call that gets no answer', () => {
     );
   });
 
+  it('is reported once, with the type that the error has on the server', async () => {
+    const { client, host } = await open('ada');
+    await until(client.lease, isStatus('editing'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const broken = Object.assign(new Error('Invalid value "a private name"'), {
+      name: 'PrismaClientValidationError',
+    });
+    const write = vi.spyOn(prisma, '$transaction').mockRejectedValue(broken);
+    await rename(host, 'Friends');
+    write.mockRestore();
+    log.mockRestore();
+
+    const sent = captureClientEvent.mock.calls.filter(
+      ([, { procedure }]) => procedure === 'Apply',
+    );
+    expect(sent).toEqual([
+      [
+        'protocol_editor_call_failed',
+        {
+          procedure: 'Apply',
+          error_type: 'PrismaClientValidationError',
+          duration_ms: expect.any(Number),
+        },
+      ],
+    ]);
+  });
+
   it('is not reported when the person is offline', async () => {
     const { client, host } = await open('ada');
     await until(client.lease, isStatus('editing'));

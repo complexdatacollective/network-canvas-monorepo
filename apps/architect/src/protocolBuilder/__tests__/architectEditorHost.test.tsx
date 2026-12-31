@@ -4,6 +4,7 @@ import { Redacted } from 'effect';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigate } from 'wouter/use-browser-location';
 
+import { ProtocolNotFound } from '@codaco/protocol-builder-core/contract/errors';
 import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type {
   EditorPlace,
@@ -596,9 +597,19 @@ describe('events', () => {
       ],
     ]);
 
+    // A defect is a failure, even one that looks like a refusal.
+    vi.spyOn(store, 'dispatch').mockImplementationOnce(() => {
+      throw new ProtocolNotFound({ protocolId });
+    });
+    await expect(save('looks-refused', 'Renamed')).rejects.toThrow();
+    expect(capture).toHaveBeenLastCalledWith(
+      'protocol_editor_call_failed',
+      expect.objectContaining({ error_type: 'ProtocolNotFound' }),
+    );
+
     await expect(save('working', 'Renamed')).resolves.toHaveProperty(
       'revision',
     );
-    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledTimes(2);
   });
 });
