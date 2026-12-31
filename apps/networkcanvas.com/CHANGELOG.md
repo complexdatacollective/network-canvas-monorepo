@@ -1,5 +1,11 @@
 # networkcanvas.com
 
+## 0.12.0
+
+### Minor Changes
+
+- The page about the summer update now shows a drawing of each new interface in place of a screenshot.
+
 ## 0.11.5
 
 ### Patch Changes
