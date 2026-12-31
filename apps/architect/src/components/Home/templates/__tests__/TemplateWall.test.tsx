@@ -149,6 +149,26 @@ describe('<TemplateWall />', () => {
     }
   });
 
+  it('leaves Escape to an open menu whose button does not say that it has one', async () => {
+    renderWall();
+    const button = document.createElement('button');
+    button.setAttribute('aria-expanded', 'true');
+    document.body.append(button);
+    try {
+      await userEvent.click(closedCard(4));
+      await userEvent.keyboard('{Escape}');
+      expect(screen.getByRole('region', { name: nameOf(4) })).toBeVisible();
+
+      button.setAttribute('aria-expanded', 'false');
+      await userEvent.keyboard('{Escape}');
+      expect(
+        screen.queryByRole('region', { name: nameOf(4) }),
+      ).not.toBeInTheDocument();
+    } finally {
+      button.remove();
+    }
+  });
+
   it('opens a covered card with an arrow key', async () => {
     renderWall();
     await userEvent.click(closedCard(4));

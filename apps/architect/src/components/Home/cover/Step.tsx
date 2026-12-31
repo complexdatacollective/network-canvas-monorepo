@@ -43,10 +43,16 @@ const Step = ({
   const heading = useFocusOnArrival<HTMLHeadingElement>(takesFocus);
 
   return (
-    <div className="absolute inset-0 scroll-pt-27 scroll-pb-24 overflow-x-hidden overflow-y-auto mask-[linear-gradient(to_bottom,transparent_4.5rem,black_6.5rem)]">
+    // `--below` keeps the page clear of the toolbar at the bottom of the window,
+    // and further from it in a high window.
+    <div className="absolute inset-0 scroll-pt-27 scroll-pb-(--below) overflow-x-hidden overflow-y-auto mask-[linear-gradient(to_bottom,transparent_4.5rem,black_6.5rem)] [--below:clamp(6.5rem,16cqh,9.5rem)]">
       <motion.div
         variants={group()}
-        className={cx(MEASURE, 'flex flex-col pt-30 pb-24', className)}
+        className={cx(
+          MEASURE,
+          'flex flex-col pt-[clamp(6.5rem,14cqh,7.5rem)] pb-(--below)',
+          className,
+        )}
       >
         <motion.div
           variants={slide()}

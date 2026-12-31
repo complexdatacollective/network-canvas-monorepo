@@ -47,7 +47,7 @@ Light and dark: the default and studio themes are light/dark pairs, both keyed o
 
 Use `data-theme="light"` for an element that stays light on a dark page, such as a document that is printed as it is seen. The default theme declares its light colors and shadows for `[data-theme='light']` as well as for `:root`, so every color inside that element is the light one. Add `text-text` to the element, because it would otherwise inherit the color of the text around it. Studio and Interview regions do not use the attribute in this way.
 
-To change one utility in the dark theme, use `dark:` (for example `dark:bg-surface-2`). It follows `data-theme`, and it does not apply to an element with `data-theme="light"` or to anything inside it. Do not write a selector such as `[[data-theme=dark]_&]:` by hand, because it applies there too.
+To change one utility in the dark theme, use `dark:` (for example `dark:bg-surface-2`). It follows the nearest `data-theme`: it applies inside a dark element on a light page, and it does not apply to an element with `data-theme="light"` or to anything inside it. Do not write a selector such as `[[data-theme=dark]_&]:` by hand, because it applies there too.
 
 ### Theming
 

@@ -257,8 +257,11 @@
 @custom-variant interview ([data-theme-interview] &);
 @custom-variant dashboard (&:not([data-theme-interview] *):not([data-theme-interview]));
 
-/* `dark:` follows the theme of the page (`data-theme`), and not the device as
-   Tailwind's own variant does. An element with `data-theme="light"` inside a
-   dark page is light, with everything in it, so the variant leaves it alone.
-   `:where()` keeps the specificity that `interview:` has too. */
-@custom-variant dark ([data-theme='dark'] &:not(:where([data-theme='light'], [data-theme='light'] *)));
+/* `dark:` follows the nearest `data-theme` around an element, as the colours
+   do, and not the device as Tailwind's own variant does. An element with
+   `data-theme="light"` inside a dark page is light, with everything in it, so
+   the variant leaves it alone. A dark element inside a light page, or inside
+   such a light element, is dark. A selector cannot ask for the nearest one, so
+   it covers three themes inside each other, and not a fourth. `:where()` keeps
+   the specificity that `interview:` has too. */
+@custom-variant dark ([data-theme='dark'] &:not(:where([data-theme='light'], [data-theme='dark'] [data-theme='light'] *:not([data-theme='dark'] [data-theme='light'] [data-theme='dark'] *))));

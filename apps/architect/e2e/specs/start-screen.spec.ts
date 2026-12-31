@@ -1255,6 +1255,31 @@ test('Escape closes a template from the other side of the page, but not from und
   await expect(filter(page)).toBeFocused();
 });
 
+for (const { menu, link, width } of [
+  { menu: 'Open site navigation', link: 'Documentation', width: 390 },
+  { menu: 'Software', link: 'Interviewer', width: 1440 },
+]) {
+  test(`Escape closes the menu “${menu}” of the header, and not the template behind it`, async ({
+    architectPage: page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoTemplates(page);
+    await template(page, NAME).click();
+    const card = openTemplate(page, NAME);
+    await expect(card).toBeVisible();
+
+    await page.getByRole('button', { name: menu, exact: true }).click();
+    const item = page.getByRole('link', { name: link }).first();
+    await expect(item).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(item).toBeHidden();
+    await expect(card).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+  });
+}
+
 test('a closed template takes the focus back when a click left it on no control', async ({
   architectPage: page,
 }) => {
@@ -1491,7 +1516,8 @@ test('the button of a row that is partly out of view opens its menu, not the pro
     .getByRole('grid', { name: 'Your protocols' })
     .getByRole('gridcell');
   await expect(rows).toHaveCount(names.length);
-  // The first row that the bottom of the scrolled area cuts off.
+  // The first row whose button is not in view yet, whatever the height of the
+  // list is.
   const cut = await rows.evaluateAll((options) => {
     let area = options[0]?.parentElement;
     while (area && area.scrollHeight <= area.clientHeight) {
@@ -1500,9 +1526,11 @@ test('the button of a row that is partly out of view opens its menu, not the pro
     if (!area) throw new Error('The list does not scroll');
     const { bottom } = area.getBoundingClientRect();
     const index = options.findIndex(
-      (option) => option.getBoundingClientRect().bottom > bottom,
+      (option) =>
+        (option.querySelector('button')?.getBoundingClientRect().bottom ?? 0) >
+        bottom,
     );
-    // Its button is just in view, and the end of the row is not.
+    // It is scrolled until its button is just in view, and its end is not.
     const row = options[index];
     const button = row?.querySelector('button')?.getBoundingClientRect();
     if (!row || !button) throw new Error('No row is cut off');

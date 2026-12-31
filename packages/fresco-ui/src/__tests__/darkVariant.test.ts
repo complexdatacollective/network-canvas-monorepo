@@ -98,4 +98,20 @@ describe('the dark variant', () => {
       ),
     ).toBe(true);
   });
+
+  // Where one theme lies inside another, the nearest one counts.
+  it.each([
+    [['light', 'dark'], true],
+    [['light', 'light', 'dark'], true],
+    [['light', 'dark', 'light'], false],
+    [['dark', 'light', 'dark'], true],
+    [['dark', 'dark', 'light'], false],
+    [['light', 'dark', 'dark'], true],
+  ])('follows the last theme of %j', (themes, expected) => {
+    const inside = themes.reduceRight(
+      (content, theme) => `<div data-theme="${theme}"><i>${content}</i></div>`,
+      '<p data-here></p>',
+    );
+    expect(isDark(inside)).toBe(expected);
+  });
 });

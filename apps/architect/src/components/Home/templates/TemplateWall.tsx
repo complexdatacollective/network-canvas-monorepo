@@ -38,11 +38,12 @@ const FILLS_WINDOW = '(min-width: 1280px)';
 const OPEN_ROWS = 2;
 
 /**
- * A dialog, or the button of a menu or a list that is open. A dialog that has
- * been closed is still in the page while it leaves.
+ * A dialog, or the button of a menu or a list that is open. Not every such
+ * button has `aria-haspopup`: those of the header's menus do not. A dialog that
+ * has been closed is still in the page while it leaves.
  */
 const OPEN_POPUP =
-  '[role="dialog"]:not([data-closed]), [role="alertdialog"]:not([data-closed]), [aria-haspopup][aria-expanded="true"]';
+  '[role="dialog"]:not([data-closed]), [role="alertdialog"]:not([data-closed]), [aria-expanded="true"]';
 
 /** What is on its way out of the page, and takes the focus with it. */
 const LEAVING = '[inert], [data-leaving], [data-closed]';
