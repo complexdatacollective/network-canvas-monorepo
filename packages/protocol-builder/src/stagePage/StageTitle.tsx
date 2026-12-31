@@ -68,11 +68,13 @@ export default function StageTitle({
         */}
         <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-44 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)] @min-[48rem]:before:h-56">
           {/* Decorative: the panel below names the interface. */}
-          <StagePicture
-            type={stageType}
-            settings={illustrationSettings}
-            className="border-navy-taupe relative h-28 w-auto rounded-sm border-2"
-          />
+          <span data-part="stage-picture" className="relative block rounded-sm">
+            <StagePicture
+              type={stageType}
+              settings={illustrationSettings}
+              className="border-navy-taupe relative h-28 w-auto rounded-sm border-2"
+            />
+          </span>
         </div>
       </div>
       <div className="flex min-w-0 flex-col justify-center">
@@ -85,7 +87,9 @@ export default function StageTitle({
         <h2 id={headingId} className="sr-only">
           {label}
         </h2>
-        <StageNameField proposeName />
+        <div data-part="stage-name">
+          <StageNameField proposeName />
+        </div>
         {/*
           What the stage's type is, and the two guides to that type, which is
           why they share a panel. The type is text: it cannot be pressed, and

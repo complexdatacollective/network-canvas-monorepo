@@ -5,6 +5,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { siteLocales } from '@codaco/shared-consts';
 
+import { Badge } from '../Badge';
 import { Button } from '../Button';
 import SiteNavigation from './SiteNavigation';
 import type { SiteNavigationLocale } from './SiteNavigation';
@@ -73,6 +74,8 @@ import SiteNavigation from '@codaco/fresco-ui/navigation/SiteNavigation';
   menu marks the app as the current one, and "Get started" is left out. The
   compact menu also closes when a control outside it is pressed or takes the
   focus, because the page of an app stays when a link is followed.
+  **\`productAccessory\`** is shown next to the name of the app at every width,
+  such as its version.
 - **\`menuBar\`** is the bar that a host has put the header in: the menus open
   below it, and the Software menu lines up with its end. **\`menusOpenOn\`** is
   \`click\` for an app, where a menu must not open as the pointer passes.
@@ -255,6 +258,11 @@ const AppHeader = ({
     >
       <SiteNavigation
         product="architect"
+        productAccessory={
+          <Badge size="md" mono>
+            v9.0.1
+          </Badge>
+        }
         locale={locale}
         site="external"
         menuBar={bar}

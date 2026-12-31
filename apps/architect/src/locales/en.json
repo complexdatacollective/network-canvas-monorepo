@@ -53,11 +53,7 @@
   },
   "architect.chrome.projectNav.projectNav.untitledProtocol": {
     "defaultMessage": "Untitled protocol",
-    "description": "Name shown in the top bar breadcrumb when the open protocol has no name yet."
-  },
-  "architect.chrome.projectNav.stageEditorNav.untitledProtocol": {
-    "defaultMessage": "Untitled protocol",
-    "description": "Name shown in the top bar breadcrumb of the stage editor when the open protocol has no name yet."
+    "description": "Name shown in the bar at the top of the pages of an open protocol when the protocol has no name yet."
   },
   "architect.chrome.protocolLockBanner.theOtherTabHasBeenClosed": {
     "defaultMessage": "The other tab has been closed, but an editor is still open here. Nothing can be saved or loaded in this tab until you finish or cancel that editor.",
@@ -769,7 +765,7 @@
   },
   "architect.projectNav.projectNav.readOnly": {
     "defaultMessage": "Read only",
-    "description": "Badge in the top bar next to the protocol name, shown when the protocol is open for viewing only and cannot be edited."
+    "description": "Badge next to the protocol name, on the card of the protocol and in the bar at the top of its other pages, shown when the protocol is open for viewing only and cannot be edited."
   },
   "architect.projectNav.stageEditorNav.finishedEditing": {
     "defaultMessage": "Finished Editing",
@@ -902,14 +898,6 @@
   "architect.stageEditor.stageDraftConflictDialog.downloadACopy": {
     "defaultMessage": "Download a Copy",
     "description": "Button in the dialog asking what to do with unsaved stage changes after the other tab closed. Downloads a copy of the protocol including the unsaved stage changes; the dialog then asks again."
-  },
-  "architect.stageEditor.stageEditor.discardChangesAndLeave": {
-    "defaultMessage": "Discard Changes and Leave",
-    "description": "Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the Stages page."
-  },
-  "architect.stageEditor.stageEditor.discardUnsavedStageChanges": {
-    "defaultMessage": "Discard unsaved stage changes?",
-    "description": "Title of the confirmation dialog shown when the researcher cancels or leaves the stage editor while the stage has unsaved changes."
   },
   "architect.stageEditor.stageEditor.stageNotFound": {
     "defaultMessage": "Stage not found",

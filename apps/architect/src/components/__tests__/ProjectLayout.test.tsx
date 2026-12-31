@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,7 @@ import app, { setProtocolLockState } from '~/ducks/modules/app';
 import protocols from '~/ducks/modules/protocols';
 import protocolValidation from '~/ducks/modules/protocolValidation';
 import { getCanUndo } from '~/selectors/protocol';
+import { clearScrollPositions } from '~/utils/scrollPositions';
 
 import { ActionToolbarProvider } from '../ProjectNav/ActionToolbar';
 import ProjectLayout from '../ProjectNav/ProjectLayout';
@@ -29,7 +30,7 @@ vi.mock('wouter', () => ({
 
 // Neither participates in the toolbar decision under test, and both pull in
 // large trees of their own.
-vi.mock('~/components/ProjectNav/ProjectNav', () => ({
+vi.mock('~/components/ProjectNav/ProtocolBar', () => ({
   default: () => (
     <>
       <a href="/protocol/codebook">Codebook link</a>
@@ -88,7 +89,9 @@ const layout = (store: TestStore) => (
     <Toast.Provider>
       <ActionToolbarProvider>
         <ProjectLayout>
-          <div data-testid="page">Page</div>
+          <div data-testid="page">
+            <span data-part="protocol-card">Card</span>
+          </div>
         </ProjectLayout>
       </ActionToolbarProvider>
     </Toast.Provider>
@@ -101,6 +104,7 @@ describe('ProjectLayout', () => {
 
   beforeEach(() => {
     store = createTestStore();
+    clearScrollPositions();
     mockLocation.mockReturnValue('/protocol');
   });
 
@@ -191,6 +195,7 @@ describe('ProjectLayout', () => {
   });
 
   it('scrolls the page with the wheel over the bar, and not over a menu opened from it', () => {
+    mockLocation.mockReturnValue('/protocol/codebook');
     openProtocolWithHistory(store);
     renderLayout(store);
     const scrollBy = vi.fn();
@@ -207,8 +212,60 @@ describe('ProjectLayout', () => {
     expect(scrollBy).toHaveBeenCalledWith({ top: 100 });
   });
 
+  describe('the bar on the page with the card of the protocol', () => {
+    const bar = () => screen.queryByRole('link', { name: 'Codebook link' });
+    // How far below the top of the window the card of the protocol ends.
+    const scrollTo = (scroller: HTMLElement, bottom: number) => {
+      vi.spyOn(
+        screen.getByText('Card'),
+        'getBoundingClientRect',
+      ).mockReturnValue(DOMRect.fromRect({ y: bottom - 400, height: 400 }));
+      fireEvent.scroll(scroller);
+    };
+
+    it('is there only while nothing of the card is in view', async () => {
+      openProtocolWithHistory(store);
+      renderLayout(store);
+      const scroller = screen.getByRole('main').parentElement!;
+      scrollTo(scroller, 1);
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(scroller).toHaveAttribute('data-page-morph-protocol');
+
+      scrollTo(scroller, 0);
+      expect(bar()).toBeInTheDocument();
+      // The bar is what turns into the bar of the next page, and not the card.
+      expect(scroller).not.toHaveAttribute('data-page-morph-protocol');
+
+      scrollTo(scroller, 1);
+      expect(scroller).toHaveAttribute('data-page-morph-protocol');
+      await waitFor(() => expect(bar()).toBeNull());
+    });
+
+    it('stays where the page scrolls back down while it leaves', async () => {
+      openProtocolWithHistory(store);
+      renderLayout(store);
+      const scroller = screen.getByRole('main').parentElement!;
+      scrollTo(scroller, 0);
+      const link = bar();
+      scrollTo(scroller, 1);
+      scrollTo(scroller, 0);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(bar()).toBe(link);
+    });
+
+    it('takes no room, so that the stages stay where they are', () => {
+      openProtocolWithHistory(store);
+      renderLayout(store);
+      const scroller = screen.getByRole('main').parentElement!;
+      const room = scroller.firstElementChild!.className;
+      scrollTo(scroller, -1);
+      expect(scroller.firstElementChild!.className).toBe(room);
+    });
+  });
+
   describe('keys that scroll, pressed while the navigation bar has focus', () => {
     const renderScroller = () => {
+      mockLocation.mockReturnValue('/protocol/codebook');
       openProtocolWithHistory(store);
       renderLayout(store);
       const scroller = screen.getByRole('main').parentElement!;

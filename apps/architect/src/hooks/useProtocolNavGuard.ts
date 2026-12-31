@@ -440,6 +440,19 @@ const NESTED_DRAFT_DISCARD_DESCRIPTION = defineMessages({
 // a tab that cannot save must not be told its protocol is fine. One whole
 // string per state, so none of this has to be assembled.
 
+/**
+ * Runs a navigation that needs no question about unsaved work, because the
+ * researcher has answered it, or because the work has just been saved.
+ */
+export const leaveWithoutAsking = (performLeave: () => void) => {
+  guardState.bypass = true;
+  try {
+    performLeave();
+  } finally {
+    guardState.bypass = false;
+  }
+};
+
 // Opens the leave-editor confirmation. On confirm, clears the active protocol
 // and runs `performLeave` with the guard's bypass flag set so the navigation
 // passes through aroundNav without re-prompting. Skips if a prompt is already
@@ -638,12 +651,7 @@ export const promptDiscardDraft = async (
 
     if (confirmed !== true) return;
 
-    guardState.bypass = true;
-    try {
-      performLeave();
-    } finally {
-      guardState.bypass = false;
-    }
+    leaveWithoutAsking(performLeave);
   } finally {
     guardState.prompting = false;
   }

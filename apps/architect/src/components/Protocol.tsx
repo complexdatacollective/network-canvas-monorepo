@@ -1,14 +1,21 @@
+import { useState } from 'react';
+
 import { Pattern } from '@codaco/art';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import ProtocolDetailsCard from '@codaco/protocol-builder/details/ProtocolDetailsCard';
 import { useEditorProtocol } from '@codaco/protocol-builder/host/EditorHostProvider';
 import { useRunOnce } from '~/hooks/useRunOnce';
+import { isPageMorphing } from '~/navigation/pageMorph';
 
+import ProtocolPages from './ProjectNav/ProtocolPages';
+import ReadOnlyBadge from './ProjectNav/ReadOnlyBadge';
 import ProtocolStages from './ProtocolStages';
 import { routeFocusTargetProps } from './RouteFocus';
 
 const Protocol = () => {
-  const isFirstMount = useRunOnce('protocol-summary-entrance');
+  // Not where the bar of another page turns into the card.
+  const [isMorphing] = useState(isPageMorphing);
+  const isFirstMount = useRunOnce('protocol-summary-entrance') && !isMorphing;
   const name = useEditorProtocol((protocol) => protocol.name);
   return (
     <div className="mt-10 flex flex-col items-center">
@@ -37,6 +44,8 @@ const Protocol = () => {
           />
         }
         animateEntrance={isFirstMount}
+        status={<ReadOnlyBadge />}
+        pages={<ProtocolPages />}
       />
       <ProtocolStages />
     </div>

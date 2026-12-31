@@ -7,10 +7,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useSelector, useStore } from 'react-redux';
+import { useSelector } from 'react-redux';
 import { useLocation, useParams } from 'wouter';
 
-import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -30,9 +29,8 @@ import { renderSectionWalkthroughButton } from '@codaco/protocol-builder/walkthr
 import { prefetchWalkthroughs } from '@codaco/protocol-builder/walkthrough/useWalkthrough';
 import { creationIndex } from '@codaco/protocol-validation';
 import ProjectSiteHeader from '~/components/ProjectNav/ProjectSiteHeader';
-import StageEditorNav, {
-  StageEditorOpeningToolbar,
-} from '~/components/ProjectNav/StageEditorNav';
+import ProtocolBar from '~/components/ProjectNav/ProtocolBar';
+import { StageEditorOpeningToolbar } from '~/components/ProjectNav/StageEditorToolbar';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import StageDraftConflictDialog from '~/components/StageEditor/StageDraftConflictDialog';
 import StageEditorChrome, {
@@ -41,11 +39,7 @@ import StageEditorChrome, {
 import { getActiveProtocolId, getProtocolOwnedHere } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
-import {
-  getLeavePersistence,
-  guardState,
-  stageDiscardDescriptions,
-} from '~/hooks/useProtocolNavGuard';
+import { leaveWithoutAsking } from '~/hooks/useProtocolNavGuard';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import {
   openStage,
@@ -80,18 +74,6 @@ const messages = defineMessages({
     description:
       'Body of the info dialog shown when the stage the researcher tried to open no longer exists. Architect then returns to the protocol overview.',
   },
-  discardUnsavedStageChanges: {
-    id: 'architect.stageEditor.stageEditor.discardUnsavedStageChanges',
-    defaultMessage: 'Discard unsaved stage changes?',
-    description:
-      'Title of the confirmation dialog shown when the researcher cancels or leaves the stage editor while the stage has unsaved changes.',
-  },
-  discardChangesAndLeave: {
-    id: 'architect.stageEditor.stageEditor.discardChangesAndLeave',
-    defaultMessage: 'Discard Changes and Leave',
-    description:
-      'Button in the confirmation dialog for leaving the stage editor; throws away the unsaved stage changes and returns to the Stages page.',
-  },
   newStage: {
     id: 'architect.final.components.StageEditor.StageEditor.newStage',
     defaultMessage: 'New stage',
@@ -116,7 +98,6 @@ const StageEditorRoute = () => {
   const { stageId: rawStageId } = useParams();
   const [, setLocation] = useLocation();
   const { openDialog } = useDialog();
-  const reduxStore = useStore<RootState>();
   // State rather than refs, because what portals into these has to re-render
   // when the element arrives: a ref's mutation tells React nothing, and the
   // list would wait for some other reason to render.
@@ -163,7 +144,7 @@ const StageEditorRoute = () => {
         message: messages.thatStageNoLongerExistsIt,
       }),
     });
-    setLocation('/protocol');
+    leaveWithoutAsking(() => setLocation('/protocol'));
   }, [openDialog, setLocation, stageMissing]);
 
   // Creating a stage is an edit. A tab that cannot make one has nothing to
@@ -213,64 +194,8 @@ const StageEditorRoute = () => {
     return { stageType: requestedType, position: createPosition };
   }, [createPosition, requestedType, stageId]);
 
-  const handleCancel = useCallback(async (): Promise<boolean> => {
-    if (!openStage.getSnapshot().dirty) {
-      setLocation('/protocol');
-      return true;
-    }
-
-    // One decision, one prompt. Cancel and Back ask the researcher the very
-    // same question about the very same draft, so Cancel joins the interlock
-    // the navigation guards already share rather than being the one exit that
-    // can stack a second identical dialog on top of the first.
-    if (guardState.prompting) return false;
-    guardState.prompting = true;
-    try {
-      // What is lost differs with whether this tab can save at all, and a tab
-      // that cannot must not be told the last saved version of the stage is
-      // waiting for it here.
-      const persistence = getLeavePersistence(reduxStore.getState());
-      const confirmed = await openDialog({
-        type: 'choice',
-        intent: 'warning',
-        size: 'readable',
-        title: createElement(AppMessage, {
-          message: messages.discardUnsavedStageChanges,
-        }),
-        description: createElement(AppMessage, {
-          message:
-            stageDiscardDescriptions[
-              persistence === 'no-protocol' ? 'saved' : persistence
-            ],
-        }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, {
-              message: messages.discardChangesAndLeave,
-            }),
-            value: true,
-          },
-          cancel: {
-            label: createElement(AppMessage, {
-              message: commonMessages.cancel,
-            }),
-            value: false,
-          },
-        },
-      });
-
-      if (confirmed) {
-        setLocation('/protocol');
-        return true;
-      }
-
-      return false;
-    } finally {
-      guardState.prompting = false;
-    }
-  }, [openDialog, reduxStore, setLocation]);
-
-  const cancel = useCallback(() => void handleCancel(), [handleCancel]);
+  // The guard of every navigation asks first if the stage has unsaved changes.
+  const cancel = useCallback(() => setLocation('/protocol'), [setLocation]);
 
   // A browser-level exit (refresh, tab close, window close) is the one way out
   // of a dirty editor that no in-app guard can intercept, and the draft lives
@@ -317,7 +242,7 @@ const StageEditorRoute = () => {
   );
 
   const handleSaved = useCallback(() => {
-    setLocation('/protocol');
+    leaveWithoutAsking(() => setLocation('/protocol'));
   }, [setLocation]);
 
   // While the stale-URL redirect effect runs, and for a create with no
@@ -338,7 +263,7 @@ const StageEditorRoute = () => {
       coveredBottom={ACTION_TOOLBAR_REACH}
     >
       <ProjectSiteHeader />
-      <StageEditorNav stageName={stageName} onCancel={cancel} />
+      <ProtocolBar stageName={stageName} />
       {/* Before the editor, whose own controls take these ones' place. */}
       <StageEditorOpeningToolbar
         isNewStage={stageId === null}
@@ -380,14 +305,24 @@ const StageEditorRoute = () => {
           element would be answered by whatever happens to be above the page
           instead — which is nothing, and the two columns would never arrive.
         */}
-          <div className="@container mx-auto w-full max-w-6xl">
+          <div className="@container relative mx-auto w-full max-w-6xl">
+            {/* What the card of the stage grows into (`pageMorph`): the part of
+                the editor that a window can show. */}
+            <div
+              aria-hidden
+              data-part="stage-sheet"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[min(100%,100dvh)]"
+            />
             {/*
               The stage's title, as wide as both columns below it. The editor
               portals it here from its header slot, as it does the list. The
               margin is the gap that the editor has between its own parts.
             */}
             <div ref={setTitleHost} className="mb-6" />
-            <div className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10">
+            <div
+              data-part="stage-editor"
+              className="grid grid-cols-1 gap-6 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10"
+            >
               {/*
               Where the section list goes. The editor publishes its sections on
               the action slot, which is called inside the form — so the chrome

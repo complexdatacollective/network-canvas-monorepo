@@ -167,6 +167,11 @@ type HeaderLayoutProps = MenuPlacement & {
     children: ReactNode;
     className: string;
   }) => ReactElement;
+  /**
+   * Shown next to the name of `product` at every width, and not part of its
+   * link: the version of the app, for example.
+   */
+  productAccessory?: ReactNode;
 };
 
 /** A host's own bar or menu names the host, and has room for the menus. */
@@ -361,7 +366,11 @@ function ProductBrand({
 }) {
   return (
     <>
-      <img src={softwareIcons[product]} alt="" className="size-13" />
+      <img
+        src={softwareIcons[product]}
+        alt=""
+        className="size-10 @min-[24rem]:size-13"
+      />
       <span className="font-heading text-text text-xl leading-none font-black whitespace-nowrap">
         {name}
       </span>
@@ -969,6 +978,7 @@ export default function SiteNavigation({
   mobileAccessory,
   onFitChange,
   product,
+  productAccessory,
   renderProductLink = (props) => <span {...props} />,
   renderLink = defaultRenderLink,
   renderUtility,
@@ -1310,24 +1320,29 @@ export default function SiteNavigation({
           containerClassName,
         )}
       >
-        {product
-          ? renderProductLink({
+        {product ? (
+          <div className="flex shrink-0 items-center gap-2 @min-[24rem]:gap-4">
+            {renderProductLink({
               className:
-                'focusable flex shrink-0 items-center gap-3 rounded-sm',
+                'focusable flex shrink-0 items-center gap-2 rounded-sm @min-[24rem]:gap-3',
               children: (
                 <ProductBrand
                   product={product}
                   name={labels.softwareLinks[product].name}
                 />
               ),
-            })
-          : renderLink({
-              'href': networkCanvasRootHref,
-              'children': <NavigationBrand />,
-              'className': 'focusable shrink-0 rounded-sm',
-              'aria-label': labels.home,
-              'aria-current': activeItemId === 'home' ? 'page' : undefined,
             })}
+            {productAccessory}
+          </div>
+        ) : (
+          renderLink({
+            'href': networkCanvasRootHref,
+            'children': <NavigationBrand />,
+            'className': 'focusable shrink-0 rounded-sm',
+            'aria-label': labels.home,
+            'aria-current': activeItemId === 'home' ? 'page' : undefined,
+          })
+        )}
 
         <NavigationMenu.Root
           aria-label={labels.navigationLabel}

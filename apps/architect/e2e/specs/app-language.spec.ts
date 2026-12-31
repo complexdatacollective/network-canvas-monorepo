@@ -140,7 +140,7 @@ test('changes the language from the globe of the start screen, and names it in t
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
 
-  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.setViewportSize({ width: 640, height: 1024 });
   await expect(switcher).toHaveCount(0);
   await page.getByRole('button', { name: 'Open site navigation' }).click();
   await expect(switcher).toHaveText(/^English \(UK\)$/);
@@ -159,12 +159,7 @@ test('lays Architect out right to left in Arabic, with a protocol name written i
   await selectLanguage(page, 'ar');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  // The link to the community, which is under Resources at this width.
-  const resources = page.getByRole('button', { name: 'الموارد' });
-  await resources.click();
   await expect(page.getByRole('link', { name: 'المجتمع' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(resources).toHaveAttribute('aria-expanded', 'false');
   await new StartScreen(page).openProtocols();
   // The name is the researcher's own text. It keeps its own reading direction
   // and still starts where the Arabic around it starts.

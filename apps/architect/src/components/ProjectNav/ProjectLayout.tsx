@@ -1,23 +1,34 @@
+import { motion } from 'motion/react';
 import {
   type ComponentProps,
+  type CSSProperties,
   type KeyboardEvent,
   type SyntheticEvent,
   type UIEvent,
   useCallback,
   useLayoutEffect,
   useRef,
+  useState,
 } from 'react';
 import type React from 'react';
 import { useLocation } from 'wouter';
 
+import { exitTween } from '@codaco/fresco-ui/motion';
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
+import { prefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
-import ProjectNav from '~/components/ProjectNav/ProjectNav';
+import ProtocolBar from '~/components/ProjectNav/ProtocolBar';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import StorageUnavailableBanner from '~/components/StorageUnavailableBanner';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import {
+  GLIDE,
+  OVERVIEW_PATH,
+  PROTOCOL_ATTRIBUTE,
+} from '~/navigation/pageMorph';
 import { ArchitectEditorHostProvider } from '~/protocolBuilder/ArchitectEditorHostProvider';
 import { cx } from '~/utils/cva';
+import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 import { getScrollPosition, setScrollPosition } from '~/utils/scrollPositions';
 
 import { PrintProtocolAction } from './PrintProtocolAction';
@@ -75,6 +86,30 @@ const isForThePage = ({ target, currentTarget }: SyntheticEvent) => {
   return true;
 };
 
+/** Where the card of the protocol is in view, there is no bar to keep clear of. */
+const NO_BAR: CSSProperties & Record<`--${string}`, string> = {
+  [NAV_HEIGHT_VARIABLE]: '0px',
+  [NAV_BAR_REACH_VARIABLE]: '0px',
+};
+
+/** Whether nothing of the card of the protocol is in view any more. */
+const isCardAway = (scroller: HTMLElement) => {
+  const card = scroller.querySelector('[data-part="protocol-card"]');
+  return (
+    card !== null &&
+    card.getBoundingClientRect().bottom <= scroller.getBoundingClientRect().top
+  );
+};
+
+/** Where the bar is: in its place, or above the window with all its shadow. */
+const BAR_PLACES = { shown: { y: 0 }, hidden: { y: '-150%' } };
+
+/**
+ * The bar, if it is drawn. While the page scrolls it comes in from above and
+ * leaves again, but where the page itself changes it is there or not at once.
+ */
+type Bar = Readonly<{ place: keyof typeof BAR_PLACES; moves: boolean }>;
+
 type LayoutActionsProps = Pick<
   ComponentProps<typeof ProjectActions>,
   'mode' | 'additionalActions'
@@ -106,8 +141,14 @@ const LayoutActions = ({
 
 const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   const [location] = useLocation();
+  const isOverview = location === OVERVIEW_PATH;
   const ref = useRef<HTMLDivElement>(null);
   const bars = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<Bar | null>(
+    isOverview ? null : { place: 'shown', moves: false },
+  );
+  // The page of the stages has the card, until the bar has taken its place.
+  const hasBar = !isOverview || bar?.place === 'shown';
 
   // The header of the websites leaves the window with the page, and the bar
   // below it moves up to the top of the window and stays there.
@@ -125,11 +166,21 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
     if (!el) return;
     el.scrollTop = getScrollPosition(location) ?? 0;
     moveBars();
+    setBar(
+      location !== OVERVIEW_PATH || isCardAway(el)
+        ? { place: 'shown', moves: false }
+        : null,
+    );
   }, [location, moveBars]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     setScrollPosition(location, e.currentTarget.scrollTop);
     moveBars();
+    if (!isOverview) return;
+    const place = isCardAway(e.currentTarget) ? 'shown' : 'hidden';
+    setBar((last) =>
+      (last?.place ?? 'hidden') === place ? last : { place, moves: true },
+    );
   };
 
   // The bar is not in the scroller, so the browser has nothing to scroll for a
@@ -167,7 +218,10 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   return (
     <ArchitectEditorHostProvider>
       {/* The header leaves at the top edge, and not over a notice above it. */}
-      <div className="relative h-full overflow-clip print:h-auto print:overflow-visible">
+      <div
+        className="relative h-full overflow-clip print:h-auto print:overflow-visible"
+        style={hasBar ? undefined : NO_BAR}
+      >
         {/* Over what scrolls and not in it, so that a page can clip what has
           scrolled up to the bar without clipping the bar (the Codebook page
           does). Both keep the room of a scrollbar, so that they line up. In front
@@ -194,21 +248,61 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
               if (ref.current) ref.current.scrollTop = 0;
             }}
           />
-          <ProjectNav />
+          {bar && (
+            <motion.div
+              variants={BAR_PLACES}
+              initial={bar.moves ? 'hidden' : false}
+              animate={bar.place}
+              transition={
+                !bar.moves
+                  ? { duration: 0 }
+                  : bar.place === 'shown'
+                    ? GLIDE
+                    : exitTween
+              }
+              onAnimationComplete={(place) => {
+                if (place === 'hidden') {
+                  setBar((last) => (last?.place === 'hidden' ? null : last));
+                }
+              }}
+            >
+              <ProtocolBar
+                isLeaving={bar.place === 'hidden'}
+                onReturnToCard={
+                  isOverview
+                    ? () =>
+                        ref.current?.scrollTo({
+                          top: 0,
+                          behavior: prefersReducedMotion()
+                            ? 'instant'
+                            : 'smooth',
+                        })
+                    : undefined
+                }
+              />
+            </motion.div>
+          )}
         </div>
         <div
           ref={ref}
           onScroll={handleScroll}
+          {...{ [PROTOCOL_ATTRIBUTE]: hasBar ? undefined : '' }}
           className={cx(
             'relative h-full scrollbar-gutter-stable overflow-y-auto pb-32 print:h-auto print:overflow-visible print:pb-0',
             className,
           )}
         >
           {/* The room that the header and the bar take at the top of the page. An
-          element, because padding would also move what sticks below the bar. */}
+          element, because padding would also move what sticks below the bar.
+          Where the card is, the bar only comes over what has scrolled. */}
           <div
             aria-hidden
-            className="h-[calc(var(--architect-site-nav-height)+var(--architect-nav-height))] print:hidden"
+            className={cx(
+              'print:hidden',
+              isOverview
+                ? 'h-(--architect-site-nav-height)'
+                : 'h-[calc(var(--architect-site-nav-height)+var(--architect-nav-height))]',
+            )}
           />
           <StorageUnavailableBanner />
           <main

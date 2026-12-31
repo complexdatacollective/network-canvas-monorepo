@@ -16,6 +16,7 @@ import {
   getProtocolReclaimChoiceRequest,
 } from '~/ducks/modules/app';
 import type { RootState } from '~/ducks/store';
+import { leaveWithoutAsking } from '~/hooks/useProtocolNavGuard';
 import {
   nestedDrafts,
   openStage,
@@ -256,7 +257,7 @@ const StageDraftConflictDialog = ({
           // form and nowhere else — and it is also what releases the blocked
           // reclaim: `useProtocolTabLock` sees the draft close, re-reads the
           // saved copy, and hands editing back.
-          latest.current.setLocation('/protocol');
+          leaveWithoutAsking(() => latest.current.setLocation('/protocol'));
         }
 
         return;

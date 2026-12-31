@@ -2,15 +2,13 @@ import type { ReactNode } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { routeFocusTargetProps } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 
 import type { UndoScope } from '../codebookPage/useCodebookDeletion.tsx';
 import { documentationLinks } from '../display/documentationLinks.ts';
 import ExternalLink from '../display/ExternalLink.tsx';
 import { ReadOnlyReason } from '../host/ReadOnlyReason.tsx';
+import PageHeading from '../pageHeading/PageHeading.tsx';
 import ResourceLibrary from './ResourceLibrary.tsx';
 import UnusedResourcesAlert from './UnusedResourcesAlert.tsx';
 
@@ -62,23 +60,15 @@ export default function ResourcesPage({
   return (
     <ReadOnlyReason>
       {showHeading && (
-        <div className="w-full">
-          <div className="mx-auto flex w-full max-w-4xl flex-col">
-            <div className="flex items-center justify-between gap-5">
-              <Heading level="h1" {...routeFocusTargetProps}>
-                {intl.formatMessage(messages.resourceLibrary)}
-              </Heading>
-            </div>
-            <Paragraph intent="lead" emphasis="muted" margin="none">
-              {intl.formatMessage(
-                additionalMessages.importExternalDataResourcesToUse,
-                { ExternalLink: renderResourcesLink },
-              )}
-            </Paragraph>
-          </div>
-        </div>
+        <PageHeading
+          title={intl.formatMessage(messages.resourceLibrary)}
+          description={intl.formatMessage(
+            additionalMessages.importExternalDataResourcesToUse,
+            { ExternalLink: renderResourcesLink },
+          )}
+        />
       )}
-      <div className="mx-auto my-10 w-full max-w-7xl">
+      <div className="mx-auto mb-10 w-full max-w-7xl">
         <EnclosingHeadingLevel level="h1">
           <UnusedResourcesAlert />
           <ResourceLibrary

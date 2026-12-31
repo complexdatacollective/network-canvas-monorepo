@@ -8,7 +8,7 @@ import StageTitle from '@codaco/protocol-builder/stagePage/StageTitle';
 import StageWalkthrough from '@codaco/protocol-builder/walkthrough/StageWalkthrough';
 import WalkthroughButton from '@codaco/protocol-builder/walkthrough/WalkthroughButton';
 import { useWalkthroughState } from '@codaco/protocol-builder/walkthrough/walkthroughStore';
-import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorNav';
+import { StageEditorToolbar } from '~/components/ProjectNav/StageEditorToolbar';
 import { NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
 import { belowSiteNav } from '~/utils/siteNavHeight';
 

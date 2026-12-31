@@ -6,6 +6,7 @@
  */
 
 @import './cut-paper.css';
+@import './page-morph.css';
 
 /* 1. Brand overrides (shared variable names, Architect values). */
 @layer theme {
@@ -178,7 +179,7 @@
 @layer base {
   :root {
     /*
-     * How tall the sticky navigation bar is. `NavShell` measures the real
+     * How tall the sticky navigation bar is. `ProtocolBar` measures the real
      * header and overwrites this before the first paint; the value here is
      * what a screen resolves to until it does, so a declaration reading the
      * variable is never dropped for being unresolvable — which would put the
@@ -191,7 +192,7 @@
 
     /*
      * How far down the page the bar inside that header reaches (the header
-     * keeps space under it where the page shows through). `NavShell` measures
+     * keeps space under it where the page shows through). `ProtocolBar` measures
      * it and overwrites this before the first paint, as it does the height.
      * 71px is the bar's foot at a desktop width.
      */

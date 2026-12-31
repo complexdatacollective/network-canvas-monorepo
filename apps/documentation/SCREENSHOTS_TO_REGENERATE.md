@@ -83,8 +83,10 @@ released versions do not have, was hidden:
   CEGRM template open (window of 1440 by 987, scale 2).
 
 The other images of Architect that show the pages of an open protocol are still to
-be recaptured. They show the bar with Architect's icon and without the header above
-it, and the name of a stage above the sections only.
+be recaptured. They show a bar with Architect's icon and the links to the pages
+above the protocol's card, and no header above the bar. The links are now on the
+card, and the bar is shown on the other pages and after the card has scrolled out
+of view. The name of a stage is now in line with its picture and its sections.
 
 The Spanish and French pages use the same files, and are outstanding: their text and
 descriptions still describe the old screen. They are updated in the next

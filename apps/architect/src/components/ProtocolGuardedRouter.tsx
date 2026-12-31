@@ -9,10 +9,12 @@ import {
   getLeavePersistence,
   guardState,
   isProtocolPath,
+  isStageEditorPath,
   promptDiscardDraft,
   promptLeaveEditor,
   useProtocolNavGuard,
 } from '~/hooks/useProtocolNavGuard';
+import { pageLocation } from '~/navigation/pageLocation';
 import { hasDirtyNestedDraft, openStage } from '~/protocolBuilder/editorDrafts';
 
 const NavGuardListener = () => {
@@ -46,11 +48,18 @@ const ProtocolGuardedRouter = ({ children }: ProtocolGuardedRouterProps) => {
 
       if (!leaving) {
         // Moving to another page of the protocol unmounts this one, and with
-        // it any editor left open on it, such as the Languages page's
-        // translation editors.
-        const changesPage = to.split(/[?#]/)[0] !== window.location.pathname;
-        if (changesPage && hasDirtyNestedDraft()) {
-          void promptDiscardDraft(openDialog, () => nav(to, opts), false);
+        // it any editor left open on it: the stage editor, or one such as the
+        // Languages page's translation editors.
+        const { pathname } = window.location;
+        const changesPage = to.split(/[?#]/)[0] !== pathname;
+        const leavesDirtyStage =
+          isStageEditorPath(pathname) && openStage.getSnapshot().dirty;
+        if (changesPage && (leavesDirtyStage || hasDirtyNestedDraft())) {
+          void promptDiscardDraft(
+            openDialog,
+            () => nav(to, opts),
+            leavesDirtyStage,
+          );
           return;
         }
         nav(to, opts);
@@ -78,7 +87,7 @@ const ProtocolGuardedRouter = ({ children }: ProtocolGuardedRouterProps) => {
   );
 
   return (
-    <Router aroundNav={aroundNav}>
+    <Router {...pageLocation} aroundNav={aroundNav}>
       <NavGuardListener />
       {children}
     </Router>

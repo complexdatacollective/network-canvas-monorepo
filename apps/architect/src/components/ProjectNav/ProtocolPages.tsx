@@ -1,48 +1,33 @@
+import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import {
   AlertTriangle,
   BookOpenText,
-  Eye,
   FileImage,
-  FlaskConical,
   Languages,
   type LucideIcon,
   Printer,
   Timeline,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { LayoutGroup, motion } from 'motion/react';
+import { useId } from 'react';
 import { useSelector } from 'react-redux';
 import { Link, useLocation } from 'wouter';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Badge } from '@codaco/fresco-ui/Badge';
 import { springs } from '@codaco/fresco-ui/motion';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
-import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
+import { isStageEditorPath } from '~/hooks/useProtocolNavGuard';
 import { type MessageConfig, formatConfig } from '~/i18n/formatConfig';
+import { OVERVIEW_PATH } from '~/navigation/pageMorph';
 import {
   getHasMissingTranslations,
   getHasUnusedAssets,
   getHasUnusedVariables,
   getHasVariableRoleConflicts,
 } from '~/selectors/issues';
-import { getProtocolName } from '~/selectors/protocol';
 
-import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
+import ExperimentsLink from './ExperimentsLink';
 import NavLink from './NavLink';
-import NavShell from './NavShell';
-const chromeMessages = defineMessages({
-  untitledProtocol: {
-    id: 'architect.chrome.projectNav.projectNav.untitledProtocol',
-    defaultMessage: 'Untitled protocol',
-    description:
-      'Name shown in the top bar breadcrumb when the open protocol has no name yet.',
-  },
-});
 const configMessages = defineMessages({
   stages: {
     id: 'architect.projectNav.projectNav.config.stages',
@@ -75,22 +60,6 @@ const configMessages = defineMessages({
       'Label of the navigation tab for the page showing a printable summary of the protocol.',
   },
 });
-const experimentsMessages = defineMessages({
-  experimentalFeatures: {
-    id: 'architect.projectNav.projectNav.experimentalFeatures',
-    defaultMessage: 'Experimental features',
-    description:
-      'Name of the icon-only link in the project navigation bar that opens the page where experimental features are turned on. Shown as its tooltip, and as text in the narrow-screen menu.',
-  },
-});
-const messages = defineMessages({
-  readOnly: {
-    id: 'architect.projectNav.projectNav.readOnly',
-    defaultMessage: 'Read only',
-    description:
-      'Badge in the top bar next to the protocol name, shown when the protocol is open for viewing only and cannot be edited.',
-  },
-});
 type Tab = {
   href: string;
   label: string;
@@ -117,13 +86,12 @@ const TABS: MessageConfig<Tab>[] = [
   { href: '/protocol/summary', label: configMessages.summary, Icon: Printer },
 ];
 
-const EXPERIMENTS_HREF = '/protocol/experiments';
-
-const ProjectNav = () => {
+/** The links to the pages of the open protocol, each a `NavLink` with a key. */
+export const useProtocolPageLinks = () => {
   const intl = useAppIntl();
-  const [location] = useLocation();
-  const accessMode = useProtocolAccessMode();
-  const protocolName = useSelector(getProtocolName);
+  const [page] = useLocation();
+  // A stage is edited on a page of its own, which belongs to the stages.
+  const location = isStageEditorPath(page) ? OVERVIEW_PATH : page;
   const hasUnusedAssets = useSelector(getHasUnusedAssets);
   const hasUnusedVariables = useSelector(getHasUnusedVariables);
   const hasVariableRoleConflicts = useSelector(getHasVariableRoleConflicts);
@@ -143,13 +111,6 @@ const ProjectNav = () => {
       ? 'has missing translations'
       : undefined,
   };
-
-  const breadcrumbItems: BreadcrumbItem[] = [
-    {
-      label:
-        protocolName ?? intl.formatMessage(chromeMessages.untitledProtocol),
-    },
-  ];
 
   const tabs = formatConfig(TABS, intl).map(({ href, label, Icon }) => {
     const isActive = location === href;
@@ -191,56 +152,32 @@ const ProjectNav = () => {
     );
   });
 
-  // An icon on the bar, so its name is carried by screen-reader text and a
-  // tooltip. The narrow-screen menu shows the same text as a label
-  // (`data-drawer-label`, see `NavShell`).
-  const experimentsLabel = intl.formatMessage(
-    experimentsMessages.experimentalFeatures,
-  );
-  const isExperimentsActive = location === EXPERIMENTS_HREF;
-  const experiments = (
-    <Tooltip key={EXPERIMENTS_HREF}>
-      <NavLink
-        href={EXPERIMENTS_HREF}
-        active={isExperimentsActive}
-        render={<TooltipTrigger render={<Link href={EXPERIMENTS_HREF} />} />}
-      >
-        {isExperimentsActive && (
-          <motion.span
-            layoutId="project-nav-active-outline"
-            aria-hidden
-            className="absolute -inset-2.5 rounded-full ring-2 ring-current/30"
-            transition={springs.snap}
-          />
-        )}
-        <span className="relative inline-flex items-center gap-2">
-          <FlaskConical className="size-4 shrink-0" aria-hidden />
-          <span className="sr-only" data-drawer-label>
-            {experimentsLabel}
-          </span>
-        </span>
-      </NavLink>
-      <TooltipContent>{experimentsLabel}</TooltipContent>
-    </Tooltip>
-  );
-
-  // Every page stays reachable read-only, so the tabs stay too; what changes is
-  // that nothing on them can be edited, which the bar states beside the
-  // protocol's name — where it stays visible on a narrow bar, whose tabs move
-  // into the drawer.
-  const leading = (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <Breadcrumb items={breadcrumbItems} />
-      {accessMode === 'read-only' && (
-        <Badge appearance="outline" className="shrink-0">
-          <Eye className="size-3.5 shrink-0" aria-hidden />
-          {intl.formatMessage(messages.readOnly)}
-        </Badge>
-      )}
-    </div>
-  );
-
-  return <NavShell leading={leading} items={[...tabs, experiments]} />;
+  return [...tabs, <ExperimentsLink key="experiments" />];
 };
 
-export default ProjectNav;
+type ProtocolPagesProps = Readonly<{ className?: string }>;
+
+/** The links to the pages of the open protocol, in a row. */
+const ProtocolPages = ({ className }: ProtocolPagesProps) => {
+  const links = useProtocolPageLinks();
+  const layoutId = useId();
+  return (
+    <LayoutGroup id={layoutId}>
+      <NavigationMenu.Root
+        aria-label={'Protocol pages'}
+        data-part="protocol-pages"
+        className={className}
+      >
+        <NavigationMenu.List className="flex flex-wrap items-center gap-x-8 gap-y-5">
+          {links.map((link) => (
+            <NavigationMenu.Item key={link.key} className="flex items-center">
+              {link}
+            </NavigationMenu.Item>
+          ))}
+        </NavigationMenu.List>
+      </NavigationMenu.Root>
+    </LayoutGroup>
+  );
+};
+
+export default ProtocolPages;

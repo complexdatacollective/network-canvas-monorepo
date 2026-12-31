@@ -192,6 +192,7 @@ const ActionToolbar = ({
   return (
     <motion.div
       ref={reach}
+      data-part="toolbars"
       initial="hidden"
       animate="visible"
       variants={toolbarEnterExitMotion}

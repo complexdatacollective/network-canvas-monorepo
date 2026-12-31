@@ -260,70 +260,124 @@ test('the stage editor’s section list stays below the navigation bar once the 
  * the window with the page, because the editors need the height, and comes back
  * when the keyboard reaches one of its controls.
  */
-for (const where of ['the stages', 'a stage']) {
-  test(`the shared header scrolls away above ${where}, and the bar stays`, async ({
-    architectPage: page,
-    seed,
-  }) => {
-    const { protocol, assets } = loadAllInterfacesFixture();
-    await seed(protocol, { name: 'All Interfaces', assets });
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await gotoProtocol(page);
-    if (where === 'a stage') {
-      await page.goto(`/protocol/stage/${protocol.stages[0]?.id}`);
-    }
-    const header = page.getByRole('banner');
-    const bar = page.getByRole('region', { name: 'Protocol bar' });
-    await expect(header).toHaveCount(1);
-    await expect(header).toBeInViewport();
-    const [above, below] = [
-      await header.boundingBox(),
-      await bar.boundingBox(),
-    ];
-    if (!above || !below) throw new Error('nothing to measure');
-    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
+test('the shared header scrolls away above a stage, and the bar stays', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoProtocol(page);
+  await page.goto(`/protocol/stage/${protocol.stages[0]?.id}`);
+  const header = page.getByRole('banner');
+  const bar = page.getByRole('region', { name: 'Protocol bar' });
+  await expect(header).toHaveCount(1);
+  await expect(header).toBeInViewport();
+  const [above, below] = [await header.boundingBox(), await bar.boundingBox()];
+  if (!above || !below) throw new Error('nothing to measure');
+  expect(below.y).toBeGreaterThanOrEqual(above.y + above.height - 1);
 
-    await page.mouse.move(640, 600);
-    await page.mouse.wheel(0, 500);
-    await expect(header).not.toBeInViewport();
-    // The bar has moved up into the place of the header.
-    await expect
-      .poll(async () => (await bar.boundingBox())?.y)
-      .toBeCloseTo(above.y, 0);
-    // What is fixed below the bar moves up with it.
-    const shown = () =>
-      page.evaluate(() =>
-        document.documentElement.style.getPropertyValue(
-          '--architect-site-nav-shown',
-        ),
-      );
-    await expect.poll(shown).toBe('0px');
+  await page.mouse.move(640, 600);
+  await page.mouse.wheel(0, 500);
+  await expect(header).not.toBeInViewport();
+  // The bar has moved up into the place of the header.
+  await expect
+    .poll(async () => (await bar.boundingBox())?.y)
+    .toBeCloseTo(above.y, 0);
+  // What is fixed below the bar moves up with it.
+  const shown = () =>
+    page.evaluate(() =>
+      document.documentElement.style.getPropertyValue(
+        '--architect-site-nav-shown',
+      ),
+    );
+  await expect.poll(shown).toBe('0px');
 
-    // The first control of the bar follows the last one of the header.
-    await bar.locator('a, button').filter({ visible: true }).first().focus();
-    await page.keyboard.press('Shift+Tab');
-    await expect(header.locator(':focus')).toBeInViewport({ ratio: 1 });
-    await expect(header).toBeInViewport({ ratio: 1 });
-    await expect.poll(shown).not.toBe('0px');
+  // The first control of the bar follows the last one of the header.
+  await bar.locator('a, button').filter({ visible: true }).first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(header.locator(':focus')).toBeInViewport({ ratio: 1 });
+  await expect(header).toBeInViewport({ ratio: 1 });
+  await expect.poll(shown).not.toBe('0px');
 
-    // The first link leads past both, and not under the bar.
-    const skip = header.getByRole('link', { name: 'Skip to main content' });
-    await skip.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('main')).toBeFocused();
-    await expect
-      .poll(async () => {
-        const [content, over] = [
-          await page.getByRole('main').boundingBox(),
-          // Without the empty space around it.
-          await bar.locator('> div').boundingBox(),
-        ];
-        if (!content || !over) return null;
-        return content.y >= over.y + over.height - 1;
-      })
-      .toBe(true);
-  });
-}
+  // The first link leads past both, and not under the bar.
+  const skip = header.getByRole('link', { name: 'Skip to main content' });
+  await skip.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await expect
+    .poll(async () => {
+      const [content, over] = [
+        await page.getByRole('main').boundingBox(),
+        // Without the empty space around it.
+        await bar.locator('> div').boundingBox(),
+      ];
+      if (!content || !over) return null;
+      return content.y >= over.y + over.height - 1;
+    })
+    .toBe(true);
+});
+
+/**
+ * The page with the stages has the card of the protocol, which has the links to
+ * the other pages. Once the card has scrolled away, the bar takes its place.
+ */
+test('the bar comes once the card of the protocol has scrolled away, and leaves again', async ({
+  architectPage: page,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await gotoProtocol(page);
+  const card = page.getByRole('main');
+  const bar = page.getByRole('region', { name: 'Protocol bar' });
+  const title = card.getByRole('textbox', { name: 'Protocol name' });
+  await expect(title).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(card.getByRole('link', { name: /^Codebook/ })).toBeVisible();
+
+  // How far the first stage is from the top of all that scrolls.
+  const firstStage = page
+    .getByRole('region', { name: 'Map of the stages' })
+    .locator('[data-map-main]')
+    .first();
+  const place = () =>
+    firstStage.evaluate((stage) => {
+      const scroller = document.querySelector('main')?.parentElement;
+      if (!scroller) throw new Error('nothing scrolls');
+      return Math.round(stage.getBoundingClientRect().top + scroller.scrollTop);
+    });
+  const before = await place();
+
+  // Part of the card is still in view.
+  await page.mouse.move(640, 600);
+  await page.mouse.wheel(0, 300);
+  await expect(title).not.toBeInViewport();
+  await expect(bar).toHaveCount(0);
+
+  await page.mouse.wheel(0, 400);
+  await expect(bar).toBeInViewport();
+  await expect(title).not.toBeInViewport();
+  expect(await place()).toBe(before);
+
+  // The name in the bar leads back to the card.
+  await bar.getByRole('link').first().click();
+  await expect(title).toBeInViewport();
+  await expect(bar).toHaveCount(0);
+  await expect(page).toHaveURL(/\/protocol$/);
+
+  // The bar is there at once where the page is returned to further down.
+  await page.mouse.move(640, 600);
+  await page.mouse.wheel(0, 900);
+  await expect(bar).toBeInViewport();
+  await bar.getByRole('link', { name: /^Codebook/ }).click();
+  await expect(page).toHaveURL(/\/protocol\/codebook$/);
+  await expect(title).toHaveCount(0);
+  await page.goBack();
+  await expect(bar).toBeInViewport();
+  await expect(title).not.toBeInViewport();
+});
 
 for (const where of ['the stages', 'a stage']) {
   test(`the compact menu of the shared header scrolls by itself above ${where}`, async ({

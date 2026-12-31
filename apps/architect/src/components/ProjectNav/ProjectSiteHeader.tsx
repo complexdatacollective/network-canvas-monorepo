@@ -49,12 +49,10 @@ const ProjectSiteHeader = ({ onControlFocus }: ProjectSiteHeaderProps) => {
     <div
       ref={header}
       // In front of the bar, which its menus open over.
-      className="phone-landscape:px-6 pointer-events-auto relative z-30 px-4 print:hidden"
+      className="pointer-events-auto relative z-30 print:hidden"
       onFocus={onControlFocus}
     >
-      <div className="mx-auto max-w-7xl">
-        <ArchitectSiteNavigation className="py-3" />
-      </div>
+      <ArchitectSiteNavigation className="py-3" />
     </div>
   );
 };

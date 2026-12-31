@@ -129,11 +129,6 @@ const VIEW_CONTROLS: readonly ViewControl[] = [
     name: /^dismiss$/i,
     within: { role: 'status', name: /^install architect$/i },
   },
-  {
-    role: 'button',
-    name: /./,
-    within: { role: 'navigation', name: /^breadcrumb$/i },
-  },
   // Opens a stage, its skip logic, or a menu that then has only View and
   // Preview. The buttons that add a stage are left out on purpose.
   {

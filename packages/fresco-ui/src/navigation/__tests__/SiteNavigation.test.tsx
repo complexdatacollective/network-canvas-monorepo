@@ -583,6 +583,26 @@ describe('SiteNavigation inside an app', () => {
     expect(screen.queryByRole('link', { name: 'Architect' })).toBeNull();
   });
 
+  it('shows what belongs next to the name of the app once, and outside its link', () => {
+    render(
+      <SiteNavigation
+        locale="en-US"
+        product="architect"
+        site="external"
+        renderProductLink={({ children, ...link }) => (
+          <a href="/first" {...link}>
+            {children}
+          </a>
+        )}
+        productAccessory={<button type="button">v9.0.1</button>}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'Architect' });
+    const version = screen.getByRole('button', { name: 'v9.0.1' });
+    expect(link).not.toContainElement(version);
+    expect(link.nextElementSibling).toBe(version);
+  });
+
   it('names the app, and neither links the logo out of it nor offers “Get started”', () => {
     render(
       <SiteNavigation locale="en-US" product="architect" site="external" />,

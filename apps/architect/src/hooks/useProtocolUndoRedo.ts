@@ -27,7 +27,7 @@ type ProtocolUndoRedo = {
 // screen-reader text stays English in every language.
 // `navigatedTo` is the page the operation moved the researcher to, and matches
 // the targets `resolveTimelineNavTarget` can produce. Destinations are named
-// exactly as ProjectNav labels them, so what a researcher hears matches the
+// exactly as ProtocolPages labels them, so what a researcher hears matches the
 // page they arrive on.
 const undoAnnouncement = (navigatedTo: string | null): string => {
   switch (navigatedTo) {

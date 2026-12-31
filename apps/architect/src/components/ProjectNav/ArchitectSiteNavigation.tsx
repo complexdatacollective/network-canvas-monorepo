@@ -7,10 +7,9 @@ import { defaultSiteLocale, isSiteLocale } from '@codaco/shared-consts';
 import AppUpdatePill from '~/components/AppUpdate/AppUpdatePill';
 import ArchitectLocaleSwitcher from '~/i18n/ArchitectLocaleSwitcher';
 import ColorThemeSwitcher from '~/theme/ColorThemeSwitcher';
-import { cx } from '~/utils/cva';
 
 type ArchitectSiteNavigationProps = {
-  /** The height of the row, and anything else that the page decides. */
+  /** The height of the row. It is as wide as the window, as on the websites. */
   className?: string;
 };
 
@@ -18,7 +17,7 @@ type ArchitectSiteNavigationProps = {
  * The header that the Network Canvas websites share, as Architect shows it at
  * the top of every page: in Architect's language, with Architect as the current
  * software, and with the controls that belong to the whole app. Architect's icon
- * and name lead to the start screen. Every other link opens in a new tab, so that
+ * and name lead to the start screen, and the version is next to them. Every other link opens in a new tab, so that
  * nobody loses their place in Architect.
  */
 const ArchitectSiteNavigation = ({
@@ -39,14 +38,11 @@ const ArchitectSiteNavigation = ({
           // On the first page, without another entry in the browser's history.
           <Link {...link} href="/" replace={location === '/'} />
         )}
+        productAccessory={<AppUpdatePill />}
         menusOpenOn="click"
         menuBar={menuBar}
         locale={isSiteLocale(locale) ? locale : defaultSiteLocale}
-        // The icon of the menu button, and not its box, ends at the edge.
-        containerClassName={cx(
-          'tablet-landscape:px-0 w-auto px-0 @max-[46rem]:-me-4 @min-[30rem]:px-0',
-          className,
-        )}
+        containerClassName={className}
         renderLink={({ children, ...link }) => (
           <a {...link} target="_blank" rel="noreferrer">
             {children}
@@ -58,7 +54,6 @@ const ArchitectSiteNavigation = ({
               display={view === 'desktop' ? 'icon' : 'label'}
             />
             <ColorThemeSwitcher view={view} />
-            <AppUpdatePill />
           </div>
         )}
       />

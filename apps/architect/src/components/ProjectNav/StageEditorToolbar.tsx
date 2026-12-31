@@ -1,6 +1,5 @@
 import { ArrowLeft, Check, Loader2, X } from 'lucide-react';
 import { useMemo } from 'react';
-import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -31,21 +30,10 @@ import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { useStageDraft } from '~/protocolBuilder/editorDrafts';
-import { getProtocolName } from '~/selectors/protocol';
 
 import { useActionToolbar } from './ActionToolbar';
-import Breadcrumb, { type BreadcrumbItem } from './Breadcrumb';
-import NavShell from './NavShell';
 import { returnToStagesMessages } from './returnToStagesMessages';
 
-const chromeMessages = defineMessages({
-  untitledProtocol: {
-    id: 'architect.chrome.projectNav.stageEditorNav.untitledProtocol',
-    defaultMessage: 'Untitled protocol',
-    description:
-      'Name shown in the top bar breadcrumb of the stage editor when the open protocol has no name yet.',
-  },
-});
 const messages = defineMessages({
   finishedEditing: {
     id: 'architect.projectNav.stageEditorNav.finishedEditing',
@@ -80,35 +68,6 @@ const messages = defineMessages({
       'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because parts of the protocol other than this stage have problems that were there before the stage was opened. Architect refuses changes that leave a protocol with problems, so this appears only for a protocol that was stored with problems. A stage is one step of an interview.',
   },
 });
-
-type StageEditorNavProps = {
-  stageName: string;
-  onCancel: () => void;
-};
-
-/**
- * The stage editor's own header: where the researcher is, and the way back.
- *
- * Rendered above the editor rather than in its action slot, because it is a
- * sticky bar at the top of the page and the slot sits at the foot of the form.
- * The toolbar below is the other half of this chrome, and it does sit in the
- * slot — it has to be inside the stage form to submit it.
- */
-const StageEditorNav = ({ stageName, onCancel }: StageEditorNavProps) => {
-  const intl = useAppIntl();
-  const protocolName = useSelector(getProtocolName);
-
-  const breadcrumbItems: BreadcrumbItem[] = [
-    {
-      label:
-        protocolName ?? intl.formatMessage(chromeMessages.untitledProtocol),
-      onClick: onCancel,
-    },
-    { label: stageName },
-  ];
-
-  return <NavShell leading={<Breadcrumb items={breadcrumbItems} />} />;
-};
 
 /**
  * "Finished Editing" submits the stage form. The gating is the browser's:
@@ -415,5 +374,3 @@ export const StageEditorOpeningToolbar = ({
 
   return null;
 };
-
-export default StageEditorNav;

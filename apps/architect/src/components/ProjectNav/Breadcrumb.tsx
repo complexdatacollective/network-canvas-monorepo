@@ -1,10 +1,16 @@
 import { ChevronRight } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, type MouseEvent } from 'react';
+import { Link } from 'wouter';
 
 import { cx } from '~/utils/cva';
 export type BreadcrumbItem = {
   label: string;
-  onClick?: () => void;
+  /** The page that the item leads to. */
+  href?: string;
+  /** Called when the item is followed, before the page changes. */
+  onFollow?: (event: MouseEvent) => void;
+  /** Names the item for the movement between pages (`pageMorph`). */
+  part?: string;
 };
 
 type BreadcrumbProps = {
@@ -36,19 +42,21 @@ const Breadcrumb = ({ items }: BreadcrumbProps) => {
               className="size-4 shrink-0 text-current/40 rtl:-scale-x-100"
             />
           )}
-          {item.onClick ? (
-            <button
-              type="button"
-              onClick={item.onClick}
+          {item.href ? (
+            <Link
+              href={item.href}
+              onClick={item.onFollow}
               title={item.label}
               dir="auto"
+              data-part={item.part}
               className={cx(
                 labelClasses,
-                'hover:text-action cursor-pointer border-none bg-transparent p-0 transition-colors',
+                // As on the card, so that the one turns into the other.
+                'font-heading text-lg leading-[1.2] font-black tracking-[-0.03em] hover:underline',
               )}
             >
               {item.label}
-            </button>
+            </Link>
           ) : (
             <span className={labelClasses} dir="auto" title={item.label}>
               {item.label}

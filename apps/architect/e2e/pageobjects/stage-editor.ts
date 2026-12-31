@@ -23,7 +23,7 @@ import { decodeCharacterReferences, typeInlineRun } from './rich-text.js';
 //   an assertion about what is on screen BEFORE anything is saved — the
 //   outline lists every section from the moment the editor opens — so unlike
 //   the issues popover it replaces, it is not trivially true before a submit.
-// - `save()`'s button: StageEditorNav.tsx conditionally composes its
+// - `save()`'s button: StageEditorToolbar.tsx conditionally composes its
 //   `FinishedEditingControl` when the editor reports unsaved changes. The
 //   control is a native submit button associated with the stage form, and the
 //   editor navigates to `/protocol` only once the form's validators all pass

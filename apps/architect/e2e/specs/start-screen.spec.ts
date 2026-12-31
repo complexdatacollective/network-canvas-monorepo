@@ -151,11 +151,9 @@ test('the header has a way past it, and the menus of the websites in new tabs', 
   await expect(logo).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(software).toHaveAttribute('aria-expanded', 'false');
-  await header.getByRole('button', { name: 'Resources' }).click();
   await expect(
-    page.getByRole('link', { name: 'Documentation', exact: true }),
+    header.getByRole('link', { name: 'Documentation', exact: true }),
   ).toHaveAttribute('target', '_blank');
-  await page.keyboard.press('Escape');
 
   await logo.click();
   await expect(title(page, 'Design your network interview')).toBeVisible();
@@ -811,7 +809,8 @@ for (const [width, height, language] of [
       await page.setViewportSize({ width, height });
       await page.goto('/');
       const start = new StartScreen(page);
-      const bar = await boxOf(start.header);
+      // Everything on the first page starts at the title.
+      const line = await boxOf(start.title);
       const goBack = start.current
         .getByRole('button')
         .filter({ has: page.locator('.lucide-arrow-left') });
@@ -822,11 +821,11 @@ for (const [width, height, language] of [
           heading.y + heading.height / 2,
           0,
         );
-        const [edge, barEdge] =
+        const [edge, lineEdge] =
           language === 'ar'
-            ? [button.x + button.width, bar.x + bar.width]
-            : [button.x, bar.x];
-        expect(edge).toBeCloseTo(barEdge, 0);
+            ? [button.x + button.width, line.x + line.width]
+            : [button.x, line.x];
+        expect(edge).toBeCloseTo(lineEdge, 0);
         expect(await brokenWords(start.title)).toEqual([]);
       };
       await start.openProtocols();
@@ -1252,7 +1251,7 @@ test('the drawings have the same size after a change of the language as after a 
   await expect.poll(drawingHeights).toEqual(switched);
 });
 
-test('the content of every page is as wide as the header', async ({
+test('the header is as wide as the window, and the content of every page has the same edges', async ({
   architectPage: page,
   seed,
 }) => {
@@ -1261,30 +1260,28 @@ test('the content of every page is as wide as the header', async ({
   await page.goto('/');
   const start = new StartScreen(page);
   const bar = await boxOf(start.header);
-  expect(bar.width).toBeCloseTo(1600, 0);
-  expect(bar.x).toBeCloseTo(160, 0);
-  const end = bar.x + bar.width;
-  // The header has no edges of its own: the logo and the version are at them.
+  expect(bar.x).toBe(0);
+  expect(bar.width).toBeCloseTo(1920, 0);
+  // As far from the edges of the window as on the websites.
   const logo = await boxOf(
     start.header.getByRole('link', { name: 'Architect', exact: true }),
   );
-  expect(logo.x).toBeCloseTo(bar.x, 0);
-  const links = await boxOf(start.header.getByRole('navigation'));
-  expect(links.x + links.width).toBeCloseTo(end, 0);
+  expect(logo.x).toBeCloseTo(24, 0);
 
+  const [left, end] = [160, 1760];
   // The first page only begins there, because the drawing is beside it.
-  expect((await boxOf(start.title)).x).toBeCloseTo(bar.x, 0);
+  expect((await boxOf(start.title)).x).toBeCloseTo(left, 0);
   await start.openCreate();
-  expect((await boxOf(back(page))).x).toBeCloseTo(bar.x, 0);
+  expect((await boxOf(back(page))).x).toBeCloseTo(left, 0);
   expect((await boxOf(choice(page, 'Start from scratch'))).x).toBeCloseTo(
-    bar.x,
+    left,
     0,
   );
   const useATemplate = await boxOf(choice(page, 'Use a template'));
   expect(useATemplate.x + useATemplate.width).toBeCloseTo(end, 0);
   await choice(page, 'Use a template').click();
   const cards = await boxOf(wall(page));
-  expect(cards.x).toBeCloseTo(bar.x, 0);
+  expect(cards.x).toBeCloseTo(left, 0);
   expect(cards.x + cards.width).toBeCloseTo(end, 0);
 });
 

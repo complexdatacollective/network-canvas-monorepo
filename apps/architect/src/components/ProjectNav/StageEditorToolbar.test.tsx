@@ -20,7 +20,7 @@ import type { PreviewBlock } from '@codaco/protocol-builder/stagePage/previewBlo
 import { createMemoryEditorHost } from '@codaco/protocol-builder/testing/memoryEditorHost';
 
 import { ActionToolbarProvider } from './ActionToolbar';
-import { StageEditorToolbar } from './StageEditorNav';
+import { StageEditorToolbar } from './StageEditorToolbar';
 
 // What the toolbar reads of the rest of Architect, none of which decides
 // what the Preview button says.

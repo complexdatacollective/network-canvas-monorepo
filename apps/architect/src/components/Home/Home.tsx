@@ -44,7 +44,6 @@ import {
   type ProtocolSourceRef,
 } from '~/templates';
 import { loadSampleAssets, sampleProtocol } from '~/templates/sample-protocol';
-import { cx } from '~/utils/cva';
 import {
   describeImportFailure,
   getImportFailureKind,
@@ -404,7 +403,7 @@ const Home = () => {
           variants={rise()}
           initial="hidden"
           animate="visible"
-          className={cx(MEASURE, 'relative z-30')}
+          className="relative z-30"
         >
           <ArchitectSiteNavigation className="min-h-27" />
         </motion.div>

@@ -61,6 +61,7 @@
     "./localization/LanguageNaming": "./src/localization/LanguageNaming.tsx",
     "./localization/localizedText": "./src/localization/localizedText.ts",
     "./naming/useStageName": "./src/naming/useStageName.ts",
+    "./pageHeading/PageHeading": "./src/pageHeading/PageHeading.tsx",
     "./preview/messages": "./src/preview/messages.ts",
     "./preview/openPreviewWindow": "./src/preview/openPreviewWindow.ts",
     "./preview/PreviewSession": "./src/preview/PreviewSession.tsx",

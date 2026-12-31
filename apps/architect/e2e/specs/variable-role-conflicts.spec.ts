@@ -185,7 +185,7 @@ test('surfaces a form+bin variable role conflict in the Stages page alert and St
   await expect(conflictItem).toContainText('Person Details');
   await expect(conflictItem).toContainText('Contact Category');
 
-  // ProjectNav.tsx: the Stages tab's icon carries a warning badge whose
+  // ProtocolPages.tsx: the Stages tab's icon carries a warning badge whose
   // sr-only text names the conflict; that text is appended to the link's
   // accessible name.
   await expect(

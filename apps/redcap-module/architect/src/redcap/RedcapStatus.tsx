@@ -1,5 +1,5 @@
 /*
- * REDCap's status in Architect's top bar: a chip with the project's status
+ * REDCap's status beside the protocol's name in Architect: a chip with the project's status
  * (Development, Production, Draft Mode, waiting for review) that opens a
  * popover with the details, and the save state beside it. Replaces the
  * separate status bar that the module page used to draw above Architect.

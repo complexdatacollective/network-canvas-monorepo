@@ -35,13 +35,23 @@ Architect has a new start screen.
   click **Pause animation** at the bottom of the page. The pencil does not move if
   your device is set to reduce motion.
 - Every page of Architect, including those of an open protocol, now has the same
-  header as the Network Canvas websites. In a protocol, it is above the bar with
-  the name of the protocol, and scrolls away with the page while the bar stays. It
+  header as the Network Canvas websites, across the whole width of the window. It
   contains links to the community forum, the documentation, the project updates,
   the Protocol Gallery and the other Network Canvas software. Each link opens in
   a new tab. The header also has the menus that change the language and the color
   theme of Architect. Click the Architect icon in the header to return to the
-  start screen. The icon is no longer in the bar with the name of the protocol.
+  start screen. In a protocol, the header scrolls away with the page.
+- The links to the pages of a protocol, such as **Resources** and **Codebook**,
+  are now on the protocol's card, above the stages. When you open another page,
+  the card turns into a bar at the top of the window. The bar also appears when
+  you scroll the stages down past the card. Click the name of the protocol in the
+  bar to return to the card.
+- When you open a stage, its card grows into the stage editor, and it shrinks
+  back into its place when you return to the stages. The pages change without
+  this movement if your device is set to reduce motion, or if your browser does
+  not support it.
+- If a stage has unsaved changes, Architect now also asks before you open another
+  page of the protocol from the bar.
 - When you edit a stage, the name of the stage is now in line with its sections,
   and the picture of the stage type is above the list of the sections.
 - Screen readers can find the button for the actions of each protocol in the

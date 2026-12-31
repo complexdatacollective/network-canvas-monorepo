@@ -12,9 +12,11 @@ import {
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
+import ProtocolGuardedRouter from '~/components/ProtocolGuardedRouter';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';
+import { store as appStore } from '~/ducks/store';
 import { openStage } from '~/protocolBuilder/editorDrafts';
 import { getProtocol } from '~/selectors/protocol';
 import { setActiveProtocolScope } from '~/utils/activeProtocolScope';
@@ -43,13 +45,17 @@ const openPage = async () => {
   });
   store.dispatch(setActiveProtocolId('library-row-1'));
   store.dispatch(setActiveProtocol(protocol));
+  // The guard for unsaved work reads the store of the app itself.
+  appStore.dispatch(setActiveProtocol(protocol));
   render(
     <Provider store={store}>
       <Toast.Provider>
         <ActionToolbarProvider>
-          <Route path="/protocol/stage/:stageId">
-            <StageEditorPage />
-          </Route>
+          <ProtocolGuardedRouter>
+            <Route path="/protocol/stage/:stageId">
+              <StageEditorPage />
+            </Route>
+          </ProtocolGuardedRouter>
         </ActionToolbarProvider>
       </Toast.Provider>
     </Provider>,

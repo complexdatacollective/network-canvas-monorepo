@@ -10,7 +10,7 @@ import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
-import ProjectNav from './ProjectNav';
+import ProtocolPages from './ProtocolPages';
 
 const protocol: CurrentProtocol = {
   name: 'Study',
@@ -32,14 +32,14 @@ const renderNav = (path: string) => {
     <Provider store={store}>
       <ArchitectI18nProvider>
         <Router hook={memoryLocation({ path }).hook}>
-          <ProjectNav />
+          <ProtocolPages />
         </Router>
       </ArchitectI18nProvider>
     </Provider>,
   );
 };
 
-describe('<ProjectNav /> experimental features entry', () => {
+describe('the experimental features among the pages of a protocol', () => {
   it('is an icon link named Experimental features that goes to the page', () => {
     renderNav('/protocol');
 
@@ -81,6 +81,33 @@ describe('<ProjectNav /> experimental features entry', () => {
       .filter((link) => link.getAttribute('aria-current') === 'page');
     expect(current.map((link) => link.textContent?.trim())).not.toContain(
       'Experimental features',
+    );
+  });
+});
+
+describe('the pages of a protocol', () => {
+  it('are links to their addresses, with the one that is shown marked', () => {
+    renderNav('/protocol/codebook');
+
+    expect(screen.getByRole('link', { name: 'Resources' })).toHaveAttribute(
+      'href',
+      '/protocol/assets',
+    );
+    expect(screen.getByRole('link', { name: 'Codebook' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Stages' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('count a stage as one of the stages', () => {
+    renderNav('/protocol/stage/abc');
+
+    expect(screen.getByRole('link', { name: 'Stages' })).toHaveAttribute(
+      'aria-current',
+      'page',
     );
   });
 });

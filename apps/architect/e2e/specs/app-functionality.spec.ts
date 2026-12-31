@@ -221,7 +221,7 @@ test('discards an invalid stage draft before returning to the start screen', asy
   // shown on the start screen.
   await new StageEditor(architectPage).richText().fill('');
 
-  // The stage editor replaces ProjectActions with StageEditorNav, so leaving
+  // The stage editor replaces ProjectActions with StageEditorToolbar, so leaving
   // the protocol from here uses Architect's name in the header rather than the
   // overview toolbar action.
   await architectPage
