@@ -88,6 +88,11 @@ if (stage === undefined) throw new Error('No Information stage');
 const STAGE = sectionId({ kind: 'stage', stageId: stage.id });
 const stageDocument = documents[STAGE] ?? {};
 const INTERVIEW = sectionId({ kind: 'codebookInterview' });
+const EMPTY_INTERVIEWS = [
+  {},
+  { dynamicAttributes: {} },
+  { dynamicAttributes: undefined },
+];
 const interviewDocument = {
   dynamicAttributes: {
     [testVariableId('total')]: {
@@ -153,7 +158,7 @@ describe('planSubmit', () => {
       documents: { ...documents, [INTERVIEW]: interviewDocument },
       access: LEASE,
     };
-    for (const document of [{}, { dynamicAttributes: {} }]) {
+    for (const document of EMPTY_INTERVIEWS) {
       expect(
         planned(planSubmit(held, { sectionId: INTERVIEW, document })).writes,
       ).toEqual([[INTERVIEW, undefined]]);
@@ -178,9 +183,9 @@ describe('planSubmit', () => {
 });
 
 describe('an empty section of the interview that comes with a stage', () => {
-  it('is left out when the protocol does not have the section', () => {
+  it.each(EMPTY_INTERVIEWS)('is left out when it is new: %o', (empty) => {
     const codebook = [
-      { sectionId: INTERVIEW, document: Redacted.make({}) },
+      { sectionId: INTERVIEW, document: Redacted.make(empty) },
     ] as const;
     expect(
       planned(
@@ -366,7 +371,7 @@ describe('planCreate', () => {
     ).toEqual({ status: 'exists', sectionId: INTERVIEW });
   });
 
-  it.each([{}, { dynamicAttributes: {} }])(
+  it.each(EMPTY_INTERVIEWS)(
     'refuses an empty section of the interview: %j',
     (document) => {
       expect(

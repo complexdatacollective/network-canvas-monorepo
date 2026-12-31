@@ -36,14 +36,16 @@ export type AssemblyOptions = Readonly<{
 /**
  * Whether the interview's section has nothing in it. A protocol contains
  * `codebook.interview` only while the interview has definitions, so a write
- * that leaves its section empty removes it.
+ * that leaves its section empty removes it. A value that is `undefined` is one
+ * that the section does not have.
  */
 export const isEmptyInterviewSection = (doc: SectionDoc): boolean =>
   Object.values(doc).every(
     (definitions) =>
-      typeof definitions === 'object' &&
-      definitions !== null &&
-      Object.keys(definitions).length === 0,
+      definitions === undefined ||
+      (typeof definitions === 'object' &&
+        definitions !== null &&
+        Object.keys(definitions).length === 0),
   );
 
 /**

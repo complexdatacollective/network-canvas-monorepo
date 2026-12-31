@@ -12,6 +12,7 @@ import type { SectionDoc } from '../../sections/apply.ts';
 import {
   ASSETS_SECTION,
   protocolSections,
+  SETTINGS_SECTION,
   STAGE_ORDER_SECTION,
 } from '../../sections/protocolSections.ts';
 import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
@@ -127,6 +128,14 @@ describe('a submitted stage order', () => {
     expect(submitOrder(stages)).toEqual(refused);
   });
 
+  it('is refused when it contains a stage twice', () => {
+    const [first] = ORDER;
+    const twice = ORDER.map((id, index) => (index === 1 ? first : id));
+    expect(submit(STAGE_ORDER_SECTION, { stages: twice })).toEqual(
+      refusalAt(STAGE_ORDER_SECTION, ['stages']),
+    );
+  });
+
   it('is refused when it puts a stage before one that skips to it', () => {
     const [source = '', destination = '', ...others] = ORDER;
     const stored = {
@@ -161,6 +170,20 @@ describe('a submitted stage order', () => {
   });
 });
 
+describe('submitted settings', () => {
+  it('keep their changes when the write carries shared words', () => {
+    const document = { ...documents[SETTINGS_SECTION], name: 'Renamed' };
+    const plan = planSubmit(contextOf(), {
+      sectionId: SETTINGS_SECTION,
+      document,
+      interfaceText: [],
+    });
+    expect(writesOf(plan)).toEqual([
+      [SETTINGS_SECTION, expect.objectContaining({ name: 'Renamed' })],
+    ]);
+  });
+});
+
 describe('a submitted manifest', () => {
   const [assetId = '', ...others] = Object.keys(protocol.assetManifest ?? {});
   const manifest = documents[ASSETS_SECTION] ?? {};
@@ -171,6 +194,16 @@ describe('a submitted manifest', () => {
     expect(writesOf(submit(ASSETS_SECTION, rest))).toEqual([
       [ASSETS_SECTION, rest],
     ]);
+  });
+
+  it('leaves the same entries out when the write promotes a resource', () => {
+    const { [assetId]: promoted, ...rest } = manifest;
+    const plan = planSubmit(contextOf(), {
+      sectionId: ASSETS_SECTION,
+      document: rest,
+      assetEntries: { promoted },
+    });
+    expect(writesOf(plan)).toEqual([[ASSETS_SECTION, { ...rest, promoted }]]);
   });
 
   it('is refused when it adds or changes an entry', () => {

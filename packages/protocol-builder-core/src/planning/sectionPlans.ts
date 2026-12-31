@@ -236,10 +236,13 @@ function planCarried(
     isStage: boolean;
   }>,
 ): PlannedWrites | Blocked | InvalidSection {
+  // What the write carries is added to the sections as its own document leaves
+  // them, because that document can be the manifest or the settings.
+  const written = documentsAfter(documents, writes);
   const settings =
     interfaceText === undefined
       ? undefined
-      : settingsWith(documents, interfaceText);
+      : settingsWith(written, interfaceText);
   if (settings !== undefined) {
     const issues = sectionShapeIssues(SETTINGS_SECTION, settings);
     if (issues.length > 0) {
@@ -252,15 +255,18 @@ function planCarried(
       : planCodebook({ documents, access }, codebook, { target, isStage });
   if (carried.status !== 'ok') return carried;
   const manifest = manifestAfter(
-    documents,
-    [...writes, ...carried.writes],
+    documentsAfter(written, carried.writes),
     assetEntries,
     retire,
   );
+  const replaced = new Set([
+    ...(manifest === undefined ? [] : [ASSETS_SECTION]),
+    ...(settings === undefined ? [] : [SETTINGS_SECTION]),
+  ]);
   return withoutRemovedOptions(
     { documents, access },
     withEdgeTypeColors(documents, [
-      ...writes,
+      ...writes.filter(([id]) => !replaced.has(id)),
       ...(manifest === undefined ? [] : [[ASSETS_SECTION, manifest] as const]),
       ...(settings === undefined
         ? []
@@ -512,17 +518,16 @@ function submittedWrite(
 }
 
 /**
- * The manifest that a write leaves: `entries` added, and each retired
- * resource that no section names after the write taken out, or `undefined`
- * when the write does not change it.
+ * The manifest that a write leaves, where `documents` are the sections with the
+ * write's own documents: `entries` added, and each retired resource that no
+ * section names taken out, or `undefined` when neither changes it.
  */
 function manifestAfter(
   documents: PlanContext['documents'],
-  writes: readonly SectionWrite[],
   entries: Readonly<Record<string, unknown>> | undefined,
   retire: readonly string[] | undefined,
 ): SectionDoc | undefined {
-  const next = documentsAfter(documents, writes);
+  const next = { ...documents };
   if (entries !== undefined) {
     next[ASSETS_SECTION] = { ...documents[ASSETS_SECTION], ...entries };
   }
