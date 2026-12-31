@@ -291,10 +291,10 @@ const refusalOf = (run: () => unknown) => {
 const issuePathsOf = (run: () => unknown): Path[] => {
   const refusal = refusalOf(run);
   if (refusal === undefined) return [];
-  expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
-  expect(
-    (refusal as MigrationContentRefusedError).problems.map(({ path }) => path),
-  ).toEqual(refusal.issues.map(({ path }) => path));
+  if (!(refusal instanceof MigrationContentRefusedError)) throw refusal;
+  expect(refusal.problems.map(({ path }) => path)).toEqual(
+    refusal.issues.map(({ path }) => path),
+  );
   return refusal.issues.map(({ path }) => readablePath(path));
 };
 

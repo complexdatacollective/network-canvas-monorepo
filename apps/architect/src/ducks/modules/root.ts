@@ -1,5 +1,3 @@
-/* eslint-disable import/prefer-default-export */
-
 import { combineReducers, type UnknownAction } from '@reduxjs/toolkit';
 
 import createTimeline from '../middleware/timeline';

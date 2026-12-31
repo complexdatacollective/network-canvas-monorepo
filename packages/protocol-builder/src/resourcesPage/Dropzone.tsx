@@ -321,7 +321,6 @@ const Dropzone = ({
           {state.isActive && <Spinner size="sm" />}
         </div>
         <span className="sr-only" aria-live="polite" lang="en">
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
           {state.isLoading ? 'Importing file…' : ''}
         </span>
       </div>

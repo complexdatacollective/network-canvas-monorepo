@@ -64,6 +64,7 @@ const FancyHeading = (props: ComponentProps<typeof Heading>) => {
         ) : (
           <motion.span
             key={index}
+            // oxlint-disable-next-line react/immutability -- `renderText` is called only while this component renders, so the count never changes after the render
             custom={animationIndex++}
             variants={variants}
             initial="hidden"

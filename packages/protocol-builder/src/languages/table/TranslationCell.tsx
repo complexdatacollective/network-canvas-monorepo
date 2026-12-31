@@ -1067,11 +1067,8 @@ const useCellLogic = (
  * so writing that message back would leave a cell that was put back as it
  * was, by Undo or by hand, different from the protocol.
  */
-const writtenTranslation = (
-  shown: string,
-  savedShown: string,
-  saved: string,
-) => (shown === savedShown ? saved : shown);
+const writtenTranslation = (shown: string, savedShown: string, saved: string) =>
+  shown === savedShown ? saved : shown;
 
 /**
  * Rich text, shown as participants see it until the cell has focus, then

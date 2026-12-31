@@ -119,7 +119,6 @@ const opensRow = (event: MouseEvent<HTMLElement>) =>
 /** An empty cell, said as words to a screen reader. */
 export const Nothing = ({ words }: Readonly<{ words: string }>) => (
   <>
-    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- a dash, not words */}
     <span aria-hidden>–</span>
     <span className="sr-only" lang="en">
       {words}

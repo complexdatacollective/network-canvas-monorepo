@@ -630,7 +630,6 @@ export const DeclaredGestures: Story = {
         <Paragraph margin="none" className="mb-4 text-xs text-current/70">
           Pointer cursor, press animation, and a tab stop — declared by onClick.
         </Paragraph>
-        {/* eslint-disable-next-line no-console */}
         <Node label="Clickable" onClick={() => console.log('clicked')} />
       </div>
       <div>
@@ -653,7 +652,6 @@ export const DeclaredGestures: Story = {
         </Paragraph>
         <DraggableNode
           label="Both"
-          // eslint-disable-next-line no-console
           onClick={() => console.log('clicked')}
           color="node-color-seq-3"
         />

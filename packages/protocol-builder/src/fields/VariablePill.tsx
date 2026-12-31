@@ -558,7 +558,6 @@ export function VariablePill(props: VariablePillProps) {
   const pill = (
     <data className={classes.root} {...rootAttributes(props)}>
       <VariablePillBody {...props}>
-        {/* oxlint-disable-next-line direction/typed-text-matches-parent -- the name class from `variablePillClassNames` contains `text-match-parent` */}
         <span dir={dir} lang={lang} className={classes.name}>
           {drawnName}
         </span>

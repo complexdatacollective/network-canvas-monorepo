@@ -198,6 +198,7 @@ export function useFunctionPills({
   // slot of it has the keyboard or its own parameters are not yet valid.
   useEffect(() => {
     if (!editable) return;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `storedKey` stands for `stored`, which is a new object on every render
     commands.current?.refreshInlineValueData((name, data) => {
       const pill = functionPillOf(name, data);
       if (pill === undefined) return data;

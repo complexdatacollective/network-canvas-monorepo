@@ -139,7 +139,7 @@ function Answers({ children, live, change, skip }: AnswersProps) {
     );
     return () => controls.stop();
     // Once, as this person's answers arrive.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
   return (
@@ -270,7 +270,7 @@ export default function JoinedSlides({
       window.clearTimeout(timer);
     };
     // Once, as the form appears.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, []);
 
   const { scrollY } = useScroll({ container: scrollAreaRef });

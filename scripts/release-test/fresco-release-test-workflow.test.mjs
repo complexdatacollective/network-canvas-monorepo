@@ -64,7 +64,7 @@ const expectedScriptChecks = (() => {
   // Evaluating the workflow's own literal is the point: a list restated here
   // would drift from the one the workflow enforces, and every test in this
   // family would then assert against a set nothing else uses.
-  // oxlint-disable-next-line no-new-func, typescript/no-implied-eval -- the literal is read from the workflow source so the test cannot drift from it
+  // oxlint-disable-next-line typescript/no-implied-eval -- the literal is read from the workflow source so the test cannot drift from it
   return new Function(
     literal.replace('const expectedScriptChecks =', 'return'),
   )();

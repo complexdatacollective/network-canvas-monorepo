@@ -41,7 +41,7 @@ function buildInterview(args: StoryArgs) {
 const AnonymisationStoryWrapper = (args: StoryArgs) => {
   const configKey = JSON.stringify(args);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps, react/memo-dependencies -- configKey changes when an arg does; the args object is new on every render
   const interview = useMemo(() => buildInterview(args), [configKey]);
   const rawPayload = useMemo(
     () =>

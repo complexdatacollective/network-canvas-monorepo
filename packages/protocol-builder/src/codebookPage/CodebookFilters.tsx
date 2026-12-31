@@ -73,7 +73,6 @@ const CodebookFilters = ({
           <Badge tone="warning">
             {intl.formatNumber(unusedCount)}
             <span className="sr-only" lang="en">
-              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
               {' unused attributes and layouts'}
             </span>
           </Badge>

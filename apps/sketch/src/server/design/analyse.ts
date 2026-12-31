@@ -522,13 +522,15 @@ export const analyse = (
     }
     if (id === 'name' && scope.startsWith('node:'))
       return kinds && !kinds.includes('text')
-        ? (add(
-            sev,
-            'WRONG_KIND',
-            path,
-            `${what} "name" is text, but this needs ${kinds.join(' or ')}.`,
-          ),
-          '')
+        ? (
+            add(
+              sev,
+              'WRONG_KIND',
+              path,
+              `${what} "name" is text, but this needs ${kinds.join(' or ')}.`,
+            ),
+            ''
+          )
         : 'name';
     const a = listOf(scope).find((x) => x.id === id);
     const avail =

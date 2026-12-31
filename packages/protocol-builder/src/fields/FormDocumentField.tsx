@@ -269,7 +269,6 @@ export function FormDocumentField({
         {target.kind === 'elsewhere' && (
           // Read by the list of problems, which names the form in that
           // language before the problem.
-          // oxlint-disable-next-line jsx-a11y/label-has-associated-control
           <label hidden>
             {intl.formatMessage(messages.formInLanguage, {
               language: languageName(target.locale),

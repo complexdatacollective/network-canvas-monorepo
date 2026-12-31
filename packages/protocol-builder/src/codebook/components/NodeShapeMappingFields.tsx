@@ -201,8 +201,6 @@ function ThresholdRow({
 
   return (
     <div className={ROW_CLASSES}>
-      {/* Mathematical comparison symbol, independent of locale. */}
-      {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
       <span className="text-xl text-current/70">≥</span>
       <div className="w-36 shrink-0">
         <UnconnectedField
@@ -234,8 +232,6 @@ function ThresholdRow({
           }}
         />
       </div>
-      {/* Mathematical mapping symbol, independent of locale. */}
-      {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
       <span className="text-xl text-current/70">→</span>
       <div className="min-w-0 flex-1">
         <UnconnectedField
@@ -435,8 +431,6 @@ export default function NodeShapeMappingFields({
               <span className="text-sm">
                 {intl.formatMessage(messages.shapeBelowFirstThreshold)}
               </span>
-              {/* Mathematical mapping symbol, independent of locale. */}
-              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx */}
               <span className="text-xl text-current/70">→</span>
               <div className="max-w-full">
                 <UnconnectedField

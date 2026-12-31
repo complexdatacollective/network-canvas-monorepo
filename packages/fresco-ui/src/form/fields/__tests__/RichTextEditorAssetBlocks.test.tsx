@@ -19,7 +19,6 @@ import { block, doc, paragraph, renderField } from './richTextEditorField';
 import { chooseInsertItem, openToolbarMenu } from './toolbarMenus';
 
 const attributesShown = (): Record<string, unknown> =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stub view writes JSON.stringify of its attributes object
   JSON.parse(screen.getByTestId('attributes').textContent ?? '{}') as Record<
     string,
     unknown

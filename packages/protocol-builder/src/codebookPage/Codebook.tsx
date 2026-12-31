@@ -519,7 +519,6 @@ const CodebookContent = ({
       else editorRef.current.requestClose(openLinked);
       return;
     }
-    // oxlint-disable-next-line react/set-state-in-effect -- the URL asked for this, and only once it has rendered
     goTo(sectionKey, { highlight: true });
     // The participant and the interview have no editor of that kind; an
     // attribute that is gone leads to the type that it belonged to.
@@ -565,12 +564,10 @@ const CodebookContent = ({
   const table = (
     <div ref={tableRef} className="min-w-0">
       <output aria-live="polite" className="sr-only" lang="en">
-        {/* oxlint-disable formatjs/no-literal-string-in-jsx -- screen-reader text */}
         {filtering &&
           (listed.length === 0
             ? 'Nothing matches'
             : `Attributes and layouts found: ${resultCount}. Sections shown: ${listed.length}.`)}
-        {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
       </output>
       <Table
         aria-label="Codebook"

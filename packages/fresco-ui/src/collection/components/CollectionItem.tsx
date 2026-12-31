@@ -66,10 +66,6 @@ function CollectionItemComponent<T>({
     'onKeyDown'?: React.KeyboardEventHandler<HTMLElement>;
     [key: string]: unknown;
   };
-  // These DnD props are intentionally unused - Collection overrides them
-  void dndTabIndex;
-  void dndRole;
-  void dndAriaLabel;
 
   // Compose keyboard handlers: DnD handler runs first to handle drag operations,
   // then Collection's handler for selection (if not handled by DnD).

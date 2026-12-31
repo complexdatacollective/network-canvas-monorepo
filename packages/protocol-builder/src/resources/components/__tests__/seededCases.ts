@@ -33,7 +33,6 @@ export function crossProduct<T extends Record<string, readonly unknown[]>>(
       values.map((value) => ({ ...row, [name]: value })),
     );
   }
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return rows as readonly { [K in keyof T]: T[K][number] }[];
 }
 

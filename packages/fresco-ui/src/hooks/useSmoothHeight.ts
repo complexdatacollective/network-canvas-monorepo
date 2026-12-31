@@ -269,6 +269,6 @@ export default function useSmoothHeight(
       if (frame !== undefined) cancelAnimationFrame(frame);
       removeBox(box);
     };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `opens` is read once
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- `opens` is read once
   }, [ref, skip, settles, revealsFocus, getCarrier]);
 }

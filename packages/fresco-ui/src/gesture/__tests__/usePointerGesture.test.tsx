@@ -495,7 +495,6 @@ describe('the click a gesture produces', () => {
     const onOuterClick = vi.fn();
     const onClick = vi.fn();
     render(
-      // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a test listener for clicks that bubble
       <div onClickCapture={onOuterClick}>
         <Probe onClick={onClick} />
       </div>,

@@ -365,7 +365,6 @@ const storedCodebook = {
   },
 };
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the codebook as a protocol file stores it, whose attribute references have no brand; the first test checks that it is valid
 const codebook = storedCodebook as unknown as Codebook;
 
 const ciphertext = [201, 17, 93, 4, 250, 66, 128, 7, 33, 180, 2, 99, 140];
@@ -907,7 +906,6 @@ describe('a dynamic attribute whose column has the name of another', () => {
     ego: Record<string, unknown>,
     interviewAttributes: Record<string, unknown>,
   ) =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a codebook that validation refuses
     ({
       node: {},
       edge: {},
@@ -1048,7 +1046,6 @@ describe('a dynamic attribute that cannot be worked out', () => {
         ...codebook,
         node: {
           ...codebook.node,
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a definition of a type that does not exist, which validation refuses
           [BROKEN]: {
             ...nodeTypeFixture({ name: 'Broken' }),
             dynamicAttributes: {

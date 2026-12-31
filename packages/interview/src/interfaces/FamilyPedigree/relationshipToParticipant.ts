@@ -244,13 +244,11 @@ export function relationshipWrites(
       if (stored !== undefined && stored !== null) {
         writes.push({ personId, relationship: undefined });
       }
-    } else if (
-      !(
-        Array.isArray(stored) &&
-        stored.length === 1 &&
-        stored[0] === relationship
-      )
-    ) {
+    } else if (!(
+      Array.isArray(stored) &&
+      stored.length === 1 &&
+      stored[0] === relationship
+    )) {
       writes.push({ personId, relationship });
     }
   }

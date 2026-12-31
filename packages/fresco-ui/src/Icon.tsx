@@ -35,6 +35,7 @@ export default function Icon({ name, ...props }: IconProps) {
 
   // Fall back to Lucide icons
   if (isLucideIcon(name)) {
+    // oxlint-disable-next-line import/namespace -- `isLucideIcon` has just checked that `name` is an export of the namespace
     const LucideIcon = icons[name];
 
     return <LucideIcon {...props} />;

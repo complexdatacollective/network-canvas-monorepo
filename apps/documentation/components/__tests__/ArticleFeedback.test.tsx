@@ -45,9 +45,7 @@ function scrollPromptIntoView(isIntersecting = true) {
   act(() => {
     for (const notify of observers) {
       notify(
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only isIntersecting is read
         [{ isIntersecting } as IntersectionObserverEntry],
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the observer argument is unused
         {} as IntersectionObserver,
       );
     }

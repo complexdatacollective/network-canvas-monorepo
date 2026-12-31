@@ -85,6 +85,7 @@ export const useVariableLabels = (
   const contentKey = JSON.stringify(captions);
 
   return useMemo<Readonly<Record<string, string>>>(
+    // oxlint-disable-next-line react/memo-dependencies -- contentKey is captions serialised
     () => buildVariableLabels(captions),
     // Deliberately keyed on the serialised content alone: including `fields`
     // would restore the unstable identity this exists to avoid.

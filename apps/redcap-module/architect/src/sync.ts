@@ -480,10 +480,18 @@ export async function saveAndLeave(url: string) {
 function whenSaved(): Promise<void> {
   return new Promise((resolve, reject) => {
     const check = () => {
-      if (local.conflict)
-        return reject(new Error('the protocol was saved somewhere else.'));
-      if (local.error && !local.saving) return reject(new Error(local.error));
-      if (!local.saving && !local.queued) return resolve();
+      if (local.conflict) {
+        reject(new Error('the protocol was saved somewhere else.'));
+        return;
+      }
+      if (local.error && !local.saving) {
+        reject(new Error(local.error));
+        return;
+      }
+      if (!local.saving && !local.queued) {
+        resolve();
+        return;
+      }
       setTimeout(check, 100);
     };
     check();

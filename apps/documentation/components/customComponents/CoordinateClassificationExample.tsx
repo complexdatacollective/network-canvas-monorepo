@@ -82,7 +82,6 @@ const CoordinateClassificationExample = () => {
         aria-label={t('sectionLabel', { language: languageName })}
       >
         <Pre raw={code}>
-          {/* oxlint-disable-next-line tailwindcss/no-unknown-classes -- rehype-highlight language-tagging convention */}
           <code className={`language-${language}`}>{code}</code>
         </Pre>
       </section>

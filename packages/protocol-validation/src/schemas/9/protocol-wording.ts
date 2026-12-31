@@ -169,7 +169,6 @@ const suppliedWordingWith = (source: SuppliedWordingSource) => {
   const familyPedigreeWordingIn = (
     locales: readonly LocaleTag[] = ['en'],
   ): FamilyPedigreeWording =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keys are the wording settings the Family Pedigree's table names, which FamilyPedigreeWording lists
     Object.fromEntries(
       suppliedStageText('FamilyPedigree', {
         defaultLocale: locales[0] ?? 'en',

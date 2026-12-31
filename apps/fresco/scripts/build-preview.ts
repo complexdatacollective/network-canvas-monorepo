@@ -1,4 +1,3 @@
-/* eslint-disable no-console */
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
@@ -29,7 +28,6 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   // Netlify names the branch being built in HEAD (and BRANCH).
-  // eslint-disable-next-line no-process-env
   const { HEAD, BRANCH, PREVIEW_DATABASE_BRANCH } = process.env;
   const script = previewBuildScript({
     gitBranch: HEAD ?? BRANCH,

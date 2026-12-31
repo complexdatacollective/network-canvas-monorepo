@@ -401,7 +401,6 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
         {answersForFields && (
           // Read by the list of problems for the field's name; the field's
           // own question names it on screen.
-          // oxlint-disable-next-line jsx-a11y/label-has-associated-control
           <label hidden>{issueName}</label>
         )}
         {editable && <FieldTab field={props} variable={variable} hasSettings />}

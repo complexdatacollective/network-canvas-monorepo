@@ -13,7 +13,6 @@ describe('describePlace', () => {
   // ego's group with the same word, so the researcher can find the
   // rows that the message is about.
   it('names the ego the same way in the heading and in a refused save', () => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the ego's place reads only the codebook
     const protocol = { codebook: { ego: {} } } as unknown as CurrentProtocol;
     const place = describePlace(english, protocol, { kind: 'ego' });
 

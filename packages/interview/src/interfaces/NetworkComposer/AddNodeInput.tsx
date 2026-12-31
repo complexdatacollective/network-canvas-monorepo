@@ -154,8 +154,7 @@ function AddNodeField({
       className="flex w-72 flex-col"
     >
       <InputField
-        // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: the
-        // popover exists to capture a name, so focus belongs here on open.
+        // The popover exists to capture a name, so focus belongs here on open.
         autoFocus
         aria-label={placeholder}
         placeholder={placeholder}

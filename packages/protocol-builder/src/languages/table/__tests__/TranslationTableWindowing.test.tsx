@@ -55,6 +55,7 @@ class ControlledResizeObserver implements ResizeObserver {
   static all = new Set<ControlledResizeObserver>();
   private targets = new Set<Element>();
 
+  // oxlint-disable-next-line no-unused-private-class-members -- `notify` calls it on each observer, where the rule looks only at `this`
   private callback: ResizeObserverCallback;
 
   constructor(callback: ResizeObserverCallback) {

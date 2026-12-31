@@ -747,7 +747,6 @@ const ReviewPopoverContent = ({
         orientation="horizontal"
         tone="info"
         nudge={false}
-        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
         label="Review progress"
         percentProgress={Math.round(
           reviewProgressFraction(run.received, run.thinking) * 100,

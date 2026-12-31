@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { compareCodeUnits } from '../../../../utils/compareCodeUnits';
 import { alignPedigree, compareDrawn } from '../alignPedigree';
 import { computeConnectors } from '../connectors';
 import { toPedigreeInput } from '../pedigreeAdapter';
@@ -1785,7 +1786,7 @@ describe('partnerships that cannot share a row', () => {
       new Set(pairs),
     );
     const drawn = conn.groupLines.map((line) =>
-      (line.partnerIds ?? []).toSorted().join(','),
+      (line.partnerIds ?? []).toSorted(compareCodeUnits).join(','),
     );
     for (const p of ped.partners ?? []) {
       expect(drawn).toContain(
@@ -1840,7 +1841,8 @@ describe('partnerships that cannot share a row', () => {
     );
     const line = conn.groupLines.find(
       (l) =>
-        (l.partnerIds ?? []).toSorted().join() === 'grandchild,grandparent',
+        (l.partnerIds ?? []).toSorted(compareCodeUnits).join() ===
+        'grandchild,grandparent',
     )!;
     const segments = [line.segment, ...(line.endpointSegments ?? [])];
     const parentAt = positionOf(result, 1)!;

@@ -92,7 +92,6 @@ type FixturePanel = {
 type FixtureVariable = { name: string; type: string; encrypted?: boolean };
 
 const asProtocol = (stages: Stage[]) =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a fragment with only what the reference collector reads
   ({
     schemaVersion: 9,
     localization: { defaultLocale: 'en', locales: ['en'] },

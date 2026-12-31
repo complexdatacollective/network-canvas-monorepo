@@ -4,9 +4,6 @@
     "../../tooling/oxlint/react.json",
     "../../tooling/oxlint/classic.json"
   ],
-  "rules": {
-    "no-process-env": "off"
-  },
   "overrides": [
     {
       "files": ["development-protocol/**"],

@@ -94,34 +94,30 @@ const saveAsNetcanvas = (newFilePath) => (dispatch, getState) => {
   const protocol = getProtocol(state);
   const { workingPath } = session;
 
-  return (
-    Promise.resolve()
-      .then(() =>
-        dispatch({
-          type: SAVE_NETCANVAS_COPY,
-          payload: { workingPath, filePath: newFilePath },
-        }),
-      )
-      // export protocol to random temp location
-      .then(() =>
-        netcanvasFile.saveNetcanvas(workingPath, protocol, newFilePath),
-      )
-      .then((savePath) => {
-        dispatch({ type: SAVE_NETCANVAS_COPY_SUCCESS, payload: { savePath } });
-        return savePath;
-      })
-      .catch((error) => {
-        switch (error.code) {
-          default:
-            dispatch({
-              type: SAVE_NETCANVAS_COPY_ERROR,
-              payload: { error, workingPath, filePath: newFilePath },
-            });
-        }
+  return Promise.resolve()
+    .then(() =>
+      dispatch({
+        type: SAVE_NETCANVAS_COPY,
+        payload: { workingPath, filePath: newFilePath },
+      }),
+    )
+    // export protocol to random temp location
+    .then(() => netcanvasFile.saveNetcanvas(workingPath, protocol, newFilePath))
+    .then((savePath) => {
+      dispatch({ type: SAVE_NETCANVAS_COPY_SUCCESS, payload: { savePath } });
+      return savePath;
+    })
+    .catch((error) => {
+      switch (error.code) {
+        default:
+          dispatch({
+            type: SAVE_NETCANVAS_COPY_ERROR,
+            payload: { error, workingPath, filePath: newFilePath },
+          });
+      }
 
-        throw error;
-      })
-  );
+      throw error;
+    });
 };
 
 const resetSession = () => (dispatch) => {

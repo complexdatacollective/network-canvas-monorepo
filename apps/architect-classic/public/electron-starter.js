@@ -25,7 +25,7 @@ protocol.registerSchemesAsPrivileged([
 log.info("App starting...");
 
 const appManager = new AppManager();
-const previewManager = new PreviewManager(); // eslint-disable-line
+const previewManager = new PreviewManager();
 
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {

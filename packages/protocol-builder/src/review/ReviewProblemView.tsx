@@ -697,7 +697,6 @@ const ReviewProblemView = ({
                 <ul className="m-0 flex list-disc flex-col gap-1 ps-6">
                   {current.fixChanges.map((change, position) => (
                     // The service's own sentences, which may repeat.
-                    // oxlint-disable-next-line react/no-array-index-key -- the list is fixed for the life of the review
                     <li key={position}>{change}</li>
                   ))}
                 </ul>
@@ -779,7 +778,6 @@ const ReviewProblemView = ({
             )}
             {availability === 'checking' && (
               <span id={checkingId} className="sr-only" lang="en">
-                {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
                 Checking whether this fix can be made for you…
               </span>
             )}

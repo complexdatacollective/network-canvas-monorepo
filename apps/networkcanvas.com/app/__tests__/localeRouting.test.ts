@@ -576,7 +576,6 @@ describe('edge handler', () => {
       next,
       rewrite,
     };
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return { context: context as unknown as Context, next, rewrite };
   };
 
@@ -625,7 +624,6 @@ describe('edge handler', () => {
         for (let hop = 0; hop < 5; hop += 1) {
           response = await localeRedirect(
             new Request(url),
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion
             context as unknown as Context,
           );
           const location = response.headers.get('location');

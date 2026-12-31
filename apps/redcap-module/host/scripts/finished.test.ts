@@ -11,7 +11,6 @@ import type { SessionSnapshot } from '@codaco/interview';
 
 import { completedState } from '../src/progressSync.ts';
 
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the times are read
 const session = {
   id: 'session',
   startTime: '2026-01-01T10:00:00.000Z',

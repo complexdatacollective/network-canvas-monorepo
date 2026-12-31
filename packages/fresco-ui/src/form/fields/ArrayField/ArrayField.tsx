@@ -885,6 +885,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
       // The value-level route cannot refuse — the value it is handed IS where
       // the rows live, so reporting the change is the write.
       onChange?.(nextValue);
+      return undefined;
     },
     [onChange, onOperation],
   );
@@ -1106,6 +1107,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
       announce(
         `Moved item ${currentIndex + 1} to position ${boundedIndex + 1} of ${items.length}.`,
       );
+      return undefined;
     },
     [announce, isInteractionDisabled, items, setItems],
   );
