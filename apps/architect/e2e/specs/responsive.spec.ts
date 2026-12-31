@@ -325,6 +325,38 @@ for (const where of ['the stages', 'a stage']) {
   });
 }
 
+for (const where of ['the stages', 'a stage']) {
+  test(`the compact menu of the shared header scrolls by itself above ${where}`, async ({
+    architectPage: page,
+    seed,
+  }) => {
+    const { protocol, assets } = loadAllInterfacesFixture();
+    await seed(protocol, { name: 'All Interfaces', assets });
+    await gotoProtocol(page);
+    if (where === 'a stage') {
+      await page.goto(`/protocol/stage/${protocol.stages[0]?.id}`);
+    }
+    await page
+      .getByRole('status', { name: 'Install Architect' })
+      .getByRole('button')
+      .click();
+    await page.setViewportSize({ width: 560, height: 420 });
+    const header = page.getByRole('banner');
+    await header.getByRole('button', { name: 'Open site navigation' }).click();
+    const last = header.getByRole('link').last();
+    await expect(last).toHaveAttribute('href', /classic-downloads/);
+    await expect(last).not.toBeInViewport();
+    const place = await header.boundingBox();
+    if (!place) throw new Error('nothing to measure');
+
+    // Further than the menu goes.
+    await page.mouse.move(280, 260);
+    for (let turn = 0; turn < 12; turn += 1) await page.mouse.wheel(0, 200);
+    await expect(last).toBeInViewport();
+    expect((await header.boundingBox())?.y).toBe(place.y);
+  });
+}
+
 /**
  * And it ends where the researcher can still see it. Stuck under the bar, a
  * list as tall as the window would run its last rows off the bottom of the

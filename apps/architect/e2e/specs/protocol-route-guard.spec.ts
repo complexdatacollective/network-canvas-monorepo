@@ -216,13 +216,16 @@ async function editingControls(page: Page): Promise<string[]> {
       }, VIEW_MARK);
   }
 
-  // The header that every page of Architect has does nothing to a protocol.
+  // The header that every page of Architect has does nothing to a protocol. The
+  // headers in the page itself, such as those of the sections, are not skipped.
   const describe = (elements: Element[], mark: string) =>
     elements
       .filter(
         (element) =>
           !element.hasAttribute(mark) &&
-          element.closest('[inert], [aria-disabled="true"], header') === null,
+          element.closest(
+            '[inert], [aria-disabled="true"], header:not(main *)',
+          ) === null,
       )
       .map(
         (element) =>

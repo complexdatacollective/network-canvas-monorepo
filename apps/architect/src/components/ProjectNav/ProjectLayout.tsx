@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type KeyboardEvent,
+  type SyntheticEvent,
   type UIEvent,
   useCallback,
   useLayoutEffect,
@@ -52,6 +53,26 @@ const scrollTopAfterKey = (key: string, scroller: HTMLElement) => {
     default:
       return null;
   }
+};
+
+/**
+ * Whether something in the bars that scrolls is meant for the page. A menu that
+ * is opened from them is not on the page: React also sends here what happens in
+ * one that is drawn elsewhere in the document, and the compact menu of the
+ * header, which is drawn in the header, scrolls by itself.
+ */
+const isForThePage = ({ target, currentTarget }: SyntheticEvent) => {
+  if (!(target instanceof Element) || !currentTarget.contains(target)) {
+    return false;
+  }
+  for (
+    let element: Element | null = target;
+    element && element !== currentTarget;
+    element = element.parentElement
+  ) {
+    if (/auto|scroll/.test(getComputedStyle(element).overflowY)) return false;
+  }
+  return true;
 };
 
 type LayoutActionsProps = Pick<
@@ -119,11 +140,7 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
     if (!scroller || event.defaultPrevented) return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
       return;
-    // React also sends here what is pressed in a menu opened from the bar.
-    const { target } = event;
-    if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
-      return;
-    }
+    if (!isForThePage(event)) return;
     const top = scrollTopAfterKey(event.key, scroller);
     if (top === null) return;
     event.preventDefault();
@@ -161,16 +178,11 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
           role="presentation"
           onKeyDown={handleNavKeyDown}
           onWheel={(event) => {
-            // React also sends here what happens in a menu opened from the bar.
-            const { target } = event;
-            if (
-              !(target instanceof Node) ||
-              !event.currentTarget.contains(target)
-            ) {
-              return;
-            }
             // The page scrolls under the bar too.
-            if (event.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
+            if (
+              isForThePage(event) &&
+              event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+            ) {
               ref.current?.scrollBy({ top: event.deltaY });
             }
           }}

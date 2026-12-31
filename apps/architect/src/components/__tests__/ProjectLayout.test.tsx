@@ -37,6 +37,9 @@ vi.mock('~/components/ProjectNav/ProjectNav', () => ({
         Language
       </button>
       {createPortal(<div>An item of a menu</div>, document.body)}
+      <div style={{ overflowY: 'auto' }}>
+        <a href="/link">A link in a menu that scrolls</a>
+      </div>
     </>
   ),
 }));
@@ -194,6 +197,9 @@ describe('ProjectLayout', () => {
     screen.getByRole('main').parentElement!.scrollBy = scrollBy;
 
     fireEvent.wheel(screen.getByText('An item of a menu'), { deltaY: 100 });
+    fireEvent.wheel(screen.getByText('A link in a menu that scrolls'), {
+      deltaY: 100,
+    });
     expect(scrollBy).not.toHaveBeenCalled();
     fireEvent.wheel(screen.getByRole('link', { name: 'Codebook link' }), {
       deltaY: 100,
@@ -234,6 +240,9 @@ describe('ProjectLayout', () => {
       fireEvent.keyDown(screen.getByRole('link', { name: 'Codebook link' }), {
         key: 'ArrowDown',
         altKey: true,
+      });
+      fireEvent.keyDown(screen.getByText('A link in a menu that scrolls'), {
+        key: 'PageDown',
       });
       expect(scroller.scrollTop).toBe(0);
     });

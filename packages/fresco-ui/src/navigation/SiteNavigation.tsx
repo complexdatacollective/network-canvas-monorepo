@@ -1383,6 +1383,8 @@ export default function SiteNavigation({
             className={cx(
               // A host whose page is lower than the window sets its height.
               'bg-surface absolute inset-x-4 top-full z-50 max-h-[calc(var(--site-navigation-page-height,100dvh)-7rem)] overflow-y-auto rounded-[1.75rem] p-6 shadow-xl',
+              // The page of an app stays, and must not scroll after the menu.
+              product && 'overscroll-contain',
               breakpointClasses.mobile,
             )}
           >
