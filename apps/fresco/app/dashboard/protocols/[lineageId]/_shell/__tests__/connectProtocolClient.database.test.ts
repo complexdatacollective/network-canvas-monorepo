@@ -334,10 +334,24 @@ describe('a call that gets no answer', () => {
   it('is not reported when the person is offline', async () => {
     const { client, host } = await open('ada');
     await until(client.lease, isStatus('editing'));
-    expect(await offline(() => rename(host, 'Friends'))).toMatchObject({
-      status: 'failed',
+    await offline(async () => {
+      let listings = 0;
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        const request = new Request(new URL(input, 'http://localhost'), init);
+        if ((await request.text()).includes('ResourcesList')) listings += 1;
+        throw new TypeError('offline');
+      });
+      // The page asks for the resources again only when the failure of the
+      // call before was handled.
+      await vi.waitFor(() => {
+        cleanups.push(host.resources.missing.subscribe(() => undefined));
+        expect(listings).toBeGreaterThan(1);
+      });
+      expect(await rename(host, 'Friends')).toMatchObject({ status: 'failed' });
+      expect(await host.history.undo()).toMatchObject({ applied: false });
     });
     expect(captureClientEvent).not.toHaveBeenCalled();
+    expect(captureClientException).not.toHaveBeenCalled();
   });
 });
 
