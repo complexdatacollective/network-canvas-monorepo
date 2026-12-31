@@ -127,13 +127,11 @@ export function redactProperties(
 }
 
 /**
- * Whether a path is one a participant sees.
+ * Whether a path is one a participant sees, including the interview for
+ * schema 8 protocols under `/v8`.
  *
- * Used to keep session replay off those pages: replay records the page's own
- * URL inside its payload, where redacting properties cannot reach it, and a
- * recording of someone answering interview questions is research data rather
- * than telemetry.
+ * Used to keep a participant's network address and location out of analytics.
  */
 export function isParticipantPath(pathname: string): boolean {
-  return /^\/(?:interview|onboard)(?:\/|$)/i.test(pathname);
+  return /^(?:\/v8)?\/(?:interview|onboard)(?:\/|$)/i.test(pathname);
 }

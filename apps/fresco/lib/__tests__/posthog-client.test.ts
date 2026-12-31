@@ -12,6 +12,7 @@ const {
   startSessionRecording,
   stopSessionRecording,
   sessionRecordingStarted,
+  setConfig,
   calls,
 } = vi.hoisted(() => {
   const order: string[] = [];
@@ -34,6 +35,7 @@ const {
     startSessionRecording: vi.fn(),
     stopSessionRecording: vi.fn(),
     sessionRecordingStarted: vi.fn(() => false),
+    setConfig: vi.fn<(config: { request_headers: object }) => void>(),
   };
 });
 
@@ -50,12 +52,15 @@ vi.mock('posthog-js', () => ({
     startSessionRecording,
     stopSessionRecording,
     sessionRecordingStarted,
+    set_config: setConfig,
   },
 }));
 
 vi.mock('~/fresco.config', () => ({
   POSTHOG_API_KEY: 'phc_test',
   POSTHOG_PROXY_HOST: 'https://relay.example.com',
+  POSTHOG_LOCATION_PROPERTIES: ['$timezone', '$timezone_offset'],
+  POSTHOG_RESEARCHER_PAGE_HEADER: 'x-researcher-page',
   POSTHOG_APP_PROPERTIES: {
     app: 'Fresco',
     $app_name: 'Fresco',
@@ -435,6 +440,65 @@ describe('Fresco PostHog client', () => {
       }
 
       expect(beforeSend(null)).toBeNull();
+    });
+
+    describe('where the person is', () => {
+      const located = {
+        $timezone: 'America/Chicago',
+        $timezone_offset: 360,
+        count: 1,
+      };
+
+      /** Starts PostHog on the first page and captures an event on each page. */
+      async function captureOn(...paths: string[]) {
+        window.history.pushState({}, '', paths[0]);
+        const { startPostHog } = await loadModule();
+        await startPostHog('install-123');
+        const config = initConfig();
+        const beforeSend = config.before_send;
+        if (typeof beforeSend !== 'function') {
+          throw new TypeError('before_send was not configured');
+        }
+
+        const properties = paths.map((path) => {
+          window.history.pushState({}, '', path);
+          return beforeSend({ event: '$pageview', properties: { ...located } })
+            ?.properties;
+        });
+        const latest = setConfig.mock.lastCall?.[0] ?? config;
+        return { properties, headers: latest.request_headers };
+      }
+
+      it('may be sent from a researcher page', async () => {
+        const { properties, headers } = await captureOn(
+          '/dashboard/interviews',
+        );
+        expect(properties).toEqual([located]);
+        expect(headers).toEqual({ 'x-researcher-page': 'true' });
+      });
+
+      it.each([
+        `/interview/${INTERVIEW_ID}`,
+        `/v8/interview/${INTERVIEW_ID}`,
+        `/onboard/${INTERVIEW_ID}`,
+      ])('is never sent from %s', async (path) => {
+        const { properties, headers } = await captureOn(path);
+        expect(initConfig().request_headers).toEqual({});
+        expect(properties).toEqual([{ count: 1 }]);
+        expect(headers).toEqual({});
+      });
+
+      // posthog-js sends events in batches, so one request can contain events
+      // from both pages.
+      it('is no longer sent once an interview was opened in the tab', async () => {
+        const { properties, headers } = await captureOn(
+          '/dashboard',
+          `/interview/${INTERVIEW_ID}`,
+          '/dashboard',
+        );
+        expect(properties).toEqual([located, { count: 1 }, { count: 1 }]);
+        expect(headers).toEqual({});
+      });
     });
 
     // Autocapture attaches the clicked element's text to each event. On a

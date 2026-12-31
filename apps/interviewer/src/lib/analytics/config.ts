@@ -5,7 +5,11 @@
 // behind the same proxy host. The proxy
 // (https://ph-relay.networkcanvas.com) is a Cloudflare Worker that forwards to
 // PostHog so the app never talks to a third-party domain directly.
-export { POSTHOG_API_KEY, POSTHOG_HOST } from '@codaco/shared-consts';
+export {
+  POSTHOG_API_KEY,
+  POSTHOG_HOST,
+  POSTHOG_LOCATION_PROPERTIES,
+} from '@codaco/shared-consts';
 
 export const POSTHOG_APP_KEY = 'interviewer';
 export const POSTHOG_APP_NAME = 'Interviewer';

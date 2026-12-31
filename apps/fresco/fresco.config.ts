@@ -50,6 +50,8 @@ export const POSTHOG_APP_PROPERTIES = buildAppSuperProperties({
 });
 export {
   POSTHOG_API_KEY,
+  POSTHOG_LOCATION_PROPERTIES,
+  POSTHOG_RESEARCHER_PAGE_HEADER,
   POSTHOG_HOST as POSTHOG_PROXY_HOST,
 } from '@codaco/shared-consts';
 

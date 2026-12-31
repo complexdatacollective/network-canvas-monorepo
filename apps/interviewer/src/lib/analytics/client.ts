@@ -1,6 +1,11 @@
 import type { PostHog } from 'posthog-js/dist/module.no-external';
 
-import { POSTHOG_API_KEY, POSTHOG_HOST, POSTHOG_INSTANCE_NAME } from './config';
+import {
+  POSTHOG_API_KEY,
+  POSTHOG_HOST,
+  POSTHOG_INSTANCE_NAME,
+  POSTHOG_LOCATION_PROPERTIES,
+} from './config';
 
 // Single lazily-initialised posthog-js client shared by the app and (via the
 // AnalyticsProvider) the `@codaco/interview` Shell. Initialisation is async
@@ -40,6 +45,7 @@ async function initClient(): Promise<PostHog | null> {
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,
+        property_denylist: POSTHOG_LOCATION_PROPERTIES,
         // Autocapture *uncaught* exceptions and unhandled rejections for error
         // tracking. These carry stack traces only, never network/participant
         // data.

@@ -49,7 +49,11 @@ describe('resolveClient', () => {
     const result = await resolveClient({ disableAnalytics: false });
     expect(initSpy).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ api_host: expect.any(String) }),
+      expect.objectContaining({
+        api_host: expect.any(String),
+        // A participant's time zone shows roughly where they are.
+        property_denylist: ['$timezone', '$timezone_offset'],
+      }),
       '@codaco/interview',
     );
     expect(result).toBe(fakeClient);

@@ -3,9 +3,11 @@ import type { CaptureResult, PostHog } from 'posthog-js';
 import {
   POSTHOG_API_KEY,
   POSTHOG_APP_PROPERTIES,
+  POSTHOG_LOCATION_PROPERTIES,
   POSTHOG_PROXY_HOST,
+  POSTHOG_RESEARCHER_PAGE_HEADER,
 } from '~/fresco.config';
-import { redactProperties } from '~/lib/analyticsRedaction';
+import { isParticipantPath, redactProperties } from '~/lib/analyticsRedaction';
 
 let clientPromise: Promise<PostHog> | undefined;
 // posthog-js cannot be brought back after shutdown, so once this is set the
@@ -39,6 +41,17 @@ const pendingReports: ((posthog: PostHog) => void)[] = [];
  * honour `DISABLE_ANALYTICS` is to never reach this function. That decision is
  * made on the server, in `AnalyticsLoader`.
  */
+// True once this tab has shown a page that a participant sees. It stays true
+// until the next page load, because posthog-js sends events in batches: a batch
+// that was started on the dashboard can also contain events from an interview
+// that was opened in the same tab.
+let participantTab = false;
+
+function isParticipantTab(): boolean {
+  participantTab ||= isParticipantPath(window.location.pathname);
+  return participantTab;
+}
+
 /**
  * Events whose payload is the element the person interacted with, or —
  * for `$$heatmap` — the page's full URL (see `redactEvent`). Autocapture,
@@ -75,7 +88,10 @@ const ELEMENT_PROPERTIES = [
  * pageviews, exceptions and anything added later, rather than a list of
  * property names that would fall out of date.
  */
-function redactEvent(event: CaptureResult | null): CaptureResult | null {
+function redactEvent(
+  posthog: PostHog,
+  event: CaptureResult | null,
+): CaptureResult | null {
   if (!event) {
     return event;
   }
@@ -90,6 +106,16 @@ function redactEvent(event: CaptureResult | null): CaptureResult | null {
   }
   for (const key of ELEMENT_PROPERTIES) {
     delete event.properties[key];
+  }
+
+  // A participant's location must not be recorded. The relay passes the network
+  // address on only for requests that have the header set at init, and
+  // posthog-js reads the headers when it sends a batch, which is after this.
+  if (isParticipantTab()) {
+    for (const key of POSTHOG_LOCATION_PROPERTIES) {
+      delete event.properties[key];
+    }
+    posthog.set_config({ request_headers: {} });
   }
 
   event.properties = redactProperties(event.properties);
@@ -110,7 +136,10 @@ async function getClient(): Promise<PostHog> {
       defaults: '2026-01-30',
       capture_exceptions: true,
       tracing_headers: [window.location.hostname],
-      before_send: redactEvent,
+      before_send: (event) => redactEvent(posthog, event),
+      request_headers: isParticipantTab()
+        ? {}
+        : { [POSTHOG_RESEARCHER_PAGE_HEADER]: 'true' },
       // Session replay is off everywhere, not only on participant pages.
       // Replay records the page's own URL and DOM content inside its
       // payload, out of reach of `before_send`, and outside the participant
@@ -274,6 +303,10 @@ export async function stopSessionRecording() {
  * is the point: a deployment with analytics off reports nothing.
  */
 function report(make: (posthog: PostHog) => void) {
+  // Looked up now, because a report from an interview can be queued here and
+  // sent after the tab has gone back to the dashboard.
+  isParticipantTab();
+
   // Nothing raised while this deployment says no is reported, queued, or kept
   // for a later change of mind.
   if (shutDown || analyticsEnabled === false) {

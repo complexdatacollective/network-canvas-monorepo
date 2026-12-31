@@ -7,7 +7,11 @@ export const INSTANCE_NAME = '@codaco/interview';
 // The project key and relay host are shared by every Network Canvas product;
 // re-exported here so this package's analytics code has one import for all of
 // its PostHog constants.
-export { POSTHOG_API_KEY, POSTHOG_HOST } from '@codaco/shared-consts';
+export {
+  POSTHOG_API_KEY,
+  POSTHOG_HOST,
+  POSTHOG_LOCATION_PROPERTIES,
+} from '@codaco/shared-consts';
 
 // Super-property keys (snake_case for PostHog convention).
 //

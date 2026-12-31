@@ -1,4 +1,9 @@
-import { INSTANCE_NAME, POSTHOG_API_KEY, POSTHOG_HOST } from './PROPERTY_KEYS';
+import {
+  INSTANCE_NAME,
+  POSTHOG_API_KEY,
+  POSTHOG_HOST,
+  POSTHOG_LOCATION_PROPERTIES,
+} from './PROPERTY_KEYS';
 import type { AnalyticsClient } from './tracker';
 
 type ResolveArgs = {
@@ -28,6 +33,7 @@ export async function resolveClient({
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,
+        property_denylist: POSTHOG_LOCATION_PROPERTIES,
         persistence: 'memory',
       },
       INSTANCE_NAME,

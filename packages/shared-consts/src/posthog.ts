@@ -32,6 +32,15 @@ export const POSTHOG_API_KEY =
 export const POSTHOG_HOST = 'https://ph-relay.networkcanvas.com';
 
 /**
+ * Marks a request from a page that only researchers use, so that the relay may
+ * pass the network address on. Fresco serves both kinds of page from one origin.
+ */
+export const POSTHOG_RESEARCHER_PAGE_HEADER = 'x-researcher-page';
+
+/** Show roughly where a person is. Never send them with a participant's events. */
+export const POSTHOG_LOCATION_PROPERTIES = ['$timezone', '$timezone_offset'];
+
+/**
  * Super-property keys identifying the product an event came from. snake_case
  * per PostHog convention; the `$`-prefixed names are PostHog's own reserved
  * properties, which populate its built-in app/version reporting.
