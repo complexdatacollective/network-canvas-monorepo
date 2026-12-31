@@ -73,8 +73,6 @@ export function useDropTarget(
   // The id of the first render, for as long as this is mounted.
   const [dropId] = useState(id);
   const elementRef = useRef<HTMLElement | null>(null);
-  const resizeObserverRef = useRef<ResizeObserver | null>(null);
-  const intersectionObserverRef = useRef<IntersectionObserver | null>(null);
   const lastDragItemRef = useRef<DragItem | null>(null);
   const dropOccurredRef = useRef<boolean>(false);
   const { onDrop: reportDrop } = useDragFeedback();
@@ -128,11 +126,15 @@ export function useDropTarget(
     }
   }, [disabled, dropId, updateDropTarget]);
 
+  const updateBoundsImmediateRef = useRef(updateBoundsImmediate);
+  // oxlint-disable-next-line react/refs -- read only on a later frame, by the throttled update, which must see the latest `disabled`
+  updateBoundsImmediateRef.current = updateBoundsImmediate;
+
   // Throttled bounds update for non-drag operations
   // oxlint-disable-next-line react/refs -- this only wraps the function, which is called on a later frame
   const [updateBoundsThrottled] = useState(() =>
     rafThrottle(() => {
-      updateBoundsImmediate();
+      updateBoundsImmediateRef.current();
     }),
   );
 
@@ -161,40 +163,17 @@ export function useDropTarget(
     updateBoundsRef.current();
   }, []);
 
-  // Track element changes for deferred registration
-  const pendingElementRef = useRef<HTMLElement | null>(null);
-  const [elementVersion, setElementVersion] = useState(0);
-
-  // Handle element ref - just store the element, don't register synchronously
-  const setRef = useCallback((element: HTMLElement | null) => {
-    // Clean up previous element
-    if (elementRef.current && elementRef.current !== element) {
-      resizeObserverRef.current?.disconnect();
-      intersectionObserverRef.current?.disconnect();
-
-      // Clean up previous scroll listeners
-      const previousElement = elementRef.current as HTMLElement & {
-        __dndCleanup?: () => void;
-      };
-      if (previousElement.__dndCleanup) {
-        previousElement.__dndCleanup();
-        delete previousElement.__dndCleanup;
-      }
-    }
-
-    elementRef.current = element;
-    pendingElementRef.current = element;
-
-    // Trigger effect to register the drop target (deferred to avoid state update during render)
-    if (element !== null) {
-      setElementVersion((v) => v + 1);
-    }
+  // The element in state as well as in the ref, so that a new element is
+  // registered, and the listeners of the one before it removed.
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const setRef = useCallback((newElement: HTMLElement | null) => {
+    elementRef.current = newElement;
+    setElement(newElement);
   }, []);
 
   // Register drop target in useLayoutEffect to avoid state updates during render
   useLayoutEffect(() => {
-    const element = pendingElementRef.current;
-    if (!element || disabled) return;
+    if (!element || disabled) return undefined;
 
     // Initial registration
     const bounds = getElementBounds(element);
@@ -208,13 +187,13 @@ export function useDropTarget(
     });
 
     // Set up ResizeObserver for size changes
-    resizeObserverRef.current = new ResizeObserver(() => {
+    const resizeObserver = new ResizeObserver(() => {
       updateBounds();
     });
-    resizeObserverRef.current.observe(element);
+    resizeObserver.observe(element);
 
     // Set up IntersectionObserver for visibility changes
-    intersectionObserverRef.current = new IntersectionObserver(
+    const intersectionObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (entry?.isIntersecting) {
@@ -223,34 +202,17 @@ export function useDropTarget(
       },
       { threshold: 0.1 },
     );
-    intersectionObserverRef.current.observe(element);
+    intersectionObserver.observe(element);
 
     // Listen for scroll events on the document and scrollable parents
-    const scrollListeners: {
-      element: Element | Document;
-      handler: () => void;
-      options: AddEventListenerOptions;
-    }[] = [];
-    const handleScroll = () => updateBounds();
-    const handleResize = () => updateBounds();
-
-    // Add document scroll listener
-    const documentScrollOptions: AddEventListenerOptions = {
+    const listening = new AbortController();
+    const { signal } = listening;
+    document.addEventListener('scroll', updateBounds, {
       passive: true,
       capture: true,
-    };
-    document.addEventListener('scroll', handleScroll, documentScrollOptions);
-    scrollListeners.push({
-      element: document,
-      handler: handleScroll,
-      options: documentScrollOptions,
+      signal,
     });
-
-    // Add window resize listener
-    const windowResizeOptions: AddEventListenerOptions = {
-      passive: true,
-    };
-    window.addEventListener('resize', handleResize, windowResizeOptions);
+    window.addEventListener('resize', updateBounds, { passive: true, signal });
 
     // Find and listen to all scrollable parents
     let parent = element.parentElement;
@@ -263,33 +225,21 @@ export function useDropTarget(
         style.overflowX === 'scroll';
 
       if (hasScrollableContent) {
-        const parentScrollOptions: AddEventListenerOptions = {
+        parent.addEventListener('scroll', updateBounds, {
           passive: true,
-          capture: false,
-        };
-        parent.addEventListener('scroll', handleScroll, parentScrollOptions);
-        scrollListeners.push({
-          element: parent,
-          handler: handleScroll,
-          options: parentScrollOptions,
+          signal,
         });
       }
       parent = parent.parentElement;
     }
 
-    // Store cleanup function with proper event listener removal
-    (element as HTMLElement & { __dndCleanup?: () => void }).__dndCleanup =
-      () => {
-        scrollListeners.forEach(
-          ({ element: el, handler, options: listenerOptions }) => {
-            el.removeEventListener('scroll', handler, listenerOptions);
-          },
-        );
-        window.removeEventListener('resize', handleResize, windowResizeOptions);
-      };
+    return () => {
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      listening.abort();
+    };
   }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `elementVersion` is the re-run trigger: it changes when `setRef` stores a new element in `pendingElementRef`
-    elementVersion,
+    element,
     disabled,
     dropId,
     registerDropTarget,
@@ -365,21 +315,11 @@ export function useDropTarget(
     return unsubscribe;
   }, [canDrop, dropId, onDrop, reportDrop, updateBoundsImmediate, storeApi]);
 
-  // Clean up on unmount or when disabled
+  // Clean up on unmount
   useEffect(() => {
     return () => {
       unregisterDropTarget(dropId);
-      resizeObserverRef.current?.disconnect();
-      intersectionObserverRef.current?.disconnect();
       updateBoundsThrottled.cancel();
-
-      // Clean up scroll listeners
-      const element: (HTMLElement & { __dndCleanup?: () => void }) | null =
-        elementRef.current;
-      if (element?.__dndCleanup) {
-        element.__dndCleanup();
-        delete element.__dndCleanup;
-      }
     };
   }, [dropId, unregisterDropTarget, updateBoundsThrottled]);
 
