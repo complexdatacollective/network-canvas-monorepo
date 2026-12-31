@@ -19,7 +19,9 @@ function read(init: RequestInit): Sent {
       : Buffer.from(new Uint8Array(body as ArrayBuffer));
   // Gzip starts with this byte, and JSON cannot.
   const json = bytes[0] === 0x1f ? gunzipSync(bytes) : bytes;
-  const payload = JSON.parse(json.toString('utf8'));
+  const payload = JSON.parse(json.toString('utf8')) as {
+    batch: Sent['events'];
+  };
   return {
     isMarked: new Headers(init.headers).has('x-researcher-page'),
     events: payload.batch,
