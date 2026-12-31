@@ -12,7 +12,7 @@ export const findVariable = (sourceCode, identifier) => {
 };
 
 /** `"Effect"` for an identifier imported from `effect/Effect` or `effect`. */
-const importedEffectModule = (sourceCode, identifier) => {
+export const importedEffectModule = (sourceCode, identifier) => {
   for (const def of findVariable(sourceCode, identifier)?.defs ?? []) {
     if (
       def.type !== 'ImportBinding' ||

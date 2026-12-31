@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const MEMO = 'useMemo(() => 1, []);\n';
 const PANEL = 'packages/ui/src/Panel.tsx';
+const OTHER = 'packages/ui/src/Other.tsx';
 const RECORD = 'tooling/oxlint/baseline/packages/ui.json';
 const ROOT_RECORD = 'tooling/oxlint/baseline/root.json';
 
@@ -256,6 +257,15 @@ describe('--update', () => {
     });
   });
 
+  it('moves a count between files, and says so', () => {
+    write(OTHER, '');
+    write(PANEL, MEMO.repeat(3));
+    const result = baseline('--update');
+    expect(result.status).toBe(0);
+    expect(result.output).toContain(`raised for ${PANEL}, 2 → 3`);
+    expect(recordedCounts()).toEqual({ [PANEL]: 3 });
+  });
+
   it('never raises the total, and then leaves the record alone', () => {
     const before = read(RECORD);
     write('packages/ui/src/Other.tsx', '');
@@ -274,7 +284,6 @@ describe('--update', () => {
   });
 });
 
-const OTHER = 'packages/ui/src/Other.tsx';
 const lintStaged = () => {
   const result = run('node_modules/.bin/lint-staged', []);
   expect(result, result.output).toMatchObject({ status: 0 });
@@ -341,6 +350,23 @@ describe('a commit through lint-staged', () => {
     ).toEqual({ 'no-manual-memo': { 'packages/new/src/Other.tsx': 1 } });
     expect(uncommitted()).toBe('');
   });
+
+  it.each([
+    ['another file that loses one', OTHER, ''],
+    ['the same commit that deletes a file', OTHER, undefined],
+  ])(
+    'does not let a file gain a violation from %s',
+    (_label, path, content) => {
+      write(PANEL, MEMO.repeat(3));
+      if (content === undefined) git('rm', '-q', path);
+      else write(path, content);
+      git('add', '-A');
+      const { status, output } = run('node_modules/.bin/lint-staged', []);
+      expect(status).toBe(1);
+      expect(output).toContain('3 in this file, 2 recorded');
+      expect(recordedCounts()[PANEL]).toBe(2);
+    },
+  );
 
   it('leaves a record that has uncommitted changes, and still commits', () => {
     recordTotal(5);

@@ -159,8 +159,12 @@ const countViolations = (files) => {
   return counts;
 };
 
-/** Lowers the counts. `isPresent` says whether a recorded file still exists. */
-const update = (files, isPresent = exists) => {
+/**
+ * Lowers the counts. Code can move between files, so one count may rise as long
+ * as the total does not. For a commit, `staged` allows that only for a rename.
+ */
+const update = (files, staged) => {
+  const isPresent = staged?.isPresent ?? exists;
   const paths = files.map((file) => toRepoPath(resolve(file)));
   for (const path of paths) {
     const file = join(REPO_ROOT, path);
@@ -183,32 +187,59 @@ const update = (files, isPresent = exists) => {
 
   let failed = false;
   for (const [rule, counts] of record) {
-    const next = new Map(found.get(rule));
+    const recorded = (path) => counts.get(path) ?? 0;
+    const next = new Map();
+    for (const [path, count] of found.get(rule) ?? []) {
+      const allowed = staged
+        ? Math.min(count, recorded(path) + recorded(staged.movedFrom.get(path)))
+        : count;
+      if (allowed > 0) next.set(path, allowed);
+    }
     for (const [path, count] of counts) {
       if (!all && !named.has(path) && isPresent(path)) next.set(path, count);
     }
 
     const before = sum(counts.values());
     const after = sum(next.values());
+    const raised = [...next].filter(([path, count]) => count > recorded(path));
     if (after > before) {
       // Lowering the rest here would use up the counts that a moved file needs.
       failed = true;
       console.error(
         `${rule}: not updated, ${after - before} more than recorded.`,
       );
-      for (const [path, count] of next) {
-        const recorded = counts.get(path) ?? 0;
-        if (count > recorded) {
-          console.error(`  ${path}: ${count}, ${recorded} recorded`);
-        }
+      for (const [path, count] of raised) {
+        console.error(`  ${path}: ${count}, ${recorded(path)} recorded`);
       }
       continue;
     }
     if (after < before) console.log(`${rule}: ${before} → ${after}`);
+    for (const [path, count] of raised) {
+      console.log(
+        `${rule}: raised for ${path}, ${recorded(path)} → ${count}. Do this only for code that you moved there.`,
+      );
+    }
     record.set(rule, next);
   }
   writeRecord(record);
   return failed ? 1 : 0;
+};
+
+/** `new path → old path` for the files that the commit renames. */
+const stagedRenames = () => {
+  const fields = git(
+    'diff',
+    '--cached',
+    '-M',
+    '--diff-filter=R',
+    '--name-status',
+    '-z',
+  ).split('\0');
+  const renames = new Map();
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    renames.set(fields[i + 2], fields[i + 1]);
+  }
+  return renames;
 };
 
 /**
@@ -223,7 +254,10 @@ const updateStaged = (files) => {
       return 0;
     }
     const tracked = new Set(git('ls-files', '-z').split('\0'));
-    update(files, (path) => tracked.has(path));
+    update(files, {
+      isPresent: (path) => tracked.has(path),
+      movedFrom: stagedRenames(),
+    });
     // lint-staged adds only files that git knows, so name the new ones.
     const created = git('ls-files', '--others', '--', BASELINE_DIRECTORY);
     if (created !== '') {

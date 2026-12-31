@@ -3,6 +3,7 @@
 import {
   effectCallName,
   findVariable,
+  importedEffectModule,
   laterPipeSteps,
 } from './effect-imports.mjs';
 
@@ -43,6 +44,23 @@ export default {
         : node;
     };
 
+    /** The source of `node`, with the file's own names for Schedule put back. */
+    const readSchedule = (node) => {
+      let text = sourceCode.getText(node);
+      for (const statement of sourceCode.ast.body) {
+        if (statement.type !== 'ImportDeclaration') continue;
+        for (const { local } of statement.specifiers) {
+          if (importedEffectModule(sourceCode, local) !== 'Schedule') continue;
+          const name = RegExp.escape(local.name);
+          text = text.replaceAll(
+            new RegExp(`(?<![\\w$.])${name}\\.`, 'gu'),
+            'Schedule.',
+          );
+        }
+      }
+      return text;
+    };
+
     return {
       CallExpression(node) {
         if (effectCallName(sourceCode, node, 'Effect') !== 'retry') return;
@@ -61,8 +79,8 @@ export default {
               )
             : undefined;
         const text =
-          sourceCode.getText(resolved) +
-          (schedule ? sourceCode.getText(resolveConst(schedule.value)) : '');
+          readSchedule(resolved) +
+          (schedule ? readSchedule(resolveConst(schedule.value)) : '');
         if (!RECURS_FOREVER.test(text) || MAY_STOP.test(text)) return;
 
         const timedOut = laterPipeSteps(node).some((step) =>

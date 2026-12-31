@@ -246,6 +246,25 @@ const CASES = {
         { message: TEST_CLOCK },
       ],
       [
+        'it.effect sleeps beside another test that moves its own TestClock',
+        effect(`it.effect('hangs', () => Effect.sleep('200 millis'));
+        it.effect('advances', () => TestClock.adjust(1));`),
+        1,
+        { message: TEST_CLOCK },
+      ],
+      [
+        'it.effect sleeps in a file with a shared helper that moves the TestClock',
+        effect(`const advance = () => TestClock.adjust(1);
+        it.effect('fires', () => Effect.sleep(1).pipe(Effect.andThen(advance())));`),
+      ],
+      [
+        'waits through imports with other names',
+        `import { Effect as E, Schedule as S } from 'effect';
+        it.live('waits', () => E.sleep('50 millis').pipe(E.retry(S.spaced('1 second'))));`,
+        2,
+        { message: REAL_CLOCK },
+      ],
+      [
         'a polling helper even when the file moves the TestClock',
         effect(`let ready = false;
         const wait = Effect.gen(function* () {
@@ -469,6 +488,17 @@ const CASES = {
         'a const schedule in a policy object',
         effect(`const BACKOFF = Schedule.exponential('100 millis');
         export const program = connect.pipe(Effect.retry({ schedule: BACKOFF, while: () => true }));`),
+        1,
+      ],
+      [
+        'a limit on a schedule that is imported under another name',
+        `import { Effect, Schedule as S } from 'effect';
+        export const program = connect.pipe(Effect.retry(S.spaced('1 second').pipe(S.take(3))));`,
+      ],
+      [
+        'an endless schedule that is imported under another name',
+        `import { Effect, Schedule as S } from 'effect';
+        export const program = connect.pipe(Effect.retry(S.spaced('1 second')));`,
         1,
       ],
       [

@@ -385,9 +385,10 @@ the worktree.
     the network, the clock or a browser API.
   - **A comment** has four lines or fewer, gives a reason that the code does not
     show, and contains no issue or pull request number.
-  - `pnpm lint:baseline --update` lowers the counts after you fix or move
-    violations. A commit does this for the staged files, but not if the record
-    itself has uncommitted changes.
+  - A commit lowers the counts of the staged files, and a renamed file keeps its
+    count. It does neither if the record itself has uncommitted changes. After
+    you move code between files, run `pnpm lint:baseline --update`, which moves
+    the counts and names each file whose count it raises.
     `pnpm lint:baseline --add-rule <rule>` records the violations of a new rule.
 
 ### Testing

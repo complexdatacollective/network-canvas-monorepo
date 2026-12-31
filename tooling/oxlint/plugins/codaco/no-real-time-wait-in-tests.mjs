@@ -8,6 +8,7 @@ import {
   TEST_FILE,
   unwrapExpression,
 } from './ast.mjs';
+import { importedEffectModule } from './effect-imports.mjs';
 
 const TEST_CLOCK_DRIVERS = new Set(['adjust', 'setTime']);
 const TIMER_PROMISES_MODULES = new Set([
@@ -111,6 +112,26 @@ const enclosingTester = (node) => {
     current = current.parent;
   }
   return tester;
+};
+
+/** The call that declares the test around `node`, if there is one. */
+const enclosingTest = (node) => {
+  let child = node;
+  let current = node.parent;
+  while (current) {
+    if (
+      current.type === 'CallExpression' &&
+      current.arguments.includes(child)
+    ) {
+      const chain = calleeChain(current.callee);
+      if (chain !== undefined && testerKind(chain) !== undefined) {
+        return current;
+      }
+    }
+    child = current;
+    current = current.parent;
+  }
+  return undefined;
 };
 
 // `while (...) { yield* Effect.sleep(...) }`: a statement of the loop body
@@ -227,8 +248,9 @@ export default {
   },
   create(context) {
     if (!TEST_FILE.test(context.filename)) return {};
-    let drivesTestClock = false;
-    // Whether the file moves the TestClock is known only at the end of the file.
+    // The tests that move the TestClock, or undefined for a shared helper. They
+    // are all known only at the end of the file.
+    const testClockDrivers = new Set();
     const untilDrivenReports = [];
     // So are the calls that switch Vitest's clock, as a hook can follow a test.
     const clockSwitches = [];
@@ -295,7 +317,10 @@ export default {
 
         const path = memberPath(callee);
         if (path === undefined) return;
-        const [object, property] = path;
+        const property = path[1];
+        const root = unwrapExpression(unwrapExpression(callee).object);
+        const object =
+          importedEffectModule(context.sourceCode, root) ?? path[0];
         if (
           VITEST_OBJECTS.has(object) &&
           (property === 'useFakeTimers' || property === 'useRealTimers')
@@ -307,7 +332,7 @@ export default {
           return;
         }
         if (object === 'TestClock' && TEST_CLOCK_DRIVERS.has(property)) {
-          drivesTestClock = true;
+          testClockDrivers.add(enclosingTest(node));
           return;
         }
         const isSleep = object === 'Effect' && property === 'sleep';
@@ -330,6 +355,7 @@ export default {
           untilDrivenReports.push({
             node: callee,
             message: UNDRIVEN_TEST_CLOCK_MESSAGE,
+            test: enclosingTest(node),
           });
         }
       },
@@ -340,8 +366,14 @@ export default {
             reportRealClock(timer);
           }
         }
-        if (drivesTestClock) return;
-        for (const report of untilDrivenReports) context.report(report);
+        for (const { test, ...report } of untilDrivenReports) {
+          // Any test may use a shared helper, but a test moves only its own clock.
+          const isDriven =
+            test === undefined
+              ? testClockDrivers.size > 0
+              : testClockDrivers.has(test) || testClockDrivers.has(undefined);
+          if (!isDriven) context.report(report);
+        }
       },
     };
   },
