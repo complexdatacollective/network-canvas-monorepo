@@ -195,6 +195,28 @@ const CASES = {
         { message: REAL_CLOCK },
       ],
       [
+        'a wait in a setup hook that runs before the switch to the fake clock',
+        `beforeEach(async () => { await new Promise((r) => setTimeout(r, 10)); vi.useFakeTimers(); });
+         describe('a', () => {
+           beforeAll(async () => { await new Promise((r) => setTimeout(r, 10)); });
+           beforeEach(() => { vi.useFakeTimers(); });
+         });
+         describe('b', () => {
+           beforeAll(async () => { await new Promise((r) => setTimeout(r, 10)); });
+           beforeAll(() => { vi.useFakeTimers(); });
+         });`,
+        3,
+        { message: REAL_CLOCK },
+      ],
+      [
+        'a wait in a setup hook that runs after the switch to the fake clock',
+        `beforeAll(() => { vi.useFakeTimers(); });
+         describe('a', () => {
+           beforeAll(() => { const save = () => new Promise((r) => setTimeout(r, 10)); });
+           beforeEach(() => { const save = () => new Promise((r) => setTimeout(r, 10)); });
+         });`,
+      ],
+      [
         'a wait beside tests with a fake clock',
         `describe('a', () => { beforeEach(() => { vi.useFakeTimers(); }); });
          it('one', () => { vi.useFakeTimers(); });

@@ -219,11 +219,18 @@ const isOnFakeClock = (node, timer, switches) => {
     const inside = enclosingFunction(change.call);
     return { ...change, inside, hook: receiverOf(inside)?.root };
   });
+  const isEarlier = ({ call }) => call.range[0] < node.range[0];
+  // A wait can be in a setup hook itself, before the hooks that follow it.
+  const ownHook = receiverOf(functions.at(-1))?.root;
   const inHook = (name) => (suite) =>
-    placed.findLast(
-      ({ inside, hook }) =>
-        hook === name && enclosingFunction(inside.parent) === suite,
-    );
+    ownHook === 'beforeAll' && name === 'beforeEach'
+      ? undefined
+      : placed.findLast(
+          (change) =>
+            change.hook === name &&
+            enclosingFunction(change.inside.parent) === suite &&
+            (ownHook !== name || suite !== suites[0] || isEarlier(change)),
+        );
   const candidates = [
     ...functions.map((scope) =>
       placed.findLast(
