@@ -1,5 +1,18 @@
+type Context = Pick<ExecutionContext, 'waitUntil'>;
+
 const API_HOST = 'us.i.posthog.com';
 const ASSET_HOST = 'us-assets.i.posthog.com';
+
+// The websites whose visits PostHog may place on a map. This is a list of
+// sites to include, never of apps to exclude: Fresco runs on addresses that
+// this Worker cannot know, so any origin that is not listed here is treated
+// as an app whose users' network addresses must not be passed on.
+const LOCATED_ORIGINS = new Set([
+  'https://networkcanvas.com',
+  'https://www.networkcanvas.com',
+  'https://documentation.networkcanvas.com',
+  'https://protocolgallery.networkcanvas.com',
+]);
 
 function corsHeaders(request: Request): HeadersInit {
   return {
@@ -18,7 +31,7 @@ function addCorsHeaders(response: Response, request: Request): Response {
   return newResponse;
 }
 
-async function handleRequest(request: Request, ctx: ExecutionContext) {
+async function handleRequest(request: Request, ctx: Context) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders(request) });
   }
@@ -41,7 +54,7 @@ async function handleRequest(request: Request, ctx: ExecutionContext) {
 async function retrieveStatic(
   request: Request,
   pathname: string,
-  ctx: ExecutionContext,
+  ctx: Context,
 ) {
   let response = await caches.default.match(request);
   if (!response) {
@@ -52,12 +65,14 @@ async function retrieveStatic(
 }
 
 async function forwardRequest(request: Request, pathWithSearch: string) {
-  // Analytics are described as anonymous, so the participant's or
-  // researcher's network address must not reach PostHog with them.
-  // Cloudflare sets these on the incoming request (CF-Connecting-IPv6 in
-  // place of CF-Connecting-IP when Pseudo-IPv4 overwrite mode hides an IPv6
-  // client's real address there); a client cannot forge them, but we must
-  // not turn around and forward any of them upstream.
+  // Analytics from Architect, Interviewer and Fresco are described as
+  // anonymous, so the network address of a participant or researcher must not
+  // reach PostHog with them. Cloudflare sets these headers on the incoming
+  // request (CF-Connecting-IPv6 in place of CF-Connecting-IP when Pseudo-IPv4
+  // overwrite mode hides an IPv6 client's real address there); a client
+  // cannot forge them, but we must not turn around and forward any of them
+  // upstream.
+  const clientAddress = request.headers.get('cf-connecting-ip');
   const originHeaders = new Headers(request.headers);
   originHeaders.delete('cookie');
   for (const header of [
@@ -68,6 +83,14 @@ async function forwardRequest(request: Request, pathWithSearch: string) {
     'x-real-ip',
   ]) {
     originHeaders.delete(header);
+  }
+
+  // PostHog works out the location of a website's visitor from this address.
+  if (
+    clientAddress &&
+    LOCATED_ORIGINS.has(request.headers.get('origin') ?? '')
+  ) {
+    originHeaders.set('x-forwarded-for', clientAddress);
   }
 
   const originRequest = new Request(`https://${API_HOST}${pathWithSearch}`, {
@@ -84,7 +107,7 @@ async function forwardRequest(request: Request, pathWithSearch: string) {
 }
 
 export default {
-  async fetch(request: Request, _env: Env, ctx: ExecutionContext) {
+  async fetch(request: Request, _env: Env, ctx: Context) {
     return handleRequest(request, ctx);
   },
 };
