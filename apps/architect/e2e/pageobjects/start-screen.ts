@@ -16,7 +16,10 @@ export class StartScreen {
   readonly current: Locator;
   /** The title of the page that is shown. */
   readonly title: Locator;
-  /** The buttons of the first page: create, open and the Sample Protocol. */
+  /**
+   * The buttons of the first page: create, open and the Sample Protocol, and
+   * the card for the protocol that was edited last, if one is saved.
+   */
   readonly choices: Locator;
   /** The list of the saved protocols, on the page for opening one. */
   readonly protocols: Locator;
@@ -36,7 +39,6 @@ export class StartScreen {
 
   /** From the first page to the choice between scratch and a template. */
   async openCreate() {
-    await expect(this.choices).toHaveCount(3);
     await this.choices.first().click();
     await expect(this.title).toBeFocused();
   }
@@ -50,7 +52,6 @@ export class StartScreen {
 
   /** From the first page to the saved protocols, of which there is at least one. */
   async openProtocols() {
-    await expect(this.choices).toHaveCount(3);
     await this.choices.nth(1).click();
     await expect(this.protocols).toBeVisible();
   }

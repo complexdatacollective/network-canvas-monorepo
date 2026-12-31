@@ -271,6 +271,10 @@
     "defaultMessage": "A complete example to explore",
     "description": "Second line on the button “Open the Sample Protocol” of the start screen."
   },
+  "architect.home.cover.continueEditing": {
+    "defaultMessage": "Continue editing",
+    "description": "Small label above the name of a protocol, on the wide card of the start screen that opens the protocol that the researcher edited most recently."
+  },
   "architect.home.cover.createANewProtocol": {
     "defaultMessage": "Create a new protocol",
     "description": "Main button of the start screen. It opens a page on which the researcher chooses to start from scratch or to use a template."

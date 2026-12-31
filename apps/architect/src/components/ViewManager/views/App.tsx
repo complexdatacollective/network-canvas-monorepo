@@ -18,6 +18,7 @@ import ProtocolValidationDialogReporter from '~/components/ProtocolValidationDia
 import Routes from '~/components/Routes';
 import ScrollToTop from '~/components/ScrollToTop';
 import { useAppDispatch } from '~/ducks/hooks';
+import { isProtocolPath } from '~/hooks/useProtocolNavGuard';
 import { useProtocolTabLock } from '~/hooks/useProtocolTabLock';
 import { resetRunOnce } from '~/hooks/useRunOnce';
 import {
@@ -171,7 +172,7 @@ const AppContents = () => {
   // Returning to the start screen ends the current protocol session, so the
   // next /protocol visit gets a fresh entrance animation.
   useEffect(() => {
-    if (location === '/') resetRunOnce();
+    if (!isProtocolPath(location)) resetRunOnce();
   }, [location]);
 
   return (

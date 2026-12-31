@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Redirect, Route, Switch } from 'wouter';
 
+import { START_SCREEN_ROUTE } from '~/components/Home/cover/startPages';
 import Home from '~/components/Home/Home';
 import ProtocolLoadingOverlay from '~/components/Home/ProtocolLoadingOverlay';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
@@ -49,7 +50,7 @@ const Routes = () => {
       <RouteFocus />
       <ProtocolRouteGuard>
         <Switch>
-          <Route path="/" component={Home} />
+          <Route path={START_SCREEN_ROUTE} component={Home} />
           <Route path="/protocol/*?">
             <ProtocolRoutes />
           </Route>

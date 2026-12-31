@@ -202,7 +202,7 @@ test.describe('malformed protocol import', () => {
     await expect(dialog).toHaveCount(0);
 
     expect(await readStoreCounts(architectPage)).toEqual(before);
-    await expect(architectPage).toHaveURL(/\/$/);
+    await expect(architectPage).toHaveURL(/\/open$/);
     await expect(architectPage.getByText('Untouched Study')).toBeVisible();
   });
 

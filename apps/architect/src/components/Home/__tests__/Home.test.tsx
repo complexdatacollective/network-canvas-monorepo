@@ -293,6 +293,61 @@ describe('<Home /> first page', () => {
   });
 });
 
+describe('<Home /> protocol that was edited last', () => {
+  it('opens from a card of its own below the three buttons', async () => {
+    renderHome({
+      protocols: [
+        makeRow('old', { updatedAt: 1_000 }),
+        makeRow('new', { updatedAt: 2_000 }),
+      ],
+    });
+    await page(COVER);
+    const buttons = within(screen.getByRole('main')).getAllByRole('button');
+    expect(buttons).toHaveLength(4);
+    expect(buttons[3]).toHaveTextContent(
+      /^Continue editing.*Study new.*Edited/,
+    );
+    expect(screen.queryByText('Study old')).not.toBeInTheDocument();
+    await press('Continue editing');
+    expect(actions.openLibraryProtocol).toHaveBeenCalledExactlyOnceWith({
+      id: 'new',
+    });
+  });
+
+  it('follows the library, and has no card when nothing is saved', async () => {
+    renderHome();
+    await page(COVER);
+    const card = () => screen.queryByRole('button', { name: /^Continue/ });
+    expect(card()).not.toBeInTheDocument();
+    changeLibrary({ protocols: [makeRow('one')] });
+    expect(card()).toHaveTextContent('Study one');
+    changeLibrary({
+      protocols: [makeRow('one'), makeRow('two', { updatedAt: 9_000 })],
+    });
+    expect(card()).toHaveTextContent('Study two');
+    changeLibrary({});
+    expect(card()).not.toBeInTheDocument();
+  });
+
+  it('can be one of Architect 8, and then asks what to do with it', async () => {
+    actions.planLegacyProtocolOpen.mockResolvedValue({
+      status: 'ready',
+      choice: undefined,
+      result: { status: 'opened' },
+    });
+    renderHome({ legacyProtocols: [legacyRow] });
+    await page(COVER);
+    const card = button('Continue editing');
+    expect(card).toHaveTextContent('Schema 8 Study');
+    expect(card).toHaveTextContent('Schema 8');
+    await userEvent.click(card);
+    await waitFor(() =>
+      expect(showProtocolOpenResultDialogMock).toHaveBeenCalledOnce(),
+    );
+    expect(actions.openLibraryProtocol).not.toHaveBeenCalled();
+  });
+});
+
 describe('<Home /> header', () => {
   it('is the only banner, beside one main region', () => {
     renderHome();
@@ -466,21 +521,79 @@ describe('<Home /> history of the browser', () => {
   const goBack = () => act(() => window.history.back());
   const goForward = () => act(() => window.history.forward());
 
-  it('has an entry for every page, with the same address', async () => {
-    renderHome();
+  const path = () => window.location.pathname;
+
+  it('has an entry with an address of its own for every page', async () => {
+    renderHome({ protocols: [makeRow('one')] });
     await goToTemplates();
-    expect(window.location.pathname).toBe('/');
+    expect(path()).toBe('/new/template');
 
     goBack();
     await page(CREATE);
+    expect(path()).toBe('/new');
     expect(button('Use a template')).toHaveFocus();
     goBack();
     await page(COVER);
+    expect(path()).toBe('/');
     expect(button('Create a new protocol')).toHaveFocus();
     goForward();
     expect(await page(CREATE)).toHaveFocus();
     goForward();
     expect(await page(TEMPLATES)).toHaveFocus();
+    expect(path()).toBe('/new/template');
+
+    act(() => window.history.go(-2));
+    await page(COVER);
+    await press('Open an existing protocol');
+    await page(OPEN);
+    expect(path()).toBe('/open');
+  });
+
+  it.each([
+    ['/', COVER],
+    ['/new', CREATE],
+    ['/new/', CREATE],
+    ['/new/template', TEMPLATES],
+    ['/open', OPEN],
+  ])('opens %s directly', async (address, title) => {
+    window.history.replaceState(null, '', address);
+    renderHome({ protocols: [makeRow('one')] });
+    await page(title);
+  });
+
+  it('stays in Architect when Back is pressed on a page that was opened by its address', async () => {
+    // Another website, as far as this page can tell.
+    window.history.replaceState(null, '', '/elsewhere');
+    window.history.pushState(null, '', '/new/template');
+    const entries = window.history.length;
+    const goBackInBrowser = vi.spyOn(window.history, 'back');
+    renderHome();
+    await page(TEMPLATES);
+    await press('Back');
+    await page(CREATE);
+    expect(path()).toBe('/new');
+    expect(button('Use a template')).toHaveFocus();
+    await press('Back');
+    await page(COVER);
+    expect(path()).toBe('/');
+    expect(goBackInBrowser).not.toHaveBeenCalled();
+    goBackInBrowser.mockRestore();
+    // And leaves no entries behind that lead into the pages again.
+    expect(window.history).toHaveLength(entries);
+  });
+
+  it('closes a dialog when the browser leaves the page that it was opened on', async () => {
+    renderHome();
+    await press('Create a new protocol');
+    await page(CREATE);
+    await press('Start from scratch');
+    await screen.findByRole('dialog', { name: 'Create New Protocol' });
+    goBack();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await page(COVER);
+    await waitFor(() => expect(button('Create a new protocol')).toHaveFocus());
   });
 
   it('gives the focus to the first button when it goes back over two pages at once', async () => {
@@ -517,14 +630,14 @@ describe('<Home /> history of the browser', () => {
     cleanup();
     act(() => window.history.pushState(null, '', '/protocol'));
     goBack();
-    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    await waitFor(() => expect(path()).toBe('/open'));
     renderHome({ protocols: [makeRow('one')] });
     await page(OPEN);
     await press('Back');
     await page(COVER);
   });
 
-  it('leaves the choice of what has the focus to the page when the entry changes before anything is shown', async () => {
+  it('leaves the choice of what has the focus to the page when the address changes before anything is shown', async () => {
     renderHome({ protocols: [makeRow('one')] });
     await press('Open an existing protocol');
     await page(OPEN);

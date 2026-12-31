@@ -65,10 +65,12 @@ const meta = {
   title: 'Screens/Home',
   component: StartScreen,
   parameters: { layout: 'fullscreen' },
-  beforeEach: () => {
-    // The page that the last story ended on is kept in the browser's history.
-    window.history.replaceState(null, '');
-    return saveProtocols(0);
+  beforeEach: async () => {
+    // Every page has an address of its own, and Storybook's own address has to
+    // be there again for the next story.
+    const address = window.location.href;
+    await saveProtocols(0);
+    return () => window.history.replaceState(null, '', address);
   },
 } satisfies Meta<typeof StartScreen>;
 
@@ -116,6 +118,20 @@ export const Cover: Story = {
         expect(canvas.getByRole('button', { name })).toBeVisible(),
       );
     }
+  },
+};
+
+/** The first page with a card for the protocol that was edited last. */
+export const CoverWithRecentProtocol: Story = {
+  beforeEach: async () => {
+    await saveProtocols(2);
+    return () => saveProtocols(0);
+  },
+  play: async (context) => {
+    await Cover.play?.(context);
+    await expect(
+      context.canvas.getByRole('button', { name: /^Continue editing/ }),
+    ).toHaveTextContent('Rural Carers Study');
   },
 };
 

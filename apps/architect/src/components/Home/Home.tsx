@@ -328,6 +328,15 @@ const Home = () => {
     goTo,
     goBack,
   } = useStartPlace(isLoaded);
+  // A dialog belongs to the page that it was opened on, which the browser's
+  // buttons can leave while it is open.
+  const [pageOfDialogs, setPageOfDialogs] = useState(page);
+  if (pageOfDialogs !== page) {
+    setPageOfDialogs(page);
+    setShowNewDialog(false);
+    setPendingTemplate(null);
+    infoDialog.onClose();
+  }
 
   return (
     <>
@@ -415,6 +424,7 @@ const Home = () => {
                 <StartPage key="cover" turn={turn}>
                   <Cover
                     cameBackFrom={cameBackFrom}
+                    recent={rows[0]}
                     onCreate={() => goTo('create')}
                     // With nothing in the library the only protocol to open is a file.
                     onOpenExisting={() =>

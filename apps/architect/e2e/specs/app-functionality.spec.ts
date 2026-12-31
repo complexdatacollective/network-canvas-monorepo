@@ -364,7 +364,7 @@ test('does not leave a cleared protocol in browser history', async ({
 
   // The entry before is the list that the protocol was opened from.
   await architectPage.goBack();
-  await expect(architectPage).toHaveURL(/\/$/);
+  await expect(architectPage).toHaveURL(/\/open$/);
   await expect(new StartScreen(architectPage).protocols).toBeVisible();
   await expect(
     architectPage.getByText('Browser History Seed', { exact: true }),

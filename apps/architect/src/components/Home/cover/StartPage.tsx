@@ -7,9 +7,6 @@ import { useStartScreenMotion } from '../useStartScreenMotion';
 /** One width for the header and what is below it, never the window's. */
 export const MEASURE = 'mx-auto w-full max-w-[min(90vw,100rem)]';
 
-/** The pages of the start screen. */
-export type Page = 'cover' | 'create' | 'templates' | 'open';
-
 type StartPageProps = {
   /** How this page arrives. `AnimatePresence` says how the last one leaves. */
   turn: Turn;

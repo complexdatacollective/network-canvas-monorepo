@@ -27,11 +27,23 @@ export const isShown = (element: Element) =>
   typeof element.checkVisibility !== 'function' ||
   element.checkVisibility({ visibilityProperty: true });
 
-/** The landing point of the current route, for a caller that moves focus itself. */
-export const findRouteFocusTarget = (ownerDocument: Document = document) =>
-  [
+/**
+ * The landing point of the current route, for a caller that moves focus itself.
+ *
+ * The page that was left can still be shown, and is `inert` while it is
+ * animated out. Everything behind an open modal is `inert` too, and then the
+ * first landing point that is shown is the one.
+ */
+export const findRouteFocusTarget = (ownerDocument: Document = document) => {
+  const shown = [
     ...ownerDocument.querySelectorAll<HTMLElement>(ROUTE_FOCUS_TARGET_SELECTOR),
-  ].find(isShown) ?? null;
+  ].filter(isShown);
+  return (
+    shown.find((target) => target.closest('[inert]') === null) ??
+    shown[0] ??
+    null
+  );
+};
 
 /**
  * Whether the route change left the document with nothing focused. Activating a

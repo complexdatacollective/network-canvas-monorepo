@@ -254,8 +254,14 @@ test('the buttons of the browser turn the pages, and lead back to the one that a
   await expect(choice(page, 'Create a new protocol')).toBeFocused();
   await page.goForward();
   await expect(title(page, 'How do you want to start?')).toBeFocused();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/new$/);
+  await page.goForward();
+  await expect(title(page, 'Choose a template')).toBeFocused();
+  await expect(page).toHaveURL(/\/new\/template$/);
   await back(page).click();
+  await back(page).click();
+  await expect(choice(page, 'Create a new protocol')).toBeFocused();
+  await expect(page).toHaveURL(/:\d+\/$/);
 
   await choice(page, 'Open an existing protocol').click();
   await page.getByRole('gridcell', { name: /Study/ }).click();
@@ -267,6 +273,47 @@ test('the buttons of the browser turn the pages, and lead back to the one that a
   await expect(title(page, 'Design your network interview')).toBeVisible();
   await page.goBack();
   await expect(title(page, 'Open a protocol')).toBeVisible();
+  await expect(page).toHaveURL(/\/open$/);
+});
+
+test('every page can be opened by its address, and leads back to the first page', async ({
+  architectPage: page,
+}) => {
+  await page.goto('/new/template');
+  await expect(title(page, 'Choose a template')).toBeVisible();
+  await page.reload();
+  await expect(title(page, 'Choose a template')).toBeVisible();
+  await back(page).click();
+  await expect(title(page, 'How do you want to start?')).toBeVisible();
+  await expect(page).toHaveURL(/\/new$/);
+  await back(page).click();
+  await expect(title(page, 'Design your network interview')).toBeVisible();
+  await page.goto('/open');
+  await expect(title(page, 'Open a protocol')).toBeVisible();
+});
+
+test('the protocol that was edited last opens from the first page', async ({
+  architectPage: page,
+  seed,
+}) => {
+  await seed(emptyProtocol(), { name: 'Rural Carers Study' });
+  await page.goto('/');
+  const recent = choice(page, 'Continue editing');
+  await expect(recent).toContainText('Rural Carers Study');
+  // As wide as the three choices above it.
+  const [first, last, card] = await Promise.all([
+    boxOf(choice(page, 'Create a new protocol')),
+    boxOf(choice(page, 'Open the Sample Protocol')),
+    boxOf(recent),
+  ]);
+  expect(card.y).toBeGreaterThan(first.y + first.height);
+  expect(card.x).toBeCloseTo(first.x, 0);
+  expect(card.x + card.width).toBeCloseTo(last.x + last.width, 0);
+  await recent.click();
+  await expect(page).toHaveURL(/\/protocol$/);
+  await expect(
+    page.getByRole('textbox', { name: 'Protocol name' }),
+  ).toHaveValue('Rural Carers Study');
 });
 
 test('the second half of a double click does nothing on the page that the first half opened', async ({
@@ -464,110 +511,119 @@ for (const locale of ['en', 'ar']) {
       [1440, 900],
       [820, 1180],
     ] as const) {
-      test(`fits a window of ${width} by ${height}, with the drawing beside or below the words`, async ({
-        architectPage: page,
-      }) => {
-        await page.setViewportSize({ width, height });
-        await page.goto('/');
-        await expect(page.locator('html')).toHaveAttribute('lang', locale);
-        const {
-          header,
-          current,
-          title: headline,
-          choices,
-        } = new StartScreen(page);
-        await expect(choices).toHaveCount(3);
-        await page.evaluate(() => document.fonts.ready);
+      for (const saved of ['with', 'without'] as const)
+        test(`fits a window of ${width} by ${height} ${saved} a saved protocol, with the drawing beside or below the words`, async ({
+          architectPage: page,
+          seed,
+        }) => {
+          if (saved === 'with') {
+            await seed(emptyProtocol(), { name: 'Rural Carers Study' });
+          }
+          await page.setViewportSize({ width, height });
+          await page.goto('/');
+          await expect(page.locator('html')).toHaveAttribute('lang', locale);
+          const {
+            header,
+            current,
+            title: headline,
+            choices,
+          } = new StartScreen(page);
+          await expect(choices).toHaveCount(saved === 'with' ? 4 : 3);
+          await page.evaluate(() => document.fonts.ready);
 
-        // Everything is in the window, clear of the header above it and of the
-        // toolbar below it.
-        const bar = await boxOf(header);
-        const toolbar = await boxOf(page.getByRole('toolbar'));
-        const words = [
-          headline,
-          ...(await choices.all()),
-          current.getByRole('paragraph'),
-        ];
-        for (const part of words) {
-          await expect(part).toBeInViewport({ ratio: 1 });
-          const box = await boxOf(part);
-          expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-          expect(box.y + box.height).toBeLessThanOrEqual(toolbar.y);
-        }
-
-        // Letters of an Arabic line reach further above and below it.
-        if (locale === 'ar') {
-          for (const part of [
+          // Everything is in the window, clear of the header above it and of the
+          // toolbar below it.
+          const bar = await boxOf(header);
+          const toolbar = await boxOf(page.getByRole('toolbar'));
+          const words = [
             headline,
-            choices.first().locator('span').nth(1),
-          ]) {
-            const spacing = await part.evaluate((element) => {
-              const { lineHeight, fontSize } = getComputedStyle(element);
-              return (
-                Number.parseFloat(lineHeight) / Number.parseFloat(fontSize)
+            ...(await choices.all()),
+            // The hint gives way to the card of the saved protocol.
+            ...(saved === 'without' ? [current.getByRole('paragraph')] : []),
+          ];
+          for (const part of words) {
+            await expect(part).toBeInViewport({ ratio: 1 });
+            const box = await boxOf(part);
+            expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+            expect(box.y + box.height).toBeLessThanOrEqual(toolbar.y);
+          }
+
+          // Letters of an Arabic line reach further above and below it.
+          if (locale === 'ar') {
+            for (const part of [
+              headline,
+              choices.first().locator('span').nth(1),
+            ]) {
+              const spacing = await part.evaluate((element) => {
+                const { lineHeight, fontSize } = getComputedStyle(element);
+                return (
+                  Number.parseFloat(lineHeight) / Number.parseFloat(fontSize)
+                );
+              });
+              expect(spacing).toBeGreaterThan(1.3);
+            }
+          }
+
+          // Nothing scrolls: neither the window nor anything in it.
+          expect(
+            await page.evaluate(() =>
+              Array.from(document.querySelectorAll('html, main, main *'))
+                .filter((element) => {
+                  const { overflowX, overflowY } = getComputedStyle(element);
+                  const root = element === document.documentElement;
+                  const scrolls = (overflow: string) =>
+                    root || overflow === 'auto' || overflow === 'scroll';
+                  return (
+                    (scrolls(overflowY) &&
+                      element.scrollHeight > element.clientHeight) ||
+                    (scrolls(overflowX) &&
+                      element.scrollWidth > element.clientWidth)
+                  );
+                })
+                .map(({ outerHTML }) => outerHTML.slice(0, 200)),
+            ),
+          ).toEqual([]);
+
+          // The compasses stay clear of the words, also when the cursor moves
+          // them. They are the last two of the eight levels of the drawing, each
+          // of which is drawn twice: as its shadows and as its pieces.
+          const compasses = await current
+            .locator('svg[viewBox="0 0 600 510"]')
+            .evaluateAll((drawings) => {
+              if (drawings.length !== 16) {
+                throw new Error(`The drawing has ${drawings.length} parts`);
+              }
+              return drawings.slice(-4).flatMap((drawing) =>
+                Array.from(
+                  drawing.querySelectorAll('path, circle'),
+                  (piece) => {
+                    const box = piece.getBoundingClientRect();
+                    return {
+                      x: box.x,
+                      y: box.y,
+                      width: box.width,
+                      height: box.height,
+                    };
+                  },
+                ),
               );
             });
-            expect(spacing).toBeGreaterThan(1.3);
-          }
-        }
-
-        // Nothing scrolls: neither the window nor anything in it.
-        expect(
-          await page.evaluate(() =>
-            Array.from(document.querySelectorAll('html, main, main *'))
-              .filter((element) => {
-                const { overflowX, overflowY } = getComputedStyle(element);
-                const root = element === document.documentElement;
-                const scrolls = (overflow: string) =>
-                  root || overflow === 'auto' || overflow === 'scroll';
-                return (
-                  (scrolls(overflowY) &&
-                    element.scrollHeight > element.clientHeight) ||
-                  (scrolls(overflowX) &&
-                    element.scrollWidth > element.clientWidth)
-                );
-              })
-              .map(({ outerHTML }) => outerHTML.slice(0, 200)),
-          ),
-        ).toEqual([]);
-
-        // The compasses stay clear of the words, also when the cursor moves
-        // them. They are the last two of the eight levels of the drawing, each
-        // of which is drawn twice: as its shadows and as its pieces.
-        const compasses = await current
-          .locator('svg[viewBox="0 0 600 510"]')
-          .evaluateAll((drawings) => {
-            if (drawings.length !== 16) {
-              throw new Error(`The drawing has ${drawings.length} parts`);
-            }
-            return drawings.slice(-4).flatMap((drawing) =>
-              Array.from(drawing.querySelectorAll('path, circle'), (piece) => {
-                const box = piece.getBoundingClientRect();
-                return {
-                  x: box.x,
-                  y: box.y,
-                  width: box.width,
-                  height: box.height,
-                };
-              }),
-            );
-          });
-        expect(compasses.length).toBeGreaterThan(0);
-        for (const part of words) {
-          const box = await boxOf(part);
-          const nearest = Math.min(
-            ...compasses.map((piece) =>
-              Math.max(
-                piece.x - box.x - box.width,
-                box.x - piece.x - piece.width,
-                piece.y - box.y - box.height,
-                box.y - piece.y - piece.height,
+          expect(compasses.length).toBeGreaterThan(0);
+          for (const part of words) {
+            const box = await boxOf(part);
+            const nearest = Math.min(
+              ...compasses.map((piece) =>
+                Math.max(
+                  piece.x - box.x - box.width,
+                  box.x - piece.x - piece.width,
+                  piece.y - box.y - box.height,
+                  box.y - piece.y - piece.height,
+                ),
               ),
-            ),
-          );
-          expect(nearest, part.toString()).toBeGreaterThan(MOST_SLIDE);
-        }
-      });
+            );
+            expect(nearest, part.toString()).toBeGreaterThan(MOST_SLIDE);
+          }
+        });
     }
   });
 }
@@ -1412,7 +1468,7 @@ test('a template asks for a name before it starts a protocol', async ({
   await card.getByRole('button', { name: 'Use this template' }).click();
   const dialog = page.getByRole('dialog', { name: 'Name your protocol' });
   await expect(dialog.getByRole('textbox')).toHaveValue(NAME);
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/new\/template$/);
   await dialog.getByRole('textbox').fill('My care study');
   await dialog.getByRole('button', { name: 'Create Protocol' }).click();
   await expect(page).toHaveURL(/\/protocol$/);
@@ -1464,5 +1520,5 @@ test('the button of a row that is partly out of view opens its menu, not the pro
   if (!box) throw new Error('The button is not shown');
   await button.click({ position: { x: box.width / 2, y: box.height - 4 } });
   await expect(page.getByRole('menu')).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/open$/);
 });

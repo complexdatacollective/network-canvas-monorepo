@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { navigate, useHistoryState } from 'wouter/use-browser-location';
+import { navigate, usePathname } from 'wouter/use-browser-location';
 
 import type { Turn } from '../startTurn';
-import type { Page } from './StartPage';
+import { type Page, PAGE_PATHS, pageAt } from './startPages';
 
 /** The page that each page is laid on, which is where its Back button leads. */
 const BELOW: Record<Page, Page | null> = {
@@ -12,17 +12,14 @@ const BELOW: Record<Page, Page | null> = {
   open: 'cover',
 };
 
-const PAGE_KEY = 'architectStartPage';
+const OPENED_FROM_KEY = 'architectOpenedFrom';
 
-/** The page that an entry of the browser's history is for. */
-const pageOf = (state: unknown): Page => {
-  const page =
-    typeof state === 'object' && state !== null && PAGE_KEY in state
-      ? state[PAGE_KEY]
-      : null;
-  return page === 'create' || page === 'templates' || page === 'open'
-    ? page
-    : 'cover';
+/** The page whose button opened the current entry of the browser's history. */
+const readOpenedFrom = (): unknown => {
+  const state: unknown = window.history.state;
+  return typeof state === 'object' && state !== null && OPENED_FROM_KEY in state
+    ? state[OPENED_FROM_KEY]
+    : null;
 };
 
 type Place = {
@@ -42,23 +39,28 @@ const move = (from: Page, to: Page): Place => {
 };
 
 /**
- * The page of the start screen that is shown. Each one is an entry of the
- * browser's history with the same address, so that the browser's Back button
- * does what the one on the page does, and a page that is loaded again is still
- * there. Leaving a protocol leads to the first page.
+ * The page of the start screen that is shown, which is the one at the current
+ * address. The browser's Back button does what the one on the page does.
+ * Leaving a protocol leads to the first page.
  *
- * `isShown` says whether a page is drawn yet. Before that, a change of the entry
- * is not a turn from one page to another.
+ * `isShown` says whether a page is drawn yet. Before that, a change of the
+ * address is not a turn from one page to another.
  */
 export const useStartPlace = (isShown: boolean) => {
-  const page = pageOf(useHistoryState());
-  const [place, setPlace] = useState(() => placeAt(page));
+  const pathname = usePathname();
+  const [place, setPlace] = useState(() =>
+    placeAt(pageAt(pathname) ?? 'cover'),
+  );
+  // At any other address the start screen is about to go, and stays as it is.
+  const page = pageAt(pathname) ?? place.page;
   if (place.page !== page) {
     setPlace(isShown ? move(place.page, page) : placeAt(page));
   }
 
   const goTo = useCallback((next: Page) => {
-    navigate(window.location.href, { state: { [PAGE_KEY]: next } });
+    navigate(PAGE_PATHS[next], {
+      state: { [OPENED_FROM_KEY]: pageAt(window.location.pathname) },
+    });
   }, []);
 
   // The browser goes back a moment after it is asked to, and must not be asked
@@ -69,10 +71,17 @@ export const useStartPlace = (isShown: boolean) => {
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the browser has gone back when the page changes, so `page` is a trigger whose value is not needed
   }, [page]);
   const goBack = useCallback(() => {
-    if (isGoingBack.current) return;
-    isGoingBack.current = true;
-    window.history.back();
-  }, []);
+    const below = BELOW[page];
+    if (below === null || isGoingBack.current) return;
+    if (readOpenedFrom() === below) {
+      isGoingBack.current = true;
+      window.history.back();
+    } else {
+      // The page was opened by its address, so the entry before it can be
+      // another website.
+      navigate(PAGE_PATHS[below], { replace: true });
+    }
+  }, [page]);
 
   return { place, goTo, goBack };
 };

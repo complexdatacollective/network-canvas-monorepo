@@ -22,7 +22,7 @@ const mockLocation = vi.fn();
 const mockNavigate = vi.fn();
 
 type RouteProps = {
-  path: string;
+  path: string | RegExp;
   component?: React.ComponentType<Record<string, unknown>>;
   children?: ReactNode;
 } & Record<string, unknown>;
@@ -33,6 +33,7 @@ vi.mock('wouter', () => ({
     const currentPath = mockLocation();
     // Simple path matching for testing
     if (
+      (path instanceof RegExp && path.test(currentPath)) ||
       path === currentPath ||
       (path === '/protocol' && currentPath.startsWith('/protocol/')) ||
       // Routes' own match for the lazily loaded editor routes.

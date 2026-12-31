@@ -9,11 +9,14 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { routeFocusTargetProps } from '~/components/RouteFocus';
 import { cx } from '~/utils/cva';
 
+import type { ProtocolRowItem } from '../library/useProtocolRows';
 import { useCardParallax } from '../templates/useCardParallax';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import ChoiceTile from './ChoiceTile';
 import Compasses from './Compasses';
-import { MEASURE, type Page } from './StartPage';
+import RecentTile from './RecentTile';
+import { MEASURE } from './StartPage';
+import type { Page } from './startPages';
 
 const messages = defineMessages({
   designYourNetworkInterview: {
@@ -70,6 +73,8 @@ const messages = defineMessages({
 type CoverProps = {
   /** The page that the researcher has just come back from. */
   cameBackFrom: Page | null;
+  /** The protocol that was edited last, if any is saved. */
+  recent: ProtocolRowItem | undefined;
   onCreate: () => void;
   onOpenExisting: () => void;
   onOpenSample: () => void;
@@ -78,6 +83,7 @@ type CoverProps = {
 /** The first page of the start screen: a picture, and the ways into a protocol. */
 const Cover = ({
   cameBackFrom,
+  recent,
   onCreate,
   onOpenExisting,
   onOpenSample,
@@ -140,7 +146,7 @@ const Cover = ({
         <div className={MEASURE}>
           <div
             className={cx(
-              'flex w-[min(47cqw,54rem)] flex-col gap-[clamp(1.25rem,3.8cqh,2.75rem)]',
+              'flex w-[min(47cqw,54rem)] flex-col gap-[clamp(0.75rem,2.9cqh,2.75rem)]',
               'stacked-cover:w-auto',
             )}
           >
@@ -182,8 +188,13 @@ const Cover = ({
                 description={intl.formatMessage(messages.aCompleteExample)}
                 onClick={onOpenSample}
               />
+              {recent && <RecentTile protocol={recent} />}
             </motion.div>
-            <motion.div variants={slide()}>
+            <motion.div
+              variants={slide()}
+              // With another row above it, a low window has no room for it.
+              className={cx(recent && '[@container_(height<42rem)]:hidden')}
+            >
               <Paragraph intent="smallText" emphasis="muted" margin="none">
                 {intl.formatMessage(messages.youCanAlsoDropAFile)}
               </Paragraph>

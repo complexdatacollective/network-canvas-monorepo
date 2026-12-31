@@ -557,6 +557,25 @@ it('takes focus from a control that is inert while it leaves the page', () => {
   expect(heading).toHaveFocus();
 });
 
+it('lands on, and announces, the page that arrives while the last one is still leaving', () => {
+  const announced = announcementRecorder();
+  const pages = (location: string, isLeaving: boolean) => (
+    <>
+      <RouteFocus location={location} />
+      <div inert={isLeaving}>
+        <h1 {...routeFocusTargetProps}>Stages</h1>
+        <button type="button">Next</button>
+      </div>
+      {isLeaving && <h1 {...routeFocusTargetProps}>{ROUTE_TITLE}</h1>}
+    </>
+  );
+  const { rerender } = render(pages(START_PATH, false));
+  screen.getByRole('button', { name: 'Next' }).focus();
+  rerender(pages(NEXT_PATH, true));
+  expect(screen.getByRole('heading', { name: ROUTE_TITLE })).toHaveFocus();
+  expect(announced()).toEqual([ROUTE_TITLE]);
+});
+
 /**
  * A router can keep the page that was left in the document, hidden, so that
  * going back to it is immediate (Next's cache components do). Each such page

@@ -7,7 +7,7 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { useStartScreenMotion } from '../useStartScreenMotion';
 import BlankSheet from './BlankSheet';
 import Choice from './Choice';
-import type { Page } from './StartPage';
+import type { Page } from './startPages';
 import Step from './Step';
 import TemplateFan from './TemplateFan';
 

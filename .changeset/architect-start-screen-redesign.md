@@ -18,8 +18,12 @@ Architect has a new start screen.
   the same page. If you have no saved protocols, **Open an existing protocol**
   opens the file picker immediately. You can still drop a `.netcanvas` file
   anywhere on the page.
-- Each step has a page of its own. The arrow beside the title returns to the
-  previous page, and so does the Back button of your browser.
+- If you have saved protocols, the first page also has a card that opens the
+  protocol that you edited most recently.
+- Each step has a page of its own, with its own address, such as `/new/template`
+  for the templates. The arrow beside the title returns to the previous page,
+  and you can also move between the pages with the Back and Forward buttons of
+  your browser.
 - All the pages of Architect, including those of an open protocol, now have a
   background of graph paper.
 - The explanation of where your protocols are stored, and the button that clears

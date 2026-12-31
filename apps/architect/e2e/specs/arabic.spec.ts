@@ -49,7 +49,8 @@ const openStartScreen = async (page: Page) => {
   await page.goto('/');
   await expect(page.locator('#boot-loader')).toBeHidden();
   const start = new StartScreen(page);
-  await expect(start.choices).toHaveCount(3);
+  // The card for the seeded protocol is the last of them.
+  await expect(start.choices).toHaveCount(4);
   return start;
 };
 
