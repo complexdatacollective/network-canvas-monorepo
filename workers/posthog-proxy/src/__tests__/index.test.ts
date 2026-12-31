@@ -44,13 +44,13 @@ describe('the network address of the person', () => {
     'https://www.networkcanvas.com',
     'https://documentation.networkcanvas.com',
     'https://protocolgallery.networkcanvas.com',
+    'https://architect.networkcanvas.com',
   ])('is passed on for a visit to %s', async (origin) => {
     const headers = await headersSentToPostHog(origin);
     expect(headers.get('x-forwarded-for')).toBe(ADDRESS);
   });
 
   it.each([
-    ['Architect', 'https://architect.networkcanvas.com'],
     ['Interviewer', 'https://interviewer.networkcanvas.com'],
     ['Interviewer on a tablet', 'capacitor://localhost'],
     ['a Fresco deployment', 'https://fresco.example.edu'],

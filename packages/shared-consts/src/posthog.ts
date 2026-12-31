@@ -32,6 +32,15 @@ export const POSTHOG_API_KEY =
 export const POSTHOG_HOST = 'https://ph-relay.networkcanvas.com';
 
 /**
+ * Properties that posthog-js adds to every event and that show roughly where
+ * the person is. Every client that runs where people take part in interviews
+ * passes this as `property_denylist`, because a participant's location must
+ * not be recorded. The relay removes the participant's network address, but it
+ * cannot remove these.
+ */
+export const POSTHOG_LOCATION_PROPERTIES = ['$timezone', '$timezone_offset'];
+
+/**
  * Super-property keys identifying the product an event came from. snake_case
  * per PostHog convention; the `$`-prefixed names are PostHog's own reserved
  * properties, which populate its built-in app/version reporting.

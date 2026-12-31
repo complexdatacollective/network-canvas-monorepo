@@ -3,6 +3,7 @@ import type { CaptureResult, PostHog } from 'posthog-js';
 import {
   POSTHOG_API_KEY,
   POSTHOG_APP_PROPERTIES,
+  POSTHOG_LOCATION_PROPERTIES,
   POSTHOG_PROXY_HOST,
 } from '~/fresco.config';
 import { redactProperties } from '~/lib/analyticsRedaction';
@@ -111,6 +112,7 @@ async function getClient(): Promise<PostHog> {
       capture_exceptions: true,
       tracing_headers: [window.location.hostname],
       before_send: redactEvent,
+      property_denylist: POSTHOG_LOCATION_PROPERTIES,
       // Session replay is off everywhere, not only on participant pages.
       // Replay records the page's own URL and DOM content inside its
       // payload, out of reach of `before_send`, and outside the participant

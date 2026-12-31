@@ -46,6 +46,8 @@ describe('getAnalyticsClient', () => {
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,
+        // A participant's time zone shows roughly where they are.
+        property_denylist: ['$timezone', '$timezone_offset'],
         capture_exceptions: true,
         disable_external_dependency_loading: true,
         opt_out_capturing_by_default: true,

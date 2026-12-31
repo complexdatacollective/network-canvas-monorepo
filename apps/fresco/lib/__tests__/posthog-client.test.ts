@@ -56,6 +56,7 @@ vi.mock('posthog-js', () => ({
 vi.mock('~/fresco.config', () => ({
   POSTHOG_API_KEY: 'phc_test',
   POSTHOG_PROXY_HOST: 'https://relay.example.com',
+  POSTHOG_LOCATION_PROPERTIES: ['$timezone', '$timezone_offset'],
   POSTHOG_APP_PROPERTIES: {
     app: 'Fresco',
     $app_name: 'Fresco',
@@ -94,6 +95,8 @@ describe('Fresco PostHog client', () => {
       'phc_test',
       expect.objectContaining({
         api_host: 'https://relay.example.com',
+        // A participant's time zone shows roughly where they are.
+        property_denylist: ['$timezone', '$timezone_offset'],
         // Propagates the browser session to same-origin server requests.
         tracing_headers: [window.location.hostname],
       }),
