@@ -8,47 +8,32 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UnresolvedAssetsError } from '@codaco/protocol-builder-core/download/bundleProtocol';
 import { renderQueuedMessage } from '~/test/renderQueuedMessage';
 import SavedProtocols from '~/test/SavedProtocols';
 import type { LegacyProtocolChoice, StoredProtocolRow } from '~/utils/assetDB';
 import { whenCriticalOperationsSettle } from '~/utils/criticalOperation';
-import type { LegacyStoredProtocolRow } from '~/utils/legacyProtocolLibrary';
+import {
+  downloadLegacyProtocolAsNetcanvas,
+  downloadProtocolAsNetcanvas,
+} from '~/utils/downloadNetcanvas';
+import {
+  countLegacyAssets,
+  type LegacyStoredProtocolRow,
+} from '~/utils/legacyProtocolLibrary';
 
-const downloadProtocolAsNetcanvasMock = vi.fn();
-const downloadLegacyProtocolAsNetcanvasMock = vi.fn();
+vi.mock('~/utils/downloadNetcanvas', { spy: true });
+const downloadProtocolAsNetcanvasMock = vi.mocked(downloadProtocolAsNetcanvas);
+const downloadLegacyProtocolAsNetcanvasMock = vi.mocked(
+  downloadLegacyProtocolAsNetcanvas,
+);
 
-vi.mock('~/utils/downloadNetcanvas', () => ({
-  downloadProtocolAsNetcanvas: (...args: unknown[]) =>
-    downloadProtocolAsNetcanvasMock(...args),
-  downloadLegacyProtocolAsNetcanvas: (...args: unknown[]) =>
-    downloadLegacyProtocolAsNetcanvasMock(...args),
-}));
-
-const bundledLegacyArchitect = vi.hoisted(() => ({
-  current: null as { version: string; path: '/v8/' } | null,
-}));
-
-vi.mock('~/utils/legacyArchitect', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/utils/legacyArchitect')>()),
-  getBundledLegacyArchitect: () => bundledLegacyArchitect.current,
-}));
-
-const countLegacyAssetsMock = vi.hoisted(() => vi.fn());
-
-vi.mock('~/utils/legacyProtocolLibrary', () => ({
-  countLegacyAssets: countLegacyAssetsMock,
-}));
+vi.mock('~/utils/legacyProtocolLibrary', { spy: true });
+const countLegacyAssetsMock = vi.mocked(countLegacyAssets);
 
 const openDialogMock = globalThis.__architectDialogMocks.openDialog;
-
-vi.mock('~/ducks/modules/userActions/userActions', () => ({
-  deleteLibraryProtocol: vi.fn(() => ({
-    type: 'webUserActions/deleteLibraryProtocol',
-  })),
-}));
 
 const useProtocolLibraryMock = vi.fn();
 
@@ -61,10 +46,6 @@ vi.mock('~/hooks/useProtocolLibrary', () => ({
     legacyChoices: [],
     ...(useProtocolLibraryMock() as object),
   }),
-}));
-
-vi.mock('~/utils/reportError', () => ({
-  reportError: vi.fn(),
 }));
 
 const makeProtocolRow = (overrides: Partial<StoredProtocolRow> = {}) =>
@@ -173,9 +154,8 @@ describe('<ProtocolsPanel /> download', () => {
     await waitFor(() => {
       expect(downloadProtocolAsNetcanvasMock).toHaveBeenCalled();
     });
-    // Let the resolved-download continuation (the warn-or-not decision) run so
-    // the negative assertion below isn't vacuous.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The export ends after it has been decided whether there is a warning.
+    await whenCriticalOperationsSettle();
 
     const warningCall = openDialogMock.mock.calls.find(
       ([config]) =>
@@ -296,9 +276,9 @@ describe('<ProtocolsPanel /> row action focus', () => {
     // A disabled control cannot hold focus. Disabling the trigger while the
     // download runs drops focus to <body> at exactly the moment the menu hands
     // it back, and locks the researcher out of Delete and See more info too.
-    let settleDownload: (value: unknown[]) => void = () => undefined;
+    let settleDownload: () => void = () => undefined;
     downloadProtocolAsNetcanvasMock.mockReturnValueOnce(
-      new Promise((resolve) => {
+      new Promise<void>((resolve) => {
         settleDownload = resolve;
       }),
     );
@@ -312,15 +292,12 @@ describe('<ProtocolsPanel /> row action focus', () => {
     trigger.focus();
     expect(document.activeElement).toBe(trigger);
 
-    settleDownload([]);
+    settleDownload();
   });
 });
 
-// #1397 filed long names as dominating the page generally. On this surface it
-// did NOT reproduce: the row name was already clamped to two lines with the
-// full value on `title`. The clamp is measured in e2e/specs/responsive.spec.ts;
-// this pins the full value and `dir="auto"`, which the row was missing, so an
-// RTL name's clamp truncates from its own end.
+// The name is cut off after two lines, which e2e/specs/responsive.spec.ts
+// measures. With `dir="auto"` a right-to-left name is cut off at its own end.
 describe('<ProtocolsPanel /> protocol row name', () => {
   const longRtlName = 'مشروع بحث الشبكات الاجتماعية الحضرية والريفية'.repeat(8);
 
@@ -627,12 +604,12 @@ describe('<ProtocolsPanel /> Architect 8 protocols', () => {
   };
 
   beforeEach(() => {
-    bundledLegacyArchitect.current = null;
     openDialogMock.mockClear();
     downloadLegacyProtocolAsNetcanvasMock.mockReset();
     countLegacyAssetsMock.mockReset();
     for (const callback of Object.values(callbacks)) callback.mockReset();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('lists them with their schema version and number of stages', () => {
     withLibrary({
@@ -692,7 +669,7 @@ describe('<ProtocolsPanel /> Architect 8 protocols', () => {
   });
 
   it('offers to open it in Architect 8 when Architect 8 is bundled', async () => {
-    bundledLegacyArchitect.current = { version: '8.5.0', path: '/v8/' };
+    vi.stubGlobal('__ARCHITECT_V8__', { version: '8.5.0', path: '/v8/' });
     withLibrary();
     renderPanel();
 
@@ -758,11 +735,13 @@ describe('<ProtocolsPanel /> Architect 8 protocols', () => {
     // load, which waits on `whenCriticalOperationsSettle`; were the download
     // not counted there, the page would go and take the download with it.
     let finishZip: () => void = () => undefined;
-    downloadLegacyProtocolAsNetcanvasMock.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
+    const order: string[] = [];
+    downloadLegacyProtocolAsNetcanvasMock.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => {
         finishZip = resolve;
-      }),
-    );
+      });
+      order.push('download saved');
+    });
     withLibrary();
     renderPanel();
 
@@ -771,18 +750,14 @@ describe('<ProtocolsPanel /> Architect 8 protocols', () => {
       expect(downloadLegacyProtocolAsNetcanvasMock).toHaveBeenCalled(),
     );
 
-    let left = false;
     const leave = async () => {
       await whenCriticalOperationsSettle();
-      left = true;
+      order.push('page left');
     };
     const leaving = leave();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(left).toBe(false);
-
     finishZip();
     await leaving;
-    expect(left).toBe(true);
+    expect(order).toEqual(['download saved', 'page left']);
   });
 
   it('names the resources it could not read when its download is refused', async () => {

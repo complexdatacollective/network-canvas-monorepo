@@ -22,7 +22,7 @@ const createDevice = (dark: boolean) => {
   };
 };
 
-const useDevice = (dark: boolean) => {
+const stubDevice = (dark: boolean) => {
   const device = createDevice(dark);
   vi.stubGlobal('matchMedia', device.matchMedia);
   return device;
@@ -100,7 +100,7 @@ describe('the script that runs before the page is drawn', () => {
   it.each(cases)(
     'chooses what the app chooses: saved $saved, dark device $deviceIsDark',
     async ({ saved, deviceIsDark }) => {
-      useDevice(deviceIsDark);
+      stubDevice(deviceIsDark);
       if (saved !== null) localStorage.setItem(COLOR_THEME_KEY, saved);
 
       const expected =
@@ -120,7 +120,7 @@ describe('the script that runs before the page is drawn', () => {
   it.each([true, false])(
     'follows the device where storage is blocked: dark device %s',
     async (deviceIsDark) => {
-      useDevice(deviceIsDark);
+      stubDevice(deviceIsDark);
       localStorage.setItem(COLOR_THEME_KEY, deviceIsDark ? 'light' : 'dark');
       blockStorage();
 
@@ -137,7 +137,7 @@ describe('the script that runs before the page is drawn', () => {
 
 describe('the choice of a theme', () => {
   it('is applied, saved and reported', async () => {
-    useDevice(false);
+    stubDevice(false);
     const { getColorTheme, setColorTheme, subscribeToColorTheme } =
       await loadModule();
     const listener = vi.fn();
@@ -157,7 +157,7 @@ describe('the choice of a theme', () => {
   });
 
   it('leaves nothing in storage when it is the device', async () => {
-    useDevice(true);
+    stubDevice(true);
     localStorage.setItem(COLOR_THEME_KEY, 'light');
     const { getColorTheme, setColorTheme } = await loadModule();
     expect(getColorTheme()).toBe('light');
@@ -168,7 +168,7 @@ describe('the choice of a theme', () => {
   });
 
   it('applies to the open page where storage is blocked', async () => {
-    useDevice(false);
+    stubDevice(false);
     blockStorage();
     const { getColorTheme, setColorTheme } = await loadModule();
     setColorTheme('dark');
@@ -179,7 +179,7 @@ describe('the choice of a theme', () => {
 
 describe('while Architect is open', () => {
   it('follows the device until one of the two is chosen', async () => {
-    const device = useDevice(false);
+    const device = stubDevice(false);
     const { setColorTheme, startColorTheme } = await loadModule();
     startColorTheme();
     expect(shownTheme()).toBe('light');
@@ -198,7 +198,7 @@ describe('while Architect is open', () => {
   });
 
   it('follows a choice that is made in another tab', async () => {
-    useDevice(false);
+    stubDevice(false);
     const { getColorTheme, startColorTheme, subscribeToColorTheme } =
       await loadModule();
     startColorTheme();
@@ -222,7 +222,7 @@ describe('while Architect is open', () => {
   });
 
   it('is not changed by what else another tab saves', async () => {
-    useDevice(false);
+    stubDevice(false);
     const { startColorTheme, subscribeToColorTheme } = await loadModule();
     startColorTheme();
     const listener = vi.fn();

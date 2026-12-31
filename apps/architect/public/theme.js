@@ -1,8 +1,7 @@
-// Chooses the light or the dark colors before the page is first drawn, so that
-// nobody sees a flash of the other ones. This is a file of its own because the
-// Content-Security-Policy allows no scripts inside index.html, and the app
-// itself starts too late. `src/theme/colorTheme.ts` makes the same choice
-// again and keeps it up to date; its test compares the two.
+// Chooses the light or the dark colors before the page is first drawn, for which
+// the app starts too late. It is a file, because the Content-Security-Policy
+// allows no scripts inside index.html. `src/theme/colorTheme.ts` makes the same
+// choice again, and its test compares the two.
 (() => {
   let saved = null;
   try {

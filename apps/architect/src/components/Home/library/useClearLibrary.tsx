@@ -1,4 +1,4 @@
-import { createElement, useCallback } from 'react';
+import { createElement } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -49,49 +49,46 @@ const messages = defineMessages({
  */
 export const useClearLibrary = () => {
   const { openDialog } = useDialog();
-  return useCallback(
-    async (finalFocus: ResolveFocus) => {
-      const confirmed = await openDialog({
-        type: 'choice',
-        intent: 'destructive',
-        title: createElement(AppMessage, { message: messages.removeAllData }),
-        description: createElement(AppMessage, {
-          message: messages.clearAllKeepsSchema8Protocols,
-        }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, { message: messages.removeAll }),
-            value: true,
-          },
-          cancel: {
-            label: createElement(AppMessage, {
-              message: commonMessages.cancel,
-            }),
-            value: false,
-          },
+  return async (finalFocus: ResolveFocus) => {
+    const confirmed = await openDialog({
+      type: 'choice',
+      intent: 'destructive',
+      title: createElement(AppMessage, { message: messages.removeAllData }),
+      description: createElement(AppMessage, {
+        message: messages.clearAllKeepsSchema8Protocols,
+      }),
+      actions: {
+        primary: {
+          label: createElement(AppMessage, { message: messages.removeAll }),
+          value: true,
         },
+        cancel: {
+          label: createElement(AppMessage, {
+            message: commonMessages.cancel,
+          }),
+          value: false,
+        },
+      },
+      finalFocus,
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await clearAllStorage();
+    } catch (error) {
+      reportError(error);
+      void openDialog({
+        type: 'acknowledge',
+        intent: 'destructive',
+        title: createElement(AppMessage, {
+          message: messages.couldNotRemoveData,
+        }),
+        description: createElement(AppMessage, {
+          message: messages.architectSStoredDataCouldNotBe,
+        }),
         finalFocus,
       });
-      if (!confirmed) {
-        return;
-      }
-      try {
-        await clearAllStorage();
-      } catch (error) {
-        reportError(error);
-        void openDialog({
-          type: 'acknowledge',
-          intent: 'destructive',
-          title: createElement(AppMessage, {
-            message: messages.couldNotRemoveData,
-          }),
-          description: createElement(AppMessage, {
-            message: messages.architectSStoredDataCouldNotBe,
-          }),
-          finalFocus,
-        });
-      }
-    },
-    [openDialog],
-  );
+    }
+  };
 };

@@ -9,7 +9,7 @@
  */
 
 [data-page-morph] {
-  & header:not(main *) {
+  & [data-part='site-header'] {
     view-transition-name: page-header;
   }
 
@@ -42,7 +42,10 @@
       view-transition-name: protocol-pages;
     }
   }
+}
 
+/* A new stage has no card that could turn into its editor. */
+[data-page-morph$='-stage'] {
   /* The editor has no surface of its own, so the card of a stage grows into an
      empty sheet, which is gone once the sections have arrived. */
   & [data-page-morph-stage] [data-part='stage-card'],
@@ -212,6 +215,9 @@
   block-size: auto;
   margin-inline: auto;
   overflow: clip;
+
+  /* The surface of a stage's card is animated backwards as it closes. */
+  animation-direction: normal;
 
   /* The browser would add up the light of both and of the surface. */
   mix-blend-mode: normal !important;

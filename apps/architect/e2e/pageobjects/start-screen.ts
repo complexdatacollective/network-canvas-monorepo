@@ -1,13 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * The start screen, whose pages slide over one another: the first page, the
- * page on which a researcher chooses how to create a protocol, the templates,
- * and the saved protocols.
- *
- * Its buttons are found by their place and not by their name, because specs
- * open it in several languages. `start-screen.spec.ts` checks the names, and
- * that the buttons are in this order.
+ * The pages of the start screen. The buttons are found by their place and not by
+ * their name, because specs open it in several languages. `start-screen.spec.ts`
+ * checks the names, and that the buttons are in this order.
  */
 export class StartScreen {
   /** The header that the websites share. It is as wide as what is below it. */

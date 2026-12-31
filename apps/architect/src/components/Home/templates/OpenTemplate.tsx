@@ -66,7 +66,7 @@ const OpenTemplate = ({
     details &&
     exampleQuestion(template.protocol, details.question, intl.locale);
 
-  // Also when the card is opened again while it is still closing.
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- moves the focus of the document to the heading when the card opens, also when it is opened again while it is still closing
   useEffect(() => {
     if (isPresent) heading.current?.focus();
   }, [isPresent]);

@@ -1,12 +1,8 @@
 #!/usr/bin/env node
-// Post-build assertion: a production PWA build must emit the SW + manifest +
-// icons, and every emitted JS chunk must be precached. A missing critical asset
-// breaks the offline boot. Architect precaches all of its own JS (its
-// `globIgnores` leaves out only the bundled Architect 8 under v8/),
-// so any excluded chunk is a real regression. Nothing of the dev-only
-// Development protocol may be in the build at all. (Sibling of
-// apps/interviewer/scripts/assert-pwa-build.mjs, which instead checks named
-// critical chunks.)
+// Architect must start without a network, so its build has to contain the service
+// worker, the manifest and the icons, and every JavaScript chunk except those of
+// the bundled Architect 8 has to be precached. Nothing of the Development
+// protocol, which exists only in developer builds, may be in the build.
 import { readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -40,11 +36,9 @@ const fail = (msg) => {
   process.exit(1);
 };
 
-// Architect 8 is served at /v8/ from this deploy (dist/v8, see
-// scripts/buildtime/legacy-app.ts), so its stable entry points and hashed
-// assets are held to the same contract as this app's, whether or not this
-// build bundles it.
-// The script that chooses the light or the dark colors is this app's alone.
+// Architect 8 is served at /v8/ of the same website, so the same rules apply to
+// its files, also when this build does not contain it. Only this app has the
+// script that chooses the light or the dark colors.
 const headers = readFileSync(path.join(dist, '_headers'), 'utf8');
 try {
   assertPwaCacheHeaders({

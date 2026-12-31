@@ -12,6 +12,8 @@ import { RICH_TEXT_COVERED_TOP } from '@codaco/fresco-ui/form/fields/RichTextEdi
  */
 const COVERED_TOP = '--protocol-builder-covered-top';
 const COVERED_BOTTOM = '--protocol-builder-covered-bottom';
+/** The top again, for what is placed in the window and not in the page. */
+const WINDOW_COVERED_TOP = '--protocol-builder-window-covered-top';
 
 /**
  * The inline style that a host puts on the element that the stage editor's
@@ -20,16 +22,23 @@ const COVERED_BOTTOM = '--protocol-builder-covered-bottom';
  * such as a `var()` that the host keeps measured. A pill's popover keeps
  * clear of both (`hostClearanceAt`), and a block's tab sticks below the top
  * one as the page scrolls (`RICH_TEXT_COVERED_TOP`).
+ *
+ * `windowTop` is for a host with a header that scrolls away above its bar: how
+ * far down the window the bar reaches now. It is `top` unless it is given.
  */
 export const hostBarsStyle = (
-  covered: Readonly<{ top: string; bottom: string }>,
+  covered: Readonly<{ top: string; bottom: string; windowTop?: string }>,
 ): CSSProperties &
   Record<
-    typeof COVERED_TOP | typeof COVERED_BOTTOM | typeof RICH_TEXT_COVERED_TOP,
+    | typeof COVERED_TOP
+    | typeof COVERED_BOTTOM
+    | typeof WINDOW_COVERED_TOP
+    | typeof RICH_TEXT_COVERED_TOP,
     string
   > => ({
   [COVERED_TOP]: covered.top,
   [COVERED_BOTTOM]: covered.bottom,
+  [WINDOW_COVERED_TOP]: covered.windowTop ?? covered.top,
   [RICH_TEXT_COVERED_TOP]: covered.top,
 });
 
@@ -37,7 +46,7 @@ export const hostBarsStyle = (
 type Covered = Readonly<{ top: number; bottom: number }>;
 
 /**
- * The element that the host's bars are read from (`COVERED_TOP`,
+ * The element that the host's bars are read from (`WINDOW_COVERED_TOP`,
  * `COVERED_BOTTOM`), drawn by a popover that stands over the page beside the
  * editor (a pill's popover) where it inherits them: in the editor, outside
  * the popup, which is drawn elsewhere. It resolves each as one of its
@@ -48,7 +57,7 @@ export const COVERED_PROBE_PROPS = {
   'aria-hidden': true,
   'className': 'invisible absolute size-0',
   'style': {
-    marginTop: `var(${COVERED_TOP}, 0px)`,
+    marginTop: `var(${WINDOW_COVERED_TOP}, 0px)`,
     marginBottom: `var(${COVERED_BOTTOM}, 0px)`,
   } satisfies CSSProperties,
 } as const;

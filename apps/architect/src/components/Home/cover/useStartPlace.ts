@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { navigate, usePathname } from 'wouter/use-browser-location';
 
 import type { Turn } from '../startTurn';
@@ -38,13 +38,16 @@ const move = (from: Page, to: Page): Place => {
   return placeAt(to);
 };
 
+const goTo = (next: Page) => {
+  navigate(PAGE_PATHS[next], {
+    state: { [OPENED_FROM_KEY]: pageAt(window.location.pathname) },
+  });
+};
+
 /**
  * The page of the start screen that is shown, which is the one at the current
- * address. The browser's Back button does what the one on the page does.
- * Leaving a protocol leads to the first page.
- *
- * `isShown` says whether a page is drawn yet. Before that, a change of the
- * address is not a turn from one page to another.
+ * address. `isShown` says whether a page is drawn yet: before that, a change of
+ * the address is not a turn from one page to another.
  */
 export const useStartPlace = (isShown: boolean) => {
   const pathname = usePathname();
@@ -57,31 +60,21 @@ export const useStartPlace = (isShown: boolean) => {
     setPlace(isShown ? move(place.page, page) : placeAt(page));
   }
 
-  const goTo = useCallback((next: Page) => {
-    navigate(PAGE_PATHS[next], {
-      state: { [OPENED_FROM_KEY]: pageAt(window.location.pathname) },
-    });
-  }, []);
-
   // The browser goes back a moment after it is asked to, and must not be asked
-  // twice before that.
-  const isGoingBack = useRef(false);
-  useEffect(() => {
-    isGoingBack.current = false;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the browser has gone back when the page changes, so `page` is a trigger whose value is not needed
-  }, [page]);
-  const goBack = useCallback(() => {
+  // twice before that. Every change of the page makes a new place.
+  const leftPlace = useRef<Place>(null);
+  const goBack = () => {
     const below = BELOW[page];
-    if (below === null || isGoingBack.current) return;
+    if (below === null || leftPlace.current === place) return;
     if (readOpenedFrom() === below) {
-      isGoingBack.current = true;
+      leftPlace.current = place;
       window.history.back();
     } else {
       // The page was opened by its address, so the entry before it can be
       // another website.
       navigate(PAGE_PATHS[below], { replace: true });
     }
-  }, [page]);
+  };
 
   return { place, goTo, goBack };
 };

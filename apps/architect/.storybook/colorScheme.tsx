@@ -25,12 +25,8 @@ const PageColorScheme = ({
 
 /**
  * Draws a story in the light or the dark colors of Architect. A story can ask
- * for one of them with `globals: { colorScheme: 'dark' }`.
- *
- * It has the name and the icon of the control in the Storybook of
- * `@codaco/fresco-ui`, which is not part of what that package exports: that
- * one also chooses between the themes of the apps, and Architect has only its
- * own.
+ * for one of them with `globals: { colorScheme: 'dark' }`. The control is like the
+ * one in the Storybook of `@codaco/fresco-ui`, which that package does not export.
  */
 export const withColorScheme: Decorator = (Story, { globals }) => (
   <PageColorScheme

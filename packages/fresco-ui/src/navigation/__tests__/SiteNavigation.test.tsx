@@ -1,14 +1,7 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createPortal } from 'react-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PortalContainerProvider } from '../../PortalContainer';
 import SiteNavigation from '../SiteNavigation';
@@ -738,19 +731,20 @@ describe('SiteNavigation inside an app', () => {
   it.each(['Resources', 'Software'])(
     'opens the %s menu on a click, and as the pointer passes only where a site leaves that on',
     async (name) => {
+      // The clock also runs by itself, which user events wait for.
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      // Longer than the 100 ms after which a pointer opens the menu.
+      const waitForHover = () => act(() => vi.advanceTimersByTimeAsync(300));
       const { rerender } = render(
         <SiteNavigation locale="en-US" menusOpenOn="click" site="external" />,
       );
       const trigger = screen.getByRole('button', { name });
 
       await user.hover(trigger);
-      // Longer than the 100 ms after which a pointer opens the menu.
-      await act(
-        () =>
-          new Promise((resolve) => {
-            setTimeout(resolve, 300);
-          }),
-      );
+      await waitForHover();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       await user.click(trigger);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -760,9 +754,8 @@ describe('SiteNavigation inside an app', () => {
 
       rerender(<SiteNavigation locale="en-US" site="external" />);
       await user.hover(trigger);
-      await waitFor(() =>
-        expect(trigger).toHaveAttribute('aria-expanded', 'true'),
-      );
+      await waitForHover();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
     },
   );
 

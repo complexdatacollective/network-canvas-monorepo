@@ -79,6 +79,7 @@ const Compasses = ({ ref }: { ref?: Ref<HTMLDivElement> }) => {
   const levels = useRef<(HTMLCanvasElement | null)[]>([]);
   const isStill = useShouldSkipAnimations();
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- draws on canvases, and draws them again when their size, the theme or the pixel ratio changes outside React
   useEffect(() => {
     let frame = 0;
     let later: ReturnType<typeof setTimeout> | undefined;

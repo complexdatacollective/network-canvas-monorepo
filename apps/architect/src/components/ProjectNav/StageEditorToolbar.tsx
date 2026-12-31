@@ -1,5 +1,4 @@
 import { ArrowLeft, Check, Loader2, X } from 'lucide-react';
-import { useMemo } from 'react';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -173,12 +172,8 @@ export type StageEditorToolbarProps = Readonly<{
 
 /**
  * The stage editor's actions and its ways out, published to the toolbars along
- * the foot of the window.
- *
- * Rendered inside the editor's action slot, which is inside the stage form: the
- * save control is a `<button form={formId} type="submit">` and the issues
- * panel lists that form's own field errors, so neither can be assembled from
- * outside it.
+ * the foot of the window. It has to be rendered inside the stage form, because
+ * the issues panel lists that form's own field errors.
  */
 export const StageEditorToolbar = ({
   formId,
@@ -199,12 +194,9 @@ export const StageEditorToolbar = ({
     openIssues,
     listed,
   } = useIssuesToolbarControl(problems, sections, elsewhere);
-  // Why the stage cannot be previewed, from the editor's own check. A refused
-  // draft is sent to the Issues list only while that list is on screen with
-  // its problems. Every problem the researcher caused is listed at once; a
-  // value not given yet refuses the draft and is listed only once a save or a
-  // preview has been refused, and until then the stage is simply not
-  // finished.
+  // A required value that has not been given yet is listed as an issue only
+  // after a save or a preview has been refused. Until then the researcher is
+  // told to finish the stage, and not to fix issues that no list shows.
   const previewUnavailable = ((): string | undefined => {
     if (previewBlock === undefined) return undefined;
     switch (previewBlock.reason) {
@@ -230,13 +222,10 @@ export const StageEditorToolbar = ({
   // even while it holds nothing the researcher would lose by cancelling.
   const isNewStage = useStageEditorForm().creation !== undefined;
   const hasSomethingToSave = hasUnsavedChanges || isNewStage;
-  // A tab demoted while it was in the stage editor keeps that editor (see
-  // ProtocolRouteGuard) so the draft is not thrown away, but it must not be
-  // able to commit: this is the one action that claims to make work durable,
-  // and the library write behind it would be dropped. `readOnly` is the same
-  // answer given by the host at the moment the stage was opened, which is what
-  // a tab that was already demoted then gets.
-  // ProtocolLockBanner sits directly above and names the ways forward.
+  // Another tab can take the protocol while the stage is open. The editor stays
+  // (`ProtocolRouteGuard`), so that the draft is not lost, but the draft cannot
+  // be saved any more. `readOnly` says the same of a tab that had already lost
+  // the protocol when the stage was opened.
   const accessMode = useProtocolAccessMode();
   const canCommit = !readOnly && accessMode === 'editable';
   // The review, once there is one, opened on what is left to fix here.
@@ -251,74 +240,49 @@ export const StageEditorToolbar = ({
   const { canUndo, canRedo, undo, redo } = useStageUndoRedo(history);
   const showHistoryActions = canUndo || canRedo;
 
-  const toolbarProps = useMemo(
-    () => ({
-      actions: [
-        <PreviewToolbarGroup
-          key="preview"
-          preview={preview}
-          start={previewStart}
-          isOpening={isOpeningPreview}
-          unavailableReason={previewUnavailable}
-          isChecking={isChecking}
-          onPreview={onPreview}
-        />,
-        reviewControl,
-      ],
-      issues: issuesControl,
-      // Undo and Redo as the pages of the protocol have them, under the same
-      // keys, so that they stay where they are when both pages show them.
-      navigation: [
-        showHistoryActions ? (
-          <HistoryToolbarGroup
-            key="history"
-            canUndo={canUndo}
-            canRedo={canRedo}
-            onUndo={undo}
-            onRedo={redo}
-          />
-        ) : null,
-        showHistoryActions ? (
-          <ToolbarSeparator key="history-separator" />
-        ) : null,
-        <LeaveControl
-          key="leave"
-          hasSomethingToSave={hasSomethingToSave}
-          onLeave={onCancel}
-        />,
-        hasSomethingToSave ? (
-          <FinishedEditingControl
-            key="finished-editing"
-            formId={formId}
-            openIssues={openIssues}
-            isSubmitting={isSubmitting}
-            canCommit={canCommit}
-          />
-        ) : null,
-      ],
-    }),
-    [
-      canCommit,
-      canRedo,
-      canUndo,
-      formId,
-      hasSomethingToSave,
-      isChecking,
-      isOpeningPreview,
-      isSubmitting,
-      issuesControl,
-      onCancel,
-      onPreview,
-      openIssues,
-      preview,
-      previewStart,
-      previewUnavailable,
-      redo,
+  const toolbarProps = {
+    actions: [
+      <PreviewToolbarGroup
+        key="preview"
+        preview={preview}
+        start={previewStart}
+        isOpening={isOpeningPreview}
+        unavailableReason={previewUnavailable}
+        isChecking={isChecking}
+        onPreview={onPreview}
+      />,
       reviewControl,
-      showHistoryActions,
-      undo,
     ],
-  );
+    issues: issuesControl,
+    // Undo and Redo as the pages of the protocol have them, under the same
+    // keys, so that they stay where they are when both pages show them.
+    navigation: [
+      showHistoryActions ? (
+        <HistoryToolbarGroup
+          key="history"
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
+        />
+      ) : null,
+      showHistoryActions ? <ToolbarSeparator key="history-separator" /> : null,
+      <LeaveControl
+        key="leave"
+        hasSomethingToSave={hasSomethingToSave}
+        onLeave={onCancel}
+      />,
+      hasSomethingToSave ? (
+        <FinishedEditingControl
+          key="finished-editing"
+          formId={formId}
+          openIssues={openIssues}
+          isSubmitting={isSubmitting}
+          canCommit={canCommit}
+        />
+      ) : null,
+    ],
+  };
 
   useActionToolbar(toolbarProps);
 
@@ -345,30 +309,27 @@ export const StageEditorOpeningToolbar = ({
     accessMode === 'editable' ? 'authoring' : 'locked',
   );
   const { preview } = useEditorHost();
-  const toolbarProps = useMemo(
-    () => ({
-      actions: [
-        <PreviewToolbarGroup
-          key="preview"
-          preview={preview}
-          start={undefined}
-          isOpening={false}
-          unavailableReason={intl.formatMessage(messages.previewChecking)}
-          isChecking
-          onPreview={NO_PREVIEW}
-        />,
-        reviewControl,
-      ],
-      navigation: [
-        <LeaveControl
-          key="leave"
-          hasSomethingToSave={isNewStage}
-          onLeave={onCancel}
-        />,
-      ],
-    }),
-    [intl, isNewStage, onCancel, preview, reviewControl],
-  );
+  const toolbarProps = {
+    actions: [
+      <PreviewToolbarGroup
+        key="preview"
+        preview={preview}
+        start={undefined}
+        isOpening={false}
+        unavailableReason={intl.formatMessage(messages.previewChecking)}
+        isChecking
+        onPreview={NO_PREVIEW}
+      />,
+      reviewControl,
+    ],
+    navigation: [
+      <LeaveControl
+        key="leave"
+        hasSomethingToSave={isNewStage}
+        onLeave={onCancel}
+      />,
+    ],
+  };
 
   useActionToolbar(toolbarProps);
 

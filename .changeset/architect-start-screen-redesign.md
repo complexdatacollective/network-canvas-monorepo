@@ -44,8 +44,8 @@ Architect has a new start screen.
 - The links to the pages of a protocol, such as **Resources** and **Codebook**,
   are now on the protocol's card, above the stages. When you open another page,
   the card turns into a bar at the top of the window. The bar also appears when
-  you scroll the stages down past the card. Click the name of the protocol in the
-  bar to return to the card.
+  you scroll the stages down past the card, and you can then click the name of the
+  protocol in the bar to return to the card.
 - When you open a stage, its card grows into the stage editor, and it shrinks
   back into its place when you return to the stages. The pages change without
   this movement if your device is set to reduce motion, or if your browser does

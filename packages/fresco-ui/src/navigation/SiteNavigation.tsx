@@ -63,16 +63,10 @@ export type SiteNavigationUtilityRenderProps = {
 };
 
 /**
- * How the header is laid out.
- *
- * - `header` is a site's whole header: the skip link, the logo, the links,
- *   "Get started", and below 64rem a menu of its own.
- * - `embedded` is the logo and the links alone, for a host whose own header
- *   bar supplies the padding, its own controls (sign-in, search) and its own
- *   menu. It fits its links to the room it is given rather than to fixed
- *   widths (see `SiteNavigationFit`).
- * - `menu` is the links as the compact menu lists them, for a host's own
- *   menu to carry where its header shows the logo alone.
+ * `header` is the whole header of a site, with a compact menu of its own.
+ * `embedded` is the logo and the links alone, fitted to the room that a host's
+ * own header bar gives them (see `SiteNavigationFit`). `menu` is the links as
+ * the compact menu lists them, for the menu of such a host.
  */
 export type SiteNavigationLayout = 'header' | 'embedded' | 'menu';
 
@@ -149,14 +143,9 @@ type HeaderLayoutProps = MenuPlacement & {
   layout?: 'header';
   /**
    * The software that this header belongs to, when an app and not a website
-   * renders it. The app's own icon and name take the place of the logo and the
-   * words "Network Canvas", at every width, and are no longer a link that
-   * leaves the app (see `renderProductLink`). The app is marked as the current one in the Software menu
-   * and left out of the compact menu, and "Get started" is left out. The skip
-   * link moves the focus without adding an entry to the browser's history,
-   * which belongs to the app. The page of an app stays when a link is
-   * followed, so the compact menu gives the focus back to its button, and it
-   * closes when the work goes on outside it.
+   * renders it. The app's own icon and name replace those of Network Canvas,
+   * and "Get started" is left out. The page of an app stays when a link is
+   * followed, so the header manages the focus and leaves the history alone.
    */
   product?: SiteNavigationSoftwareId;
   /**
@@ -224,12 +213,10 @@ const linkClasses = cx(
   'dark:hover:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)] dark:aria-[current=page]:text-[oklch(from_var(--color-neon-coral)_calc(l+0.13)_c_h)]',
 );
 
-// `not-sr-only` resets padding, margin, and white-space, and under a `focus:`
-// variant it lands after the unprefixed utilities — so the visible treatment
-// it would otherwise undo is stated under the same variant. Position is left
-// to the wrapper, which keeps the link out of the header's own layout while
-// it is hidden. The surface treatment is the compact menu's, so the link
-// reads as part of this header when it appears.
+// `focus:not-sr-only` resets the padding, the margin and the white space after
+// the utilities without a prefix, so they are set again under `focus:`. The
+// wrapper positions the link, so that it takes no room in the header while it
+// is hidden.
 const skipLinkClasses = cx(
   headingVariants({ level: 'h4', variant: 'all-caps', margin: 'none' }),
   'focusable bg-surface text-surface-contrast rounded-full shadow-xl',
@@ -312,6 +299,13 @@ function defaultRenderLink({
   ...props
 }: SiteNavigationLinkRenderProps) {
   return <a {...props}>{children}</a>;
+}
+
+function defaultRenderProductLink(props: {
+  children: ReactNode;
+  className: string;
+}) {
+  return <span {...props} />;
 }
 
 /** How far below its link, or below the host's bar, a menu opens. */
@@ -769,12 +763,9 @@ function MeasuredItem({ label, menu }: { label: string; menu?: boolean }) {
 }
 
 /**
- * The logo and the links, inside a host's own header bar (the `embedded`
- * layout). Rather than switching at fixed widths, it measures its links
- * against the room the host gives it, so a longer language or a host with
- * more controls folds the links sooner: every link, then the pages in
- * Resources, then the logo without its name, then the logo alone, when the
- * host's menu carries the links (the `menu` layout).
+ * The `embedded` layout. It measures its links against the room that the host
+ * gives it, and does not change at fixed widths, because a longer language or a
+ * host with more controls needs to fold the links sooner.
  */
 function EmbeddedNavigation({
   renderBrand,
@@ -808,6 +799,7 @@ function EmbeddedNavigation({
   const rootRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- fits the links to widths that only the browser knows, and measures them again when the room or the text changes size
   useLayoutEffect(() => {
     const root = rootRef.current;
     const sizer = sizerRef.current;
@@ -844,6 +836,7 @@ function EmbeddedNavigation({
     return () => observer.disconnect();
   }, []);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- tells a host outside React, such as the custom element of the forum, how much fits after the browser was measured
   useEffect(() => {
     onFitChange?.(fit);
   }, [fit, onFitChange]);
@@ -957,15 +950,10 @@ function EmbeddedNavigation({
 }
 
 /**
- * The canonical Network Canvas site header. Its destinations, ordering, and
- * translated navigation copy live here so every site renders the same global
- * navigation. Apps may only adapt routing and inject sanctioned utility UI.
- *
- * The header is repeated on every page of a site, so it opens with the skip
- * link that lets a keyboard or screen-reader user bypass it (WCAG 2.4.1). The
- * link is the first focusable element in the header and therefore the first on
- * any page that puts this header first; it jumps to `skipToId`, which the host
- * page must carry on the element where its content starts.
+ * The header of every Network Canvas site. Its destinations, their order and
+ * their translated names are here, so that every site has the same navigation.
+ * It begins with the skip link, because it is repeated on every page
+ * (WCAG 2.4.1).
  */
 export default function SiteNavigation({
   activeItemId,
@@ -979,7 +967,7 @@ export default function SiteNavigation({
   onFitChange,
   product,
   productAccessory,
-  renderProductLink = (props) => <span {...props} />,
+  renderProductLink = defaultRenderProductLink,
   renderLink = defaultRenderLink,
   renderUtility,
   site,
@@ -1015,6 +1003,7 @@ export default function SiteNavigation({
     eventInHeaderRef.current = event.nativeEvent;
   };
   const closesFromOutside = open && product !== undefined;
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- listens on the document while the compact menu of an app is open, because the work that closes it happens outside the header
   useEffect(() => {
     const button = menuButtonRef.current;
     const menu = compactMenuRef.current;
@@ -1043,14 +1032,10 @@ export default function SiteNavigation({
       if (menu?.contains(host.activeElement)) button.focus();
     };
   }, [closesFromOutside]);
-  // A fragment link only moves focus to a target the browser already considers
-  // focusable; every other browser merely sets the sequential focus navigation
-  // starting point, which Safari does not honour. The target belongs to the
-  // host page, so make it programmatically focusable and focus it here instead
-  // of relying on that. `ownerDocument` rather than the ambient `document`:
-  // this header also renders inside the `<nc-site-navigation>` shadow root and
-  // could render in a popped-out window, and the target lives in whichever
-  // document actually contains the header.
+  // A fragment link does not move the focus to an element that cannot take it,
+  // and Safari then continues from the link. The target belongs to the host
+  // page, so it is made focusable here. `ownerDocument`, because the header can
+  // be in another window than the one that this code runs in.
   const handleSkipLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const target = event.currentTarget.ownerDocument.getElementById(skipToId);
     if (!target) return;

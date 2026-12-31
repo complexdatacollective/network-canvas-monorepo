@@ -51,12 +51,14 @@ export default function ResourcesPage() {
           documentation: renderDocumentation,
         })}
       />
-      <Resources
-        showHeading={false}
-        undoScope="whileEditing"
-        linkedId={params.get('resource') ?? undefined}
-        onLinkClosed={drop}
-      />
+      <div className="mt-10">
+        <Resources
+          showHeading={false}
+          undoScope="whileEditing"
+          linkedId={params.get('resource') ?? undefined}
+          onLinkClosed={drop}
+        />
+      </div>
     </ProtocolMain>
   );
 }

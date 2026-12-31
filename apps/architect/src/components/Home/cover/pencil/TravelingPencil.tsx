@@ -59,11 +59,13 @@ const TravelingPencil = ({ picture, state }: TravelingPencilProps) => {
   const isActive = usePageActive();
   const latest = useRef({ state, isActive });
   const update = useRef<() => void>(undefined);
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- tells the animation on the canvas, which runs outside React, that it has to move, rest or be complete
   useEffect(() => {
     latest.current = { state, isActive };
     update.current?.();
   }, [state, isActive]);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- draws on a canvas frame by frame, and follows the size, the language, the theme and the pixel ratio of the page
   useEffect(() => {
     const canvas = layer.current;
     const ctx = canvas?.getContext('2d');

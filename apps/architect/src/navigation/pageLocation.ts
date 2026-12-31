@@ -6,13 +6,9 @@ import { navigate } from 'wouter/use-browser-location';
 import { morphBetween, morphPage, OVERVIEW_PATH } from './pageMorph';
 
 /**
- * The address of the page that is drawn. It is the address of the browser,
- * except for the moment in which the browser takes a picture of the page that
- * is left, so that its parts can move to their places on the next one.
- *
- * Every navigation passes through here, whether from a link, from code, or with
- * the browser's own buttons, and after the guards for unsaved work have had
- * their say: they answer a refused one by going back to the address before.
+ * The address of the page that is drawn. It is behind the address of the
+ * browser while the browser takes a picture of the page that is left. The guards
+ * for unsaved work answer first: they refuse a navigation by going back.
  */
 let drawn = { pathname: '', search: '' };
 let listeners: (() => void)[] = [];
@@ -32,7 +28,7 @@ const draw = () => {
 };
 
 const follow = (event: Event) => {
-  const { pathname } = window.location;
+  const { pathname, hash } = window.location;
   // The guards mark each entry of the history right after it is made, which
   // comes here as one more navigation to the same page.
   if (pathname === awaited) return;
@@ -46,10 +42,16 @@ const follow = (event: Event) => {
     return;
   }
   awaited = pathname;
-  morphPage(morph, drawn.pathname === OVERVIEW_PATH, () => {
-    awaited = null;
-    flushSync(draw);
-  });
+  // An address that leads to a section shows the editor from there, and not the
+  // title that the card of the stage turns into.
+  morphPage(
+    hash === '' ? morph : { stageId: null },
+    drawn.pathname === OVERVIEW_PATH,
+    () => {
+      awaited = null;
+      flushSync(draw);
+    },
+  );
 };
 
 // The events that wouter sends for each way of changing the address.

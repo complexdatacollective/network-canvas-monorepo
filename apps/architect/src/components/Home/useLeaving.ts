@@ -6,14 +6,8 @@ import { findRouteFocusTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 /**
  * Where focus belongs once a dialog that was opened from the list closes.
  *
- * Resolved lazily, at focus-return, rather than captured as a single element:
- * which control still exists depends on what the action did. Cancelling a
- * delete, or closing the info dialog, leaves the row's Actions button exactly
- * where it was; confirming the delete removes the row and that button with it.
- * The enclosing list is the next choice because it outlives its items and is
- * itself focusable, so the researcher lands back in the list they were working
- * in. When the last item goes, the list goes too, and the page's heading is
- * what remains.
+ * Called only when focus returns, because the action can remove the control that
+ * opened the dialog, and even the list around it.
  */
 export type ResolveFocus = () => HTMLElement | null;
 
@@ -42,6 +36,7 @@ export const captureFocus = (origin: HTMLElement | null): ResolveFocus => {
 export const useLeaving = (part: RefObject<HTMLElement | null>) => {
   const isPresent = useIsPresent();
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- moves the focus of the document out of a part that `AnimatePresence` is about to remove, before the browser drops it
   useLayoutEffect(() => {
     if (isPresent) return;
     const { activeElement } = document;

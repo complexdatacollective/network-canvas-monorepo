@@ -4,7 +4,7 @@
  * of the protocol, on its card and in the bar, end with "Preview".
  */
 import { Play } from 'lucide-react';
-import { createElement, useCallback, useState } from 'react';
+import { createElement, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -24,7 +24,7 @@ export default function PreviewButton() {
   const protocol = useSelector(getProtocol);
   const { openDialog } = useDialog();
   const [opening, setOpening] = useState(false);
-  const open = useCallback(async () => {
+  const open = async () => {
     if (!protocol || opening) return;
     setOpening(true);
     try {
@@ -55,10 +55,9 @@ export default function PreviewButton() {
           error instanceof Error ? error.message : String(error),
         ),
       });
-    } finally {
-      setOpening(false);
     }
-  }, [openDialog, opening, protocol]);
+    setOpening(false);
+  };
   // An icon on the bar, like the Experimental features link that it
   // replaces: its name is carried by screen-reader text and a tooltip, and
   // shown as text in the narrow-screen menu (`data-drawer-label`).

@@ -2,6 +2,7 @@ import { Toast } from '@base-ui/react/toast';
 import { configureStore } from '@reduxjs/toolkit';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MotionGlobalConfig } from 'motion/react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Route } from 'wouter';
@@ -11,6 +12,7 @@ import {
   CurrentProtocolSchema,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProtocolGuardedRouter from '~/components/ProtocolGuardedRouter';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -23,11 +25,6 @@ import { setActiveProtocolScope } from '~/utils/activeProtocolScope';
 
 import StageEditorPage from '../StageEditorPage';
 
-// The header that every page of Architect has takes no part in this.
-vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
-  default: () => null,
-}));
-
 const protocol: CurrentProtocol = CurrentProtocolSchema.parse(allInterfaces);
 const index = protocol.stages.findIndex(({ type }) => type === 'Information');
 const stage = protocol.stages[index];
@@ -36,8 +33,8 @@ if (stage === undefined) throw new Error('The fixture needs a stage');
 const { openDialog } = globalThis.__architectDialogMocks;
 
 /** The page at its own address, over a store with the protocol open. */
-const openPage = async () => {
-  window.history.replaceState(null, '', `/protocol/stage/${stage.id}`);
+const openPage = async (path = `/protocol/stage/${stage.id}`) => {
+  window.history.replaceState(null, '', path);
   const store = configureStore({
     reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
@@ -50,13 +47,15 @@ const openPage = async () => {
   render(
     <Provider store={store}>
       <Toast.Provider>
-        <ActionToolbarProvider>
-          <ProtocolGuardedRouter>
-            <Route path="/protocol/stage/:stageId">
-              <StageEditorPage />
-            </Route>
-          </ProtocolGuardedRouter>
-        </ActionToolbarProvider>
+        <AppUpdateProvider>
+          <ActionToolbarProvider>
+            <ProtocolGuardedRouter>
+              <Route path="/protocol/stage/:stageId">
+                <StageEditorPage />
+              </Route>
+            </ProtocolGuardedRouter>
+          </ActionToolbarProvider>
+        </AppUpdateProvider>
       </Toast.Provider>
     </Provider>,
   );
@@ -207,6 +206,47 @@ describe('the stage editor’s page', () => {
     expect(getProtocol(store.getState())?.stages[index]).toEqual(
       protocol.stages[index],
     );
+  });
+
+  it('asks before the browser’s Back button discards changes, and keeps them when it is refused', async () => {
+    window.history.replaceState(null, '', '/protocol');
+    window.history.pushState(null, '', '/protocol/codebook');
+    const { user, name } = await openPage();
+    await user.type(name, ' 2');
+    await waitFor(() => expect(openStage.getSnapshot().dirty).toBe(true));
+
+    openDialog.mockResolvedValueOnce(false);
+    act(() => window.history.back());
+    await waitFor(() => expect(openDialog).toHaveBeenCalledOnce());
+    expect(window.location.pathname).toBe(`/protocol/stage/${stage.id}`);
+    // The same field, and not one of an editor that was drawn again.
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue(`${stage.label} 2`);
+  });
+
+  it('shows a new stage until the browser has taken its picture of it', async () => {
+    const { name, store } = await openPage(
+      '/protocol/stage/new?type=Information',
+    );
+    // A browser that can move parts. It has not asked for the next page yet.
+    Object.assign(document, {
+      startViewTransition: () => ({
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+      }),
+    });
+    MotionGlobalConfig.skipAnimations = false;
+    try {
+      act(() => window.history.pushState(null, '', '/protocol'));
+      // The protocol changes in the same moment when a new stage is saved.
+      act(() => {
+        store.dispatch(setActiveProtocol({ ...protocol, name: 'Saved' }));
+      });
+      expect(name).toBeInTheDocument();
+    } finally {
+      MotionGlobalConfig.skipAnimations = true;
+      Reflect.deleteProperty(document, 'startViewTransition');
+    }
   });
 
   it('saves the change and returns to the timeline', async () => {

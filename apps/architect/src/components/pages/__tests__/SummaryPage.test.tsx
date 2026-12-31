@@ -10,6 +10,7 @@ import { memoryLocation } from 'wouter/memory-location';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import ProjectLayout from '~/components/ProjectNav/ProjectLayout';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -18,11 +19,6 @@ import { rootReducer } from '~/ducks/modules/root';
 import { developmentProtocol } from '~/templates/development-protocol';
 
 import SummaryPage from '../SummaryPage';
-
-// The header that every page of Architect has takes no part in this.
-vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
-  default: () => null,
-}));
 
 const bilingualProtocol: CurrentProtocol = {
   name: 'Bilingual study',
@@ -61,11 +57,13 @@ const renderSummary = (protocol: CurrentProtocol) => {
       <DialogProvider>
         <Toast.Provider>
           <Router hook={hook}>
-            <ActionToolbarProvider>
-              <ProjectLayout>
-                <SummaryPage />
-              </ProjectLayout>
-            </ActionToolbarProvider>
+            <AppUpdateProvider>
+              <ActionToolbarProvider>
+                <ProjectLayout>
+                  <SummaryPage />
+                </ProjectLayout>
+              </ActionToolbarProvider>
+            </AppUpdateProvider>
           </Router>
         </Toast.Provider>
       </DialogProvider>

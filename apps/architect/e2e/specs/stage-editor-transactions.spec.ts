@@ -449,6 +449,31 @@ test('cancelling a new stage nobody has touched leaves without asking', async ({
   await leaveWithoutSaving(architectPage);
 });
 
+test('the browser’s Back button asks before the changes to a stage are lost', async ({
+  architectPage,
+  seed,
+}) => {
+  await seed(emptyProtocol());
+  await gotoProtocol(architectPage);
+  await new StageEditor(architectPage).createNew('EgoForm');
+  const name = architectPage.getByRole('textbox', { name: 'Stage name' });
+  await expect(name).toHaveValue('Ego Form');
+  await name.fill('About You');
+
+  const question = architectPage.getByRole('dialog', {
+    name: 'Discard unsaved stage changes?',
+  });
+  await architectPage.goBack();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(name).toHaveValue('About You');
+
+  await architectPage.goBack();
+  await question
+    .getByRole('button', { name: 'Discard Changes and Leave' })
+    .click();
+  await expect(architectPage).toHaveURL(/\/protocol$/);
+});
+
 test('a page opened from the bar asks before the changes to a stage are lost', async ({
   architectPage,
   seed,

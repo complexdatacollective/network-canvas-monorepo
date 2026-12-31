@@ -29,6 +29,7 @@ const ProjectSiteHeader = ({ onControlFocus }: ProjectSiteHeaderProps) => {
     SITE_NAV_HEIGHT_VARIABLE,
   );
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- observes the header's DOM node, and publishes on the document root whether it is in view, for what is fixed to the window
   useEffect(() => {
     if (!header.current) return undefined;
     const observer = new IntersectionObserver(
@@ -48,6 +49,7 @@ const ProjectSiteHeader = ({ onControlFocus }: ProjectSiteHeaderProps) => {
   return (
     <div
       ref={header}
+      data-part="site-header"
       // In front of the bar, which its menus open over.
       className="pointer-events-auto relative z-30 print:hidden"
       onFocus={onControlFocus}

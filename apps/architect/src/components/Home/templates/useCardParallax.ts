@@ -2,6 +2,7 @@ import {
   type MotionStyle,
   type MotionValue,
   useMotionValue,
+  useMotionValueEvent,
   useSpring,
   useTransform,
 } from 'motion/react';
@@ -82,17 +83,13 @@ export const useCardParallax = (
     targetUp.set(pose.up);
   };
 
-  useEffect(
-    () =>
-      up.on('change', (height) => {
-        if (height === 0 && targetUp.get() === 0) {
-          card.current?.removeAttribute('data-live');
-        }
-      }),
-    [card, targetUp, up],
-  );
+  useMotionValueEvent(up, 'change', (height) => {
+    if (height === 0 && targetUp.get() === 0) {
+      card.current?.removeAttribute('data-live');
+    }
+  });
 
-  // The preference can change while the levels are raised.
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- puts the springs of Motion and the DOM at rest when the preference of the device changes while the levels are raised
   useEffect(() => {
     if (!reduceMotion) return;
     for (const value of [targetX, targetY, targetUp]) value.set(0);

@@ -1,9 +1,7 @@
 /**
- * How tall the header that the Network Canvas websites share is at the top of
- * an open protocol's pages, as a CSS custom property on the document root. It
- * scrolls away with the page, and the navigation bar below it moves up to the
- * top of the window. Measured in `ProjectSiteHeader`. The starting value is in
- * `architect-theme.css`.
+ * The height of the header that the Network Canvas websites share, at the top of
+ * an open protocol's pages, as a CSS custom property on the document root.
+ * `ProjectSiteHeader` measures it. Its first value is in `architect-theme.css`.
  */
 export const SITE_NAV_HEIGHT_VARIABLE = '--architect-site-nav-height';
 

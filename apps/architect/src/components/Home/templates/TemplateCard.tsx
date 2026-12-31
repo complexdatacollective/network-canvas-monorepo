@@ -69,9 +69,8 @@ const TemplateCard = ({
   const isOpen = openOver !== null;
   const place = openOver ?? home;
 
-  // The pieces of the artwork come in when the card does, which may be after
-  // other parts of the page.
   const opacity = useMotionValue(1);
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- follows a value that Motion changes outside React, so that the pieces of the artwork wait in the DOM until the card comes in
   useLayoutEffect(() => {
     const element = card.current;
     if (!element || opacity.get() > 0) return undefined;

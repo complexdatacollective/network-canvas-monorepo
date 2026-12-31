@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 
 const mediaQuery = (query: string) =>
   typeof window.matchMedia === 'function'
@@ -13,14 +13,11 @@ const mediaQuery = (query: string) =>
  * `fallback` is the answer where there is no `matchMedia` (a test document).
  */
 export const useMediaQuery = (query: string, fallback = false): boolean => {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const list = mediaQuery(query);
-      list?.addEventListener('change', onChange);
-      return () => list?.removeEventListener('change', onChange);
-    },
-    [query],
-  );
+  const subscribe = (onChange: () => void) => {
+    const list = mediaQuery(query);
+    list?.addEventListener('change', onChange);
+    return () => list?.removeEventListener('change', onChange);
+  };
   return useSyncExternalStore(
     subscribe,
     () => mediaQuery(query)?.matches ?? fallback,

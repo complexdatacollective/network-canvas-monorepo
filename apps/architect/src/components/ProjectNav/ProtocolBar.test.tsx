@@ -64,12 +64,9 @@ afterEach(() => {
 });
 
 /**
- * The bar is sticky and paints above the page, so anything else that sticks to
- * the top — the stage editor's section list — has to start below it, and
- * anything scrolled into view has to land below it. Neither can be written as
- * a number: the bar's pill wraps at narrow widths, what it holds changes from
- * screen to screen, and the type scale is responsive. So the bar measures
- * itself and says how tall it is.
+ * The section list of the stage editor, and what is scrolled into view, have to
+ * be below the bar. The bar publishes its height, because no fixed number is
+ * right: it depends on the screen, on the width and on the size of the text.
  */
 describe('the height Architect’s navigation bar publishes', () => {
   it('is the measured height of the header, on the document root', async () => {
@@ -87,11 +84,9 @@ describe('the height Architect’s navigation bar publishes', () => {
   it('never publishes a bar of no height', () => {
     renderBar(<ProtocolBar />);
 
-    // Read synchronously, before anything has been laid out: the header
-    // measures zero here, and a zero published would put everything anchored
-    // to the bar back underneath it — which is the fault this exists to fix —
-    // for as long as the zero stood. The stylesheet's starting value holds
-    // instead, so the variable still resolves.
+    // Nothing has been laid out yet, so the bar measures zero. If that were
+    // published, everything below the bar would be drawn underneath it. The
+    // starting value in the stylesheet applies until there is a real height.
     expect(publishedHeight()).not.toBe('0px');
   });
 

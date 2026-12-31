@@ -2,7 +2,7 @@ import { useDirection } from '@base-ui/react/direction-provider';
 import { NavigationMenu } from '@base-ui/react/navigation-menu';
 import { Menu, X } from 'lucide-react';
 import { LayoutGroup } from 'motion/react';
-import { useCallback, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
@@ -59,16 +59,13 @@ const ProtocolBar = ({
   const name = protocolName ?? intl.formatMessage(messages.untitledProtocol);
   const links = useProtocolPageLinks();
   const [menuOpen, setMenuOpen] = useState(false);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const closeMenuFromLinkEvent = useCallback(
-    (target: EventTarget | null) => {
-      if (!(target instanceof Element)) return;
-      if (target.closest('a')) {
-        closeMenu();
-      }
-    },
-    [closeMenu],
-  );
+  const closeMenu = () => setMenuOpen(false);
+  const closeMenuFromLinkEvent = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return;
+    if (target.closest('a')) {
+      closeMenu();
+    }
+  };
   const drawerLayoutId = useId();
   // The menu is drawn against the end edge of the screen and slides in from
   // beyond it: from the right, or from the left in a right-to-left language.
@@ -102,7 +99,7 @@ const ProtocolBar = ({
             data-part="protocol-picture"
             className="absolute inset-0 overflow-clip rounded-[inherit]"
           >
-            <div className="absolute inset-y-0 inset-s-0 w-32">
+            <div className="phone-landscape:w-32 absolute inset-y-0 inset-s-0 w-16">
               <Pattern
                 aria-hidden
                 seed={protocolName ?? ''}
@@ -144,7 +141,7 @@ const ProtocolBar = ({
             lang="en"
             aria-expanded={menuOpen}
             icon={<Menu strokeWidth={2.5} />}
-            className="tablet-landscape:hidden -me-2 [&>.lucide]:size-6"
+            className="laptop:hidden -me-2 [&>.lucide]:size-6"
           />
           <Modal open={menuOpen} onOpenChange={setMenuOpen}>
             <ModalPopup
@@ -202,7 +199,8 @@ const ProtocolBar = ({
               </NavigationMenu.Root>
             </ModalPopup>
           </Modal>
-          <ProtocolPages className="tablet-landscape:block hidden shrink-0" />
+          {/* From where the names of the protocol and of a stage fit beside them. */}
+          <ProtocolPages className="laptop:block hidden shrink-0" />
         </div>
       </ProtocolCard>
     </section>

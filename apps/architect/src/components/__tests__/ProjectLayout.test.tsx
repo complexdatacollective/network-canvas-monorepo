@@ -1,11 +1,21 @@
 import { Toast } from '@base-ui/react/toast';
 import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { frame } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { Provider } from 'react-redux';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from 'wouter';
+import { memoryLocation } from 'wouter/memory-location';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { AppUpdateProvider } from '~/components/AppUpdate/AppUpdateProvider';
 import createTimeline from '~/ducks/middleware/timeline';
 import { changeProtocol } from '~/ducks/modules/__tests__/changeProtocol';
 import activeProtocol, {
@@ -19,17 +29,10 @@ import { clearScrollPositions } from '~/utils/scrollPositions';
 
 import { ActionToolbarProvider } from '../ProjectNav/ActionToolbar';
 import ProjectLayout from '../ProjectNav/ProjectLayout';
+import { routeFocusTargetProps } from '../RouteFocus';
 
-const { mockLocation } = vi.hoisted(() => ({
-  mockLocation: vi.fn<() => string>(),
-}));
-
-vi.mock('wouter', () => ({
-  useLocation: () => [mockLocation(), vi.fn()],
-}));
-
-// Neither participates in the toolbar decision under test, and both pull in
-// large trees of their own.
+// Its real links and menus take no part in what the layout does with the wheel,
+// the keys and the scrolling over them.
 vi.mock('~/components/ProjectNav/ProtocolBar', () => ({
   default: () => (
     <>
@@ -43,18 +46,6 @@ vi.mock('~/components/ProjectNav/ProtocolBar', () => ({
       </div>
     </>
   ),
-}));
-// The header that every page of Architect has takes no part in this.
-vi.mock('~/components/ProjectNav/ProjectSiteHeader', () => ({
-  default: () => null,
-}));
-vi.mock('~/components/StorageUnavailableBanner', () => ({
-  default: () => null,
-}));
-
-vi.mock('~/templates/source-authoring', () => ({
-  isProtocolSourceAuthoringEnabled: false,
-  saveProtocolSource: vi.fn(),
 }));
 
 const protocol: CurrentProtocol = {
@@ -84,38 +75,46 @@ const openProtocolWithHistory = (store: TestStore) => {
   changeProtocol(store, { name: 'Renamed' });
 };
 
-const layout = (store: TestStore) => (
-  <Provider store={store}>
-    <Toast.Provider>
-      <ActionToolbarProvider>
-        <ProjectLayout>
-          <div data-testid="page">
-            <span data-part="protocol-card">Card</span>
-          </div>
-        </ProjectLayout>
-      </ActionToolbarProvider>
-    </Toast.Provider>
-  </Provider>
-);
-const renderLayout = (store: TestStore) => render(layout(store));
+const createAddress = () => memoryLocation({ path: '/protocol' });
 
 describe('ProjectLayout', () => {
   let store: TestStore;
+  let address: ReturnType<typeof createAddress>;
+  const goTo = (path: string) => act(() => address.navigate(path));
+
+  const renderLayout = () =>
+    render(
+      <Provider store={store}>
+        <Router hook={address.hook}>
+          <Toast.Provider>
+            <AppUpdateProvider>
+              <ActionToolbarProvider>
+                <ProjectLayout>
+                  <div data-testid="page">
+                    <h1 {...routeFocusTargetProps}>Stages</h1>
+                    <span data-part="protocol-card">Card</span>
+                  </div>
+                </ProjectLayout>
+              </ActionToolbarProvider>
+            </AppUpdateProvider>
+          </Toast.Provider>
+        </Router>
+      </Provider>,
+    );
 
   beforeEach(() => {
     store = createTestStore();
     clearScrollPositions();
-    mockLocation.mockReturnValue('/protocol');
+    address = createAddress();
   });
 
-  // #1389's acceptance criterion: the Summary report is read-only because it is
-  // a report, not because this tab cannot save. History recovery still reaches
-  // disk from there, so the controls stay.
+  // The Summary is read-only because it is a report, and not because this tab
+  // cannot save. An Undo there is still saved.
   it('keeps Undo and Redo on the Summary report', () => {
     openProtocolWithHistory(store);
-    mockLocation.mockReturnValue('/protocol/summary');
+    goTo('/protocol/summary');
 
-    renderLayout(store);
+    renderLayout();
 
     expect(getCanUndo(store.getState())).toBe(true);
     expect(screen.getByRole('button', { name: /undo/i })).not.toHaveAttribute(
@@ -131,7 +130,7 @@ describe('ProjectLayout', () => {
     openProtocolWithHistory(store);
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
-    renderLayout(store);
+    renderLayout();
 
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /redo/i })).toBeNull();
@@ -145,10 +144,10 @@ describe('ProjectLayout', () => {
   // so the decision cannot be keyed on the Summary path.
   it('offers no Undo or Redo on any route while another tab holds the saved copy', () => {
     openProtocolWithHistory(store);
-    mockLocation.mockReturnValue('/protocol/codebook');
+    goTo('/protocol/codebook');
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
-    renderLayout(store);
+    renderLayout();
 
     expect(screen.queryByRole('button', { name: /undo/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /redo/i })).toBeNull();
@@ -158,10 +157,10 @@ describe('ProjectLayout', () => {
 
   it('offers Print on the Summary while another tab holds the saved copy', () => {
     openProtocolWithHistory(store);
-    mockLocation.mockReturnValue('/protocol/summary');
+    goTo('/protocol/summary');
     store.dispatch(setProtocolLockState('open-elsewhere'));
 
-    renderLayout(store);
+    renderLayout();
 
     expect(screen.getByRole('button', { name: /print/i })).toBeInTheDocument();
   });
@@ -169,7 +168,7 @@ describe('ProjectLayout', () => {
   it('keeps Undo and Redo on a normal authoring page', () => {
     openProtocolWithHistory(store);
 
-    renderLayout(store);
+    renderLayout();
 
     expect(screen.getByRole('button', { name: /undo/i })).not.toHaveAttribute(
       'aria-disabled',
@@ -179,25 +178,23 @@ describe('ProjectLayout', () => {
 
   it('starts at the top of a page that has not been opened before, and returns to where another one was left', () => {
     openProtocolWithHistory(store);
-    mockLocation.mockReturnValue('/protocol/codebook');
-    const { rerender } = renderLayout(store);
+    goTo('/protocol/codebook');
+    renderLayout();
     const scroller = screen.getByRole('main').parentElement!;
     scroller.scrollTop = 900;
     fireEvent.scroll(scroller);
 
-    mockLocation.mockReturnValue('/protocol/assets');
-    rerender(layout(store));
+    goTo('/protocol/assets');
     expect(scroller.scrollTop).toBe(0);
 
-    mockLocation.mockReturnValue('/protocol/codebook');
-    rerender(layout(store));
+    goTo('/protocol/codebook');
     expect(scroller.scrollTop).toBe(900);
   });
 
   it('scrolls the page with the wheel over the bar, and not over a menu opened from it', () => {
-    mockLocation.mockReturnValue('/protocol/codebook');
+    goTo('/protocol/codebook');
     openProtocolWithHistory(store);
-    renderLayout(store);
+    renderLayout();
     const scrollBy = vi.fn();
     screen.getByRole('main').parentElement!.scrollBy = scrollBy;
 
@@ -223,9 +220,19 @@ describe('ProjectLayout', () => {
       fireEvent.scroll(scroller);
     };
 
+    // Motion ends a movement in a frame of its own, also with animations off.
+    const endMovements = () =>
+      act(async () => {
+        for (let count = 0; count < 3; count += 1) {
+          await new Promise<void>((resolve) => {
+            frame.postRender(() => resolve());
+          });
+        }
+      });
+
     it('is there only while nothing of the card is in view', async () => {
       openProtocolWithHistory(store);
-      renderLayout(store);
+      renderLayout();
       const scroller = screen.getByRole('main').parentElement!;
       scrollTo(scroller, 1);
       await waitFor(() => expect(bar()).toBeNull());
@@ -243,19 +250,44 @@ describe('ProjectLayout', () => {
 
     it('stays where the page scrolls back down while it leaves', async () => {
       openProtocolWithHistory(store);
-      renderLayout(store);
+      renderLayout();
       const scroller = screen.getByRole('main').parentElement!;
       scrollTo(scroller, 0);
       const link = bar();
       scrollTo(scroller, 1);
       scrollTo(scroller, 0);
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await endMovements();
       expect(bar()).toBe(link);
+    });
+
+    it('gives the focus to the heading of the page when it leaves with the focus in it', async () => {
+      openProtocolWithHistory(store);
+      renderLayout();
+      const scroller = screen.getByRole('main').parentElement!;
+      scrollTo(scroller, 0);
+      act(() => bar()!.focus());
+      scrollTo(scroller, 1);
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(screen.getByRole('heading', { name: 'Stages' })).toHaveFocus();
+    });
+
+    it('gives the focus on also where the page with the card opens from it', () => {
+      openProtocolWithHistory(store);
+      goTo('/protocol/codebook');
+      renderLayout();
+      vi.spyOn(
+        screen.getByText('Card'),
+        'getBoundingClientRect',
+      ).mockReturnValue(DOMRect.fromRect({ y: 100, height: 400 }));
+      act(() => bar()!.focus());
+      goTo('/protocol');
+      expect(bar()).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Stages' })).toHaveFocus();
     });
 
     it('takes no room, so that the stages stay where they are', () => {
       openProtocolWithHistory(store);
-      renderLayout(store);
+      renderLayout();
       const scroller = screen.getByRole('main').parentElement!;
       const room = scroller.firstElementChild!.className;
       scrollTo(scroller, -1);
@@ -265,9 +297,9 @@ describe('ProjectLayout', () => {
 
   describe('keys that scroll, pressed while the navigation bar has focus', () => {
     const renderScroller = () => {
-      mockLocation.mockReturnValue('/protocol/codebook');
+      goTo('/protocol/codebook');
       openProtocolWithHistory(store);
-      renderLayout(store);
+      renderLayout();
       const scroller = screen.getByRole('main').parentElement!;
       Object.defineProperty(scroller, 'clientHeight', { value: 500 });
       Object.defineProperty(scroller, 'scrollHeight', { value: 3000 });

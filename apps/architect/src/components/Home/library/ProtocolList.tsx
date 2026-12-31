@@ -1,5 +1,3 @@
-import { useMemo } from 'react';
-
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { ListLayout } from '@codaco/fresco-ui/collection/layout/ListLayout';
 import type { ItemProps } from '@codaco/fresco-ui/collection/types';
@@ -39,11 +37,8 @@ const ProtocolList = ({
   rows,
   'aria-labelledby': labelledBy,
 }: ProtocolListProps) => {
-  const layout = useMemo(() => new ListLayout<ListItem>({ gap: 0 }), []);
-  const items = useMemo(
-    () => rows.map((row, index) => ({ ...row, divided: index > 0 })),
-    [rows],
-  );
+  const layout = new ListLayout<ListItem>({ gap: 0 });
+  const items = rows.map((row, index) => ({ ...row, divided: index > 0 }));
 
   return (
     <Collection

@@ -146,13 +146,10 @@ export const placeCards = ({
 };
 
 /**
- * The card that is drawn next to the card at `index` in the direction of an
- * arrow key, or undefined at the edge of the wall. Of several cards above or
- * below, it is the one that shares the most columns, and then the first.
- *
- * Nothing stands beside a card that takes a whole row of several columns, so
- * from there left and right lead to the cards before and after it. Without
- * that, no key would lead to the second card of the row above or below.
+ * The card that an arrow key leads to: of several cards above or below, the one
+ * that shares the most columns, and then the first. Nothing stands beside a card
+ * that takes a whole row, so from there left and right lead to the cards before
+ * and after it, which no other key would reach.
  */
 export const cardBeside = ({
   index,

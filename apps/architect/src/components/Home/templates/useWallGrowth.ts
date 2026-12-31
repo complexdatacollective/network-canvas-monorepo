@@ -1,5 +1,5 @@
 import { animate, type AnimationPlaybackControls } from 'motion/react';
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
@@ -127,28 +127,24 @@ const growFrom = (wall: HTMLElement, boxes: Map<HTMLElement, PaperBox>) => {
 };
 
 /**
- * Moves the sheets of paper from where they were to where a change of the open
- * card puts them. The size and the place of the paper change, not its scale, so
- * that neither its corners nor its artwork are stretched.
- *
- * Call `remember` immediately before the change, and `grow` in a layout effect
- * after it. What is left of the way is `--grow`, from 1 to 0, times the
- * distance that each side of the paper has to go (`paper-box` in
- * `cut-paper.css`).
+ * Moves the sheets of paper to where a change of the open card puts them. Call
+ * `remember` immediately before the change, and `grow` in a layout effect after
+ * it. Their size changes and not their scale, so that nothing is stretched.
  */
 export const useWallGrowth = (wallRef: RefObject<HTMLElement | null>) => {
   const reduceMotion = usePrefersReducedMotion();
   const remembered = useRef<Map<HTMLElement, PaperBox>>(null);
   const growth = useRef<AnimationPlaybackControls>(null);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- stops the animation, which Motion runs outside React, when the wall is removed
   useEffect(() => () => growth.current?.stop(), []);
 
-  const remember = useCallback(() => {
+  const remember = () => {
     if (!wallRef.current || reduceMotion) return;
     remembered.current = rememberPapers(wallRef.current);
-  }, [reduceMotion, wallRef]);
+  };
 
-  const grow = useCallback(() => {
+  const grow = () => {
     const wall = wallRef.current;
     const boxes = remembered.current;
     if (!wall || !boxes) return;
@@ -156,7 +152,7 @@ export const useWallGrowth = (wallRef: RefObject<HTMLElement | null>) => {
     growth.current?.stop();
     settle(wall);
     growth.current = growFrom(wall, boxes);
-  }, [wallRef]);
+  };
 
   return { remember, grow };
 };

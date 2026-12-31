@@ -3,8 +3,8 @@ import { motion, type Variants } from 'motion/react';
 import {
   type CSSProperties,
   type KeyboardEvent,
-  useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -118,13 +118,9 @@ type TemplateWallProps = {
 };
 
 /**
- * All the bundled templates as cards. From the `laptop` breakpoint an open card
- * lies over four cells of the wall, like a sheet of paper that is laid on it,
- * and the cards that it covers leave until it is closed. In a smaller window it
- * has a row of its own.
- *
- * The wall enters and leaves with a Motion element around it that uses the labels
- * `hidden`, `visible` and `exit`. Without one it is there at once.
+ * All the bundled templates as cards. The wall enters and leaves with a Motion
+ * element around it that uses the labels `hidden`, `visible` and `exit`. Without
+ * one it is there at once.
  */
 const TemplateWall = ({
   templates,
@@ -147,11 +143,11 @@ const TemplateWall = ({
     setOpenIndex(index);
     setClosedIndex(null);
   };
-  const close = useCallback(() => {
+  const close = () => {
     remember();
     setClosedIndex(givesFocusBack(wall.current) ? openIndex : null);
     setOpenIndex(null);
-  }, [openIndex, remember]);
+  };
 
   const rightToLeft = useDirection() === 'rtl';
   const fillsWindow = useMediaQuery(FILLS_WINDOW, true);
@@ -162,11 +158,10 @@ const TemplateWall = ({
       ? null
       : openBlock(openIndex, shape, wholeHeight ? shape.rows : OPEN_ROWS);
 
-  // Before the browser draws a change: first how high the open card is, and
-  // then the way there from where it was. Not only when the open card changes,
-  // because its text also changes with the language.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- how much height the text needs does not depend on `wholeHeight`, so the state is set once at most
-  useLayoutEffect(() => {
+  // First how high the open card is, and then the way there from where it was.
+  // How much height the text needs does not depend on `wholeHeight`, so the
+  // state is set once at most.
+  const drawOpenCard = useEffectEvent(() => {
     if (!wall.current) return;
     const needed = needsWholeHeight(wall.current);
     if (openIndex !== null && needed !== wholeHeight) setWholeHeight(needed);
@@ -183,11 +178,14 @@ const TemplateWall = ({
       grow();
     }
   });
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- measures the text of the open card in the DOM before the browser draws it, and not only when another card opens, because the text also changes with the language
+  useLayoutEffect(() => {
+    drawOpenCard();
+  });
 
-  // The open card stays in view while the wall is scrolled behind it, and when
-  // the container changes its height.
   const blockRow = block?.row;
   const blockRows = block?.rows;
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- keeps the open card in view while the wall is scrolled behind it, and when the browser changes the size of the wall
   useLayoutEffect(() => {
     const element = wall.current;
     const container = element?.parentElement;
@@ -214,6 +212,7 @@ const TemplateWall = ({
     };
   }, [blockRow, blockRows, fillsWindow]);
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- measures the text of the open card again when the browser changes the size of the wall
   useEffect(() => {
     if (!wall.current || typeof ResizeObserver === 'undefined') {
       return undefined;
@@ -230,19 +229,20 @@ const TemplateWall = ({
     return () => observer.disconnect();
   }, []);
 
-  // Escape closes the open card wherever the focus is on the page, unless an
-  // open menu, list or dialog uses the key. That is asked before any of them
-  // has handled the key, because afterwards it is closed already.
+  const closeOnEscape = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.key !== 'Escape' || document.querySelector(OPEN_POPUP)) return;
+    close();
+  });
+  // An open menu, list or dialog uses the key itself. It is looked for in the
+  // capture phase, because it has been closed after it has handled the key.
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- listens on the document, because Escape closes the open card wherever the focus is on the page
   useEffect(() => {
     if (openIndex === null) return undefined;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== 'Escape' || document.querySelector(OPEN_POPUP)) return;
-      close();
-    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => closeOnEscape(event);
     document.addEventListener('keydown', onKeyDown, { capture: true });
     return () =>
       document.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [close, openIndex]);
+  }, [openIndex]);
 
   const handleArrowKeys = (event: KeyboardEvent<HTMLUListElement>) => {
     const { target, currentTarget } = event;

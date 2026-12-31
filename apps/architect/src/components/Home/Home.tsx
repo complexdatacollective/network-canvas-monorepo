@@ -1,6 +1,6 @@
 import { FlaskConical, Pause, Play } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ErrorCode, type FileRejection, useDropzone } from 'react-dropzone';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
@@ -80,6 +80,26 @@ const messages = defineMessages({
 /** The name of a protocol that is written in English. */
 const DEVELOPMENT_PROTOCOL = 'Development Protocol';
 
+// Called only behind `import.meta.env.DEV`, so that the protocol and its assets
+// (a video of about 24 MB) are left out of the production build. Outside the
+// component, because the React Compiler does not compile `import()`.
+const importDevelopmentProtocol = () =>
+  import('~/templates/development-protocol');
+
+// Never wraps a dialog, because the loading overlay would cover its buttons.
+// Outside the component, because the React Compiler does not compile `finally`.
+const showLoading = async <T,>(
+  setIsLoading: (isLoading: boolean) => void,
+  action: () => Promise<T>,
+): Promise<T> => {
+  setIsLoading(true);
+  try {
+    return await action();
+  } finally {
+    setIsLoading(false);
+  }
+};
+
 const Home = () => {
   const intl = useAppIntl();
   const dispatch = useAppDispatch();
@@ -95,53 +115,35 @@ const Home = () => {
     loadAssets?: () => Promise<ExtractedAsset[]>;
     sourceRef?: ProtocolSourceRef;
   } | null>(null);
-  // The loading overlay covers async work (dispatch, asset loading) only. It
-  // must be dismissed before any dialog is awaited, otherwise the spinner
-  // (rendered at a high z-index) paints over the dialog and blocks its buttons.
-  const runAction = useCallback(
-    async <T,>(action: () => Promise<T>): Promise<T> => {
-      setIsLoading(true);
-      try {
-        return await action();
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [],
-  );
-  const handleCreate = useCallback(
-    ({
-      name,
-      locales,
-      defaultLocale,
-    }: {
-      name: string;
-      locales: readonly LocaleTag[];
-      defaultLocale: LocaleTag;
-    }): Promise<void> => {
-      setShowNewDialog(false);
-      void (async () => {
-        // Asked before the loading overlay, which would cover the question.
-        const bases = await offerBaseLanguage(locales, [], defaultLocale);
-        await runAction(async () => {
-          await dispatch(
-            createNetcanvas({
-              name,
-              localization: { defaultLocale, locales: [...locales, ...bases] },
-            }),
-          );
-        });
-      })();
-      return Promise.resolve();
-    },
-    [dispatch, offerBaseLanguage, runAction],
-  );
-  const handleOpenLocalFile = useCallback(
-    async (file: File) => {
-      await openNetcanvasFile({ file, dispatch, openDialog, runAction });
-    },
-    [dispatch, openDialog, runAction],
-  );
+  const runAction = <T,>(action: () => Promise<T>) =>
+    showLoading(setIsLoading, action);
+  const handleCreate = ({
+    name,
+    locales,
+    defaultLocale,
+  }: {
+    name: string;
+    locales: readonly LocaleTag[];
+    defaultLocale: LocaleTag;
+  }): Promise<void> => {
+    setShowNewDialog(false);
+    void (async () => {
+      // Asked before the loading overlay, which would cover the question.
+      const bases = await offerBaseLanguage(locales, [], defaultLocale);
+      await runAction(async () => {
+        await dispatch(
+          createNetcanvas({
+            name,
+            localization: { defaultLocale, locales: [...locales, ...bases] },
+          }),
+        );
+      });
+    })();
+    return Promise.resolve();
+  };
+  const handleOpenLocalFile = async (file: File) => {
+    await openNetcanvasFile({ file, dispatch, openDialog, runAction });
+  };
   const onDrop = (files: File[], fileRejections: readonly FileRejection[]) => {
     // With `multiple: false`, react-dropzone accepts the first file of a
     // multi-file drop and rejects the rest as too-many-files. Which file came
@@ -174,22 +176,19 @@ const Home = () => {
   // Templates are named before opening, so the new protocol is saved
   // in the library under a user-chosen name. Selecting a template opens the naming
   // dialog; confirming it fetches and instantiates the protocol.
-  const handleOpenSample = useCallback(() => {
+  const handleOpenSample = () => {
     setPendingTemplate({
       protocol: sampleProtocol,
       loadAssets: loadSampleAssets,
       defaultName: 'Sample Protocol',
       sourceRef: { kind: 'sample', id: 'sample' },
     });
-  }, []);
-  // Dev-only. The dynamic import sits behind `import.meta.env.DEV` so the
-  // Development protocol and its bundled assets (a ~24 MB video) are tree-shaken
-  // out of the production build entirely.
-  const handleOpenDevProtocol = useCallback(() => {
+  };
+  const handleOpenDevProtocol = () => {
     if (import.meta.env.DEV) {
       void (async () => {
         const { developmentProtocol, loadDevelopmentAssets } =
-          await import('~/templates/development-protocol');
+          await importDevelopmentProtocol();
         setPendingTemplate({
           protocol: developmentProtocol,
           loadAssets: loadDevelopmentAssets,
@@ -198,106 +197,97 @@ const Home = () => {
         });
       })();
     }
-  }, []);
-  const handleOpenTemplate = useCallback((template: BundledTemplate) => {
+  };
+  const handleOpenTemplate = (template: BundledTemplate) => {
     setPendingTemplate({
       protocol: template.protocol,
       loadAssets: template.loadAssets,
       defaultName: template.name,
       sourceRef: template.sourceRef,
     });
-  }, []);
-  const handleConfirmTemplate = useCallback(
-    ({ name }: { name: string }): Promise<void> => {
-      const template = pendingTemplate;
-      setPendingTemplate(null);
-      if (!template) return Promise.resolve();
-      void (async () => {
-        let result: ProtocolOpenResult;
-        try {
-          result = await runAction(async () => {
-            const assets: ExtractedAsset[] | undefined = template.loadAssets
-              ? await template.loadAssets()
-              : undefined;
-            return dispatch(
-              openBundledTemplate({
-                protocol: template.protocol,
-                name,
-                assets,
-                sourceRef: template.sourceRef,
-              }),
-            ).unwrap();
-          });
-        } catch (error) {
-          // Only report what Architect cannot describe. A storage failure is
-          // reachable here and is a fact about the researcher's device, not a
-          // defect; sending it to exception tracking buries the ones that are.
-          if (getImportFailureKind(error) === null) {
-            reportError(error);
-          }
-          // This branch is the template's own asset loading and the thunk's
-          // rejection — never an archive — so the default talks about the
-          // template. `describeImportFailure` still runs first because a
-          // storage failure is reachable here and describes itself better.
-          await showProtocolOpenResultDialog({
-            result: {
-              status: 'error',
-              title: createMessageError(messages.protocolImportError),
-              ...describeImportFailure(error, 'template'),
-            },
-            openDialog,
-          });
-          return;
+  };
+  const handleConfirmTemplate = ({ name }: { name: string }): Promise<void> => {
+    const template = pendingTemplate;
+    setPendingTemplate(null);
+    if (!template) return Promise.resolve();
+    void (async () => {
+      let result: ProtocolOpenResult;
+      try {
+        result = await runAction(async () => {
+          const assets: ExtractedAsset[] | undefined = template.loadAssets
+            ? await template.loadAssets()
+            : undefined;
+          return dispatch(
+            openBundledTemplate({
+              protocol: template.protocol,
+              name,
+              assets,
+              sourceRef: template.sourceRef,
+            }),
+          ).unwrap();
+        });
+      } catch (error) {
+        // Only report what Architect cannot describe. A storage failure is
+        // reachable here and is a fact about the researcher's device, not a
+        // defect; sending it to exception tracking buries the ones that are.
+        if (getImportFailureKind(error) === null) {
+          reportError(error);
         }
-        await showProtocolOpenResultDialog({ result, openDialog });
-      })();
-      return Promise.resolve();
-    },
-    [dispatch, openDialog, pendingTemplate, runAction],
-  );
-  const handleOpenLibraryProtocol = useCallback(
-    (id: string) => {
-      void (async () => {
-        const result = await runAction(() =>
-          dispatch(openLibraryProtocol({ id })).unwrap(),
-        );
-        await showProtocolOpenResultDialog({ result, openDialog });
-      })();
-    },
-    [dispatch, openDialog, runAction],
-  );
+        // This branch is the template's own asset loading and the thunk's
+        // rejection — never an archive — so the default talks about the
+        // template. `describeImportFailure` still runs first because a
+        // storage failure is reachable here and describes itself better.
+        await showProtocolOpenResultDialog({
+          result: {
+            status: 'error',
+            title: createMessageError(messages.protocolImportError),
+            ...describeImportFailure(error, 'template'),
+          },
+          openDialog,
+        });
+        return;
+      }
+      await showProtocolOpenResultDialog({ result, openDialog });
+    })();
+    return Promise.resolve();
+  };
+  const handleOpenLibraryProtocol = (id: string) => {
+    void (async () => {
+      const result = await runAction(() =>
+        dispatch(openLibraryProtocol({ id })).unwrap(),
+      );
+      await showProtocolOpenResultDialog({ result, openDialog });
+    })();
+  };
   // Protocols listed from Architect 8's library. Each runs the shared open
   // flow, which shows its own dialogs outside `runAction`.
-  const handleOpenLegacyProtocol = useCallback(
-    (legacyId: string, finalFocus?: ChoiceDialog['finalFocus']) => {
-      void openLegacyLibraryProtocol({
-        legacyId,
-        dispatch,
-        openDialog,
-        runAction,
-        finalFocus,
-      });
-    },
-    [dispatch, openDialog, runAction],
-  );
-  const handleUpgradeLegacyProtocol = useCallback(
-    (legacyId: string, finalFocus?: ChoiceDialog['finalFocus']) => {
-      void confirmLegacyProtocolUpgrade({
-        legacyId,
-        dispatch,
-        openDialog,
-        runAction,
-        finalFocus,
-      });
-    },
-    [dispatch, openDialog, runAction],
-  );
-  const handleOpenInLegacyArchitect = useCallback(
-    (legacyId: string) => {
-      void openInLegacyArchitect({ legacyId, dispatch, openDialog });
-    },
-    [dispatch, openDialog],
-  );
+  const handleOpenLegacyProtocol = (
+    legacyId: string,
+    finalFocus?: ChoiceDialog['finalFocus'],
+  ) => {
+    void openLegacyLibraryProtocol({
+      legacyId,
+      dispatch,
+      openDialog,
+      runAction,
+      finalFocus,
+    });
+  };
+  const handleUpgradeLegacyProtocol = (
+    legacyId: string,
+    finalFocus?: ChoiceDialog['finalFocus'],
+  ) => {
+    void confirmLegacyProtocolUpgrade({
+      legacyId,
+      dispatch,
+      openDialog,
+      runAction,
+      finalFocus,
+    });
+  };
+  const handleOpenInLegacyArchitect = (legacyId: string) => {
+    void openInLegacyArchitect({ legacyId, dispatch, openDialog });
+  };
   const { rows, isLoaded, status, readAgain, infoDialog } = useProtocolRows({
     onOpenProtocol: handleOpenLibraryProtocol,
     onOpenLegacyProtocol: handleOpenLegacyProtocol,
@@ -312,34 +302,29 @@ const Home = () => {
   const [isPaused, togglePaused] = usePausedDrawings();
   const isStill = useShouldSkipAnimations();
   const canPause = page === 'cover' && !isStill;
-  useActionToolbar(
-    useMemo(
-      () => ({
-        rowClassName: MEASURE,
-        // Something that moves for longer than five seconds can be stopped.
-        actions: canPause ? (
-          <ToolbarIconButton
-            key="pause"
-            icon={isPaused ? <Play /> : <Pause />}
-            aria-label={isPaused ? 'Play animation' : 'Pause animation'}
-            lang="en"
-            onClick={togglePaused}
-          />
-        ) : undefined,
-        developerActions: import.meta.env.DEV ? (
-          <ToolbarButton
-            key="development-protocol"
-            icon={<FlaskConical />}
-            collapsible
-            onClick={handleOpenDevProtocol}
-          >
-            {DEVELOPMENT_PROTOCOL}
-          </ToolbarButton>
-        ) : undefined,
-      }),
-      [canPause, handleOpenDevProtocol, isPaused, togglePaused],
-    ),
-  );
+  useActionToolbar({
+    rowClassName: MEASURE,
+    // Something that moves for longer than five seconds can be stopped.
+    actions: canPause ? (
+      <ToolbarIconButton
+        key="pause"
+        icon={isPaused ? <Play /> : <Pause />}
+        aria-label={isPaused ? 'Play animation' : 'Pause animation'}
+        lang="en"
+        onClick={togglePaused}
+      />
+    ) : undefined,
+    developerActions: import.meta.env.DEV ? (
+      <ToolbarButton
+        key="development-protocol"
+        icon={<FlaskConical />}
+        collapsible
+        onClick={handleOpenDevProtocol}
+      >
+        {DEVELOPMENT_PROTOCOL}
+      </ToolbarButton>
+    ) : undefined,
+  });
   // A dialog belongs to the page that it was opened on, which the browser's
   // buttons can leave while it is open.
   const [pageOfDialogs, setPageOfDialogs] = useState(page);

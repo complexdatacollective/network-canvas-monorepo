@@ -132,11 +132,9 @@ function blocksOf(file: string) {
 
 /**
  * The custom properties that `selectors` declare in `file`, for an element that
- * all of them match. The rules are merged in source order, whichever of the
- * selectors each one has, because that is what a browser does with selectors of
- * the same specificity (`:root` and `[data-theme='dark']` have the same one).
- * Throws if a selector or its custom properties are not there, so a renamed
- * selector cannot make a scope silently empty.
+ * all of them match. The rules are merged in source order, as a browser does
+ * with selectors of the same specificity, such as `:root` and
+ * `[data-theme='dark']`. A renamed selector throws and gives no empty scope.
  */
 export function declarationsFor(
   file: string,
@@ -633,14 +631,10 @@ export type AppScopeName =
   | 'interview-in-dark';
 
 /**
- * The scopes of an app that layers its own light and dark values over the
- * default theme, from the stylesheets that contain them, in the order in which
- * the app loads them. Each has to declare values for `:root`,
- * `[data-theme='light']` and `[data-theme='dark']`.
- *
- * The app's `:root` block comes after the shared dark block and has the same
- * specificity. A token that the app sets for `:root` and not for dark therefore
- * has the app's light value on a dark page, and not the shared dark one.
+ * The scopes of an app whose stylesheets, in the order in which it loads them,
+ * change the default theme. Its `:root` comes after the shared dark block with
+ * the same specificity, so a token that the app sets for `:root` and not for
+ * dark has the app's light value on a dark page.
  */
 export function buildAppScopes(
   files: readonly string[],

@@ -77,6 +77,15 @@ describe('the movement', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
+  it('is left out while a dialog or a menu is still closing over the page', () => {
+    const { start } = offerTransitions();
+    document.body.innerHTML = '<div data-modal-backdrop></div>';
+    const update = vi.fn();
+    morphPage({ stageId: 'abc' }, false, update);
+    expect(update).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it('tells the styles which movement it is, until it is over', async () => {
     const { end } = offerTransitions();
     morphPage({ stageId: null }, true, () => undefined);

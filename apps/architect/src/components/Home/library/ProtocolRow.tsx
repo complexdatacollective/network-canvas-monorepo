@@ -12,7 +12,6 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
-  useCallback,
   useRef,
   useState,
 } from 'react';
@@ -108,13 +107,10 @@ const ProtocolRow = ({
   const row = useRef<HTMLElement>(null);
   const leaving = useLeaving(row);
   const { ref: itemRef } = itemProps;
-  const setRow = useCallback(
-    (element: HTMLElement | null) => {
-      row.current = element;
-      itemRef(element);
-    },
-    [itemRef],
-  );
+  const setRow = (element: HTMLElement | null) => {
+    row.current = element;
+    itemRef(element);
+  };
   const triggerRef = useRef<HTMLButtonElement>(null);
   // True while the pointer is held down on the Actions button.
   const pressingTrigger = useRef(false);
@@ -131,11 +127,9 @@ const ProtocolRow = ({
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     itemProps.onClick?.(event);
     if (event.defaultPrevented) return;
-    // The row's menu renders through a portal, so React delivers its clicks
-    // here even though they land outside the row in the DOM. Opening the
-    // protocol because a menu item was activated would undo whatever the
-    // researcher actually chose. The menu items stop propagation too; this is
-    // the guard that does not depend on every future one remembering to.
+    // The menu of the row is rendered in a portal, so React delivers its clicks
+    // here although they land outside the row in the DOM. A click on a menu item
+    // must not also open the protocol.
     const target = event.target;
     if (!(target instanceof Node) || !event.currentTarget.contains(target)) {
       return;
@@ -195,13 +189,10 @@ const ProtocolRow = ({
         />
       </span>
       <div className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
-        {/* Already height-bounded by `line-clamp-2`. A name and description
-            are written by a researcher in a language of their own, so each
-            takes its base direction from its own text (`dir="auto"`): without
-            it the interface's direction reorders the text, and the clamp's
-            ellipsis lands on the wrong end. `text-align: match-parent` then
-            keeps both on the side the rest of the row is on, so a Latin name
-            in a right-to-left interface does not sit alone at the far left. */}
+        {/* The name and the description can be in another language than the
+            interface, so each has the direction of its own text. That also puts
+            the ellipsis at the right end. `text-match-parent` keeps both on the
+            same side as the rest of the row. */}
         <Heading
           level="label"
           variant="subtitle"
@@ -247,12 +238,9 @@ const ProtocolRow = ({
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger
               render={
-                // Stays enabled while a download runs. A disabled control
-                // cannot hold focus, so disabling it here would drop focus to
-                // `<body>` at exactly the moment the menu hands it back — and
-                // it would also lock the researcher out of Delete and See more
-                // info for the duration. The spinner carries the busy state,
-                // and the Download item alone is disabled.
+                // This stays enabled while a download runs, because a disabled
+                // button cannot take the focus back from the menu, and the
+                // other actions can still be used.
                 <IconButton
                   ref={triggerRef}
                   variant="text"

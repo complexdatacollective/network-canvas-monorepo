@@ -6,12 +6,10 @@ const frame = () =>
   });
 
 /**
- * The value that `measure` gives once it no longer changes, such as where the
- * page is scrolled to or where an element is drawn. Settings scroll smoothly
- * into sight as they open, and what is left of that moves the page in the next
- * frame, also after a story has scrolled it elsewhere. Only frames that have
- * been drawn tell whether the page is still, and a slow machine draws none for
- * a while.
+ * The value that `measure` gives once it no longer changes. A setting scrolls
+ * smoothly into view as it opens, which can still move the page after a story
+ * has scrolled it elsewhere. It counts frames and not time, because a slow
+ * machine can draw no frame for a while.
  */
 export const onceStill = async (measure: () => number): Promise<number> => {
   let latest = Number.NaN;

@@ -5,7 +5,6 @@ import {
   type KeyboardEvent,
   type SyntheticEvent,
   type UIEvent,
-  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -14,6 +13,7 @@ import type React from 'react';
 import { useLocation } from 'wouter';
 
 import { exitTween } from '@codaco/fresco-ui/motion';
+import { findRouteFocusTarget } from '@codaco/fresco-ui/navigation/RouteFocus';
 import { SITE_NAVIGATION_SKIP_TARGET_ID } from '@codaco/fresco-ui/navigation/SiteNavigation.constants';
 import { prefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { usePrintProtocol } from '@codaco/protocol-builder/summary/usePrintProtocol';
@@ -101,6 +101,20 @@ const isCardAway = (scroller: HTMLElement) => {
   );
 };
 
+/**
+ * The header of the websites leaves the window with the page, and the bar below
+ * it moves up to the top of the window and stays there.
+ */
+const moveBars = (scroller: HTMLElement, bars: HTMLElement | null) => {
+  // A page's height is always more than the bars can move, and past it nothing
+  // changes any more.
+  const scrolled = Math.min(
+    Math.max(0, scroller.scrollTop),
+    scroller.clientHeight,
+  );
+  bars?.style.setProperty('--page-scrolled', `${scrolled}px`);
+};
+
 /** Where the bar is: in its place, or above the window with all its shadow. */
 const BAR_PLACES = { shown: { y: 0 }, hidden: { y: '-150%' } };
 
@@ -109,6 +123,48 @@ const BAR_PLACES = { shown: { y: 0 }, hidden: { y: '-150%' } };
  * leaves again, but where the page itself changes it is there or not at once.
  */
 type Bar = Readonly<{ place: keyof typeof BAR_PLACES; moves: boolean }>;
+
+type MovingBarProps = Bar &
+  Readonly<{ onLeft: () => void; onReturnToCard?: () => void }>;
+
+const MovingBar = ({
+  place,
+  moves,
+  onLeft,
+  onReturnToCard,
+}: MovingBarProps) => {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- gives the focus of the document to the heading of the page when the bar is removed with the focus in it, because the browser would drop it
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      if (element?.contains(document.activeElement)) {
+        findRouteFocusTarget()?.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
+  return (
+    <motion.div
+      ref={ref}
+      variants={BAR_PLACES}
+      initial={moves ? 'hidden' : false}
+      animate={place}
+      transition={
+        !moves ? { duration: 0 } : place === 'shown' ? GLIDE : exitTween
+      }
+      onAnimationComplete={(reached) => {
+        if (reached === 'hidden') onLeft();
+      }}
+    >
+      <ProtocolBar
+        isLeaving={place === 'hidden'}
+        onReturnToCard={onReturnToCard}
+      />
+    </motion.div>
+  );
+};
 
 type LayoutActionsProps = Pick<
   ComponentProps<typeof ProjectActions>,
@@ -150,32 +206,22 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
   // The page of the stages has the card, until the bar has taken its place.
   const hasBar = !isOverview || bar?.place === 'shown';
 
-  // The header of the websites leaves the window with the page, and the bar
-  // below it moves up to the top of the window and stays there.
-  const moveBars = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    // A page's height is always more than the bars can move, and past it
-    // nothing changes any more.
-    const scrolled = Math.min(Math.max(0, el.scrollTop), el.clientHeight);
-    bars.current?.style.setProperty('--page-scrolled', `${scrolled}px`);
-  }, []);
-
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- scrolls the new page's DOM to where it was last left, and measures there whether its card is still in view
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.scrollTop = getScrollPosition(location) ?? 0;
-    moveBars();
+    moveBars(el, bars.current);
     setBar(
       location !== OVERVIEW_PATH || isCardAway(el)
         ? { place: 'shown', moves: false }
         : null,
     );
-  }, [location, moveBars]);
+  }, [location]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     setScrollPosition(location, e.currentTarget.scrollTop);
-    moveBars();
+    moveBars(e.currentTarget, bars.current);
     if (!isOverview) return;
     const place = isCardAway(e.currentTarget) ? 'shown' : 'hidden';
     setBar((last) =>
@@ -198,13 +244,10 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
     scroller.scrollTop = top;
   };
 
-  // Two kinds of page offer no editing, for different reasons, and the toolbar
-  // has to tell them apart. The summary is read-only because it is a report,
-  // and this tab still owns the saved copy, so its Undo reaches disk. Any page
-  // in a tab another tab has taken the protocol from is read-only because this
-  // tab owns nothing: its Undo would rewind the screen and be dropped. Print
-  // follows the route, not the mode: the print styles are written for the
-  // Summary, and printing any other page would print its editing chrome.
+  // The summary is a report, but this tab still owns the saved copy, so an Undo
+  // there is saved. Where another tab owns the copy, an Undo would only change
+  // the screen. Print follows the route and not the mode, because the print
+  // styles are written for the Summary.
   const accessMode = useProtocolAccessMode();
   const mode: ProjectActionsMode =
     accessMode !== 'editable'
@@ -249,38 +292,21 @@ const ProjectLayout = ({ children, className }: ProjectLayoutProps) => {
             }}
           />
           {bar && (
-            <motion.div
-              variants={BAR_PLACES}
-              initial={bar.moves ? 'hidden' : false}
-              animate={bar.place}
-              transition={
-                !bar.moves
-                  ? { duration: 0 }
-                  : bar.place === 'shown'
-                    ? GLIDE
-                    : exitTween
+            <MovingBar
+              {...bar}
+              onLeft={() =>
+                setBar((last) => (last?.place === 'hidden' ? null : last))
               }
-              onAnimationComplete={(place) => {
-                if (place === 'hidden') {
-                  setBar((last) => (last?.place === 'hidden' ? null : last));
-                }
-              }}
-            >
-              <ProtocolBar
-                isLeaving={bar.place === 'hidden'}
-                onReturnToCard={
-                  isOverview
-                    ? () =>
-                        ref.current?.scrollTo({
-                          top: 0,
-                          behavior: prefersReducedMotion()
-                            ? 'instant'
-                            : 'smooth',
-                        })
-                    : undefined
-                }
-              />
-            </motion.div>
+              onReturnToCard={
+                isOverview
+                  ? () =>
+                      ref.current?.scrollTo({
+                        top: 0,
+                        behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+                      })
+                  : undefined
+              }
+            />
           )}
         </div>
         <div

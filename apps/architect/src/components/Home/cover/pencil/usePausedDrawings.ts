@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { DRAWINGS_PAUSED_KEY } from '~/utils/storageNames';
 
@@ -16,7 +16,7 @@ const readSaved = () => {
  */
 export const usePausedDrawings = () => {
   const [isPaused, setIsPaused] = useState(readSaved);
-  const toggle = useCallback(() => {
+  const toggle = () => {
     setIsPaused((before) => {
       try {
         if (before) window.localStorage.removeItem(DRAWINGS_PAUSED_KEY);
@@ -26,6 +26,6 @@ export const usePausedDrawings = () => {
       }
       return !before;
     });
-  }, []);
+  };
   return [isPaused, toggle] as const;
 };

@@ -45,6 +45,7 @@ const ClosedTemplate = ({
   const summary = useRef<HTMLSpanElement>(null);
   const details = templateDetails[template.id];
 
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- moves the focus of the document back to the button, which cannot take it until the card is closed
   useEffect(() => {
     if (takesFocus) button.current?.focus();
   }, [takesFocus]);
@@ -52,6 +53,7 @@ const ClosedTemplate = ({
   const placement = details?.artwork;
   const { locale } = intl;
   // Not while the card is open: its size is then not that of a closed one.
+  // oxlint-disable-next-line codaco/no-unreasoned-state-sync -- measures the text in the DOM, and publishes the space that is left for the artwork as CSS properties
   useLayoutEffect(
     () =>
       text.current && summary.current && placement && !isOpen

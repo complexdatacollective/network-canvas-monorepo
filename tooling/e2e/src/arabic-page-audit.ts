@@ -1,12 +1,7 @@
 /**
- * Checks over a whole page shown in Arabic, for the Playwright suites
- * (through `page.evaluate`). The Storybook suites check that each component
- * mirrors (`direction-audit`); these check what only a running app shows: the
- * page as composed, in the translation it actually ships with.
- *
- * `auditArabicPage` is self-contained, with its helpers declared inside it:
- * Playwright sends it to the page as source text, so nothing it uses may come
- * from this module's scope.
+ * Checks of a whole page shown in Arabic, for the Playwright suites.
+ * `auditArabicPage` declares its helpers inside it, because Playwright sends its
+ * source to the page (`page.evaluate`), where nothing else of this module is.
  */
 
 export type ArabicPageAuditOptions = Readonly<{
@@ -21,12 +16,10 @@ export type ArabicPageAuditOptions = Readonly<{
    */
   untranslated?: readonly string[];
   /**
-   * Messages of the interface that have no Arabic yet and are shown in
-   * English until they are translated (`pendingTranslations`): each the source
-   * of a regular expression (with the flags `su`) for its whole wording. It
-   * has to match all the text of an element, of a text node or of an
-   * attribute, so that the same words anywhere else count. What its groups
-   * match, the values in the message, is checked.
+   * Messages of the interface that have no Arabic yet (`pendingTranslations`):
+   * each is the source of a regular expression (with the flags `su`) for the
+   * whole text of an element, a text node or an attribute. Its groups match the
+   * values in the message, which are still checked.
    */
   pending?: readonly string[];
   /**

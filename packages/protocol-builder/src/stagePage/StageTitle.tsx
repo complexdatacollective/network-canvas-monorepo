@@ -29,13 +29,10 @@ const messages = defineMessages({
 });
 
 /**
- * The stage being edited, at the top of its page: what the researcher calls it
- * and what kind of stage it is.
- *
- * Rendered from the editor's HEADER slot: inside the stage form's provider,
- * because the name is a field of it, and above the form's own fields. A page
- * with a list of the sections beside the editor draws it above both, through a
- * portal.
+ * The name and the type of the stage being edited, at the top of its page. It
+ * has to be inside the provider of the stage form, because the name is a field
+ * of that form. A page with a list of the sections beside the editor draws it
+ * above both, through a portal.
  */
 export default function StageTitle({
   walkthrough,
@@ -52,19 +49,18 @@ export default function StageTitle({
   return (
     <div
       aria-labelledby={headingId}
-      // From `60rem` of the page's own column, the columns are those of the
-      // section list and the editor (`StageEditorPage`): the picture is above
-      // the list, and the name begins where the sections do. Where the page has
-      // one column, the picture is beside the name from `48rem`, and above it
-      // below that, where it would take room that the name has not got.
+      // From `60rem`, the columns are those of the section list and the editor
+      // (`StageEditorPage`), so that the picture is above the list and the name
+      // begins where the sections do. Below `48rem` there is no room for the
+      // picture beside the name.
       className="flex w-full flex-col gap-5 pt-7 pb-8 @min-[48rem]:grid @min-[48rem]:grid-cols-[14rem_auto] @min-[48rem]:gap-8 @min-[48rem]:pt-10 @min-[60rem]:grid-cols-[16rem_minmax(0,1fr)] @min-[60rem]:gap-10"
     >
       <div className="flex items-center justify-center">
         {/*
-          Decorative line behind the illustration: `h-56` is the
-          `h-28` picture plus 3.5rem of bleed each end, `-top-13` centres it on
-          the picture, and `border-s-10` matches the lines on the map of the stages.
-          Above the name, the line ends sooner, so that it does not cross it.
+          `h-56` is the `h-28` picture and 3.5rem at each end, `-top-13` centres
+          the line on the picture, and `border-s-10` matches the lines on the map
+          of the stages. Above the name, the line ends sooner, so that it does
+          not cross the name.
         */}
         <div className="before:border-neon-coral relative before:absolute before:inset-s-[50%] before:-top-13 before:h-44 before:border-s-10 before:mask-[linear-gradient(180deg,transparent,rgb(0,0,0)_20%,rgb(0,0,0)_80%,transparent_100%)] @min-[48rem]:before:h-56">
           {/* Decorative: the panel below names the interface. */}
@@ -91,11 +87,10 @@ export default function StageTitle({
           <StageNameField proposeName />
         </div>
         {/*
-          What the stage's type is, and the two guides to that type, which is
-          why they share a panel. The type is text: it cannot be pressed, and
-          must not look as the buttons beside it do. A long name takes a
-          second line before it moves the buttons, which go below it only
-          where the picture is above the title too.
+          The type cannot be pressed, so it must not look like the buttons
+          beside it. A long name takes a second line before it moves the
+          buttons, which go below it only where the picture is above the title
+          too.
         */}
         <Surface
           noContainer

@@ -14,11 +14,9 @@ type ArchitectSiteNavigationProps = {
 };
 
 /**
- * The header that the Network Canvas websites share, as Architect shows it at
- * the top of every page: in Architect's language, with Architect as the current
- * software, and with the controls that belong to the whole app. Architect's icon
- * and name lead to the start screen, and the version is next to them. Every other link opens in a new tab, so that
- * nobody loses their place in Architect.
+ * The header that the Network Canvas websites share, at the top of every page
+ * of Architect. Its links open in a new tab, so that nobody loses their place
+ * in Architect. Only Architect's own icon and name stay in it.
  */
 const ArchitectSiteNavigation = ({
   className,

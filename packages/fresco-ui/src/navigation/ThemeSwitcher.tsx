@@ -33,11 +33,10 @@ export type ThemeSwitcherProps = {
   labels: ThemeSwitcherLabels;
   onThemeChange: (theme: ThemeSwitcherTheme) => void;
   /**
-   * The trigger element, in place of the button that this component styles: for
-   * a host whose bar dresses its own controls, such as a navigation list the
-   * switcher sits in among links. It receives the accessible name and the
-   * state of the menu; the icon, and in the mobile view the label, are its
-   * children.
+   * The trigger element, in place of the button that this component styles, for
+   * a host that styles the controls of its own bar. It receives the accessible
+   * name and the state of the menu. The icon, and in the mobile view the label,
+   * are its children.
    */
   renderTrigger?: ReactElement;
   /**

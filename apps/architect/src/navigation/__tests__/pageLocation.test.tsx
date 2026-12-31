@@ -1,14 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
+import { MotionGlobalConfig } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Router, useLocation, useSearch } from 'wouter';
 
 import { pageLocation } from '../pageLocation';
-import { morphPage } from '../pageMorph';
-
-vi.mock('../pageMorph', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../pageMorph')>()),
-  morphPage: vi.fn(),
-}));
 
 const Address = () => {
   const [pathname, navigate] = useLocation();
@@ -37,11 +32,22 @@ const go = (path: string) =>
   });
 
 describe('the address of the page that is drawn', () => {
+  // A browser that can move parts, which jsdom cannot. It has not taken its
+  // picture of the last page until the test calls what it was given.
+  const startViewTransition = vi.fn((_update: () => Promise<void>) => ({
+    ready: Promise.resolve(),
+    finished: Promise.resolve(),
+  }));
+
   beforeEach(() => {
-    vi.mocked(morphPage).mockReset();
+    MotionGlobalConfig.skipAnimations = false;
+    startViewTransition.mockClear();
+    Object.assign(document, { startViewTransition });
   });
 
   afterEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+    Reflect.deleteProperty(document, 'startViewTransition');
     window.history.replaceState(null, '', '/');
   });
 
@@ -51,22 +57,33 @@ describe('the address of the page that is drawn', () => {
 
     go('/protocol/codebook?type=2');
     expect(screen.getByText('/protocol/codebook?type=2')).toBeInTheDocument();
-    expect(morphPage).not.toHaveBeenCalled();
+    expect(startViewTransition).not.toHaveBeenCalled();
   });
 
-  it('changes when the movement asks for the next page', () => {
+  it('changes when the movement asks for the next page', async () => {
     renderAt('/protocol');
     act(() => screen.getByRole('button', { name: 'Codebook' }).click());
 
     expect(window.location.pathname).toBe('/protocol/codebook');
     expect(screen.getByText('/protocol?')).toBeInTheDocument();
-    expect(morphPage).toHaveBeenCalledOnce();
-    const [morph, opensPage, update] = vi.mocked(morphPage).mock.calls[0]!;
-    expect(morph).toEqual({ stageId: null });
-    expect(opensPage).toBe(true);
+    expect(startViewTransition).toHaveBeenCalledOnce();
+    // The card of the protocol moves, and not the card of a stage.
+    expect(document.documentElement).toHaveAttribute(
+      'data-page-morph',
+      'opens-page',
+    );
 
-    act(update);
+    const [drawNextPage] = startViewTransition.mock.calls[0]!;
+    await act(drawNextPage);
     expect(screen.getByText('/protocol/codebook?')).toBeInTheDocument();
+  });
+
+  it('moves the card of a stage only where its editor opens at the title', () => {
+    const movement = () =>
+      document.documentElement.getAttribute('data-page-morph');
+    renderAt('/protocol');
+    go('/protocol/stage/abc#skip-logic');
+    expect(movement()).toBe('opens-page');
   });
 
   it('starts one movement for a navigation, however often it is marked in the history', () => {
@@ -75,7 +92,7 @@ describe('the address of the page that is drawn', () => {
     act(() => {
       window.history.replaceState({ marked: true }, '', '/protocol/codebook');
     });
-    expect(morphPage).toHaveBeenCalledOnce();
+    expect(startViewTransition).toHaveBeenCalledOnce();
   });
 
   it('is drawn at once where the browser has moved the page itself', () => {
@@ -92,7 +109,7 @@ describe('the address of the page that is drawn', () => {
         '/protocol',
       );
     });
-    vi.mocked(morphPage).mockReset();
+    startViewTransition.mockClear();
     act(() => {
       window.dispatchEvent(
         Object.assign(new PopStateEvent('popstate'), {
@@ -101,6 +118,6 @@ describe('the address of the page that is drawn', () => {
       );
     });
     expect(screen.getByText('/protocol?')).toBeInTheDocument();
-    expect(morphPage).not.toHaveBeenCalled();
+    expect(startViewTransition).not.toHaveBeenCalled();
   });
 });

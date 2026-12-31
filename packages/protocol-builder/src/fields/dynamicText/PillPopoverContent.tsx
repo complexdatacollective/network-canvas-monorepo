@@ -91,7 +91,15 @@ export function PillPopoverContent({
     };
     measure();
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    // A header of the host may scroll away above its bar, and come back.
+    window.addEventListener('scroll', measure, {
+      capture: true,
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, { capture: true });
+    };
   }, []);
   const [headingSlot, setHeadingSlot] = useState<HTMLElement | null>(null);
 

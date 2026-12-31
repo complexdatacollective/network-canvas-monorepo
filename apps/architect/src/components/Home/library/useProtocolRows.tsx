@@ -1,4 +1,4 @@
-import { createElement, useCallback, useMemo, useRef, useState } from 'react';
+import { createElement, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
@@ -131,220 +131,198 @@ export const useProtocolRows = ({
     request: symbol | null;
     info: ProtocolInfo | null;
     open: boolean;
-  }>({ request: null, info: null, open: false });
-  // The info dialog is rendered once for all the rows, so the row that asked
-  // for it has to be remembered separately. A resolver rather than an element:
-  // by the time the dialog closes the menu item that opened it is long gone,
-  // and the dialog's own opener capture would have nothing usable to return to.
-  const infoFocusRef = useRef<ResolveFocus | null>(null);
+    /** Finds the row that asked for the dialog, whose menu item has gone. */
+    resolveFocus: ResolveFocus | null;
+  }>({ request: null, info: null, open: false, resolveFocus: null });
 
-  const deleteProtocol = useCallback(
-    async (protocol: StoredProtocolRow, resolveFocus: ResolveFocus) => {
-      const confirmed = await openDialog({
-        type: 'choice',
+  const deleteProtocol = async (
+    protocol: StoredProtocolRow,
+    resolveFocus: ResolveFocus,
+  ) => {
+    const confirmed = await openDialog({
+      type: 'choice',
+      intent: 'destructive',
+      title: createElement(AppMessage, { message: messages.deleteProtocol }),
+      description: createElement(AppMessage, {
+        message: messages.andItsAssetsWill,
+        values: {
+          value1: protocol.name,
+        },
+      }),
+      actions: {
+        primary: {
+          label: createElement(AppMessage, {
+            message: commonMessages.delete,
+          }),
+          value: true,
+        },
+        cancel: {
+          label: createElement(AppMessage, {
+            message: commonMessages.cancel,
+          }),
+          value: false,
+        },
+      },
+      // The dialog would return the focus to the menu item that opened it, which
+      // has gone by then, and a confirmed delete also removes the row.
+      finalFocus: resolveFocus,
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await dispatch(deleteLibraryProtocol(protocol.id)).unwrap();
+    } catch (error) {
+      reportError(error);
+      void openDialog({
+        type: 'acknowledge',
         intent: 'destructive',
-        title: createElement(AppMessage, { message: messages.deleteProtocol }),
+        title: createElement(AppMessage, { message: messages.deleteFailed }),
         description: createElement(AppMessage, {
-          message: messages.andItsAssetsWill,
+          message: messages.couldNotBeDeleted,
           values: {
             value1: protocol.name,
           },
         }),
-        actions: {
-          primary: {
-            label: createElement(AppMessage, {
-              message: commonMessages.delete,
-            }),
-            value: true,
-          },
-          cancel: {
-            label: createElement(AppMessage, {
-              message: commonMessages.cancel,
-            }),
-            value: false,
-          },
-        },
-        // Both branches need this, for opposite reasons. The dialog's own
-        // remembered opener is the menu item, which has already unmounted by
-        // the time focus is returned; and on the confirm branch the Actions
-        // trigger goes too, which is why `resolveFocus` falls through to the
-        // list rather than naming one element.
         finalFocus: resolveFocus,
       });
-      if (!confirmed) {
-        return;
-      }
-      try {
-        await dispatch(deleteLibraryProtocol(protocol.id)).unwrap();
-      } catch (error) {
-        reportError(error);
-        void openDialog({
-          type: 'acknowledge',
-          intent: 'destructive',
-          title: createElement(AppMessage, { message: messages.deleteFailed }),
-          description: createElement(AppMessage, {
-            message: messages.couldNotBeDeleted,
-            values: {
-              value1: protocol.name,
-            },
-          }),
-          finalFocus: resolveFocus,
-        });
-      }
+    }
+  };
+  const showInfo = async (
+    {
+      countAssets,
+      ...protocol
+    }: Omit<ProtocolInfo, 'assetCount'> & {
+      countAssets: () => Promise<number>;
     },
-    [dispatch, openDialog],
-  );
-  const showInfo = useCallback(
-    async (
-      {
-        countAssets,
-        ...protocol
-      }: Omit<ProtocolInfo, 'assetCount'> & {
-        countAssets: () => Promise<number>;
-      },
-      resolveFocus: ResolveFocus,
-    ) => {
-      infoFocusRef.current = resolveFocus;
-      const request = Symbol('protocol information');
-      setInfoDialog((current) => ({ ...current, request }));
-      const assetCount = await countAssets();
-      setInfoDialog((current) =>
-        current.request === request
-          ? { request: null, info: { ...protocol, assetCount }, open: true }
-          : current,
-      );
-    },
-    [],
-  );
+    resolveFocus: ResolveFocus,
+  ) => {
+    const request = Symbol('protocol information');
+    setInfoDialog((current) => ({ ...current, request }));
+    const assetCount = await countAssets();
+    setInfoDialog((current) =>
+      current.request === request
+        ? {
+            request: null,
+            info: { ...protocol, assetCount },
+            open: true,
+            resolveFocus,
+          }
+        : current,
+    );
+  };
 
-  const rows = useMemo<ProtocolRowItem[]>(() => {
-    const ownItems: ProtocolRowItem[] = protocols.map((protocol) => ({
-      id: protocol.id,
-      textValue: protocol.name,
-      name: protocol.name,
-      description: protocol.protocol.description,
-      meta: formatRowMeta(protocol, intl),
-      updatedAt: protocol.updatedAt,
-      downloading: downloadingKeys.has(protocol.id),
-      onOpen: () => onOpenProtocol(protocol.id),
+  const ownItems: ProtocolRowItem[] = protocols.map((protocol) => ({
+    id: protocol.id,
+    textValue: protocol.name,
+    name: protocol.name,
+    description: protocol.protocol.description,
+    meta: formatRowMeta(protocol, intl),
+    updatedAt: protocol.updatedAt,
+    downloading: downloadingKeys.has(protocol.id),
+    onOpen: () => onOpenProtocol(protocol.id),
+    onDownload: (resolveFocus) =>
+      void downloadProtocol(
+        {
+          key: protocol.id,
+          name: protocol.name,
+          download: () =>
+            downloadProtocolAsNetcanvas(
+              protocol.protocol,
+              protocol.name,
+              protocol.id,
+            ),
+        },
+        resolveFocus,
+      ),
+    onDelete: (resolveFocus) => void deleteProtocol(protocol, resolveFocus),
+    onShowInfo: (resolveFocus) =>
+      void showInfo(
+        {
+          name: protocol.name,
+          description: protocol.protocol.description,
+          stageCount: protocol.protocol.stages.length,
+          nodeTypeCount: Object.keys(protocol.protocol.codebook.node ?? {})
+            .length,
+          edgeTypeCount: Object.keys(protocol.protocol.codebook.edge ?? {})
+            .length,
+          countAssets: () => getProtocolAssetCount(protocol.id),
+          createdAt: protocol.createdAt,
+          updatedAt: protocol.updatedAt,
+        },
+        resolveFocus,
+      ),
+  }));
+
+  // Architect 8's protocols. This app never writes that library, so they
+  // have no Delete; opening one offers the choice, and the menu holds both
+  // ways out of it directly.
+  const legacyArchitect = getBundledLegacyArchitect();
+  const legacyItems: ProtocolRowItem[] = legacyProtocols.map((row) => {
+    const key = `legacy:${row.id}`;
+    const description =
+      typeof row.protocol.description === 'string'
+        ? row.protocol.description
+        : undefined;
+    return {
+      id: key,
+      textValue: row.name,
+      name: row.name,
+      description,
+      meta: formatRowMeta(row, intl),
+      badges: [
+        intl.formatMessage(legacyProtocolMessages.schemaBadge, {
+          version: row.schemaVersion,
+        }),
+      ],
+      updatedAt: row.updatedAt,
+      downloading: downloadingKeys.has(key),
+      onOpen: (resolveFocus) => onOpenLegacyProtocol(row.id, resolveFocus),
+      openItem: legacyArchitect
+        ? {
+            label: intl.formatMessage(legacyProtocolMessages.openInArchitect, {
+              version: LEGACY_ARCHITECT_MAJOR,
+            }),
+            onSelect: () => onOpenInLegacyArchitect(row.id),
+          }
+        : null,
+      upgradeItem: {
+        label: intl.formatMessage(legacyProtocolMessages.upgradeToSchema, {
+          version: APP_SCHEMA_VERSION,
+        }),
+        onSelect: (resolveFocus) =>
+          onUpgradeLegacyProtocol(row.id, resolveFocus),
+      },
       onDownload: (resolveFocus) =>
         void downloadProtocol(
           {
-            key: protocol.id,
-            name: protocol.name,
-            download: () =>
-              downloadProtocolAsNetcanvas(
-                protocol.protocol,
-                protocol.name,
-                protocol.id,
-              ),
+            key,
+            name: row.name,
+            download: () => downloadLegacyProtocolAsNetcanvas(row),
           },
           resolveFocus,
         ),
-      onDelete: (resolveFocus) => void deleteProtocol(protocol, resolveFocus),
       onShowInfo: (resolveFocus) =>
         void showInfo(
           {
-            name: protocol.name,
-            description: protocol.protocol.description,
-            stageCount: protocol.protocol.stages.length,
-            nodeTypeCount: Object.keys(protocol.protocol.codebook.node ?? {})
-              .length,
-            edgeTypeCount: Object.keys(protocol.protocol.codebook.edge ?? {})
-              .length,
-            countAssets: () => getProtocolAssetCount(protocol.id),
-            createdAt: protocol.createdAt,
-            updatedAt: protocol.updatedAt,
+            name: row.name,
+            description,
+            stageCount: row.protocol.stages.length,
+            nodeTypeCount: countCodebookTypes(row.protocol.codebook, 'node'),
+            edgeTypeCount: countCodebookTypes(row.protocol.codebook, 'edge'),
+            countAssets: () => countLegacyAssets(row.id),
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
           },
           resolveFocus,
         ),
-    }));
+    };
+  });
 
-    // Architect 8's protocols. This app never writes that library, so they
-    // have no Delete; opening one offers the choice, and the menu holds both
-    // ways out of it directly.
-    const legacyArchitect = getBundledLegacyArchitect();
-    const legacyItems: ProtocolRowItem[] = legacyProtocols.map((row) => {
-      const key = `legacy:${row.id}`;
-      const description =
-        typeof row.protocol.description === 'string'
-          ? row.protocol.description
-          : undefined;
-      return {
-        id: key,
-        textValue: row.name,
-        name: row.name,
-        description,
-        meta: formatRowMeta(row, intl),
-        badges: [
-          intl.formatMessage(legacyProtocolMessages.schemaBadge, {
-            version: row.schemaVersion,
-          }),
-        ],
-        updatedAt: row.updatedAt,
-        downloading: downloadingKeys.has(key),
-        onOpen: (resolveFocus) => onOpenLegacyProtocol(row.id, resolveFocus),
-        openItem: legacyArchitect
-          ? {
-              label: intl.formatMessage(
-                legacyProtocolMessages.openInArchitect,
-                {
-                  version: LEGACY_ARCHITECT_MAJOR,
-                },
-              ),
-              onSelect: () => onOpenInLegacyArchitect(row.id),
-            }
-          : null,
-        upgradeItem: {
-          label: intl.formatMessage(legacyProtocolMessages.upgradeToSchema, {
-            version: APP_SCHEMA_VERSION,
-          }),
-          onSelect: (resolveFocus) =>
-            onUpgradeLegacyProtocol(row.id, resolveFocus),
-        },
-        onDownload: (resolveFocus) =>
-          void downloadProtocol(
-            {
-              key,
-              name: row.name,
-              download: () => downloadLegacyProtocolAsNetcanvas(row),
-            },
-            resolveFocus,
-          ),
-        onShowInfo: (resolveFocus) =>
-          void showInfo(
-            {
-              name: row.name,
-              description,
-              stageCount: row.protocol.stages.length,
-              nodeTypeCount: countCodebookTypes(row.protocol.codebook, 'node'),
-              edgeTypeCount: countCodebookTypes(row.protocol.codebook, 'edge'),
-              countAssets: () => countLegacyAssets(row.id),
-              createdAt: row.createdAt,
-              updatedAt: row.updatedAt,
-            },
-            resolveFocus,
-          ),
-      };
-    });
-
-    // One list, most recently edited first, whichever library a row is in.
-    return [...ownItems, ...legacyItems].toSorted(
-      (a, b) => b.updatedAt - a.updatedAt,
-    );
-  }, [
-    intl,
-    protocols,
-    legacyProtocols,
-    downloadingKeys,
-    onOpenProtocol,
-    onOpenLegacyProtocol,
-    onOpenInLegacyArchitect,
-    onUpgradeLegacyProtocol,
-    downloadProtocol,
-    deleteProtocol,
-    showInfo,
-  ]);
+  // One list, most recently edited first, whichever library a row is in.
+  const rows = [...ownItems, ...legacyItems].toSorted(
+    (a, b) => b.updatedAt - a.updatedAt,
+  );
   return {
     rows,
     isLoaded,
@@ -359,7 +337,7 @@ export const useProtocolRows = ({
           request: null,
           open: false,
         })),
-      finalFocus: () => infoFocusRef.current?.() ?? null,
+      finalFocus: () => infoDialog.resolveFocus?.() ?? null,
     },
   };
 };

@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { useLocation, useParams } from 'wouter';
+import { useLocation, useParams, useSearch } from 'wouter';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
@@ -50,6 +50,7 @@ import { readNewStage } from '~/protocolBuilder/editorPlaces';
 import { getProtocol, getStage, getStageIndex } from '~/selectors/protocol';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { NAV_BAR_REACH_VARIABLE, NAV_HEIGHT_VARIABLE } from '~/utils/navHeight';
+import { belowSiteNav } from '~/utils/siteNavHeight';
 
 const ACTION_TOOLBAR_REACH = `var(${ACTION_TOOLBAR_REACH_VARIABLE})`;
 
@@ -105,8 +106,9 @@ const StageEditorRoute = () => {
   const [outlineHost, setOutlineHost] = useState<HTMLElement | null>(null);
 
   // The create flow carries its interface and its place in the interview on the
-  // URL, so a new stage can be linked to the way an existing one is.
-  const newStage = readNewStage(new URLSearchParams(window.location.search));
+  // URL, so a new stage can be linked to the way an existing one is. From the
+  // router, because the browser's address changes before the page does.
+  const newStage = readNewStage(new URLSearchParams(useSearch()));
   const insertAtIndex = newStage?.position;
   const requestedType = newStage?.type ?? null;
 
@@ -260,6 +262,7 @@ const StageEditorRoute = () => {
   return (
     <StageEditorScroller
       coveredTop={`var(${NAV_BAR_REACH_VARIABLE})`}
+      windowCoveredTop={belowSiteNav(NAV_BAR_REACH_VARIABLE)}
       coveredBottom={ACTION_TOOLBAR_REACH}
     >
       <ProjectSiteHeader />

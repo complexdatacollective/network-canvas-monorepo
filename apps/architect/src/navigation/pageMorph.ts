@@ -58,6 +58,8 @@ export const isPageMorphing = () => running !== null;
 const canMorph = () =>
   typeof document.startViewTransition === 'function' &&
   document.visibilityState === 'visible' &&
+  // The named parts would come in front of a dialog or a menu that is closing.
+  document.querySelector('[data-modal-backdrop]') === null &&
   !MotionGlobalConfig.skipAnimations &&
   !prefersReducedMotion();
 
